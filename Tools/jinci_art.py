@@ -677,10 +677,12 @@ def export():
     import runpy
     runpy.run_path(str(root/"Tools/setting.py"))["make_setting"]()
     b.ops.wm.save_as_mainfile(filepath=str(root/'Art/JinCi.blend'),compress=True)
-main()
-offering()
-bridge()
-court()
-bases()
-timber_ways()
-export()
+
+if __name__ == "__main__":
+    main()
+    offering()
+    bridge()
+    court()
+    bases()
+    timber_ways()
+    export()

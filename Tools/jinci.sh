@@ -7,10 +7,11 @@ P="$PWD/JinCi.uproject"
 APP="$E/Binaries/Mac/UnrealEditor.app"
 ED="$APP/Contents/MacOS/UnrealEditor"
 mkdir -p Saved
-case "${2:-art}" in
+case "${2:-surface}" in
+  surface) level=/Game/Maps/L_JinCi_Surface; output=Saved/SurfaceProof ;;
   art) level=/Game/Maps/L_JinCi; output=Saved/Architecture ;;
   whitebox) level=/Game/Maps/L_FishPond; output=Saved/Whitebox ;;
-  *) echo "Unknown map variant, use art or whitebox"; exit 2 ;;
+  *) echo "Unknown map variant, use surface, art or whitebox"; exit 2 ;;
 esac
 mkdir -p "$output"
 case "${1:-help}" in
@@ -39,5 +40,5 @@ case "${1:-help}" in
         echo "$PWD/$output/JinCi_$image.png"
       done
     fi ;;
-  *) echo "bash Tools/jinci.sh {build|editor|check|play|test|proof} [art|whitebox]" ;;
+  *) echo "bash Tools/jinci.sh {build|editor|check|play|test|proof} [surface|art|whitebox]" ;;
 esac
