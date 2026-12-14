@@ -315,6 +315,8 @@ void ACourtRunner::BeginPlay()
               FParse::Param(FCommandLine::Get(),TEXT("JinCiChiLongReel")) ? 280 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiAltarStudy")) ? 350 :
               (FParse::Param(FCommandLine::Get(),TEXT("JinCiAltarReel")) || FParse::Param(FCommandLine::Get(),TEXT("JinCiZhaoyingReel"))) ? 351 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiLangyingStudy")) ? 330 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiLangyingReel")) ? 331 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiLingguangStudy")) ? 330 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiLingguangReel")) ? 331 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiWellStudy")) ? 330 :
@@ -1941,9 +1943,11 @@ void ACourtRunner::TakeProof(float Dt)
         // The stills and film use the live gallery, real materials and fall
         // simulation. Only the viewpoint and the third release are scripted.
         const bool Film=Stage==331;
-        static const bool Loft=FParse::Param(FCommandLine::Get(),TEXT("JinCiLingguangStudy")) ||
+        static const bool Deck=FParse::Param(FCommandLine::Get(),TEXT("JinCiLangyingStudy")) ||
+                               FParse::Param(FCommandLine::Get(),TEXT("JinCiLangyingReel"));
+        static const bool Loft=Deck || FParse::Param(FCommandLine::Get(),TEXT("JinCiLingguangStudy")) ||
                                FParse::Param(FCommandLine::Get(),TEXT("JinCiLingguangReel"));
-        const TCHAR* Series=Loft ? TEXT("LINGGUANG") : TEXT("WELL");
+        const TCHAR* Series=Deck ? TEXT("LANGYING") : Loft ? TEXT("LINGGUANG") : TEXT("WELL");
         const int Span=Film ? 114 : 60;
         const int Take=TestInput/Span,Offset=TestInput%Span-(Film ? 24 : 48);
         if (Take==4)
@@ -1969,7 +1973,13 @@ void ACourtRunner::TakeProof(float Dt)
             {{-388,-378,518},{-291,-456,478},{-139,-214,465},47,TEXT("RailEnd")},
             {{-1150,482,169},{-1070,-282,123},{182,-120,209},72,TEXT("Loft")}
         };
-        const auto& Shot=Loft ? GalleryCameras[Take] : Cameras[Take];
+        static const WellShot DeckCameras[]={
+            {{-73,712,81},{83,639,68},{141,790,0},62,TEXT("Boards")},
+            {{181,337,72},{388,309,26},{305,552,-30},61,TEXT("Edge")},
+            {{596,911,87},{449,892,66},{447,1082,43},49,TEXT("LotusFoot")},
+            {{-1181,599,102},{-789,809,155},{345,818,116},74,TEXT("Walkway")}
+        };
+        const auto& Shot=Deck ? DeckCameras[Take] : Loft ? GalleryCameras[Take] : Cameras[Take];
         const double Alpha=Film ? FMath::SmoothStep(0.,89.,double(Offset)) : .5;
         const FVector Center(2900,3950,4600);
         const FVector Eye=Center+FMath::Lerp(Shot.From,Shot.To,Alpha);
@@ -1983,7 +1993,7 @@ void ACourtRunner::TakeProof(float Dt)
         }
         if (Film && Offset>=0)
             FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
-                FString::Printf(TEXT("%s_%04d.png"),Loft ? TEXT("Lingguang/reel/Lingguang") : TEXT("Well/reel/Well"),Take*90+Offset),false,false);
+                FString::Printf(TEXT("%s_%04d.png"),Deck ? TEXT("Langying/reel/Langying") : Loft ? TEXT("Lingguang/reel/Lingguang") : TEXT("Well/reel/Well"),Take*90+Offset),false,false);
         else if (!Film && Offset==0)
         {
             UE_LOG(LogTemp,Display,TEXT("JC_%s_SHOT name=%s time=%.3f ready=%d"),Series,Shot.Name,WeightTime,Gallery->Ready());

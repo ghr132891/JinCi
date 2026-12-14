@@ -2,6 +2,52 @@
 
 [Blender 源文件](JinCi_Rafters.blend)　·　[UE 资源目录](../Content/Rafters)　·　[造型与导出脚本](../Tools/rafters.py)　·　[导入和回读](../Tools/rafters_import.py)
 
+## 1.43　高梁戏台 · 廊影
+
+[Blender 装配](JinCi_Langying.blend) · [UE 资产](../Content/Langying) · [拼板](../Tools/langying_boards.py) · [临井彩枋](../Tools/langying_fascia.py) · [柱础](../Tools/langying_plinth.py) · [材质与回读](../Tools/langying_import.py)
+
+### 回廊取材
+
+[水镜台周围的走廊](https://sc.people.com.cn/n2/2024/1008/c345167-41000017.html)和[戏台雕饰与彩画](https://m.fx361.com/news/2019/0313/4879053.html)给了回廊两条线索。穿行时视线要能越过柱间，近看要能辨出彩绘的层次。保持窗墙、灯位与梁架的节奏，在井口下沿做一层蓝绿卷叶，最亮的朱色仍留给窗前的红绳结。
+
+[鱼沼飞梁石础的莲瓣纹](https://www.thepaper.cn/newsDetail_forward_17472317)借到戏台柱下。这里的十二瓣构图、铜件、廊板排布和中央深井均为游戏设计，不能当作水镜台的测绘复原。木伶依据及原图与演绎之间的界限见下节。
+
+### 模型与材质
+
+| UE 首级网格 | 单件三角面 | 件数 | 局部结构 |
+| --- | ---: | ---: | --- |
+| LangyingLong | 17,648 | 2 | 每面 102 块板，长廊两端包住转角 |
+| LangyingShort | 8,828 | 2 | 每面 52 块板，端头接长廊 |
+| LangyingFascia | 3,408 | 28 | 长边各八段，短边各六段 |
+| LangyingBent | 11,464 | 22 | 保持上架与出檐位置，重做铜箍与莲瓣石础 |
+
+四组按实际件数合计 400,584 个三角面。导出前以名义板宽校验覆盖与重叠，含 48 厘米宽的井沿，共 468 平方米。板缝和边角倒圆不计入平面划分。长板沿木纹展开纹理，每板错开起点，保留细缝、端钉与背光处的积灰。石材、漆木、铜饰和雕花使用原有工程纹理，按部位控制磨损和粗糙度。暗部用材质轻微提亮，未增加灯光或改变原有光照参数。
+
+新增的装饰网格关闭碰撞。板缝不切割行走平面，井沿探出部分在踩踏面下方至少 12 厘米。距地 49 厘米内的柱脚保留在一米见方的投影内。沿用标高 4,600 厘米的走廊与原有 40 个实体碰撞盒、42 个相机阻挡盒。临井彩枋位于廊板阴影内，关闭自身投影。实测静态装配减少 636 件，平均帧时多 0.19 毫秒，见[性能记录](Performance.md)。
+
+### 复拍与重建
+
+开发版用 `-JinCiOldLangying` 单独恢复旧廊面和柱础。下列命令需指定空闲输出位置。版本对照图和影片的机位说明见[美术复核](CharacterReview.md)。
+
+```bash
+bash Tools/langying_study.sh Saved/Langying/check-old old
+bash Tools/langying_study.sh Saved/Langying/check-new new
+bash Tools/langying_reel.sh Saved/Langying/check.mp4
+```
+
+下列命令先在 `Saved/Langying/mesh` 导出临时装配，再只读核对项目中的四种网格和五种材质。首次补齐缺失资产时才给 UE 加 `-JinCiLangyingApply`。已存在的手改资产需另行保留。
+
+```bash
+B=/Applications/Blender.app/Contents/MacOS/Blender
+"$B" -b --factory-startup --python-exit-code 1 -P Tools/langying.py -- --draft
+E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
+ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+"$ED" "$PWD/JinCi.uproject" -ModelContextProtocolPort=8611 -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportRafters -JinCiImportSanctum \
+  '-ini:Engine:[ConsoleVariables]:Interchange.FeatureFlags.Import.FBX=False' \
+  -run=pythonscript -script="$PWD/Tools/langying_import.py" -unattended -nullrhi \
+  -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding -stdout -FullStdOutLogOutput
+```
+
 ## 1.42　千手木伶 · 弦音
 
 [Blender 装配](JinCi_Xianyin.blend) · [UE 资产](../Content/Xianyin) · [面具](../Tools/xianyin_mask.py) · [臂掌](../Tools/xianyin_limb.py) · [木背与长幡](../Tools/xianyin_thorax.py) · [幡铃](../Tools/xianyin_votive.py) · [材质与回读](../Tools/xianyin_import.py)
@@ -44,7 +90,7 @@
 
 ### 复拍与重建
 
-开发构建默认进入弦音版。加 `-JinCiOldQiansi` 可单独复原牵丝版木伶，井室、上层木构和光照保持一致。用 `bash Tools/jinci.sh rafters` 进高梁，`bash Tools/xianyin_reel.sh` 录四段实机短片，已有同名文件时传入新的输出路径。对照页与性能数据见[美术复核](CharacterReview.md)和[帧时记录](Performance.md)。
+1.43 起，复拍弦音版用 `-JinCiOldLangying`，复拍牵丝版用 `-JinCiOldQiansi`。两边均恢复 1.42 的回廊，井室、上层木构和光照保持一致。用 `bash Tools/jinci.sh rafters` 进高梁，`bash Tools/xianyin_reel.sh` 录四段实机短片，已有同名文件时传入新的输出路径。对照页与性能数据见[美术复核](CharacterReview.md)和[帧时记录](Performance.md)。
 
 以下命令导出临时装配、做动态抽检并只读核对 UE 库内已有的十件网格和四种材质。仅在首次补齐缺失资源时加 `-JinCiXianyinApply`。不要用导出结果覆盖已有手工修改。
 

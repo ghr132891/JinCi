@@ -27,16 +27,28 @@ ROUTE = APPROACH + WALK + COURT + BEDS
 class LoftTest(unittest.TestCase):
     def test_each_visit_loads_the_expected_puppet(self):
         old=check.XIANYIN.replace("XIANYIN", "QIANSI").replace("Xianyin", "Qiansi")
-        for model in (old, check.XIANYIN):
-            with self.subTest(puppet=model):
+        for model, deck in ((old, check.OLD_DECK), (check.XIANYIN, check.OLD_DECK),
+                            (check.XIANYIN, check.LANGYING)):
+            with self.subTest(puppet=model, floor=deck):
+                args=dict(puppet=model,old_deck=deck==check.OLD_DECK)
                 good="".join(line(1,msg) for msg in
-                             (model, check.LINGGUANG, check.WELL, "JC_RAFTERS ready=1"))
-                check.inspect_loft("resume", good*2, puppet=model)
+                             (model, deck, check.LINGGUANG, check.WELL, "JC_RAFTERS ready=1"))
+                check.inspect_loft("resume", good*2, **args)
                 wrong=old if model==check.XIANYIN else check.XIANYIN
-                for bad in (good.replace(model, wrong), good.replace(model, ""),
+                for bad in (good.replace(model, wrong), good.replace(model, ""), good.replace(deck,""),
                             good.replace("Mask", "Pin"), good.replace("camera=42", "camera=41")):
                     with self.assertRaises(ValueError):
-                        check.inspect_loft("resume", good+bad, puppet=model)
+                        check.inspect_loft("resume", good+bad, **args)
+
+    def test_each_visit_checks_the_walkway(self):
+        good="".join(line(1,msg) for msg in
+                     (check.XIANYIN,check.LANGYING,check.LINGGUANG,check.WELL,"JC_RAFTERS ready=1"))
+        for bad in (good.replace("edges=28","edges=27"), good.replace("short=2","short=1"),
+                    good.replace("long=2","long=3"),good.replace("posts=22","posts=21"),
+                    good.replace(check.LANGYING,check.OLD_DECK)):
+            with self.assertRaises(ValueError):
+                check.inspect_loft("resume",good+bad,puppet=check.XIANYIN)
+
 
 class AltarTest(unittest.TestCase):
     def hall(self, edition, old=False, previous=False):

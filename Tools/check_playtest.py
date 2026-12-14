@@ -108,17 +108,21 @@ DEEP = "JC_MIRE mesh=SK_Deep bones=25 limbs=4 collision=0 faces=314108"
 WELL = "JC_WELL original=0 ready=1 bents=14 lamps=14 water=-860"
 XIANYIN = "JC_XIANYIN body=SM_XianyinBody mask=SM_XianyinMask link=SM_XianyinLink votive=SM_XianyinVotive"
 LINGGUANG = "JC_LINGGUANG original=0 ready=1 bays=22 bents=22 rails=2 friezes=22 solid=40 camera=42"
+LANGYING = "JC_LANGYING original=0 ready=1 long=2 short=2 edges=28 posts=22 solid=40 camera=42"
+OLD_DECK = "JC_LANGYING original=1 solid=40 camera=42"
 REGALIA = "JC_REGALIA ready=1 meshes=8 radius=205 source=/Game/Xuanbo/"
 
 
-def inspect_loft(name, text, *, old_loft=False, old_well=False, puppet=None):
+def inspect_loft(name, text, *, old_loft=False, old_well=False, old_deck=False, puppet=None):
     # The gallery is rebuilt on resume. A correct first visit must not mask
     # wrong woodwork, a stale puppet or extra collision boxes on a retry.
     loft = "JC_LINGGUANG original=1 solid=40 camera=42" if old_loft else LINGGUANG
     well = "JC_WELL original=1" if old_well else WELL
     # Earlier benchmark runs can select a historical cast explicitly.
     expected = [loft, well, "JC_RAFTERS ready=1"]
-    marker = r"LINGGUANG |WELL original=|RAFTERS ready="
+    marker = r"LINGGUANG |WELL original=|RAFTERS ready=|LANGYING original="
+    if not old_loft:
+        expected.insert(0, OLD_DECK if old_deck else LANGYING)
     if puppet:
         expected.insert(0, puppet)
         marker += r"|[A-Z]+ body=SM_"

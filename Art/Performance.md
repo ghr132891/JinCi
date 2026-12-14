@@ -752,9 +752,35 @@ python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/QinghengNew[12
 
 ```bash
 bash Tools/benchmark.sh XianyinGripOld1 oldqiansi
-bash Tools/benchmark.sh XianyinGripNew1 gallery
-bash Tools/benchmark.sh XianyinGripNew2 gallery
+bash Tools/benchmark.sh XianyinGripNew1 oldlangying
+bash Tools/benchmark.sh XianyinGripNew2 oldlangying
 bash Tools/benchmark.sh XianyinGripOld2 oldqiansi
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/XianyinGripOld[12].csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/XianyinGripNew[12].csv
+```
+
+## 1.43 高梁戏台 · 廊影
+
+2026 年 12 月 15 日，Apple M4、24 GB，UE 5.9 Mac Development，Metal，1920 × 1080。高梁戏台固定视点（1860，3840，4620），朝向（2900，3950，4800），水平视场角 54°。保留清衡版沈汀、弦音版木伶、井室与原有灯位。按旧回廊、廊影、廊影、旧回廊的顺序交替启动独立进程，每轮 520 帧，跳过前 120 帧。分位数用同一版本的两轮原始样本合并计算。
+
+| 版本与轮次 | 帧数 | 平均帧时 ms | 帧 / 秒 | 第 95 百分位 ms | GPU ms | 游戏线程 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| LangyingOld1 | 400 | 19.92 | 50.21 | 21.47 | 19.45 | 1.66 |
+| LangyingOld2 | 400 | 19.90 | 50.26 | 21.47 | 19.46 | 1.67 |
+| 旧回廊合并 | 800 | 19.91 | 50.23 | 21.47 | 19.45 | 1.67 |
+| LangyingNew1 | 400 | 20.13 | 49.68 | 21.69 | 19.66 | 1.72 |
+| LangyingNew2 | 400 | 20.07 | 49.83 | 21.86 | 19.64 | 1.73 |
+| 廊影合并 | 800 | 20.10 | 49.75 | 21.80 | 19.65 | 1.72 |
+
+戏台静态装配从 3,448 件降到 2,812 件，整帧 GPU 场景实例数从 4,052 降至 3,416。两项都减少了 636，不能由此推断绘制调用减少了同样的数目。平均帧时增加 0.19 毫秒，GPU 耗时增加 0.20 毫秒，第 95 百分位帧时增加 0.33 毫秒。新版细分了莲瓣和卷叶，增加了材质分区。未单独测量各部分开销，暂时不能确定哪项占比最大。这个视角两版均未达到每秒 60 帧。没有测量不同硬件和整个交战过程。
+
+复测时换用新标签，保留已有数据。
+
+```bash
+bash Tools/benchmark.sh LangyingOld1 oldlangying
+bash Tools/benchmark.sh LangyingNew1 gallery
+bash Tools/benchmark.sh LangyingNew2 gallery
+bash Tools/benchmark.sh LangyingOld2 oldlangying
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/LangyingOld[12].csv
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/LangyingNew[12].csv
 ```

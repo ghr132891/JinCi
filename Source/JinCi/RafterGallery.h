@@ -73,6 +73,7 @@ private:
     UInstancedStaticMeshComponent* Splashes=nullptr;
     UInstancedStaticMeshComponent* WellParts[4]={};
     UInstancedStaticMeshComponent* LoftParts[4]={};
+    UInstancedStaticMeshComponent* DeckParts[3]={};
     int32 CameraBoxes=0, SolidBoxes=0;
     double LastFall=-1;
     bool PoolActive=false;

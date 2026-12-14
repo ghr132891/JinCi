@@ -155,15 +155,29 @@ async function embed(source) {
   const bytes = () => base+pairs.reduce((n,[id])=>
     n+attr(id).length-('src="__capture_'+id+'__"').length,0);
   const limit = 100*1024*1024;
-  // Keep a little headroom for the more compact representation. Only
-  // pay for extra WebP compression when the unmodified frames require it.
-  const denseLimit=limit+2*1024*1024;
-  if (bytes()>=denseLimit) {
+  // Estimate the result of compacting every eligible WebP before doing
+  // any additional image compression. Five ASCII characters encode
+  // four bytes. Count the exact padding and the replacement attributes.
+  function needsRepack() {
+    const size=bytes();
+    if (size<limit) return false;
+    const prefix='data:image/webp;base64,';
+    let compactSize=size;
+    for (const {url} of encoded.values()) {
+      if (!url.startsWith(prefix)) continue;
+      const padding=url.endsWith('==') ? 2 : url.endsWith('=') ? 1 : 0;
+      const length=(url.length-prefix.length)*3/4-padding;
+      const replacement='data-b85="" data-bytes="'+length+'"';
+      compactSize+=replacement.length+5*Math.ceil(length/4)-('src=""'.length+url.length);
+    }
+    return compactSize>=limit-65536;
+  }
+  if (needsRepack()) {
     const available = local.filter(([id])=>encoded.get(id).pack!=='done');
     // Try fresh and known low-effort files before probing unmarked ones.
     available.sort(([a],[b])=>Number(!!encoded.get(b).pack)-Number(!!encoded.get(a).pack) ||
       encoded.get(b).url.length-encoded.get(a).url.length);
-    for (let i=0;i<available.length && bytes()>=denseLimit;i+=3)
+    for (let i=0;i<available.length && needsRepack();i+=3)
       await Promise.all(available.slice(i,i+3).map(repack));
     console.log('Repacked offline images losslessly · '+bytes()+' bytes');
   }
@@ -198,8 +212,8 @@ const wheel = image('wheel','DetailProof/JinCi_Wheel.png','满水时沈汀站在
 const canopy = image('puppet','DetailProof/JinCi_Puppet.png','沈汀隔井望向千手木伶，深色木臂伸向雾青直棂窗前');
 const lotus = image('lotus','DetailProof/JinCi_Bloom.png','圣母殿实机画面，邑姜之影前方的莲瓣展开，沈汀可对莲座施印');
 const scene = (frame,caption) => `<figure class="game-frame">${frame}<figcaption>${caption}</figcaption></figure>`;
-const gallery = (items) => items.map(([name,caption]) =>
-  scene(image('art-'+name,'DetailProof/JinCi_'+name+'.png',caption),caption)).join('');
+const gallery = (items, folder = 'DetailProof') => items.map(([name,caption]) =>
+  scene(image('art-'+name,folder+'/JinCi_'+name+'.png',caption),caption)).join('');
 const pond = gallery([
   ['Reeds', '满水　·　石岸压入水面，睡莲漂在南廊旁。'],
   ['Crossing', '退水　·　与封面同一机位。朱栏显露，桥面通向圣母殿。'],
@@ -238,6 +252,11 @@ const suspension = gallery([
   ['Filigree', '肘轴　·　暗铜轴穿过木轮，两侧缠着旧绳。左下角是残幡和旧铃，解索要去外廊找红结。'],
   ['Impact', '坠落　·　松开第三索 0.70 秒后，盘龙配重压下木背。顺着指尖往下看，木伶即将落入井心。'],
 ]);
+const walkway = gallery([
+  ['Walkway', '沿廊　·　卷叶标出中井边界。木板从脚下延伸到红结，柱脚的石灯照亮转角。'],
+  ['LotusFoot', '柱础　·　旧铜束住朱柱，十二片石莲瓣从下方托起柱脚。'],
+], 'ArtReview/1.43');
+
 const apparition = gallery([
   ['Apparition', '邑姜之影　·　两侧绢灯让出正中暗红的帷幔，冠枝和水流的轮廓一高一低。'],
   ['Diadem', '鎏金冠饰　·　主峰高出两侧的卷叶，镂空细枝间能看见梁架。'],
@@ -361,8 +380,8 @@ const sections = files.map((file, index) => {
     '$1'+scene(grotto,'原型实机　·　双环落下后，巨鲵在池心伏地。此时既可施印，也能从高台起跳落印。')+
     '<div class="closeups">'+mire+'</div>');
   if (index===3) html = html.replace(/(<h3[^>]*>4\.2　悬梁影 · 千手木伶<\/h3>)/,
-    '$1'+scene(canopy,'原型实机　·　井边的方灯照着梁下石岸。沿外廊找红结，解开三索。木伶归静后，回到东侧设柱台布置主柱。')+
-    '<div class="closeups">'+suspension+'</div>');
+    '$1'+scene(canopy,'原型实机　·　沿木廊找红结，绕过中井，解开三索。木伶归静后，回到东侧设柱台布置主柱。')+
+    '<div class="closeups">'+suspension+walkway+'</div>');
   if (index===3) html = html.replace(/(<h3[^>]*>5\.2　莲座与水面<\/h3>)/,
     '$1'+scene(lotus,'原型实机　·　莲瓣外翻后可直接施印。主柱可以永久破甲，铜楔则能止住黑水回流。')+
     '<div class="closeups">'+apparition+'</div>');
@@ -864,7 +883,7 @@ const ids = [...output.matchAll(/\sid="([\w-]+)"/g)].map(m=>m[1]);
 assert.equal(ids.length,new Set(ids).size,'Duplicate anchor');
 for (const [,target] of output.matchAll(/href="#([^"]+)"/g)) assert(ids.includes(target),'Unresolved #'+target);
 assert.equal((output.match(/<table\b/g)||[]).length,tableCount);
-assert.equal((output.match(/<img\b/g)||[]).length,60);
+assert.equal((output.match(/<img\b/g)||[]).length,62);
 assert(output.includes('id="wardens"') && output.includes('id="cups"'),'Missing gameplay figures');
 assert(!/src=["']https?:/i.test(output),'Remote media dependency');
 writeFileSync(book,output+'\n');

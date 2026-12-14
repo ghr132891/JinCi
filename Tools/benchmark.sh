@@ -4,8 +4,8 @@ set -euo pipefail
 set -C  # Also refuse a competing writer that appears after the existence check.
 export LC_ALL=C
 cd "$(dirname "$0")/.."
-if [[ ( $# != 1 && $# != 2 ) || ( ${2:-court} != court && ${2:-court} != oldyun && ${2:-court} != oldlan && ${2:-court} != oldlingxiao && ${2:-court} != oldhuaijin && ${2:-court} != oldlangyu && ${2:-court} != oldjiyue && ${2:-court} != oldheng && ${2:-court} != sanctuary && ${2:-court} != oldzhaoying && ${2:-court} != oldlotus && ${2:-court} != oldaltar && ${2:-court} != oldregalia && ${2:-court} != cypress && ${2:-court} != oldtree && ${2:-court} != cistern && ${2:-court} != oldmire && ${2:-court} != oldhanguang && ${2:-court} != olddeep && ${2:-court} != oldabyss && ${2:-court} != oldtarn && ${2:-court} != oldcourt && ${2:-court} != columns && ${2:-court} != oldcolumns && ${2:-court} != theatre && ${2:-court} != oldtheatre && ${2:-court} != well && ${2:-court} != oldwell && ${2:-court} != gallery && ${2:-court} != oldqiansi && ${2:-court} != oldloft && ${2:-court} != oldnuo ) || ! ${1:-} =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ]]; then
-    echo "Usage: bash Tools/benchmark.sh LABEL [court|oldlingxiao|oldhuaijin|oldlangyu|oldjiyue|oldheng|oldlan|oldyun|sanctuary|oldzhaoying|oldlotus|oldaltar|oldregalia|cypress|oldtree|cistern|oldmire|oldhanguang|olddeep|oldabyss|oldtarn|oldcourt|columns|oldcolumns|theatre|oldtheatre|well|oldwell|gallery|oldqiansi|oldloft|oldnuo] (1-64 letters, digits, _ or -, start with a letter or digit)" >&2
+if [[ ( $# != 1 && $# != 2 ) || ( ${2:-court} != court && ${2:-court} != oldyun && ${2:-court} != oldlan && ${2:-court} != oldlingxiao && ${2:-court} != oldhuaijin && ${2:-court} != oldlangyu && ${2:-court} != oldjiyue && ${2:-court} != oldheng && ${2:-court} != sanctuary && ${2:-court} != oldzhaoying && ${2:-court} != oldlotus && ${2:-court} != oldaltar && ${2:-court} != oldregalia && ${2:-court} != cypress && ${2:-court} != oldtree && ${2:-court} != cistern && ${2:-court} != oldmire && ${2:-court} != oldhanguang && ${2:-court} != olddeep && ${2:-court} != oldabyss && ${2:-court} != oldtarn && ${2:-court} != oldcourt && ${2:-court} != columns && ${2:-court} != oldcolumns && ${2:-court} != theatre && ${2:-court} != oldtheatre && ${2:-court} != well && ${2:-court} != oldwell && ${2:-court} != gallery && ${2:-court} != oldlangying && ${2:-court} != oldqiansi && ${2:-court} != oldloft && ${2:-court} != oldnuo ) || ! ${1:-} =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ]]; then
+    echo "Usage: bash Tools/benchmark.sh LABEL [court|oldlingxiao|oldhuaijin|oldlangyu|oldjiyue|oldheng|oldlan|oldyun|sanctuary|oldzhaoying|oldlotus|oldaltar|oldregalia|cypress|oldtree|cistern|oldmire|oldhanguang|olddeep|oldabyss|oldtarn|oldcourt|columns|oldcolumns|theatre|oldtheatre|well|oldwell|gallery|oldlangying|oldqiansi|oldloft|oldnuo] (1-64 letters, digits, _ or -, start with a letter or digit)" >&2
     exit 2
 fi
 E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
@@ -38,19 +38,20 @@ elif [[ $room == oldlan ]]; then
     scene+=(-JinCiOldLan)
 elif [[ $room == oldyun ]]; then
     scene+=(-JinCiOldYun)
-elif [[ $room == theatre || $room == oldtheatre || $room == well || $room == oldwell || $room == gallery || $room == oldqiansi || $room == oldloft || $room == oldnuo ]]; then
+elif [[ $room == theatre || $room == oldtheatre || $room == well || $room == oldwell || $room == gallery || $room == oldlangying || $room == oldqiansi || $room == oldloft || $room == oldnuo ]]; then
     scene+=(-JinCiNuoBench)
+    if [[ $room == oldlangying ]]; then scene+=(-JinCiOldLangying); fi
     if [[ $room == oldqiansi ]]; then scene+=(-JinCiOldQiansi); fi
     # Keep Qiansi and the carved shaft for both sides of the loft comparison.
     # Earlier comparisons use the original gallery on both sides.
-    if [[ $room != gallery && $room != oldqiansi ]]; then scene+=(-JinCiOldLoft); fi
+    if [[ $room != gallery && $room != oldlangying && $room != oldqiansi ]]; then scene+=(-JinCiOldLoft); fi
     if [[ $room == oldwell || $room == well ]]; then
         scene+=(-JinCiWellBench)
     fi
     if [[ $room == theatre || $room == oldtheatre || $room == oldwell ]]; then
         scene+=(-JinCiOldWell)
     fi
-    if [[ $room != gallery && $room != oldqiansi && $room != oldloft ]]; then scene+=(-JinCiOldNuo); fi
+    if [[ $room != gallery && $room != oldlangying && $room != oldqiansi && $room != oldloft ]]; then scene+=(-JinCiOldNuo); fi
     if [[ $room == oldtheatre ]]; then
         scene+=(-JinCiOldTheatre)
     fi
@@ -125,14 +126,14 @@ if sys.argv[2] in ("sanctuary","oldzhaoying","oldlotus","oldaltar","oldregalia")
     strike = "JC_REGALIA_STRIKE t=2.000 z=1088.00 bow=2.30"
     if text.count("JC_ART_CAMERA eye=") != 1 or camera not in text or strike not in text:
         raise SystemExit(f"{log}: unexpected sanctuary camera or strike time")
-elif sys.argv[2] in ("theatre","oldtheatre","well","oldwell","gallery","oldqiansi","oldloft","oldnuo"):
+elif sys.argv[2] in ("theatre","oldtheatre","well","oldwell","gallery","oldlangying","oldqiansi","oldloft","oldnuo"):
     room=sys.argv[2]
-    model={"oldtheatre":"Theatre","gallery":"Xianyin","oldqiansi":"Qiansi","oldloft":"Qiansi"}.get(room,"Nuo")
+    model={"oldtheatre":"Theatre","gallery":"Xianyin","oldlangying":"Xianyin","oldqiansi":"Qiansi","oldloft":"Qiansi"}.get(room,"Nuo")
     link="Muling" if model=="Theatre" else model
     tag="NUO" if model=="Theatre" else model.upper()
     puppet=f"JC_{tag} body=SM_{model}Body mask=SM_{model}Mask link=SM_{link}Link votive=SM_{model}Votive"
-    inspect_loft(log.stem, text, old_loft=room not in ("gallery","oldqiansi"),
-                 old_well=room in ("theatre","oldtheatre","oldwell"), puppet=puppet)
+    inspect_loft(log.stem, text, old_loft=room not in ("gallery","oldlangying","oldqiansi"),
+                 old_well=room in ("theatre","oldtheatre","oldwell"), old_deck=room!="gallery", puppet=puppet)
     camera=("X=2250.000 Y=3630.000 Z=4720.000" if room in ("well","oldwell")
             else "X=1860.000 Y=3840.000 Z=4620.000")
     if "JC_LIGHT region=loft" not in text or f"JC_ART_CAMERA eye={camera}" not in text:

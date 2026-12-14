@@ -10,13 +10,15 @@ UE 5.9.0 C++ 第三人称动作解谜原型。新旅程从山门开始，经水�
 
 [《晋水崇影》完整游戏策划案 · 离线阅读](Design/晋水崇影-完整游戏策划案.html)　·　[分章阅读与 FigJam 对照](Design/README.md)　·　[原始角色与机关](Art/Pilgrim.md)
 
-离线版在一个 HTML 文件中保存 60 张原尺寸无损 WebP 实机图。下载后用浏览器直接打开即可，无需联网。部分图片采用 Base85 编码，显示这些图片和使用全文搜索都需要启用 JavaScript。重建时若本地缺少原图，生成器会复用现有 HTML 内对应的图片。
+离线版在一个 HTML 文件中保存 62 张原尺寸无损 WebP 实机图。下载后用浏览器直接打开即可，无需联网。部分图片采用 Base85 编码，显示这些图片和使用全文搜索都需要启用 JavaScript。重建时若本地缺少原图，生成器会复用现有 HTML 内对应的图片。
 
 [骨骼与九段动画](Art/PilgrimRig.md)　·　[黑鳞蓑衣](Art/Cloak.md)　·　[地下水宫模型](Art/Grotto.md)　·　[高梁木伶与羽人](Art/Rafters.md)　·　[邑姜之影与莲座](Art/Sanctum.md)　·　[地宫敌人感知](Design/地宫遭遇开发说明.md)　·　[原创音效](Art/PalaceAudio.md)
 
 山门到献殿已有中轴石道、可选的纸偶教学和南北两院。沿途可收集六枚泉纹拓片，通关后仍可回访补齐。沈汀使用 21 骨骼蒙皮网格和 9 段原生 UE 动画。点击播放后才会生成角色、前段院落、地宫、敌人、机关和界面。模型与源文件见[青衣纸偶、拓印台和柏树](Art/Prelude.md)。
 
 两条支线可分别完成。走水宫能取得铜楔与蓑衣，走高梁能布置盘龙柱。净化邑姜之影后，可回访庭院或在殿前按 E 独立重演。高梁侧廊和独立绕行窄道、完整结算和演出、按键重映射、单独删除旅程与发行包尚未完成。
+
+**1.43　高梁戏台 · 廊影**　沿错缝木板绕过中井，朱柱脚下是灰石莲瓣，青绿卷叶沿井口伸展。用 `bash Tools/jinci.sh rafters` 进戏台。开发版加 `-JinCiOldLangying` 可在弦音版木伶下对比旧回廊。查看[装配源文件](Art/JinCi_Langying.blend)、[网格和材质](Content/Langying)、[取材与复拍](Art/Rafters.md)及[性能记录](Art/Performance.md)。
 
 **1.42　千手木伶 · 弦音**　从戏台外廊看，青玉额坠压在黑色眼窝上方，残幡从歪笑的面具下垂入井口。青铜束带之间露出拱起的木背。长指搭住圆梁时能看见木榫和缠绳。用 `bash Tools/jinci.sh rafters` 进入戏台，开发版加 `-JinCiOldQiansi` 可换回牵丝版。查看[Blender 装配](Art/JinCi_Xianyin.blend)、[UE 模型与材质](Content/Xianyin)、[原画和动作复核](Art/Rafters.md)及[实机对照说明](Art/CharacterReview.md)。
 

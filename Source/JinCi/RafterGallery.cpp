@@ -69,8 +69,19 @@ namespace Rafter
 #endif
     }
 
-    enum Form { BeamBox, Turning, RoundBead, StoneLamp, Effigy, Wing, Knot, BellWeight, Halo, Tide, Visage, Limb, RightHand, LeftHand, Votive, Pin, Nail, Droplet, LongSilk, Enclosure, Bent, Lantern, PoolSurface, ScreenBay, PillarSet, ClimbingRail, HeaderPanel, Forms };
-    int32 ShapeCount() { return OpenShaft() ? Enclosure : Lingguang() ? Forms : ScreenBay; }
+    bool Langying()
+    {
+#if UE_BUILD_SHIPPING
+        return true;
+#else
+        static const bool Use=Xianyin() && !FParse::Param(FCommandLine::Get(),TEXT("JinCiOldLangying")) &&
+            !FParse::Param(FCommandLine::Get(),TEXT("JinCiXianyinReel"));
+        return Use;
+#endif
+    }
+
+    enum Form { BeamBox, Turning, RoundBead, StoneLamp, Effigy, Wing, Knot, BellWeight, Halo, Tide, Visage, Limb, RightHand, LeftHand, Votive, Pin, Nail, Droplet, LongSilk, Enclosure, Bent, Lantern, PoolSurface, ScreenBay, PillarSet, ClimbingRail, HeaderPanel, LongDeck, ShortDeck, Fascia, Forms };
+    int32 ShapeCount() { return OpenShaft() ? Enclosure : !Lingguang() ? ScreenBay : Langying() ? Forms : LongDeck; }
     enum Coat { OakBoard, Vermilion, AshlarStone, PaleStone, GreyTile, ScrollWork, OldBrass, Malachite, SilkRed, Charcoal, Azure, RedShade, NativeSurface, Coats };
 }
 
@@ -113,13 +124,24 @@ ARafterGallery::ARafterGallery()
     }
     if (Rafter::Lingguang())
     {
-        for (const TCHAR* Name : {TEXT("/Game/Lingguang/SM_LingguangShutter"),TEXT("/Game/Lingguang/SM_LingguangBent"),
+        for (const TCHAR* Name : {TEXT("/Game/Lingguang/SM_LingguangShutter"),Rafter::Langying() ?
+                                  TEXT("/Game/Langying/SM_LangyingBent") : TEXT("/Game/Lingguang/SM_LingguangBent"),
                                   TEXT("/Game/Lingguang/SM_LingguangRail"),TEXT("/Game/Lingguang/SM_LingguangFrieze")})
         {
             ConstructorHelpers::FObjectFinder<UStaticMesh> Found(Name);
             Shapes.Add(Found.Object);
         }
     }
+    if (Rafter::Langying())
+    {
+        for (const TCHAR* Name : {TEXT("/Game/Langying/SM_LangyingLong"),TEXT("/Game/Langying/SM_LangyingShort"),
+                                  TEXT("/Game/Langying/SM_LangyingFascia")})
+        {
+            ConstructorHelpers::FObjectFinder<UStaticMesh> Found(Name);
+            Shapes.Add(Found.Object);
+        }
+    }
+
     for (const TCHAR* Name : {TEXT("/Game/Detail/Materials/M_Boards"),TEXT("/Game/Detail/Materials/M_Posts"),
         TEXT("/Game/Detail/Materials/M_Bank"),TEXT("/Game/Detail/Materials/M_Plaster"),
         TEXT("/Game/Detail/Materials/M_Coping"),TEXT("/Game/Detail/Materials/M_Scroll"),
@@ -137,6 +159,7 @@ void ARafterGallery::Build()
     using namespace Rafter;
     const bool Legacy=OpenShaft();
     const bool Carved=Lingguang();
+    const bool Deck=Langying();
     if (Built || Shapes.Num()!=ShapeCount() || Finishes.Num()!=NativeSurface) return;
     for (const auto& Shape : Shapes) if (!Shape) return;
     for (const auto& Material : Finishes) if (!Material) return;
@@ -246,29 +269,44 @@ void ARafterGallery::Build()
         // Flush sleepers under a continuous board surface. Board lines stay
         // in the visual layer, so jumping across the corners cannot snag.
         Block(P(0,-300,-42),{Run,600,84},Basis);
-        Bar(0,-300,-45,Run,600,74,OakBoard);
-        for (int J=0;J<15;++J)
+        if (Deck)
         {
-            const double Y=-20-40*J;
-            Bar(0,Y,-4.5,Run-.45,39.25,9,OakBoard);
-            for (int K=-1;K<=1;K++)
-            {
-                const double X=Run*(K*.29+.078*((J*2)%5-2));
-                Bar(X,Y,.09,.85,38,.18,Charcoal);
-                for (double S : {-1.,1.}) Disc(X+S*4,Y,.15,1.55,.3,GreyTile);
-            }
+            // Only the central 16 m of a long run face the well. The boards
+            // continue round its two corners without narrowing the aperture.
+            Put(Long ? LongDeck : ShortDeck,NativeSurface,P(0,0,0),FVector(100.),Basis);
+            const int32 Panels=Long ? 8 : 6;
+            const double Aperture=Long ? 1600. : 1100.;
+            const double Span=Aperture/Panels;
+            for (int32 I=0;I<Panels;++I)
+                Put(Fascia,NativeSurface,P(Span*(I+.5)-Aperture*.5,-600,0),
+                    FVector(Span*.5,100.,100.),Basis);
         }
-        Bar(0,-569,1,Run,24,2,Malachite);
-        Bar(0,-553,1.2,Run,2.8,2.4,OldBrass);
-        Bar(0,-584,1.2,Run,2.8,2.4,OldBrass);
-        Bar(0,-586,-49,Run,28,99,Vermilion);
-        Bar(0,-571,-94,Run,64,17,Malachite);
-        Bar(0,-575,-104,Run,54,4,OldBrass);
-        for (int I=-2;I<=2;++I)
+        else
         {
-            const double X=I*Run/5.;
-            Bar(X,-569,1.65,62,15,1.2,ScrollWork);
-            Put(BeamBox,OldBrass,P(X,-569,2.1),{12,12,1.5},Basis*FRotator(0,45,0).Quaternion());
+            Bar(0,-300,-45,Run,600,74,OakBoard);
+            for (int J=0;J<15;++J)
+            {
+                const double Y=-20-40*J;
+                Bar(0,Y,-4.5,Run-.45,39.25,9,OakBoard);
+                for (int K=-1;K<=1;K++)
+                {
+                    const double X=Run*(K*.29+.078*((J*2)%5-2));
+                    Bar(X,Y,.09,.85,38,.18,Charcoal);
+                    for (double S : {-1.,1.}) Disc(X+S*4,Y,.15,1.55,.3,GreyTile);
+                }
+            }
+            Bar(0,-569,1,Run,24,2,Malachite);
+            Bar(0,-553,1.2,Run,2.8,2.4,OldBrass);
+            Bar(0,-584,1.2,Run,2.8,2.4,OldBrass);
+            Bar(0,-586,-49,Run,28,99,Vermilion);
+            Bar(0,-571,-94,Run,64,17,Malachite);
+            Bar(0,-575,-104,Run,54,4,OldBrass);
+            for (int I=-2;I<=2;++I)
+            {
+                const double X=I*Run/5.;
+                Bar(X,-569,1.65,62,15,1.2,ScrollWork);
+                Put(BeamBox,OldBrass,P(X,-569,2.1),{12,12,1.5},Basis*FRotator(0,45,0).Quaternion());
+            }
         }
         // The 1.24 open frame remains available for matched camera tests.
         if (Legacy)
@@ -562,7 +600,13 @@ void ARafterGallery::Build()
         Mesh->SetGenerateOverlapEvents(false);
         Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         const int32 Index=I/Coats;
-        if (Index>=ScreenBay)
+        if (Index>=LongDeck)
+        {
+            DeckParts[Index-LongDeck]=Mesh;
+            // Fascia detail below the deck falls inside its own shadow.
+            if (Index==Fascia) Mesh->SetCastShadow(false);
+        }
+        else if (Index>=ScreenBay)
         {
             LoftParts[Index-ScreenBay]=Mesh;
             // The relief sits flush against the load-bearing lintel.
@@ -582,6 +626,16 @@ void ARafterGallery::Build()
     }
     BuildEffects();
     Built=Drawn>0;
+    if (Deck)
+    {
+        UE_LOG(LogTemp,Display,TEXT("JC_LANGYING original=0 ready=%d long=%d short=%d edges=%d posts=%d solid=%d camera=%d"),
+            int(Ready()),DeckParts[0]->GetInstanceCount(),DeckParts[1]->GetInstanceCount(),DeckParts[2]->GetInstanceCount(),
+            LoftParts[1]->GetInstanceCount(),SolidBoxes,CameraBoxes);
+    }
+    else if (Carved)
+    {
+        UE_LOG(LogTemp,Display,TEXT("JC_LANGYING original=1 solid=%d camera=%d"),SolidBoxes,CameraBoxes);
+    }
     if (Carved)
     {
         UE_LOG(LogTemp,Display,TEXT("JC_LINGGUANG original=0 ready=%d bays=%d bents=%d rails=%d friezes=%d solid=%d camera=%d"),
@@ -704,6 +758,17 @@ bool ARafterGallery::Ready() const
             if (!IsValid(Part) || !Part->IsRegistered() || Part->GetInstanceCount()!=Counts[I] ||
                 Part->GetCollisionEnabled()!=ECollisionEnabled::NoCollision ||
                 Part->GetStaticMesh()!=Shapes[Rafter::ScreenBay+I]) return false;
+        }
+    }
+    if (Rafter::Langying())
+    {
+        constexpr int32 Counts[]={2,2,28};
+        for (int32 I=0;I<3;++I)
+        {
+            const auto* Part=DeckParts[I];
+            if (!IsValid(Part) || !Part->IsRegistered() || Part->GetInstanceCount()!=Counts[I] ||
+                Part->GetCollisionEnabled()!=ECollisionEnabled::NoCollision ||
+                Part->GetStaticMesh()!=Shapes[Rafter::LongDeck+I]) return false;
         }
     }
     if (Rafter::Qiansi() && (!IsValid(Streamer) || Streamer->IsVisible()!=Doll->IsVisible())) return false;
