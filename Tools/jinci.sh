@@ -37,8 +37,9 @@ case "${1:-help}" in
     done ;;
   check)
     python3 -B Prep/UE59/check_ue59.py --project "$P" --port 8599 --level "$level" ;;
-  play|palace)
+  play|palace|rafters)
     entry=''
+    if [ "$1" = rafters ]; then entry=-JinCiRafters; fi
     if [ "$1" = palace ]; then entry=-JinCiPalace; fi
     "$ED" "$P" "$level" -game ${entry:+"$entry"} -windowed -ResX=1400 -ResY=850 -NoSplash -NoLiveCoding -ModelContextProtocolPort=8600 ;;
   test|sneak|proof)
@@ -62,6 +63,8 @@ case "${1:-help}" in
       grep -q JC_SHRINE "$log"
       grep -q JC_JOURNAL "$log"
       grep -q JC_PALACE_COMPLETE "$log"
+      grep -q JC_RAFTERS_COMPLETE "$log"
+      test "$(grep -c JC_KNOT "$log")" -eq 3
       grep -q "JC_PASS full court" "$log"
       if [ "$1" = sneak ]; then
         grep -q "JC_PLUNGE foe=4" "$log"
@@ -73,11 +76,11 @@ case "${1:-help}" in
       touch Saved/proof.started
       "$ED" "$P" "${common[@]}" -windowed -ResX=1400 -ResY=850 -JinCiProof >"$output/proof.txt" 2>&1
       grep -q "LoadMap($level)" "$output/proof.txt"
-      for image in Start High Low Overview Wardens Seal Shrine Cups Bridge Gallery Cistern Wheel Newt Spell Reward; do
+      for image in Start High Low Overview Wardens Seal Shrine Cups Bridge Gallery Cistern Wheel Newt Spell Reward Rafters Rain Puppet; do
         test "Saved/JinCi_$image.png" -nt Saved/proof.started
         cp "Saved/JinCi_$image.png" "$output/JinCi_$image.png"
         echo "$PWD/$output/JinCi_$image.png"
       done
     fi ;;
-  *) echo "bash Tools/jinci.sh {build|editor|check|play|palace|test|sneak|proof|studies} [detail|surface|art|whitebox]" ;;
+  *) echo "bash Tools/jinci.sh {build|editor|check|play|palace|rafters|test|sneak|proof|studies} [detail|surface|art|whitebox]" ;;
 esac

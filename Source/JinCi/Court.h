@@ -7,6 +7,7 @@
 #include "PilgrimVisual.h"
 #include "Resonance.h"
 #include "Undercurrent.h"
+#include "Canopy.h"
 #include "Court.generated.h"
 
 UCLASS()
@@ -38,7 +39,8 @@ public:
 private:
     friend class ACourtHUD;
     enum class Action { None, Lift, Switch, Lower, Up, Wedge, Pillar, Enter, Unbind, Rotate, Cups,
-        FirstDown, FirstUp, SecondDown, SecondUp, Pump, Raise, Descend, SideDoor, LeaveSide, Plunge };
+        FirstDown, FirstUp, SecondDown, SecondUp, Pump, Raise, Descend, SideDoor, LeaveSide, Plunge,
+        Gallery, LeaveGallery, Unknot, QuietBird };
     Action Nearby() const;
     FString Prompt() const;
     FString Objective() const;
@@ -75,6 +77,18 @@ private:
     void Remember(bool Force=false);
     void Recover();
     void JumpFromStone();
+    JinCi::CanopyInput LoftInput() const;
+    void OpenLoft();
+    void CloseLoft();
+    void LoftStep(float Dt);
+    void LoftHit(int Id);
+    void LoftTest(float Dt);
+    UPROPERTY()
+    TObjectPtr<class ARafterGallery> Gallery;
+    JinCi::Canopy Crown;
+    FVector LastBoard=FVector::ZeroVector;
+    float WeightTime=-1, LoftTimer=0;
+    int LoftStage=0;
     UPROPERTY()
     FPilgrimVisual Visual;
     UPROPERTY()

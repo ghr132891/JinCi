@@ -23,7 +23,7 @@ namespace Expedition
         if (Data.Num()!=Entries+8 || Data[0]!='J' || Data[1]!='C' || Data[2]!=1 ||
             Read(Data,Entries+4)!=FCrc::MemCrc32(Data.GetData(),Entries+4)) return false;
         if (Data[3]>3 || Data[3]==2 || Data[4]>3 || Data[5]>1 || Data[6]>1 || Data[7]>3 ||
-            Data[12]>5 || Data[13]>3 || Data[14]>63 || Data[15]>1) return false;
+            Data[12]>5 || Data[13]>3 || Data[14]>63 || Data[15]>1 || Data[16]>3 || Data[17]>1) return false;
         Shrine Puzzle;
         for (int I=0;I<4;I++)
         {
@@ -32,7 +32,7 @@ namespace Expedition
         }
         Puzzle.Large=Data[12]; Puzzle.Small=Data[13];
         if (Data[3]==0 && Data[4]) return false;
-        if (Data[3]!=3 && (Data[5] || Data[6] || Data[7] || Data[14] || Data[15])) return false;
+        if (Data[3]!=3 && (Data[5] || Data[6] || Data[7] || Data[14] || Data[15] || Data[16] || Data[17])) return false;
         if (Data[3]==3 && Data[4]!=3) return false;
         if ((!Puzzle.Aligned() && (Data[7]>1 || Puzzle.Large || Puzzle.Small)) ||
             (!Puzzle.Solved() && (Data[7]>2 || (Data[14]&32))) || (Data[5] && !(Data[14]&32))) return false;
@@ -70,7 +70,7 @@ void ACourtRunner::Remember(bool Force)
     TArray<uint8> Data={'J','C',1,uint8(Stable.Phase),uint8(Bells[0].Cleared()+2*Bells[1].Cleared()),
         uint8(Stable.HasWedge),uint8(Stable.PillarReady),uint8(Station)};
     for (int V:Puzzle.Faces) Data.Add(uint8(V));
-    Data.Append({uint8(Puzzle.Large),uint8(Puzzle.Small),Mask,uint8(Won),0,0,0});
+    Data.Append({uint8(Puzzle.Large),uint8(Puzzle.Small),Mask,uint8(Won),uint8(Crown.BirdMask()),uint8(Crown.Won()),0});
     const uint32 Mark=FCrc::MemCrc32(Data.GetData(),Data.Num());
     if (!Force && Mark==LastMark) return;
 
@@ -107,6 +107,8 @@ void ACourtRunner::Recover()
     for (int I=0;I<2;I++) if (D[4]&(1<<I)) Bells[I].Clean(100);
     Progress.HasWedge=Cloak=D[5]!=0;
     Progress.PillarReady=D[6]!=0;
+    // Older records awarded the pillar directly. Preserve those journeys.
+    Crown.Restore(D[16],D[17]!=0 || Progress.PillarReady);
     for (int I=0;I<4;I++) Puzzle.Faces[I]=D[8+I];
     Puzzle.Large=D[12]; Puzzle.Small=D[13];
     GalleryFlow=Puzzle.Solved() ? 1 : 0;

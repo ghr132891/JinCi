@@ -30,12 +30,12 @@ UnderInput ACourtRunner::Sense() const
 {
     UnderInput I;
     I.Floor=Depth();
+    I.Grounded=GetCharacterMovement()->IsMovingOnGround();
     if (!I.Floor) return I;
     const auto P=GetActorLocation()-Palace::Origin(I.Floor)-FVector(0,0,90);
     I.X=P.X; I.Y=P.Y; I.Z=P.Z;
     I.Moving=GetVelocity().SizeSquared2D()>2500;
     I.Quiet=Quiet;
-    I.Grounded=GetCharacterMovement()->IsMovingOnGround();
     I.Strong=Pulse;
     I.Water=I.Floor==1 ? Palace::Pool(P.X,P.Y) :
             I.Floor==2 ? Palace::Shallow(P.X,P.Y) && GalleryFlow<.45f :

@@ -1,0 +1,247 @@
+#include "../../Source/JinCi/Canopy.h"
+#include <cassert>
+#include <cstdio>
+
+using namespace JinCi;
+
+namespace
+{
+constexpr float Tick=1.f/60;
+const CanopyInput East{1800,3950};
+
+CanopyInput At(int Id,float Offset=0)
+{
+    CanopyInput I{Canopy::KnotX(Id), Canopy::KnotY(Id)};
+    if (Id==0) I.Y-=Offset;
+    if (Id==1) I.X-=Offset;
+    if (Id==2) I.Y+=Offset;
+    return I;
+}
+
+void Advance(Canopy& C,const CanopyInput& I,int Frames,float Dt=Tick)
+{
+    for (int N=0;N<Frames;++N) C.Step(Dt,I);
+}
+
+void Release(Canopy& C,int Id)
+{
+    auto I=At(Id,185);
+    I.Holding=true;
+    const int Before=C.Count();
+    assert(C.NearKnot(I)==Id);
+    Advance(C,I,47);
+    assert(C.Count()==Before && C.Hold>.78f);
+    const auto Event=C.Step(Tick,I);
+    assert(Event.Knot==Id && !Event.Damage && Event.Victory==(Before==2));
+    assert(C.Count()==Before+1 && C.NearKnot(I)==-1 && C.Hold==0);
+    const auto Again=C.Step(Tick,I);
+    assert(!Again.Victory && Again.Knot==-1 && !C.Hold);
+}
+
+void TestOrders()
+{
+    std::array<int,3> Order{0,1,2};
+    int Tested=0;
+    do
+    {
+        Canopy C;
+        C.Restore(3,false);
+        for (int Id:Order) Release(C,Id);
+        assert(C.Won() && !C.Rain && !C.Warning && !C.Rest && C.Active==-1);
+        assert(!C.CanDelay() && !C.Delay());
+        Advance(C,East,600);
+        assert(C.Won() && !C.Warning);
+        C.Reset();
+        assert(C.Won() && C.BirdMask()==3 && C.Count()==3);
+        ++Tested;
+    }
+    while (std::next_permutation(Order.begin(),Order.end()));
+    assert(Tested==6);
+}
+
+void TestHolds()
+{
+    Canopy C;
+    C.Restore(3,false);
+    auto I=At(0,220);
+    assert(C.NearKnot(I)==0 && C.NearKnot(At(0,221))==-1);
+    I.Holding=true;
+    Advance(C,I,47);
+    I.Interrupted=true;
+    C.Step(Tick,I);
+    assert(C.Mask==0 && !C.Hold);
+    I.Interrupted=false;
+    Advance(C,I,47);
+    I.Holding=false;
+    C.Step(Tick,I);
+    assert(C.Mask==0 && !C.Hold);
+    I.Holding=true;
+    Advance(C,I,47);
+    I.Grounded=false;
+    C.Step(Tick,I);
+    assert(!C.Hold && C.NearKnot(I)==-1);
+    I.Grounded=true;
+    Advance(C,I,47);
+    I.Z=4500;
+    C.Step(Tick,I);
+    assert(!C.Hold && C.NearKnot(I)==-1);
+    I.Z=4600;
+    Advance(C,I,45);
+    auto Other=At(2,185);
+    Other.Holding=true;
+    C.Step(Tick,Other);
+    assert(C.Hold<.02f && C.Mask==0);
+    C.Step(Tick,East);
+    Release(C,2);
+    auto Fall=East;
+    Fall.Grounded=false;
+    Fall.Z=3800;
+    C.Step(Tick,Fall);
+    assert(C.Mask==4 && !C.Won());
+    C.Reset();
+    assert(C.Mask==0 && !C.Warning && !C.Rain && C.BirdMask()==3);
+    C.Restore(1,false);
+    assert(C.Birds[0].Mist==0 && C.Birds[1].Mist==75);
+    C.Restore(2,true);
+    assert(C.Birds[0].Mist==75 && C.Birds[1].Mist==0 && C.Won());
+}
+
+void TestCycle(int Hz)
+{
+    Canopy C;
+    C.Restore(3,false);
+    const float Dt=1.f/Hz;
+    assert(!C.CanDelay());
+    C.Step(Dt,East);
+    assert(C.Active==0 && C.Duration==1.5f && !C.Mask);
+    assert(C.CanDelay() && C.Delay() && !C.Delay());
+    Advance(C,East,Hz*3/2-1,Dt);
+    assert(C.Rain>2.49f && !C.Warning && !C.CanDelay());
+    int Hits=0;
+    for (int N=1; N<=Hz*5/2; ++N)
+    {
+        auto H=C.Step(Dt,At(0,145));
+        if (H.Damage)
+        {
+            assert(H.Damage==5 && H.Source==2 && N%(Hz/2)==0);
+            ++Hits;
+        }
+    }
+    assert(Hits==5 && C.Rest>2.99f && !C.Rain && C.Active==-1);
+    Advance(C,East,Hz*3,Dt);
+    assert(C.Active==1 && C.Warning>2.49f && C.Duration==2.5f && C.CanDelay());
+    Advance(C,East,Hz*5/2,Dt);
+    assert(C.Rain>2.49f);
+    for (int N=0; N<Hz*5/2; ++N) assert(!C.Step(Dt,At(1,146)).Damage);
+    Advance(C,East,Hz*3,Dt);
+    assert(C.Active==2 && C.Duration==1.5f); // Delay expired.
+    Advance(C,East,7*Hz,Dt);
+    assert(C.Active==0 && C.Mask==0);
+}
+
+void TestPending()
+{
+    Canopy C;
+    C.Restore(3,false);
+    C.Step(Tick,At(1));
+    assert(C.Active==1);
+    Release(C,2);
+    Advance(C,East,370);
+    assert(C.Active==0); // Skip south.
+    Release(C,0);
+    assert(C.Count()==2 && C.Rest>3.97f);
+    Advance(C,East,239);
+    assert(C.Active==1 && C.Warning>1.49f);
+    Advance(C,East,90);
+    auto Center=At(1);
+    Center.Holding=true;
+    Advance(C,Center,29);
+    assert(C.Hold>.47f);
+    auto H=C.Step(Tick,Center);
+    assert(H.Damage==5 && !C.Hold && !C.Won());
+    Advance(C,Center,28);
+    C.Step(Tick,At(1,170));
+    // Leaving rain clears the partial 0.5 s contact timer.
+    Advance(C,Center,2);
+    assert(C.Hold>.03f && C.Hold<.04f);
+    C.Step(Tick,East);
+    Release(C,1);
+    assert(C.Won() && !C.Rain);
+}
+
+void TestFeathers()
+{
+    Canopy C;
+    CanopyInput Rear{2010,4810};
+    assert(C.NearBird(Rear)==-1);
+    Rear.Quiet=true;
+    assert(C.NearBird(Rear)==0);
+    assert(!C.Unbind(1,Rear) && !C.Unbind(-1,Rear));
+    Rear.Grounded=false;
+    assert(!C.Unbind(0,Rear));
+    Rear.Grounded=true;
+    Rear.Visible0=false;
+    assert(!C.Unbind(0,Rear));
+    Rear.Visible0=true;
+    Rear.X=2240;
+    assert(!C.Unbind(0,Rear));
+    Rear.X=2010;
+    assert(C.Unbind(0,Rear) && !C.Unbind(0,Rear) && C.BirdMask()==1);
+    Rear.X=3680;
+    Rear.Y=3080;
+    assert(C.Unbind(1,Rear) && C.BirdMask()==3);
+
+    C=Canopy{};
+    Advance(C,East,150);
+    assert(C.Birds[0].X>2300 && C.Birds[1].X<3400 && !C.Birds[0].Alert);
+    Advance(C,East,410);
+    assert(C.Birds[0].Dwell>0 && C.Birds[0].X==3540 && C.Birds[0].Yaw==180);
+    Rear.Y=4810;
+    assert(C.Unbind(0,Rear));
+
+    C=Canopy{};
+    CanopyInput Target{2600,4810};
+    Target.Visible0=false;
+    Advance(C,Target,30);
+    assert(!C.Birds[0].Alert);
+    Target.Visible0=true;
+    Target.Quiet=true;
+    Advance(C,Target,30);
+    assert(std::abs(C.Birds[0].Alert-20)<.01f);
+    Target.Quiet=false;
+    Advance(C,Target,60);
+    assert(C.Birds[0].Warning>1.49f);
+    Advance(C,Target,73);
+    auto Miss=C;
+    auto Side=C;
+    auto Canceled=C;
+    auto Edge=C;
+    Target.Y+=71;
+    for (int J=0; J<17; ++J) assert(!Miss.Step(Tick,Target).Damage);
+    assert(Miss.Birds[0].Recover>2.49f);
+    Target.Y-=1;
+    Target.X+=210;
+    Advance(Edge,Target,16);
+    auto H=Edge.Step(Tick,Target);
+    assert(H.Source==0 && H.Damage==15 && Edge.Birds[0].Recover>2.49f);
+    Target.X+=1;
+    Advance(Side,Target,16);
+    assert(!Side.Step(Tick,Target).Damage);
+    assert(!Canceled.Clean(0,-25) && !Canceled.Clean(3,25));
+    for (int J=0;J<3;++J) assert(Canceled.Clean(0,25));
+    assert(!Canceled.Clean(0,25) && !Canceled.Birds[0].Warning);
+    Target.X=2600;
+    Target.Y=4810;
+    for (int J=0; J<17; ++J) assert(!Canceled.Step(Tick,Target).Damage);
+}
+}
+
+int main()
+{
+    TestOrders();
+    TestHolds();
+    for (int Hz : {30,60,120,144}) TestCycle(Hz);
+    TestPending();
+    TestFeathers();
+    std::puts("PASS canopy: six orders, holds, rain and bell timing at 30/60/120/144 Hz, recovery, two patrols, wind and unbinding");
+}

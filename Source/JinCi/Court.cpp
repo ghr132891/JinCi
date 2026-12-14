@@ -1,5 +1,6 @@
 #include "Court.h"
 #include "WaterPalace.h"
+#include "RafterGallery.h"
 #include "Sound/SoundWave.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/CameraActor.h"
@@ -127,7 +128,16 @@ void ACourtRunner::BeginPlay()
     Testing = FParse::Param(FCommandLine::Get(), TEXT("JinCiTest"));
     SneakTest = Testing && FParse::Param(FCommandLine::Get(), TEXT("JinCiSneak"));
     Capturing = FParse::Param(FCommandLine::Get(), TEXT("JinCiProof"));
-    if (!Capturing && FParse::Param(FCommandLine::Get(), TEXT("JinCiPalace")))
+    if (!Capturing && !Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiRafters")))
+    {
+        Journal=TEXT("JinCi_RaftersPractice_v1");
+        Progress.Phase=PondPhase::Exposed;
+        Bells[0].Clean(100); Bells[1].Clean(100);
+        Drain=Duration;
+        Sync();
+        OpenLoft();
+    }
+    else if (!Capturing && FParse::Param(FCommandLine::Get(), TEXT("JinCiPalace")))
     {
         Journal=TEXT("JinCi_PalacePractice_v1");
         Progress.Phase=PondPhase::Exposed;
@@ -143,6 +153,7 @@ void ACourtRunner::BeginPlay()
 
 void ACourtRunner::EndPlay(const EEndPlayReason::Type Reason)
 {
+    CloseLoft();
     if (IsValid(PalaceActor)) PalaceActor->Destroy();
     for (auto Post : CollisionPosts) if (Post.IsValid()) Post->Destroy();
     Super::EndPlay(Reason);
@@ -172,8 +183,10 @@ void ACourtRunner::Sync()
 
 void ACourtRunner::ReturnToStart(bool Reset)
 {
+    CloseLoft();
     if (Reset)
     {
+        Crown=Canopy{};
         Progress = {};
         Bells[0]={};
         Bells[1]={};
@@ -212,6 +225,16 @@ void ACourtRunner::ReturnToStart(bool Reset)
 ACourtRunner::Action ACourtRunner::Nearby() const
 {
     if (Riding || InGust || !Spirit.Ready() || Reading || Measuring || Passage>0) return Action::None;
+    if (Gallery)
+    {
+        const auto I=LoftInput();
+        if (!I.Grounded) return Action::None;
+        if (Crown.NearBird(I)>=0) return Action::QuietBird;
+        if (Crown.NearKnot(I)>=0) return Action::Unknot;
+        if ((!Crown.Won() || WeightTime>=1.2f) && FVector::Dist2D(GetActorLocation(),FVector(1800,3950,0))<=182)
+            return Action::LeaveGallery;
+        return Action::None;
+    }
     if (Routes(Progress).Underground)
     {
         auto Choice=DeepAction();
@@ -228,7 +251,7 @@ ACourtRunner::Action ACourtRunner::Nearby() const
     {
         if (Near(Vent)) return Action::Up;
         if (!Puzzle.Aligned() && NearHead()>=0 && Turning<=0) return Action::Rotate;
-        if (Near(Pillar) && !Progress.PillarReady) return Action::Pillar;
+        if (Near(Pillar) && !Progress.PillarReady) return Crown.Won() ? Action::Pillar : Action::Gallery;
         if (Near(Altar) && !Won) return Action::Enter;
     }
     return Action::None;
@@ -309,6 +332,24 @@ void ACourtRunner::Use()
             UE_LOG(LogTemp,Display,TEXT("JC_REWARD wedge and cloak"));
         }
         break;
+    case Action::Gallery: OpenLoft(); return;
+    case Action::LeaveGallery:
+        CloseLoft();
+        Pass(Pillar-FVector(123,0,0),0,Crown.Won() ? TEXT("东侧设柱台  ·  按 E 布柱") : TEXT("离开梁廊  ·  未解的三索复位"));
+        return;
+    case Action::QuietBird:
+    {
+        const auto I=LoftInput();
+        const int Id=Crown.NearBird(I);
+        if (Crown.Unbind(Id,I))
+        {
+            Sound(Cue::Clear,FocusPoint(Id+8));
+            Flash(TEXT("羽人  ·  解缚"));
+            UE_LOG(LogTemp,Display,TEXT("JC_FEATHER quiet=%d"),Id);
+        }
+        return;
+    }
+    case Action::Unknot: return; // Advancing the hold uses the continuously sampled key.
     case Action::Pillar: Apply(Progress,PondAction::ArmPillar); Flash(TEXT("主柱就绪  ·  回桥入殿")); break;
     case Action::Enter: Won=true; break;
     default: if (!DeepUse(Act)) return;
@@ -344,6 +385,10 @@ FString ACourtRunner::Prompt() const
     case Action::Lower: return TEXT("E    转动绞盘");
     case Action::Up: return TEXT("E    乘风登上三层");
     case Action::Wedge: return TEXT("E    取镇水铜楔");
+    case Action::Gallery: return TEXT("E    入梁廊  ·  寻三索");
+    case Action::LeaveGallery: return Crown.Won() ? TEXT("E    回东侧设柱台") : TEXT("E    撤回平台  ·  三索复位");
+    case Action::QuietBird: return TEXT("E    解开羽人背结");
+    case Action::Unknot: return TEXT("站定长按 E    解开悬索");
     case Action::Pillar: return TEXT("E    布置盘龙柱");
     case Action::Enter: return TEXT("E    确认抵达正殿");
     default: return {};
@@ -362,6 +407,11 @@ FVector ACourtRunner::Target() const
 
 FString ACourtRunner::Objective() const
 {
+    if (Gallery)
+    {
+        if (Crown.Won()) return WeightTime<1.2f ? TEXT("外配重落下") : TEXT("回东侧青环，另行布柱");
+        return TEXT("沿回廊解开三索，顺序不限");
+    }
     if (Won) return TEXT("抵达正殿   /   核心段完成");
     switch (Progress.Phase)
     {
@@ -386,7 +436,7 @@ FString ACourtRunner::Objective() const
             return Below.Open() ? TEXT("伏地中    ·    施印或空中落印") : TEXT("避开双环    ·    等待伏地");
         default: break;
         }
-        if (GetActorLocation().Z>1390) return Progress.PillarReady ? TEXT("从平台返回桥面") : TEXT("在平台尽头布置盘龙柱");
+        if (GetActorLocation().Z>1390) return Progress.PillarReady ? TEXT("从平台返回桥面") : Crown.Won() ? TEXT("在平台尽头布置盘龙柱") : TEXT("由平台尽头进入梁廊");
         return TEXT("过桥入殿   /   左下水宫   /   右乘风");
     }
 }
@@ -500,6 +550,8 @@ void ACourtRunner::Flash(const FString& Message,float Seconds)
 
 FVector ACourtRunner::FocusPoint(int Id) const
 {
+    if (Id>=10 && Id<=12) return FVector(Canopy::KnotX(Id-10),Canopy::KnotY(Id-10),4785);
+    if (Id==8 || Id==9) return FVector(Crown.Birds[Id-8].X,Crown.Birds[Id-8].Y,4760);
     if (Id>=2 && Id<8)
     {
         const auto& F=Below.Foes[Id-2];
@@ -511,6 +563,14 @@ FVector ACourtRunner::FocusPoint(int Id) const
 
 bool ACourtRunner::CanSee(int Id,float Range,float Height) const
 {
+    if (Id>=8 && Id<=12)
+    {
+        if (!Gallery || (Id>=10 ? (!Crown.CanDelay() || Id-10!=Crown.Active) : !Crown.Birds[Id-8].Mist)) return false;
+        const auto P=FocusPoint(Id);
+        const auto At=GetActorLocation();
+        return FVector::Dist2D(At,P)<=Range && FMath::Abs(At.Z-P.Z)<310 &&
+            !GetWorld()->LineTraceTestByChannel(At+FVector(0,0,42),P,ECC_Visibility,FCollisionQueryParams(NAME_None,false,this));
+    }
     if (Id>=2 && Id<8)
     {
         const auto P=FocusPoint(Id);
@@ -533,7 +593,7 @@ int ACourtRunner::ChooseBell(float Range) const
     const auto Forward=GetControlRotation().Vector().GetSafeNormal2D();
     double Best=-1;
     int Id=-1;
-    for (int I=0;I<8;++I)
+    for (int I=0;I<13;++I)
     {
         if (!CanSee(I,Range)) continue;
         const auto Delta=FocusPoint(I)-GetActorLocation();
@@ -632,7 +692,8 @@ void ACourtRunner::Advance(float Dt)
         AddMovementInput(DodgeDirection);
     }
     const bool Impact=Spirit.Step(Dt) && CanSee(Spirit.Aim,460);
-    if (Impact && Spirit.Aim>=2) DeepHit(Spirit.Aim-2,25);
+    if (Impact && Spirit.Aim>=8) LoftHit(Spirit.Aim);
+    else if (Impact && Spirit.Aim>=2) DeepHit(Spirit.Aim-2,25);
     else if (Impact)
     {
         auto& B=Bells[Spirit.Aim];
@@ -643,6 +704,7 @@ void ACourtRunner::Advance(float Dt)
         UE_LOG(LogTemp,Display,TEXT("JC_SEAL bell=%d mist=%d"),Spirit.Aim,B.Mist);
     }
     DeepStep(Dt);
+    if (Gallery && Passage<=0) LoftStep(Dt);
     if (Sliding && Spirit.Ready()) Move->StopMovementImmediately();
     for (int I=0;I<2;++I)
     {
@@ -716,9 +778,9 @@ void ACourtRunner::Controls(APlayerController& PC,float Dt)
         if (Locked<0) Flash(TEXT("自由视角"),.65f);
     }
     if (Locked>=0 && (Tap(EKeys::MouseScrollUp) || Tap(EKeys::MouseScrollDown)))
-        for (int Offset=1;Offset<8;Offset++)
+        for (int Offset=1;Offset<13;Offset++)
         {
-            const int Next=(Locked+Offset*(Tap(EKeys::MouseScrollUp) ? 1 : 7))%8;
+            const int Next=(Locked+Offset*(Tap(EKeys::MouseScrollUp) ? 1 : 12))%13;
             if (CanSee(Next,850)) { Locked=Next; break; }
         }
     float X,Y;
@@ -755,6 +817,7 @@ void ACourtRunner::Pose(float Dt)
         Spirit.Phase(MoveKind::Dodge),Spirit.Phase(MoveKind::Seal),Spirit.Phase(MoveKind::Echo),
         Spirit.Recoil>0 ? 1-Spirit.Recoil/.24f : -1,Spirit.Phase(MoveKind::Drink));
     UpdatePieces();
+    if (Gallery) Gallery->Refresh(Crown,Time,WeightTime);
 }
 
 void ACourtRunner::Tick(float Dt)
@@ -797,7 +860,7 @@ void ACourtRunner::Drive(float Dt)
                Stage,TestInput,*Loc.ToString(),Spirit.Life,Remaining(),int(Nearby()));
         FPlatformMisc::RequestExit(false);
     };
-    if ((Stage>13 && Loc.X<-4000) || StageTime>(Stage==16 ? 90 : 18)) { Fail(); return; }
+    if ((Stage>13 && Loc.X<-4000) || StageTime>((Stage==16 || Stage==20) ? 90 : 18)) { Fail(); return; }
     switch (Stage)
     {
     case 0:
@@ -907,7 +970,7 @@ void ACourtRunner::Drive(float Dt)
     case 17: Activate(Action::Up); break;
     case 18: if (!InGust && Loc.Z>1450) Next(); break;
     case 19: Walk(3510,2330); break;
-    case 20: Activate(Action::Pillar); break;
+    case 20: LoftTest(Dt); break;
     case 21: Walk(2070,2340); break;
     case 22: Walk(1450,1030); break;
     case 23: Walk(1450,0); break;
@@ -926,7 +989,7 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
     StageTime+=Dt;
-    const float Wait=Stage==0 ? 6.f : Stage==5 ? 2.6f : Stage==9 ? .93f : (Stage==10 || Stage==26) ? .19f : 1.5f;
+    const float Wait=Stage==0 ? 6.f : Stage==5 ? 2.6f : Stage==31 ? .33f : Stage==32 ? 1.f : Stage==9 ? .93f : (Stage==10 || Stage==26) ? .19f : 1.5f;
     if (StageTime<Wait) return;
     StageTime=0;
     auto Shot=[](FString Name) {
@@ -1013,6 +1076,12 @@ void ACourtRunner::TakeProof(float Dt)
         Place(Palace::Third+FVector(-117,-381,95),-51,-16);
         break;
     case 28: Shot(TEXT("JinCi_Reward")); break;
+    case 29: OpenLoft(); PC->SetControlRotation(FRotator(-3,0,0)); break;
+    case 30: Shot(TEXT("JinCi_Rafters")); break;
+    case 31: Place({2490,4610,4695},26,-15); break;
+    case 32: Shot(TEXT("JinCi_Rain")); break;
+    case 33: Place({2060,3950,4695},0,2); break;
+    case 34: Shot(TEXT("JinCi_Puppet")); break;
     default: FPlatformMisc::RequestExit(false);
     }
 }
@@ -1060,11 +1129,11 @@ void ACourtHUD::DrawHUD()
     Gauge(93,102,192,P.Breath/100.f,Jade);
     Text(FString::FromInt(P.Life),296,65,Paper);
     Text(FString::FromInt(int(P.Breath)),296,93,Paper);
-    const FString Zone=Depth==3 ? TEXT("B3   听水潭") : Depth==2 ? TEXT("B2   引泉回廊") :
+    const FString Zone=R->Gallery ? TEXT("悬梁影") : Depth==3 ? TEXT("B3   听水潭") : Depth==2 ? TEXT("B2   引泉回廊") :
         InHall ? TEXT("B1   镇水前殿") : OnTower ? TEXT("北钟楼") : TEXT("鱼沼飞梁");
     Box(W-383,24,357,Low ? 110 : 80,Ink);
     Box(W-29,24,3,Low ? 110 : 80,Low ? Jade : Gold);
-    const TCHAR* Tide=Depth==3 ? (U.Level==0 ? TEXT("高水") : U.Level==1 ? TEXT("中水") : TEXT("低水")) :
+    const TCHAR* Tide=R->Gallery ? TEXT("三层梁廊") : Depth==3 ? (U.Level==0 ? TEXT("高水") : U.Level==1 ? TEXT("中水") : TEXT("低水")) :
         Depth==2 ? (R->GalleryFlow>=1 ? TEXT("渠水已退") : TEXT("浅水")) : Depth==1 ? TEXT("四首归流") :
         (Low ? TEXT("低水位") : TEXT("高水位"));
     Text(Zone+TEXT("    /    ")+Tide,W-362,36,Low ? Jade : Gold);
@@ -1090,6 +1159,40 @@ void ACourtHUD::DrawHUD()
             Gauge(X-72,Y+32,144,1-B.Warning/1.2f,Red);
             Box(X-66,Y+44,132,24,Ink);
             Text(FString::Printf(TEXT("钟波   %.1f 秒"),B.Warning),X,Y+46,Red,1.04f,true);
+        }
+    }
+    if (R->Gallery)
+    {
+        const auto& C=R->Crown;
+        const TCHAR* Names[]={TEXT("北索"),TEXT("西索"),TEXT("南索")};
+        Box(W/2-199,24,398,109,Ink);
+        Text(FString::Printf(TEXT("千 手 木 伶      %d / 3"),C.Count()),W/2,31,Gold,1.3f,true);
+        for (int I=0;I<3;++I)
+        {
+            const bool Done=(C.Mask&(1<<I))!=0;
+            Text(FString(Names[I])+(Done ? TEXT("  已解") : TEXT("  待解")),W/2+(I-1)*119,64,Done ? Jade : I==C.Active ? Red : Paper,1.07f,true);
+        }
+        const FString State=C.Won() ? TEXT("木伶归静    ·    东侧尚有一枚龙纹") :
+            C.Active<0 ? FString::Printf(TEXT("雨歇   %.1f 秒"),C.Rest) :
+            FString::Printf(TEXT("%s    /    %s   %.1f 秒"),Names[C.Active],C.Warning>0 ? TEXT("即将落雨") : TEXT("浊雨"),C.Warning+C.Rain);
+        Text(State,W/2,96,C.Active>=0 ? Red : Jade,1.11f,true);
+        for (int I=0;I<2;I++)
+        {
+            if (!R->CanSee(I+8,1010)) continue;
+            const auto& B=C.Birds[I];
+            const auto Mark=Project(R->FocusPoint(I+8)+FVector(0,0,145));
+            const float X=Mark.X/S,Y=Mark.Y/S-28;
+            if (Mark.Z<=0 || X<95 || X>W-95 || Y<149 || Y>H-170) continue;
+            Box(X-85,Y-5,170,51,Ink);
+            Text(B.Warning>0 ? TEXT("羽人  /  风痕") : B.Dwell>0 ? TEXT("羽人  /  停靠") : TEXT("羽人  /  巡游"),
+                 X,Y,R->Locked==8+I ? Gold : Paper,1.06f,true);
+            Gauge(X-68,Y+22,136,B.Mist/75.f,Jade);
+            Gauge(X-68,Y+32,136,B.Warning>0 ? 1-B.Warning/1.5f : B.Alert/100,B.Warning>0 ? Red : Gold);
+        }
+        if (!C.Won() && R->Prompt().IsEmpty())
+        {
+            Box(W/2-340,H-117,680,36,Ink);
+            Text(TEXT("避开红圈，在铃穗旁长按 E    ·    施印击中亮铃可让下一轮预警延长一秒"),W/2,H-109,Paper,1.08f,true);
         }
     }
     if (Depth>0)
@@ -1160,6 +1263,7 @@ void ACourtHUD::DrawHUD()
     {
         Box(W/2-174,H*.755f,348,48,Ink);
         Text(Prompt,W/2,H*.755f+10,R->Wet>0 ? Red : Gold,1.43f,true);
+        if (R->Gallery && R->Crown.Hold>0) Gauge(W/2-160,H*.755f+41,320,R->Crown.Hold/.8f,Jade);
         if (U.Hold>0) Gauge(W/2-160,H*.755f+41,320,U.Hold,Jade);
     }
     if (OnTower && R->Remaining())
@@ -1219,6 +1323,17 @@ void ACourtHUD::DrawHUD()
         else
         {
             Text(TEXT("行 泉 手 记"),X+40,Y+28,Gold,1.8f);
+            if (R->Gallery)
+            {
+                Text(TEXT("飞 羽 绕 悬 梁"),X+42,Y+87,Jade,1.2f);
+                Text(TEXT("北、西、南三索，任选顺序。靠近铃穗，站稳按住 E 0.8 秒。"),X+42,Y+124,Paper);
+                Text(TEXT("风铃先响，浊雨随后。内侧踏板可以避开雨圈，受击会打断解扣。"),X+42,Y+160,Paper);
+                Text(TEXT("羽人停靠时按住 Ctrl 从背后缓行靠近，按 E 解缚。"),X+42,Y+196,Paper);
+                Text(TEXT("失足扣 10 生命，保留三索进度。退出或生命归零时未完成的三索复位。"),X+42,Y+249,Jade,1.05f);
+                Text(TEXT("木伶归静后返回东侧青环，另按 E 布置盘龙柱。"),X+42,Y+284,Paper);
+                Text(TEXT("Tab    合上手记"),X+42,Y+388,Gold,1.18f);
+                return;
+            }
             Text(TEXT("浊 水 掩 古 桥"),X+42,Y+87,Jade,1.2f);
             Text(TEXT("循风上廊，助跑越过金边缺口。开南台，再过横桥到北钟楼。"),X+42,Y+124,Paper);
             Text(TEXT("阵卫双环将合时回响，或施印消浊。缓行可从背面解缚。"),X+42,Y+160,Paper);

@@ -1,0 +1,55 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "RafterGallery.generated.h"
+
+namespace JinCi { struct Canopy; }
+class UInstancedStaticMeshComponent;
+class UPointLightComponent;
+class UStaticMeshComponent;
+class UMaterialInterface;
+class UStaticMesh;
+
+// Temporary upper story. Its independent collision disappears with the actor.
+UCLASS()
+class ARafterGallery : public AActor
+{
+    GENERATED_BODY()
+public:
+    ARafterGallery();
+    void Build();
+    void Refresh(const JinCi::Canopy& C,float Time,float FallTime);
+    bool Ready() const;
+private:
+    UPROPERTY()
+    TArray<TObjectPtr<UStaticMesh>> Shapes;
+
+    UPROPERTY()
+    TArray<TObjectPtr<UMaterialInterface>> Finishes;
+
+    // Registered components belong to this actor. The handles below address
+    // separate moving pieces without searching for actors on each game tick.
+    using Piece=UStaticMeshComponent;
+    struct StringSet
+    {
+        Piece *Bell=nullptr, *Cord=nullptr, *Tether=nullptr, *Mark=nullptr, *Released=nullptr;
+        float RecoilAt=-1;
+    };
+    struct WingSet
+    {
+        Piece *Figure=nullptr, *Wake=nullptr, *Flash=nullptr;
+        UInstancedStaticMeshComponent* Stripe=nullptr;
+    };
+    StringSet Knots[3];
+    WingSet Wings[2];
+    Piece *Doll=nullptr, *Weight=nullptr, *LiftCord=nullptr, *ExitMark=nullptr, *ExitPulse=nullptr;
+    Piece *Hands[2]={}, *Burst[2]={}, *Danger=nullptr, *ClockFace=nullptr, *Cloud=nullptr;
+    UInstancedStaticMeshComponent *Drops=nullptr, *Spray=nullptr;
+    UPointLightComponent* WarningLamp=nullptr;
+    TArray<Piece*> Drawables;
+    TArray<FTransform> Scratch;
+    int32 LastMask=-1;
+    bool Built=false;
+    void BuildEffects();
+};
