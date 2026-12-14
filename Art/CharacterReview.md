@@ -1,6 +1,6 @@
 # 沈汀与水宫异象 · 美术复核
 
-## 1.31 造型依据
+## 1.32 造型依据
 
 沈汀的造型依据是英俊、沉稳的古风青年男主。嵌玉莲冠、偏分碎发、飞鹭云肩和露指护手是本作的造型细化。重塑五官后补拍正侧脸，在檐下检查眼睑、发际、鼻梁和下颌，再以背面马尾、披巾与水纹扣核对游玩时的轮廓。建模、权重与复验步骤见[行泉使沈汀](PilgrimRig.md)。
 
@@ -75,17 +75,17 @@ bash Tools/jinci.sh proof
 
 ## 导入与回读
 
-[可执行的 UE 导入脚本](../Tools/atelier_import.py)与[材质生成器](../Tools/atelier_materials.py)保留 `/Game/Atelier` 的原男主与巨鲵。当前[巨鲵](Grotto.md)在 `/Game/Deep`，水面、潭底和旧版巨鲵在 `/Game/Abyss`，更早一版保留在 `/Game/Mire`。当前男主存于 `/Game/Jiyue`，面部、青丝、金饰和织锦使用[独立材质](../Tools/jiyue_materials.py)。现有工程可直接运行。在工程根目录用以下命令只读复核。
+[可执行的 UE 导入脚本](../Tools/atelier_import.py)与[材质生成器](../Tools/atelier_materials.py)保留 `/Game/Atelier` 的原男主与巨鲵。当前[巨鲵](Grotto.md)在 `/Game/Deep`，水面和潭底在 `/Game/Tarn`，上一套水面、潭底和旧版巨鲵在 `/Game/Abyss`，更早一版保留在 `/Game/Mire`。当前男主存于 `/Game/Langyu`，面部、青丝、金饰和织锦使用[独立材质](../Tools/langyu_materials.py)。现有工程可直接运行。在工程根目录用以下命令只读复核。
 
 ```bash
 ED="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 "$ED" "$PWD/JinCi.uproject" '-ini:Engine:[ConsoleVariables]:Interchange.FeatureFlags.Import.FBX=False' \
-  -ModelContextProtocolPort=8611 -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiJiyue -JinCiHeroOnly \
+  -ModelContextProtocolPort=8611 -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiLangyu -JinCiHeroOnly \
   -run=pythonscript -script="$PWD/Tools/atelier_import.py" -unattended -nullrhi \
   -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding -stdout -FullStdOutLogOutput
 ```
 
-仅在缺失精修资源的开发副本中，按[沈汀源模型](PilgrimRig.md)和[旧版巨鲵分件](Grotto.md)生成 FBX。新男主网格来自 `Saved/Jiyue/mesh/SK_ShenTingJiyue.fbx`。把 `-JinCiJiyue` 换成 `-JinCiHeng` 可回读 1.26 至 1.28 的男主，换成 `-JinCiLan` 可回读 1.23 至 1.25 的男主，换成 `-JinCiYun` 可回读 1.20 至 1.22 的男主，换成 `-JinCiJade` 可回读 1.17 至 1.19 的男主，换成 `-JinCiHeron` 可回读 1.14 至 1.16 的男主，换成 `-JinCiWillow` 可回读 1.11 至 1.13 的男主。六者都不加时回读 1.8 的男主。去掉 `-JinCiHeroOnly` 可一并检查旧版巨鲵。在上述命令中加 `-JinCiAtelierApply` 只补缺失资产，再移除开关重新打开进程读回。已有资源只核验，避免覆盖美术手动编辑。核对 `JC_HERON_IMPORT`、`JC_ATELIER_RIG` 和 `JC_ATELIER_OK`。没有本地 FBX 清单时，回读仍核验网格、骨骼、动作和材质，跳过与生成清单的面数和尺寸比较。
+仅在缺失精修资源的开发副本中，按[沈汀源模型](PilgrimRig.md)和[旧版巨鲵分件](Grotto.md)生成 FBX。新男主网格来自 `Saved/Langyu/mesh/SK_ShenTingLangyu.fbx`。把 `-JinCiLangyu` 换成 `-JinCiJiyue` 可回读 1.29 至 1.31 的男主，换成 `-JinCiHeng` 可回读 1.26 至 1.28 的男主，换成 `-JinCiLan` 可回读 1.23 至 1.25 的男主，换成 `-JinCiYun` 可回读 1.20 至 1.22 的男主，换成 `-JinCiJade` 可回读 1.17 至 1.19 的男主，换成 `-JinCiHeron` 可回读 1.14 至 1.16 的男主，换成 `-JinCiWillow` 可回读 1.11 至 1.13 的男主。不指定版本时回读 1.8 的男主。去掉 `-JinCiHeroOnly` 可一并检查旧版巨鲵。在上述命令中加 `-JinCiAtelierApply` 只补缺失资产，再移除开关重新打开进程读回。已有资源只核验，避免覆盖美术手动编辑。核对 `JC_HERON_IMPORT`、`JC_ATELIER_RIG` 和 `JC_ATELIER_OK`。没有本地 FBX 清单时，回读仍核验网格、骨骼、动作和材质，跳过与生成清单的面数和尺寸比较。
 
 ## 接回工程时检查
 
@@ -97,13 +97,23 @@ ED="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Content
 
 1.16 的对照页在本机 `Saved/ArtReview/JinCi-1.16.html`。沿用 1.15 的四个木伶固定机位与三个游玩视角，额外记录长指扣梁、退掌和幡铃。用 `bash Tools/theatre_reel.sh` 以每秒 30 帧录制 12 秒演示。最后一段通过预设解索状态展示配重落下。
 
+### 1.32 沈汀 · 朗玉
+
+打开本机 `Saved/ArtReview/JinCi-1.32.html` 对照霁月和朗玉。十九组中，十三组沿用原角色固定机位，三组是跟随视角，另三组是发冠和肩颈同框的方形肖像。固定机位比相机坐标、朝向和视场角，跟随视角按动作和游玩阶段对照。
+
+第一稿的下睑在斜光下投出一道深弧，颧骨两侧的红色也太集中。调整下睑轮廓与颧面的衔接，拉长眼尾，减少眼白亮度和唇峰起伏。偏分发束下方原来能看见发根的尖角，复拍前收回发根并把额角短发拆成几组。用 HeronRest、HeronBlink 和 HeronFocus 同位复查。HeroTurn 检查耳廓、发冠与偏分，HeroCoat 检查长马尾、交领和抬肩线。
+
+方形肖像为实机专用取景，独立设置焦距与景深。固定正侧脸和游玩画面保留原相机。短片 `Saved/ArtReview/JinCi-Langyu-1.32.mp4` 的四段运镜各三秒，动作由演示脚本触发。复拍与模型检查见[行泉使沈汀](PilgrimRig.md)。
+
+下一轮轮到怪物。回到 JinCi 原板第 23 区的千手木伶细节图，复查倒悬主体、裂面、木掌与指节、幡铃的比例和摆动。以 Mask、Hook、Unhook 和 Suspended 的同机位复查动作提示能否从木构背景里辨认。
+
 ### 1.31 听水潭 · 石岸水影
 
 本机 `Saved/ArtReview/JinCi-1.31.html` 的前五组为潭岸专用镜头。先保持视角不动，切换满潭、半潭与干池，比较灯影、机座石缝和露出水面的金边。首版半潭的朱柱倒影接到灰石柱根，干池苔斑过密，旧水痕几乎不可见。复拍时把柱根单独着色，打散苔斑，在两档旧水线下补深色洇痕。第四组查看莲瓣旁的垂叶，第五组从阶下检查木梁及四处柱脚。
 
 再看九组巨鲵近景与五组游玩镜头。巨鲵沿用 1.30 蚀鼎版，按第 23 区分镜检查满水潜游、半水追声和低水伏地。NewtReach 与 NewtPull 为观察划水动作临时隐藏潭面。四段实机短片保存在 `Saved/ArtReview/JinCi-Tarn-1.31.mp4`，每段三秒，镜头和水机进度由演示脚本控制。
 
-**下一轮沈汀**　正脸的下眼睑太平，嘴角与颧面缺少明暗层次。侧脸下唇到下颌的转折偏硬，额前主发束和颈侧马尾仍有大片相同的暗色。以 Gaze、Profile 和 ThreeQuarter 对照年轻男主的眉眼、唇峰、下颌与颈线。用眨眼、凝神和施印动作复查两侧眼睑与额发。
+**1.31 记录的沈汀问题**　正脸的下眼睑太平，嘴角与颧面缺少明暗层次。侧脸下唇到下颌的转折偏硬，额前主发束和颈侧马尾仍有大片相同的暗色。以 Gaze、Profile 和 ThreeQuarter 对照年轻男主的眉眼、唇峰、下颌与颈线。用眨眼、凝神和施印动作复查两侧眼睑与额发。
 
 ### 1.30 溺泉守 · 蚀鼎
 

@@ -47,7 +47,7 @@ def inspect_garden(name, text, expected, *, old_tree=False):
     require(tuple(built) == expected, f"{name} 植被创建顺序应为 {expected}，实际为 {built}")
 
 
-def inspect_hero(name, text, model="Jiyue"):
+def inspect_hero(name, text, model="Langyu"):
     # The class default object and spawned characters must agree, including
     # after traversal or retry. A single matching startup record is insufficient.
     rigs = set(re.findall(r"\bJC_PILGRIM mesh=[^\r\n]+", text))

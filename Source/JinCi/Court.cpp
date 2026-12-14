@@ -300,6 +300,7 @@ void ACourtRunner::BeginPlay()
               FParse::Param(FCommandLine::Get(),TEXT("JinCiSwimReel")) ? 170 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiHeronReel")) ? 190 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiJadeReel")) ? 190 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiLangyuReel")) ? 190 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiJiyueReel")) ? 190 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiHengReel")) ? 190 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiLanReel")) ? 190 :
@@ -2087,6 +2088,7 @@ void ACourtRunner::TakeProof(float Dt)
     }
     if (Stage==190)
     {
+        static const bool LangyuReel=FParse::Param(FCommandLine::Get(),TEXT("JinCiLangyuReel"));
         static const bool JiyueReel=FParse::Param(FCommandLine::Get(),TEXT("JinCiJiyueReel"));
         static const bool HengReel=FParse::Param(FCommandLine::Get(),TEXT("JinCiHengReel"));
         static const bool LanReel=FParse::Param(FCommandLine::Get(),TEXT("JinCiLanReel"));
@@ -2100,7 +2102,7 @@ void ACourtRunner::TakeProof(float Dt)
         if (Take==4)
         {
             UE_LOG(LogTemp,Display,TEXT("JC_%s_REEL frames=360 fps=30"),
-                JiyueReel ? TEXT("JIYUE") : HengReel ? TEXT("HENG") : LanReel ? TEXT("LAN") :
+                LangyuReel ? TEXT("LANGYU") : JiyueReel ? TEXT("JIYUE") : HengReel ? TEXT("HENG") : LanReel ? TEXT("LAN") :
                 YunReel ? TEXT("YUN") : JadeReel ? TEXT("JADE") : TEXT("HERON"));
             Stage=191;
             FPlatformMisc::RequestExit(false);
@@ -2133,7 +2135,7 @@ void ACourtRunner::TakeProof(float Dt)
             {42.,22.,45.,51.,213.,47.,8.,19.},
             {-49.,-11.,56.,61.,193.,34.,-3.,0.}
         };
-        const Cut& Lens=(LanReel || HengReel || JiyueReel) ? LanPortrait[Take] :
+        const Cut& Lens=(LanReel || HengReel || JiyueReel || LangyuReel) ? LanPortrait[Take] :
             (JadeReel || YunReel) ? Portrait[Take] : Study[Take];
         const FVector Focus=GetActorLocation()+FVector(0,0,FMath::Lerp(Lens.StartZ,Lens.EndZ,Alpha))+
             GetActorForwardVector()*Lens.Along;
@@ -2144,7 +2146,8 @@ void ACourtRunner::TakeProof(float Dt)
             LensActor->SetActorLocationAndRotation(Eye,(Focus-Eye).Rotation());
         if (Offset>=0)
             FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
-                FString::Printf(TEXT("%s_%04d.png"),JiyueReel ? TEXT("Jiyue/reel/Jiyue") :
+                FString::Printf(TEXT("%s_%04d.png"),LangyuReel ? TEXT("Langyu/reel/Langyu") :
+                    JiyueReel ? TEXT("Jiyue/reel/Jiyue") :
                     HengReel ? TEXT("Heng/reel/Heng") :
                     LanReel ? TEXT("Lan/reel/Lan") :
                     YunReel ? TEXT("Yun/reel/Yun") :
@@ -2441,6 +2444,12 @@ void ACourtRunner::TakeProof(float Dt)
         if (FParse::Param(FCommandLine::Get(),TEXT("JinCiTarnStudy"))) Stage=370;
         break;
     case 81:
+        if (FParse::Param(FCommandLine::Get(),TEXT("JinCiHeroAlbum")))
+        {
+            if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+            Stage=380;
+            break;
+        }
         if (FParse::Param(FCommandLine::Get(),TEXT("JinCiColumnsStudy")))
         {
             Sync();
@@ -2608,6 +2617,43 @@ void ACourtRunner::TakeProof(float Dt)
         break;
     }
     case 188: Shot(TEXT("JinCi_HeronSilk")); Stage=109; break;
+    // Three square plates keep the entire coronet and both collar seams
+    // in view. Focus on the upper face rather than the courtyard behind it.
+    case 380:
+    case 382:
+    case 384:
+    {
+        struct FPlate { double Yaw, X, Y, Z, Target; float Fov, Intent; };
+        static constexpr FPlate Album[]={
+            {-155.,-207.,-52.,65.,66.,30.8f,.14f},
+            {-130.,-228.,-18.,63.,66.,30.f,.35f},
+            {-157.,-131.,-203.,59.,56.,38.2f,.58f}};
+        const auto& Frame=Album[(Stage-381)/2];
+        SetActorRotation(FRotator(0,Frame.Yaw,0));
+        Visual.StudyExpression(0,Frame.Intent);
+        const FVector Eye=GetActorLocation()+FVector(Frame.X,Frame.Y,Frame.Z);
+        const FVector Aim=GetActorLocation()+FVector(0,0,Frame.Target);
+        const FVector Brow=GetActorLocation()+GetActorForwardVector()*8.+FVector(0,0,68.);
+        ArtCamera(Eye,Aim,Frame.Fov);
+        if (auto* Camera=Cast<ACameraActor>(PC->GetViewTarget()))
+        {
+            auto& Settings=Camera->GetCameraComponent()->PostProcessSettings;
+            Settings.bOverride_DepthOfFieldFocalDistance=true;
+            Settings.bOverride_DepthOfFieldFstop=true;
+            Settings.bOverride_DepthOfFieldSensorWidth=true;
+            Settings.DepthOfFieldFocalDistance=FVector::DotProduct(Brow-Eye,(Aim-Eye).GetSafeNormal());
+            Settings.DepthOfFieldFstop=4.5f;
+            Settings.DepthOfFieldSensorWidth=36.f;
+        }
+        break;
+    }
+    case 381: Shot(TEXT("JinCi_HeroBrow")); break;
+    case 383: Shot(TEXT("JinCi_HeroTurn")); break;
+    case 385: Shot(TEXT("JinCi_HeroCoat")); break;
+    case 386:
+        UE_LOG(LogTemp,Display,TEXT("JC_HERO_ALBUM shots=3"));
+        FPlatformMisc::RequestExit(false);
+        return;
     case 109:
         if (FParse::Param(FCommandLine::Get(),TEXT("JinCiJadeStudy")))
         {

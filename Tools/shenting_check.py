@@ -143,7 +143,7 @@ def sculpts(mesh):
 def iris_visibility(mesh, xyz, targets):
     """Cast frontal rays through each iris as both shape keys vary.
 
-    Jiyue, Heng, Lan and Yun use the Lacquer slot for the iris, Skin for both lids and glints.
+    Langyu, Jiyue, Heng, Lan and Yun use the Lacquer slot for the iris, Skin for both lids and glints.
     Restrict the cast to the central eye so no fringe or ear is in view.
     """
     from mathutils.bvhtree import BVHTree
@@ -310,13 +310,13 @@ def check(source, fbx, manifest):
     assert not rig.data.bones['Waist'].use_connect
     expected = diagnose(mesh, rig, bind, 'SOURCE')
     faces=sculpts(mesh)
-    if any(model in fbx.name for model in ('Heron', 'Jade', 'Yun', 'Lan', 'Heng', 'Jiyue')):
+    if any(model in fbx.name for model in ('Heron', 'Jade', 'Yun', 'Lan', 'Heng', 'Jiyue', 'Langyu')):
         assert faces
     samples = {}
     for key, bones, points in poses(rig, bind, mesh):
         np.testing.assert_allclose(bones, moves[key], atol=1e-4, err_msg=str(key))
         samples[key] = points
-    highlight_check=any(model in fbx.name for model in ('Jiyue','Heng'))
+    highlight_check=any(model in fbx.name for model in ('Langyu','Jiyue','Heng'))
     detailed_eyes=highlight_check or 'Lan' in fbx.name
     if detailed_eyes:
         sleeve_clearance(mesh, expected[1], bind, samples)
@@ -340,7 +340,7 @@ def check(source, fbx, manifest):
         iris_visibility(mesh, actual[0], reopened)
     if detailed_eyes:
         iris_angles(mesh, actual[0], reopened, glints=highlight_check)
-    if 'Jiyue' in fbx.name:
+    if 'Jiyue' in fbx.name or 'Langyu' in fbx.name:
         fringe_clearance(mesh, actual[0], reopened)
     for name,coords in faces.items():
         np.testing.assert_allclose(coords,reopened[name],atol=.0001)

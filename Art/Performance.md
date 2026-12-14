@@ -408,8 +408,8 @@ python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/AltarNew[12].c
 
 ```bash
 bash Tools/benchmark.sh JiyueOld1 oldheng
-bash Tools/benchmark.sh JiyueNew1 court
-bash Tools/benchmark.sh JiyueNew2 court
+bash Tools/benchmark.sh JiyueNew1 oldjiyue
+bash Tools/benchmark.sh JiyueNew2 oldjiyue
 bash Tools/benchmark.sh JiyueOld2 oldheng
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/JiyueOld[12].csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/JiyueNew[12].csv
@@ -467,4 +467,30 @@ bash Tools/benchmark.sh TarnNew2 cistern
 bash Tools/benchmark.sh TarnOld2 oldtarn
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/TarnOld[12].csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/TarnNew[12].csv
+```
+
+## 1.32 沈汀 · 朗玉
+
+2026 年 12 月 15 日，Apple M4、24 GB，UE 5.9 Mac Development，Metal，1920 × 1080。献殿高水位，沈汀背对相机，视点（−4593.9233，84，673.6093），俯角 10°。按霁月、朗玉、朗玉、霁月的顺序独立启动。同一个构建，两版均保留听水潭的石岸与灯影。每次采集 520 帧，去掉前 120 帧。合并同版两轮原始帧后再取第 95 百分位。
+
+| 版本与轮次 | 帧数 | 平均帧时 ms | 帧 / 秒 | 第 95 百分位 ms | GPU ms | 游戏线程 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| LangyuOld1 | 400 | 20.20 | 49.51 | 21.63 | 19.87 | 1.42 |
+| LangyuOld2 | 400 | 20.29 | 49.29 | 21.62 | 19.95 | 1.43 |
+| 霁月合并 | 800 | 20.24 | 49.40 | 21.62 | 19.91 | 1.42 |
+| LangyuNew1 | 400 | 20.38 | 49.06 | 21.73 | 20.04 | 1.43 |
+| LangyuNew2 | 400 | 20.36 | 49.11 | 22.00 | 20.04 | 1.41 |
+| 朗玉合并 | 800 | 20.37 | 49.08 | 21.87 | 20.04 | 1.42 |
+
+朗玉比霁月多 12,568 个三角面。平均帧时和 GPU 耗时各增加 0.13 毫秒，游戏线程均值不变。两版场景实例均值分别为 365.16 和 360.47。这个视角主要看到马尾和背部，且场景实例数有波动，不能将差值完全归因于模型，也不能外推至面部特写或交战。两版都尚未达到每秒 60 帧的目标。
+
+复测请更换标签，保留已有 CSV。
+
+```bash
+bash Tools/benchmark.sh LangyuOld1 oldjiyue
+bash Tools/benchmark.sh LangyuNew1 court
+bash Tools/benchmark.sh LangyuNew2 court
+bash Tools/benchmark.sh LangyuOld2 oldjiyue
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/LangyuOld[12].csv
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/LangyuNew[12].csv
 ```

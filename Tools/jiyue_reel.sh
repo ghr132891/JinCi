@@ -28,7 +28,7 @@ import sys
 from Tools.check_playtest import inspect_hero
 
 text = Path(sys.argv[1]).read_text(errors="replace")
-inspect_hero("短片", text)
+inspect_hero("短片", text, "Jiyue")
 assert re.findall(r"JC_ART_CAMERA eye=.*?fov=([\d.]+)", text) == ["15.4", "27.0", "47.0", "34.0"]
 assert re.findall(r"JC_MOTION (\d+) aim=(-?\d+)", text) == [("3", "-1"), ("2", "-1")]
 shots = re.findall(r'Tracing Screenshot "Jiyue_(\d+)" taken with size: 1280 x 800',text)
