@@ -12,7 +12,40 @@
 
 盲渊巨鲵的脚掌底面在模型局部 Z=0。池底同样位于第三层原点的 Z=0。原先退水后仍有 1 至 15 厘米的上下漂动。1.7 中，水位离模型起浮高度不足 36 厘米时逐渐收小浮动，退水后脚掌落地。中水位和高水位沿用原有高度，背印的位置、净化判定和回响时机不变。1.7 的整件网格保留作对照。用[固定近景](CharacterReview.md)中的 NewtProfile 对照足底，以 NewtHead 检查面部细节。
 
-## 盲渊巨鲵精修版
+## 1.13 盲渊巨鲵 · 溺泉守
+
+[可编辑模型](JinCi_Mire.blend)　·　[UE 资产](../Content/Mire)　·　[头部](../Tools/mire_face.py)　·　[四肢](../Tools/mire_limbs.py)　·　[残鼎与骨架](../Tools/mire_rig.py)
+
+对照 [JinCi 图板](https://www.figma.com/board/PNWXKxLCyifCOk1F9SKIZC/JinCi?node-id=0-1) 第 23 区的巨鲵海报及三段水位配图。主图里的头部宽扁，眼睛退化，口须下垂，黑褐色的湿皮裹着背部的青铜残鼎。配图从高处看，器口呈圆弧。游戏模型保留方形器身，在上缘叠一圈缺口铜箍，四根断足的高度各不相同。沿器身下缘布置湿润的筋络与铜绿，避免鼎像放在平背上的独立道具。铜器中央三道水纹、悬空的落印提示与前四后五的趾数是游戏演绎。
+
+**蒙皮**　Blender 源网格有 156,248 个顶点，54,949 个有多重权重。UE 首级网格共 306,096 个三角面。25 根骨骼中，16 根控制四肢，每肢从上臂到趾端分四段。余下 9 根控制根部、胸腔、头、下颌、两组口须和三段尾部。趾端成组活动。原三件静态网格保留在 `/Game/Atelier`。运行时只显示当层的网格，移动、施印与碰撞继续使用原规则。
+
+**游动与落地**　[关节驱动](../Source/JinCi/MireVisual.cpp)每帧从绑定姿势计算旋转，尾部每一节比上一节晚 0.137 秒。高水巡游时对角肢配对，中水追声时增大回划幅度。水位下降到 58 厘米时四肢回到伏地姿势。蓄力时抬头、张开下颌，预警结束前收口。[划水曲线](../Source/JinCi/NewtStroke.h)和[离线探针](../Prep/UE59/test_newtstroke.cpp)覆盖不同帧率、两次排水与前后脚趾端运动。探针检查关节和几何采样点，最终蒙皮还需看实机画面。
+
+**皮肤与水线**　皮肤和铜器在蒙皮前的局部位置上采样三维斑纹，使手肘弯曲时色斑留在皮肤上。初次采图遇到着色器编译进程退出，旧采图已剔除。最终重拍检查了皮肤的高光和铜锈。B3 独用 `M_MireWater`，以两层法线、视向高光和深度渐隐表现波面。浅处能看到前掌，水深时压暗池底。高光是材质模拟。
+
+### 复验与重建
+
+在工程根目录运行。下方指令只读核对已导入的网格、骨架、材质和碰撞。有 `Saved/Mire/rig.json` 时另核对骨骼层级和绑定位置，允许偏差小于 0.025 厘米。成功时输出 `JC_MIRE_VERIFY`。
+
+```bash
+E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+  '-ini:Engine:[ConsoleVariables]:Interchange.FeatureFlags.Import.FBX=False' \
+  -ModelContextProtocolPort=8611 -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum \
+  -run=pythonscript -script="$PWD/Tools/mire_import.py" -unattended -nullrhi -nosound \
+  -nop4 -NoSplash -NoShaderCompile -NoLiveCoding -stdout -FullStdOutLogOutput
+```
+
+若要从参数重新生成副本，可运行下列命令。输出在 `Saved/Mire/`，包括 `draft.blend`、`SK_Mire.fbx` 和 `rig.json`。保留人工修改时请从源文件单独导出。`--publish` 仅用于首次创建可编辑模型，已存在时会中止。仅在需要补齐缺失资产的开发副本中，给上面的指令加 `-JinCiMireApply`，再移除该参数，另起进程复验。
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 -P Tools/newt_detail.py -- --mire
+```
+
+**动作复拍**　先编译开发版，在有 Xcode 的 Mac 上运行 `bash Tools/mire_reel.sh`。若已有影片，可在命令后指定新的 MP4 文件名。每段预热 24 帧，再拍 90 帧，依次展示高水、中水、第二次排水和干池预警。使用测试场景中的固定相机和预设运动路径，逐帧调用实际模型与水位更新。静音影片为 1280 × 800、30 帧每秒，共 12 秒，导出后逐帧解码复验。实际路线和存档由 `test` 与 `sneak` 单独检查。
+
+## 1.8 盲渊巨鲵精修版
 
 [可编辑源文件](JinCi_NewtDetail.blend)与[生成脚本](../Tools/newt_detail.py)独立保存。造型参考 [JinCi 图板](https://www.figma.com/board/PNWXKxLCyifCOk1F9SKIZC/JinCi?node-id=0-1) 第 23、24 区的怪物海报。躯干以深褐斑纹、湿亮疣粒和横向皮褶表现伏在水底的巨鲵。头部有闭合的眼睑、鼻孔内缘、口角和垂须。四足带有弯曲的趾蹼，前四趾、后五趾，随躯干整体运动。
 

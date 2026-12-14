@@ -1,6 +1,7 @@
 #include "WaterPalace.h"
 #include "Undercurrent.h"
-#include "NewtMotion.h"
+#include "Components/PoseableMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "Resonance.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -10,8 +11,8 @@
 
 namespace
 {
-enum Piece { Cube, Drum, Halo, Tide, Seal, Shade, Chime, Newt, Mount, Arch, Lantern, Stele, Cup, Rotor, LowerJaw, TailSection, Count };
-enum Finish { Stone, Limestone, Edge, Beam, Wood, Water, Gold, Jade, Red, Inlay, Deep, NumFinishes };
+enum Piece { Cube, Drum, Halo, Tide, Seal, Shade, Chime, Mount, Arch, Lantern, Stele, Cup, Rotor, Count };
+enum Finish { Stone, Limestone, Edge, Beam, Wood, Water, Gold, Jade, Red, Inlay, Deep, PoolWater, NumFinishes };
 constexpr FLinearColor Teal(.22,.82,1), Honey(1,.49,.15);
 }
 
@@ -32,13 +33,22 @@ AWaterPalace::AWaterPalace()
     SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Foundation")));
     const bool Import=IsRunningCommandlet() && (FParse::Param(FCommandLine::Get(),TEXT("JinCiImportGrotto"))
         || FParse::Param(FCommandLine::Get(),TEXT("JinCiImportPilgrim")));
+    Mire=CreateDefaultSubobject<UPoseableMeshComponent>(TEXT("Mire"));
+    Mire->SetupAttachment(RootComponent);
+    Mire->SetMobility(EComponentMobility::Movable);
+    Mire->SetVisibility(false);
+    Mire->SetCanEverAffectNavigation(false);
+    Mire->SetGenerateOverlapEvents(false);
+    Mire->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Mire->SetBoundsScale(1.31f);
     if (Import) return;
+    static ConstructorHelpers::FObjectFinder<USkeletalMesh> Rig(TEXT("/Game/Mire/SK_Mire.SK_Mire"));
+    Mire->SetSkinnedAssetAndUpdate(Rig.Object);
     for (const TCHAR* Name : {TEXT("/Engine/BasicShapes/Cube"),TEXT("/Engine/BasicShapes/Cylinder"),
         TEXT("/Game/Pilgrim/SM_Halo"),TEXT("/Game/Pilgrim/SM_Tide"),TEXT("/Game/Pilgrim/SM_SealPlinth"),
-        TEXT("/Game/Grotto/SM_Shade"),TEXT("/Game/Grotto/SM_Chime"),TEXT("/Game/Atelier/SM_NewtDetail"),
+        TEXT("/Game/Grotto/SM_Shade"),TEXT("/Game/Grotto/SM_Chime"),
         TEXT("/Game/Grotto/SM_Mount"),TEXT("/Game/Grotto/SM_Arch"),TEXT("/Game/Grotto/SM_Lamp"),
-        TEXT("/Game/Grotto/SM_Stele"),TEXT("/Game/Grotto/SM_Cup"),TEXT("/Game/Grotto/SM_Rotor"),
-        TEXT("/Game/Atelier/SM_NewtJaw"),TEXT("/Game/Atelier/SM_NewtTail")})
+        TEXT("/Game/Grotto/SM_Stele"),TEXT("/Game/Grotto/SM_Cup"),TEXT("/Game/Grotto/SM_Rotor")})
     {
         ConstructorHelpers::FObjectFinder<UStaticMesh> Asset(Name);
         Shapes.Add(Asset.Object);
@@ -47,7 +57,8 @@ AWaterPalace::AWaterPalace()
         TEXT("/Game/Detail/Materials/M_Coping"),TEXT("/Game/Detail/Materials/M_Posts"),
         TEXT("/Game/Detail/Materials/M_Boards"),TEXT("/Game/Detail/Materials/M_Spring"),
         TEXT("/Game/Blockout/MI_Gold"),TEXT("/Game/Blockout/MI_Jade"),TEXT("/Game/Blockout/MI_Red"),
-        TEXT("/Game/Blockout/MI_Wind"),TEXT("/Game/Blockout/MI_Ink")})
+        TEXT("/Game/Blockout/MI_Wind"),TEXT("/Game/Blockout/MI_Ink"),
+        TEXT("/Game/Mire/M_MireWater")})
     {
         ConstructorHelpers::FObjectFinder<UMaterialInterface> Material(Name);
         Surfaces.Add(Material.Object);
@@ -56,11 +67,10 @@ AWaterPalace::AWaterPalace()
 
 bool AWaterPalace::Ready() const
 {
-    if (Shapes.Num()!=Count || Surfaces.Num()!=NumFinishes || Figures.Num()!=6) return false;
+    if (Shapes.Num()!=Count || Surfaces.Num()!=NumFinishes || Figures.Num()!=5 || !MireReady) return false;
     for (auto S: Shapes) if (!S) return false;
-    for (auto* Part : {Mandible,TailFin})
-        if (!IsValid(Part) || !Part->IsRegistered() || !Part->GetStaticMesh() ||
-            Part->GetCollisionEnabled()!=ECollisionEnabled::NoCollision) return false;
+    if (!IsValid(Mire) || !Mire->IsRegistered() || Mire->GetCollisionEnabled()!=ECollisionEnabled::NoCollision ||
+        !Pool || Pool->GetMaterial(0)!=Surfaces[PoolWater]) return false;
     for (auto M: Surfaces) if (!M) return false;
     return true;
 }
@@ -86,7 +96,7 @@ UStaticMeshComponent* AWaterPalace::Make(int Kind,int Mat)
     Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Part->SetGenerateOverlapEvents(false);
     const bool Detail=BuildingFloor && (Kind==Stele || Kind==Lantern || Kind==Cup || Mat==Gold);
-    Part->SetCastShadow(!Detail && Kind!=Halo && Kind!=Tide && Mat!=Water);
+    Part->SetCastShadow(!Detail && Kind!=Halo && Kind!=Tide && Mat!=Water && Mat!=PoolWater);
     RegisterPart(Part);
     return Part;
 }
@@ -302,7 +312,7 @@ void AWaterPalace::BuildCistern()
     }
     Car=Make(Drum,Wood);
     Trim=Make(Drum,Gold);
-    Pool=Make(Cube,Water);
+    Pool=Make(Cube,PoolWater);
     Reward=Make(Cup);
     LightColumn=Make(Tide);
     Glow(O+FVector(0,200,390),Honey,1930,845);
@@ -319,13 +329,13 @@ void AWaterPalace::Build()
     BuildingFloor=0;
     for (int I=0;I<6;I++)
     {
-        Figures.Add(Make(I==4 ? Chime : I==5 ? Newt : Shade));
+        if (I<5) Figures.Add(Make(I==4 ? Chime : Shade));
         Rim.Add(Make(Halo,Red));
         Clock.Add(Make(Halo));
         Wake.Add(Make(Tide));
     }
-    Mandible=Make(LowerJaw);
-    TailFin=Make(TailSection);
+    MireReady=Creature.Bind(Mire);
+    if (!MireReady) UE_LOG(LogTemp,Error,TEXT("JC_FAIL mire rig"));
     for (int I=0;I<8;I++) Fan.Add(Make(Halo,Red));
     for (int I=0;I<11;I++)
     {
@@ -333,6 +343,13 @@ void AWaterPalace::Build()
         Indicators.Add(Make(Halo));
     }
 }
+
+#if !UE_BUILD_SHIPPING
+void AWaterPalace::ShowStudyWater(bool Show)
+{
+    Pool->SetVisibility(Show);
+}
+#endif
 
 void AWaterPalace::Refresh(int Floor,bool Exposed,bool Collected,const JinCi::Shrine& Puzzle,
                            const JinCi::Undercurrent& Sounds,float Now,float Flow,float CarHeight)
@@ -382,23 +399,8 @@ void AWaterPalace::Refresh(int Floor,bool Exposed,bool Collected,const JinCi::Sh
         const bool Show=Active && F.Warning>0;
         if (I==5)
         {
-            // All three meshes share the original body coordinates. Hinge
-            // rotations are local to the animal even while chasing a sound.
-            for (auto* Part : {Figures[I],Mandible,TailFin})
-                if (Part->IsVisible()!=Active) Part->SetVisibility(Active);
-            if (Active)
-            {
-                const auto Pose=JinCi::NewtPose::Sample(Now,Surface,F.Warning,F.Duration,F.Recover);
-                const FTransform Body(FRotator(0,F.Yaw,0),O+FVector(F.X,F.Y,Pose.Height));
-                Figures[I]->SetWorldTransform(Body);
-                auto Hinge=[&](Mesh* Part,FVector Pivot,FRotator Rotation)
-                {
-                    const auto Q=Rotation.Quaternion();
-                    Part->SetWorldTransform(FTransform(Q,Pivot-Q.RotateVector(Pivot))*Body);
-                };
-                Hinge(Mandible,{135,0,40},FRotator(Pose.JawPitch,0,0));
-                Hinge(TailFin,{-115,0,40},FRotator(0,Pose.TailYaw,0));
-            }
+            if (Mire->IsVisible()!=Active) Mire->SetVisibility(Active && MireReady);
+            if (Active && MireReady) Creature.Animate(Mire,F,O,Now,Surface);
         }
         else
         {

@@ -55,6 +55,10 @@ const pond = gallery([
   ['Lattice', '桥上　·　沿莲纹看向殿前，四向开口留给玩家转身。'],
   ['Corbel', '桥下　·　八角石柱与承梁。可从梯道下到池底找拓片。'],
 ]);
+const mire = gallery([
+  ['NewtHunt', '中水追声　·　从高台俯看水下的四肢与背部残鼎。'],
+  ['NewtRelic', '退水伏地　·　前肢撑住池底，残鼎嵌进隆起的颈背。'],
+]);
 const suspension = gallery([
   ['Suspended', '倒悬　·　六对木臂从背脊两侧展开，残幡与风铃垂在肘下。'],
   ['Mask', '笑面　·　铜冠下的裂纹从额心分叉，沿嘴角延至下颌。'],
@@ -163,7 +167,8 @@ const sections = files.map((file, index) => {
   if (index===3) html = html.replace(/(<h2[^>]*>3　先教会玩家钟楼，再允许绕开正门<\/h2>)/,
     '$1'+scene(wardens,'原型实机　·　留意下方的方位和倒计时。两环重叠时，先处理仍在范围内、最早抵达的钟波。'));
   if (index===3) html = html.replace(/(<h3[^>]*>4\.1　溺泉守 · 盲渊巨鲵<\/h3>)/,
-    '$1'+scene(grotto,'原型实机　·　双环落下后，巨鲵在池心伏地。此时既可施印，也能从高台起跳落印。'));
+    '$1'+scene(grotto,'原型实机　·　双环落下后，巨鲵在池心伏地。此时既可施印，也能从高台起跳落印。')+
+    '<div class="closeups">'+mire+'</div>');
   if (index===3) html = html.replace(/(<h3[^>]*>4\.2　悬梁影 · 千手木伶<\/h3>)/,
     '$1'+scene(canopy,'原型实机　·　先解三索，让外配重落下。木伶归静后，回到东侧设柱台才能布置主柱。')+
     '<div class="closeups">'+suspension+'</div>');
@@ -666,7 +671,7 @@ const ids = [...output.matchAll(/\sid="([\w-]+)"/g)].map(m=>m[1]);
 assert.equal(ids.length,new Set(ids).size,'Duplicate anchor');
 for (const [,target] of output.matchAll(/href="#([^"]+)"/g)) assert(ids.includes(target),'Unresolved #'+target);
 assert.equal((output.match(/<table\b/g)||[]).length,tableCount);
-assert.equal((output.match(/<img\b/g)||[]).length,31);
+assert.equal((output.match(/<img\b/g)||[]).length,33);
 assert(output.includes('id="wardens"') && output.includes('id="cups"'),'Missing gameplay figures');
 assert(!/src=["']https?:/i.test(output),'Remote media dependency');
 writeFileSync(book,output+'\n');

@@ -85,6 +85,7 @@ def inspect_frame(name, started, size=(1400, 850)):
 
 
 POND = "JC_YUZHAO meshes=5 water=M_YuZhaoWater leaves=12.00 scale=1.00"
+MIRE = "JC_MIRE mesh=SK_Mire bones=25 limbs=4 collision=0 faces=306096"
 VEIL = "JC_VEIL ready=1 meshes=8 radius=205"
 
 
@@ -97,7 +98,7 @@ def inspect_pond(log):
 
 
 def portraits():
-    log = inspect_log("portraits", POND, "JC_PORTRAIT_STEP", "landed=1", "JC_RAFTERS ready=1", VEIL, zones=("court",))
+    log = inspect_log("portraits", POND, MIRE, "JC_PORTRAIT_STEP", "landed=1", "JC_RAFTERS ready=1", VEIL, zones=("court",))
     inspect_pond(log)
     fall = re.findall(r'JC_PORTRAIT_LOFT mask=7 fall=(\d+\.\d+)', log)
     require(len(fall) == 1 and abs(float(fall[0]) - .7) <= .04, "木伶近景未捕捉到第三索解开后的坠落阶段")
@@ -105,6 +106,11 @@ def portraits():
     expected = ["JinCi_" + s for s in re.search(r"for portrait in (Reflection Reeds Crossing Lattice Corbel Glove Invocation Gaze Profile Face [^;]+); do", command)[1].split()]
     shots = re.findall(r'Tracing Screenshot "(JinCi_\w+)"', log)
     require(shots == expected and log.count("JC_ART_CAMERA eye=") == len(shots), "特写机位或截图顺序不符")
+    require(shots[-14:-8] == ["JinCi_Newt" + x for x in ("Relic","Palm","Flood","Hunt","Reach","Pull")],
+            "巨鲵机位不全")
+    states = re.findall(r"JC_MIRE_VIEW index=(\d+) surface=(-?\d+) time=([\d.]+) pool=(\d)", log)
+    require(states == [(str(i), str(z), "0.96" if i==5 else "0.00", str(int(i<4)))
+                       for i,z in enumerate((-30,-30,240,110,110,110))], "巨鲵水位或划水取样有误")
     require(shots[-8:-4] == ["JinCi_Suspended", "JinCi_Mask", "JinCi_Tension", "JinCi_Impact"],
             "缺少木伶倒悬、面具、偏斜或坠落画面")
     require(shots[-4:] == ["JinCi_Apparition", "JinCi_Diadem", "JinCi_Undertow", "JinCi_Absolution"],
@@ -115,18 +121,21 @@ def portraits():
     require(phases == [("2", "2", "60.0", "110.0"), ("2", "3", "60.0", "110.0")],
             "破甲和净水对照的阶段、道具或水位不符")
     cameras = re.findall(r"JC_ART_CAMERA eye=([^\r\n]+)", log)
+    require(cameras[-11] == cameras[-10] == cameras[-9], "中水位与划水机位不同")
+    require(cameras[shots.index("JinCi_NewtHead")] == cameras[shots.index("JinCi_NewtCall")],
+            "盲渊巨鲵闭口、张颌时视角不同")
     require(cameras[0] == cameras[2], "鱼沼高低水位机位不符")
     require(cameras[-1] == cameras[-2], "净水前后取景不符")
     started = (ROOT / "Saved/portraits.started").stat().st_mtime_ns
     hashes = {inspect_frame(frame, started, (1600, 1000)) for frame in shots}
     require(len(hashes) == len(shots), "角色和怪物特写有重复画面")
-    print(f"通过    {len(shots)} 张鱼沼、角色与怪物固定机位、男主正侧脸与施印手势、跨阶着地、第三索解开后 {fall[0]} 秒的木伶坠落、邑姜第二潮同机位净水对照")
+    print(f"通过    {len(shots)} 张鱼沼、角色与怪物固定机位、男主正侧脸与施印手势、跨阶着地、巨鲵三水位与划水、第三索解开后 {fall[0]} 秒的木伶坠落、邑姜第二潮同机位净水对照")
 
 
 def main():
     for name, walk, dive, order, used in (("run", "15 clues=1 pages=7", 0, "012", 3),
                                           ("sneak", "0 clues=2 pages=0", 1, "210", 2)):
-        log = inspect_log(name, POND, "JC_WALK_COMPLETE lessons=" + walk, "JC_RAFTERS ready=1", VEIL,
+        log = inspect_log(name, POND, MIRE, "JC_WALK_COMPLETE lessons=" + walk, "JC_RAFTERS ready=1", VEIL,
                           f"JC_PALACE_COMPLETE plunge={dive}", "JC_RAFTERS_COMPLETE order=" + order,
                           f"JC_ENDING_LOAD used={used} prepared=3", "JC_PRIOR_JOURNAL versions=1,2,3",
                           "JC_PASS full court traversal")

@@ -217,7 +217,7 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=81;
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiSwimReel")) ? 170 : 81;
     }
     FastStart=FParse::Param(FCommandLine::Get(),TEXT("JinCiCourt"));
     FixedView=FastStart && !Testing && !Capturing && FParse::Param(FCommandLine::Get(),TEXT("JinCiBench"));
@@ -781,6 +781,55 @@ void ACourtRunner::UpdatePieces()
     const float LiftHeight=Riding ? FMath::SmoothStep(0.f,1.45f,RideTime) : 0.f;
     const bool PalaceVisible=Low && !WalkIn && !Gallery && !Hall;
     if (PalaceActor->IsHidden()==PalaceVisible) PalaceActor->SetActorHiddenInGame(!PalaceVisible);
+#if !UE_BUILD_SHIPPING
+    // Optional 30 Hz reel captures the live GPU skin and the real drain
+    // curve. Only the test copy of the encounter is staged for the camera.
+    if (PalaceVisible && Capturing && Stage==171 && TestInput>0)
+    {
+        const int Frame=TestInput-1;
+        const int Shot=Frame/114;
+        const float T=FMath::Max(0,Frame%114-24)/30.f;
+        auto Study=Below;
+        Study.Level=Shot==0 ? 0 : Shot==3 ? 2 : 1;
+        Study.Drain=Shot==2 ? 3.f-T : 0.f;
+        auto& Animal=Study.Foes[5];
+        Animal.Mist=300;
+        Animal.X=Animal.Y=Animal.Warning=Animal.Duration=Animal.Recover=0;
+        Animal.Yaw=-35;
+        if (Shot<2)
+        {
+            Animal.X=(T-1.5f)*46;
+            Animal.Y=-Animal.X*.7f;
+        }
+        if (Shot==3)
+        {
+            Animal.Duration=1.5f;
+            Animal.Warning=FMath::Max(0.f,2.16f-T);
+        }
+        PalaceActor->Refresh(3,true,false,Puzzle,Study,T+Shot*3.f,GalleryFlow,0);
+    }
+    else
+    // Only fix the pose for the six art cameras. Leave the actual encounter,
+    // player, and time progression untouched. Hide water in the last pair.
+    if (PalaceVisible && Capturing && Stage>=142 && Stage<=153)
+    {
+        const int View=(Stage-142)/2;
+        auto Study=Below;
+        Study.Level=View<2 ? 2 : View==2 ? 0 : 1;
+        Study.Drain=0;
+        auto& Animal=Study.Foes[5];
+        Animal.Mist=300;
+        Animal.X=Animal.Y=Animal.Warning=Animal.Duration=Animal.Recover=0;
+        Animal.Yaw=-35;
+        const float Clock=View==5 ? .96f : .0f;
+        PalaceActor->ShowStudyWater(View<4);
+        PalaceActor->Refresh(3,true,false,Puzzle,Study,Clock,GalleryFlow,0);
+        if (Stage%2 && StageTime==0)
+            UE_LOG(LogTemp,Display,TEXT("JC_MIRE_VIEW index=%d surface=%d time=%.2f pool=%d"),
+                View,int32(Study.Height()),Clock,int32(View<4));
+    }
+    else
+#endif
     if (PalaceVisible) PalaceActor->Refresh(Depth(),Low,Progress.HasWedge,Puzzle,Below,Time,GalleryFlow,
         285.f*(Riding<0 ? 1-LiftHeight : LiftHeight));
     Place(16,Low && Puzzle.Aligned(),Court::Wedge+FVector(0,0,30),0,1.37+.09*FMath::Sin(3*Time));
@@ -1524,6 +1573,37 @@ void ACourtRunner::Drive(float Dt)
 
 void ACourtRunner::TakeProof(float Dt)
 {
+#if !UE_BUILD_SHIPPING
+    if (Stage==171)
+    {
+        // Warm each cut for 24 frames before collecting its 90-frame take.
+        const int Take=TestInput/114;
+        const int Offset=TestInput%114-24;
+        if (Take==4)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_MIRE_REEL frames=360 fps=30"));
+            Stage=172;
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        if (Offset==-24)
+        {
+            const auto O=Palace::Third;
+            switch (Take)
+            {
+            case 0: ArtCamera(O+FVector(666,292,493),O+FVector(18,-33,268),58); break;
+            case 1: ArtCamera(O+FVector(274,341,596),O+FVector(13,-3,118),59); break;
+            case 2: ArtCamera(O+FVector(575,434,342),O+FVector(2,-6,91),50); break;
+            case 3: ArtCamera(O+FVector(446,-47,117),O+FVector(146,-82,56),49); break;
+            }
+        }
+        if (Offset>=0)
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                FString::Printf(TEXT("Mire/reel/Mire_%04d.png"),Take*90+Offset),false,false);
+        ++TestInput;
+        return;
+    }
+#endif
     StageTime+=Dt;
     // Include the cast within one idle slot. Two full breathing periods
     // elapse before the original eye-level portraits.
@@ -1726,6 +1806,16 @@ void ACourtRunner::TakeProof(float Dt)
 #if !UE_BUILD_SHIPPING
     // Independent, HUD-free references for the actual animated meshes. The
     // normal proof route and its spring arm keep their original framing.
+    case 170:
+        if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+        Apply(Progress,PondAction::SouthMechanism);
+        Apply(Progress,PondAction::NorthWinch);
+        Drain=Court::Duration;
+        Sync();
+        Below.Level=2;
+        Below.Foes[5].Recover=60;
+        Place(Palace::Third+FVector(0,1140,364),-90,-5);
+        break;
     case 81:
         Sync();
         if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
@@ -1842,7 +1932,28 @@ void ACourtRunner::TakeProof(float Dt)
         Place(Palace::Third+FVector(-680,238,94),0,0);
         ArtCamera(Palace::Third+FVector(405,18,94),Palace::Third+FVector(138,-82,57),46);
         break;
-    case 120: Shot(TEXT("JinCi_NewtCall")); break;
+    case 120: Shot(TEXT("JinCi_NewtCall")); Stage=141; break;
+    case 141:
+        Below.Foes[5].Warning=0;
+        Below.Foes[5].Recover=40;
+        ArtCamera(Palace::Third+FVector(618,-63,229),Palace::Third+FVector(32,-14,67),52);
+        break;
+    case 142: Shot(TEXT("JinCi_NewtRelic")); break;
+    case 143:
+        ArtCamera(Palace::Third+FVector(235,227,82),Palace::Third+FVector(122,37,25),41);
+        break;
+    case 144: Shot(TEXT("JinCi_NewtPalm")); break;
+    case 145:
+        ArtCamera(Palace::Third+FVector(507,332,632),Palace::Third+FVector(20,-16,258),53);
+        break;
+    case 146: Shot(TEXT("JinCi_NewtFlood")); break;
+    case 147: case 149: case 151:
+        ArtCamera(Palace::Third+FVector(352,318,543),Palace::Third+FVector(16,-12,109),52);
+        break;
+    case 148: Shot(TEXT("JinCi_NewtHunt")); break;
+    case 150: Shot(TEXT("JinCi_NewtReach")); break;
+    case 152: Shot(TEXT("JinCi_NewtPull")); break;
+    case 153: PalaceActor->ShowStudyWater(true); Stage=121; break;
     case 121:
         Below.Foes[5].Mist=0;
         Progress.HasWedge=true;

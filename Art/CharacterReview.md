@@ -1,6 +1,6 @@
 # 沈汀与水宫异象 · 美术复核
 
-## 1.11 造型依据
+## 1.13 造型依据
 
 沈汀的造型依据是英俊、沉稳的古风青年男主。嵌玉莲冠、偏分碎发、三层水纹肩甲和露指护手是本作的造型细化。重塑五官后补拍正侧脸，在檐下检查眼睑、发际、鼻梁和下颌，再以背面马尾、披巾与水纹扣核对游玩时的轮廓。建模、权重与复验步骤见[行泉使沈汀](PilgrimRig.md)。
 
@@ -8,7 +8,7 @@
 
 | 图板 | 原图中可辨认的特征 | 工程处理 |
 | --- | --- | --- |
-| 24　盲渊巨鲵 | 低伏的宽头、退化眼部、口须、湿黑皮褶。破损的青铜祭器从背部突出，覆有腐败物 | 1.8 用闭合眼睑和纤细须丝表现感知方式，用破损方鼎、筋络和垂链组织背部。中央三道发光水纹和悬环是落印提示 |
+| 24　盲渊巨鲵 | 低伏的宽头、退化眼部、口须、湿黑皮褶。破损的青铜祭器从背部突出，覆有腐败物 | 1.13 保留海报中的方形残鼎，在鼎口加上阶段配图中的圆弧。颈背的肉褶包住器底。前四趾、后五趾和三段尾摆为运动设计，中央三道发光水纹和悬环提示落印 |
 | 25　千手木伶 | 倒悬的木躯、细长分节臂、裂开的笑面与铜冠。臂下垂挂经幡和风铃，梁上为盘龙配重 | 1.9 将[木伶](Rafters.md)分为六对臂，幡面沿用水纹。配重缩窄，随解索而偏斜。保留三索与主柱分开的规则，尚未制作沿梁爬行 |
 | 26　邑姜之影 | 闭目金身高冠端坐，双掌向两侧低垂，黑水与淤泥从腰下纠结成卷须 | 1.10 将[金身与卷须](Sanctum.md)分件。五峰冠、珠链与腰带纹样为本作细化，清泉从手心移至莲座前方。破甲与净水各有独立反馈 |
 
@@ -24,7 +24,7 @@ bash Tools/jinci.sh proof
 
 近景使用 Metal 离屏渲染，画幅 1600 × 1000，固定步长每秒 30 帧，保留地图光源和实时姿态，隐藏 HUD。相机位置、目标点和水平视场角记在 `Saved/DetailProof/portraits.txt` 的 `JC_ART_CAMERA` 行中。游玩图为 1400 × 850。截图在 `Saved/DetailProof`，文件名以 `JinCi_` 开头。复拍会更新同名图片，比较时将上一版图和日志另存。本机的 1.7 近景留在 `Saved/ArtReview/1.7`。1.8 的 Face 目标上移 8 厘米，NewtProfile 的视场角从 45° 改为 49°，给发冠与口须留出边距。两组采图使用同步着色器编译，避免首次载入显示灰色占位材质。
 
-| 固定机位 | 同场景游玩图 | 1.12 复核要点 |
+| 固定机位 | 同场景游玩图 | 1.13 复核要点 |
 | --- | --- | --- |
 | Reflection、Crossing | High、Low | 同机位检查殿前倒影、朱栏露出和桥下净空。满水时三组桥体隐藏，退水后浮叶应退尽。 |
 | Reeds、Lattice、Corbel | Bridge、Cloak | 对照岸边叠石、水草、栏杆和柱础。检查行走视角的阵卫轮廓和角色肩颈是否与朱栏混在一起。 |
@@ -35,7 +35,10 @@ bash Tools/jinci.sh proof
 | Step | Hall、Tide | 圣母殿最后两级相差 24 厘米，两只靴子分别落在低阶与平台。观察脚跟、靴边和膝盖弯曲，另在移动中复核承重切换。 |
 | Bronze | Wardens、BellGuide | 面具和铜环轮廓清晰，金属表面过于均匀。区分凹槽积色、凸起磨痕和耳侧铜锈，检查流苏摆动。 |
 | NewtProfile | Newt、Spell | 核对足底与池底、寄生残鼎与背部的衔接、落印提示环和鼎足的间隔。尾段低水收摆、中高水位摆幅加大。 |
-| NewtHead、NewtCall | Newt、Spell | 相同机位捕捉静息与蓄力，检查眼睑、口须、下颌铰点和舌面。四足仍随躯干。 |
+| NewtHead、NewtCall | Newt、Spell | 相同机位捕捉静息与蓄力，检查眼睑、口须、下颌铰点和舌面。抬头时两侧须根跟随上唇。 |
+| NewtRelic、NewtPalm | Newt | 从侧前方查看断裂鼎足、铜锈与颈背过渡，检查腕褶、趾蹼和四趾落地。 |
+| NewtFlood、NewtHunt | Newt、Spell | 两次排水前的水线。检查背印、没入水下的前掌和青色预警环有无混淆。 |
+| NewtReach、NewtPull | NewtHunt | 同一个中水位机位。只对这两张临时隐藏水面，比较第 0 秒与 0.96 秒的伸掌和收肘。 |
 | Suspended、Mask | Puppet、Rain | 观察躯干倒悬、裂面垂眼和冠饰。对照红绳结，检查旧铜铃与机关铃在游玩距离下是否容易混淆。 |
 | Tension、Impact | Rafters、Puppet | 北、西两索松开后检查悬点与配重倾角。第三索松开后 0.70 秒检查木身翻落、臂节和经幡，确认双环提示仍可辨。 |
 | LotusDetail | Lotus、Bloom | 检查掌指、护腕、鎏金水滴座和莲瓣尖端是否相交。普通施印仍以莲瓣开合为准。 |
@@ -48,11 +51,13 @@ bash Tools/jinci.sh proof
 
 1.11 的旧模型基线在本机 `Saved/ArtReview/1.10/shenting.txt`。旧模型也用本轮新增的 Gaze 与 Profile 拍摄。手部两张为新版补拍，检查垂手和施印两个状态。施印截图使用原动作和原水纹特效，快速运动的发尾和冠边可见少量重影。
 
+1.13 以 `Saved/ArtReview/1.12/before_mire.txt` 核对九张巨鲵画面的相机。新版保存在本机 `Saved/ArtReview/1.13/`。近景对照应使用相同水位，注意区分隐藏水面的两张检查图与实际水下的颜色。另可用 `bash Tools/mire_reel.sh` 录制四段连续动作，详见[巨鲵源模型与复验](Grotto.md)。
+
 1.12 在角色镜头前加入鱼沼五个画面。旧版参考保存在本机 `Saved/ArtReview/1.11/yuzhao.txt`，新版机位与图在 `Saved/ArtReview/1.12/`。对照旧版时以五个机位的位置、目标点和视场角为准。回到沈汀近景前恢复满水初始状态。
 
 ## 导入与回读
 
-[可执行的 UE 导入脚本](../Tools/atelier_import.py)与[材质生成器](../Tools/atelier_materials.py)保留 `/Game/Atelier` 的原男主与巨鲵。新版男主存于 `/Game/Willow`，新增面部和发色材质，复用织锦与錾铜。现有工程可直接运行。在工程根目录用以下命令只读复核。
+[可执行的 UE 导入脚本](../Tools/atelier_import.py)与[材质生成器](../Tools/atelier_materials.py)保留 `/Game/Atelier` 的原男主与巨鲵。当前巨鲵与池水存于 `/Game/Mire`。新版男主存于 `/Game/Willow`，新增面部和发色材质，复用织锦与錾铜。现有工程可直接运行。在工程根目录用以下命令只读复核。
 
 ```bash
 ED="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
@@ -62,7 +67,7 @@ ED="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Content
   -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding -stdout -FullStdOutLogOutput
 ```
 
-仅在缺失精修资源的开发副本中，按[沈汀源模型](PilgrimRig.md)和[巨鲵分件](Grotto.md)生成 FBX。新男主网格来自 `Saved/Willow/mesh/SK_ShenTingWillow.fbx`。加 `-JinCiHeroOnly` 可只查男主。去掉 `-JinCiWillow` 可回读 1.8 的旧版。在上述命令中加 `-JinCiAtelierApply` 只补缺失资产，再移除开关重新打开进程读回。已有资源只核验，避免覆盖美术手动编辑。查看日志中的 `JC_ATELIER_RIG`、`JC_ATELIER_BUILD` 和 `JC_ATELIER_OK`。没有本地 FBX 清单时，回读仍核验网格、骨骼、动作和材质，跳过与生成清单的面数和尺寸比较。
+仅在缺失精修资源的开发副本中，按[沈汀源模型](PilgrimRig.md)和[旧版巨鲵分件](Grotto.md)生成 FBX。新男主网格来自 `Saved/Willow/mesh/SK_ShenTingWillow.fbx`。加 `-JinCiHeroOnly` 可只查男主。去掉 `-JinCiWillow` 可回读 1.8 的旧版。在上述命令中加 `-JinCiAtelierApply` 只补缺失资产，再移除开关重新打开进程读回。已有资源只核验，避免覆盖美术手动编辑。查看日志中的 `JC_ATELIER_RIG`、`JC_ATELIER_BUILD` 和 `JC_ATELIER_OK`。没有本地 FBX 清单时，回读仍核验网格、骨骼、动作和材质，跳过与生成清单的面数和尺寸比较。
 
 ## 接回工程时检查
 

@@ -1,6 +1,7 @@
 """Sculpt the blind cavern giant, its bronze spring seal and articulated parts.
 
 Blender -b --factory-startup --python-exit-code 1 -P Tools/newt_detail.py -- --preview
+Use -- --mire instead of -- --preview for the 1.13 skeletal mesh.
 Append --publish once to save the editable master. The FBXs retain common actor space.
 """
 from pathlib import Path
@@ -14,7 +15,13 @@ root=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(root/'Tools'))
 from pilgrim_shapes import (scene, slots, colour, value, gilt, copper, cream, joint,
                            add, solid, ell, band, tube, braid, smooth, parts)
-out=root/'Saved/Atelier'
+articulated='--mire' in sys.argv
+if articulated:
+    import mire_rig as rig
+    import mire_face
+    import mire_limbs
+    module=sys.modules[__name__]
+out=root/('Saved/Mire' if articulated else 'Saved/Atelier')
 study=out/'newt'
 study.mkdir(parents=True,exist_ok=True)
 rng=Random(1942)
@@ -208,6 +215,7 @@ paint_body(trunk,'body',144,8)
 for s in (-1,1):
     sideline(trunk,'body',2.7,14.45,s)
     flecks(trunk,'body',2.9,19.8,197,s)
+    start_feelers=len(points)
     # Broken sensory barbels follow the upper lip, keeping the jaw hinge free.
     for i in range(14):
         q=14.3+(i+rng.uniform(.08,.92))*.4
@@ -221,6 +229,7 @@ for s in (-1,1):
         ridge([base-outward*1.7,base+outward*3.,mid,tip],
               [1.38,1.13,.68,.055],mix(reef,honey,rng.random()*.47),wet,7,4)
         oval(base,outward,(1.6,2.,1.17),kelp,wet,8,4,axis=(0,0,1))
+    if articulated: rig.feelers[s]=(start_feelers,len(points))
     # Short conical points interleave under the lip. They turn inward at the tips.
     for i in range(22):
         q=15.7+(i+rng.random()*.55)*.194
@@ -275,6 +284,12 @@ for s in (-1,1):
     oval(nose(.16,0,1.90),normal,(4.51,2.65,.64),black,wet,24,10)
     pts=[nose(4.83*cos(j*tau/36),3.05*sin(j*tau/36),2.17-.64*cos(j*tau/36)) for j in range(37)]
     sweep(pts,[1.24-.62*cos(j*tau/36) for j in range(37)],kelp,wet,9)
+    if articulated:
+        for front in (False,True):
+            start=len(points)
+            mire_limbs.build(module,s,front)
+            rig.record_limb(start,len(points),s,front)
+        continue
     # Limbs. The underside of each foot rests on the same plane as the trunk.
     for front in (False,True):
         dx=1 if front else -1
@@ -488,7 +503,13 @@ def parasitic_vessel():
                     -side*1.7*sin(u*tau/12)*ease(j,5,1),z+5.28*sin(u*tau/12)) for u in range(13)]
             tube(chain,1.09,iron if j%2 else rust,'Bronze',6,True)
         ell((x0,side*43,94),(4.5,3.6,4.75),oxide,casting,12,7)
+if articulated:
+    mire_face.upper(module)
+    rig.infection(module)
+    rig.bronze_start=len(points)
 parasitic_vessel()
+if articulated:
+    rig.crown(module)
 
 begin('NewtJaw')
 paint_body(mandible,'jaw',80,6)
@@ -509,6 +530,8 @@ for s in (-1,1):
     ridge([(139,s*50,36.9),(166,s*59,37.6),(201,s*49,36.8),(227,s*24,38.4)],
           [1.3,1.5,1.3,.12],red,wet,8,6)
 
+if articulated: mire_face.lower(module)
+
 begin('NewtTail')
 paint_body(fin,'tail',68,6)
 for s in (-1,1):
@@ -525,111 +548,114 @@ for name,(_,_,verts,faces,paint) in parts.items():
         if z<1.85:verts[i]=(x,y,max(0.,1.85*((max(0.,z-.05))/1.8)**1.5))
     print(name,'Z',min(p[2] for p in verts))
 
-objects={}
-manifest={}
-for name,(origin,parent,vs,fs,paint) in parts.items():
-    label='SM_'+name
-    data=b.data.meshes.new(label)
-    data.from_pydata([(x,-y,z) for x,y,z in vs],[],[f[::-1] for f in fs])
-    data.update()
-    assert not data.validate(verbose=True),name
-    data.polygons.foreach_set('use_smooth',[True]*len(fs))
-    data.set_sharp_from_angle(angle=1.16)
-    attr=data.color_attributes.new(name='Col',type='BYTE_COLOR',domain='CORNER')
-    colors=array('f')
-    uv=array('f')
-    index=array('i')
-    names=[]
-    for f,(c,m) in zip(fs,paint):
-        if m not in names:names.append(m)
-        index.append(names.index(m))
-        for vi in reversed(f):
-            x,y,z=vs[vi]
-            colors.extend((*tones[name].get(vi,c),1))
-            uv.extend(((x+.34*z)/38.,(y+.69*z)/38.))
-    for m in names:data.materials.append(slots[m])
-    data.polygons.foreach_set('material_index',index)
-    attr.data.foreach_set('color',colors)
-    data.uv_layers.new(name='River').data.foreach_set('uv',uv)
-    data.update()
-    obj=b.data.objects.new(label,data)
-    scene.collection.objects.link(obj)
-    objects[name]=obj
-    pivot=jaw_pivot if name=='NewtJaw' else tail_pivot if name=='NewtTail' else (0,0,0)
-    obj['Hinge_UE_cm']=pivot
-    obj.select_set(True)
-    b.context.view_layer.objects.active=obj
+if articulated:
+    rig.export(module)
+else:
+    objects={}
+    manifest={}
+    for name,(origin,parent,vs,fs,paint) in parts.items():
+        label='SM_'+name
+        data=b.data.meshes.new(label)
+        data.from_pydata([(x,-y,z) for x,y,z in vs],[],[f[::-1] for f in fs])
+        data.update()
+        assert not data.validate(verbose=True),name
+        data.polygons.foreach_set('use_smooth',[True]*len(fs))
+        data.set_sharp_from_angle(angle=1.16)
+        attr=data.color_attributes.new(name='Col',type='BYTE_COLOR',domain='CORNER')
+        colors=array('f')
+        uv=array('f')
+        index=array('i')
+        names=[]
+        for f,(c,m) in zip(fs,paint):
+            if m not in names:names.append(m)
+            index.append(names.index(m))
+            for vi in reversed(f):
+                x,y,z=vs[vi]
+                colors.extend((*tones[name].get(vi,c),1))
+                uv.extend(((x+.34*z)/38.,(y+.69*z)/38.))
+        for m in names:data.materials.append(slots[m])
+        data.polygons.foreach_set('material_index',index)
+        attr.data.foreach_set('color',colors)
+        data.uv_layers.new(name='River').data.foreach_set('uv',uv)
+        data.update()
+        obj=b.data.objects.new(label,data)
+        scene.collection.objects.link(obj)
+        objects[name]=obj
+        pivot=jaw_pivot if name=='NewtJaw' else tail_pivot if name=='NewtTail' else (0,0,0)
+        obj['Hinge_UE_cm']=pivot
+        obj.select_set(True)
+        b.context.view_layer.objects.active=obj
+        if '--quick' not in sys.argv:
+            b.ops.export_scene.fbx(filepath=str(out/(label+'.fbx')),use_selection=True,object_types={'MESH'},
+                axis_forward='-Y',axis_up='Z',colors_type='LINEAR',mesh_smooth_type='FACE',use_triangles=True)
+        obj.select_set(False)
+        tris=sum(len(f)-2 for f in fs)
+        bounds=[[fn(col) for col in zip(*vs)] for fn in (min,max)]
+        print('NEWT_DETAIL',label,len(vs),names,tris,bounds,flush=True)
+        manifest[label]=dict(parent=None,origin=origin,slots=names,triangles=tris,bounds=bounds,hinge=pivot)
     if '--quick' not in sys.argv:
-        b.ops.export_scene.fbx(filepath=str(out/(label+'.fbx')),use_selection=True,object_types={'MESH'},
-            axis_forward='-Y',axis_up='Z',colors_type='LINEAR',mesh_smooth_type='FACE',use_triangles=True)
-    obj.select_set(False)
-    tris=sum(len(f)-2 for f in fs)
-    bounds=[[fn(col) for col in zip(*vs)] for fn in (min,max)]
-    print('NEWT_DETAIL',label,len(vs),names,tris,bounds,flush=True)
-    manifest[label]=dict(parent=None,origin=origin,slots=names,triangles=tris,bounds=bounds,hinge=pivot)
-if '--quick' not in sys.argv:
-    (study/'parts.json').write_text(json.dumps(manifest,indent=2))
-for pitch in (0,-3,-5,-7,-9,-11):
-    bottom=min(40+(x-135)*sin(radians(pitch))+(z-40)*cos(radians(pitch)) for x,y,z in parts['NewtJaw'][2])
-    print('NEWT_JAW_Z',pitch,bottom,flush=True)
-scene.world=b.data.worlds.new('Spring light')
-scene.world.use_nodes=True
-scene.world.node_tree.nodes.get('Background').inputs[0].default_value=(.066,.098,.117,1)
-for pt,energy,rgb,angle in [((175,115,240),3.5,(1,.91,.74),17),((110,-175,70),2,(.56,.82,1),16),((-115,-99,72),3.5,(.53,.91,1),18)]:
-    b.ops.object.light_add(type='SUN',location=pt)
-    light=b.context.object
-    light.rotation_euler=(-V(pt)).to_track_quat('-Z','Y').to_euler()
-    light.data.energy=energy
-    light.data.color=rgb
-    light.data.angle=radians(angle)
-b.ops.object.camera_add(location=(405,820,360))
-cam=scene.camera=b.context.object
-def pose(eye,target,span):
-    cam.location=eye
-    cam.rotation_euler=(V(target)-V(eye)).to_track_quat('-Z','Y').to_euler()
-    cam.data.type='ORTHO'
-    cam.data.ortho_scale=span
-    cam.data.clip_end=5000
-pose((405,820,360),(0,0,56),540)
-scene.render.resolution_x=1280
-scene.render.resolution_y=744
-scene.cycles.samples=4
-scene.cycles.max_bounces=2
-scene.render.filepath='//NewtDetail.png'
-b.ops.object.select_all(action='DESELECT')
-for scr in b.data.screens:
-    for area in scr.areas:
-        if area.type=='VIEW_3D':
-            v=area.spaces.active
-            v.shading.color_type='VERTEX'
-            v.shading.show_cavity=True
-            v.overlay.show_overlays=False
-            v.region_3d.view_distance=465
-            v.region_3d.view_location=(0,0,48)
-            v.region_3d.view_rotation=cam.rotation_euler.to_quaternion()
-if '--publish' in sys.argv:
-    dest=root/'Art/JinCi_NewtDetail.blend'
-    assert not dest.exists(),'Preserve existing artist edits. Choose a fresh target.'
-    b.ops.wm.save_as_mainfile(filepath=str(dest),compress=True)
-if '--preview' in sys.argv:
-    b.ops.mesh.primitive_plane_add(size=5000,location=(0,0,-.2))
-    floor=b.data.materials.new('Slate water')
-    floor.use_nodes=True
-    floor.node_tree.nodes.get('Principled BSDF').inputs['Base Color'].default_value=(.024,.048,.065,1)
-    b.context.object.data.materials.append(floor)
-    if '--quick' in sys.argv:
-        scene.render.resolution_percentage=80
-        scene.cycles.samples=2
-    def snap(label):
-        scene.render.filepath=str(study/(label+'.png'))
-        b.ops.render.render(write_still=True)
-    snap('Newt')
-    pose((444,302,134),(180,0,45),205)
-    snap('Face')
-    from mathutils import Matrix
-    for name,ang,axis,pivot in [('NewtJaw',5,'Y',jaw_pivot),('NewtTail',-10,'Z',tail_pivot)]:
-        objects[name].matrix_world=Matrix.Translation(pivot) @ Matrix.Rotation(radians(ang),4,axis) @ Matrix.Translation(-V(pivot))
-    pose((532,145,105),(172,0,50),186)
-    snap('Jaw')
-    pose((123,750,212),(0,0,54),526)
-    snap('Open')
+        (study/'parts.json').write_text(json.dumps(manifest,indent=2))
+    for pitch in (0,-3,-5,-7,-9,-11):
+        bottom=min(40+(x-135)*sin(radians(pitch))+(z-40)*cos(radians(pitch)) for x,y,z in parts['NewtJaw'][2])
+        print('NEWT_JAW_Z',pitch,bottom,flush=True)
+    scene.world=b.data.worlds.new('Spring light')
+    scene.world.use_nodes=True
+    scene.world.node_tree.nodes.get('Background').inputs[0].default_value=(.066,.098,.117,1)
+    for pt,energy,rgb,angle in [((175,115,240),3.5,(1,.91,.74),17),((110,-175,70),2,(.56,.82,1),16),((-115,-99,72),3.5,(.53,.91,1),18)]:
+        b.ops.object.light_add(type='SUN',location=pt)
+        light=b.context.object
+        light.rotation_euler=(-V(pt)).to_track_quat('-Z','Y').to_euler()
+        light.data.energy=energy
+        light.data.color=rgb
+        light.data.angle=radians(angle)
+    b.ops.object.camera_add(location=(405,820,360))
+    cam=scene.camera=b.context.object
+    def pose(eye,target,span):
+        cam.location=eye
+        cam.rotation_euler=(V(target)-V(eye)).to_track_quat('-Z','Y').to_euler()
+        cam.data.type='ORTHO'
+        cam.data.ortho_scale=span
+        cam.data.clip_end=5000
+    pose((405,820,360),(0,0,56),540)
+    scene.render.resolution_x=1280
+    scene.render.resolution_y=744
+    scene.cycles.samples=4
+    scene.cycles.max_bounces=2
+    scene.render.filepath='//NewtDetail.png'
+    b.ops.object.select_all(action='DESELECT')
+    for scr in b.data.screens:
+        for area in scr.areas:
+            if area.type=='VIEW_3D':
+                v=area.spaces.active
+                v.shading.color_type='VERTEX'
+                v.shading.show_cavity=True
+                v.overlay.show_overlays=False
+                v.region_3d.view_distance=465
+                v.region_3d.view_location=(0,0,48)
+                v.region_3d.view_rotation=cam.rotation_euler.to_quaternion()
+    if '--publish' in sys.argv:
+        dest=root/'Art/JinCi_NewtDetail.blend'
+        assert not dest.exists(),'Preserve existing artist edits. Choose a fresh target.'
+        b.ops.wm.save_as_mainfile(filepath=str(dest),compress=True)
+    if '--preview' in sys.argv:
+        b.ops.mesh.primitive_plane_add(size=5000,location=(0,0,-.2))
+        floor=b.data.materials.new('Slate water')
+        floor.use_nodes=True
+        floor.node_tree.nodes.get('Principled BSDF').inputs['Base Color'].default_value=(.024,.048,.065,1)
+        b.context.object.data.materials.append(floor)
+        if '--quick' in sys.argv:
+            scene.render.resolution_percentage=80
+            scene.cycles.samples=2
+        def snap(label):
+            scene.render.filepath=str(study/(label+'.png'))
+            b.ops.render.render(write_still=True)
+        snap('Newt')
+        pose((444,302,134),(180,0,45),205)
+        snap('Face')
+        from mathutils import Matrix
+        for name,ang,axis,pivot in [('NewtJaw',5,'Y',jaw_pivot),('NewtTail',-10,'Z',tail_pivot)]:
+            objects[name].matrix_world=Matrix.Translation(pivot) @ Matrix.Rotation(radians(ang),4,axis) @ Matrix.Translation(-V(pivot))
+        pose((532,145,105),(172,0,50),186)
+        snap('Jaw')
+        pose((123,750,212),(0,0,54),526)
+        snap('Open')

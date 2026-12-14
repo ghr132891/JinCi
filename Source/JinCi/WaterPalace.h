@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "MireVisual.h"
 #include "WaterPalace.generated.h"
 
 class UStaticMeshComponent;
@@ -36,6 +37,9 @@ public:
     void Refresh(int Floor, bool Exposed, bool Collected, const JinCi::Shrine& Puzzle,
                  const JinCi::Undercurrent& Sounds, float Now, float Flow, float CarHeight);
     bool Ready() const;
+#if !UE_BUILD_SHIPPING
+    void ShowStudyWater(bool Show);
+#endif
 private:
     UPROPERTY()
     TArray<TObjectPtr<class UStaticMesh>> Shapes;
@@ -57,7 +61,10 @@ private:
     TArray<USceneComponent*> Chambers[2];
     int BuildingFloor=0, VisibleFloor=0;
     TArray<Mesh*> Figures, Rim, Clock, Marks, Channels, Indicators, Wake, Fan;
-    Mesh *Mandible=nullptr, *TailFin=nullptr;
+    UPROPERTY()
+    TObjectPtr<class UPoseableMeshComponent> Mire;
+    FMireVisual Creature;
+    bool MireReady=false;
     Mesh* Wheels[2]={};
     Mesh *Car=nullptr, *Trim=nullptr;
     Mesh *Pool=nullptr, *Flood=nullptr, *Reward=nullptr, *LightColumn=nullptr;
