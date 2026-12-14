@@ -1,0 +1,21 @@
+# Unreal Engine generated data
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+
+# Local tools and generated project files
+.DS_Store
+.vs/
+.idea/
+*.xcworkspace/
+*.xcodeproj/
+*.sln
+*.VC.db
+__pycache__/
+*.py[cod]
+.venv/
+.codex/
+.env
+.env.*
+!.env.example
