@@ -1,6 +1,6 @@
 # 行泉使沈汀 · 骨骼与动作
 
-当前男主的可编辑源为 [JinCi_ShenTingHuaijin.blend](JinCi_ShenTingHuaijin.blend)，游戏加载 [SK_ShenTingHuaijin](../Content/Huaijin/SK_ShenTingHuaijin.uasset)。开发版加 `-JinCiOldLangyu` 可切回 1.32 至 1.34 的[朗玉版](JinCi_ShenTingLangyu.blend)与[对应 UE 网格](../Content/Langyu/SK_ShenTingLangyu.uasset)。开发版加 `-JinCiOldJiyue` 可切回 1.29 至 1.31 的[霁月版](JinCi_ShenTingJiyue.blend)与[对应 UE 网格](../Content/Jiyue/SK_ShenTingJiyue.uasset)。开发版加 `-JinCiOldHeng` 可切回 1.26 至 1.28 的[佩珩源文件](JinCi_ShenTingHeng.blend)与[对应 UE 网格](../Content/Heng/SK_ShenTingHeng.uasset)。开发版启动加 `-JinCiOldLan` 可切回 1.23 至 1.25 的[岚影版](JinCi_ShenTingLan.blend)与[对应 UE 网格](../Content/Lan/SK_ShenTingLan.uasset)。加 `-JinCiOldYun` 可切回 1.20 至 1.22 的[云冠版](JinCi_ShenTingYun.blend)与[对应 UE 网格](../Content/Yun/SK_ShenTingYun.uasset)。保留 1.17 至 1.19 的[莲冠版](JinCi_ShenTingJade.blend)与[对应 UE 网格](../Content/Jade/SK_ShenTingJade.uasset)。1.14 至 1.16 的[表情版男主](JinCi_ShenTingHeron.blend)与[对应 UE 网格](../Content/Heron/SK_ShenTingHeron.uasset)仍在原处。保留 1.11 至 1.13 的[男主模型](JinCi_ShenTing.blend)与[对应 UE 网格](../Content/Willow/SK_ShenTingWillow.uasset)。1.8 至 1.10 的[男主模型](JinCi_ShenTingHero.blend)和[对应 UE 网格](../Content/Atelier/SK_ShenTingHero.uasset)保留在原处。打开 Blender，选中 Armature，在动作编辑器里切换九条 `A_ST_*` 动作。角色仍由十四件模型按中立姿态合并为一张蒙皮网格。原版的[十四件模型](JinCi_Pilgrim.blend)、[蒙皮与动作](JinCi_PilgrimRig.blend)和 [UE 资源](../Content/PilgrimRig)均已保留。如需回到原版，应同时恢复该版本的角色驱动与网格 `SK_ShenTing`，继续使用 `SK_ShenTing_Skeleton` 与同一套动画。UE 接入和游戏内近景复核见[角色美术复核](CharacterReview.md)。
+当前男主的可编辑源为 [JinCi_ShenTingLingxiao.blend](JinCi_ShenTingLingxiao.blend)，游戏加载 [SK_ShenTingLingxiao](../Content/Lingxiao/SK_ShenTingLingxiao.uasset)。开发版加 `-JinCiOldHuaijin` 可切回 1.35 至 1.37 的[怀瑾版](JinCi_ShenTingHuaijin.blend)与[对应 UE 网格](../Content/Huaijin/SK_ShenTingHuaijin.uasset)。开发版加 `-JinCiOldLangyu` 可切回 1.32 至 1.34 的[朗玉版](JinCi_ShenTingLangyu.blend)与[对应 UE 网格](../Content/Langyu/SK_ShenTingLangyu.uasset)。开发版加 `-JinCiOldJiyue` 可切回 1.29 至 1.31 的[霁月版](JinCi_ShenTingJiyue.blend)与[对应 UE 网格](../Content/Jiyue/SK_ShenTingJiyue.uasset)。开发版加 `-JinCiOldHeng` 可切回 1.26 至 1.28 的[佩珩源文件](JinCi_ShenTingHeng.blend)与[对应 UE 网格](../Content/Heng/SK_ShenTingHeng.uasset)。开发版启动加 `-JinCiOldLan` 可切回 1.23 至 1.25 的[岚影版](JinCi_ShenTingLan.blend)与[对应 UE 网格](../Content/Lan/SK_ShenTingLan.uasset)。加 `-JinCiOldYun` 可切回 1.20 至 1.22 的[云冠版](JinCi_ShenTingYun.blend)与[对应 UE 网格](../Content/Yun/SK_ShenTingYun.uasset)。保留 1.17 至 1.19 的[莲冠版](JinCi_ShenTingJade.blend)与[对应 UE 网格](../Content/Jade/SK_ShenTingJade.uasset)。1.14 至 1.16 的[表情版男主](JinCi_ShenTingHeron.blend)与[对应 UE 网格](../Content/Heron/SK_ShenTingHeron.uasset)仍在原处。保留 1.11 至 1.13 的[男主模型](JinCi_ShenTing.blend)与[对应 UE 网格](../Content/Willow/SK_ShenTingWillow.uasset)。1.8 至 1.10 的[男主模型](JinCi_ShenTingHero.blend)和[对应 UE 网格](../Content/Atelier/SK_ShenTingHero.uasset)保留在原处。打开 Blender，选中 Armature，在动作编辑器里切换九条 `A_ST_*` 动作。角色仍由十四件模型按中立姿态合并为一张蒙皮网格。原版的[十四件模型](JinCi_Pilgrim.blend)、[蒙皮与动作](JinCi_PilgrimRig.blend)和 [UE 资源](../Content/PilgrimRig)均已保留。如需回到原版，应同时恢复该版本的角色驱动与网格 `SK_ShenTing`，继续使用 `SK_ShenTing_Skeleton` 与同一套动画。UE 接入和游戏内近景复核见[角色美术复核](CharacterReview.md)。
 
 ## 青年男主建模与实测
 
@@ -22,10 +22,23 @@
 | 1.29 SK_ShenTingJiyue | 172,238 | 40,851 | 330,430 | 21 | 4 |
 | 1.32 SK_ShenTingLangyu | 178,656 | 42,613 | 342,998 | 21 | 4 |
 | 1.35 SK_ShenTingHuaijin | 179,382 | 43,825 | 343,958 | 21 | 4 |
+| 1.38 SK_ShenTingLingxiao | 183,321 | 43,856 | 351,700 | 21 | 4 |
 
 用 Blender 5.2.2 在独立进程中重新导入男主 FBX，读回一张蒙皮网格、21 根骨骼、四个材质槽、顶点色和 UV。逐顶点检查权重总和与 1 的偏差小于 0.00001。Root 负责层级定位，其余 20 根骨骼直接驱动顶点。中立姿势的鞋底和束发最高点分别位于 Z = −90.00 和 94.953 厘米。原版与当前男主导出的 `bind.json` 逐字节一致，包含骨名、父骨和参考位置。
 
 [复验脚本](../Tools/shenting_check.py)从源文件和重新导入的 FBX 各采样 9 条动作，每条 9 帧。Blender 会将腰骨推断为与根骨相连，验证时先检查骨位，再在内存中恢复源文件的非连接状态，以免过滤掉腰部位移。81 个姿态的逐顶点最大位置差为 0.0000335 厘米。另用 UE 独立进程加载已保存的网格和 9 条动画，每条取 11 帧，21 根骨骼共 2,079 个位置样本，与原骨架相差不到 0.000001 厘米。角色胶囊仍承担移动碰撞。蒙皮网格不参与碰撞，未做逐帧衣料自碰撞。
+
+### 1.38 凌霄
+
+**正侧脸**　[面部脚本](../Tools/lingxiao_face.py)用相同的头骨重新塑形。眉头向上生长，外侧顺着眉弓收窄。上睑的高处移向虹膜内侧，内眼角的弧线向下收，褐色虹膜上缘隐在睫下。鼻梁从眉间到鼻尖逐渐收窄，鼻翼独立转向鼻孔。两侧人中接到唇峰，唇线一侧微抬。首稿的下唇与颏尖之间有一道过深的暗沟，第二稿抬高沟底，放缓从下唇转向下巴的曲线，也减弱了颧骨下方的阴影。
+
+**束发与衣装**　[发型脚本](../Tools/lingxiao_hair.py)在旧发根上提起偏分的发浪，短束贴向耳前。首稿在回眸时能从长束中间看见额头，第二稿在下层补四束衬发，细发末端仍有留白。莲冠中间嵌玉滴，金脉向两侧分开。马尾在束口收拢，发尾沿肩后展开。沿用[怀瑾交领和云肩](../Tools/huaijin_mantle.py)，[四种材质](../Tools/lingxiao_materials.py)分别控制肤色与眼睑、乌发与虹膜、织锦、金饰。面部颜色随蒙皮前的位置变化，服饰侧光和细纹随观察角度、画面尺度变化。
+
+**形态与动作**　两版均沿用 21 根骨骼、9 段动作和同一套玩法碰撞。新网格含织物 110,212 面、金饰 38,958 面、乌发与虹膜 119,422 面、皮肤 83,108 面。以位移超过 0.002 厘米计，眨眼带动 15,613 个顶点，凝神带动 12,799 个。对 4 档凝神强度分别取 11 个视角，完全闭眼时看不到 4,224 个虹膜三角面和 680 个眼部高光三角面的中心。12 组额发和眉眼检测均无交面，所测最近顶点相距 0.760 厘米。该数值是顶点间距，不代表任意两面之间的净空。
+
+**回读范围**　从 81 个姿态分别检查袖口与头颈、外露领面与颈部，两侧各计一组。每项 162 组，未检出相交。衣内接缝及动作采样之间的过渡仍需看实机。UE 导入后逐骨核对 2,079 次位移采样，与原绑定一致。没有增加新的毛发物理或口型动作。
+
+**运动中的眼睑**　1280 × 800 的实机短片在第一段快速眨眼时有短暂重影。按相同相机、同一构建和 30 Hz 时间步复拍。对照编号 0043 和 0044，默认时序抗锯齿下能看见睑缘上方的浅痕。只在第二个测试进程设 `r.AntiAliasingMethod 1` 后，该痕迹消失，发丝和皮肤纹理的锯齿增加。静态 HeronBlink 与几何遮挡检查都通过。项目和演示片仍使用原有时序抗锯齿。两组原帧分别在本机 `Saved/Lingxiao/reel` 和 `Saved/Lingxiao/fxaa`。
 
 ### 1.35 怀瑾
 
@@ -145,6 +158,24 @@
 窄到仅能托住足弓的石条可能落在两个探点之间。两端都没有有效支撑时，脚会渐退到原动作。高差超出腿部伸展范围的临边仍可能悬脚。当前仍使用分层衣片和程序化摆动，未做布料碰撞，急转时衣片可能穿插。指骨表情和独立泉囊道具动画尚未制作。
 
 ## 复查与重建
+
+### 1.38 的源模型与实机复拍
+
+从工程根目录生成独立草稿与 FBX，再用归档源模型核对。保留 `--draft` 时不会写入正式源文件。导入、只读回查和 19 组对照见[实机复核记录](CharacterReview.md)。
+
+```bash
+B=/Applications/Blender.app/Contents/MacOS/Blender
+"$B" -b --factory-startup --python-exit-code 1 -P Tools/pilgrim_detail.py -- --lingxiao --draft
+"$B" -b --factory-startup --python-exit-code 1 -P Tools/shenting_check.py -- \
+    Art/JinCi_ShenTingLingxiao.blend Saved/Lingxiao/mesh/SK_ShenTingLingxiao.fbx Saved/Rig/bind.json
+bash Tools/lingxiao_album.sh old
+bash Tools/lingxiao_album.sh new
+bash Tools/jinci.sh portraits
+bash Tools/jinci.sh proof
+bash Tools/lingxiao_reel.sh Saved/ArtReview/Lingxiao-take2.mp4
+```
+
+三张方形肖像使用 1800 × 1800，镜头水平视场角分别为 30.8°、30.0°、38.2°。12 秒短片以 30 Hz 录制 4 段运镜，包含待机、眨眼和两次手势。固定步长录制不能用于测量实际帧率。
 
 ### 1.35 的源模型与实机复拍
 

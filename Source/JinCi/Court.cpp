@@ -300,6 +300,7 @@ void ACourtRunner::BeginPlay()
               FParse::Param(FCommandLine::Get(),TEXT("JinCiSwimReel")) ? 170 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiHeronReel")) ? 190 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiJadeReel")) ? 190 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiLingxiaoReel")) ? 190 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiHuaijinReel")) ? 190 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiLangyuReel")) ? 190 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiJiyueReel")) ? 190 :
@@ -2106,6 +2107,7 @@ void ACourtRunner::TakeProof(float Dt)
     }
     if (Stage==190)
     {
+        static const bool LingxiaoReel=FParse::Param(FCommandLine::Get(),TEXT("JinCiLingxiaoReel"));
         static const bool HuaijinReel=FParse::Param(FCommandLine::Get(),TEXT("JinCiHuaijinReel"));
         static const bool LangyuReel=FParse::Param(FCommandLine::Get(),TEXT("JinCiLangyuReel"));
         static const bool JiyueReel=FParse::Param(FCommandLine::Get(),TEXT("JinCiJiyueReel"));
@@ -2121,7 +2123,7 @@ void ACourtRunner::TakeProof(float Dt)
         if (Take==4)
         {
             UE_LOG(LogTemp,Display,TEXT("JC_%s_REEL frames=360 fps=30"),
-                HuaijinReel ? TEXT("HUAIJIN") : LangyuReel ? TEXT("LANGYU") : JiyueReel ? TEXT("JIYUE") : HengReel ? TEXT("HENG") : LanReel ? TEXT("LAN") :
+                LingxiaoReel ? TEXT("LINGXIAO") : HuaijinReel ? TEXT("HUAIJIN") : LangyuReel ? TEXT("LANGYU") : JiyueReel ? TEXT("JIYUE") : HengReel ? TEXT("HENG") : LanReel ? TEXT("LAN") :
                 YunReel ? TEXT("YUN") : JadeReel ? TEXT("JADE") : TEXT("HERON"));
             Stage=191;
             FPlatformMisc::RequestExit(false);
@@ -2154,7 +2156,7 @@ void ACourtRunner::TakeProof(float Dt)
             {42.,22.,45.,51.,213.,47.,8.,19.},
             {-49.,-11.,56.,61.,193.,34.,-3.,0.}
         };
-        const Cut& Lens=(LanReel || HengReel || JiyueReel || LangyuReel || HuaijinReel) ? LanPortrait[Take] :
+        const Cut& Lens=(LanReel || HengReel || JiyueReel || LangyuReel || HuaijinReel || LingxiaoReel) ? LanPortrait[Take] :
             (JadeReel || YunReel) ? Portrait[Take] : Study[Take];
         const FVector Focus=GetActorLocation()+FVector(0,0,FMath::Lerp(Lens.StartZ,Lens.EndZ,Alpha))+
             GetActorForwardVector()*Lens.Along;
@@ -2165,7 +2167,8 @@ void ACourtRunner::TakeProof(float Dt)
             LensActor->SetActorLocationAndRotation(Eye,(Focus-Eye).Rotation());
         if (Offset>=0)
             FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
-                FString::Printf(TEXT("%s_%04d.png"),HuaijinReel ? TEXT("Huaijin/reel/Huaijin") :
+                FString::Printf(TEXT("%s_%04d.png"),LingxiaoReel ? TEXT("Lingxiao/reel/Lingxiao") :
+                    HuaijinReel ? TEXT("Huaijin/reel/Huaijin") :
                     LangyuReel ? TEXT("Langyu/reel/Langyu") :
                     JiyueReel ? TEXT("Jiyue/reel/Jiyue") :
                     HengReel ? TEXT("Heng/reel/Heng") :

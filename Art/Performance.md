@@ -566,8 +566,8 @@ python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/LingguangNew[1
 
 ```bash
 bash Tools/benchmark.sh HuaijinOld1 oldlangyu
-bash Tools/benchmark.sh HuaijinNew1 court
-bash Tools/benchmark.sh HuaijinNew2 court
+bash Tools/benchmark.sh HuaijinNew1 oldhuaijin
+bash Tools/benchmark.sh HuaijinNew2 oldhuaijin
 bash Tools/benchmark.sh HuaijinOld2 oldlangyu
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/HuaijinOld[12].csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/HuaijinNew[12].csv
@@ -627,4 +627,30 @@ bash Tools/benchmark.sh ZhaoyingNew2 sanctuary
 bash Tools/benchmark.sh ZhaoyingOld2 oldzhaoying
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/ZhaoyingOld[12].csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/ZhaoyingNew[12].csv
+```
+
+## 1.38 沈汀 · 凌霄
+
+2026 年 12 月 15 日，Apple M4、24 GB，UE 5.9 Mac Development，Metal，1920 × 1080。献殿高水位，沈汀背对相机，视点（−4593.9233，84，673.6093），俯角 10°。按怀瑾、凌霄、凌霄、怀瑾的顺序独立启动。同一个构建，两版均保留相同的地图和光照。每次采集 520 帧，去掉前 120 帧。合并同版两轮原始帧后再取第 95 百分位。
+
+| 版本与轮次 | 帧数 | 平均帧时 ms | 帧 / 秒 | 第 95 百分位 ms | GPU ms | 游戏线程 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| LingxiaoOld1 | 400 | 20.92 | 47.80 | 22.37 | 20.53 | 1.41 |
+| LingxiaoOld2 | 400 | 20.63 | 48.48 | 22.09 | 20.25 | 1.42 |
+| 怀瑾合并 | 800 | 20.77 | 48.14 | 22.29 | 20.39 | 1.42 |
+| LingxiaoNew1 | 400 | 20.99 | 47.65 | 22.52 | 20.61 | 1.44 |
+| LingxiaoNew2 | 400 | 20.82 | 48.02 | 23.08 | 20.44 | 1.42 |
+| 凌霄合并 | 800 | 20.91 | 47.83 | 22.74 | 20.52 | 1.43 |
+
+凌霄增加 7,742 个三角面。两版平均帧时相差 0.14 毫秒，GPU 耗时相差 0.13 毫秒。怀瑾两轮平均帧时相差 0.29 毫秒，凌霄两轮相差 0.17 毫秒。场景实例均值分别为 362.81 和 363.28。两版差值小于各自的轮间波动，不能据此确定新增几何与材质的独立开销。献殿机位仍未达到每秒 60 帧，角色正面特写和交战中的帧率需要另测。
+
+复测请更换标签，保留已有 CSV。
+
+```bash
+bash Tools/benchmark.sh LingxiaoOld1 oldhuaijin
+bash Tools/benchmark.sh LingxiaoNew1 court
+bash Tools/benchmark.sh LingxiaoNew2 court
+bash Tools/benchmark.sh LingxiaoOld2 oldhuaijin
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/LingxiaoOld[12].csv
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/LingxiaoNew[12].csv
 ```
