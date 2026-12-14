@@ -80,6 +80,8 @@ private:
     JinCi::InputRecovery Recovery;
     bool CourtVisible=true,MovementFrozen=false;
     TArray<TWeakObjectPtr<UStaticMeshComponent>> CourtDecor;
+    TArray<TWeakObjectPtr<UStaticMeshComponent>> Floodable;
+    TWeakObjectPtr<UStaticMeshComponent> WaterLilies;
     bool GamepadTest=false,PerformanceMode=false;
     int PauseItem=0,TestFrame=0;
     FKey SimulatedKey;

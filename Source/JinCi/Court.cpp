@@ -82,9 +82,32 @@ ACourtRunner::ACourtRunner()
     RitualPieces();
 }
 
+// Add display meshes to the existing detail-map actors. Keep their cooked
+// collision, movement tags and original mesh assignments intact.
+static UStaticMeshComponent* PondDisplay(UStaticMeshComponent* Base,UStaticMesh* Mesh,bool Floating=false)
+{
+    auto* View=NewObject<UStaticMeshComponent>(Base->GetOwner());
+    View->SetupAttachment(Base);
+    View->SetMobility(Base->Mobility);
+    View->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    View->SetCanEverAffectNavigation(false);
+    View->SetGenerateOverlapEvents(false);
+    if (Floating)
+    {
+        // Water is a 100 cm cube scaled to 60 x 60 x .24. Follow its top face
+        // without scaling the leaves or changing the existing drain curve.
+        View->SetAbsolute(false,false,true);
+        View->SetRelativeLocation(FVector(0,0,50));
+    }
+    View->SetStaticMesh(Mesh);
+    View->RegisterComponent();
+    return View;
+}
+
 void ACourtRunner::BeginPlay()
 {
     Super::BeginPlay();
+    UStaticMeshComponent *Piers=nullptr,*Rails=nullptr,*Deck=nullptr,*Water=nullptr;
     for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It)
     {
         if (It->ActorHasTag("Water") || It->ActorHasTag("Door") || It->ActorHasTag("Crosswalk") || It->ActorHasTag("Vent"))
@@ -92,9 +115,13 @@ void ACourtRunner::BeginPlay()
         // Replace only the six sets of floating debug cubes. Preserve the ground
         // discs and the original map, including all of the vent's progress tags.
         auto* Part=It->GetStaticMeshComponent();
+        if (It->ActorHasTag("Water")) Water=Part;
         if (Part->GetStaticMesh() && Part->GetStaticMesh()->GetPathName().StartsWith(TEXT("/Game/Detail/Geometry/")))
         {
             const FString MeshName=Part->GetStaticMesh()->GetName();
+            if (MeshName==TEXT("SM_YuZhao_StonePiers")) Piers=Part;
+            if (MeshName==TEXT("SM_YuZhao_Parapets")) Rails=Part;
+            if (MeshName==TEXT("SM_YuZhao_Paving")) Deck=Part;
             if (MeshName!=TEXT("SM_Hills") && Part->IsVisible()) CourtDecor.Add(Part);
             if (MeshName==TEXT("SM_Garden_Layers") || MeshName==TEXT("SM_Undergrowth") ||
                 MeshName==TEXT("SM_Shades") || MeshName==TEXT("SM_Architrave"))
@@ -114,6 +141,36 @@ void ACourtRunner::BeginPlay()
             It->SetActorHiddenInGame(true);
             It->SetActorEnableCollision(false);
         }
+    }
+    if (Piers && Rails && Deck && Water)
+    {
+        auto* Support=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Yuzhao/SM_YuZhaoPiers.SM_YuZhaoPiers"));
+        auto* Lattice=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Yuzhao/SM_YuZhaoRails.SM_YuZhaoRails"));
+        auto* Paving=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Yuzhao/SM_YuZhaoDeck.SM_YuZhaoDeck"));
+        auto* Shore=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Yuzhao/SM_YuZhaoBank.SM_YuZhaoBank"));
+        auto* Petals=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Yuzhao/SM_YuZhaoLilies.SM_YuZhaoLilies"));
+        auto* Spring=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Yuzhao/M_YuZhaoWater.M_YuZhaoWater"));
+        if (Support && Lattice && Paving && Shore && Petals && Spring)
+        {
+            for (auto* Original:{Piers,Rails,Deck})
+            {
+                CourtDecor.Remove(Original);
+                Original->SetVisibility(false);
+            }
+            Floodable.Add(PondDisplay(Piers,Support));
+            Floodable.Add(PondDisplay(Rails,Lattice));
+            Floodable.Add(PondDisplay(Deck,Paving));
+            CourtDecor.Append(Floodable);
+            CourtDecor.Add(PondDisplay(Deck,Shore));
+            auto* Leaves=PondDisplay(Water,Petals,true);
+            WaterLilies=Leaves;
+            CourtDecor.Add(Leaves);
+            Water->SetMaterial(0,Spring);
+            UE_LOG(LogTemp,Display,TEXT("JC_YUZHAO meshes=5 water=%s leaves=%.2f scale=%.2f"),
+                *Water->GetMaterial(0)->GetName(),Leaves->GetComponentLocation().Z-Water->GetComponentLocation().Z,
+                Leaves->GetComponentScale().X);
+        }
+        else UE_LOG(LogTemp,Warning,TEXT("JC_YUZHAO fallback to original court"));
     }
     // Separate blockers are required because character movement ignores its own components.
     for (int I=0; I<6; ++I)
@@ -160,7 +217,7 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=91;
+        Stage=81;
     }
     FastStart=FParse::Param(FCommandLine::Get(),TEXT("JinCiCourt"));
     FixedView=FastStart && !Testing && !Capturing && FParse::Param(FCommandLine::Get(),TEXT("JinCiBench"));
@@ -273,6 +330,26 @@ void ACourtRunner::Sync()
             const float T = FMath::SmoothStep(0.f,Court::Duration,Drain);
             A->SetActorLocation(FVector(0,0,113-955*T));
             A->SetActorEnableCollision(false);
+            // The pond is opaque. Drop submerged draw calls independently of
+            // zone visibility. The bridge collision always belongs to the map.
+            if (auto* Leaves=WaterLilies.Get())
+            {
+                const double Tide=Leaves->GetComponentLocation().Z;
+                for (auto& RefMesh:Floodable)
+                    if (auto* Piece=RefMesh.Get())
+                        Piece->SetHiddenInGame(Piece->Bounds.GetBox().Max.Z<Tide);
+                Leaves->SetHiddenInGame(Leaves->Bounds.GetBox().Max.Z<-700.);
+#if !UE_BUILD_SHIPPING
+                if ((Testing || Capturing) && (T==0.f || T==1.f))
+                {
+                    int32 Buried=0;
+                    for (auto& RefMesh:Floodable)
+                        if (RefMesh.IsValid() && RefMesh->bHiddenInGame) ++Buried;
+                    UE_LOG(LogTemp,Display,TEXT("JC_POND tide=%.2f submerged=%d lilies=%d"),
+                        Tide,Buried,Leaves->bHiddenInGame ? 0 : 1);
+                }
+#endif
+            }
             continue;
         }
         const bool IsVent = A->ActorHasTag("Vent");
@@ -1649,8 +1726,30 @@ void ACourtRunner::TakeProof(float Dt)
 #if !UE_BUILD_SHIPPING
     // Independent, HUD-free references for the actual animated meshes. The
     // normal proof route and its spring arm keep their original framing.
-    case 91:
+    case 81:
+        Sync();
         if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+        ArtCamera({-2280,-1120,443},{3440,0,666},72);
+        break;
+    case 82: Shot(TEXT("JinCi_Reflection")); break;
+    case 83: ArtCamera({-2500,-2240,232},{-2060,-2933,162},65); break;
+    case 84: Shot(TEXT("JinCi_Reeds")); break;
+    case 85:
+        Apply(Progress,PondAction::SouthMechanism);
+        Apply(Progress,PondAction::NorthWinch);
+        Drain=Court::Duration;
+        Sync();
+        ArtCamera({-2280,-1120,443},{3440,0,666},72);
+        break;
+    case 86: Shot(TEXT("JinCi_Crossing")); break;
+    case 87: ArtCamera({-896,-131,151},{-222,-295,54},68); break;
+    case 88: Shot(TEXT("JinCi_Lattice")); break;
+    case 89: ArtCamera({-785,-1036,-383},{-94,-89,-325},68); break;
+    case 90: Shot(TEXT("JinCi_Corbel")); break;
+    case 91:
+        Progress={};
+        Drain=0;
+        Sync();
         SetActorRotation(FRotator(0,-160,0));
         break;
     case 92:

@@ -38,6 +38,17 @@ class GardenTest(unittest.TestCase):
         path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + body + "LogExit: Exiting.\n")
         return path
 
+    def test_drained_bridge_and_refill(self):
+        high = line(5, "JC_POND tide=125.00 submerged=3 lilies=1")
+        low = line(10, "JC_POND tide=-830.00 submerged=0 lilies=0")
+        check.inspect_pond(high + high + low + low + high + low)
+        for invalid in ("", high + low, low + high + low,
+                        high + low.replace("lilies=0", "lilies=1") + high,
+                        high + low.replace("submerged=0", "submerged=1") + low + high,
+                        high + low + high.replace("125.00", "113.00")):
+            with self.subTest(sequence=invalid), self.assertRaisesRegex(ValueError, "鱼沼"):
+                check.inspect_pond(invalid)
+
     def test_hero_mesh_and_collision(self):
         for invalid in ("", "JC_PILGRIM mesh=SK_ShenTingHero collision=0",
                         "JC_PILGRIM mesh=SK_ShenTingWillow collision=1"):

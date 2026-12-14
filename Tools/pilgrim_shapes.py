@@ -121,7 +121,7 @@ def plaque(x,y,z,r,sign):
     tube([point(.05,.24,.155*r),point(.046,.31,.147*r),point(.026,.39,.115*r)],.025*r,cream,'Lacquer',5)
 
 
-def export_meshes(prefix,out):
+def export_meshes(prefix,out,*,sharp_angle=1.11):
     manifest={}
     objects={}
     for part,(origin,parent,vs,fs,paint) in parts.items():
@@ -133,7 +133,7 @@ def export_meshes(prefix,out):
         data.update()
         assert not data.validate(verbose=True), name
         data.polygons.foreach_set('use_smooth',[True]*len(fs))
-        data.set_sharp_from_angle(angle=1.11)
+        data.set_sharp_from_angle(angle=sharp_angle)
         attr=data.color_attributes.new(name='Col',type='BYTE_COLOR',domain='CORNER')
         pigments=array('f')
         uv=array('f')

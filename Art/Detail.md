@@ -9,6 +9,39 @@ UE 5.9 直接打开 `/Game/Maps/L_JinCi_Detail`。建筑、美术材质和新增
 - [国家林草局的晋祠周柏记录](https://www.forestry.gov.cn/lyj/1/dfdt/20260225/660506.html)用于参考殿北古柏南倾、低枝平展的姿态。按游戏空间移动了树根和支撑树的位置，避开屋面跳跃路线。植被不参与碰撞。
 - 灯笼、檐角陶饰的样式和数量是游戏美术设计。建筑尺寸、庭院水位、可开合横桥及两翼高架通道为玩法做过调整。此版采用手工设定的几何和程序纹理，未做现场测绘或文物扫描。
 
+## 1.12 鱼沼飞梁
+
+[《人民日报海外版》晋祠博物馆访谈](https://paper.people.com.cn/rmrbhwb/html/2024-10/08/content_26083990.htm)记述了方形水潭、十字形石桥和 34 根小八角石柱。关卡保留原有的 24 根主轴柱、10 根北翼柱，南翼给下行通道留出空间。柱径、两层莲瓣、额枋彩饰、朱栏和桥心十六瓣铜嵌纹均按游戏中的尺度和视线设计，未按文物逐件测绘。八组睡莲、两处泉波与双机关退水也属于游戏演绎。
+
+| 网格 | 三角面 | 实机检查 |
+| --- | ---: | --- |
+| `SM_YuZhaoPiers` | 74,524 | 八角柱身从池底接至木斗。柱脚保留水痕和双层莲瓣，承梁嵌入桥板下缘。 |
+| `SM_YuZhaoRails` | 69,504 | 石地栿上搭朱漆木栏，四处梯口沿用旧开口。 |
+| `SM_YuZhaoDeck` | 30,544 | 石板错色、轻微倒角，刻线与铜嵌沿轴线引向桥心。南翼保留挡墙。 |
+| `SM_YuZhaoBank` | 45,946 | 17 处岸边组景，叠石、菖蒲、蕨叶与垂藤沿石缝生长，台阶和机关保持净空。 |
+| `SM_YuZhaoLilies` | 18,926 | 101 片浮叶与 5 朵睡莲共用双面叶材质。绑在水体顶面，保持原始尺寸。 |
+
+[源模型](JinCi_YuZhao.blend)内有五个独立网格。浮叶在 Blender 放在高水面 Z=125 厘米，导出的 FBX 使用局部零面。游戏启动时，`ACourtRunner` 识别精细地图的原桥构件和水面，挂接无碰撞的新网格，隐藏旧显示，保留旧碰撞。因此编辑器未按播放时看到的是原桥。白盒与前两版美术地图沿用原状。
+
+[水面材质](../Tools/yuzhao_water.py)复用庭院全景贴图和两组不同尺度的法线。反射射线取庭院包围盒交点，掠射角加强檐下的影子。倒影来自预烘焙全景，无法实时反映角色和移动机关。两道涟漪离开中轴，岸边有收窄的青绿色带。水面为不透明材质，降水时按各部件最高点恢复栏杆、铺面、承托的显示。水位降到池底以下后隐藏整组浮叶。
+
+### 重建与验收
+
+在项目根目录执行。第一条命令只读检查已保存的源模型，验证 34 处柱顶、柱身与柱底，沿四处梯口每隔 10 厘米投射一条竖向射线，检查扶手和水位净空。第二条命令默认生成 `Saved/Yuzhao/mesh` 下的 FBX、面数和包围盒清单以及预览工程。`-- --publish` 只在不存在源模型时建立正式文件。UE 导入命令仅补缺，已有资产不会被覆盖。移除 `-JinCiYuzhaoApply` 后在独立进程中回读。
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b Art/JinCi_YuZhao.blend --python-exit-code 1 -P Tools/yuzhao_check.py
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 -P Tools/yuzhao.py
+ED="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+"$ED" "$PWD/JinCi.uproject" '-ini:Engine:[ConsoleVariables]:Interchange.FeatureFlags.Import.FBX=False' \
+  -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiYuzhaoApply \
+  -run=pythonscript -script="$PWD/Tools/yuzhao_import.py" -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+bash Tools/jinci.sh portraits
+python3 -B Tools/check_playtest.py --portraits
+```
+
+`Reflection` 和 `Crossing` 的相机坐标为 (−2280, −1120, 443)，目标为 (3440, 0, 666)，水平视场角 72°。另看 `Reeds`、`Lattice`、`Corbel` 近景，结合正常游玩距离的 `Bridge` 与 `Low` 验证标志和通道。
+
 ## 模型与光照
 
 | 调整对象 | 编辑位置 | 实现 |

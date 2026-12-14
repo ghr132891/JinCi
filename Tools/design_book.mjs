@@ -35,7 +35,7 @@ function image(id, file, alt) {
   return `<img id="${id}" src="data:image/png;base64,${encoded}" alt="${esc(alt)}">`;
 }
 
-const temple = image('temple','DetailProof/Front.png','鱼沼水面映出圣母殿重檐，八根盘龙柱分列殿前');
+const temple = image('temple','DetailProof/JinCi_Reflection.png','鱼沼水面映出圣母殿重檐，八根盘龙柱分列殿前');
 const traveler = image('pilgrim','DetailProof/JinCi_Costume.png','行泉使沈汀，束发金冠、墨青肩甲与深靛交领短袍');
 const journeys = image('journeys','DetailProof/JinCi_Journeys.png','山门前打开的旅程册，显示三段旅程与独立手动记录');
 const pause = image('pause-screen','DetailProof/JinCi_Pause.png','山门暂停菜单，可调整镜头、音效与日光阴影，画面下方提示手柄操作');
@@ -49,6 +49,12 @@ const lotus = image('lotus','DetailProof/JinCi_Bloom.png','圣母殿实机画面
 const scene = (frame,caption) => `<figure class="game-frame">${frame}<figcaption>${caption}</figcaption></figure>`;
 const gallery = (items) => items.map(([name,caption]) =>
   scene(image('art-'+name,'DetailProof/JinCi_'+name+'.png',caption),caption)).join('');
+const pond = gallery([
+  ['Reeds', '满水　·　石岸压入水面，睡莲漂在南廊旁。'],
+  ['Crossing', '退水　·　与封面同一机位。朱栏显露，桥面通向圣母殿。'],
+  ['Lattice', '桥上　·　沿莲纹看向殿前，四向开口留给玩家转身。'],
+  ['Corbel', '桥下　·　八角石柱与承梁。可从梯道下到池底找拓片。'],
+]);
 const suspension = gallery([
   ['Suspended', '倒悬　·　六对木臂从背脊两侧展开，残幡与风铃垂在肘下。'],
   ['Mask', '笑面　·　铜冠下的裂纹从额心分叉，沿嘴角延至下颌。'],
@@ -150,6 +156,8 @@ const sections = files.map((file, index) => {
     `$1<figure class="portrait">${traveler}<figcaption>行泉使　沈汀</figcaption></figure>`);
   if (index===2) html = html.replace(/(<h2[^>]*>2　玩家第一次如何看懂这座院子<\/h2>)/,
     '$1'+scene(paper,'原型实机　·　水镜台的铜环只用来练习。回响晚了，下一圈会重新亮起，玩家不会受伤。'));
+  if (index===2) html = html.replace(/(<h2[^>]*>3　机关、水位与三处高差<\/h2>)/,
+    '$1<div class="closeups">'+pond+'</div>');
   if (index===2) html = html.replace(/(<h3[^>]*>5\.3　B2 双杯引泉<\/h3>)/,
     '$1'+scene(cups,'原型实机　·　第二次量水后，大杯余两格。双杯已移至 B2 回廊的量水台。'));
   if (index===3) html = html.replace(/(<h2[^>]*>3　先教会玩家钟楼，再允许绕开正门<\/h2>)/,
@@ -658,7 +666,7 @@ const ids = [...output.matchAll(/\sid="([\w-]+)"/g)].map(m=>m[1]);
 assert.equal(ids.length,new Set(ids).size,'Duplicate anchor');
 for (const [,target] of output.matchAll(/href="#([^"]+)"/g)) assert(ids.includes(target),'Unresolved #'+target);
 assert.equal((output.match(/<table\b/g)||[]).length,tableCount);
-assert.equal((output.match(/<img\b/g)||[]).length,27);
+assert.equal((output.match(/<img\b/g)||[]).length,31);
 assert(output.includes('id="wardens"') && output.includes('id="cups"'),'Missing gameplay figures');
 assert(!/src=["']https?:/i.test(output),'Remote media dependency');
 writeFileSync(book,output+'\n');

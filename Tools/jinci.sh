@@ -53,12 +53,12 @@ case "${1:-help}" in
     log="$output/portraits.txt"
     # Keep newly imported materials from appearing as the checkerboard on a cold DDC.
     touch Saved/portraits.started
-    "$ED" "$P" "$level" -game -nosound -unattended -NoSplash -NoLiveCoding -NoScreenMessages -stdout -FullStdOutLogOutput -ModelContextProtocolPort=8607 '-ini:Engine:[DevOptions.Shaders]:bAllowAsynchronousShaderCompiling=False' -RenderOffscreen -windowed -ResX=1600 -ResY=1000 -JinCiPortraits -benchmark -fps=30 -seconds=82 >"$log" 2>&1
+    "$ED" "$P" "$level" -game -nosound -unattended -NoSplash -NoLiveCoding -NoScreenMessages -stdout -FullStdOutLogOutput -ModelContextProtocolPort=8607 '-ini:Engine:[DevOptions.Shaders]:bAllowAsynchronousShaderCompiling=False' -RenderOffscreen -windowed -ResX=1600 -ResY=1000 -JinCiPortraits -benchmark -fps=30 -seconds=102 >"$log" 2>&1
     grep -q "LoadMap($level)" "$log"
     grep -q 'LogExit: Exiting.' "$log"
     grep -q 'JC_PORTRAIT_STEP .*landed=1' "$log"
     if grep -E 'JC_FAIL|missing usage flag|Failed to compile Material|: Error:' "$log"; then exit 1; fi
-    for portrait in Glove Invocation Gaze Profile Face Costume ThreeQuarter Ponytail Bronze NewtProfile NewtHead Step LotusDetail NewtCall Suspended Mask Tension Impact Apparition Diadem Undertow Absolution; do
+    for portrait in Reflection Reeds Crossing Lattice Corbel Glove Invocation Gaze Profile Face Costume ThreeQuarter Ponytail Bronze NewtProfile NewtHead Step LotusDetail NewtCall Suspended Mask Tension Impact Apparition Diadem Undertow Absolution; do
       test "Saved/JinCi_$portrait.png" -nt Saved/portraits.started
       cp "Saved/JinCi_$portrait.png" "$output/JinCi_$portrait.png"
       echo "$PWD/$output/JinCi_$portrait.png"

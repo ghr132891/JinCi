@@ -50,6 +50,18 @@
 
 本轮没有在同一构建里切换新旧男主做对照，无法单独归因到角色网格或着色器。固定机位也不覆盖跑动、回访和殿内交锋。
 
+## 1.12 鱼沼飞梁
+
+两轮均加载沈汀新版、五组鱼沼网格和 `M_YuZhaoWater`。原有的高水机位保持不变，各采 520 帧并丢弃前 120 帧。新网格共 239,444 个三角面，其中桥栏、铺面与承托合计 174,572 个三角面。水面完全盖住它们时关闭这三组显示，保留原碰撞。整片浮叶退到池底以下后隐藏。水岸与浮叶共 64,872 个三角面，数字来自网格清单，不能用于推算实际绘制量。
+
+| 版本与轮次 | 平均帧时 ms | 折合帧 / 秒 | 第 95 百分位 ms | GPU ms | 游戏线程 ms | GPU 场景实例均值 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1.12 · Yuzhao1 | 20.77 | 48.15 | 22.51 | 20.42 | 1.42 | 343.94 |
+| 1.12 · Yuzhao2 | 20.66 | 48.41 | 22.51 | 20.28 | 1.41 | 352.11 |
+| **1.12 合并** | 20.71 | 48.28 | 22.51 | 20.35 | 1.42 | 348.03 |
+
+与 1.11 合并值相比，平均帧时增加 0.86 ms，折算帧率降低 2.09 帧 / 秒。GPU 均时增加 0.85 ms。两版未在同一进程逐项开关水面、投影和植被，无法把差异归到单个改动。下次应分开采集水面材质开销与退水后的桥下视角。
+
 ## 优化范围
 
 - 主庭院在山门段、梁廊、殿内交锋、B2 与 B3 隐藏主要装饰网格，保留远山。返回地表或切到结局外景时恢复。水宫仅在退水后需要时刷新。B2、B3 各自处理网格与灯光显隐，保留落脚面、碰撞、升降台和任务进度。
@@ -68,7 +80,7 @@ python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/Check1.csv Sav
 
 脚本传入 `-JinCiCourt -JinCiBench`。日志中须有 `JC_BENCH`，1.6 起脚本还核对首次显示时只创建庭院地被，并检查 `JC_LIGHT region=court` 和 `csm=13800`。严格模式检查预热后的每帧和不同轮次间的极差。相机位置每轴最多相差 0.01 厘米，方向每轴最多相差 0.0001。缺帧、未完成的 UE 文件、损坏的数值、缺失的视点或异常朝向均会报错。
 
-[十三轮逐帧记录](Frames/)保留 520 行原值以及统计和视角所需的 14 列，去掉环境路径、事件与无关计数器。以下命令先校验全部机位，再按版本分别合并。
+[十五轮逐帧记录](Frames/)保留 520 行原值以及统计和视角所需的 14 列，去掉环境路径、事件与无关计数器。以下命令先校验全部机位，再按版本分别合并。
 
 ```bash
 python3 -B Tools/frame_report.py --fixed-view Art/Frames/*.csv
@@ -76,6 +88,7 @@ python3 -B Tools/frame_report.py --fixed-view --pool Art/Frames/OldStatic*.csv
 python3 -B Tools/frame_report.py --fixed-view --pool Art/Frames/NewStatic*.csv
 python3 -B Tools/frame_report.py --fixed-view --pool Art/Frames/Grove[123].csv Art/Frames/GroveGuard16.csv
 python3 -B Tools/frame_report.py --fixed-view --pool Art/Frames/Willow[12].csv
+python3 -B Tools/frame_report.py --fixed-view --pool Art/Frames/Yuzhao[12].csv
 ```
 
 **验收边界**　这个固定机位的精细阴影测试仍未达到平均 60 帧。还需在檐上转身、退水、地宫战、终战与回访段分别采集 60 秒，并对照打包版。运行主线测试时使用的固定步长及截图过程都不能代替实时性能测量。
