@@ -79,7 +79,7 @@ def rpc(port, method, params, request_id, session=None):
         connection.close()
 
 
-def check_editor(project, port):
+def check_editor(project, port, level=None):
     project = project.resolve(strict=True)
     if project.name != "JinCi.uproject" or not project.is_file():
         raise ValueError("请指定预期的 JinCi.uproject 文件")
@@ -98,11 +98,23 @@ def check_editor(project, port):
         raise ValueError("工程身份不符，未继续请求工具")
     print("身份匹配", project, version, "PID", info.get("processId", "?"))
     _, sid = rpc(port, "notifications/initialized", {}, None, sid)
-    result, _ = rpc(port, "tools/list", {}, 2, sid)
+    result, sid = rpc(port, "tools/list", {}, 2, sid)
     names = {t["name"] for t in result["tools"]}
     if not REQUIRED <= names:
         raise ValueError("未看到完整四项发现工具，请核对 Tool Search 模式与工具清单")
-    print("发现工具齐全。未执行工具、未读取地图、未修改工程。")
+    if level:
+        tool = {"name": "call_tool", "arguments": {
+            "toolset_name": "EditorToolset.LevelToolset",
+            "tool_name": "GetCurrentLevel", "arguments": {}}}
+        result, _ = rpc(port, "tools/call", tool, 3, sid)
+        if result.get("isError"):
+            raise ValueError("无法回读当前地图")
+        loaded = result["structuredContent"]["returnValue"]
+        if loaded != level:
+            raise ValueError("当前地图为 {}，预期 {}".format(loaded, level))
+        print("地图匹配", loaded)
+    else:
+        print("发现工具齐全。未执行工具、未读取地图、未修改工程。")
     return 0
 
 
@@ -111,9 +123,12 @@ def main():
     parser.add_argument("--engine", type=Path, default=ENGINE, help="UE 安装目录中的 Engine 文件夹")
     parser.add_argument("--project", type=Path, help="指定 JinCi.uproject 时只检查已启动的本机编辑器")
     parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--level", help="额外只读回查当前关卡的完整包名")
     args = parser.parse_args()
+    if args.level and not args.project:
+        parser.error("--level 需要 --project")
     try:
-        return check_editor(args.project, args.port) if args.project else check_files(args.engine)
+        return check_editor(args.project, args.port, args.level) if args.project else check_files(args.engine)
     except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, AttributeError) as exc:
         print("检查未通过", exc, file=sys.stderr)
         return 1

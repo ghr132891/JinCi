@@ -36,15 +36,17 @@ class ProbeTest(unittest.TestCase):
         reply.status = 202 if len(self.sent) == 2 else 200
         reply.getheader.return_value = "fixture"
         result = self.hello if len(self.sent) == 1 else {"tools": [{"name": t} for t in self.tools]}
-        reply.read.return_value = json.dumps({"jsonrpc": "2.0", "id": 1 if len(self.sent) == 1 else 2,
+        if len(self.sent) == 4:
+            result = {"structuredContent": {"returnValue": "/Game/Maps/L_FishPond"}}
+        reply.read.return_value = json.dumps({"jsonrpc": "2.0", "id": max(1, len(self.sent)-1),
                                              "result": result}).encode()
         return reply
 
-    def probe(self):
+    def probe(self, level=None):
         with patch("http.client.HTTPConnection") as http, redirect_stdout(StringIO()):
             http.return_value.request.side_effect = self.send
             http.return_value.getresponse.side_effect = self.receive
-            return probe.check_editor(self.path, 8000)
+            return probe.check_editor(self.path, 8000, level)
 
     def test_discovery(self):
         self.assertEqual(self.probe(), 0)
@@ -54,6 +56,13 @@ class ProbeTest(unittest.TestCase):
         self.info["projectFile"] = "/different/JinCi.uproject"
         self.assertRaises(ValueError, self.probe)
         self.assertEqual(self.sent, ["initialize"])
+
+    def test_map(self):
+        self.assertEqual(self.probe("/Game/Maps/L_FishPond"), 0)
+        self.assertEqual(self.sent[-1], "tools/call")
+
+    def test_wrong_map(self):
+        self.assertRaises(ValueError, self.probe, "/Game/Maps/Other")
 
     def test_reject_58(self):
         self.info["engineVersion"] = "5.8.4"

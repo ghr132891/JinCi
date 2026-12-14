@@ -1,0 +1,3 @@
+*.umap binary
+*.uasset binary
+*.sh text eol=lf
