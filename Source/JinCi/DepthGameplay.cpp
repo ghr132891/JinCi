@@ -13,7 +13,7 @@ void ACourtRunner::Sound(Cue Which,FVector At,float Gain)
     constexpr float Mix[]={.72f,.46f,.46f,.5f,.54f};
     const int Id=static_cast<int>(Which);
     if (Audio.IsValidIndex(Id) && Audio[Id])
-        UGameplayStatics::PlaySoundAtLocation(this,Audio[Id],At,Gain*Mix[Id],Which==Cue::Splash ?
+        UGameplayStatics::PlaySoundAtLocation(this,Audio[Id],At,Volume*Gain*Mix[Id],Which==Cue::Splash ?
             1.f+.08f*FMath::Sin(Time*19.f) : 1.f);
 }
 

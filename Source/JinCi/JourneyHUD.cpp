@@ -48,7 +48,9 @@ void ACourtHUD::DrawJourneys(const ACourtRunner& R,float S,float W,float H)
     {
         Box(X,Y-13,27,26,FLinearColor(.052,.108,.112));
         Box(X,Y+12,27,1.4f,Accent);
-        Label(Chord,X,Y,27,Accent,1.23f,.5f);
+        const TCHAR* Button=!R.Pad.UsingPad ? Chord : *Chord=='E' ? TEXT("A") :
+            *Chord=='R' ? TEXT("B") : *Chord=='P' ? TEXT("Y") : TEXT("X");
+        Label(Button,X,Y,27,Accent,1.23f,.5f);
         Label(Action,X+36,Y,Span-36,Accent,1.15f);
     };
     const TCHAR* Numerals[]={TEXT("一"),TEXT("二"),TEXT("三")};
@@ -132,14 +134,14 @@ void ACourtHUD::DrawJourneys(const ACourtRunner& R,float S,float W,float H)
         Label(Practice ? TEXT("本次练习进度将重置，旅程册不受影响。") :
               TEXT("此旅程的自动档和手动档都将被替换，无法撤销。"),
               38,Y+40,Width-76,Warn,1.21f);
-        if (Notice) Label(R.Notice,38,Y+77,Width-76,Gold,1.14f);
+        if (Notice) Label(R.Pad.Hint(R.Notice),38,Y+77,Width-76,Gold,1.14f);
         Stroke(37,Height-77,Width-37,Height-77,Rule);
         Key(39,Height-45,TEXT("R"),TEXT("取消"),168,Jade);
         Key(367,Height-45,TEXT("E"),TEXT("确认重开"),151,Warn);
         return;
     }
 
-    if (Notice) Label(R.Notice,37,119,337,Gold,1.16f);
+    if (Notice) Label(R.Pad.Hint(R.Notice),37,119,337,Gold,1.16f);
     else Label(TEXT("选择旅程"),37,119,250,Gold,1.32f);
     // Draw the two arrow keys explicitly, including on fonts without arrows.
     for (float D : {-1.f,1.f})

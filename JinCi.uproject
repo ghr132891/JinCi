@@ -8,6 +8,7 @@
   ],
   "Plugins": [
     { "Name": "AndroidFileServer", "Enabled": false },
+    { "Name": "ProceduralMeshComponent", "Enabled": true },
     { "Name": "EnhancedInput", "Enabled": true },
     { "Name": "ModelContextProtocol", "Enabled": true, "TargetAllowList": ["Editor"] },
     { "Name": "AllToolsets", "Enabled": true, "TargetAllowList": ["Editor"] },

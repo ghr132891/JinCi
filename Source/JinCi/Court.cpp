@@ -3,6 +3,7 @@
 #include "RafterGallery.h"
 #include "GateProcession.h"
 #include "RiverNotes.h"
+#include "GardenLife.h"
 #include "TempleWalk.h"
 #include "LotusStage.h"
 #include "Sound/SoundWave.h"
@@ -91,6 +92,14 @@ void ACourtRunner::BeginPlay()
         // Replace only the six sets of floating debug cubes. Preserve the ground
         // discs and the original map, including all of the vent's progress tags.
         auto* Part=It->GetStaticMeshComponent();
+        if (Part->GetStaticMesh() && Part->GetStaticMesh()->GetPathName().StartsWith(TEXT("/Game/Detail/Geometry/")))
+        {
+            const FString MeshName=Part->GetStaticMesh()->GetName();
+            if (MeshName!=TEXT("SM_Hills") && Part->IsVisible()) CourtDecor.Add(Part);
+            if (MeshName==TEXT("SM_Garden_Layers") || MeshName==TEXT("SM_Undergrowth") ||
+                MeshName==TEXT("SM_Shades") || MeshName==TEXT("SM_Architrave"))
+                Part->SetCastShadow(false);
+        }
         if (!Part->GetStaticMesh() || Part->GetStaticMesh()->GetPathName()!=TEXT("/Engine/BasicShapes/Cube.Cube")) continue;
         const auto At=It->GetActorLocation();
         for (const auto& Center : {Wind,South,North,Vent,Wedge,Pillar})
@@ -134,6 +143,12 @@ void ACourtRunner::BeginPlay()
         UE_LOG(LogTemp,Error,TEXT("JC_FAIL missing prelude meshes"));
         return;
     }
+    NewLight=!FParse::Param(FCommandLine::Get(),TEXT("JinCiLegacyLight"));
+    if (!FParse::Param(FCommandLine::Get(),TEXT("JinCiBare")))
+    {
+        Garden=GetWorld()->SpawnActor<AGardenLife>();
+        if (!Garden || !Garden->Build()) UE_LOG(LogTemp,Warning,TEXT("JC_GARDEN unavailable"));
+    }
     UE_LOG(LogTemp, Display, TEXT("JC_READY %d linked pieces"),Linked.Num());
     Sync();
     UpdatePieces();
@@ -144,6 +159,7 @@ void ACourtRunner::BeginPlay()
     Capturing = FParse::Param(FCommandLine::Get(), TEXT("JinCiProof"));
     FastStart=FParse::Param(FCommandLine::Get(),TEXT("JinCiCourt"));
     FinalOnly=!Capturing && FParse::Param(FCommandLine::Get(),TEXT("JinCiSanctum"));
+    GamepadTest=Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPad"));
     FString Token;
     if (Testing && FParse::Value(FCommandLine::Get(),TEXT("JinCiArchive="),Token))
     {
@@ -157,6 +173,13 @@ void ACourtRunner::BeginPlay()
         Profile=Journal=TEXT("JinCi_ArchiveTest_")+Session.ToString();
         ArchiveTest=true;
         ArchiveRead=FParse::Param(FCommandLine::Get(),TEXT("JinCiResume"));
+        OpenApproach(false);
+        ListJourneys(false);
+        return;
+    }
+    if (GamepadTest)
+    {
+        Profile=Journal=FString(TEXT("JinCi_PadTest_"))+FGuid::NewGuid().ToString();
         OpenApproach(false);
         ListJourneys(false);
         return;
@@ -203,6 +226,7 @@ void ACourtRunner::BeginPlay()
 #endif
     Practice=FastStart || FinalOnly || Gallery || Progress.Phase==PondPhase::Exposed;
     if (FastStart) Journal=TEXT("JinCi_CourtPractice_v1");
+    if (!Testing && !Capturing) ConnectInput();
     if (Practice && !Testing && !Capturing) InitPractice();
     if (!Capturing && Progress.Phase==PondPhase::Flooded && !FastStart)
     {
@@ -217,6 +241,9 @@ void ACourtRunner::EndPlay(const EEndPlayReason::Type Reason)
     CloseHall();
     CloseLoft();
     CloseApproach();
+    DisconnectInput();
+    Daylight.Reset();
+    if (IsValid(Garden)) Garden->Destroy();
     if (IsValid(NotesActor)) NotesActor->Destroy();
     if (IsValid(Surface)) Surface->Destroy();
     if (IsValid(PalaceActor)) PalaceActor->Destroy();
@@ -664,7 +691,9 @@ void ACourtRunner::UpdatePieces()
             Post->SetActorEnableCollision(Active);
     }
     const float LiftHeight=Riding ? FMath::SmoothStep(0.f,1.45f,RideTime) : 0.f;
-    PalaceActor->Refresh(Depth(),Low,Progress.HasWedge,Puzzle,Below,Time,GalleryFlow,
+    const bool PalaceVisible=Low && !WalkIn && !Gallery && !Hall;
+    if (PalaceActor->IsHidden()==PalaceVisible) PalaceActor->SetActorHiddenInGame(!PalaceVisible);
+    if (PalaceVisible) PalaceActor->Refresh(Depth(),Low,Progress.HasWedge,Puzzle,Below,Time,GalleryFlow,
         285.f*(Riding<0 ? 1-LiftHeight : LiftHeight));
     Place(16,Low && Puzzle.Aligned(),Wedge+FVector(0,0,30),0,1.37+.09*FMath::Sin(3*Time));
 }
@@ -976,20 +1005,23 @@ bool ACourtRunner::AtRest() const
 
 void ACourtRunner::Controls(APlayerController& PC,float Dt)
 {
+    Pad.Read(PC);
+    if (PauseControls(PC)) return;
     if (Riding || (Hall && BattleControls(PC))) return;
     auto Tap=[&](FKey K){ return PC.WasInputKeyJustPressed(K); };
     if (JourneyControls(PC)) return;
     if (Measuring)
     {
-        if (Tap(EKeys::Tab) || Tap(EKeys::Escape)) { Measuring=false; return; }
-        if (Tap(EKeys::Left) || Tap(EKeys::Up)) CupSelection=CupSelection==1 ? 6 : CupSelection-1;
-        if (Tap(EKeys::Right) || Tap(EKeys::Down)) CupSelection=CupSelection%6+1;
-        if (Tap(EKeys::E) || Tap(EKeys::Enter)) { Pour(CupSelection); return; }
+        if (Tap(EKeys::Tab) || Tap(EKeys::Escape) || Pad.Cancel || Pad.Journal) { Measuring=false; return; }
+        if (Pad.Extra) { Pour(0); return; }
+        if (Pad.NavX<0 || Pad.NavY<0 || Tap(EKeys::Left) || Tap(EKeys::Up)) CupSelection=CupSelection==1 ? 6 : CupSelection-1;
+        if (Pad.NavX>0 || Pad.NavY>0 || Tap(EKeys::Right) || Tap(EKeys::Down)) CupSelection=CupSelection%6+1;
+        if (Pad.Accept || Pad.Interact || Tap(EKeys::E) || Tap(EKeys::Enter)) { Pour(CupSelection); return; }
         const FKey Keys[]={EKeys::Zero,EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,EKeys::Six};
         for (int I=0;I<7;++I) if (Tap(Keys[I])) { if (I) CupSelection=I; Pour(I); break; }
         return;
     }
-    if (!Hall && Tap(EKeys::Tab) && !InGust && GetCharacterMovement()->IsMovingOnGround() && !Wet)
+    if (!Hall && (Tap(EKeys::Tab) || Pad.Journal || (Reading && (Pad.Cancel || Tap(EKeys::Escape)))) && !InGust && GetCharacterMovement()->IsMovingOnGround() && !Wet)
     {
         Reading=!Reading;
         ShowPages=Reading && SelectedPage>=0;
@@ -997,8 +1029,8 @@ void ACourtRunner::Controls(APlayerController& PC,float Dt)
         GetCharacterMovement()->StopMovementImmediately();
         return;
     }
-    if (Reading && Tap(EKeys::C)) SwitchCloak();
-    if (Reading && (Tap(EKeys::Left) || Tap(EKeys::Right))) ShowPages=!ShowPages;
+    if (Reading && (Tap(EKeys::C) || Pad.Extra)) SwitchCloak();
+    if (Reading && (Pad.NavX || Tap(EKeys::Left) || Tap(EKeys::Right))) ShowPages=!ShowPages;
     if (Reading || Passage>0) return;
     if (!Hall && (Tap(EKeys::F9) || Tap(EKeys::F8) || Tap(EKeys::P)) && (Turning>0 || SaveFailed))
     {
@@ -1006,7 +1038,7 @@ void ACourtRunner::Controls(APlayerController& PC,float Dt)
         return;
     }
     if (!Hall && Tap(EKeys::F9)) { Recover(); return; }
-    if (!Hall && Tap(EKeys::F5)) { Remember(true,true); return; }
+    if (!Hall && (Tap(EKeys::F5) || Pad.QuickSave)) { Remember(true,true); return; }
     if (!Hall && Tap(EKeys::F8)) { Recover(true); return; }
     if (!Hall && Tap(EKeys::P) && !InGust && GetCharacterMovement()->IsMovingOnGround())
     {
@@ -1022,17 +1054,17 @@ void ACourtRunner::Controls(APlayerController& PC,float Dt)
         return;
     }
     if (InGust || PendingDrop>=0) return;
-    LeverHeld=PC.IsInputKeyDown(EKeys::E);
-    Quiet=PC.IsInputKeyDown(EKeys::LeftControl) || PC.IsInputKeyDown(EKeys::RightControl);
-    if (Tap(EKeys::F))
+    LeverHeld=Pad.Hold || PC.IsInputKeyDown(EKeys::E);
+    Quiet=Pad.Slow || PC.IsInputKeyDown(EKeys::LeftControl) || PC.IsInputKeyDown(EKeys::RightControl);
+    if (Pad.Lock || Tap(EKeys::F))
     {
         Locked=Locked>=0 ? -1 : Hall && CanSee(13,1450) ? 13 : ChooseBell(850);
         if (Locked<0) Flash(TEXT("自由视角"),.65f);
     }
-    if (Locked>=0 && (Tap(EKeys::MouseScrollUp) || Tap(EKeys::MouseScrollDown)))
+    if (Locked>=0 && (Pad.Cycle || Tap(EKeys::MouseScrollUp) || Tap(EKeys::MouseScrollDown)))
         for (int Offset=1;Offset<24;Offset++)
         {
-            const int Next=(Locked+Offset*(Tap(EKeys::MouseScrollUp) ? 1 : 23))%24;
+            const int Next=(Locked+Offset*((Pad.Cycle>0 || Tap(EKeys::MouseScrollUp)) ? 1 : 23))%24;
             if (CanSee(Next,850)) { Locked=Next; break; }
         }
     float X,Y;
@@ -1045,26 +1077,40 @@ void ACourtRunner::Controls(APlayerController& PC,float Dt)
     }
     else
     {
-        Look.Yaw+=X*.17f;
-        Look.Pitch=FMath::Clamp(FRotator::NormalizeAxis(Look.Pitch)+Y*.17f,-68.f,55.f);
+        const float Frame=FMath::Min(.08f,Dt)*LookSpeed;
+        Look.Yaw+=X*.17f*LookSpeed+Pad.Right.X*Frame*182.f;
+        const float PitchDelta=(Y*.17f*LookSpeed+Pad.Right.Y*Frame*128.f)*(FlipVertical ? -1.f : 1.f);
+        Look.Pitch=FMath::Clamp(FRotator::NormalizeAxis(Look.Pitch)+PitchDelta,-68.f,55.f);
     }
     PC.SetControlRotation(Look);
     const auto Basis=FRotationMatrix(FRotator(0,Look.Yaw,0));
-    const FVector Heading=Basis.GetUnitAxis(EAxis::X)*(int(PC.IsInputKeyDown(EKeys::W))-int(PC.IsInputKeyDown(EKeys::S)))
+    const FVector Keyboard=Basis.GetUnitAxis(EAxis::X)*(int(PC.IsInputKeyDown(EKeys::W))-int(PC.IsInputKeyDown(EKeys::S)))
         +Basis.GetUnitAxis(EAxis::Y)*(int(PC.IsInputKeyDown(EKeys::D))-int(PC.IsInputKeyDown(EKeys::A)));
-    if (Tap(EKeys::LeftShift) || Tap(EKeys::RightShift)) BeginMotion(MoveKind::Dodge,Heading);
-    else if (Tap(EKeys::RightMouseButton)) BeginMotion(MoveKind::Echo,Heading);
-    else if (Tap(EKeys::LeftMouseButton)) BeginMotion(MoveKind::Seal,Heading);
-    else if (Tap(EKeys::One)) BeginMotion(MoveKind::Drink,Heading);
-    else if (Tap(EKeys::E)) Use();
-    else if (Tap(EKeys::SpaceBar) && Spirit.Ready()) JumpFromStone();
-    if (PC.WasInputKeyJustReleased(EKeys::SpaceBar)) StopJumping();
+    const FVector Heading=Keyboard.IsNearlyZero() ?
+        Basis.GetUnitAxis(EAxis::X)*Pad.Left.Y+Basis.GetUnitAxis(EAxis::Y)*Pad.Left.X : Keyboard.GetSafeNormal2D();
+    if (Pad.Cancel || Tap(EKeys::LeftShift) || Tap(EKeys::RightShift)) BeginMotion(MoveKind::Dodge,Heading);
+    else if (Pad.Echo || Tap(EKeys::RightMouseButton)) BeginMotion(MoveKind::Echo,Heading);
+    else if (Pad.Seal || Tap(EKeys::LeftMouseButton)) BeginMotion(MoveKind::Seal,Heading);
+    else if (Pad.Drink || Tap(EKeys::One)) BeginMotion(MoveKind::Drink,Heading);
+    else if (Pad.Interact || Tap(EKeys::E)) Use();
+    else if ((Pad.Accept || Tap(EKeys::SpaceBar)) && Spirit.Ready()) JumpFromStone();
+    if (Pad.JumpUp || PC.WasInputKeyJustReleased(EKeys::SpaceBar)) StopJumping();
     if (!Riding && Passage<=0 && PendingDrop<0 && !InGust && !Measuring && Spirit.Motion!=MoveKind::Dodge && Spirit.Motion!=MoveKind::Drink && Spirit.Recoil<=0)
-        AddMovementInput(Heading.GetSafeNormal2D());
+        AddMovementInput(Heading.GetSafeNormal2D(),FMath::Min(1.f,float(Heading.Size2D())));
 }
 
 void ACourtRunner::Pose(float Dt)
 {
+    const bool HomeShot=Hall && Boss.State==SanctumState::Finale && Boss.EndingTime>=7.f;
+    const bool Exterior=(!Hall || HomeShot) && !Gallery && !Depth();
+    const bool Visible=!WalkIn && (!Hall || HomeShot) && !Gallery && Depth()<2;
+    if (Visible!=CourtVisible)
+    {
+        CourtVisible=Visible;
+        for (auto& Ref:CourtDecor) if (UStaticMeshComponent* Mesh=Ref.Get()) Mesh->SetVisibility(Visible);
+    }
+    Daylight.Apply(GetWorld(),NewLight && Exterior,WalkIn!=nullptr,PerformanceMode);
+    if (Garden) Garden->Refresh(WalkIn!=nullptr,Exterior,PerformanceMode);
     Visual.SetCloak(Cloak && Equipped);
     Visual.Animate(Dt,GetVelocity().Size2D(),GetCharacterMovement()->IsFalling(),
         Spirit.Phase(MoveKind::Dodge),Spirit.Phase(MoveKind::Seal),Spirit.Phase(MoveKind::Echo),
@@ -1080,19 +1126,32 @@ void ACourtRunner::Tick(float Dt)
     Super::Tick(Dt);
     auto* PC=Cast<APlayerController>(GetController());
     if (!PC) return;
-    MessageFor=FMath::Max(0.f,MessageFor-Dt);
-    if ((!Testing || ArchiveTest) && !Capturing) Controls(*PC,Dt);
-    const bool Paused=Reading || Measuring || ContinueMenu || AskRestart;
+    if ((!Testing || ArchiveTest || GamepadTest) && !Capturing) Controls(*PC,Dt);
+    // Keep the movement component and gameplay clocks in sync even when
+    // switching between pause, the journey list and a confirmation dialog.
+    const bool Paused=Intermission || Reading || Measuring || ContinueMenu || AskRestart || AskExit;
+    if (MovementFrozen!=Paused)
+    {
+        MovementFrozen=Paused;
+        GetCharacterMovement()->SetComponentTickEnabled(!Paused);
+        ConsumeMovementInputVector();
+        WedgeKey=PillarKey=SkipFilm=false;
+        // A resume press consumes this frame's Controls. Sample a continuous
+        // interaction now so a held pump or knot never sees a false release.
+        LeverHeld=!Paused && (Pad.Hold || PC->IsInputKeyDown(EKeys::E));
+    }
     if (!Paused)
     {
+        MessageFor=FMath::Max(0.f,MessageFor-Dt);
         if (!Boss.ReplayOnly) ElapsedPlay+=Dt;
         Advance(Dt);
     }
-    if (ArchiveTest) ArchiveStep(*PC);
+    if (GamepadTest) PadRoute(*PC);
+    else if (ArchiveTest) ArchiveStep(*PC);
     else if (Testing) Drive(Dt);
     else if (Capturing) TakeProof(Dt);
-    if ((!Testing || ArchiveTest) && !Capturing && !Hall && !ContinueMenu && !AskRestart) Remember();
-    Pose(Paused ? 0 : Dt);
+    if ((!Testing || ArchiveTest) && !Capturing && !Hall && !Paused) Remember();
+    if (!Intermission) Pose(Paused ? 0 : Dt);
 }
 
 // Fixed-step QA exercises the same movement, prompts, pose and wave clock as play.
@@ -1501,6 +1560,17 @@ void ACourtRunner::TakeProof(float Dt)
     case 68: Shot(TEXT("JinCi_Journeys")); break;
     case 69: AskRestart=true; Cursor=1; break;
     case 70: Shot(TEXT("JinCi_Replace")); break;
+    case 71: AskRestart=false; Pad.UsingPad=true; break;
+    case 72: Shot(TEXT("JinCi_Controller")); break;
+    case 73: ContinueMenu=false; SetIntermission(true); PauseItem=4; break;
+    case 74: Shot(TEXT("JinCi_Pause")); break;
+    case 75:
+        SetIntermission(false);
+        Place({-20140,-94,3695},13,-8);
+        Locked=23; Intro.Lessons=1; Intro.Warning=0;
+        BeginMotion(MoveKind::Seal,FVector::ZeroVector);
+        break;
+    case 76: Shot(TEXT("JinCi_ControllerLesson")); break;
     default: FPlatformMisc::RequestExit(false);
     }
 }
@@ -1518,8 +1588,9 @@ void ACourtHUD::DrawHUD()
     {
         DrawRect(Color,X*S,Y*S,Width*S,Height*S);
     };
-    auto Text=[&](const FString& Str,float X,float Y,FLinearColor Color,float Scale=1.15f,bool Center=false)
+    auto Text=[&](const FString& SourceText,float X,float Y,FLinearColor Color,float Scale=1.15f,bool Center=false)
     {
+        const FString Str=R->Pad.UsingPad ? R->Pad.Hint(SourceText) : SourceText;
         float TW=0,TH=0;
         if (Center) GetTextSize(Str,TW,TH,GEngine->GetMediumFont(),S*Scale);
         DrawText(Str,Color,X*S-TW*.5f,Y*S,GEngine->GetMediumFont(),Scale*S);
@@ -1529,6 +1600,7 @@ void ACourtHUD::DrawHUD()
         Box(X,Y,Width,5,Track);
         Box(X,Y,Width*FMath::Clamp(Percent,0.f,1.f),5,C);
     };
+    if (R->Intermission) { DrawIntermission(*R,S,W,H); return; }
     if (R->AskRestart || R->ContinueMenu)
     {
         DrawJourneys(*R,S,W,H);
@@ -1744,7 +1816,7 @@ void ACourtHUD::DrawHUD()
         Text(TEXT("双环将合时按右键回响    ·    或按住 Ctrl 绕至背面，按 E 解缚"),W/2,H-110,Gold,1.10f,true);
     }
     Box(26,H-64,930,39,Ink);
-    Text(TEXT("WASD  移动     空格  跳跃     E  交互     左键  施印     右键  回响     Shift  闪避     F  锁定     1  饮泉     Tab  手记     Ctrl  缓行     R  返回     P  旅程"),43,H-54,Paper,1.06f);
+    Text(TEXT("WASD  移动     空格  跳跃     E  交互     左键  施印     右键  回响     Shift  闪避     F  锁定     1  饮泉     Tab  手记     Ctrl  缓行     R  返回     P  旅程     F10  暂停"),43,H-54,Paper,1.02f);
     if (R->SaveFailed) Text(TEXT("保存失败，正在重试"),W-160,H-54,Red,1.12f,true);
     else if (R->Cloak || R->LastMark)
     {
@@ -1786,7 +1858,7 @@ void ACourtHUD::DrawHUD()
                 const bool Focus=R->CupSelection==I+1;
                 const float CX=X+80+100*I;
                 Box(CX-47,Y+307,94,34,Focus ? Gold : Track);
-                Text(Options[I],CX,Y+314,Focus ? Ink : Valid ? Paper : Faint,1.01f,true);
+                Text(Options[I]+(R->Pad.UsingPad ? 3 : 0),CX,Y+314,Focus ? Ink : Valid ? Paper : Faint,1.01f,true);
             }
             Shrine Next=Puzzle;
             Next.Pour(R->CupSelection);

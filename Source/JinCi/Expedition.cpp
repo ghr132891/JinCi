@@ -401,7 +401,16 @@ bool ACourtRunner::SelectJourney(bool Manual,bool Start)
 bool ACourtRunner::JourneyControls(APlayerController& PC)
 {
     if (!AskRestart && !ContinueMenu) return false;
-    auto Tap=[&](FKey K){ return PC.WasInputKeyJustPressed(K); };
+    auto Tap=[&](FKey K)
+    {
+        if (PC.WasInputKeyJustPressed(K)) return true;
+        if (K==EKeys::E) return Pad.Accept || PC.WasInputKeyJustPressed(EKeys::Enter);
+        if (K==EKeys::R) return Pad.Cancel || PC.WasInputKeyJustPressed(EKeys::Escape);
+        if (K==EKeys::Up) return Pad.NavY<0;
+        if (K==EKeys::Down) return Pad.NavY>0;
+        if (K==EKeys::P) return Pad.Extra;
+        return K==EKeys::M && Pad.Interact;
+    };
     if (AskRestart)
     {
         if (Tap(EKeys::R) || Tap(EKeys::Tab)) { AskRestart=false; MessageFor=0; }

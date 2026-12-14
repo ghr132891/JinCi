@@ -601,7 +601,14 @@ void ATempleWalk::Build()
         Mesh->SetCanEverAffectNavigation(false);
         Mesh->SetGenerateOverlapEvents(false);
         Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-        Mesh->SetStaticMesh(Shapes[I/TintCount]);
+        const int Type=I/TintCount;
+        // The roof and main posts project the silhouette. Avoid drawing the
+        // small tassels, ground lanterns and remote backdrop in every cascade.
+        if (Type==Shades || Type==Lamp || Type==Bead || Type==Pagoda || Type==Pavilion)
+            Mesh->SetCastShadow(false);
+        if (Type==Lamp || Type==Bead) Mesh->SetCullDistances(6900,9000);
+        if (Type==Shades) Mesh->SetCullDistances(10500,14700);
+        Mesh->SetStaticMesh(Shapes[Type]);
         if (I%TintCount!=Native) Mesh->SetMaterial(0,Surfaces[I%TintCount]);
         if (I/TintCount==Shades) Mesh->SetMaterial(2,Surfaces[Flame]);
         Mesh->AddInstances(Group,false,false,false);

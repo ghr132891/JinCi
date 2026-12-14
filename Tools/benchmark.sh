@@ -1,0 +1,38 @@
+#!/bin/bash
+# Run once per label, for example: bash Tools/benchmark.sh After3
+set -euo pipefail
+set -C  # Also refuse a competing writer that appears after the existence check.
+export LC_ALL=C
+cd "$(dirname "$0")/.."
+if [[ $# != 1 || ! ${1:-} =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ]]; then
+    echo "Usage: bash Tools/benchmark.sh LABEL (1-64 letters, digits, _ or -, start with a letter or digit)" >&2
+    exit 2
+fi
+E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
+P="$PWD/JinCi.uproject"
+ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+log="Saved/Refine/$1.log"
+csv="Saved/Refine/$1.csv"
+for result in "$log" "$csv"; do
+    if [[ -e "$result" || -L "$result" ]]; then
+        echo "Refusing to overwrite $result. Choose another label." >&2
+        exit 1
+    fi
+done
+[[ -x "$ED" && -f "$P" ]] || { echo "Check UE_ENGINE and JinCi.uproject" >&2; exit 1; }
+mkdir -p Saved/Refine
+echo "Capturing 520 frames at 1920x1080. Log: $log"
+"$ED" "$P" /Game/Maps/L_JinCi_Detail -game -JinCiCourt -windowed -ResX=1920 -ResY=1080 \
+    -novsync "-ExecCmds=t.MaxFPS 0" -nosound -unattended -NoSplash -NoLiveCoding \
+    -NoScreenMessages -stdout -FullStdOutLogOutput -ModelContextProtocolPort=8609 \
+    -csvCaptureFrames=520 -csvCompression=0 -ExitAfterCsvProfiling >"$log" 2>&1
+
+# UE logs a relative engine path. Use only the basename of this run's capture.
+profile=$(sed -nE 's|^.*Writing CSV to file : .*/CSV/(Profile[[:alnum:]_().-]*\.csv)[[:space:]]*$|\1|p' "$log")
+source_csv="$HOME/Library/Application Support/Epic/UnrealEngine/5.9/Saved/Profiling/CSV/$profile"
+if [[ -z "$profile" || "$profile" == *$'\n'* || ! -s "$source_csv" || ! -f "$source_csv" ]]; then
+    echo "Expected one completed CSV profile in $log. Check UE output." >&2
+    exit 1
+fi
+cat "$source_csv" >"$csv"
+python3 -B Tools/frame_report.py "$csv"

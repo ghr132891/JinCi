@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "PilgrimMotion.h"
 #include "PilgrimVisual.generated.h"
 
 class ACharacter;
@@ -32,6 +33,25 @@ private:
     UPROPERTY()
     TArray<TObjectPtr<class UStaticMeshComponent>> Scales;
 
-    float Cycle=0, Breath=0, Cadence=0, Lift=0, AirTime=0;
-    bool WasAirborne=false;
+    struct FootState
+    {
+        int32 Hip=INDEX_NONE, Knee=INDEX_NONE, Ankle=INDEX_NONE;
+        FVector Normal=FVector::UpVector;
+        FVector Anchor=FVector::ZeroVector;
+        double Offset=0;
+        bool Anchored=false;
+    };
+    FootState Feet[2];
+    int32 Waist=INDEX_NONE, Chest=INDEX_NONE, Spine=INDEX_NONE, Cloth[3]={};
+    JinCi::Pilgrim::Gait Gait;
+    FTransform SpineRest=FTransform::Identity;
+    FVector Previous=FVector::ZeroVector;
+    double LastYaw=0, Breath=0, JumpPhase=0;
+    int32 LastAction=-1, ReleaseAction=-1;
+    double LastPhase=0, LastWeight=0;
+    double ReleasePhase=0, ReleaseWeight=0;
+    bool Tracking=false;
+
+    bool BindPose();
+    void FitFeet(double Dt,double Weight);
 };

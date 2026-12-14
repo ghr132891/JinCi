@@ -18,5 +18,9 @@ xcrun --sdk macosx clang++ -std=c++17 -Wall -Wextra -Werror -pedantic test_gatew
 "$work/pond"
 xcrun --sdk macosx clang++ -std=c++17 -Wall -Wextra -Werror -pedantic test_prologue.cpp -o "$work/pond"
 "$work/pond"
+for suite in test_pilgrim_motion test_stick; do
+    xcrun --sdk macosx clang++ -std=c++17 -Wall -Wextra -Werror -pedantic "$suite.cpp" -o "$work/pond"
+    "$work/pond"
+done
 python3 -B test_shrine_puzzles.py -v
 python3 -B test_finale.py -v

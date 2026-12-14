@@ -1,4 +1,4 @@
-"""Read-only acceptance checks across all nine UE detail-map test processes."""
+"""Read-only acceptance checks across all ten UE detail-map test processes."""
 from pathlib import Path
 import hashlib
 import re
@@ -70,14 +70,22 @@ def main():
                           f"JC_PASS sanctum traversal mask={mask}")
         if mask == 0:
             require("JC_SANCTUM_RETRY" in log, "未验证无准备重试")
-    shots = re.findall(r'Tracing Screenshot "(JinCi_\w+)"', inspect_log("proof"))
+    pad = inspect_log("controller", "JC_PAD move=", "JC_PAD_PASS journal=1 sticks=2 lesson=15",
+                      "jump=1 pause=1 cups=1 hall=3 keys=1 settings=4 hold=1 resume=1 exit=1", "JC_LIGHT region=approach",
+                      "JC_LIGHT region=original")
+    require(pad.count("JC_MOTION 3 aim=23") == 1, "持续扣扳机时施印次数异常")
+    proof = inspect_log("proof", "JC_LIGHT region=approach", "JC_LIGHT region=court",
+                        "JC_LIGHT region=original")
+    require(re.search(r"JC_GARDEN_LIFE walk=[1-9]\d* court=[1-9]\d* triangles=[1-9]\d* ready=1", proof),
+            "未收到山门与主庭院植被就绪事件")
+    shots = re.findall(r'Tracing Screenshot "(JinCi_\w+)"', proof)
     command = (ROOT / "Tools/jinci.sh").read_text()
     expected = ["JinCi_" + s for s in re.search(r"for image in (Start [^;]+); do", command)[1].split()]
     require(len(shots) == len(set(expected)) and set(shots) == set(expected), "截图清单与实机输出不符")
     started = (ROOT / "Saved/proof.started").stat().st_mtime_ns
     hashes = {inspect_frame(frame, started) for frame in shots}
     require(len(hashes) == len(shots), "存在重复画面，请检查取景或载入")
-    print(f"通过    两条路线、两次存档进程、四种终战、{len(shots)} 张独立实机截图")
+    print(f"通过    模拟手柄、两条路线、两次存档进程、四种终战、{len(shots)} 张独立实机截图")
 
 
 if __name__ == "__main__":

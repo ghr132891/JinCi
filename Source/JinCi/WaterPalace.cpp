@@ -60,6 +60,16 @@ bool AWaterPalace::Ready() const
     return true;
 }
 
+void AWaterPalace::RegisterPart(USceneComponent* Part)
+{
+    if (BuildingFloor)
+    {
+        Chambers[BuildingFloor-2].Add(Part);
+        Part->SetHiddenInGame(true);
+    }
+    Part->RegisterComponent();
+}
+
 UStaticMeshComponent* AWaterPalace::Make(int Kind,int Mat)
 {
     auto* Part=NewObject<UStaticMeshComponent>(this);
@@ -70,8 +80,9 @@ UStaticMeshComponent* AWaterPalace::Make(int Kind,int Mat)
     Part->SetCanEverAffectNavigation(false);
     Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Part->SetGenerateOverlapEvents(false);
-    Part->SetCastShadow(Kind!=Halo && Kind!=Tide && Mat!=Water);
-    Part->RegisterComponent();
+    const bool Detail=BuildingFloor && (Kind==Stele || Kind==Lantern || Kind==Cup || Mat==Gold);
+    Part->SetCastShadow(!Detail && Kind!=Halo && Kind!=Tide && Mat!=Water);
+    RegisterPart(Part);
     return Part;
 }
 
@@ -118,7 +129,7 @@ void AWaterPalace::Glow(FVector Place,FLinearColor Tint,float Power,float Range)
     L->SetLightColor(Tint);
     L->SetIntensity(Power);
     L->SetAttenuationRadius(Range);
-    L->RegisterComponent();
+    RegisterPart(L);
 }
 
 void AWaterPalace::Lamp(FVector Place,double Scale)
@@ -296,8 +307,11 @@ void AWaterPalace::BuildCistern()
 void AWaterPalace::Build()
 {
     BuildShrine();
+    BuildingFloor=2;
     BuildGallery();
+    BuildingFloor=3;
     BuildCistern();
+    BuildingFloor=0;
     for (int I=0;I<6;I++)
     {
         Figures.Add(Make(I==4 ? Chime : I==5 ? Newt : Shade));
@@ -316,6 +330,17 @@ void AWaterPalace::Build()
 void AWaterPalace::Refresh(int Floor,bool Exposed,bool Collected,const JinCi::Shrine& Puzzle,
                            const JinCi::Undercurrent& Sounds,float Now,float Flow,float CarHeight)
 {
+    // Keep the landing collision live across teleports. HiddenInGame is independent
+    // of the camera blockers' visibility and the lift/reward's own puzzle flags.
+    const int Chamber=Exposed && (Floor==2 || Floor==3) ? Floor : 0;
+    if (Chamber!=VisibleFloor)
+    {
+        if (VisibleFloor)
+            for (auto* Part : Chambers[VisibleFloor-2]) Part->SetHiddenInGame(true);
+        if (Chamber)
+            for (auto* Part : Chambers[Chamber-2]) Part->SetHiddenInGame(false);
+        VisibleFloor=Chamber;
+    }
     auto Draw=[](Mesh* Part,bool On,FVector P,double Yaw,double Scale)
     {
         if (On) Part->SetWorldTransform(FTransform(FRotator(0,Yaw,0),P,FVector(Scale)));
@@ -323,11 +348,17 @@ void AWaterPalace::Refresh(int Floor,bool Exposed,bool Collected,const JinCi::Sh
     };
     for (int I=0;I<4;I++) Channels[I]->SetVisibility(Palace::Channel(I,Puzzle));
     const double Surface=Sounds.Height();
-    for (int I=0;I<2;I++)
+    if (Chamber==3)
     {
-        const double Turns=I==Sounds.Level && Sounds.Drain>0 ? FMath::SmoothStep(0.,3.,3.-Sounds.Drain) : 0.;
-        Wheels[I]->SetWorldRotation(FRotator(0,90,720*Turns*(I ? -1 : 1)));
+        for (int I=0;I<2;I++)
+        {
+            const double Turns=I==Sounds.Level && Sounds.Drain>0 ? FMath::SmoothStep(0.,3.,3.-Sounds.Drain) : 0.;
+            Wheels[I]->SetWorldRotation(FRotator(0,90,720*Turns*(I ? -1 : 1)));
+        }
+        Pool->SetWorldTransform(FTransform(FRotator::ZeroRotator,Palace::Third+FVector(0,0,Surface-6),FVector(36,36,.12)));
     }
+    else if (Chamber==2)
+        Flood->SetWorldTransform(FTransform(FRotator::ZeroRotator,Palace::Second+FVector(0,0,6-35*Flow),FVector(16,16,.12)));
     const auto& Boss=Sounds.Foes[5];
     for (int K=0;K<Fan.Num();K++)
     {
@@ -336,8 +367,6 @@ void AWaterPalace::Refresh(int Floor,bool Exposed,bool Collected,const JinCi::Sh
             Palace::Third+FVector(FMath::Lerp(Boss.X,Boss.AimX,Alpha),
                 FMath::Lerp(Boss.Y,Boss.AimY,Alpha),Surface+8+K*.9),0,1.2*Alpha);
     }
-    Pool->SetWorldTransform(FTransform(FRotator::ZeroRotator,Palace::Third+FVector(0,0,Surface-6),FVector(36,36,.12)));
-    Flood->SetWorldTransform(FTransform(FRotator::ZeroRotator,Palace::Second+FVector(0,0,6-35*Flow),FVector(16,16,.12)));
     for (int I=0;I<6;I++)
     {
         const auto& F=Sounds.Foes[I];
@@ -371,10 +400,16 @@ void AWaterPalace::Refresh(int Floor,bool Exposed,bool Collected,const JinCi::Sh
     Marker(7,Floor==3 && Sounds.Level==1 && Sounds.Drain<=0,Palace::Third+Palace::East);
     const FVector Landing=Palace::Third+Palace::Lift+FVector(0,0,CarHeight);
     Marker(8,Floor==3 && Sounds.Won(),Landing,1.35);
-    Car->SetVisibility(Sounds.Won());
-    Trim->SetVisibility(Sounds.Won());
-    Car->SetWorldTransform(FTransform(FRotator::ZeroRotator,Landing-FVector(0,0,20),FVector(3.98,3.98,.44)));
-    Trim->SetWorldTransform(FTransform(FRotator::ZeroRotator,Landing-FVector(0,0,9),FVector(4.04,4.04,.048)));
+    if (Chamber==3)
+    {
+        Car->SetVisibility(Sounds.Won());
+        Trim->SetVisibility(Sounds.Won());
+        if (Sounds.Won())
+        {
+            Car->SetWorldTransform(FTransform(FRotator::ZeroRotator,Landing-FVector(0,0,20),FVector(3.98,3.98,.44)));
+            Trim->SetWorldTransform(FTransform(FRotator::ZeroRotator,Landing-FVector(0,0,9),FVector(4.04,4.04,.048)));
+        }
+    }
     Marker(9,Exposed && Sounds.Won(),Palace::Landing);
     Marker(10,Floor==3 && !Collected && Sounds.Won(),Palace::Third+Palace::Reward,.77);
     Draw(Reward,Floor==3 && Sounds.Won() && !Collected,Palace::Third+Palace::Reward+FVector(0,0,36+6*FMath::Sin(3*Now)),Now*50,1.05);

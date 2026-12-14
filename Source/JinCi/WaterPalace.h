@@ -53,6 +53,9 @@ private:
     void BuildGallery();
     void BuildCistern();
     // Non-owning references to registered components. All geometry is owned by this actor.
+    void RegisterPart(USceneComponent* Part);
+    TArray<USceneComponent*> Chambers[2];
+    int BuildingFloor=0, VisibleFloor=0;
     TArray<Mesh*> Figures, Rim, Clock, Marks, Channels, Indicators, Wake, Fan;
     Mesh* Wheels[2]={};
     Mesh *Car=nullptr, *Trim=nullptr;

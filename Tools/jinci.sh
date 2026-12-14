@@ -48,6 +48,12 @@ case "${1:-help}" in
     if [ "$1" = rafters ]; then entry=-JinCiRafters; fi
     if [ "$1" = palace ]; then entry=-JinCiPalace; fi
     "$ED" "$P" "$level" -game ${entry:+"$entry"} -windowed -ResX=1400 -ResY=850 -NoSplash -NoLiveCoding -ModelContextProtocolPort=8600 ;;
+  pad)
+    log="$output/controller.txt"
+    "$ED" "$P" "$level" -game -nosound -unattended -NoSplash -NoLiveCoding -NoScreenMessages -stdout -FullStdOutLogOutput -ModelContextProtocolPort=8605 -nullrhi -JinCiTest -JinCiPad -benchmark -fps=60 -seconds=80 >"$log" 2>&1
+    grep 'JC_PAD' "$log"
+    grep -q 'JC_PAD_PASS' "$log"
+    if grep -E 'JC_FAIL|: Error:' "$log"; then exit 1; fi ;;
   archive)
     token=$(uuidgen)
     for phase in Write Resume; do
@@ -118,11 +124,11 @@ case "${1:-help}" in
       "$ED" "$P" "${common[@]}" -windowed -ResX=1400 -ResY=850 -JinCiProof >"$output/proof.txt" 2>&1
       grep -q "LoadMap($level)" "$output/proof.txt"
       if grep -E 'missing usage flag InstancedStaticMeshes|Failed to compile Material|: Error:' "$output/proof.txt"; then exit 1; fi
-      for image in Start High Low Overview Wardens Seal Shrine Cups Bridge Gallery Cistern Wheel Newt Spell Reward Rafters Rain Puppet Hall Lotus Bloom Tide Clear Cloak Gate Sluice Mountain WaterStage Paper NorthGarden SouthGarden Rubbing Notes Journeys Replace; do
+      for image in Start High Low Overview Wardens Seal Shrine Cups Bridge Gallery Cistern Wheel Newt Spell Reward Rafters Rain Puppet Hall Lotus Bloom Tide Clear Cloak Gate Sluice Mountain WaterStage Paper NorthGarden SouthGarden Rubbing Notes Journeys Replace Controller Pause ControllerLesson; do
         test "Saved/JinCi_$image.png" -nt Saved/proof.started
         cp "Saved/JinCi_$image.png" "$output/JinCi_$image.png"
         echo "$PWD/$output/JinCi_$image.png"
       done
     fi ;;
-  *) echo "bash Tools/jinci.sh {build|editor|check|play|court|palace|rafters|sanctum|test|sneak|archive|endings|proof|studies} [detail|surface|art|whitebox]" ;;
+  *) echo "bash Tools/jinci.sh {build|editor|check|play|court|palace|rafters|sanctum|test|sneak|pad|archive|endings|proof|studies} [detail|surface|art|whitebox]" ;;
 esac

@@ -79,32 +79,32 @@ bool ACourtRunner::BattleControls(APlayerController& PC)
 {
     auto Tap=[&](FKey K){ return PC.WasInputKeyJustPressed(K); };
     if (Passage>0) return true;
-    const bool Cancel=Tap(EKeys::R) || Tap(EKeys::Tab);
+    const bool Cancel=Tap(EKeys::R) || Tap(EKeys::Tab) || Pad.Journal ||
+        (Pad.Cancel && (AskExit || Boss.State==SanctumState::Confirm || Boss.State==SanctumState::Defeat));
     if (Boss.State==SanctumState::Confirm || Boss.State==SanctumState::Defeat)
     {
         if (Cancel) LeaveBattle();
-        else if (Tap(EKeys::E) || Tap(EKeys::Enter)) StartBattle();
+        else if (Pad.Accept || Tap(EKeys::E) || Tap(EKeys::Enter)) StartBattle();
         return true;
     }
     if (Boss.State==SanctumState::Finale || Boss.State==SanctumState::Change)
     {
-        SkipFilm=Tap(EKeys::SpaceBar) || Tap(EKeys::Enter);
+        SkipFilm=Pad.Accept || Tap(EKeys::SpaceBar) || Tap(EKeys::Enter);
         return true;
     }
     if (AskExit)
     {
-        if (Cancel) AskExit=false;
-        else if (Tap(EKeys::E)) LeaveBattle();
+        if (Cancel || Tap(EKeys::Escape)) AskExit=false;
+        else if (Pad.Accept || Tap(EKeys::E) || Tap(EKeys::Enter)) LeaveBattle();
         return true;
     }
     if (Cancel)
     {
         AskExit=true;
-        GetCharacterMovement()->StopMovementImmediately();
         return true;
     }
-    WedgeKey=Tap(EKeys::Q);
-    PillarKey=Tap(EKeys::G);
+    WedgeKey=Pad.Wedge || Tap(EKeys::Q);
+    PillarKey=Pad.Pillar || Tap(EKeys::G);
     return false;
 }
 

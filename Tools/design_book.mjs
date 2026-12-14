@@ -38,6 +38,8 @@ function image(id, file, alt) {
 const temple = image('temple','DetailProof/Front.png','鱼沼水面映出圣母殿重檐，八根盘龙柱分列殿前');
 const traveler = image('pilgrim','Pilgrim/Front.png','行泉使沈汀，深靛短袍、朱色巾尾和铜质水纹腰环');
 const journeys = image('journeys','DetailProof/JinCi_Journeys.png','山门前打开的旅程册，显示三段旅程与独立手动记录');
+const pause = image('pause-screen','DetailProof/JinCi_Pause.png','山门暂停菜单，可调整镜头、音效与日光阴影，画面下方提示手柄操作');
+const lesson = image('pad-lesson','DetailProof/JinCi_ControllerLesson.png','水镜台的纸偶练习，屏幕随当前输入显示手柄按键');
 const paper = image('paper','DetailProof/JinCi_Paper.png','水镜台前的青衣纸偶和练习铜环，沈汀可以试印，也可径直去献殿');
 const wardens = image('wardens','DetailProof/JinCi_Wardens.png','北钟楼实机画面，沈汀面对两名浮空阵卫，地上有两组相交的预警环');
 const cups = image('cups','DetailProof/JinCi_Cups.png','量水台实机画面，大杯余两格，小杯装满三格，底部显示操作与目标');
@@ -114,6 +116,10 @@ const sections = files.map((file, index) => {
   assert(title && headings.length, 'Missing headings in '+file);
   const cover = index ? null : `<header class="cover">${temple}
     <h1>${title.replace(/( · .+)$/,'<span>$1</span>')}</h1></header>`;
+  if (index===1) html = html.replace(/(<h2[^>]*>输入与镜头<\/h2>)/,
+    '$1'+scene(lesson,'原型实机　·　按下右摇杆锁定青衣纸偶。扣 RT 施印，等铜环收拢时按 LB 回响。'));
+  if (index===4) html = html.replace(/(<h2[^>]*>声音、影像与可访问性<\/h2>)/,
+    '$1'+scene(pause,'原型实机　·　按 Menu 暂停，以十字键调整镜头、音效或日光阴影，按 B 返回。'));
   if (index===1) html = html.replace(/(<h2[^>]*>行泉使<\/h2>)/,
     `$1<figure class="portrait">${traveler}<figcaption>行泉使　沈汀</figcaption></figure>`);
   if (index===2) html = html.replace(/(<h2[^>]*>2　玩家第一次如何看懂这座院子<\/h2>)/,
@@ -619,7 +625,7 @@ const ids = [...output.matchAll(/\sid="([\w-]+)"/g)].map(m=>m[1]);
 assert.equal(ids.length,new Set(ids).size,'Duplicate anchor');
 for (const [,target] of output.matchAll(/href="#([^"]+)"/g)) assert(ids.includes(target),'Unresolved #'+target);
 assert.equal((output.match(/<table\b/g)||[]).length,tableCount);
-assert.equal((output.match(/<img\b/g)||[]).length,9);
+assert.equal((output.match(/<img\b/g)||[]).length,11);
 assert(output.includes('id="wardens"') && output.includes('id="cups"'),'Missing gameplay figures');
 assert(!/src=["']https?:/i.test(output),'Remote media dependency');
 writeFileSync(book,output+'\n');

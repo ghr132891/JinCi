@@ -11,6 +11,8 @@
 #include "Sanctum.h"
 #include "GateWatch.h"
 #include "Prologue.h"
+#include "Daylight.h"
+#include "WayfarerInput.h"
 #include "Court.generated.h"
 
 struct FJinCiJourneyCard
@@ -35,6 +37,7 @@ class ACourtHUD : public AHUD
     GENERATED_BODY()
 public:
     virtual void DrawHUD() override;
+    void DrawIntermission(const class ACourtRunner& Player,float Scale,float W,float H);
     void DrawJourneys(const class ACourtRunner& Player,float Scale,float W,float H);
     void DrawEncounter(const class ACourtRunner& Player,float Scale,float W,float H);
 };
@@ -65,6 +68,25 @@ private:
     void Drive(float Dt);
     void TakeProof(float Dt);
     void Controls(APlayerController& PC, float Dt);
+    FWayfarerInput Pad;
+    FJinCiDaylight Daylight;
+    UPROPERTY()
+    TObjectPtr<class AGardenLife> Garden;
+    bool NewLight=true,Intermission=false,AutoPause=false;
+    bool CourtVisible=true,MovementFrozen=false;
+    TArray<TWeakObjectPtr<UStaticMeshComponent>> CourtDecor;
+    bool GamepadTest=false,PerformanceMode=false;
+    int PauseItem=0,TestFrame=0;
+    FKey SimulatedKey;
+    void PadRoute(APlayerController& PC);
+    void ConnectInput();
+    void DisconnectInput();
+    void SetIntermission(bool Active);
+    bool PauseControls(APlayerController& PC);
+    void ApplyViewSettings();
+    float LookSpeed=1.f,Volume=1.f;
+    bool FlipVertical=false;
+    FDelegateHandle DeviceHandle,FocusHandle;
     void Advance(float Dt);
     void Pose(float Dt);
     void Flash(const FString& Message, float Time=1.6f);

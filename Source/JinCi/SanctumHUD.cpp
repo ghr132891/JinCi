@@ -14,8 +14,9 @@ void ACourtHUD::DrawEncounter(const ACourtRunner& R,float S,float W,float H)
     {
         DrawRect(Color,X*S,Y*S,Width*S,Height*S);
     };
-    auto Text=[&](const FString& Str,float X,float Y,FLinearColor Color,float Scale=1.12f,bool Center=true)
+    auto Text=[&](const FString& SourceText,float X,float Y,FLinearColor Color,float Scale=1.12f,bool Center=true)
     {
+        const FString Str=R.Pad.UsingPad ? R.Pad.Hint(SourceText,true) : SourceText;
         float TW=0,TH=0;
         if (Center) GetTextSize(Str,TW,TH,GEngine->GetMediumFont(),S*Scale);
         DrawText(Str,Color,X*S-TW*.5f,Y*S,GEngine->GetMediumFont(),Scale*S);
