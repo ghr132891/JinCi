@@ -7,18 +7,34 @@ P="$PWD/JinCi.uproject"
 APP="$E/Binaries/Mac/UnrealEditor.app"
 ED="$APP/Contents/MacOS/UnrealEditor"
 mkdir -p Saved
-case "${2:-surface}" in
+case "${2:-detail}" in
+  detail) level=/Game/Maps/L_JinCi_Detail; output=Saved/DetailProof ;;
   surface) level=/Game/Maps/L_JinCi_Surface; output=Saved/SurfaceProof ;;
   art) level=/Game/Maps/L_JinCi; output=Saved/Architecture ;;
   whitebox) level=/Game/Maps/L_FishPond; output=Saved/Whitebox ;;
-  *) echo "Unknown map variant, use surface, art or whitebox"; exit 2 ;;
+  *) echo "Unknown map variant, use detail, surface, art or whitebox"; exit 2 ;;
 esac
 mkdir -p "$output"
+# The Mac editor may initialize with all shadows disabled. Match the game in detail previews.
+preview=''
+if [ "$level" = /Game/Maps/L_JinCi_Detail ]; then
+  preview="-ExecCmds=sg.ShadowQuality 3,sg.PostProcessQuality 3,sg.TextureQuality 3,sg.FoliageQuality 3,sg.EffectsQuality 3,sg.AntiAliasingQuality 3"
+fi
 case "${1:-help}" in
   build)
     "$E/Build/BatchFiles/Mac/Build.sh" JinCiEditor Mac Development -Project="$P" -WaitMutex -MaxParallelActions=4 -NoHotReloadFromIDE ;;
   editor)
-    open -n "$APP" --args "$P" "$level" -NoSplash -NoLiveCoding "-abslog=$PWD/Saved/editor.log" ;;
+    open -n "$APP" --args "$P" "$level" -NoSplash -NoLiveCoding "-abslog=$PWD/Saved/editor.log" ${preview:+"$preview"} ;;
+  studies)
+    test "$level" = /Game/Maps/L_JinCi_Detail || { echo "Use studies with the detail map"; exit 2; }
+    touch Saved/studies.started
+    "$ED" "$P" "$level" -ModelContextProtocolPort=8611 -JinCiDetail -JinCiStudy "$preview" \
+      -ExecutePythonScript="$PWD/Tools/surface_studies.py" -unattended -RenderOffscreen -NoTextureStreaming -nosound -nop4 \
+      -NoSplash -stdout -FullStdOutLogOutput -NoLiveCoding >"$output/studies.txt" 2>&1
+    grep 'JC_STUDY' "$output/studies.txt"
+    for image in Dragon Lantern Joinery Zhou Veranda Canopy Tile Rafter Front Hall Bracket Eaves Courtyard Wood Garden Piers Stone; do
+      test "$output/$image.png" -nt Saved/studies.started
+    done ;;
   check)
     python3 -B Prep/UE59/check_ue59.py --project "$P" --port 8599 --level "$level" ;;
   play)
@@ -40,5 +56,5 @@ case "${1:-help}" in
         echo "$PWD/$output/JinCi_$image.png"
       done
     fi ;;
-  *) echo "bash Tools/jinci.sh {build|editor|check|play|test|proof} [surface|art|whitebox]" ;;
+  *) echo "bash Tools/jinci.sh {build|editor|check|play|test|proof|studies} [detail|surface|art|whitebox]" ;;
 esac

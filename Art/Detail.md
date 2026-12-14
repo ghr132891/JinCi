@@ -1,0 +1,52 @@
+# 晋祠圣母殿与鱼沼庭院 · 精细版
+
+UE 5.9 直接打开 `/Game/Maps/L_JinCi_Detail`。建筑、美术材质和新增贴图在 `/Game/Detail`，沿用的青瓦、木纹、石材等贴图在 `/Game/Courtyard/Textures`。保留这两个目录。初版建筑、材质版和白盒地图可以单独打开。
+
+## 实景依据与关卡取舍
+
+- [厦门大学建筑与土木工程学院对圣母殿的分析](https://arch.xmu.edu.cn/info/1161/19204.htm)和[中国古迹遗址保护协会图录](https://icomoschina.org.cn/Upload/File/202108/20210804181048_6645.pdf#page=60)用于核对重檐、柱列和铺作的关系。沿用七开间的正面轮廓，上下檐分开建模。柱头与补间的出挑、昂头轮廓及着色有所区别。
+- [北京日报的现场观察](https://xinwen.bjd.com.cn/content/s67a2ce23e4b08edd28f4a862.html)记录了殿前八根木雕盘龙柱。游戏中按四对布置，改变龙首朝向、角枝、须髯、绕柱方向和躯干粗细，最外一对采用无角造型。
+- [国家林草局的晋祠周柏记录](https://www.forestry.gov.cn/lyj/1/dfdt/20260225/660506.html)用于参考殿北古柏南倾、低枝平展的姿态。按游戏空间移动了树根和支撑树的位置，避开屋面跳跃路线。植被不参与碰撞。
+- 灯笼、檐角陶饰的样式和数量是游戏美术设计。建筑尺寸、庭院水位、可开合横桥及两翼高架通道为玩法做过调整。此版采用手工设定的几何和程序纹理，未做现场测绘或文物扫描。
+
+## 模型与光照
+
+| 调整对象 | 编辑位置 | 实现 |
+| --- | --- | --- |
+| 盘龙柱 | `SM_Wood_Dragons`、[木雕脚本](../Tools/detail_dragon.py) | 逐段生成龙颈、眉弓、上下颌、牙、须和爪。每条龙有 76 排、每排 11 枚凸起鳞片。木雕与漆柱分材质。 |
+| 斗拱与重檐 | `SM_ShengMu_Frame`、`SM_ShengMu_Gallery`、`SM_ShengMu_Eaves`、`SM_ShengMu_Roof`、[木构脚本](../Tools/detail_joinery.py) | 斗底收分，横拱端逐级上卷，下檐两级、上檐三级出挑。补入飞椽、圆椽、角梁、瓦当、滴水、脊饰和檐铃。 |
+| 廊灯与匾额 | `SM_Shades`、`SM_Architrave`、[灯具脚本](../Tools/detail_lantern.py) | 六盏灯各有 20 根灯骨、起伏的绢面、铜链、镂空边饰、坠珠与 47 股流苏。灯芯暖色由材质表现。 |
+| 柏树与林下 | `SM_Garden_Zhou`、`SM_Garden_Layers`、[种植脚本](../Tools/detail_garden.py) | 老树根部外展，树皮沿主干扭转。以柏冠、疏枝、灌木、蕨草和散石形成不同高度，主轴保留视线。 |
+| 光照 | `Sun`、`Fill`、`Bounce`、`Haze`、`Court_Daylight`、[日光脚本](../Tools/detail_light.py) | 日光仰角 27°，四级动态阴影，配合天空散射、偏暖的地面反光和接触阴影。雾从相机前方 31.9 米开始。 |
+
+[局部遮蔽脚本](../Tools/detail_finish.py) 在六组构件上按顶点向外采样 12 条短射线，记录 56 厘米内的遮蔽，存入顶点色 Alpha。重新导入时保留顶点色、法线和原点。后处理另用半径 86 厘米的屏幕空间环境光遮蔽。水面按新屋顶与树冠重烘了 4096 × 1024 环境图，仍沿用[材质版的水面近似](Surfaces.md)，倒影不包含实时移动的角色和机关。
+
+[Blender 源文件](JinCi_Detail.blend) 内有 24 组模型、15 张内嵌贴图和 5 台观察相机。Blender 侧的材质与日光供建模预览，关卡交互、后处理和水位以 UE 为准。建模脚本统计约 222 万个三角面，含植被和远山。尚未单独制作远景 LOD 或在目标设备上测试帧率。
+
+## 复查
+
+在项目根目录执行。使用 `editor` 启动精细版时，脚本将阴影、后处理、纹理、植被、特效和抗锯齿设为 UE 的 Epic 档，以免本机低画质编辑器关闭动态阴影。
+
+```bash
+bash Tools/jinci.sh editor
+bash Tools/jinci.sh check
+bash Tools/jinci.sh test
+bash Tools/jinci.sh proof
+bash Tools/jinci.sh studies
+```
+
+`test` 在无图形渲染的游戏进程里跑角色路线。`proof` 在独立游戏窗口采集高低水位等四张带界面的画面。`studies` 在独立编辑器载入完整纹理，等天空光更新后采集 17 张 1920 × 1080 构件图，仅在采图进程隐藏横桥、风眼及最后两个机位的水面，不保存地图。结果在 `Saved/DetailProof`。
+
+## 从源文件重新生成
+
+仅制作新版本时需要。使用干净的工程副本，保留建筑地图及 Courtyard 资产，确保副本内没有旧的 `Content/Detail`、`Content/Maps/L_JinCi_Detail.umap`、`Art/JinCi_Detail.blend` 和 `Saved/Detail`。生成器会跳过已有网格和纹理，并拒绝覆盖已存在的目标地图或 Blender 成品。需要 Python 3、NumPy、Pillow、Blender 5.2 与 UE 5.9。
+
+```bash
+python3 Tools/pigments.py
+python3 Tools/detail_patterns.py
+BL="/Applications/Blender.app/Contents/MacOS/Blender"
+"$BL" -b -t 5 --factory-startup --python-exit-code 1 -P Tools/surface_mesh.py -- --detail
+"$BL" -b -t 5 --factory-startup --python-exit-code 1 -P Tools/detail_studio.py
+ED="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+"$ED" "$PWD/JinCi.uproject" -ini:Engine:'[ConsoleVariables]':Interchange.FeatureFlags.Import.FBX=False -ModelContextProtocolPort=8611 -JinCiDetail -run=pythonscript -script="$PWD/Tools/build_surfaces.py" -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+```

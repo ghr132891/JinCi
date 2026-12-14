@@ -5,12 +5,15 @@ from pathlib import Path
 root=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))
 sys.path.insert(0,str(root/'Tools'))
 from mesh_io import import_mesh
-folder='/Game/Courtyard'
+detail='-JinCiDetail' in u.SystemLibrary.get_command_line()
+folder='/Game/Detail' if detail else '/Game/Courtyard'
 al=u.EditorAssetLibrary
-src=root/'Saved/Surfaces'
+src=root/('Saved/Detail' if detail else 'Saved/Surfaces')
 tools=u.AssetToolsHelpers.get_asset_tools()
 def stage():
     assert (src/'scene.json').exists()
+    if detail:
+        assert (src/'T_Court.png').exists() and (src/'T_Bark_N.png').exists()
     for file in sorted(src.glob('SM_*.fbx')):
         if al.does_asset_exist(folder+'/Geometry/'+file.stem):continue
         mesh=import_mesh(file,folder+'/Geometry',False)

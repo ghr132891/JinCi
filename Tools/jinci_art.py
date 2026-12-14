@@ -90,7 +90,7 @@ def bead(x,y,z,r,c,n=8,s=1):
         faces.extend([(0,d,a),(a,d,d+n,a+n),(a+n,d+n,d+2*n,a+2*n),(a+2*n,d+2*n,len(pts)-1)])
     add(pts,faces,c)
 
-def roof(x,y,z,d,w,rise,stop,cap=True,pitch=24):
+def roof(x,y,z,d,w,rise,stop,cap=True,pitch=24,ornament=None):
     """Hip to gable transition; d, w are half extents. Form each of the four tile fields."""
     def lift(q):
         return min(d,w)*.089*max(0,1-q/(min(d,w)*.42))**2.35
@@ -143,8 +143,15 @@ def roof(x,y,z,d,w,rise,stop,cap=True,pitch=24):
                     u=25+28*i
                     if u>stop:break
                     X,Y,Z=xyz(s*(w-u),u,48)
-                    bead(X,Y,Z,13,bronze,7,1.24)
-                    bead(X+sign*10,Y+s*10,Z+15,8,gold,6)
+                    if ornament:
+                        # Keep all later tree placements independent of the tessellation.
+                        state=rng.getstate()
+                        ornament(X,Y,Z,sign,s,i)
+                        rng.setstate(state)
+                        for _ in range(52):rng.random()
+                    else:
+                        bead(X,Y,Z,13,bronze,7,1.24)
+                        bead(X+sign*10,Y+s*10,Z+15,8,gold,6)
                 X,Y,Z=xyz(s*w,0,-35)
                 col(X,Y,Z-45,Z,2,bronze,6)
                 col(X,Y,Z-75,Z-43,[16,6],bronze,8)
@@ -282,7 +289,7 @@ def screen(x,y,z,w,h,swap=False,openwork=False):
         B(-43,0,off+4,5,w,4,ochre)
     for i in [-1,1]:B(-27,i*(w-25)/2,h/2,36,36,h,tea)
 
-def main():
+def main(*, simple_lamps=True):
     center=(4510,0,150)
     group('SM_ShengMu_Frame',center)
     # Seven bays across and six deep, with a wider central opening.
@@ -318,7 +325,7 @@ def main():
         box(3127,(i-10.5)*158,768,12,116,43,blue)
         bead(3118,(i-10.5)*158,768,15,ochre,8)
     plaque(3020,0,791,'圣母殿',h=145)
-    for i in [-1,1]:
+    for i in ([-1,1] if simple_lamps else []):
         for y in [560,1040,1520]:
             col(3060,y*i,685,833,3,ochre)
             bead(3060,y*i,649,36,rust,12,1.29)

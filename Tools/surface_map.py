@@ -3,8 +3,8 @@ import unreal as u
 import sys,json
 from pathlib import Path
 sys.path.insert(0,str(Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))/'Tools'))
-from surface_import import root, folder, al, src
-target='/Game/Maps/L_JinCi_Surface'
+from surface_import import root, folder, al, src, detail
+target='/Game/Maps/L_JinCi_Detail' if detail else '/Game/Maps/L_JinCi_Surface'
 if al.does_asset_exist(target):raise RuntimeError('Surface map already exists. Preserve hand edits and use a fresh target.')
 actors=u.get_editor_subsystem(u.EditorActorSubsystem)
 load=u.EditorLoadingAndSavingUtils.load_map
@@ -16,7 +16,8 @@ def material(name):
         assert mats[name],name
     return mats[name]
 geometry={}
-for name in json.loads((src/'scene.json').read_text()):
+manifest=json.loads((src/'scene.json').read_text())
+for name in manifest:
     mesh=geometry[name]=u.load_asset(folder+'/Geometry/'+name)
     assert mesh
     for i,slot in enumerate(mesh.static_materials):
@@ -35,7 +36,7 @@ for channel,items in {
     for item in items.split():assign[item]=material(channel)
 w=load(str(root/'Content/Maps/L_JinCi.umap'))
 assert w and save(w,target)
-w=load(str(root/'Content/Maps/L_JinCi_Surface.umap'))
+w=load(str(root/'Content/Maps'/(target.split('/')[-1]+'.umap')))
 assert w.get_path_name().startswith(target+'.')
 count=0
 seen=set()
@@ -62,12 +63,19 @@ for a in actors.get_all_level_actors():
     elif label.rsplit('_',1)[0] in assign:
         comp.set_material(0,assign[label.rsplit('_',1)[0]])
         count+=1
-assert set(geometry)-seen=={'SM_Undergrowth'},seen
-a=actors.spawn_actor_from_class(u.StaticMeshActor,u.Vector(0,0,0))
-a.set_actor_label('SM_Undergrowth')
-a.set_folder_path('06_JinCi/Cypress')
-comp=a.static_mesh_component
-comp.set_static_mesh(geometry['SM_Undergrowth'])
-comp.set_collision_profile_name('NoCollision')
+extra=set(geometry)-seen
+expected={'SM_Undergrowth'}
+if detail:
+    expected.update(['SM_Wood_Dragons','SM_Architrave','SM_Shades','SM_Garden_Zhou','SM_Garden_Layers'])
+    import detail_light
+    detail_light.apply(actors)
+assert extra==expected,extra
+for name in sorted(extra):
+    a=actors.spawn_actor_from_class(u.StaticMeshActor,u.Vector(*manifest[name]))
+    a.set_actor_label(name)
+    a.set_folder_path('06_JinCi/'+('ShengMu' if name in ('SM_Wood_Dragons','SM_Architrave','SM_Shades') else 'Cypress'))
+    comp=a.static_mesh_component
+    comp.set_static_mesh(geometry[name])
+    comp.set_collision_profile_name('BlockAll' if name=='SM_Wood_Dragons' else 'NoCollision')
 assert save(w,target)
 u.log('JC_SURFACE %s, %s meshes, %s materials, %s block surfaces'%(target,len(geometry),len(mats),count))

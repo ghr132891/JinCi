@@ -1,8 +1,10 @@
 # JinCi · 晋水崇影
 
-UE 5.9.0 C++ 第三人称建筑原型，当前可玩区域为 120 × 120 米的鱼沼祭宫。入口是 [JinCi.uproject](JinCi.uproject)，默认打开 [庭院材质版](Content/Maps/L_JinCi_Surface.umap)。可切回 [建筑版](Content/Maps/L_JinCi.umap) 和 [白盒地图](Content/Maps/L_FishPond.umap)。
+UE 5.9.0 C++ 第三人称建筑原型，当前可玩区域为 120 × 120 米的鱼沼祭宫。入口是 [JinCi.uproject](JinCi.uproject)，默认打开 [圣母殿精细版](Content/Maps/L_JinCi_Detail.umap)。可切回 [庭院材质版](Content/Maps/L_JinCi_Surface.umap)、[建筑版](Content/Maps/L_JinCi.umap) 和 [白盒地图](Content/Maps/L_FishPond.umap)。
 
-[建筑源文件](Art/JinCi.blend) 和 [建筑说明与三个单体模型](Art/README.md) 记录了现实参考、空间调整与维护方式。[写实材质与环境说明](Art/Surfaces.md) 记录了用色参考、着色器和重建方法。独立试玩、检查、路线测试、截图命令默认使用材质版，命令末尾加 `art` 或 `whitebox` 可切换版本。
+[建筑源文件](Art/JinCi.blend) 和 [建筑说明与三个单体模型](Art/README.md) 记录了现实参考、空间调整与维护方式。[写实材质与环境说明](Art/Surfaces.md) 记录了用色参考、着色器和重建方法。
+
+[精细版建模与光照说明](Art/Detail.md) 包含实景参考、各构件的制作方式和复现命令。[可编辑模型](Art/JinCi_Detail.blend) 已打包贴图和五个相机机位。独立试玩、检查、路线测试、截图命令默认使用精细版，命令末尾加 `surface`、`art` 或 `whitebox` 可切换版本。
 
 ## 试玩
 
@@ -33,8 +35,9 @@ bash Tools/jinci.sh editor
 ## 联调与测试
 
 - 项目启用 Epic 原生 Unreal MCP。当前 Mac 的项目级 Codex 配置指向 `http://127.0.0.1:8599/mcp`，只连接本机。编辑器就绪后运行 `bash Tools/jinci.sh check` 核实进程、路径与地图。其他机器可参考 [配置样例](Prep/UE59/codex-unreal.toml.example)。
-- `bash Tools/jinci.sh test` 在独立 UE 游戏世界中用角色移动组件跑路线，成功日志含 `JC_PASS`。结果保存在 `Saved/SurfaceProof/run.txt`。它不验证真人键鼠手感。
-- `bash Tools/jinci.sh proof` 采集角色视角、同机位高低水对照和总览到 `Saved/SurfaceProof/JinCi_*.png`。截图模式直接触发水位状态，和跑图测试分开。
+- `bash Tools/jinci.sh test` 在独立 UE 游戏世界中用角色移动组件跑路线，成功日志含 `JC_PASS`。结果保存在 `Saved/DetailProof/run.txt`。它不验证真人键鼠手感。
+- `bash Tools/jinci.sh proof` 采集角色视角、同机位高低水对照和总览到 `Saved/DetailProof/JinCi_*.png`。截图模式直接触发水位状态，和跑图测试分开。
+- `bash Tools/jinci.sh studies` 在独立 UE 编辑器中拍摄 17 张精细版构件图，保存到 `Saved/DetailProof/`。
 - `bash Prep/UE59/test_offline.sh` 独立复测连接协议和水位规则。
 
 ## 关卡维护
@@ -58,3 +61,9 @@ UE 5.9 编辑器通过本机 MCP 回读到 18 个不同的建筑与庭院网格�
 ## 2026-12-14 材质版验证
 
 在 UE 5.9.0 中回读到 19 组网格和 17 个材质，地图检查 0 错误、0 警告。独立游戏进程完成全程角色移动测试，日志含 `JC_PASS full court traversal`。正常图形模式另行采集了出生点、高水、退水和全景。关卡中的倒影取样自静态环境，波纹和视差随时间或视角更新。
+
+## 2026-12-14 精细版验证
+
+编辑器已回读精细版的 24 组网格和 21 个材质。地图检查 0 错误、0 警告。独立游戏进程通过全程角色移动测试，并另行截取出生点、高低水位及全景。Blender 5.2.2 重新打开源文件后检查到 24 组模型、5 台相机及 15 张内嵌贴图。
+
+本次复测另通过 8 项联调检查与 59 项水位规则检查。独立采图编辑器在载入地图前也记录到前文所述的 13 条 `Condition failed`。该日志没有标出具体用例，尚未定位原因。游戏进程的路线和截图日志未出现这些报错。

@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 import unreal as u
 sys.path.insert(0,str(Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))/'Tools'))
-from surface_import import root, al, folder, tools
+from surface_import import root, al, folder, tools, detail
 mel=u.MaterialEditingLibrary
 M=folder+'/Materials'
 def node(kind,x,y,**kw):
@@ -27,7 +27,9 @@ def code(title,source,x,y,width=3,**inputs):
         else:wire(t,n,k)
     return n
 def sample(name,x,y,uv=None):
-    tex=u.load_asset(folder+'/Textures/T_'+name)
+    location=folder
+    if detail and name not in ('Spray','Court','Bark_C','Bark_N'):location='/Game/Courtyard'
+    tex=u.load_asset(location+'/Textures/T_'+name)
     assert tex,name
     mode='NORMAL' if name.endswith('_N') else 'LINEAR_COLOR' if name.endswith('_C') else 'COLOR'
     n=node('TextureSample',x,y,texture=tex,sampler_type=getattr(u.MaterialSamplerType,'SAMPLERTYPE_'+mode))
@@ -117,6 +119,11 @@ def solids():
            'Coping':('Earthen','float3(.11,.129,.138)'),
            'Posts':('Lacquer','float3(.34,.072,.038)'),
            'Boards':('Timber','float3(.21,.081,.045)')}
+    if detail:
+        types.update(Earthen=('Earthen','Pigment.rgb*float3(1.05,1.13,1.26)'),
+                     Carved=('Timber','Pigment.rgb*float3(.84,.862,.882)'),
+                     Bark=('Bark','Pigment.rgb*float3(1.11,1.18,1.24)'),
+                     Fringe=('Timber','Pigment.rgb*1.64'))
     for name,(kind,tint) in types.items():
         start(name)
         world=name in ('Plaster','Bank','Silt','Coping','Posts','Boards')
@@ -164,7 +171,19 @@ float salt=.88+.12*sin(dot(floor(m),float2(71.13,39.77)));
         if 'Pigment' in tint:args['Pigment']=node('VertexColor',-946,168)
         if name in ('Plaster','Bank'):args['Plane']=uv
         rgb=code('Exposure and waterline',src+'\nreturn saturate(base);',-520,-230,**args)
-        output(rgb,'BASE_COLOR')
+        if detail and not world:
+            # Alpha stores short-range visibility from the joined mesh, preserving larger sun shadows.
+            vert=node('VertexColor',-934,390)
+            vv=code('Crevice visibility','return clamp(A,.27,1.);',-595,369,1,A=(vert,'A'))
+            output(vv,'AMBIENT_OCCLUSION')
+            base=code('Weather in recesses','return C*(.51+.49*V);',-239,-248,C=rgb,V=vv)
+            output(base,'BASE_COLOR')
+            if kind in ('Timber','Lacquer','Scroll','Glaze','Bark','Earthen'):
+                bounce=code('Diffuse light returned by the court',
+                            'return C*float3(.148,.154,.167)*V;',-248,502,C=base,V=vv)
+                output(bounce,'EMISSIVE_COLOR')
+        else:
+            output(rgb,'BASE_COLOR')
         if kind=='Limestone':
             rough=code('Wet stone','return lerp(.31,R,smoothstep(57.,161.,P.z));',-310,75,1,
                        P=pos,R=(sample1,'A'))
@@ -172,6 +191,30 @@ float salt=.88+.12*sin(dot(floor(m),float2(71.13,39.77)));
         else:output(sample1,'ROUGHNESS','A')
         if name=='Gilt':scalar(.38,'METALLIC',255)
         finish()
+    if detail:lanterns()
+
+def lanterns():
+    start('Silk')
+    p=node('WorldPosition',-1400,0)
+    eye=node('CameraVectorWS',-1430,265)
+    face=node('PixelNormalWS',-1460,-260)
+    # A slub weave with a darker double hem. The warm core suggests transmission through silk.
+    c=code('Lac and saffron on woven silk', '''float h=(P.z-642.)/39.;
+float3 centre=float3(3060.,sign(P.y)*(abs(P.y)<800?564.:abs(P.y)<1280?1042.:1520.),642.);
+float az=atan2(P.y-centre.y,P.x-centre.x);
+float weave=.024*sin(9.*P.z)*sin(391.*az);
+float pleats=.86-.12*cos(20.*az)-.045*cos(40.*az);
+float band=1.-.49*smoothstep(.76,.92,abs(h));
+return lerp(float3(.63,.071,.018),float3(.37,.015,.004),saturate(.8*h*h))*(pleats+weave)*band;''',-955,-174,P=p)
+    output(c,'BASE_COLOR')
+    glow=code('Soft light behind the ribs','''float h=(P.z-642.)/42.;
+float rim=abs(dot(N,Eye));
+return C*float3(.8,1.37,1.16)*(.27+.73*rim)*saturate(1-h*h);''',-477,256,C=c,N=face,Eye=eye,P=p)
+    output(glow,'EMISSIVE_COLOR')
+    scalar(.68,'ROUGHNESS',-25)
+    scalar(.17,'SPECULAR',120)
+    finish()
+
 if __name__=='__main__':
     water()
     plants()

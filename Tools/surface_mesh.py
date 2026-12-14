@@ -7,13 +7,18 @@ from jinci_art import (b, V, scene, root, group, tube, bead, add, manifest, grou
                        pi, sin, cos, Random, json, linear)
 from math import atan2
 from array import array
-out=root/'Saved/Surfaces'
+detail='--detail' in sys.argv
+out=root/('Saved/Detail' if detail else 'Saved/Surfaces')
 out.mkdir(exist_ok=True,parents=True)
 plants=[]
 def record_tree(x,y,z,h):
     plants.append((x,y,z,h))
 j.cypress=record_tree
-j.main()
+if detail:
+    import detail_finish,detail_garden,detail_lantern
+    detail_finish.install()
+else:
+    j.main()
 j.offering()
 j.bridge()
 j.court()
@@ -30,6 +35,8 @@ for side in (-1,1):
         plants.append((x,side*r.uniform(5540,5770),145,r.uniform(1400,2510)))
     for i in range(23):
         plants.append((r.uniform(7300,11700),side*r.uniform(900,8650),-40,r.uniform(2400,3880)))
+if detail:
+    plants=[(x,y,z,h) for x,y,z,h in plants if not (3950<x<5250 and 2250<y<4700)]
 # Folded cards, with a ridge through each branch. UV runs root to tip.
 def leaf(at,a,L,W,pitch,shade):
     f=V((cos(a)*cos(pitch),sin(a)*cos(pitch),sin(pitch)))
@@ -48,12 +55,18 @@ def tree(x,y,z,h):
     dense=abs(x)<6000 and abs(y)<6000
     tube([core(i/10) for i in range(11)],[h*(.032*(1-i*.096)+.001) for i in range(11)],bark,9)
     n=24 if dense else 17
+    if detail:
+        # Shift the aspect ratio of each crown, keeping interior trees in narrow beds.
+        tilt=sin(twist*1.64)
+        fan=.97+.23*tilt if not dense else .88+.13*tilt
+        gap=.17+.1*sin(twist*.76)
+    else:fan=1
     for i in range(n):
         a=twist+i*2.4+r.uniform(-.38,.38)
         t=i/n
-        start=core(.24+.745*t)
+        start=core(gap+(.97-gap)*t if detail else .24+.745*t)
         d=V((cos(a),sin(a),0))
-        span=h*r.uniform(.13,.235)*(1-.7*t)
+        span=h*r.uniform(.13,.235)*(1-.7*t)*fan
         bend=start+d*span*.46+V((0,0,h*r.uniform(.005,.057)))
         end=start+d*span+V((0,0,h*r.uniform(.092,.198)))
         tube([start,bend,end],[h*.009,h*.005,h*.001],bark,5)
@@ -64,7 +77,8 @@ def tree(x,y,z,h):
             if dense:tube([mid,fork],[h*.0035,h*.0008],bark,4)
             shade=r.uniform(.38,.99)*(.76+t*.84)
             for m in range(4 if dense else 3):
-                leaf(fork if m else mid,k+(m-1)*1.37,h*r.uniform(.092,.169),h*r.uniform(.098,.17),
+                L,W=(.079,.154) if detail and dense else (.092,.169)
+                leaf(fork if m else mid,k+(m-1)*1.37,h*r.uniform(L,W),h*r.uniform(L+.004,W+.01) if detail else h*r.uniform(.098,.17),
                      r.uniform(-.32,1.37),shade*r.uniform(.84,1.43))
 group('SM_Cypress_Grove')
 for x,y,z,h in plants:
@@ -84,6 +98,21 @@ for layer in range(3):
                 crest=(3550+layer*975+730*sin(y*.00047+layer*4)+384*cos(y*.00118)+157*sin(y*.0031+layer))
                 return x,y,crest*m**.71+111*sin(.002*y+k*.67)+74*cos(i*1.95-k)-230-4700*(1-m)**6
             add([point(i,k),point(i,k+1),point(i+1,k+1),point(i+1,k)],[(0,1,2,3)],tint(j.pine,1+.23*layer))
+if detail:
+    # Continue the wooded foothills behind both flanks. A skirt reaches below the old terrain.
+    for side in (-1,1):
+        def flank(i,k):
+            x=i*390
+            y=side*(10800+k*411)
+            a=.43+.07*sin(i*.17)
+            q=abs(k/32-a)
+            z=(2100+887*sin(i*.13)+410*cos(i*.37)+97*sin(i*1.34+k*.22))*max(0,1-q*2)
+            return x,y,z-250-6350*(q*2)**6
+        for k in range(32):
+            for i in range(-107,110):
+                add([flank(i,k),flank(i+1,k),flank(i+1,k+1),flank(i,k+1)],[(0,1,2,3) if side>0 else (3,2,1,0)],j.pine,False)
+    add([(-51000,-72000,-2800),(54000,-72000,-2800),(54000,72000,-2800),(-51000,72000,-2800)],
+        [(0,1,2,3)],j.pine,False)
 group('SM_Undergrowth')
 for x,y,z,h in plants:
     if max(abs(x),abs(y))>5800:continue
@@ -100,6 +129,7 @@ for x,y,z,h in plants:
             tip=mid+d*r.uniform(9,32)+V((0,0,r.uniform(-8,24)))
             width=V((d.y,-d.x,0))*r.uniform(.96,2.95)
             add([base-width,base+width,mid+width,mid-width,tip],[(0,1,2,3),(3,2,4)],tint(grass,r.uniform(.5,1.7)))
+if detail:detail_garden.enrich(plants,leaf,bark,sprig,grass)
 slots={}
 def key(c):return tuple(round(v/max(c),4) for v in c)
 for channel,colors in [('Timber',[j.wood,j.tea,j.ink,j.shadow,bark]),('Lacquer',[j.red,j.rust]),
@@ -107,6 +137,10 @@ for channel,colors in [('Timber',[j.wood,j.tea,j.ink,j.shadow,bark]),('Lacquer',
                        ('Earthen',[j.tile,j.slate]),('Gilt',[j.gold,j.ochre,j.bronze]),
                        ('Spray',[sprig]),('Leaf',[grass,j.pine,j.leaf])]:
     for c in colors:slots[key(c)]=channel
+if detail:
+    slots[key(detail_lantern.silk)]='Silk'
+    slots[key(detail_lantern.fringe)]='Fringe'
+    slots[key(bark)]='Bark'
 mats={}
 def make_material(name):
     if name in mats:return mats[name]
@@ -129,8 +163,10 @@ for name,(verts,faces,colors) in groups.items():
     data=b.data.meshes.new(name)
     data.from_pydata([(x-pivot[0],pivot[1]-y,z-pivot[2]) for x,y,z in verts],[],[f[::-1] for f in faces])
     data.update()
+    if detail:detail_finish.smooth(data,name)
     attr=data.color_attributes.new(name='Col',type='BYTE_COLOR',domain='CORNER')
-    attr.data.foreach_set('color',array('f',(v for f,c in zip(faces,colors) for _ in f for v in (*c,1))))
+    ao=detail_finish.corner_colours(name,data,colors) if detail else None
+    attr.data.foreach_set('color',ao if ao is not None else array('f',(v for f,c in zip(faces,colors) for _ in f for v in (*c,1))))
     uv=data.uv_layers.new(name='Surface')
     coords=array('f')
     names=[]
@@ -142,6 +178,8 @@ for name,(verts,faces,colors) in groups.items():
                                   or (name.startswith(('SM_North','SM_South')) and verts[f[0]][2]>890)):
             channel='Glaze'
         if channel=='Gilt' and key(c)==key(j.bronze) and name.endswith('Walkways'):channel='Timber'
+        if detail and name=='SM_Wood_Dragons' and channel=='Gilt' and key(c)!=key(j.gold):channel='Carved'
+        if detail and name.startswith('SM_Garden_') and key(c)==key(j.moss):channel='Leaf'
         if channel not in names:names.append(channel)
         index.append(names.index(channel))
         if channel=='Spray':
@@ -156,7 +194,7 @@ for name,(verts,faces,colors) in groups.items():
         W=[verts[a][l] for a in f]
         m=min(W)
         span=max(W)-m
-        if channel in ('Timber','Lacquer','Gilt') and span<max(U)-min(U):U,W=W,U
+        if channel in ('Timber','Lacquer','Gilt','Carved','Bark') and span<max(U)-min(U):U,W=W,U
         for u,w in zip(reversed(U),reversed(W)):
             if channel=='Scroll':coords.extend((u/max(45,span*2),(w-m)*.5/max(span,.1)))
             elif channel=='Earthen':coords.extend((u/181,(w+verts[f[0]][2]*.17)/184))
@@ -172,7 +210,7 @@ for name,(verts,faces,colors) in groups.items():
         axis_forward='-Y',axis_up='Z',colors_type='LINEAR',mesh_smooth_type='FACE',use_triangles=True)
     obj.select_set(False)
     obj.location=(pivot[0],-pivot[1],pivot[2])
-    print('JC_OBJECT',name,names,len(faces),flush=True)
+    print('JC_OBJECT',name,names,len(faces),'tris',sum(len(f)-2 for f in faces),flush=True)
 (out/'scene.json').write_text(json.dumps(manifest,indent=2))
 # Bake an upper hemisphere from the pond origin, for parallax-corrected reflections.
 b.ops.object.camera_add(location=(0,0,134))
@@ -185,6 +223,9 @@ cam.data.clip_end=65000
 cam.rotation_euler=(pi/2,0,-pi/2)
 scene.render.resolution_x=4096
 scene.render.resolution_y=1024
+if detail:
+    b.context.preferences.filepaths.save_version=0
+    b.ops.wm.save_as_mainfile(filepath=str(out/'JinCi_Detail.blend'),compress=True)
 scene.cycles.samples=4
 scene.cycles.max_bounces=1
 scene.cycles.transparent_max_bounces=10
@@ -196,7 +237,7 @@ for a in (-1,1):
         b.context.object.dimensions=(85 if x else 11840,85 if y else 11840,765)
 b.ops.object.light_add(type='SUN',location=(0,0,6800))
 sun=b.context.object
-sun.rotation_euler=V((.8,-.47,-.68)).to_track_quat('-Z','Y').to_euler()
+sun.rotation_euler=V((.83,-.44,-.51) if detail else (.8,-.47,-.68)).to_track_quat('-Z','Y').to_euler()
 sun.data.energy=3.8
 sun.data.angle=.075
 scene.render.filepath=str(out/'T_Court.png')
