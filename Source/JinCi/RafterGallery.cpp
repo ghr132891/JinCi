@@ -23,6 +23,17 @@ namespace Rafter
 #endif
     }
 
+    bool Qiansi()
+    {
+#if UE_BUILD_SHIPPING
+        return true;
+#else
+        static const bool New=!Theatre() && !FParse::Param(FCommandLine::Get(),TEXT("JinCiOldNuo")) &&
+                                !FParse::Param(FCommandLine::Get(),TEXT("JinCiNuoReel"));
+        return New;
+#endif
+    }
+
     bool OpenShaft()
     {
 #if UE_BUILD_SHIPPING
@@ -34,7 +45,7 @@ namespace Rafter
 #endif
     }
 
-    enum Form { BeamBox, Turning, RoundBead, StoneLamp, Effigy, Wing, Knot, BellWeight, Halo, Tide, Visage, Limb, RightHand, LeftHand, Votive, Pin, Nail, Droplet, Enclosure, Bent, Lantern, PoolSurface, Forms };
+    enum Form { BeamBox, Turning, RoundBead, StoneLamp, Effigy, Wing, Knot, BellWeight, Halo, Tide, Visage, Limb, RightHand, LeftHand, Votive, Pin, Nail, Droplet, LongSilk, Enclosure, Bent, Lantern, PoolSurface, Forms };
     enum Coat { OakBoard, Vermilion, AshlarStone, PaleStone, GreyTile, ScrollWork, OldBrass, Malachite, SilkRed, Charcoal, Azure, NativeSurface, Coats };
 }
 
@@ -46,19 +57,21 @@ ARafterGallery::ARafterGallery()
         || FParse::Param(FCommandLine::Get(),TEXT("JinCiImportRafters"))
         || FParse::Param(FCommandLine::Get(),TEXT("JinCiImportPilgrim")))) return;
     const bool Old=Rafter::Theatre();
+    const bool New=Rafter::Qiansi();
     for (const TCHAR* Name : {TEXT("/Engine/BasicShapes/Cube"),TEXT("/Engine/BasicShapes/Cylinder"),
         TEXT("/Engine/BasicShapes/Sphere"),TEXT("/Game/Grotto/SM_Lamp"),
-        Old ? TEXT("/Game/Theatre/SM_TheatreBody") : TEXT("/Game/Nuo/SM_NuoBody"),TEXT("/Game/Rafters/SM_Feather"),
+        Old ? TEXT("/Game/Theatre/SM_TheatreBody") : New ? TEXT("/Game/Qiansi/SM_QiansiBody") : TEXT("/Game/Nuo/SM_NuoBody"),TEXT("/Game/Rafters/SM_Feather"),
         TEXT("/Game/Rafters/SM_Tassel"),TEXT("/Game/Loom/SM_MulingWeight"),
         TEXT("/Game/Pilgrim/SM_Halo"),TEXT("/Game/Pilgrim/SM_Tide"),
-        Old ? TEXT("/Game/Theatre/SM_TheatreMask") : TEXT("/Game/Nuo/SM_NuoMask"),
-        Old ? TEXT("/Game/Loom/SM_MulingLink") : TEXT("/Game/Nuo/SM_NuoLink"),
-        Old ? TEXT("/Game/Theatre/SM_TheatreHand") : TEXT("/Game/Nuo/SM_NuoHand"),
-        Old ? TEXT("/Game/Theatre/SM_TheatreLeft") : TEXT("/Game/Nuo/SM_NuoLeft"),
-        Old ? TEXT("/Game/Theatre/SM_TheatreVotive") : TEXT("/Game/Nuo/SM_NuoVotive"),
-        Old ? TEXT("/Game/Theatre/SM_TheatrePin") : TEXT("/Game/Nuo/SM_NuoPin"),
-        Old ? TEXT("/Game/Theatre/SM_TheatreNail") : TEXT("/Game/Nuo/SM_NuoNail"),
-        Old ? TEXT("/Engine/BasicShapes/Sphere") : TEXT("/Game/Nuo/SM_NuoDew")})
+        Old ? TEXT("/Game/Theatre/SM_TheatreMask") : New ? TEXT("/Game/Qiansi/SM_QiansiMask") : TEXT("/Game/Nuo/SM_NuoMask"),
+        Old ? TEXT("/Game/Loom/SM_MulingLink") : New ? TEXT("/Game/Qiansi/SM_QiansiLink") : TEXT("/Game/Nuo/SM_NuoLink"),
+        Old ? TEXT("/Game/Theatre/SM_TheatreHand") : New ? TEXT("/Game/Qiansi/SM_QiansiHand") : TEXT("/Game/Nuo/SM_NuoHand"),
+        Old ? TEXT("/Game/Theatre/SM_TheatreLeft") : New ? TEXT("/Game/Qiansi/SM_QiansiLeft") : TEXT("/Game/Nuo/SM_NuoLeft"),
+        Old ? TEXT("/Game/Theatre/SM_TheatreVotive") : New ? TEXT("/Game/Qiansi/SM_QiansiVotive") : TEXT("/Game/Nuo/SM_NuoVotive"),
+        Old ? TEXT("/Game/Theatre/SM_TheatrePin") : New ? TEXT("/Game/Qiansi/SM_QiansiPin") : TEXT("/Game/Nuo/SM_NuoPin"),
+        Old ? TEXT("/Game/Theatre/SM_TheatreNail") : New ? TEXT("/Game/Qiansi/SM_QiansiNail") : TEXT("/Game/Nuo/SM_NuoNail"),
+        Old ? TEXT("/Engine/BasicShapes/Sphere") : New ? TEXT("/Game/Qiansi/SM_QiansiDew") : TEXT("/Game/Nuo/SM_NuoDew"),
+        New ? TEXT("/Game/Qiansi/SM_QiansiSilk") : TEXT("/Engine/BasicShapes/Sphere")})
     {
         ConstructorHelpers::FObjectFinder<UStaticMesh> Found(Name);
         Shapes.Add(Found.Object);
@@ -442,9 +455,13 @@ void ARafterGallery::Build()
     }
     for (int I=-8;I<=8;++I)
         Put(BeamBox,Vermilion,Origin+FVector(I*98.,0,947),{16,1310,36});
-    Light(Origin+FVector(-321,104,247),FLinearColor(1,.71,.44),18600,674);
+    if (Qiansi())
+        Light(Origin+FVector(-299,147,204),FLinearColor(1,.79,.57),21700,602);
+    else Light(Origin+FVector(-321,104,247),FLinearColor(1,.71,.44),18600,674);
     if (!Theatre()) Light(Origin+FVector(-205,-362,346),FLinearColor(.47,.79,.91),12800,621);
-    Light(Origin+FVector(307,-195,423),FLinearColor(.38,.72,1),25250,832);
+    if (Qiansi())
+        Light(Origin+FVector(330,-196,338),FLinearColor(.41,.75,1),26400,783);
+    else Light(Origin+FVector(307,-195,423),FLinearColor(.38,.72,1),25250,832);
     if (!Legacy)
     {
         using namespace JinCi::Well;
@@ -525,6 +542,7 @@ void ARafterGallery::BuildEffects()
     };
     Doll=Create(Effigy);
     MaskFace=Create(Visage);
+    if (Qiansi()) Streamer=Create(LongSilk);
     auto Instances=[&](Form Shape)
     {
         return CastChecked<UInstancedStaticMeshComponent>(Create(Shape,NativeSurface,true));
@@ -573,7 +591,7 @@ void ARafterGallery::BuildEffects()
     WarningLamp->SetVisibility(false);
     WarningLamp->RegisterComponent();
     Scratch.Reserve(126);
-    UE_LOG(LogTemp,Display,TEXT("JC_NUO body=%s mask=%s link=%s votive=%s"),
+    UE_LOG(LogTemp,Display,TEXT("JC_%s body=%s mask=%s link=%s votive=%s"),Qiansi() ? TEXT("QIANSI") : TEXT("NUO"),
            *Doll->GetStaticMesh()->GetName(),*MaskFace->GetStaticMesh()->GetName(),
            *Links->GetStaticMesh()->GetName(),*Votives->GetStaticMesh()->GetName());
 }
@@ -596,6 +614,7 @@ bool ARafterGallery::Ready() const
                 WellParts[I]->GetCollisionEnabled()!=ECollisionEnabled::NoCollision ||
                 WellParts[I]->GetInstanceCount()!=Counts[I]) return false;
     }
+    if (Rafter::Qiansi() && (!IsValid(Streamer) || Streamer->IsVisible()!=Doll->IsVisible())) return false;
     if (Doll->IsVisible())
     {
         const UInstancedStaticMeshComponent* Parts[]={Links,Palms[0],Palms[1],Votives,Pins,Nails,Dew};
@@ -608,14 +627,21 @@ bool ARafterGallery::Ready() const
                 !Parts[I]->GetInstancePrevTransform(Count-1,Prev) || !Prev.IsValid()) return false;
         }
     }
-    return Drawables.Num()==3+2*6+3*5+7+7+(Dew ? 1 : 0)+(Splashes ? 1 : 0) && WarningLamp->IsRegistered();
+    return Drawables.Num()==3+2*6+3*5+7+7+(Dew ? 1 : 0)+(Splashes ? 1 : 0)+(Streamer ? 1 : 0) && WarningLamp->IsRegistered();
 }
 
 void ARafterGallery::Refresh(const JinCi::Canopy& C,float Time,float FallTime)
 {
     if (!Built) return;
     const FVector Center(2900,3950,4600), Up=FVector::UpVector;
-    const double T=Time;
+    double T=Time;
+#if !UE_BUILD_SHIPPING
+    // Reproduce the old left-wrist overreach only in an explicit close-up test.
+    static const bool Probe=FParse::Param(FCommandLine::Get(),TEXT("JinCiTheatreStudy")) &&
+                            FParse::Param(FCommandLine::Get(),TEXT("JinCiQiansiReach"));
+    const bool CheckGrip=Probe && Rafter::Qiansi() && StudyTime<0 && FallTime<0;
+    if (CheckGrip) T=19./3.;
+#endif
     auto Reveal=[](Piece* Part,bool Visible)
     {
         if (Part->IsVisible()!=Visible) Part->SetVisibility(Visible);
@@ -692,6 +718,7 @@ void ARafterGallery::Refresh(const JinCi::Canopy& C,float Time,float FallTime)
     double Clock=FMath::Max(0.,T-(Pool && Motion>0 ? Motion : Elapsed));
 #if !UE_BUILD_SHIPPING
     if (StudyTime>=0) Clock=StudyTime;
+    if (CheckGrip) Gesture=1.;
 #endif
     const Contact Step[]={Traverse(0,Clock),Traverse(1,Clock)};
     const double Travel=(Step[0].X+Step[1].X)*.5-57.;
@@ -699,7 +726,9 @@ void ARafterGallery::Refresh(const JinCi::Canopy& C,float Time,float FallTime)
     const double Bob=8*FMath::Sin(1.74*Clock);
     const double Yaw=180.+2.2*FMath::Sin(.94*T);
     const FVector Silhouette=Center+FVector(Travel,11*FMath::Sin(.77*Clock),-53+Bob-DropPose.BodyFall);
-    const FQuat DollPose=FRotator(-8*After,Yaw+22*After,4*FMath::Sin(1.22*Clock)+14*After).Quaternion();
+    const double Rock=4*FMath::Sin(1.22*Clock);
+    const double Bank=Rafter::Qiansi() ? QiansiRoll(Rock,Gesture,After) : Rock+14*After;
+    const FQuat DollPose=FRotator(-8*After,Yaw+22*After,Bank).Quaternion();
     const FTransform Body(DollPose,Silhouette);
     // The weight is centred above the top of the arched back. The suspension
     // points follow their actual cast lugs, even as released lines tilt it.
@@ -709,13 +738,25 @@ void ARafterGallery::Refresh(const JinCi::Canopy& C,float Time,float FallTime)
     Place(Weight,OnStage,Cap,CapPose);
     Cord(LiftCord,Alive,Center+805*Up,Cap+CapPose.RotateVector(217*Up),11.);
     const bool Old=Rafter::Theatre();
+    const bool New=Rafter::Qiansi();
     // The mask turns around the socket behind the temple. Maintain the
     // sideways tilt even at the lightest point in its nod.
-    const double Cant=Old ? -6.+6.*FMath::Cos(Clock*1.26) : -13.+4.*FMath::Cos(Clock*1.26);
+    const double Cant=Old ? -6.+6.*FMath::Cos(Clock*1.26) : (New ? -18.+5.*Gesture : -13.)+4.*FMath::Cos(Clock*1.26);
     const FQuat Nod=FRotator(-19.-7.*Gesture-12.*After+3.*FMath::Sin(Clock*1.31),
-                             (Old ? 6. : 10.)+11.*FMath::Sin(Clock*.82),Cant).Quaternion();
+                             (Old ? 6. : New ? 14.-8.*Gesture : 10.)+11.*FMath::Sin(Clock*.82),Cant).Quaternion();
     const FVector Neck(98,0,190);
     Place(MaskFace,OnStage,Body.TransformPosition(Neck+Nod.RotateVector(FVector(21,0,-14))),DollPose*Nod,FVector(.91));
+
+    if (Streamer)
+    {
+        // A separate hinge under the collar. The strip trails the lean of the
+        // head while the plunging body carries the brass eye down with it.
+        const Point& Hook=QiansiThroat;
+        const FRotator Sway(2.+3.*FMath::Sin(Clock*1.74-.5)-8.*After,
+                            Yaw+12.+19.*FMath::Sin(Clock*1.03)+22.*After,
+                            -6.+(5.+4.*Gesture)*FMath::Sin(Clock*1.48+.3)+14.*After);
+        Place(Streamer,OnStage,Body.TransformPosition(FVector(Hook.X,Hook.Y,Hook.Z)),Sway.Quaternion());
+    }
 
     FTransform Fingers[2][6], Paper[6], Supports[6];
     int Pennants=0;
@@ -738,11 +779,11 @@ void ARafterGallery::Refresh(const JinCi::Canopy& C,float Time,float FallTime)
             const auto& A=Arms[J];
             const auto Angle=Flex(J,Side,Clock,Gesture,After);
             constexpr double Widths[]={1.05,1.,1.09,1.,.86,.89};
-            const double Width=Widths[J];
+            const double Width=New ? QiansiWidth[J] : Widths[J];
             const FVector Shoulder=Mirror(A.Base);
             // Open the lower fan away from the mouth. Keep the climbing pair
             // entirely on its two-bone solve and fold all arms on impact.
-            const double Lilt=(1.-After)*(Side*(J==1 ? -12. : J==2 ? 8. : -6.)+(Old ? 0. : NuoFan[J]));
+            const double Lilt=(1.-After)*(Side*(J==1 ? -12. : J==2 ? 8. : -6.)+(Old ? 0. : New ? QiansiFan[J] : NuoFan[J]));
             FVector Elbow=Shoulder+Rotate(Mirror(A.Elbow)-Shoulder,Angle.Shoulder+Lilt);
             FVector Wrist=Elbow+Rotate(Mirror(A.Wrist)-Mirror(A.Elbow),Angle.Elbow+Lilt*1.31);
             if (!J)
@@ -758,6 +799,17 @@ void ARafterGallery::Refresh(const JinCi::Canopy& C,float Time,float FallTime)
                 const double V=(Mirror(A.Wrist)-Mirror(A.Elbow)).Size();
                 const double Reach=FMath::Clamp((Wrist-Shoulder).Size(),FMath::Abs(U-V)+.01,U+V-.01);
                 Wrist=Shoulder+Axis*Reach;
+#if !UE_BUILD_SHIPPING
+                if (New && Alive)
+                {
+                    const double Error=FVector::Dist(Body.TransformPosition(Wrist),Anchor);
+                    if (Error>.001) UE_LOG(LogTemp,Error,TEXT("JC_FAIL wrist side=%d error=%.6f"),Side,Error);
+                    if (CheckGrip && !I)
+                        UE_LOG(LogTemp,Display,TEXT("JC_QIANSI_REACH time=%.3f bank=%.3f error=%.6f"),Clock,Bank,Error);
+                    if (CheckGrip && I)
+                        UE_LOG(LogTemp,Display,TEXT("JC_QIANSI_LEFT time=%.3f hold=%.2f error=%.6f"),Clock,S.Hold,Error);
+                }
+#endif
                 const double Along=(U*U-V*V+Reach*Reach)/(2.*Reach);
                 const FVector Pole=FVector::VectorPlaneProject(FVector(-1.,0,.25),Axis).GetSafeNormal();
                 Elbow=Shoulder+Axis*Along+Pole*FMath::Sqrt(FMath::Max(0.,U*U-Along*Along));
@@ -773,7 +825,8 @@ void ARafterGallery::Refresh(const JinCi::Canopy& C,float Time,float FallTime)
             };
             Rod(Shoulder,Elbow);
             Rod(Elbow,Wrist);
-            const FQuat Curl=FQuat(Up,FMath::DegreesToRadians(Angle.Twist*Side));
+            const double TurnIn=New && J ? (1.-After)*(J==5 ? 37. : J==2 ? -23. : 14.) : 0.;
+            const FQuat Curl=FQuat(Up,FMath::DegreesToRadians((Angle.Twist+TurnIn)*Side));
             const FQuat Palm=J ? DollPose*Frame(Rotate(Mirror(A.Reach),Angle.Palm+Lilt))*Curl :
                                   FRotator(After*66.,-90.*Side,After*23.*Side).Quaternion();
             Fingers[I][J]=FTransform(Palm,Body.TransformPosition(Wrist),FVector(Width));
@@ -791,13 +844,15 @@ void ARafterGallery::Refresh(const JinCi::Canopy& C,float Time,float FallTime)
                 {
                     // Mount each hanger behind the swinging forearm on a
                     // short pin. The lowest pair must also clear the cheeks.
-                    Eye+=Mirror(NuoHang[J/2]);
+                    Eye+=Mirror(New ? QiansiHang[J/2] : NuoHang[J/2]);
                     const FVector Socket=FMath::Lerp(Elbow,Wrist,NuoSocket[J/2]);
                     const FVector Stem=Eye-Socket;
                     Supports[Pennants]=FTransform(DollPose*FRotationMatrix::MakeFromZX(Stem,Up).ToQuat(),
                                                   Body.TransformPosition(Socket),FVector(2.84,2.84,Stem.Size()*.1));
                 }
-                Paper[Pennants++]=FTransform(Swing,Body.TransformPosition(Eye),FVector(NuoScale[J/2]));
+                const Point& S=QiansiScale[Pennants];
+                const FVector Size=New ? FVector(S.X,S.Y,S.Z) : FVector(NuoScale[J/2]);
+                Paper[Pennants++]=FTransform(Swing,Body.TransformPosition(Eye),Size);
             }
         }
     }

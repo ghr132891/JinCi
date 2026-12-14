@@ -49,6 +49,7 @@ private:
     WingSet Wings[2];
     Piece *Doll=nullptr, *Weight=nullptr, *LiftCord=nullptr, *ExitMark=nullptr, *ExitPulse=nullptr;
     Piece* MaskFace=nullptr;
+    Piece* Streamer=nullptr;
     UInstancedStaticMeshComponent *Links=nullptr, *Palms[2]={}, *Votives=nullptr, *Pins=nullptr, *Nails=nullptr;
     double Gesture=0, Lean=0, Tip=0, LastPoseTime=-1;
     Piece *Hands[2]={}, *Burst[2]={}, *Danger=nullptr, *ClockFace=nullptr, *Cloud=nullptr;

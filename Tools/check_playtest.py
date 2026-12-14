@@ -103,7 +103,7 @@ def inspect_frame(name, started, size=(1400, 850)):
 POND = "JC_YUZHAO meshes=5 water=M_YuZhaoWater leaves=12.00 scale=1.00"
 MIRE = "JC_MIRE mesh=SK_Deep bones=25 limbs=4 collision=0 faces=314108"
 WELL = "JC_WELL original=0 ready=1 bents=14 lamps=14 water=-860"
-NUO = "JC_NUO body=SM_NuoBody mask=SM_NuoMask link=SM_NuoLink votive=SM_NuoVotive"
+QIANSI = "JC_QIANSI body=SM_QiansiBody mask=SM_QiansiMask link=SM_QiansiLink votive=SM_QiansiVotive"
 REGALIA = "JC_REGALIA ready=1 meshes=8 radius=205 source=/Game/Lotus/"
 
 
@@ -170,7 +170,7 @@ def inspect_portico(log, views):
 
 def portraits():
     log = inspect_log("portraits", POND, PORTICO, MIRE, "JC_PORTRAIT_STEP", "landed=1",
-                      "JC_RAFTERS ready=1", WELL, NUO, REGALIA, zones=("court",))
+                      "JC_RAFTERS ready=1", WELL, QIANSI, REGALIA, zones=("court",))
     inspect_pond(log)
     require("JC_LIGHT region=cistern" in log, "听水潭光照未切换")
     require("JC_LIGHT region=sanctuary" in log, "正殿光照未切换")
@@ -230,7 +230,7 @@ def portraits():
 def main():
     for name, walk, dive, order, used in (("run", "15 clues=1 pages=7", 0, "012", 3),
                                           ("sneak", "0 clues=2 pages=0", 1, "210", 2)):
-        log = inspect_log(name, POND, PORTICO, "JC_OFFERING reachable=1", MIRE, "JC_WALK_COMPLETE lessons=" + walk, "JC_RAFTERS ready=1", WELL, NUO, REGALIA,
+        log = inspect_log(name, POND, PORTICO, "JC_OFFERING reachable=1", MIRE, "JC_WALK_COMPLETE lessons=" + walk, "JC_RAFTERS ready=1", WELL, QIANSI, REGALIA,
                           f"JC_PALACE_COMPLETE plunge={dive}", "JC_RAFTERS_COMPLETE order=" + order,
                           f"JC_ENDING_LOAD used={used} prepared=3", "JC_PRIOR_JOURNAL versions=1,2,3",
                           "JC_PASS full court traversal")
@@ -270,7 +270,7 @@ def main():
         require("JC_TOWER_LESSON " + stage in pad, "北钟楼补课未完成 " + stage)
     require(pad.count("JC_MOTION 3 aim=23") == 1, "持续扣扳机时施印次数异常")
     # TakeProof starts in the court and enters the mountain gate at stage 53.
-    proof = inspect_log("proof", WELL, NUO, REGALIA, "JC_LOCK_LOTUS id=13 pitch=2.", "JC_LIGHT region=approach", "JC_LIGHT region=court",
+    proof = inspect_log("proof", WELL, QIANSI, REGALIA, "JC_LOCK_LOTUS id=13 pitch=2.", "JC_LIGHT region=approach", "JC_LIGHT region=court",
                         "JC_LIGHT region=original", "JC_LIGHT region=loft", "JC_LIGHT region=cistern", MIRE, zones=("court", "walk"))
     view = re.search(r"JC_LOFT_VIEW eye_x=([\d.]+) player_x=([\d.]+)", proof)
     require(view and 1496 < float(view[1]) < float(view[2])-100, "入场机位被高阁外墙遮挡或过于接近沈汀")

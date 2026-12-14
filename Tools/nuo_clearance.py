@@ -1,7 +1,8 @@
-"""Read-only BVH check for the six Nuo elbow offerings.
+"""Read-only BVH check for the six Nuo elbow offerings and the Qiansi neck silk.
 
 Blender -b Saved/Nuo/mesh/Nuo.blend --python-exit-code 1 -P Tools/nuo_clearance.py
 
+For the new model supply Art/JinCi_Qiansi.blend and append -- --qiansi.
 Tests the authored assembly and samples the UE fan, grips, nod and swing
 in body space (the .blend mirrors UE Y). The Arm and Digit tables come from
 the game. Keep the analytic motion below in sync with MulingPose.h,
@@ -9,11 +10,13 @@ TheatrePose.h and RafterGallery.cpp. Gesture and collapse are sampled inputs,
 not a replay of the encounter's smoothing or physics. Surface intersections
 between frames and complete containment can escape a BVH overlap test.
 
-Only the cloth, bells and fittings below local Z -24 cm are probes. Exclude
+The neck silk excludes the first 10 cm of its chain.
+Only the other cloth, bells and fittings below local Z -24 cm are probes. Exclude
 their own suspension, dew effects, environment, separate weight and intentional
 elbow contacts. The authored pin instances include any mounting struts.
 """
 import json
+import sys
 from collections import Counter
 from math import cos, radians, sin
 from pathlib import Path
@@ -34,11 +37,21 @@ def table(filename, declaration):
 ARMS = table('MulingPose.h', 'constexpr Arm Arms[]=')
 DIGITS = table('TheatrePose.h', 'constexpr Digit Digits[]=')
 assert len(ARMS) == 6 and len(DIGITS) == 5
+NEW = '--qiansi' in sys.argv
+PREFIX = 'SM_Qiansi' if NEW else 'SM_Nuo'
 WIDTHS = (1.05, 1., 1.09, 1., .86, .89)
 FAN = table('TheatrePose.h','constexpr double NuoFan[]=')
 SCALES = table('TheatrePose.h','constexpr double NuoScale[]=')
 OFFSETS = table('TheatrePose.h','constexpr Point NuoHang[]=')
 SOCKETS = table('TheatrePose.h','constexpr double NuoSocket[]=')
+
+
+if NEW:
+    OFFSETS = table('TheatrePose.h','constexpr Point QiansiHang[]=')
+    WIDTHS = table('TheatrePose.h','constexpr double QiansiWidth[]=')
+    FAN = table('TheatrePose.h','constexpr double QiansiFan[]=')
+    SCALES = table('TheatrePose.h','constexpr Point QiansiScale[]=')
+    EYE = table('TheatrePose.h','constexpr Point QiansiThroat')
 
 
 def mirrored(point, side):
@@ -122,9 +135,17 @@ def sample(t, gesture, elapsed):
     after = ease((depth-130)/305)
     release = ease((elapsed-.14)/.28)
     yaw = 180+2.2*sin(.94*(t+elapsed))
-    inverse = orientation(-8*after,yaw+22*after,4*sin(1.22*t)+14*after).transposed()
-    nod = orientation(-19-7*gesture-12*after+3*sin(1.31*t),10+11*sin(.82*t),-13+4*cos(1.26*t))
+    rock = 4*sin(1.22*t)
+    excess = max(0.,rock+7.4+2.6*gesture-11.5)
+    lean = (1-after)*(7.4+2.6*gesture-excess**2/(.5+excess)) if NEW else 0
+    inverse = orientation(-8*after,yaw+22*after,lean+rock+14*after).transposed()
+    turn, cant = (14-8*gesture,-18+5*gesture) if NEW else (10,-13)
+    nod = orientation(-19-7*gesture-12*after+3*sin(1.31*t),turn+11*sin(.82*t),cant+4*cos(1.26*t))
     poses = {('Mask',0):pose(Vector((98,0,190))+nod@Vector((21,0,-14)),nod,(.91,)*3)}
+    if NEW:
+        sway = inverse @ orientation(2+3*sin(t*1.74-.5)-8*after, yaw+12+19*sin(t*1.03)+22*after,
+                                     -6+(5+4*gesture)*sin(t*1.48+.3)+14*after)
+        poses['Silk',0] = pose(mirrored(EYE,1),sway,(1,1,1))
     steps = (rail(0,t),rail(1,t))
     travel = (steps[0][0]+steps[1][0])*.5-57
     for i,side in enumerate((1,-1)):
@@ -145,9 +166,13 @@ def sample(t, gesture, elapsed):
                 twist = (sway*12+9*gesture)*(1-after)+26*after
                 elbow = p+rot('X',-side*shoulder)@(a-p)
                 wrist = elbow+rot('X',-side*forearm)@(w-a)
+                if NEW:
+                    twist += (1-after)*(37 if j==5 else -23 if j==2 else 14)
                 palm = frame(rot('X',-side*flex)@reach) @ rot('Z',-side*twist)
             else:
                 elbow,wrist = solve_arm(p,a,w,target)
+                if NEW and not elapsed:
+                    assert (wrist-target).length<.001, ('wrist clamped',i,t,gesture)
                 palm = inverse @ orientation(after*66,-90*side,after*23*side)
             for n,(start,end) in enumerate(((p,elbow),(elbow,wrist))):
                 delta = end-start
@@ -166,17 +191,18 @@ def sample(t, gesture, elapsed):
                 stem = anchor-start
                 poses['Pin',(side,j,'support')] = pose(start,frame(stem,forward=(0,0,1)),
                                                       (2.84,2.84,stem.length*.1))
-                poses['Votive',(side,j)] = pose(anchor,swing,(SCALES[j//2],)*3)
+                size = SCALES[3*i+j//2] if NEW else (SCALES[j//2],)*3
+                poses['Votive',(side,j)] = pose(anchor,swing,size)
     return poses
 
 
 def meshes():
     rest,geometry = {},{}
     for obj in bpy.context.scene.objects:
-        if obj.type!='MESH' or not obj.name.startswith('SM_Nuo'):
+        if obj.type!='MESH' or not obj.name.startswith(PREFIX):
             continue
-        name = obj.name.split('.')[0][6:]
-        if name not in ('Votive','Link','Hand','Left','Pin','Nail','Mask'):
+        name = obj.name.split('.')[0][len(PREFIX):]
+        if name not in ('Votive','Link','Hand','Left','Pin','Nail','Mask','Silk'):
             continue
         rest[name,obj.name] = obj.matrix_world.copy()
         if name in geometry:
@@ -185,12 +211,15 @@ def meshes():
         faces = [tuple(p.vertices) for p in obj.data.polygons]
         if name=='Votive':
             faces = [f for f in faces if all(points[n].z < -24 for n in f)]
+        if name=='Silk':
+            faces = [f for f in faces if all(points[n].z < -10 for n in f)]
         corners = [Vector(p) for p in obj.bound_box]
         geometry[name] = (points,faces,corners)
     counts = Counter(name for name,_ in rest)
     assert counts['Votive']==6 and counts['Link']==24 and counts['Mask']==1, counts
     assert counts['Hand']==counts['Left']==6 and counts['Pin']==126 and counts['Nail']==60, counts
-    print('NUO_BVH geometry',dict(counts),'probe faces',len(geometry['Votive'][1]),flush=True)
+    assert counts['Silk']==int(NEW)
+    print(PREFIX, 'BVH geometry',dict(counts),'probe faces',len(geometry['Votive'][1]),flush=True)
     return rest,geometry
 
 
@@ -208,7 +237,7 @@ def overlaps(poses, geometry):
 
     visited = set()
     for probe in poses:
-        if probe[0]!='Votive':
+        if probe[0] not in ('Votive','Silk'):
             continue
         visited.add(probe)
         for target in poses:
@@ -218,7 +247,7 @@ def overlaps(poses, geometry):
                 continue
             hits = tree(probe).overlap(tree(target))
             if hits:
-                points,faces,_ = geometry['Votive']
+                points,faces,_ = geometry[probe[0]]
                 z = [points[n].z for i,_ in hits for n in faces[i]]
                 yield probe,target,len(hits),(round(min(z),1),round(max(z),1))
 
@@ -238,9 +267,9 @@ def main():
             if hits:
                 failed += 1
                 if failed <= 8:
-                    print('NUO_BVH overlap',label,t,gesture,elapsed,hits,flush=True)
+                    print(PREFIX, 'BVH overlap',label,t,gesture,elapsed,hits,flush=True)
         failures += failed
-        print('NUO_BVH',label,'poses',tested,'intersecting',failed,flush=True)
+        print(PREFIX, 'BVH',label,'poses',tested,'intersecting',failed,flush=True)
     if failures:
         raise RuntimeError(f'{failures} poses have intersecting surfaces')
 

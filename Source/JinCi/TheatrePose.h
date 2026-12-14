@@ -25,6 +25,26 @@ constexpr double NuoScale[]={0.98,1.06,0.81};
 constexpr double NuoFan[]={0,7,1,-7,8,-9};
 constexpr Point NuoFinial[]={{-13,-33,-123},{17,-32,-180}};
 
+// Narrow side flags leave the long throat offering visible from the walkways.
+// Positive and negative Y share a template with different hanging lengths.
+constexpr Point QiansiHang[]={{-61,134,-143},{-50,0,0},{-24,12,-9}};
+constexpr double QiansiFan[]={0,7,1,-10,10,-6};
+constexpr double QiansiWidth[]={1.05,0.91,1.0,0.89,0.80,0.84};
+constexpr Point QiansiScale[]={{0.68,0.71,0.65},{0.79,0.84,0.95},{0.58,0.63,0.54},
+                               {0.76,0.81,0.92},{0.70,0.78,0.62},{0.66,0.71,0.75}};
+constexpr Point QiansiThroat{43,0,152};
+
+// Preserve the original rocking motion and the two rigid climbing links.
+// Ease the largest loaded banks towards 12 degrees so the planted palm
+// stays within reach even when the shoulder dips away from the rail.
+inline double QiansiRoll(double Wave,double Charge,double Fall)
+{
+    const double Bank=Wave+7.4+2.6*Charge;
+    const double Excess=std::max(0.,Bank-11.5);
+    const double Loaded=Bank-Excess*Excess/(.5+Excess);
+    return Loaded+(Wave+14.-Loaded)*Fall;
+}
+
 struct Digit { Point Root,Lengths; double Splay,Radius; };
 constexpr Digit Digits[]={
     {{1,-11.25,34.3},{23,17,14},-14,3.75},

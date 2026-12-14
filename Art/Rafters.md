@@ -2,6 +2,58 @@
 
 [Blender 源文件](JinCi_Rafters.blend)　·　[UE 资源目录](../Content/Rafters)　·　[造型与导出脚本](../Tools/rafters.py)　·　[导入和回读](../Tools/rafters_import.py)
 
+## 1.33　千手木伶 · 牵丝
+
+[可编辑装配](JinCi_Qiansi.blend) · [十件网格和四种材质](../Content/Qiansi) · [导出](../Tools/qiansi.py) · [动作表](../Source/JinCi/TheatrePose.h) · [实机装配](../Source/JinCi/RafterGallery.cpp)
+
+### 对照图板
+
+在 [JinCi FigJam 第 23 区](https://www.figma.com/board/PNWXKxLCyifCOk1F9SKIZC/JinCi?node-id=0-1) 放大第 25 区文字右侧的木伶海报。最醒目的是斜向下探的木身和从高处散开的细臂。额顶有带纹饰的高冠，暗眼窝两端向上翘，唇形很小。木伶下方，一幅长幡垂得比旁边的风铃更低。实机依照这些特征重做体态和比例。镜头仍能看到外廊的机关红结和地面落点。
+
+| 实机部位 | 游戏中的设计 |
+| --- | --- |
+| [冠面](../Tools/qiansi_mask.py) | 眼睑向两侧收尖，颊面往内收，右侧唇角轻挑。粉底的裂痕从眉心斜过，边缘露出木胎。冠顶由局部高度 75 厘米提至 87 厘米，十片透空叶肋后倾。初稿的白粉延伸到冠内，复拍后收至额带下方。 |
+| [木背与长幡](../Tools/qiansi_thorax.py) | 在弓背原有轴座上架起透空的胸腹铜肋。上手承重时，躯干多向一侧倾斜 7.4°，预警时再多倾至多 2.6°。总倾角超过 11.5° 时逐渐减缓，承重时保持在 12° 以内，坠落时过渡到原来的翻转。脸下长幡的挂点和图案为游戏演绎。四枚链环、方孔钱、横木与撕口布面组成一件摆动的网格。墨色眼纹和三道水纹跟随布褶，原画小字没有照抄。 |
+| [手臂和掌指](../Tools/qiansi_limb.py) | 两片削薄的榆木在肘轴处合拢，掌骨中间留出狭缝，指节末端向内收成钩。抓梁的掌指沿用原有支点。其余十只手按层翻腕，侧幡分六种尺寸，铜铃和水滴仍在各自的末端。 |
+| [材质](../Tools/qiansi_import.py) | 暗木、粉底、旧铜、双面织物用各自的表面响应。铜面斑驳处粗糙，棱边受磨处反光。井上保留原灯数，脸前暖光向侧面移，背光避开撑梁的上臂。 |
+
+### 装配和验证
+
+| 网格 | UE 单件三角面 | 实例或单件数 |
+| --- | ---: | ---: |
+| QiansiBody | 71,508 | 1 |
+| QiansiMask | 79,928 | 1 |
+| QiansiLink | 5,126 | 24 |
+| QiansiHand、QiansiLeft | 2,360 | 各 6 |
+| QiansiPin | 248 | 126 |
+| QiansiNail | 336 | 60 |
+| QiansiSilk | 5,876 | 1 |
+| QiansiVotive | 7,194 | 6 |
+| QiansiDew | 92 | 12 |
+| 原有的 MulingWeight | 51,240 | 1 |
+
+按首级网格和全数水滴计算，木伶连配重最多 455,572 个三角面，较悬铃版增加 57,460 面。七组实例保留前帧变换。长幡使用独立的转轴，跟随颈托移动，按时间和预警幅度调整摆角。造型件关闭碰撞，未改动梁廊的落脚、红结和浊雨判定。
+
+**抓梁距离**　第一版将身体侧倾与抬臂预警相加，在第 6.333 秒的满预警姿态，左腕的目标超出双杆可达范围约 5 厘米。保留原双杆长度，改为总倾角在 11.5° 以上逐渐放缓。[离线回归](../Prep/UE59/test_canopy.cpp)按每秒 60 帧模拟一小时，三档抬臂幅度与两侧手掌共 1,296,000 个样本。最大肩腕距离 275.006 厘米，低于双杆可达上限 280.729 厘米。开发版组合 `-JinCiPortraits -JinCiTheatreStudy -JinCiQiansiReach` 可复现原本失去抓点的时刻，查阅 `JC_QIANSI_LEFT` 记录。在 UE 中复现该帧，躯干侧倾 11.916°，左手承重系数为 1，左右手腕与目标点的距离均为 0.000000 厘米。该开关仅用于指定姿势，常规拍摄不启用。
+
+首版近景看不到链条与面具背面的交叉。[网格表面检测](../Tools/nuo_clearance.py)在 438 个姿势中检出相交。颈下悬点从（69，0，173）移到（43，0，152）厘米后，还剩 18 个坠落姿势出现侧幡扫过攀梁手臂。将高处短撑向外挪后只剩 1 个，再向外下方移开，最终静态 1 个、活动 288 个和坠落 336 个样本均未检出相交。检测范围包括侧幡铃局部 Z 低于 −24 厘米、长幡局部 Z 低于 −10 厘米的表面，比较面具、臂杆、掌指、撑件和其余挂件。未覆盖场景、配重、挂点、完全包裹或帧间穿插。长幡用预制褶皱，尚无逐点布料模拟。
+
+在工程根目录生成临时装配，复测并只读回查已导入的网格。首次补齐缺失资产时才加 `-JinCiQiansiApply`。原始 `.blend` 存在时，导出器拒绝覆盖。
+
+```bash
+B=/Applications/Blender.app/Contents/MacOS/Blender
+"$B" -b --factory-startup --python-exit-code 1 -P Tools/qiansi.py -- --draft
+"$B" -b Saved/Qiansi/mesh/Qiansi.blend --python-exit-code 1 -P Tools/nuo_clearance.py -- --qiansi
+E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
+ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+"$ED" "$PWD/JinCi.uproject" -ModelContextProtocolPort=8611 -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportRafters -JinCiImportSanctum \
+  '-ini:Engine:[ConsoleVariables]:Interchange.FeatureFlags.Import.FBX=False' \
+  -run=pythonscript -script="$PWD/Tools/qiansi_import.py" -unattended -nullrhi \
+  -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding -stdout -FullStdOutLogOutput
+```
+
+确认 `JC_QIANSI_OK apply=0`。运行 `bash Tools/jinci.sh rafters` 进入高梁。`bash Tools/qiansi_reel.sh` 拍摄四段实机镜头，可传入新输出路径。开发构建中 `-JinCiOldNuo` 只还原悬铃版木伶和对应的光源，保留井室。更早的木偶和空井沿用旧开关。参看[实机画面](CharacterReview.md)和[帧时记录](Performance.md)。
+
 ## 1.25　梁下听泉
 
 [井室组装源文件](JinCi_Well.blend)　·　[UE 资产](../Content/Well)　·　[场景组装](../Tools/well.py)　·　[柱灯位置与入水时间](../Source/JinCi/WellLayout.h)　·　[水面材质](../Tools/well_water.py)
@@ -51,7 +103,7 @@ bash Tools/well_study.sh Saved/Well/compare-new new
 bash Tools/well_reel.sh Saved/ArtReview/Well-retake.mp4
 ```
 
-开发版用 `-JinCiOldWell` 保留 1.24 木伶并恢复旧井。早期木伶演示沿用当时的井室。常规试玩用 `bash Tools/jinci.sh rafters`。[性能记录](Performance.md)分井沿俯视和梁廊平视两组。
+开发版同时用 `-JinCiOldWell -JinCiOldNuo` 保留 1.24 木伶并恢复旧井。早期木伶演示沿用当时的井室。常规试玩用 `bash Tools/jinci.sh rafters`。[性能记录](Performance.md)分井沿俯视和梁廊平视两组。
 
 ## 1.24　千手木伶 · 悬铃
 

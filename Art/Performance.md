@@ -494,3 +494,29 @@ bash Tools/benchmark.sh LangyuOld2 oldjiyue
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/LangyuOld[12].csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/LangyuNew[12].csv
 ```
+
+## 1.33 千手木伶 · 牵丝
+
+2026 年 12 月 15 日，Apple M4、24 GB，UE 5.9 Mac Development，Metal，1920 × 1080。高梁戏台同一座井室，沈汀沿用朗玉版。固定相机（1860，3840，4620），目标（2900，3950，4800），水平视场角 54°。关闭界面与存取进度，每次采集 520 帧，略去前 120 帧。两轮数据合并后再计算第 95 百分位。
+
+| 版本与轮次 | 帧数 | 平均帧时 ms | 帧 / 秒 | 第 95 百分位 ms | GPU ms | 游戏线程 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| QiansiOld1 | 400 | 19.24 | 51.98 | 20.67 | 18.71 | 1.58 |
+| QiansiOld2 | 400 | 18.74 | 53.36 | 19.88 | 18.30 | 1.56 |
+| 悬铃合并 | 800 | 18.99 | 52.66 | 20.36 | 18.50 | 1.57 |
+| QiansiRim1 | 400 | 18.94 | 52.79 | 20.27 | 18.53 | 1.57 |
+| QiansiRim2 | 400 | 19.05 | 52.48 | 20.68 | 18.64 | 1.58 |
+| 牵丝合并 | 800 | 19.00 | 52.63 | 20.48 | 18.58 | 1.58 |
+
+实测顺序为 Old1、New1、New2、Old2、Rim1、Rim2。中间的 New1 和 New2 是试灯，均值 19.25 毫秒，左上臂靠近冷光源，铜箍在高光里失去纹理。将灯移到臂后重新编译，表中列入修正后的 Rim1 和 Rim2。两组都在最后的抓梁侧倾限幅修正前测量。实例数均值从 5,955 增至 5,956。平均帧时差 0.01 毫秒，小于同版不同轮之间的波动，无法判断哪一版更快。两版均未达到 16.67 毫秒的 60 帧目标。
+
+复测请换用未占用的标签。旧井使用 `oldwell`，判定新版木伶开销时请保留井室。
+
+```bash
+bash Tools/benchmark.sh QiansiOld1 oldnuo
+bash Tools/benchmark.sh QiansiRim1 gallery
+bash Tools/benchmark.sh QiansiRim2 gallery
+bash Tools/benchmark.sh QiansiOld2 oldnuo
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/QiansiOld[12].csv
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/QiansiRim[12].csv
+```

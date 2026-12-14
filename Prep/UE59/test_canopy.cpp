@@ -223,6 +223,46 @@ void TestMulingSignal(int Hz)
     }
 }
 
+// A free hand can withdraw from the beam. A planted hand cannot slide
+// if the body rolls away from it. Include long beats between the different
+// swing clocks, in addition to the six-second contact test above.
+void TestQiansiReach()
+{
+    using namespace Muling;
+    const auto& A=Arms[0];
+    auto Distance=[](Point X,Point Y){ return std::hypot(X.X-Y.X,X.Y-Y.Y,X.Z-Y.Z); };
+    const double U=Distance(A.Elbow,A.Base), V=Distance(A.Wrist,A.Elbow);
+    constexpr double Rad=.017453292519943295;
+    double Longest=0.;
+    for (int N=0;N<3600*60;++N)
+    {
+        const double T=double(N)/60;
+        const auto Left=Traverse(0,T), Right=Traverse(1,T);
+        const double Travel=(Left.X+Right.X)*.5-57., Yaw=Rad*(180+2.2*std::sin(.94*T));
+        const double Rock=4*std::sin(1.22*T);
+        for (double Charge : {0.,.5,1.})
+        {
+            const double Roll=QiansiRoll(Rock,Charge,0.);
+            assert(Roll<12. && Roll>0.);
+            assert(std::abs(QiansiRoll(Rock,Charge,1.)-(Rock+14.))<1.e-6);
+            const double R=Roll*Rad;
+            for (int Side : {-1,1})
+            {
+                const auto S=Side>0 ? Left : Right;
+                const double Y=Side*A.Base.Y*std::cos(R)+A.Base.Z*std::sin(R);
+                const Point Shoulder{Travel+A.Base.X*std::cos(Yaw)-Y*std::sin(Yaw),
+                    11*std::sin(.77*T)+A.Base.X*std::sin(Yaw)+Y*std::cos(Yaw),
+                    -53+8*std::sin(1.74*T)+A.Base.Z*std::cos(R)-Side*A.Base.Y*std::sin(R)};
+                const Point Palm{S.X,-Side*(195.-S.Inward),423.-S.Down};
+                const double D=Distance(Shoulder,Palm);
+                Longest=std::max(Longest,D);
+                assert(D>std::abs(U-V)+.01 && D<U+V-.01);
+            }
+        }
+    }
+    std::printf("PASS Qiansi: 1296000 shoulder/wrist pairs at 60 Hz, max %.3f of %.3f cm\n",Longest,U+V-.01);
+}
+
 void CheckMulingRods(int I,int Side,const Muling::Bend& B)
 {
     using Muling::Point;
@@ -435,6 +475,7 @@ int main()
     }
     std::puts("PASS Muling: six arm pairs, warning to rain, counterweight contact and collapse at 30/60/120/144 Hz");
     std::puts("PASS Theatre: two alternating grips, thumb clearance, 30/60/120/144 Hz");
+    TestQiansiReach();
     TestWell();
     std::puts("PASS Well: 14 frames and 14 lamps, weight impact and clearance");
     TestPending();
