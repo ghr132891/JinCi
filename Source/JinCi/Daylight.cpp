@@ -120,6 +120,13 @@ void FJinCiDaylight::Apply(UWorld* World,bool Enabled,bool Approach,bool Fast,bo
             V.AORadius=67.f;
             V.AOPower=2.39f;
             V.Vignette=.245f;
+            if (AltarView::Qiguang())
+            {
+                V.AORadius=43.f;
+                V.AOPower=2.13f;
+                V.Vignette=.209f;
+                V.SkyPower*=1.09f;
+            }
         }
         else if (!AltarView::Original())
         {

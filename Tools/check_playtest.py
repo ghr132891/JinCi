@@ -151,22 +151,27 @@ def inspect_newt(name, text, model="SK_Chenyuan"):
     require(rigs == {expected[model]}, f"{name} 巨鲵模型、骨骼、碰撞或面数不符 {sorted(rigs)}")
 
 
-def inspect_altar(name, text, *, old_altar=False, old_regalia=False, old_lotus=False, old_zhaoying=False, old_xuanbo=False):
+def inspect_altar(name, text, *, old_altar=False, old_regalia=False, old_lotus=False, old_zhaoying=False, old_xuanbo=False, old_qiguang=False):
     # Retries rebuild the hall. Match each set in order, including the absence
     # of spill meshes in the original hall, even if lighting stays active.
-    events = re.findall(r"\bJC_(?:ZHAOYING|ALTAR|SANCTUM_HALL|REGALIA|SILL) [^\r\n]*", text)
+    events = re.findall(r"\bJC_(?:ALTAR_POST|QIGUANG|ZHAOYING|ALTAR|SANCTUM_HALL|REGALIA|SILL) [^\r\n]*", text)
     altar = ("JC_ALTAR original=1 niche=0 corbels=0 grilles=0" if old_altar else
              "JC_ALTAR original=0 niche=1 corbels=32 grilles=16")
     edition = "Regalia" if old_regalia else "Lotus" if old_lotus else "Xuanbo" if old_xuanbo else "Chengyi"
     idol = REGALIA.replace("/Chengyi/", f"/{edition}/")
     painted = not old_altar and not old_zhaoying
-    pieces, batches = (2975, 25) if old_altar else (962, 24) if painted else (965, 23)
+    stone = painted and not old_qiguang
+    pieces, batches = ((2975, 25) if old_altar else (834, 28) if stone else
+                       (962, 24) if painted else (965, 23))
     expected = []
+    if stone:
+        expected.append("JC_ALTAR_POST lacquer=18")
+        expected.append("JC_QIGUANG steps=80 landings=20 bases=18 dado=18 collision=0")
     if painted:
         expected.append("JC_ZHAOYING beams=28 lamps=14 collision=0")
     expected.extend((altar, f"JC_SANCTUM_HALL pieces={pieces} batches={batches} supports=24 ready=1", idol))
     if not old_altar:
-        room = "Zhaoying" if painted else "Altar"
+        room = "Qiguang" if stone else "Zhaoying" if painted else "Altar"
         expected.append(f"JC_SILL spill=2 collision=0 tide=/Game/{room}/M_InkPool.M_InkPool")
     require(events and len(events) % len(expected) == 0, f"{name} 内殿装配记录不完整")
     for index, event in enumerate(events):

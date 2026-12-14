@@ -4,8 +4,8 @@ set -euo pipefail
 set -C  # Also refuse a competing writer that appears after the existence check.
 export LC_ALL=C
 cd "$(dirname "$0")/.."
-if [[ ( $# != 1 && $# != 2 ) || ( ${2:-court} != court && ${2:-court} != oldyun && ${2:-court} != oldlan && ${2:-court} != oldqingheng && ${2:-court} != oldlingxiao && ${2:-court} != oldhuaijin && ${2:-court} != oldlangyu && ${2:-court} != oldjiyue && ${2:-court} != oldheng && ${2:-court} != sanctuary && ${2:-court} != oldxuanbo && ${2:-court} != oldzhaoying && ${2:-court} != oldlotus && ${2:-court} != oldaltar && ${2:-court} != oldregalia && ${2:-court} != cypress && ${2:-court} != oldtree && ${2:-court} != cistern && ${2:-court} != oldmire && ${2:-court} != oldhanguang && ${2:-court} != olddeep && ${2:-court} != oldabyss && ${2:-court} != oldtarn && ${2:-court} != oldcourt && ${2:-court} != columns && ${2:-court} != oldcolumns && ${2:-court} != theatre && ${2:-court} != oldtheatre && ${2:-court} != well && ${2:-court} != oldwell && ${2:-court} != gallery && ${2:-court} != oldlangying && ${2:-court} != oldqiansi && ${2:-court} != oldloft && ${2:-court} != oldnuo ) || ! ${1:-} =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ]]; then
-    echo "Usage: bash Tools/benchmark.sh LABEL [court|oldqingheng|oldlingxiao|oldhuaijin|oldlangyu|oldjiyue|oldheng|oldlan|oldyun|sanctuary|oldxuanbo|oldzhaoying|oldlotus|oldaltar|oldregalia|cypress|oldtree|cistern|oldmire|oldhanguang|olddeep|oldabyss|oldtarn|oldcourt|columns|oldcolumns|theatre|oldtheatre|well|oldwell|gallery|oldlangying|oldqiansi|oldloft|oldnuo] (1-64 letters, digits, _ or -, start with a letter or digit)" >&2
+if [[ ( $# != 1 && $# != 2 ) || ( ${2:-court} != court && ${2:-court} != oldyun && ${2:-court} != oldlan && ${2:-court} != oldqingheng && ${2:-court} != oldlingxiao && ${2:-court} != oldhuaijin && ${2:-court} != oldlangyu && ${2:-court} != oldjiyue && ${2:-court} != oldheng && ${2:-court} != sanctuary && ${2:-court} != oldqiguang && ${2:-court} != oldxuanbo && ${2:-court} != oldzhaoying && ${2:-court} != oldlotus && ${2:-court} != oldaltar && ${2:-court} != oldregalia && ${2:-court} != cypress && ${2:-court} != oldtree && ${2:-court} != cistern && ${2:-court} != oldmire && ${2:-court} != oldhanguang && ${2:-court} != olddeep && ${2:-court} != oldabyss && ${2:-court} != oldtarn && ${2:-court} != oldcourt && ${2:-court} != columns && ${2:-court} != oldcolumns && ${2:-court} != theatre && ${2:-court} != oldtheatre && ${2:-court} != well && ${2:-court} != oldwell && ${2:-court} != gallery && ${2:-court} != oldlangying && ${2:-court} != oldqiansi && ${2:-court} != oldloft && ${2:-court} != oldnuo ) || ! ${1:-} =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ]]; then
+    echo "Usage: bash Tools/benchmark.sh LABEL [court|oldqingheng|oldlingxiao|oldhuaijin|oldlangyu|oldjiyue|oldheng|oldlan|oldyun|sanctuary|oldqiguang|oldxuanbo|oldzhaoying|oldlotus|oldaltar|oldregalia|cypress|oldtree|cistern|oldmire|oldhanguang|olddeep|oldabyss|oldtarn|oldcourt|columns|oldcolumns|theatre|oldtheatre|well|oldwell|gallery|oldlangying|oldqiansi|oldloft|oldnuo] (1-64 letters, digits, _ or -, start with a letter or digit)" >&2
     exit 2
 fi
 E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
@@ -58,8 +58,9 @@ elif [[ $room == theatre || $room == oldtheatre || $room == well || $room == old
         scene+=(-JinCiOldTheatre)
     fi
     expected='JC_BENCH point=rafters ready=1 input=0 save=0'
-elif [[ $room == sanctuary || $room == oldxuanbo || $room == oldzhaoying || $room == oldlotus || $room == oldaltar || $room == oldregalia ]]; then
+elif [[ $room == sanctuary || $room == oldqiguang || $room == oldxuanbo || $room == oldzhaoying || $room == oldlotus || $room == oldaltar || $room == oldregalia ]]; then
     scene=(-JinCiSanctum -JinCiMask=2)
+    if [[ $room == oldqiguang || $room == oldxuanbo ]]; then scene+=(-JinCiOldQiguang); fi
     if [[ $room == oldxuanbo || $room == oldzhaoying ]]; then scene+=(-JinCiOldXuanbo); fi
     if [[ $room == oldzhaoying || $room == oldlotus ]]; then scene+=(-JinCiOldZhaoying); fi
 
@@ -120,8 +121,9 @@ from Tools.check_playtest import inspect_altar, inspect_garden, inspect_hero, in
 
 log = Path(sys.argv[1])
 text = log.read_text(errors="replace")
-if sys.argv[2] in ("sanctuary","oldxuanbo","oldzhaoying","oldlotus","oldaltar","oldregalia"):
+if sys.argv[2] in ("sanctuary","oldqiguang","oldxuanbo","oldzhaoying","oldlotus","oldaltar","oldregalia"):
     inspect_altar(log.stem, text, old_altar=sys.argv[2] in ("oldaltar","oldregalia"),
+                  old_qiguang=sys.argv[2] in ("oldqiguang","oldxuanbo"),
                   old_xuanbo=sys.argv[2] in ("oldxuanbo","oldzhaoying"),
                   old_zhaoying=sys.argv[2] in ("oldzhaoying","oldlotus"),
                   old_regalia=sys.argv[2]=="oldregalia", old_lotus=sys.argv[2] in ("oldlotus","oldaltar"))

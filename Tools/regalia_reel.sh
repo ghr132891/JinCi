@@ -10,7 +10,7 @@ room=(-JinCiOldZhaoying)
 if [[ ${1:-} == --chengyi ]]; then
     version=Chengyi
     opts=(-JinCiChengyiReel)
-    room=()
+    room=(-JinCiOldQiguang)
     shift
     out="${1:-Saved/ArtReview/JinCi-Chengyi-1.45.mp4}"
 elif [[ ${1:-} == --xuanbo ]]; then

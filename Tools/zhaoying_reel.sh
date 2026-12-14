@@ -20,7 +20,7 @@ touch "$frames/started"
     '-ini:Engine:[DevOptions.Shaders]:bAllowAsynchronousShaderCompiling=False' \
     '-ini:Engine:[DevOptions.Shaders]:bAllowCompilingThroughWorkers=False' \
     -RenderOffscreen -windowed -ResX=1280 -ResY=800 \
-    -JinCiPortraits -JinCiOldXuanbo -JinCiZhaoyingReel -benchmark -fps=30 -seconds=24 >"$log" 2>&1
+    -JinCiPortraits -JinCiOldXuanbo -JinCiOldQiguang -JinCiZhaoyingReel -benchmark -fps=30 -seconds=24 >"$log" 2>&1
 if grep -E 'JC_FAIL|: Error:|Fatal error:|Failed to compile Material|missing usage flag' "$log"; then exit 1; fi
 grep -F 'JC_ZHAOYING beams=28 lamps=14 collision=0' "$log"
 grep -F 'JC_REGALIA ready=1 meshes=8 radius=205 source=/Game/Xuanbo/' "$log"

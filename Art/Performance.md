@@ -832,9 +832,35 @@ python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/ZhaolinNew[12]
 
 ```bash
 bash Tools/benchmark.sh ChengyiOld1 oldxuanbo
-bash Tools/benchmark.sh ChengyiNew1 sanctuary
-bash Tools/benchmark.sh ChengyiNew2 sanctuary
+bash Tools/benchmark.sh ChengyiNew1 oldqiguang
+bash Tools/benchmark.sh ChengyiNew2 oldqiguang
 bash Tools/benchmark.sh ChengyiOld2 oldxuanbo
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/ChengyiOld[12].csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/ChengyiNew[12].csv
+```
+
+## 1.46 圣母殿 · 砌光
+
+2026 年 12 月 15 日，Apple M4、24 GB，UE 5.9 Mac Development，Metal，1920 × 1080。两边均使用照临版沈汀与澄漪版邑姜之影。仅切换内殿石作、朱柱、后龛、光照和水面。第二潮落柱两秒后，水位 60 和 110 厘米。视点（14158，391，7187）朝向（15000，0，7282），水平视场角 55°。同一编译依次运行旧、新、新、旧。每次 520 帧，舍去前 120 帧，每版合并 800 帧重算 P95。
+
+| 版本 | 帧数 | 平均帧时 ms | 平均 FPS | P95 ms | GPU ms | 游戏线程 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| QiguangOld1 | 400 | 18.56 | 53.88 | 20.17 | 18.11 | 1.68 |
+| QiguangOld2 | 400 | 18.70 | 53.48 | 20.34 | 18.14 | 1.64 |
+| 照影合并 | 800 | 18.63 | 53.68 | 20.27 | 18.12 | 1.66 |
+| QiguangNew1 | 400 | 18.96 | 52.73 | 20.39 | 18.38 | 1.68 |
+| QiguangNew2 | 400 | 19.01 | 52.61 | 20.49 | 18.45 | 1.69 |
+| 砌光合并 | 800 | 18.99 | 52.67 | 20.42 | 18.42 | 1.69 |
+
+平均帧时增加 0.36 毫秒，P95 增加 0.15 毫秒，平均帧率降低约 1.9%。两次新版的帧时都高于两次旧版。GPU 时间增加约 0.30 毫秒。这个视角的 GPUSceneInstanceCount 从 1,325 降到 1,197。殿内构件从 962 降到 834，但按网格与材质组合的实例组从 24 增到 28。实例数不代表绘制调用次数。新增石阶曲面、侧光和倒影同轮启用，尚未分项计时。下次在同一潮位拆开水面反射与石材窗光，优先检查远处阴影和反射的开销。固定相机结果不能推断低配机、打包版或整条路线的帧率。
+
+在工程根目录用新的记录名复测，保留原 CSV。
+
+```sh
+bash Tools/benchmark.sh RecheckOld1 oldqiguang
+bash Tools/benchmark.sh RecheckNew1 sanctuary
+bash Tools/benchmark.sh RecheckNew2 sanctuary
+bash Tools/benchmark.sh RecheckOld2 oldqiguang
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/RecheckOld[12].csv
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/RecheckNew[12].csv
 ```

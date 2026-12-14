@@ -22,4 +22,13 @@ namespace AltarView
         return !Original() && !Prior;
 #endif
     }
+    inline bool Qiguang()
+    {
+#if UE_BUILD_SHIPPING
+        return true;
+#else
+        static const bool Prior=FParse::Param(FCommandLine::Get(),TEXT("JinCiOldQiguang"));
+        return Zhaoying() && !Prior;
+#endif
+    }
 }

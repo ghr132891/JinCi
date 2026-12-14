@@ -51,7 +51,7 @@ class LoftTest(unittest.TestCase):
 
 
 class AltarTest(unittest.TestCase):
-    def hall(self, edition, old=False, previous=False):
+    def hall(self, edition, old=False, previous=False, prior=False):
         msg = ["JC_ALTAR original=1 niche=0 corbels=0 grilles=0" if old else
                "JC_ALTAR original=0 niche=1 corbels=32 grilles=16",
                "JC_SANCTUM_HALL pieces=965 batches=23 supports=24 ready=1",
@@ -62,7 +62,11 @@ class AltarTest(unittest.TestCase):
             if not previous:
                 msg[1] = "JC_SANCTUM_HALL pieces=962 batches=24 supports=24 ready=1"
                 msg.insert(0, "JC_ZHAOYING beams=28 lamps=14 collision=0")
-            room = "Altar" if previous else "Zhaoying"
+                if not prior:
+                    msg[2] = "JC_SANCTUM_HALL pieces=834 batches=28 supports=24 ready=1"
+                    msg.insert(0, "JC_QIGUANG steps=80 landings=20 bases=18 dado=18 collision=0")
+                    msg.insert(0, "JC_ALTAR_POST lacquer=18")
+            room = "Altar" if previous else "Zhaoying" if prior else "Qiguang"
             msg.append(f"JC_SILL spill=2 collision=0 tide=/Game/{room}/M_InkPool.M_InkPool")
         msg.append("JC_LIGHT region=sanctuary sun=1.66")
         return "".join(line(index, item) for index, item in enumerate(msg))
@@ -72,27 +76,43 @@ class AltarTest(unittest.TestCase):
         for edition, options in (("Chengyi", {}), ("Xuanbo", {"old_xuanbo": True}),
                                  ("Lotus", {"old_lotus": True}),
                                  ("Regalia", {"old_regalia": True})):
-            for old, previous in ((False, False), (False, True), (True, False)):
-                with self.subTest(edition=edition, old_altar=old, previous=previous):
-                    args = dict(old_altar=old, old_zhaoying=previous, **options)
-                    good = self.hall(edition, old, previous)
+            for old, previous, prior in ((False, False, False), (False, False, True),
+                                         (False, True, False), (True, False, False)):
+                with self.subTest(edition=edition, old_altar=old, previous=previous, prior=prior):
+                    args = dict(old_altar=old, old_zhaoying=previous, old_qiguang=prior, **options)
+                    good = self.hall(edition, old, previous, prior)
                     check.inspect_altar("retry", good * 2, **args)
                     for bad in (good.replace("radius=205", "radius=250"),
                                 good.replace("meshes=8", "meshes=7"),
                                 good.replace("supports=24", "supports=23"),
-                                self.hall("Lotus" if edition=="Xuanbo" else "Xuanbo", old, previous),
+                                self.hall("Lotus" if edition == "Xuanbo" else "Xuanbo", old, previous, prior),
                                 self.hall(edition, not old)):
                         with self.assertRaises(ValueError):
                             check.inspect_altar("retry", good + bad, **args)
 
-    def test_zhaoying_assembly(self):
+    def test_qiguang_assembly(self):
         good = self.hall("Chengyi")
+        check.inspect_altar("current", good)
+        for a, b in (("lacquer=18", "lacquer=17"), ("steps=80", "steps=60"),
+                     ("landings=20", "landings=19"), ("bases=18", "bases=16"),
+                     ("dado=18", "dado=16"), ("collision=0", "collision=1"),
+                     ("pieces=834", "pieces=962"), ("batches=28", "batches=27"),
+                     ("/Qiguang/", "/Zhaoying/"), ("JC_ALTAR_POST ", "JC_MISSING "),
+                     ("JC_QIGUANG ", "JC_MISSING ")):
+            with self.subTest(case=a), self.assertRaises(ValueError):
+                check.inspect_altar("retry", good + good.replace(a, b, 1))
+        with self.assertRaises(ValueError):
+            check.inspect_altar("previous", good, old_qiguang=True)
+
+    def test_zhaoying_assembly(self):
+        good = self.hall("Chengyi", prior=True)
+        check.inspect_altar("old", good, old_qiguang=True)
         for a, b in (("beams=28", "beams=27"), ("lamps=14", "lamps=15"),
                      ("collision=0", "collision=1"), ("pieces=962", "pieces=965"),
                      ("batches=24", "batches=23"), ("/Zhaoying/", "/Altar/"),
                      ("JC_ZHAOYING ", "JC_MISSING ")):
             with self.subTest(case=a), self.assertRaises(ValueError):
-                check.inspect_altar("retry", good + good.replace(a, b, 1))
+                check.inspect_altar("retry", good + good.replace(a, b, 1), old_qiguang=True)
         with self.assertRaises(ValueError):
             check.inspect_altar("previous", good, old_zhaoying=True)
 

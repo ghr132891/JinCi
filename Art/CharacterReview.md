@@ -1,6 +1,6 @@
 # 沈汀与水宫异象 · 美术复核
 
-## 1.45 造型依据
+## 1.46 造型依据
 
 沈汀的造型依据是英俊、沉稳的古风青年男主。嵌玉莲冠、偏分碎发、飞鹭云肩和露指护手是本作的造型细化。重塑五官后补拍正侧脸，在檐下检查眼睑、发际、鼻梁和下颌，再以背面马尾、披巾与水纹扣核对游玩时的轮廓。建模、权重与复验步骤见[行泉使沈汀](PilgrimRig.md)。
 
@@ -24,7 +24,7 @@ bash Tools/jinci.sh proof
 
 近景使用 Metal 离屏渲染，画幅 1600 × 1000，固定步长每秒 30 帧，保留地图光源和实时姿态，隐藏 HUD。相机位置、目标点和水平视场角记在 `Saved/DetailProof/portraits.txt` 的 `JC_ART_CAMERA` 行中。游玩图为 1400 × 850。截图在 `Saved/DetailProof`，文件名以 `JinCi_` 开头。复拍会更新同名图片，比较时将上一版图和日志另存。本机的 1.7 近景留在 `Saved/ArtReview/1.7`。1.8 的 Face 目标上移 8 厘米，NewtProfile 的视场角从 45° 改为 49°，给发冠与口须留出边距。两组采图使用同步着色器编译，避免首次载入显示灰色占位材质。
 
-| 固定机位 | 同场景游玩图 | 1.45 复核要点 |
+| 固定机位 | 同场景游玩图 | 1.46 复核要点 |
 | --- | --- | --- |
 | ChiGate、ChiOuter | Start、Bridge | 在同一排柱上辨认中间的分叉角枝和外侧无角的卷鬣。隔水看柱列能否衬出门洞。 |
 | ChiHead、ChiFang | Shut、Ajar、Passage | 正面看眉眼、鼻孔和嘴角的木纹，侧面看长须、镂空的齿间和鬓须。门开合时不能带走龙柱。 |
@@ -101,6 +101,17 @@ ED="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Content
 
 1.16 的对照页在本机 `Saved/ArtReview/JinCi-1.16.html`。沿用 1.15 的四个木伶固定机位与三个游玩视角，额外记录长指扣梁、退掌和幡铃。用 `bash Tools/theatre_reel.sh` 以每秒 30 帧录制 12 秒演示。最后一段通过预设解索状态展示配重落下。
 
+### 1.46 圣母殿 · 砌光
+
+本机打开 `Saved/ArtReview/JinCi-1.46.html`。两版都保留照临与澄漪，只换内殿。按住 B 查看另一版，0 叠图。前 13 组匹配相机位置、目标与视场角，最后 5 组按同一游玩事件对照，跟随镜头会有位移。
+
+1. **石阶与柱脚**　AltarSteps 看窄铜边后面的浅槽和石缝。Plinth 从青石础盘看向最上面一圈柱箍，卷草应随柱面弯曲。ScreenLight 看侧光是否从台面连到阶沿，SillWave 看水帘上侧的柱影。四组可用 `bash Tools/qiguang_study.sh old` 与 `bash Tools/qiguang_study.sh new` 复拍，会更新对应图和日志。
+2. **原画主轮廓**　用 Apparition、Undertow 检查右侧高钩与帷幔金边的距离。斜看时，金线还会出现在高钩中间。Diadem、Stillness、Brocade 看冠、眼和手。用 Undercurl 与 LotusDetail 观察腕下和膝前的黑水，再看 Descent 的俯首。Undertow 和 Absolution 保持同一水位，用 Q 往返对照黑水退去后的衣褶。
+3. **退路**　回到 Hall、Lotus、Bloom、Tide 和 Clear。顺着青环辨认安全侧，检查两侧高度、绢灯倒影和净水后石阶的明暗。比较游玩图时先对齐石阶和柱脚，再看角色。
+4. **移动镜头**　`Saved/ArtReview/JinCi-Qiguang-1.46.mp4` 共 12 秒，1280 × 800，每秒 30 帧，无声。四段分别拍阶沿、石础、窗光与涨水，每段 3 秒。原始帧从 0 起算，定格 45、135、225、315。第四段水面在动，SillWave 单独拍于涨满时。可用 `bash Tools/qiguang_reel.sh Saved/Qiguang/recheck.mp4` 另拍，调用时选一个未占用的输出名。
+
+**下轮沈汀复核**　带上 1.44 的 Gaze、Profile、HeroTurn、HeronFocus 和短片第 0042 至 0046 帧。优先看眉峰、眼神、鼻唇下颌与鬓发的连贯性。固定闭眼时能遮住虹膜，快速眨眼时睑缘仍有断续细线，需在同一角度逐帧复查。
+
 ### 1.45 邑姜之影 · 澄漪
 
 打开本机的 `Saved/ArtReview/JinCi-1.45.html`。左边是 1.44 的玄波，右边是澄漪。两侧沿用照临版沈汀和照影内殿。前九组按相机位置、目标与视场角配对。最后五组按游玩进度配对，跟随镜头会有偏移。按住 B 临时查看另一版。
@@ -110,7 +121,7 @@ ED="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Content
 3. **泉滴与水流**　在 Apparition 沿膝前的亮边向下看，主流从两枚橙色锁环间穿过。用 LotusDetail 看主流和暗泥的交界。Descent 拍到盘龙柱接近冠顶。切到 Undertow 后按 Q，比较同一水位下，卷须和衣褶如何随着铜楔入水而变化。侧台 Tide 和 Clear 还包含自然退潮。
 4. **连续动作**　`Saved/ArtReview/JinCi-Chengyi-1.45.mp4` 为 12 秒无声实机短片。原始帧从 0 算起，204 帧触发盘龙柱，218 帧俯首。300 帧投入铜楔。312 帧高钩尚未沉没，325 帧已能看见完整裙褶。播放器从 1 计数。
 
-**留给下一轮场景的复核项**　莲台两侧的石阶和后龛都偏暗，Undertow 里右侧高钩上端贴着帷幔金边。对照晋祠圣母殿实景，检查台阶边缘、须弥座与柱础的材质过渡和侧面入光。用 Hall、Tide 和 Clear 看水面反光及高台退路，保留正中央的暗背景。
+**1.45 留给场景的复核项**　莲台两侧的石阶和后龛都偏暗，Undertow 里右侧高钩上端贴着帷幔金边。对照晋祠圣母殿实景，检查台阶边缘、须弥座与柱础的材质过渡和侧面入光。用 Hall、Tide 和 Clear 看水面反光及高台退路，保留正中央的暗背景。
 
 ### 1.44 沈汀 · 照临
 

@@ -314,6 +314,8 @@ void ACourtRunner::BeginPlay()
               FParse::Param(FCommandLine::Get(),TEXT("JinCiPorticoReel")) ? 220 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiQinianReel")) ? 280 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiChiLongReel")) ? 280 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiQiguangStudy")) ? 350 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiQiguangReel")) ? 351 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiAltarStudy")) ? 350 :
               (FParse::Param(FCommandLine::Get(),TEXT("JinCiAltarReel")) || FParse::Param(FCommandLine::Get(),TEXT("JinCiZhaoyingReel"))) ? 351 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiLangyingStudy")) ? 330 :
@@ -1845,7 +1847,15 @@ void ACourtRunner::TakeProof(float Dt)
             {TEXT("Shutters"),{-852,-372,259},{-221,-581,273},{-599,-1188,433},72},
             {TEXT("Spill"),{-796,43,219},{-482,137,164},{-40,413,114},72}
         };
-        const auto& V=Views[Take];
+        static const Detail Terrace[]={
+            {TEXT("AltarSteps"),{-1030,46,133},{-686,119,193},{-435,405,46},65},
+            {TEXT("Plinth"),{-653,796,161},{-378,869,231},{-330,1141,173},54},
+            {TEXT("ScreenLight"),{-1110,450,230},{-648,551,179},{182,1041,268},76},
+            {TEXT("SillWave"),{-753,53,222},{-488,224,152},{228,535,91},72}
+        };
+        const bool TerraceReel=FParse::Param(FCommandLine::Get(),TEXT("JinCiQiguangReel"));
+        const auto& V=(TerraceReel || FParse::Param(FCommandLine::Get(),TEXT("JinCiQiguangStudy")))
+                      ? Terrace[Take] : Views[Take];
         if (Take==3 && Offset==-30)
         {
             SanctumInput Keys;
@@ -1870,6 +1880,7 @@ void ACourtRunner::TakeProof(float Dt)
         if (Offset>=0)
         {
             const FString Name=Movie ? FString::Printf(TEXT("%s/reel/Altar_%04d.png"),
+                TerraceReel ? TEXT("Qiguang") :
                 FParse::Param(FCommandLine::Get(),TEXT("JinCiZhaoyingReel")) ? TEXT("Zhaoying") : TEXT("Altar"),Take*90+Offset)
                                      : FString::Printf(TEXT("JinCi_%s.png"),V.Name);
             FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/Name,false,false);

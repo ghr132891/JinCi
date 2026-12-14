@@ -2,6 +2,58 @@
 
 [Blender 源文件](JinCi_Sanctum.blend)　·　[UE 资产](../Content/Sanctum)　·　[建模与导出](../Tools/sanctum.py)　·　[UE 导入与回读](../Tools/sanctum_import.py)
 
+## 1.46　圣母殿 · 砌光
+
+[Blender 源模型](JinCi_Qiguang.blend)　·　[UE 资源](../Content/Qiguang)　·　[青石柱础与墙脚](../Tools/qiguang_base.py)　·　[石阶](../Tools/qiguang_steps.py)　·　[朱柱](../Tools/qiguang_post.py)　·　[材质和导入](../Tools/qiguang_import.py)
+
+### 参考与取舍
+
+圣母殿的[立面、平面和剖面](https://icomoschina.org.cn/Upload/File/202108/20210804181048_6645.pdf#page=60)用来核对外廊的柱列与台基的相对位置。柱脚取自[晋祠石作资料](https://m.sohu.com/a/358621898_526303)记录的青石素面覆盆。由下往上能分出承重的础盘、略外挑的盆唇与弧面收进柱身的覆盆。没有套用梁上回廊的莲瓣柱础。
+
+游戏保留两侧各九根柱、八个开间的布置，给第三人称视角和换台留出空间。高台的五级踏步、铜线、墙脚高度、环箍彩绘和水患痕迹按玩法设计。殿内尺寸与水位均指游戏坐标。没有使用现场扫描或套用照片贴图。邑姜之影仍用下节按 FigJam 绘制的澄漪版。
+
+### 可见表面与脚下碰撞
+
+所有位置以莲座中心（15000，0，7000）为原点，单位为厘米。镜像一侧转 180° 放置，保留正缩放。五种网格各有一个材质槽。
+
+| 构件 | 首级三角面 | 场内件数 | 接缝位置 |
+| --- | ---: | ---: | --- |
+| Step | 636 | 80 | 每级沿殿长拼十段，每段 310 厘米，三块石料有独立倒角 |
+| Landing | 780 | 20 | 台唇深 30 厘米，背后接原有高台，台面标高 80 |
+| Dado | 604 | 18 | 每跨一段，下沿埋进高台，顶面标高 145 |
+| Base | 2,680 | 18 | 底盘切角，圆形盆唇托住覆盆，柱脚标高 217 |
+| Post | 3,340 | 18 | 柱身与三道柱箍连续成形，从 216 到 620，上接斗拱 |
+
+共 8,040 个原型三角面，154 件展开后 185,712 面。Blender 重新打开源模型，核对摆位、边界和 18 个闭合壳体。每个壳体独立检查均未见自交，榫接处允许邻件相互嵌入。UE 实例由 [SanctumHall.cpp](../Source/JinCi/SanctumHall.cpp) 在运行时组装，精细地图文件保持原样。保留 32 组斗拱、16 片格窗、28 件彩枋与 14 盏绢灯。后龛在横向和竖向分别扩大 4.4% 和 4.6%，让帷幔金边与高卷须顶端错开。斜视机位 Undertow 里仍能从高钩中间看到细窄的金线。
+
+五级阶沿距中线 230、285、340、395、450 厘米，表面高度分别为 14、28、42、56、80。鼻口前探 0.79 厘米，约 1.8 厘米宽的旧铜嵌线略低于石面。第二潮中央水面 60 厘米，退路一侧还有 20 厘米高差，漫水侧水面最高 110 厘米。墙脚与柱础止于通行边界之外。新网格不增加阻挡，原有 24 个碰撞体继续负责人物与镜头。殿内从 962 件、24 组变成 834 件、28 组。见[固定机位性能实测](Performance.md)。
+
+### 从窗棂到水面
+
+青石沿用工程石灰岩的底色和法线，低处压暗并留苔色。64、109 厘米附近的浅白水痕随石纹起伏，退潮后仍在。柱面按局部极角展开金线卷草，纵向木纹穿过斑驳朱漆。材质里的窗格光按同一个世界坐标投到铺地、踏步与墙脚，远处淡化细线。两边四盏侧灯往阶沿下移，环境遮蔽半径参数从 67 缩至 43，减弱石缝和柱脚积黑。未增加光源、场景捕获或后处理通道。
+
+清水与浊水使用两层流动法线，把视线反射到简化的柱脚、窗格、绢灯和金身。石阶外沿另加一线碎光。水面是近似反射，不能照出移动中的沈汀。窗格亮斑固定在石材上，人物经过时不会像真实投影那样逐格遮挡。
+
+同一相机的 1600 × 1000 原始截图，左上角为零，右下边界不包含在内。以 0.2126 R + 0.7152 G + 0.0722 B 计算 8 位截图的亮度均值。AltarSteps 区域（350，345）到（1220，625）从 26.78 提至 52.73。Plinth 区域（640，300）到（1170，650）从 13.86 提至 36.72。只用于复核同位置暗部，不代表现场光照强度。
+
+### 复查与重建
+
+从工程根目录运行。第一组只读检查现有源文件和 UE 包。第二组在独立开发副本中重新生成中间文件，再用同一条 UE 命令补上 `-JinCiQiguangApply` 创建缺失资源。脚本保留已有同名包。重拍会更新对应图和日志，先保存要比较的版本。旧内殿开关 `-JinCiOldQiguang` 仅适用于开发构建。
+
+```sh
+B=/Applications/Blender.app/Contents/MacOS/Blender
+ED="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+"$B" -b --factory-startup --disable-autoexec --python-exit-code 1 -P Tools/qiguang.py -- --check Art/JinCi_Qiguang.blend
+"$ED" "$PWD/JinCi.uproject" '-ini:Engine:[ConsoleVariables]:Interchange.FeatureFlags.Import.FBX=False' -ModelContextProtocolPort=8611 -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportRafters -JinCiImportSanctum -JinCiQiguang -run=pythonscript -script="$PWD/Tools/qiguang_import.py" -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding -stdout -FullStdOutLogOutput
+```
+
+```sh
+"$B" -b --factory-startup --python-exit-code 1 -P Tools/qiguang.py -- --draft
+"$B" -b --factory-startup --disable-autoexec --python-exit-code 1 -P Tools/qiguang.py -- --check Saved/Qiguang/mesh/Qiguang.blend
+```
+
+拍摄步骤和各镜头的看点见[实机复核](CharacterReview.md)。
+
 ## 1.45　邑姜之影 · 澄漪
 
 [Blender 源模型](JinCi_YiJiangChengyi.blend)　·　[UE 资产](../Content/Chengyi)　·　[面部与冠饰](../Tools/chengyi_head.py)　·　[衣袍和双手](../Tools/chengyi_robe.py)　·　[水流](../Tools/chengyi_silt.py)　·　[材质](../Tools/chengyi_materials.py)

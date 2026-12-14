@@ -48,8 +48,8 @@ ALotusStage::ALotusStage()
         Shapes.Add(Asset.Object);
     }
     const bool Old=AltarView::Original();
-    for (const TCHAR* Name : {Old ? TEXT("/Game/Sanctum/M_ClearTide") : (AltarView::Zhaoying() ? TEXT("/Game/Zhaoying/M_ClearPool") : TEXT("/Game/Altar/M_ClearPool")),
-        Old ? TEXT("/Game/Regalia/M_InkCrest") : (AltarView::Zhaoying() ? TEXT("/Game/Zhaoying/M_InkPool") : TEXT("/Game/Altar/M_InkPool")),
+    for (const TCHAR* Name : {Old ? TEXT("/Game/Sanctum/M_ClearTide") : (AltarView::Qiguang() ? TEXT("/Game/Qiguang/M_ClearPool") : AltarView::Zhaoying() ? TEXT("/Game/Zhaoying/M_ClearPool") : TEXT("/Game/Altar/M_ClearPool")),
+        Old ? TEXT("/Game/Regalia/M_InkCrest") : (AltarView::Qiguang() ? TEXT("/Game/Qiguang/M_InkPool") : AltarView::Zhaoying() ? TEXT("/Game/Zhaoying/M_InkPool") : TEXT("/Game/Altar/M_InkPool")),
         TEXT("/Game/Blockout/MI_Wind")})
     {
         ConstructorHelpers::FObjectFinder<UMaterialInterface> Asset(Name);

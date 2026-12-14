@@ -17,7 +17,7 @@ namespace Sanctuary
     constexpr float Elevation[]={14,28,42,56,80};
     constexpr int Steps=UE_ARRAY_COUNT(Elevation);
     constexpr double UpperEdge=LowEdge+(Steps-1)*Tread;
-    enum Form { BlockMesh, ColumnMesh, PetalMesh, Carvings, Doors, Lanterns, Eaves, Lamp, Tablet, ShrineMesh, Crown, Lattice, Lintel, Pendant, FormCount };
+    enum Form { BlockMesh, ColumnMesh, PetalMesh, Carvings, Doors, Lanterns, Eaves, Lamp, Tablet, ShrineMesh, Crown, Lattice, Lintel, Pendant, StoneStep, Landing, Foot, Dado, LacquerPost, FormCount };
     enum Tint { Flagstone, Marble, Tile, Redwood, Timber, Malachite, Copper, Indigo, Painted, Paper, Native, TintCount };
     constexpr int BatchCount=int(FormCount)*int(TintCount);
 }
@@ -48,7 +48,10 @@ ASanctumHall::ASanctumHall()
         TEXT("/Game/Detail/Geometry/SM_ShengMu_Eaves"),TEXT("/Game/Grotto/SM_Lamp"),
         TEXT("/Game/Grotto/SM_Stele"),TEXT("/Game/Altar/SM_AltarShrine"),
         TEXT("/Game/Altar/SM_AltarBent"),TEXT("/Game/Altar/SM_AltarLattice"),
-        TEXT("/Game/Zhaoying/SM_ZhaoyingBeam"),TEXT("/Game/Zhaoying/SM_ZhaoyingLamp")})
+        TEXT("/Game/Zhaoying/SM_ZhaoyingBeam"),TEXT("/Game/Zhaoying/SM_ZhaoyingLamp"),
+        TEXT("/Game/Qiguang/SM_QiguangStep"),TEXT("/Game/Qiguang/SM_QiguangLanding"),
+        TEXT("/Game/Qiguang/SM_QiguangBase"),TEXT("/Game/Qiguang/SM_QiguangDado"),
+        TEXT("/Game/Qiguang/SM_QiguangPost")})
     {
         ConstructorHelpers::FObjectFinder<UStaticMesh> Shape(Path);
         Shapes.Add(Shape.Object);
@@ -60,7 +63,8 @@ ASanctumHall::ASanctumHall()
         TEXT("/Game/Detail/Materials/M_Scroll"),TEXT("/Game/Regalia/M_AltarSilk")})
     {
         ConstructorHelpers::FObjectFinder<UMaterialInterface> Surface(!AltarView::Original() && Surfaces.IsEmpty()
-            ? (AltarView::Zhaoying() ? TEXT("/Game/Zhaoying/M_Paving") : TEXT("/Game/Altar/M_Paving")) : Path);
+            ? (AltarView::Qiguang() ? TEXT("/Game/Qiguang/M_Paving") :
+              AltarView::Zhaoying() ? TEXT("/Game/Zhaoying/M_Paving") : TEXT("/Game/Altar/M_Paving")) : Path);
         Surfaces.Add(Surface.Object);
     }
 }
@@ -89,6 +93,7 @@ void ASanctumHall::Build()
     // shaders use world-space grain so adjoining pieces keep the same scale.
     const bool Old=AltarView::Original();
     const bool PaintedHall=AltarView::Zhaoying();
+    const bool Stone=AltarView::Qiguang();
     TArray<FTransform> Batches[BatchCount];
     auto Instance=[&](Form Type,Tint Color,FVector At,FVector Scale,FQuat Q=FQuat::Identity)
     {
@@ -155,8 +160,22 @@ void ASanctumHall::Build()
             const double B=I==Steps-1 ? Width : A+Tread;
             const double H=Height(0,A);
             const FVector At(0,S*(A+B)*.5,(H-96)*.5), Size(2*Length,B-A,H+96);
-            Box(At,Size,I==Steps-1 ? Flagstone : Marble);
             Solid(At,Size);
+            if (Stone)
+            {
+                // Each cap includes the riser. The top slab starts behind
+                // its nose so it cannot cover the narrow brass inlay.
+                const bool Last=I==Steps-1;
+                for (int J=0;J<10;++J)
+                    Instance(Last ? Landing : StoneStep,Native,{(J-4.5)*310.,S*A,H},
+                             FVector::OneVector,ZTurn(S>0. ? 0. : 180.));
+                if (Last)
+                    Box(At+FVector(0,S*14.99,0),Size-FVector(0,29.98,0),Flagstone);
+                else
+                    Box(At+FVector(0,S*1.,-1.),Size-FVector(0,2.,2.),Flagstone);
+                continue;
+            }
+            Box(At,Size,I==Steps-1 ? Flagstone : Marble);
             Box({0,S*(A+4),H+.25},{2*Length,8,.5},I==Steps-1 ? Marble : Tile);
             Box({0,S*(A+9),H+.36},{2*Length,1.8,.72},Copper);
             Box({0,S*(A-.4),H-7},{2*Length,.85,4},Malachite);
@@ -165,13 +184,14 @@ void ASanctumHall::Build()
         // edges even if the centerline disappears beneath the rising tide.
         for (double Y : {492.,988.})
         {
+            if (Stone && Y>900.) continue;
             Box({0,S*Y,80.35},{2*Length,27,.7},Tile);
             for (double T : {-1.,1.})
                 Box({0,S*Y+T*12,80.8},{2*Length,2,1},Marble);
             for (int I=-11;I<=11;++I)
                 Box({124.*I,Y*S,81},{12,12,1.4},Copper,ZTurn(45));
         }
-        for (int J=-8;J<=8;++J)
+        if (!Stone) for (int J=-8;J<=8;++J)
             Box({J*166.,S*736,80.3},{1.8,457,.6},Tile);
         Box({0,S*211,1},{2*Length,13,2},Marble);
         Box({0,S*199,1},{2*Length,2,2},Copper);
@@ -231,7 +251,7 @@ void ASanctumHall::Build()
     // Leave the dragons at the portico. A dark timber niche takes the place
     // of the bright discs behind the moving hands and the high curl.
     if (Old) Instance(Carvings,Native,{1462,0,0},{.77,.635,1.09});
-    else Instance(ShrineMesh,Native,FVector::ZeroVector,FVector::OneVector);
+    else Instance(ShrineMesh,Native,FVector::ZeroVector,Stone ? FVector(1.,1.044,1.046) : FVector::OneVector);
     Box({1509,0,397},{44,2378,801},Redwood);
     for (double Z : {130.,160.,682.,742.})
         Box({1469,0,Z},{50,2480,24},Timber);
@@ -310,9 +330,13 @@ void ASanctumHall::Build()
     {
         // All immovable decoration beside a terrace is behind this plinth.
         Solid({0,S*1184,440},{2980,160,853});
-        Box({0,S*1178,127},{2990,146,98},Tile);
-        Box({0,S*1178,180},{2990,146,12},Marble);
-        Box({0,S*1223,274},{2970,64,178},Redwood);
+        if (!Stone)
+        {
+            Box({0,S*1178,127},{2990,146,98},Tile);
+            Box({0,S*1178,180},{2990,146,12},Marble);
+        }
+        if (Stone) Box({0,S*1223,253},{2970,64,220},Redwood);
+        else Box({0,S*1223,274},{2970,64,178},Redwood);
         for (double Z : {222.,367.,611.})
             Box({0,S*1199,Z},{2970,51,20},Timber);
         // Nine columns define eight bays with diamond grille transoms.
@@ -320,13 +344,23 @@ void ASanctumHall::Build()
         {
             const double X=340.*I;
             const FVector Base(X,S*1165,0);
-            Pill(Base+Up*158,117,96,Tile);
-            Pill(Base+Up*207,103,20,Marble);
-            Pill(Base+Up*413,86,414,Redwood);
-            for (double Z : {225.,558.,587.})
+            if (Stone)
             {
-                Pill(Base+Up*Z,93,16,Painted);
-                Pill(Base+Up*(Z+9),95,3,Copper);
+                const FQuat Face=ZTurn(S>0 ? 0. : 180.);
+                Instance(Dado,Native,{X,S*1178,80},FVector::OneVector,Face);
+                Instance(Foot,Native,Base+Up*145,FVector::OneVector,Face);
+                Instance(LacquerPost,Native,Base+Up*217,FVector::OneVector,Face);
+            }
+            else
+            {
+                Pill(Base+Up*158,117,96,Tile);
+                Pill(Base+Up*207,103,20,Marble);
+                Pill(Base+Up*413,86,414,Redwood);
+                for (double Z : {225.,558.,587.})
+                {
+                    Pill(Base+Up*Z,93,16,Painted);
+                    Pill(Base+Up*(Z+9),95,3,Copper);
+                }
             }
             Brackets(Base+Up*610,ZTurn(S>0 ? 180. : 0.));
             if (I==4) continue;
@@ -412,7 +446,9 @@ void ASanctumHall::Build()
             }
         }
         for (double X : {-821.,821.})
-            if (PaintedHall)
+            if (Stone)
+                Light({X-168.,S*931,447},FLinearColor(.725,.829,1.),S>0 ? 6000 : 3810,977);
+            else if (PaintedHall)
                 Light({X,S*1037,531},FLinearColor(.68,.81,1.),S>0 ? 5150 : 2800,849);
             else if (Old) Light({X,S*879,429},Amber,840,581);
             else Light({X,S*1058,474},FLinearColor(.65,.79,1.),S>0 ? 3600 : 2150,792);
@@ -474,7 +510,7 @@ void ASanctumHall::Build()
         Light({121,241,483},Moon,Old ? 7640 : 8950,705);
     }
 
-    int32 Count=0,DecorationCollisions=0;
+    int32 Count=0,DecorationCollisions=0,StoneCollisions=0;
     for (int I=0;I<BatchCount;++I)
     {
         auto& Group=Batches[I];
@@ -494,9 +530,19 @@ void ASanctumHall::Build()
         Piece->RegisterComponent();
         Sections.Add(Piece);
         Count+=Group.Num();
+        if (I/TintCount>=StoneStep &&
+            (Piece->GetCollisionEnabled()!=ECollisionEnabled::NoCollision || Piece->GetGenerateOverlapEvents()))
+            ++StoneCollisions;
         if ((I/TintCount==Pendant || I/TintCount==Lintel) &&
             (Piece->GetCollisionEnabled()!=ECollisionEnabled::NoCollision || Piece->GetGenerateOverlapEvents()))
             ++DecorationCollisions;
+    }
+    if (Stone)
+    {
+        auto Total=[&](Form Type){ return Batches[int(Type)*int(TintCount)+int(Native)].Num(); };
+        UE_LOG(LogTemp,Display,TEXT("JC_ALTAR_POST lacquer=%d"),Total(LacquerPost));
+        UE_LOG(LogTemp,Display,TEXT("JC_QIGUANG steps=%d landings=%d bases=%d dado=%d collision=%d"),
+               Total(StoneStep),Total(Landing),Total(Foot),Total(Dado),StoneCollisions);
     }
     if (PaintedHall)
         UE_LOG(LogTemp,Display,TEXT("JC_ZHAOYING beams=%d lamps=%d collision=%d"),
