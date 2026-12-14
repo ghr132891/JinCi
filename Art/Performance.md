@@ -287,3 +287,32 @@ bash Tools/benchmark.sh NuoOld2 oldtheatre
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/NuoOld[12].csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/NuoFirst[12].csv
 ```
+
+## 1.25 梁下听泉
+
+2026 年 12 月 15 日，苹果 M4、24 GB、Metal、UE 5.9 Mac Development。每轮重新启动游戏，窗口 1920 × 1080，关闭垂直同步、帧率限制、输入、存档、音频与界面。两版都用 1.24 的木伶、配重和攀梁动作。井沿机位从 (2250, 3630, 4720) 厘米望向 (3050, 4010, 4190) 厘米，水平视场角 78°。梁廊机位沿用上节的 54° 取景。两组分别按旧、新、新、旧顺序采样，每次 520 帧，剔除前 120 帧。用固定机位校验检查位置和朝向。
+
+| 视角与版本 | 两轮均值（毫秒） | 800 帧均值（毫秒） | 帧 / 秒 | P95（毫秒） | GPU（毫秒） | 游戏线程（毫秒） |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 井沿 · 1.24 | 16.40 / 16.42 | 16.41 | 60.93 | 17.50 | 15.91 | 1.37 |
+| 井沿 · 1.25 | 17.80 / 17.82 | 17.81 | 56.16 | 19.13 | 17.36 | 1.38 |
+| 梁廊 · 1.24 | 17.88 / 17.79 | 17.83 | 56.07 | 19.21 | 17.39 | 1.49 |
+| 梁廊 · 1.25 | 18.73 / 18.72 | 18.73 | 53.39 | 20.00 | 18.31 | 1.54 |
+
+井沿俯视增加 1.40 毫秒，梁廊平视增加 0.90 毫秒。GPU 场景实例均值从 6,127 降到 5,955，两组 GPU 帧时仍分别增加 1.45 和 0.92 毫秒。这里同时更换井室几何、灯光和水面，尚未单独测出各项开销。未达稳定 60 帧。未测移动、浊雨与入水峰值。后续可以分别测试灯光半径、石岸与窗格的分级网格以及远景水面材质。
+
+复测时替换下列标签，以保留原始数据。
+
+```bash
+bash Tools/benchmark.sh WellOld1 oldwell
+bash Tools/benchmark.sh WellFirst1 well
+bash Tools/benchmark.sh WellFirst2 well
+bash Tools/benchmark.sh WellOld2 oldwell
+bash Tools/benchmark.sh GalleryOld1 theatre
+bash Tools/benchmark.sh GalleryFirst1 gallery
+bash Tools/benchmark.sh GalleryFirst2 gallery
+bash Tools/benchmark.sh GalleryOld2 theatre
+for take in WellOld WellFirst GalleryOld GalleryFirst; do
+    python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/${take}[12].csv
+done
+```

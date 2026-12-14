@@ -2,6 +2,57 @@
 
 [Blender 源文件](JinCi_Rafters.blend)　·　[UE 资源目录](../Content/Rafters)　·　[造型与导出脚本](../Tools/rafters.py)　·　[导入和回读](../Tools/rafters_import.py)
 
+## 1.25　梁下听泉
+
+[井室组装源文件](JinCi_Well.blend)　·　[UE 资产](../Content/Well)　·　[场景组装](../Tools/well.py)　·　[柱灯位置与入水时间](../Source/JinCi/WellLayout.h)　·　[水面材质](../Tools/well_water.py)
+
+### 从梁廊向下看
+
+在 1.24 的梁下机位，横木到半空便中断，向井外还能看见远山。现在沿井沿俯视，能顺着斗拱的出挑看见石柱、莲瓣柱础和水上的灯影。玩家仍沿原来的木廊解索，井底只用于观看，踏空仍按高梁的原规则判定。
+
+鱼沼飞梁下有 34 根小八角石柱，见[《人民日报海外版》晋祠博物馆采访](https://paper.people.com.cn/rmrbhwb/html/2024-10/08/content_26083990.htm)。梁头的层次参考[厦门大学建筑与土木工程学院对圣母殿斗拱的介绍](https://arch.xmu.edu.cn/info/1161/19204.htm)。这里取用两处实景的造型，按木伶的活动范围另行设计井室。十四组柱架、莲瓣、隔扇、方灯及落水节奏均属游戏演绎。木伶的原画依据见下节。
+
+| 分件 | UE 首级三角面 × 件数 | 观察细节 |
+| --- | ---: | --- |
+| [围合井室](../Tools/well.py) | 88,016 × 1 | 上层用透光菱格、暗木裙板和石台，石台以下错缝砌石。[蕨叶](../Tools/well_fern.py)沿湿缝向水面伸展，部分石缝留空。 |
+| [柱架](../Tools/well_bent.py) | 5,928 × 14 | 八角柱身削棱，柱础带莲瓣，青绿拱臂上叠朱木。水线以下的柱脚继续下探 50 厘米。 |
+| [方灯](../Tools/well_light.py) | 3,764 × 14 | 折角石座、四面灯纸、铜框与翘角顶盖。每盏灯只照亮附近一段石台。 |
+| 池面 | 2 × 1 | 水位低于梁廊 860 厘米，两层倒影与双向细波叠加，柱脚周围生成一圈碎波。 |
+
+静态网格合计 223,706 个三角面，按四组实例提交。旧井下的 202 件装饰替换成 30 件，整座梁廊静态部件从 5,524 减到 5,352。新件关闭碰撞、重叠事件、导航影响及动态投影。14 盏局部暖光与 3 盏补光均关闭阴影。灯影、木纹、湿痕和图案的处理见[导入脚本](../Tools/well_import.py)。石面高光随水线变化，单面蕨叶朝向井心，从背面看会隐去。
+
+### 井水和木伶
+
+[烘焙脚本](../Tools/well_bake.py)从同一份 Blender 场景沿两个方向分别渲染墙面和前方一排柱子。四张 1024 × 512 贴图中，近层通过透明通道露出背后的灯和窗。水面按相机反射方向分别与两层矩形边界求交。贴图复用于对侧，柱列与远墙随视角错动。偏斜视角和转角处有近似误差，动态的沈汀、木伶及水珠不会出现在倒影里。
+
+以第三索解开为零点，原有的 1.20 秒归静提示与回程条件保持不变。木伶继续下落，约 1.25 秒时第一道波纹从木臂附近展开。第二道按配重起点和重力求交，约 1.61 秒时从配重下方展开。两批水花共用 84 个水珠实例，落下后隐藏。1.86 秒收起水下的木身和配重，3.20 秒后恢复平水。首波按姿态估时，水花是定时演出，没有新伤害或奖励。读档后不重播。
+
+### 复验
+
+先在工程根目录运行 Blender，导出到 `Saved/Well/mesh`。下列 UE 命令默认回读，已有资产时无需再次生成。仅在独立工程副本首次补齐缺失资产时添加 `-JinCiWellApply`。检查回读日志 `JC_WELL_OK apply=0`。
+
+```bash
+B=/Applications/Blender.app/Contents/MacOS/Blender
+"$B" -b -t 5 --factory-startup --python-exit-code 1 -P Tools/well.py -- --draft
+"$B" -b Saved/Well/mesh/Well.blend -t 5 --python-exit-code 1 -P Tools/well_bake.py
+E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
+ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+"$ED" "$PWD/JinCi.uproject" -ModelContextProtocolPort=8611 -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportRafters -JinCiImportSanctum \
+  '-ini:Engine:[ConsoleVariables]:Interchange.FeatureFlags.Import.FBX=False' \
+  -run=pythonscript -script="$PWD/Tools/well_import.py" -unattended -nullrhi \
+  -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding -stdout -FullStdOutLogOutput
+```
+
+从未使用过的目录名开始，同一条命令不会覆盖原有对照图。
+
+```bash
+bash Tools/well_study.sh Saved/Well/compare-old old
+bash Tools/well_study.sh Saved/Well/compare-new new
+bash Tools/well_reel.sh Saved/ArtReview/Well-retake.mp4
+```
+
+开发版用 `-JinCiOldWell` 保留 1.24 木伶并恢复旧井。早期木伶演示沿用当时的井室。常规试玩用 `bash Tools/jinci.sh rafters`。[性能记录](Performance.md)分井沿俯视和梁廊平视两组。
+
 ## 1.24　千手木伶 · 悬铃
 
 [木伶与配重的组装源文件](JinCi_Nuo.blend)　·　[九件 UE 网格与四种材质](../Content/Nuo)　·　[装配与导出](../Tools/nuo.py)　·　[动作采样](../Tools/nuo_clearance.py)　·　[插图与验收](CharacterReview.md)

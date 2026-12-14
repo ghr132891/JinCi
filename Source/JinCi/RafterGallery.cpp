@@ -1,6 +1,8 @@
 #include "RafterGallery.h"
 #include "Canopy.h"
 #include "TheatrePose.h"
+#include "WellLayout.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Components/BoxComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -21,7 +23,18 @@ namespace Rafter
 #endif
     }
 
-    enum Form { BeamBox, Turning, RoundBead, StoneLamp, Effigy, Wing, Knot, BellWeight, Halo, Tide, Visage, Limb, RightHand, LeftHand, Votive, Pin, Nail, Droplet, Forms };
+    bool OpenShaft()
+    {
+#if UE_BUILD_SHIPPING
+        return false;
+#else
+        static const bool Legacy=Theatre() || FParse::Param(FCommandLine::Get(),TEXT("JinCiOldWell")) ||
+                                 FParse::Param(FCommandLine::Get(),TEXT("JinCiNuoReel"));
+        return Legacy;
+#endif
+    }
+
+    enum Form { BeamBox, Turning, RoundBead, StoneLamp, Effigy, Wing, Knot, BellWeight, Halo, Tide, Visage, Limb, RightHand, LeftHand, Votive, Pin, Nail, Droplet, Enclosure, Bent, Lantern, PoolSurface, Forms };
     enum Coat { OakBoard, Vermilion, AshlarStone, PaleStone, GreyTile, ScrollWork, OldBrass, Malachite, SilkRed, Charcoal, Azure, NativeSurface, Coats };
 }
 
@@ -50,6 +63,15 @@ ARafterGallery::ARafterGallery()
         ConstructorHelpers::FObjectFinder<UStaticMesh> Found(Name);
         Shapes.Add(Found.Object);
     }
+    if (!Rafter::OpenShaft())
+    {
+        for (const TCHAR* Name : {TEXT("/Game/Well/SM_WellEnclosure"),TEXT("/Game/Well/SM_WellBent"),
+                                  TEXT("/Game/Well/SM_WellLamp"),TEXT("/Game/Well/SM_WellWater")})
+        {
+            ConstructorHelpers::FObjectFinder<UStaticMesh> Found(Name);
+            Shapes.Add(Found.Object);
+        }
+    }
     for (const TCHAR* Name : {TEXT("/Game/Detail/Materials/M_Boards"),TEXT("/Game/Detail/Materials/M_Posts"),
         TEXT("/Game/Detail/Materials/M_Bank"),TEXT("/Game/Detail/Materials/M_Plaster"),
         TEXT("/Game/Detail/Materials/M_Coping"),TEXT("/Game/Detail/Materials/M_Scroll"),
@@ -64,7 +86,8 @@ ARafterGallery::ARafterGallery()
 void ARafterGallery::Build()
 {
     using namespace Rafter;
-    if (Built || Shapes.Num()!=Forms || Finishes.Num()!=NativeSurface) return;
+    const bool Legacy=OpenShaft();
+    if (Built || Shapes.Num()!=(Legacy ? Enclosure : Forms) || Finishes.Num()!=NativeSurface) return;
     for (const auto& Shape : Shapes) if (!Shape) return;
     for (const auto& Material : Finishes) if (!Material) return;
     const FVector Origin(2900,3950,4600);
@@ -196,35 +219,36 @@ void ARafterGallery::Build()
             Bar(X,-569,1.65,62,15,1.2,ScrollWork);
             Put(BeamBox,OldBrass,P(X,-569,2.1),{12,12,1.5},Basis*FRotator(0,45,0).Quaternion());
         }
-        // Looking down from the opposite lip reveals the load path into
-        // the lower building. Everything beneath the walking surface is
-        // decorative, with the open shaft clear all the way down.
-        const double Aperture=Long ? 1600 : 1100;
-        const int Arches=Long ? 4 : 3;
-        const double Spacing=Aperture/Arches;
-        Bar(0,-553,-150,Aperture,70,101,OakBoard);
-        Bar(0,-592,-152,Aperture,15,43,ScrollWork);
-        Bar(0,-589,-187,Aperture,12,7,OldBrass);
-        Bar(0,-467,-716,Aperture+450,62,82,Vermilion);
-        Bar(0,-467,-763,Aperture+450,73,12,Malachite);
-        for (int J=0;J<Arches;++J)
+        // The 1.24 open frame remains available for matched camera tests.
+        if (Legacy)
         {
-            const double X=Spacing*J-Aperture*.5;
-            const double X0=X+128;
-            Disc(X0,-465,-1157,72,2150,Vermilion);
-            Disc(X0,-465,-219,86,30,Malachite);
-            Disc(X0,-465,-239,90,10,OldBrass);
-            Disc(X0,-465,-801,79,35,OakBoard);
-            Disc(X0,-465,-828,83,16,OldBrass);
-            Bar(X0,-465,-280,153,96,44,OakBoard);
-            for (double S : {-1.,1.})
+            const double Aperture=Long ? 1600 : 1100;
+            const int Arches=Long ? 4 : 3;
+            const double Spacing=Aperture/Arches;
+            Bar(0,-553,-150,Aperture,70,101,OakBoard);
+            Bar(0,-592,-152,Aperture,15,43,ScrollWork);
+            Bar(0,-589,-187,Aperture,12,7,OldBrass);
+            Bar(0,-467,-716,Aperture+450,62,82,Vermilion);
+            Bar(0,-467,-763,Aperture+450,73,12,Malachite);
+            for (int J=0;J<Arches;++J)
             {
-                Brace(P(X0+S*19,-465,-458),P(X0+S*183,-465,-272),38,42,Malachite);
-                Bar(X0+S*60,-465,-229,39,126,61,Vermilion);
+                const double X=Spacing*J-Aperture*.5;
+                const double X0=X+128;
+                Disc(X0,-465,-1157,72,2150,Vermilion);
+                Disc(X0,-465,-219,86,30,Malachite);
+                Disc(X0,-465,-239,90,10,OldBrass);
+                Disc(X0,-465,-801,79,35,OakBoard);
+                Disc(X0,-465,-828,83,16,OldBrass);
+                Bar(X0,-465,-280,153,96,44,OakBoard);
+                for (double S : {-1.,1.})
+                {
+                    Brace(P(X0+S*19,-465,-458),P(X0+S*183,-465,-272),38,42,Malachite);
+                    Bar(X0+S*60,-465,-229,39,126,61,Vermilion);
+                }
+                Brace(P(X0,-461,-392),P(X0,-565,-177),40,44,ScrollWork);
+                Bar(X0,-312,-134,109,557,97,Vermilion);
+                Rod(P(X0,-502,-796),P(X0+Spacing*.50,-502,-253),6,OakBoard);
             }
-            Brace(P(X0,-461,-392),P(X0,-565,-177),40,44,ScrollWork);
-            Bar(X0,-312,-134,109,557,97,Vermilion);
-            Rod(P(X0,-502,-796),P(X0+Spacing*.50,-502,-253),6,OakBoard);
         }
         const int Bays=Long ? 6 : 5;
         const double Line=Half-58, Span=2*Line/Bays;
@@ -421,6 +445,25 @@ void ARafterGallery::Build()
     Light(Origin+FVector(-321,104,247),FLinearColor(1,.71,.44),18600,674);
     if (!Theatre()) Light(Origin+FVector(-205,-362,346),FLinearColor(.47,.79,.91),12800,621);
     Light(Origin+FVector(307,-195,423),FLinearColor(.38,.72,1),25250,832);
+    if (!Legacy)
+    {
+        using namespace JinCi::Well;
+        Put(Enclosure,NativeSurface,Origin,FVector(100.));
+        Put(PoolSurface,NativeSurface,Origin+FVector(0,0,Water),FVector(100.));
+        for (const Site& S : Frames)
+            Put(Bent,NativeSurface,Origin+FVector(S.X,S.Y,0),FVector(100.),FRotator(0,90.*S.Quarter,0).Quaternion());
+        for (const Site& S : Lanterns)
+        {
+            const FVector Base=Origin+FVector(S.X,S.Y,Shelf);
+            const auto Q=FRotator(0,90.*S.Quarter,0).Quaternion();
+            Put(Lantern,NativeSurface,Base,FVector(100.),Q);
+            Light(Base+Q.RotateVector(FVector(0,-32,69)),FLinearColor(1,.425,.133),3560,302);
+        }
+        Light(Origin+FVector(-280,0,-290),FLinearColor(.58,.84,.93),14150,495);
+        // Raking light under the deck, clipped well below the combat floor.
+        for (double S : {-1.,1.})
+            Light(Origin+FVector(S*615,-S*222,-409),FLinearColor(.34,.68,.82),18900,599);
+    }
     int32 Drawn=0;
     for (int I=0;I<int(Forms)*int(Coats);++I)
     {
@@ -434,12 +477,24 @@ void ARafterGallery::Build()
         Mesh->SetCanEverAffectNavigation(false);
         Mesh->SetGenerateOverlapEvents(false);
         Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        const int32 Index=I/Coats;
+        if (Index>=Enclosure)
+        {
+            WellParts[Index-Enclosure]=Mesh;
+            // This room is shaded by its own deck. Its added lights have
+            // limited radii and the submerged pieces need no sun cascades.
+            Mesh->SetCastShadow(false);
+            if (Index==PoolSurface) Pool=Mesh->CreateDynamicMaterialInstance(0);
+        }
         Mesh->AddInstances(Set,false,false,false);
         Mesh->RegisterComponent();
         Drawn+=Set.Num();
     }
     BuildEffects();
     Built=Drawn>0;
+    if (Legacy) { UE_LOG(LogTemp,Display,TEXT("JC_WELL original=1")); }
+    else UE_LOG(LogTemp,Display,TEXT("JC_WELL original=0 ready=%d bents=%d lamps=%d water=%.0f"),
+        int(Ready()),WellParts[1]->GetInstanceCount(),WellParts[2]->GetInstanceCount(),JinCi::Well::Water);
     UE_LOG(LogTemp,Display,TEXT("JC_RAFTERS %d pieces, deck Z=4600"),Drawn);
 }
 
@@ -481,6 +536,7 @@ void ARafterGallery::BuildEffects()
     Pins=Instances(Pin);
     Nails=Instances(Nail);
     if (!Theatre()) Dew=Instances(Droplet);
+    if (!OpenShaft()) Splashes=Instances(Droplet);
     Weight=Create(BellWeight);
     LiftCord=Create(Turning,OakBoard);
     for (int I=0;I<2;++I)
@@ -524,13 +580,22 @@ void ARafterGallery::BuildEffects()
 
 bool ARafterGallery::Ready() const
 {
-    if (!Built || !WarningLamp || Shapes.Num()!=Rafter::Forms || Finishes.Num()!=Rafter::NativeSurface)
+    if (!Built || !WarningLamp || Shapes.Num()!=(Rafter::OpenShaft() ? Rafter::Enclosure : Rafter::Forms) || Finishes.Num()!=Rafter::NativeSurface)
         return false;
     for (const auto& Shape : Shapes) if (!Shape) return false;
     for (const auto& Material : Finishes) if (!Material) return false;
     for (const auto* Part : Drawables)
         if (!IsValid(Part) || !Part->IsRegistered() || !Part->GetStaticMesh() ||
             Part->GetCollisionEnabled()!=ECollisionEnabled::NoCollision) return false;
+    if (!Rafter::OpenShaft())
+    {
+        constexpr int32 Counts[]={1,14,14,1};
+        if (!IsValid(Pool) || !IsValid(Splashes)) return false;
+        for (int32 I=0;I<4;++I)
+            if (!IsValid(WellParts[I]) || !WellParts[I]->IsRegistered() ||
+                WellParts[I]->GetCollisionEnabled()!=ECollisionEnabled::NoCollision ||
+                WellParts[I]->GetInstanceCount()!=Counts[I]) return false;
+    }
     if (Doll->IsVisible())
     {
         const UInstancedStaticMeshComponent* Parts[]={Links,Palms[0],Palms[1],Votives,Pins,Nails,Dew};
@@ -543,7 +608,7 @@ bool ARafterGallery::Ready() const
                 !Parts[I]->GetInstancePrevTransform(Count-1,Prev) || !Prev.IsValid()) return false;
         }
     }
-    return Drawables.Num()==3+2*6+3*5+7+7+(Dew ? 1 : 0) && WarningLamp->IsRegistered();
+    return Drawables.Num()==3+2*6+3*5+7+7+(Dew ? 1 : 0)+(Splashes ? 1 : 0) && WarningLamp->IsRegistered();
 }
 
 void ARafterGallery::Refresh(const JinCi::Canopy& C,float Time,float FallTime)
@@ -600,11 +665,19 @@ void ARafterGallery::Refresh(const JinCi::Canopy& C,float Time,float FallTime)
     };
 
     using namespace JinCi::Muling;
-    const bool Falling=FallTime>=0 && FallTime<1.2f;
+    namespace Well=JinCi::Well;
+    // Keep the encounter and the input clock independent from the last
+    // visual second. A completed save comes back with FallTime == -1.
+    if (FallTime<0) LastFall=-1.;
+    else if (FallTime<1.2f) LastFall=T-FallTime;
+    const double Motion=(Pool && FallTime>=1.2f && LastFall>=0.) ? T-LastFall : double(FallTime);
+    const bool Falling=FallTime>=0 && Motion<(Pool ? Well::End : 1.2);
     const bool Alive=FallTime<0 && !C.Won();
     const bool OnStage=Alive || Falling;
-    const double Elapsed=FMath::Clamp(double(FallTime),0.,1.2);
-    const auto DropPose=Drop::Sample(Elapsed);
+    const double Elapsed=FMath::Clamp(Motion,0.,Well::End);
+    auto DropPose=Drop::Sample(Elapsed);
+    DropPose.BodyFall+=Well::ExtraDepth(Elapsed);
+    DropPose.Descent+=Well::ExtraDepth(Elapsed);
     const double After=DropPose.Collapse;
     // Feed the instantaneous game state through a small lag. A knot can
     // cancel a warning on any frame, including right at the top of a reach.
@@ -616,7 +689,7 @@ void ARafterGallery::Refresh(const JinCi::Canopy& C,float Time,float FallTime)
         Lean+=Blend*(7.5*((C.Mask&1)-((C.Mask>>2)&1))-Lean);
         Tip+=Blend*((C.Mask&2 ? 6. : 0.)-Tip);
     }
-    double Clock=FMath::Max(0.,T-Elapsed);
+    double Clock=FMath::Max(0.,T-(Pool && Motion>0 ? Motion : Elapsed));
 #if !UE_BUILD_SHIPPING
     if (StudyTime>=0) Clock=StudyTime;
 #endif
@@ -799,6 +872,37 @@ void ARafterGallery::Refresh(const JinCi::Canopy& C,float Time,float FallTime)
         }
         LastDewTime=Alive ? T : -1.;
         Paint(Dew,&PreviousPose[6]);
+    }
+
+    if (Pool && Splashes)
+    {
+        const bool Disturb=Motion>=Well::First && Motion<Well::RippleEnd;
+        if (Disturb)
+        {
+            // The elbows reach the water before the bronze weight. The
+            // second wave starts at the exact bottom-plane crossing.
+            const double Strike=Well::Contact(523.+Bob);
+            Pool->SetVectorParameterValue(TEXT("Wake"),FLinearColor(57.+Travel,0.,Motion-Well::First,Motion-Strike));
+            constexpr int Count=84;
+            for (int I=0;I<Count;++I)
+            {
+                const double Angle=I*2.39996323;
+                const double Age=Motion-(I%3 ? Strike : Well::First)-.021*(I%7);
+                const double V=185.+22.*(I%10);
+                const double H=Age*(V-490.*Age);
+                const double R=(I%3 ? 47. : 132.)+Age*(94.+24.*(I%8));
+                const FVector Dir(FMath::Cos(Angle),FMath::Sin(Angle),0);
+                const FVector P=Center+FVector(57.+Travel,0,Well::Water+FMath::Max(-23.,H))+Dir*R;
+                const double Size=H>0 ? FMath::Min(1.,H*.09) : .02;
+                const FVector D=Dir*(94.+24.*(I%8))+Up*(V-980.*Age);
+                Scratch.Emplace(FQuat::FindBetweenNormals(-Up,D.GetSafeNormal()),P,
+                                FVector(1.45,1.45,2.65)*Size);
+            }
+        }
+        else if (PoolActive) Pool->SetVectorParameterValue(TEXT("Wake"),FLinearColor(0,0,-1,-1));
+        if (Disturb && !PoolActive) UE_LOG(LogTemp,Display,TEXT("JC_WELL splash=1 t=%.3f"),Motion);
+        PoolActive=Disturb;
+        Paint(Splashes);
     }
 
     // One anchored knot on each outer half of the gallery. Retraction is

@@ -69,7 +69,7 @@ const paper = image('paper','DetailProof/JinCi_Paper.png','水镜台前的青衣
 const wardens = image('wardens','DetailProof/JinCi_Wardens.png','北钟楼实机画面，沈汀面对两名浮空阵卫，地上有两组相交的预警环');
 const cups = image('cups','DetailProof/JinCi_Cups.png','量水台实机画面，大杯余两格，小杯装满三格，底部显示操作与目标');
 const grotto = image('newt','DetailProof/JinCi_Newt.png','听水潭退水后的实机画面，盲渊巨鲵伏在池心祭纹上');
-const canopy = image('puppet','DetailProof/JinCi_Puppet.png','梁廊实机画面，行泉使隔着中庭望向悬在配重下方的千手木伶');
+const canopy = image('puppet','DetailProof/JinCi_Puppet.png','梁廊实机画面，行泉使隔着中井望向悬在配重下方的千手木伶');
 const lotus = image('lotus','DetailProof/JinCi_Bloom.png','圣母殿实机画面，邑姜之影前方的莲瓣展开，沈汀可对莲座施印');
 const scene = (frame,caption) => `<figure class="game-frame">${frame}<figcaption>${caption}</figcaption></figure>`;
 const gallery = (items) => items.map(([name,caption]) =>
@@ -110,7 +110,7 @@ const suspension = gallery([
   ['Hook', '扣梁　·　四指弯过梁面，拇指抵住下缘。'],
   ['Unhook', '退掌　·　0.75 秒后，同一只手从梁下穿过，另一只手仍在承重。'],
   ['Filigree', '悬铃　·　残幡在下摆分成两尾，旁边吊着一高一低两只旧铃。解索要去外廊找红结。'],
-  ['Impact', '坠落　·　松开第三索 0.70 秒后，盘龙配重压下木背。'],
+  ['Impact', '坠落　·　松开第三索 0.70 秒后，盘龙配重压下木背。顺着指尖往下看，木伶即将落入井心。'],
 ]);
 const apparition = gallery([
   ['Apparition', '邑姜之影　·　垂掌端坐，黑水自腰下翻卷。'],
@@ -233,7 +233,7 @@ const sections = files.map((file, index) => {
     '$1'+scene(grotto,'原型实机　·　双环落下后，巨鲵在池心伏地。此时既可施印，也能从高台起跳落印。')+
     '<div class="closeups">'+mire+'</div>');
   if (index===3) html = html.replace(/(<h3[^>]*>4\.2　悬梁影 · 千手木伶<\/h3>)/,
-    '$1'+scene(canopy,'原型实机　·　先解三索，让外配重落下。木伶归静后，回到东侧设柱台才能布置主柱。')+
+    '$1'+scene(canopy,'原型实机　·　井边的方灯照着梁下石岸。沿外廊找红结，解开三索。木伶归静后，回到东侧设柱台布置主柱。')+
     '<div class="closeups">'+suspension+'</div>');
   if (index===3) html = html.replace(/(<h3[^>]*>5\.2　莲座与水面<\/h3>)/,
     '$1'+scene(lotus,'原型实机　·　莲瓣外翻后可直接施印。主柱可以永久破甲，铜楔则能止住黑水回流。')+

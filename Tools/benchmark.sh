@@ -4,8 +4,8 @@ set -euo pipefail
 set -C  # Also refuse a competing writer that appears after the existence check.
 export LC_ALL=C
 cd "$(dirname "$0")/.."
-if [[ ( $# != 1 && $# != 2 ) || ( ${2:-court} != court && ${2:-court} != oldyun && ${2:-court} != sanctuary && ${2:-court} != cypress && ${2:-court} != oldtree && ${2:-court} != cistern && ${2:-court} != oldmire && ${2:-court} != oldcourt && ${2:-court} != columns && ${2:-court} != oldcolumns && ${2:-court} != theatre && ${2:-court} != oldtheatre ) || ! ${1:-} =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ]]; then
-    echo "Usage: bash Tools/benchmark.sh LABEL [court|oldyun|sanctuary|cypress|oldtree|cistern|oldmire|oldcourt|columns|oldcolumns|theatre|oldtheatre] (1-64 letters, digits, _ or -, start with a letter or digit)" >&2
+if [[ ( $# != 1 && $# != 2 ) || ( ${2:-court} != court && ${2:-court} != oldyun && ${2:-court} != sanctuary && ${2:-court} != cypress && ${2:-court} != oldtree && ${2:-court} != cistern && ${2:-court} != oldmire && ${2:-court} != oldcourt && ${2:-court} != columns && ${2:-court} != oldcolumns && ${2:-court} != theatre && ${2:-court} != oldtheatre && ${2:-court} != well && ${2:-court} != oldwell && ${2:-court} != gallery ) || ! ${1:-} =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ]]; then
+    echo "Usage: bash Tools/benchmark.sh LABEL [court|oldyun|sanctuary|cypress|oldtree|cistern|oldmire|oldcourt|columns|oldcolumns|theatre|oldtheatre|well|oldwell|gallery] (1-64 letters, digits, _ or -, start with a letter or digit)" >&2
     exit 2
 fi
 E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
@@ -26,8 +26,14 @@ scene=(-JinCiCourt)
 expected='JC_BENCH point=court pitch=-10 yaw=0 input=0 save=0'
 if [[ $room == oldyun ]]; then
     scene+=(-JinCiOldYun)
-elif [[ $room == theatre || $room == oldtheatre ]]; then
+elif [[ $room == theatre || $room == oldtheatre || $room == well || $room == oldwell || $room == gallery ]]; then
     scene+=(-JinCiNuoBench)
+    if [[ $room == oldwell || $room == well ]]; then
+        scene+=(-JinCiWellBench)
+    fi
+    if [[ $room != gallery && $room != well ]]; then
+        scene+=(-JinCiOldWell)
+    fi
     if [[ $room == oldtheatre ]]; then
         scene+=(-JinCiOldTheatre)
     fi
@@ -83,12 +89,16 @@ if sys.argv[2]=="sanctuary":
     if not all(marker in text for marker in ("JC_LIGHT region=sanctuary", "JC_REGALIA ready=1 meshes=8 radius=205",
                                             "JC_SANCTUM_HALL pieces=", "JC_ART_CAMERA eye=")):
         raise SystemExit(f"{log}: missing altar, fixed camera or hall lighting")
-elif sys.argv[2] in ("theatre","oldtheatre"):
-    model="Nuo" if sys.argv[2]=="theatre" else "Theatre"
+elif sys.argv[2] in ("theatre","oldtheatre","well","oldwell","gallery"):
+    model="Theatre" if sys.argv[2]=="oldtheatre" else "Nuo"
+    camera=("X=2250.000 Y=3630.000 Z=4720.000" if sys.argv[2] in ("well","oldwell")
+            else "X=1860.000 Y=3840.000 Z=4620.000")
+    basin=("original=0 ready=1 bents=14 lamps=14 water=-860"
+           if sys.argv[2] in ("gallery","well") else "original=1")
     link="Muling" if model=="Theatre" else model
     if not all(marker in text for marker in ("JC_LIGHT region=loft", "JC_RAFTERS ready=1",
             f"JC_NUO body=SM_{model}Body mask=SM_{model}Mask link=SM_{link}Link votive=SM_{model}Votive",
-            "JC_ART_CAMERA eye=X=1860.000 Y=3840.000 Z=4620.000")):
+            f"JC_ART_CAMERA eye={camera}", f"JC_WELL {basin}")):
         raise SystemExit(f"{log}: expected {model} and fixed loft camera")
 elif sys.argv[2] in ("cistern","oldmire"):
     new=sys.argv[2]=="cistern"

@@ -9,6 +9,7 @@ class UInstancedStaticMeshComponent;
 class UPointLightComponent;
 class UStaticMeshComponent;
 class UMaterialInterface;
+class UMaterialInstanceDynamic;
 class UStaticMesh;
 
 // Temporary upper story. Its independent collision disappears with the actor.
@@ -66,6 +67,12 @@ private:
     };
     Runoff Beads[12];
     double LastDewTime=-1;
+    UPROPERTY()
+    TObjectPtr<UMaterialInstanceDynamic> Pool=nullptr;
+    UInstancedStaticMeshComponent* Splashes=nullptr;
+    UInstancedStaticMeshComponent* WellParts[4]={};
+    double LastFall=-1;
+    bool PoolActive=false;
     int32 LastMask=-1;
     bool Built=false;
     void BuildEffects();

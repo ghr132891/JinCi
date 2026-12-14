@@ -1,5 +1,6 @@
 #include "../../Source/JinCi/Canopy.h"
 #include "../../Source/JinCi/TheatrePose.h"
+#include "../../Source/JinCi/WellLayout.h"
 #include <cassert>
 #include <cmath>
 #include <cstdio>
@@ -317,6 +318,43 @@ void TestPending()
     assert(C.Won() && !C.Rain);
 }
 
+void TestWell()
+{
+    using namespace Well;
+    static_assert(sizeof(Frames)/sizeof(Site)==14 && sizeof(Lanterns)/sizeof(Site)==14);
+    for (auto Sites : {Frames,Lanterns})
+    {
+        for (int I=0;I<14;++I)
+        {
+            const Site& S=Sites[I];
+            assert(S.Quarter>=0 && S.Quarter<=3);
+            const double X=std::abs(S.X),Y=std::abs(S.Y);
+            if (Sites==Frames)
+                assert((S.Quarter%2==0 && Y==685 && (X==200 || X==600)) ||
+                       (S.Quarter%2==1 && X==935 && (Y==0 || Y==370)));
+            else assert((S.Quarter%2==0 && Y==852) || (S.Quarter%2==1 && X==1102));
+            bool Partner=false;
+            for (int J=0;J<14;++J)
+            {
+                const Site& B=Sites[J];
+                assert(I==J || S.X!=B.X || S.Y!=B.Y);
+                if (B.X==-S.X && B.Y==-S.Y && B.Quarter==(S.Quarter+2)%4) Partner=true;
+            }
+            assert(Partner);
+        }
+    }
+    assert(ExtraDepth(1.2)==0 && First>1.2 && RippleEnd>End);
+    for (double Start : {515.,523.,531.})
+    {
+        const double Hit=Contact(Start);
+        assert(First<Hit && Hit<End);
+        const auto Down=[](double T) { return T*(65.+490.*T); };
+        assert(std::abs(Start-Down(Hit)-Water)<1.e-8);
+        assert(std::abs(Down(1.2)+ExtraDepth(Hit)-Down(Hit))<1.e-8);
+        assert(Start+240.-Down(End)<Water);
+    }
+}
+
 void TestFeathers()
 {
     Canopy C;
@@ -397,6 +435,8 @@ int main()
     }
     std::puts("PASS Muling: six arm pairs, warning to rain, counterweight contact and collapse at 30/60/120/144 Hz");
     std::puts("PASS Theatre: two alternating grips, thumb clearance, 30/60/120/144 Hz");
+    TestWell();
+    std::puts("PASS Well: 14 frames and 14 lamps, weight impact and clearance");
     TestPending();
     TestFeathers();
     std::puts("PASS canopy: six orders, holds, rain and bell timing at 30/60/120/144 Hz, recovery, two patrols, wind and unbinding");
