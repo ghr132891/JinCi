@@ -330,6 +330,7 @@ void ACourtRunner::BeginPlay()
               FParse::Param(FCommandLine::Get(),TEXT("JinCiRegaliaStudy")) ? 250 :
               (FParse::Param(FCommandLine::Get(),TEXT("JinCiRegaliaReel")) ||
                FParse::Param(FCommandLine::Get(),TEXT("JinCiLotusReel")) ||
+               FParse::Param(FCommandLine::Get(),TEXT("JinCiChengyiReel")) ||
                FParse::Param(FCommandLine::Get(),TEXT("JinCiXuanboReel"))) ? 251 : 81;
     }
     FastStart=FParse::Param(FCommandLine::Get(),TEXT("JinCiCourt"));
@@ -1911,6 +1912,7 @@ void ACourtRunner::TakeProof(float Dt)
         if (Offset>=0)
             FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
                 FString::Printf(TEXT("%s/reel/Regalia_%04d.png"),
+                    FParse::Param(FCommandLine::Get(),TEXT("JinCiChengyiReel")) ? TEXT("Chengyi") :
                     FParse::Param(FCommandLine::Get(),TEXT("JinCiXuanboReel")) ? TEXT("Xuanbo") :
                     FParse::Param(FCommandLine::Get(),TEXT("JinCiLotusReel")) ? TEXT("Lotus") : TEXT("Regalia"),Take*90+Offset),false,false);
         ++TestInput;

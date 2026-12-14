@@ -69,7 +69,8 @@ class AltarTest(unittest.TestCase):
 
     def test_figure_in_current_and_historical_halls(self):
         # Old figures can be inspected independently of the room.
-        for edition, options in (("Xuanbo", {}), ("Lotus", {"old_lotus": True}),
+        for edition, options in (("Chengyi", {}), ("Xuanbo", {"old_xuanbo": True}),
+                                 ("Lotus", {"old_lotus": True}),
                                  ("Regalia", {"old_regalia": True})):
             for old, previous in ((False, False), (False, True), (True, False)):
                 with self.subTest(edition=edition, old_altar=old, previous=previous):
@@ -85,7 +86,7 @@ class AltarTest(unittest.TestCase):
                             check.inspect_altar("retry", good + bad, **args)
 
     def test_zhaoying_assembly(self):
-        good = self.hall("Xuanbo")
+        good = self.hall("Chengyi")
         for a, b in (("beams=28", "beams=27"), ("lamps=14", "lamps=15"),
                      ("collision=0", "collision=1"), ("pieces=962", "pieces=965"),
                      ("batches=24", "batches=23"), ("/Zhaoying/", "/Altar/"),

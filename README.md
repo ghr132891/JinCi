@@ -18,6 +18,8 @@ UE 5.9.0 C++ 第三人称动作解谜原型。新旅程从山门开始，经水�
 
 两条支线可分别完成。走水宫能取得铜楔与蓑衣，走高梁能布置盘龙柱。净化邑姜之影后，可回访庭院或在殿前按 E 独立重演。高梁侧廊和独立绕行窄道、完整结算和演出、按键重映射、单独删除旅程与发行包尚未完成。
 
+**1.45　邑姜之影 · 澄漪**　以 JinCi FigJam 第 23 区下方原画为准，闭目金身两手微垂，肩帛在肘前翻折。黑水从膝前绕过泉滴，画面右侧的高钩向内收。用 `bash Tools/jinci.sh sanctum` 进入圣母殿。开发版加 `-JinCiOldXuanbo` 可在同一殿堂查看玄波。查看[可编辑模型](Art/JinCi_YiJiangChengyi.blend)、[UE 资源](Content/Chengyi)、[原图与游戏设计的对应关系](Art/Sanctum.md)及[实机对照说明](Art/CharacterReview.md)。
+
 **1.44　沈汀 · 照临**　沈汀抬眼时，眉尾越过外眼角，鬓发在耳前分成一长一短。侧面从颏尖到耳下有一条顺着轮廓的阴影。头颈用同一张连续曲面，沿用清衡版交领、云肩与披巾。开发版加 `-JinCiOldQingheng` 可回看清衡。查看[可编辑角色](Art/JinCi_ShenTingZhaolin.blend)、[UE 网格和材质](Content/Zhaolin)、[蒙皮复验](Art/PilgrimRig.md)和[实机对照](Art/CharacterReview.md)。
 
 **1.43　高梁戏台 · 廊影**　沿错缝木板绕过中井，朱柱脚下是灰石莲瓣，青绿卷叶沿井口伸展。用 `bash Tools/jinci.sh rafters` 进戏台。开发版加 `-JinCiOldLangying` 可在弦音版木伶下对比旧回廊。查看[装配源文件](Art/JinCi_Langying.blend)、[网格和材质](Content/Langying)、[取材与复拍](Art/Rafters.md)及[性能记录](Art/Performance.md)。

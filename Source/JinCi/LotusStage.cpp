@@ -18,7 +18,12 @@ namespace Lotus
 const TCHAR* ALotusStage::FigureFolder() const
 {
     if (OriginalGold) return TEXT("/Game/Regalia/");
-    return LotusGold ? TEXT("/Game/Lotus/") : TEXT("/Game/Xuanbo/");
+    if (LotusGold) return TEXT("/Game/Lotus/");
+#if !UE_BUILD_SHIPPING
+    if (FParse::Param(FCommandLine::Get(),TEXT("JinCiOldXuanbo")) ||
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiXuanboReel"))) return TEXT("/Game/Xuanbo/");
+#endif
+    return TEXT("/Game/Chengyi/");
 }
 
 ALotusStage::ALotusStage()

@@ -13,8 +13,9 @@ import numpy as np
 root=Path(__file__).resolve().parents[1]
 lotus=Path(bpy.data.filepath).stem in ('Lotus','JinCi_YiJiangLotus')
 xuanbo=Path(bpy.data.filepath).stem in ('Xuanbo','JinCi_YiJiangXuanbo')
-current=xuanbo or lotus or Path(bpy.data.filepath).stem in ('Regalia','JinCi_YiJiangRegalia')
-src=root/('Saved/Xuanbo/mesh' if xuanbo else 'Saved/Lotus/mesh' if lotus else 'Saved/Regalia/mesh' if current else 'Saved/Veil')
+chengyi=Path(bpy.data.filepath).stem in ('Chengyi','JinCi_YiJiangChengyi')
+current=chengyi or xuanbo or lotus or Path(bpy.data.filepath).stem in ('Regalia','JinCi_YiJiangRegalia')
+src=root/('Saved/Chengyi/mesh' if chengyi else 'Saved/Xuanbo/mesh' if xuanbo else 'Saved/Lotus/mesh' if lotus else 'Saved/Regalia/mesh' if current else 'Saved/Veil')
 meta=json.loads((src/'parts.json').read_text())
 expected={'SM_Yi'+k for k in ('Vesture','GraceL','GraceR','Visage','Spate','EddyL','EddyR','Spring')}
 scene=bpy.context.scene
@@ -147,7 +148,7 @@ if current:
         peak=points[:,2].max()*(1. if part=='Spate' else 1.099)-sink*.999
         assert peak<0 and radius<205., (part,radius,peak)
         print('JC_REGALIA_SINK',part,'max_at_hide=%.3f radius=%.3f'%(peak,radius))
-    if lotus or xuanbo:
+    if lotus or xuanbo or chengyi:
         # Check the actual hand surfaces, including nails and rings. Sweep
         # the full range of motion even when the hall is paused mid-spell.
         # The shoulder turns by pitch/roll/yaw, the whole assembly by yaw.
@@ -204,7 +205,7 @@ if current:
                     if near.min()<dist:
                         dist=near.min()
                         worst=(lo[near.argmin()],hi[near.argmin()],a0,b0)
-                print('JC_XUANBO_HAND' if xuanbo else 'JC_LOTUS_HAND',name,part,'tris',len(hand),'gap',round(float(dist),3))
+                print('JC_CHENGYI_HAND' if chengyi else 'JC_XUANBO_HAND' if xuanbo else 'JC_LOTUS_HAND',name,part,'tris',len(hand),'gap',round(float(dist),3))
                 assert dist>1.,(name,part,dist,np.array(worst).round(1))
 def water_sightlines():
     """Sample the luminous centre through the moving water from approach
@@ -238,10 +239,10 @@ def water_sightlines():
                             hit = tree.ray_cast(origin, ray.normalized())[0]
                             assert hit is None, (part, az, scale, depth, dz, angle, pitch, hit)
                             count += 1
-    print('JC_XUANBO_SIGHTLINES', count, 'blocked=0')
+    print('JC_CHENGYI_SIGHTLINES' if chengyi else 'JC_XUANBO_SIGHTLINES', count, 'blocked=0')
 
 
-if xuanbo:
+if xuanbo or chengyi:
     water_sightlines()
 
 print('JC_READBACK_YI_OK',gap)

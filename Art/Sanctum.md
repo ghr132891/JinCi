@@ -2,6 +2,69 @@
 
 [Blender 源文件](JinCi_Sanctum.blend)　·　[UE 资产](../Content/Sanctum)　·　[建模与导出](../Tools/sanctum.py)　·　[UE 导入与回读](../Tools/sanctum_import.py)
 
+## 1.45　邑姜之影 · 澄漪
+
+[Blender 源模型](JinCi_YiJiangChengyi.blend)　·　[UE 资产](../Content/Chengyi)　·　[面部与冠饰](../Tools/chengyi_head.py)　·　[衣袍和双手](../Tools/chengyi_robe.py)　·　[水流](../Tools/chengyi_silt.py)　·　[材质](../Tools/chengyi_materials.py)
+
+### 从原画到第三人称视角
+
+打开 [JinCi FigJam](https://www.figma.com/board/PNWXKxLCyifCOk1F9SKIZC/JinCi?node-id=0-1)，看第 23 区下面横图左下的「浊水圣母」和相邻第 26 区文字。原画的视角略偏，左手附近叠有文字。以下左右按观者方向。
+
+| 核对位置 | 原画中能看清的轮廓 | 澄漪版的处理 |
+| --- | --- | --- |
+| 冠下 | 中间冠峰直立，枝叶向两侧张开。合眼，眉心和耳侧有垂饰 | 加宽下颌转折，降低眼睑内侧，收窄鼻翼。外簪补上反卷金叶，耳侧用细链挂青玉。叶片卷法、珠数与玉色为补绘 |
+| 手臂 | 圆肩，披帛随上臂落到肘弯。观者右侧的一手摊开，指尖斜垂 | 掌根转向前方，拇指与另外四指分开。左掌参照右手补全。深色披帛露出一截金色前臂。掌纹、戒指、两层绣边与胸口交叠的细带为游戏细化 |
+| 黑水 | 一侧回钩高过手腕，另一侧贴近水面。粗流在膝前折返，泥和水交缠 | 右侧高钩内收，左侧低弧向外摊开。正面主流向左弯再向右回，后面留深色泥流。原图没有可逐一对应的水流条数，泉滴、锁环与开合莲瓣用于提示机关 |
+| 阶段 | 第 26 区分别写明黑水与盘龙柱的作用 | 落柱时俯首开瓣，仍有黑水时两侧卷须会重新抬起。投入铜楔后水流沉没，裙褶露出。没有改变潮位、作用距离、阶段判定或动作时序 |
+
+金面保留贴金接缝，眼周减弱磨损与强反光。披帛底布的粗糙度以 0.624 为基准，织花用更窄的亮纹。黑水以移动截面成形，主流的蓝色顶点通道控制湿润程度。窗光和灯列高光按观察方向近似计算，波纹随时间移动，不依赖额外灯或实时场景捕获。
+
+前两稿各保留八个独立实机镜头。第一稿的两股亮水近乎平行，一股被正面莲瓣打断。第二稿改成一股主流，转弯处遮住了部分锁环。第三稿把折返点向观者左侧移，正面能同时读到泉滴和下方两枚锁环。右手和高钩在斜视角下仍会局部重叠。
+
+### 资产与动作检查
+
+| 部件 | Blender 三角面 | UE 首级三角面 |
+| --- | ---: | ---: |
+| 面部与冠饰 | 146,192 | 145,932 |
+| 身躯与衣袍 | 127,364 | 127,364 |
+| 左臂 | 40,278 | 40,254 |
+| 右臂 | 40,278 | 40,254 |
+| 膝前水流 | 48,748 | 48,748 |
+| 矮卷须 | 19,666 | 19,666 |
+| 高回钩 | 28,532 | 28,532 |
+| 泉滴灯 | 5,662 | 5,652 |
+| 合计 | 456,720 | 456,402 |
+
+UE 回读比源模型少 318 面，差异分布在头部、双臂和泉滴灯。与玄波相比，膝前水流减少 30,216 面，整组减少 22,467 面。八件沿用原有轴心与 205 厘米阻挡胶囊。五种材质保存在 `/Game/Chengyi`，泉滴发光沿用 Grotto。内殿沿用照影版。
+
+- [整体验证脚本](../Tools/yijiang_check.py)按转动范围和抬升量估算，冠顶最高 528.72 厘米，距落柱的最低位置至少 19.28 厘米。两手与三组黑水的六个组合都达到 12 厘米的检测上限。三组水流的最大水平半径为 192.22 厘米，完全收起后最高的一处低于地面 18.49 厘米。
+- 对正面投影相交的三角面做保守估算，水流与泉滴灯最小深度差为 8.85 厘米。取 19 个水平角、3 个俯仰角和 3 个发光点高度，叠加黑水偏转、伸缩和下沉，17,955 条采样射线均未击中黑水。范围为左右各 45°、上下各 12°，不涵盖任意视角或其他物件。
+
+### 连续画面里的发光点
+
+[泉滴跟踪](../Tools/chengyi_check.py)在短片编码前的 1280 × 800 PNG 中寻找最大的浅青色连通区。前景、落柱和施楔各 90 帧，三个镜头的最小面积分别为 331、211 和 500 像素。单个镜头内相邻帧的质心位移最大为 1.46 像素。270 帧中都能辨认出这处亮点。镜头转向面部的 90 帧没有拍泉滴，单独检查耳饰与冠尖。
+
+另用 1600 × 1000 的 Apparition 对比第二稿和第三稿。以左上角为原点，取横坐标 840 至 919、纵坐标 857 至 936 的区域，筛出 R > 165、G > 70、B < 113 的像素。右侧锁环附近的橙色像素从 229 增到 713。这个数字仅用来辅助判读同光照、同取景下的遮挡，不能换算成任意角度的可见比例。
+
+### 复验
+
+Blender 5.2.2 在 `Saved/Chengyi/mesh` 写入草稿、清单和八份 FBX。脚本用同版清单比对已保存的源文件。逐帧检查需要 NumPy 和 Pillow。UE 的命令默认只读。在需要补齐缺失资产的开发副本中，再加 `-JinCiChengyiApply`。开发版用 `-JinCiOldXuanbo` 切回玄波，保留照影内殿和照临版沈汀。
+
+```sh
+B=/Applications/Blender.app/Contents/MacOS/Blender
+"$B" -b --factory-startup --python-exit-code 1 -P Tools/yijiang.py -- --chengyi
+"$B" -b --factory-startup --disable-autoexec Art/JinCi_YiJiangChengyi.blend --python-exit-code 1 -P Tools/yijiang_check.py
+E="/Users/Shared/Epic Games/UE_5.9/Engine"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+  -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportRafters -JinCiImportSanctum -JinCiChengyi \
+  '-ini:Engine:[ConsoleVariables]:Interchange.FeatureFlags.Import.FBX=False' \
+  -run=pythonscript -script="$PWD/Tools/yijiang_import.py" -nullrhi -unattended -nop4 -nosound -NoSplash -NoShaderCompile -NoLiveCoding
+bash Tools/regalia_reel.sh --chengyi Saved/ArtReview/Chengyi-take2.mp4
+python3 -B Tools/chengyi_check.py
+```
+
+[同机位复核与操作说明](CharacterReview.md)　·　[性能数据](Performance.md)
+
 ## 1.37　圣母殿 · 照影
 
 [额枋与绢灯源模型](JinCi_Zhaoying.blend)　·　[UE 资产](../Content/Zhaoying)　·　[额枋彩绘](../Tools/zhaoying_beam.py)　·　[绢灯](../Tools/zhaoying_lamp.py)　·　[材质与导入](../Tools/zhaoying_import.py)

@@ -622,8 +622,8 @@ python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/XuanboWave[12]
 
 ```bash
 bash Tools/benchmark.sh ZhaoyingOld1 oldzhaoying
-bash Tools/benchmark.sh ZhaoyingNew1 sanctuary
-bash Tools/benchmark.sh ZhaoyingNew2 sanctuary
+bash Tools/benchmark.sh ZhaoyingNew1 oldxuanbo
+bash Tools/benchmark.sh ZhaoyingNew2 oldxuanbo
 bash Tools/benchmark.sh ZhaoyingOld2 oldzhaoying
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/ZhaoyingOld[12].csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/ZhaoyingNew[12].csv
@@ -809,4 +809,32 @@ bash Tools/benchmark.sh ZhaolinNew2 court
 bash Tools/benchmark.sh ZhaolinOld2 oldqingheng
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/ZhaolinOld[12].csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/ZhaolinNew[12].csv
+```
+
+## 1.45 圣母殿 · 邑姜之影「澄漪」
+
+2026 年 12 月 15 日，Apple M4、24 GB，UE 5.9 Mac Development，Metal，1920 × 1080。在照影内殿保留照临版沈汀，用同一构建切换金身。盘龙柱落下两秒后取第二潮，中央和淹水侧分别为 60、110 厘米，黑水仍在。视点（14158，391，7187）朝向（15000，0，7282），水平视场角 55°。
+
+按旧、新、新、旧顺序启动四次，每次记录 520 帧，去掉开头 120 帧。每版合并 800 帧重新计算第 95 百分位。
+
+| 版本 | 帧数 | 平均帧时 ms | 平均 FPS | P95 ms | GPU ms | 游戏线程 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| ChengyiOld1 | 400 | 18.21 | 54.91 | 19.72 | 17.72 | 1.62 |
+| ChengyiOld2 | 400 | 18.06 | 55.37 | 19.55 | 17.57 | 1.61 |
+| 玄波合并 | 800 | 18.14 | 55.14 | 19.65 | 17.64 | 1.62 |
+| ChengyiNew1 | 400 | 18.24 | 54.84 | 19.58 | 17.70 | 1.63 |
+| ChengyiNew2 | 400 | 18.13 | 55.16 | 19.35 | 17.60 | 1.62 |
+| 澄漪合并 | 800 | 18.18 | 55.00 | 19.51 | 17.65 | 1.63 |
+
+八件网格的首级三角面由 478,869 减少到 456,402，下降 4.69%。场景实例保持 1,325 个。两次玄波测试的平均帧时相差 0.15 毫秒，两次澄漪相差 0.11 毫秒。版本间均值相差约 0.04 毫秒，小于同版波动，无法据此判断有实际提速或降速。该视角仍低于每秒 60 帧，结果只覆盖殿内这个固定机位。
+
+复测请更换标签，以保留已存档的 CSV。使用 `oldxuanbo` 只换金身，`oldzhaoying` 同时切回帷影内殿和玄波金身。
+
+```bash
+bash Tools/benchmark.sh ChengyiOld1 oldxuanbo
+bash Tools/benchmark.sh ChengyiNew1 sanctuary
+bash Tools/benchmark.sh ChengyiNew2 sanctuary
+bash Tools/benchmark.sh ChengyiOld2 oldxuanbo
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/ChengyiOld[12].csv
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/ChengyiNew[12].csv
 ```

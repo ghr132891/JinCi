@@ -110,7 +110,7 @@ XIANYIN = "JC_XIANYIN body=SM_XianyinBody mask=SM_XianyinMask link=SM_XianyinLin
 LINGGUANG = "JC_LINGGUANG original=0 ready=1 bays=22 bents=22 rails=2 friezes=22 solid=40 camera=42"
 LANGYING = "JC_LANGYING original=0 ready=1 long=2 short=2 edges=28 posts=22 solid=40 camera=42"
 OLD_DECK = "JC_LANGYING original=1 solid=40 camera=42"
-REGALIA = "JC_REGALIA ready=1 meshes=8 radius=205 source=/Game/Xuanbo/"
+REGALIA = "JC_REGALIA ready=1 meshes=8 radius=205 source=/Game/Chengyi/"
 
 
 def inspect_loft(name, text, *, old_loft=False, old_well=False, old_deck=False, puppet=None):
@@ -151,14 +151,14 @@ def inspect_newt(name, text, model="SK_Chenyuan"):
     require(rigs == {expected[model]}, f"{name} 巨鲵模型、骨骼、碰撞或面数不符 {sorted(rigs)}")
 
 
-def inspect_altar(name, text, *, old_altar=False, old_regalia=False, old_lotus=False, old_zhaoying=False):
+def inspect_altar(name, text, *, old_altar=False, old_regalia=False, old_lotus=False, old_zhaoying=False, old_xuanbo=False):
     # Retries rebuild the hall. Match each set in order, including the absence
     # of spill meshes in the original hall, even if lighting stays active.
     events = re.findall(r"\bJC_(?:ZHAOYING|ALTAR|SANCTUM_HALL|REGALIA|SILL) [^\r\n]*", text)
     altar = ("JC_ALTAR original=1 niche=0 corbels=0 grilles=0" if old_altar else
              "JC_ALTAR original=0 niche=1 corbels=32 grilles=16")
-    edition = "Regalia" if old_regalia else "Lotus" if old_lotus else "Xuanbo"
-    idol = REGALIA.replace("/Xuanbo/", f"/{edition}/")
+    edition = "Regalia" if old_regalia else "Lotus" if old_lotus else "Xuanbo" if old_xuanbo else "Chengyi"
+    idol = REGALIA.replace("/Chengyi/", f"/{edition}/")
     painted = not old_altar and not old_zhaoying
     pieces, batches = (2975, 25) if old_altar else (962, 24) if painted else (965, 23)
     expected = []
