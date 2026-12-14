@@ -297,6 +297,7 @@ void ACourtRunner::BeginPlay()
               FParse::Param(FCommandLine::Get(),TEXT("JinCiSwimReel")) ? 170 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiHeronReel")) ? 190 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiJadeReel")) ? 190 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiLanReel")) ? 190 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiYunReel")) ? 190 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiPorticoReel")) ? 220 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiQinianReel")) ? 280 :
@@ -1946,6 +1947,7 @@ void ACourtRunner::TakeProof(float Dt)
     }
     if (Stage==190)
     {
+        static const bool LanReel=FParse::Param(FCommandLine::Get(),TEXT("JinCiLanReel"));
         static const bool YunReel=FParse::Param(FCommandLine::Get(),TEXT("JinCiYunReel"));
         static const bool JadeReel=FParse::Param(FCommandLine::Get(),TEXT("JinCiJadeReel"));
         // Camera-only orbit. The normal simulation supplies idle breathing,
@@ -1955,7 +1957,7 @@ void ACourtRunner::TakeProof(float Dt)
         auto* Director=CastChecked<APlayerController>(Controller);
         if (Take==4)
         {
-            UE_LOG(LogTemp,Display,TEXT("JC_%s_REEL frames=360 fps=30"),YunReel ? TEXT("YUN") : JadeReel ? TEXT("JADE") : TEXT("HERON"));
+            UE_LOG(LogTemp,Display,TEXT("JC_%s_REEL frames=360 fps=30"),LanReel ? TEXT("LAN") : YunReel ? TEXT("YUN") : JadeReel ? TEXT("JADE") : TEXT("HERON"));
             Stage=191;
             FPlatformMisc::RequestExit(false);
             return;
@@ -1981,7 +1983,13 @@ void ACourtRunner::TakeProof(float Dt)
             {46.,21.,44.,47.,216.,48.,9.,19.},
             {-55.,-9.,53.,60.,202.,37.,-4.,0.}
         };
-        const Cut& Lens=(JadeReel || YunReel) ? Portrait[Take] : Study[Take];
+        static constexpr Cut LanPortrait[]={
+            {-27.,13.,69.,69.,179.,15.35,1.,0.},
+            {96.,38.,70.,72.,188.,27.,3.,0.},
+            {42.,22.,45.,51.,213.,47.,8.,19.},
+            {-49.,-11.,56.,61.,193.,34.,-3.,0.}
+        };
+        const Cut& Lens=LanReel ? LanPortrait[Take] : (JadeReel || YunReel) ? Portrait[Take] : Study[Take];
         const FVector Focus=GetActorLocation()+FVector(0,0,FMath::Lerp(Lens.StartZ,Lens.EndZ,Alpha))+
             GetActorForwardVector()*Lens.Along;
         const FVector Eye=Focus+FVector(0,0,Lens.Raise)+GetActorForwardVector().RotateAngleAxis(
@@ -1991,7 +1999,8 @@ void ACourtRunner::TakeProof(float Dt)
             LensActor->SetActorLocationAndRotation(Eye,(Focus-Eye).Rotation());
         if (Offset>=0)
             FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
-                FString::Printf(TEXT("%s_%04d.png"),YunReel ? TEXT("Yun/reel/Yun") :
+                FString::Printf(TEXT("%s_%04d.png"),LanReel ? TEXT("Lan/reel/Lan") :
+                    YunReel ? TEXT("Yun/reel/Yun") :
                     JadeReel ? TEXT("Jade/reel/Jade") : TEXT("Heron/reel/Heron"),Take*90+Offset),false,false);
         ++TestInput;
         return;

@@ -34,8 +34,13 @@ void FPilgrimVisual::Create(ACharacter* Owner)
     Body->SetBoundsScale(1.35f);
     if (IsRunningCommandlet() && FParse::Param(FCommandLine::Get(),TEXT("JinCiImportPilgrim"))) return;
 
-    static ConstructorHelpers::FObjectFinder<USkeletalMesh> Rig(
-        TEXT("/Game/Yun/SK_ShenTingYun.SK_ShenTingYun"));
+    const TCHAR* BodyPath=TEXT("/Game/Lan/SK_ShenTingLan.SK_ShenTingLan");
+#if !UE_BUILD_SHIPPING
+    if (FParse::Param(FCommandLine::Get(),TEXT("JinCiOldYun")) ||
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiYunReel")))
+        BodyPath=TEXT("/Game/Yun/SK_ShenTingYun.SK_ShenTingYun");
+#endif
+    static ConstructorHelpers::FObjectFinder<USkeletalMesh> Rig(BodyPath);
     Body->SetSkinnedAssetAndUpdate(Rig.Object);
 #if !UE_BUILD_SHIPPING
     UE_LOG(LogTemp,Display,TEXT("JC_PILGRIM mesh=%s collision=%d"),*GetNameSafe(Rig.Object),

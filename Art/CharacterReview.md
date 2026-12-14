@@ -1,6 +1,6 @@
 # 沈汀与水宫异象 · 美术复核
 
-## 1.22 造型依据
+## 1.23 造型依据
 
 沈汀的造型依据是英俊、沉稳的古风青年男主。嵌玉莲冠、偏分碎发、飞鹭云肩和露指护手是本作的造型细化。重塑五官后补拍正侧脸，在檐下检查眼睑、发际、鼻梁和下颌，再以背面马尾、披巾与水纹扣核对游玩时的轮廓。建模、权重与复验步骤见[行泉使沈汀](PilgrimRig.md)。
 
@@ -24,7 +24,7 @@ bash Tools/jinci.sh proof
 
 近景使用 Metal 离屏渲染，画幅 1600 × 1000，固定步长每秒 30 帧，保留地图光源和实时姿态，隐藏 HUD。相机位置、目标点和水平视场角记在 `Saved/DetailProof/portraits.txt` 的 `JC_ART_CAMERA` 行中。游玩图为 1400 × 850。截图在 `Saved/DetailProof`，文件名以 `JinCi_` 开头。复拍会更新同名图片，比较时将上一版图和日志另存。本机的 1.7 近景留在 `Saved/ArtReview/1.7`。1.8 的 Face 目标上移 8 厘米，NewtProfile 的视场角从 45° 改为 49°，给发冠与口须留出边距。两组采图使用同步着色器编译，避免首次载入显示灰色占位材质。
 
-| 固定机位 | 同场景游玩图 | 1.22 复核要点 |
+| 固定机位 | 同场景游玩图 | 1.23 复核要点 |
 | --- | --- | --- |
 | ChiGate、ChiOuter | Start、Bridge | 在同一排柱上辨认中间的分叉角枝和外侧无角的卷鬣。隔水看柱列能否衬出门洞。 |
 | ChiHead、ChiFang | Shut、Ajar、Passage | 正面看眉眼、鼻孔和嘴角的木纹，侧面看长须、镂空的齿间和鬓须。门开合时不能带走龙柱。 |
@@ -75,17 +75,17 @@ bash Tools/jinci.sh proof
 
 ## 导入与回读
 
-[可执行的 UE 导入脚本](../Tools/atelier_import.py)与[材质生成器](../Tools/atelier_materials.py)保留 `/Game/Atelier` 的原男主与巨鲵。当前[巨鲵、池水与潭底](Grotto.md)存于 `/Game/Abyss`，上一版保留在 `/Game/Mire`。当前男主存于 `/Game/Yun`，面部、青丝、金饰和织锦使用[独立材质](../Tools/yun_materials.py)。现有工程可直接运行。在工程根目录用以下命令只读复核。
+[可执行的 UE 导入脚本](../Tools/atelier_import.py)与[材质生成器](../Tools/atelier_materials.py)保留 `/Game/Atelier` 的原男主与巨鲵。当前[巨鲵、池水与潭底](Grotto.md)存于 `/Game/Abyss`，上一版保留在 `/Game/Mire`。当前男主存于 `/Game/Lan`，面部、青丝、金饰和织锦使用[独立材质](../Tools/lan_materials.py)。现有工程可直接运行。在工程根目录用以下命令只读复核。
 
 ```bash
 ED="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 "$ED" "$PWD/JinCi.uproject" '-ini:Engine:[ConsoleVariables]:Interchange.FeatureFlags.Import.FBX=False' \
-  -ModelContextProtocolPort=8611 -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiYun -JinCiHeroOnly \
+  -ModelContextProtocolPort=8611 -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiLan -JinCiHeroOnly \
   -run=pythonscript -script="$PWD/Tools/atelier_import.py" -unattended -nullrhi \
   -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding -stdout -FullStdOutLogOutput
 ```
 
-仅在缺失精修资源的开发副本中，按[沈汀源模型](PilgrimRig.md)和[旧版巨鲵分件](Grotto.md)生成 FBX。新男主网格来自 `Saved/Yun/mesh/SK_ShenTingYun.fbx`。把 `-JinCiYun` 换成 `-JinCiJade` 可回读 1.17 至 1.19 的男主，换成 `-JinCiHeron` 可回读 1.14 至 1.16 的男主，换成 `-JinCiWillow` 可回读 1.11 至 1.13 的男主。四者都不加时回读 1.8 的男主。去掉 `-JinCiHeroOnly` 可一并检查旧版巨鲵。在上述命令中加 `-JinCiAtelierApply` 只补缺失资产，再移除开关重新打开进程读回。已有资源只核验，避免覆盖美术手动编辑。核对 `JC_HERON_IMPORT`、`JC_ATELIER_RIG` 和 `JC_ATELIER_OK`。没有本地 FBX 清单时，回读仍核验网格、骨骼、动作和材质，跳过与生成清单的面数和尺寸比较。
+仅在缺失精修资源的开发副本中，按[沈汀源模型](PilgrimRig.md)和[旧版巨鲵分件](Grotto.md)生成 FBX。新男主网格来自 `Saved/Lan/mesh/SK_ShenTingLan.fbx`。把 `-JinCiLan` 换成 `-JinCiYun` 可回读 1.20 至 1.22 的男主，换成 `-JinCiJade` 可回读 1.17 至 1.19 的男主，换成 `-JinCiHeron` 可回读 1.14 至 1.16 的男主，换成 `-JinCiWillow` 可回读 1.11 至 1.13 的男主。五者都不加时回读 1.8 的男主。去掉 `-JinCiHeroOnly` 可一并检查旧版巨鲵。在上述命令中加 `-JinCiAtelierApply` 只补缺失资产，再移除开关重新打开进程读回。已有资源只核验，避免覆盖美术手动编辑。核对 `JC_HERON_IMPORT`、`JC_ATELIER_RIG` 和 `JC_ATELIER_OK`。没有本地 FBX 清单时，回读仍核验网格、骨骼、动作和材质，跳过与生成清单的面数和尺寸比较。
 
 ## 接回工程时检查
 
@@ -96,6 +96,16 @@ ED="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Content
 脚本检测图像数量、分辨率、文件完整性、重复画面和生成时间。通过脚本后仍需目视检查轮廓、穿插和材质表现。
 
 1.16 的对照页在本机 `Saved/ArtReview/JinCi-1.16.html`。沿用 1.15 的四个木伶固定机位与三个游玩视角，额外记录长指扣梁、退掌和幡铃。用 `bash Tools/theatre_reel.sh` 以每秒 30 帧录制 12 秒演示。最后一段通过预设解索状态展示配重落下。
+
+### 1.23 沈汀 · 岚影
+
+本机 `Saved/ArtReview/JinCi-1.23.html` 收录 1.22 和 1.23 共 15 组对照。先看 Gaze 的眉峰与颏部，再切到 Profile 和 ThreeQuarter 检查耳前发梢与颈侧的间距。放大 HeronRest 后直接切换合眼、凝神，核对眼睑和虹膜。回到 Costume 看腰线、袖宽与袍长，最后在 Bridge 与 Cloak 看游玩视角的轮廓。
+
+四段实机镜头见 `Saved/ArtReview/JinCi-Lan-1.23.mp4`。用 `bash Tools/lan_reel.sh Saved/ArtReview/Lan-take2.mp4` 可录制另一条。第一段贴近眉眼，第二段从耳侧绕到脸前，第三段演示施印与回响，第四段看领口、侧鬓和束发。镜头按预设轨迹移动，表情和上肢动作由角色控制器驱动。复拍静帧用 `-JinCiPortraits -JinCiJadeStudy`，加 `-JinCiOldYun` 可在同一版本回看云冠。
+
+**本轮观察**　Gaze 的额发与眉峰之间留出了空隙，Profile 能看到耳前渐短的发绺。HeronRest 下眼睑的过渡比试作柔和，侧面下唇的亮边缩小。肩袖与上臂一起抬起。蓑衣覆盖后背中段，朱巾仍向一侧垂下。急转中的袍摆和披巾仍需动态检查。
+
+从 Rafters 与 Puppet 看，千手木伶的面具能与梁架区分，木臂和背后的木格都呈深棕色，远处较难辨认手臂的分节和肘下小铃。本机 1.23 目录保留七张木伶近景和三张游玩图。下次先对照第 23 区原画和第 25 区设定，核对木臂姿态、面具裂纹、幡铃与背景的明暗，再查红结和浊雨落点能否从角色身后看清。
 
 ### 1.22 圣母殿 · 八龙绕柱
 

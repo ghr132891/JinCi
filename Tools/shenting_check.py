@@ -143,7 +143,7 @@ def sculpts(mesh):
 def iris_visibility(mesh, xyz, targets):
     """Cast frontal rays through each iris as both shape keys vary.
 
-    Yun uses the Lacquer slot for the iris, Skin for both lids and glints.
+    Lan and Yun use the Lacquer slot for the iris, Skin for both lids and glints.
     Restrict the cast to the central eye so no fringe or ear is in view.
     """
     from mathutils.bvhtree import BVHTree
@@ -182,6 +182,74 @@ def iris_visibility(mesh, xyz, targets):
             assert all(a > b or a == b == 0 for a, b in zip(row, row[1:])), row
 
 
+def iris_angles(mesh, xyz, targets):
+    """Check for slivers visible under closed eyelids, including in profile.
+
+    Trace outward from every moving iris triangle centroid. Hair shares
+    the same material, but does not move with the Blink shape key.
+    """
+    from math import sin, cos, radians
+    from mathutils.bvhtree import BVHTree
+
+    data = mesh.data
+    tri = read(data.loop_triangles, 'vertices', 3, np.int32)
+    slots = read(data.loop_triangles, 'material_index', 1, np.int32).ravel()
+    x, y, z = xyz.T
+    local = (x > 3.9) & (abs(y) < 5.6) & (z > 66.4) & (z < 71.4)
+    moving = np.linalg.norm(targets['Blink'], axis=1) > .002
+    iris = tri[(slots == data.materials.find('Lacquer')) & moving[tri].all(axis=1)]
+    assert len(iris) == 2 * 2 * 48 * 22 and local[iris].all()
+    cover = tri[(slots == data.materials.find('Skin')) & local[tri].any(axis=1)]
+    vertices, remap = np.unique(cover.ravel(), return_inverse=True)
+    polygons = remap.reshape(-1, 3).tolist()
+    angles = [(-50, 0), (-35, 0), (0, 0), (35, 0), (50, 0), (0, -22), (0, 22)]
+    for resolve in (0., .08, .5, 1.):
+        for blink in (0., 1.):
+            posed = xyz + targets['Blink'] * blink + targets['Resolve'] * resolve
+            points = posed[iris].mean(axis=1).tolist()
+            skin = BVHTree.FromPolygons(posed[vertices].tolist(), polygons, all_triangles=True)
+            counts = []
+            for yaw, pitch in angles:
+                a, b = radians(yaw), radians(pitch)
+                direction = (cos(a) * cos(b), sin(a) * cos(b), sin(b))
+                counts.append(sum(skin.ray_cast(p, direction, 5.)[2] is None for p in points))
+            print('JC_ST_ANGLES', resolve, blink, counts, flush=True)
+            if blink:
+                assert max(counts) == 0, counts
+            else:
+                assert min(counts) > len(iris) / 2, counts
+
+
+def sleeve_clearance(mesh, weights, bind, samples):
+    """Check the weighted upper sleeves against head, neck and ponytail."""
+    from mathutils.bvhtree import BVHTree
+
+    tri = read(mesh.data.loop_triangles, 'vertices', 3, np.int32)
+
+    def region(*names):
+        influence = weights[:, [list(bind).index(n) for n in names]].sum(axis=1)
+        faces = tri[(influence > .01)[tri].all(axis=1)]
+        assert len(faces) > 3000
+        vertices, remap = np.unique(faces.ravel(), return_inverse=True)
+        return vertices, remap.reshape(-1, 3).tolist()
+
+    def surface(points, group):
+        vertices, polygons = group
+        return BVHTree.FromPolygons(points[vertices].tolist(), polygons, all_triangles=True)
+
+    head = region('Head', 'Neck')
+    sleeves = {side: region(side) for side in ('ArmL', 'ArmR')}
+    count = 0
+    for key, points in samples.items():
+        target = surface(points, head)
+        for side, group in sleeves.items():
+            contacts = target.overlap(surface(points, group))
+            assert not contacts, (key, side, len(contacts))
+            count += 1
+    assert count == 162
+    print('JC_ST_SLEEVES', count, 'overlaps=0', flush=True)
+
+
 def check(source, fbx, manifest):
     bind = json.loads(manifest.read_text())
     b.ops.wm.open_mainfile(filepath=str(REFERENCE), load_ui=False, use_scripts=False)
@@ -198,12 +266,14 @@ def check(source, fbx, manifest):
     assert not rig.data.bones['Waist'].use_connect
     expected = diagnose(mesh, rig, bind, 'SOURCE')
     faces=sculpts(mesh)
-    if any(model in fbx.name for model in ('Heron', 'Jade', 'Yun')):
+    if any(model in fbx.name for model in ('Heron', 'Jade', 'Yun', 'Lan')):
         assert faces
     samples = {}
     for key, bones, points in poses(rig, bind, mesh):
         np.testing.assert_allclose(bones, moves[key], atol=1e-4, err_msg=str(key))
         samples[key] = points
+    if 'Lan' in fbx.name:
+        sleeve_clearance(mesh, expected[1], bind, samples)
     for clip in CLIPS:
         frames = [v for (name, _), v in samples.items() if name == clip]
         motion = max(np.abs(x - frames[0]).max() for x in frames)
@@ -220,8 +290,10 @@ def check(source, fbx, manifest):
     actual = diagnose(mesh, rig, bind, 'FBX')
     reopened=sculpts(mesh)
     assert faces.keys()==reopened.keys()
-    if 'Yun' in fbx.name:
+    if 'Lan' in fbx.name or 'Yun' in fbx.name:
         iris_visibility(mesh, actual[0], reopened)
+    if 'Lan' in fbx.name:
+        iris_angles(mesh, actual[0], reopened)
     for name,coords in faces.items():
         np.testing.assert_allclose(coords,reopened[name],atol=.0001)
     for old, new in zip(expected, actual):

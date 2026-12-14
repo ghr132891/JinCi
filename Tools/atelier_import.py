@@ -1,5 +1,6 @@
 """UE 5.9. Import only the new detail meshes, or inspect the saved version."""
 import sys
+from importlib import import_module
 import json
 from pathlib import Path
 import unreal as u
@@ -16,13 +17,13 @@ src=root/'Saved/Atelier'
 folder=surfaces.FOLDER
 lib=u.EditorAssetLibrary
 rig='/Game/PilgrimRig/'
-heron='-jinciheron' in flags
-willow='-jinciwillow' in flags
-jade='-jincijade' in flags
-yun='-jinciyun' in flags
-assert sum((yun,jade,heron,willow))<=1
-expressive=heron or jade or yun
-hero='SK_ShenTingYun' if yun else 'SK_ShenTingJade' if jade else 'SK_ShenTingHeron' if heron else 'SK_ShenTingWillow' if willow else 'SK_ShenTingHero'
+versions=[name for name in ('Lan','Yun','Jade','Heron','Willow')
+          if '-jinci'+name.lower() in flags.split()]
+assert len(versions)<=1, versions
+version=versions[0] if versions else None
+willow=version=='Willow'
+expressive=version is not None and not willow
+hero='SK_ShenTing'+(version or 'Hero')
 creature=('SM_NewtDetail','SM_NewtJaw','SM_NewtTail')
 
 
@@ -92,18 +93,12 @@ def character():
     assert skel==old.get_editor_property('skeleton')
     before=read_skeleton(skel)
     reference=bone_list(old)
-    destination='/Game/Yun' if yun else '/Game/Jade' if jade else '/Game/Heron' if heron else '/Game/Willow' if willow else folder
+    destination='/Game/'+version if version else folder
     materials={k:surfaces.make(v,apply) for k,v in surfaces.HERO.items()
                if not expressive and (not willow or k not in surfaces.WILLOW)}
-    if yun:
-        import yun_materials
-        materials=yun_materials.costume(destination,apply)
-    elif jade:
-        import jade_materials
-        materials=jade_materials.costume(destination,apply)
-    elif heron:
-        import heron_materials
-        materials=heron_materials.costume(destination,apply)
+    if expressive:
+        palette=import_module(version.lower()+'_materials')
+        materials=palette.costume(destination,apply)
     elif willow:
         materials.update({k:surfaces.make(v,apply,folder=destination) for k,v in surfaces.WILLOW.items()})
     else:
@@ -111,7 +106,8 @@ def character():
     target=destination+'/'+hero
     fresh=not lib.does_asset_exist(target)
     if fresh:
-        f=(root/'Saved/Yun/mesh' if yun else root/'Saved/Jade/mesh' if jade else root/'Saved/Heron/mesh' if heron else root/'Saved/Willow/mesh' if willow else src)/(hero+'.fbx')
+        directory=root/'Saved'/version/'mesh' if version else src
+        f=directory/(hero+'.fbx')
         assert apply and f.is_file(),target
         ui=props(u.FbxImportUI(),import_mesh=True,import_as_skeletal=True,import_materials=False,
                  import_textures=False,import_animations=False,create_physics_asset=False,skeleton=skel,

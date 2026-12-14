@@ -241,3 +241,25 @@ for prefix in ChiOld ChiCourt ChiClose ChiPortico; do
   python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/"$prefix"[12].csv
 done
 ```
+
+## 1.23 沈汀 · 岚影
+
+苹果 M4、24 GB、Metal、1920 × 1080，UE 5.9 Mac Development 独立游戏进程。场景沿用 1.22 的八根盘龙柱与殿北古柏。保持献殿望水高水位，精细阴影，相机在 (−4593.92, 84.00, 673.61) 厘米，俯角 10°，不读写玩家进度。四次按云冠、岚影、岚影、云冠的顺序独立启动，未同时执行导入、录屏、跑图或编译。每次录制 520 帧，前 120 帧用于预热。对比只切换角色网格与随附材质。两版均加载两个面部形态键与 21 个骨骼，网格不参与碰撞。
+
+| 模型 | 第一轮与第二轮均值（毫秒） | 800 帧均值（毫秒） | 帧 / 秒 | P95（毫秒） | GPU（毫秒） | 游戏线程（毫秒） |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 云冠 | 19.97 / 20.05 | 20.01 | 49.97 | 21.34 | 19.68 | 1.42 |
+| 岚影 | 20.06 / 20.12 | 20.09 | 49.77 | 21.35 | 19.75 | 1.43 |
+
+岚影源网格比云冠增加 19,342 个三角面。这个视角平均帧耗增加约 0.08 毫秒，两轮之间的差别与此接近。两版均未达到 60 帧。该结果只代表献殿的这台设备和该机位。角色特写、战斗和低端设备需要另测。短片用固定时步录制，不参与性能统计。
+
+复测时请改用未使用过的标签。
+
+```bash
+bash Tools/benchmark.sh LanOld1 oldyun
+bash Tools/benchmark.sh LanFirst1
+bash Tools/benchmark.sh LanFirst2
+bash Tools/benchmark.sh LanOld2 oldyun
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/LanOld[12].csv
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/LanFirst[12].csv
+```
