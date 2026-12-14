@@ -16,6 +16,8 @@ UE 5.9.0 C++ 第三人称动作解谜原型。新旅程从山门开始，经水�
 
 两条支线可分别完成。走水宫能取得铜楔与蓑衣，走高梁能布置盘龙柱。净化邑姜之影后，可回访庭院或在殿前按 E 独立重演。高梁侧廊和独立绕行窄道、完整结算和演出、按键重映射、单独删除旅程与发行包尚未完成。
 
+**1.15　圣母殿 · 从飞梁到玉莲**　退水前可看见兽面铺首与板门，入殿后能沿地上的十六瓣莲纹走到供台。用 [Blender 源模型](Art/JinCi_Portico.blend) 查看各部件，或在精细地图按播放，退水后从飞梁进入。见[建筑依据与游戏改编](Art/Detail.md)。
+
 **1.14　行泉使 · 沈汀**　[青年沈汀](Art/PilgrimRig.md)重塑下颌、眉眼和发际，用簪束起高马尾。肩甲收窄，朱巾下露出浅色交领。待机会眨眼，施印和回响时收眉，负伤时短促闭眼。查看[可编辑模型](Art/JinCi_ShenTingHeron.blend)或[第一章实机近景](Design/晋水崇影-完整游戏策划案.html#chapter-01)。在 Mac 运行 `bash Tools/heron_reel.sh` 可录制 12 秒实机展示。
 
 **1.13　溺泉守 · 盲渊巨鲵**　[听水潭](Art/Grotto.md)按 JinCi 图板重塑巨鲵的眼褶、垂须、前掌与背部残鼎。水下四肢交替回划，退水后屈肘伏地，预警时抬头张口。见[骨骼与源模型](Art/JinCi_Mire.blend)和[机位对照](Art/CharacterReview.md)。运行 `bash Tools/mire_reel.sh` 可在 macOS 录制 12 秒的定机位演示。
@@ -180,8 +182,8 @@ python3 -B Tools/check_playtest.py
 - `bash Tools/jinci.sh archive` 使用两个独立游戏进程与一组唯一的临时槽位，在 UE 控制器层模拟选档、取消重开、手动保存和重启读取。日志在 `Saved/DetailProof/archive-Write.txt` 和 `Saved/DetailProof/archive-Resume.txt`。
 - `bash Tools/jinci.sh endings` 通过 4 个独立 UE 游戏进程验证四种入场准备、无准备战败再战、主动施放、侧台避潮、结局跳过、存档回读。记录在 `Saved/DetailProof/end-0.txt` 到 `end-3.txt`。
 - `bash Tools/jinci.sh pad` 模拟手柄与键盘切换，验证选档、缓行、转向、空中暂停、调节五项设置、长按恢复、手动读档、纸偶四课、手记、量水、终战双机关和撤离取消。另行跳过纸偶，在北钟楼用手柄锁定、施印并提前约 0.28 秒回响，验证辅助时间和学习记录。场景间使用测试定位。日志在 `Saved/DetailProof/controller.txt`。
-- `bash Tools/jinci.sh portraits` 采集 37 张 1600 × 1000 固定机位画面。用 `python3 -B Tools/check_playtest.py --portraits` 核对相机、落地和图像。
-- `bash Tools/jinci.sh proof` 在图形模式采集并检查 39 张实机画面，输出到 `Saved/DetailProof/JinCi_*.png`。含手柄旅程册、暂歇、纸偶练习和北钟楼补充提示。旅程册截图使用示例数据。截图模式会为布景直接设置状态，和跑图测试分开。用 `bash Tools/jinci.sh studies` 另行采集 17 张建筑与庭院细节。
+- `bash Tools/jinci.sh portraits` 采集 44 张 1600 × 1000 固定机位画面。用 `python3 -B Tools/check_playtest.py --portraits` 核对相机、落地和图像。
+- `bash Tools/jinci.sh proof` 在图形模式采集并检查 41 张实机画面，输出到 `Saved/DetailProof/JinCi_*.png`。含手柄旅程册、暂歇、纸偶练习和北钟楼补充提示。旅程册截图使用示例数据。截图模式会为布景直接设置状态，和跑图测试分开。用 `bash Tools/jinci.sh studies` 另行采集 17 张建筑与庭院细节。
 - `bash Prep/UE59/test_offline.sh` 离线测试脚跟与前掌踏面、摇杆、相机漂移、两种回响时间、纸偶教学与六枚拓片的 720 种收集顺序、联调协议、水位、动作、谜题、地宫感知与双泵、梁廊三索与羽人、蓑衣和地表感知、终战规则。终战同时运行 C++ 规则与 Python 原型。
 - `node Tools/design_book.mjs --check` 重新生成并在本机浏览器验证离线策划案。依赖 marked、sharp、Playwright 和 Chromium，支持使用本机 Codex 依赖目录。
 

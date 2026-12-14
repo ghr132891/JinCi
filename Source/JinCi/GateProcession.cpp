@@ -12,6 +12,45 @@ namespace Procession
     enum Finish { Amber, Azure, Vermilion, Ink, FinishCount };
     const FVector Upper(3090,2350,1400), Lower(3100,610,150), Stone(3250,0,0);
 
+    // Project the two fixed circles onto each tread, continue over the
+    // vertical stone faces, and cache the transforms. Keep the same XY radii
+    // as the existing sluice test. Attack telegraphs still sample separately.
+    static TArray<FTransform> Inlay(double Radius,double Width)
+    {
+        TArray<FTransform> Result;
+        auto Connect=[&](FVector A,FVector B)
+        {
+            const FVector D=B-A;
+            Result.Emplace(D.Rotation().Quaternion(),(A+B)*.5,FVector(D.Size()+1.2,Width,2.8)*.01);
+        };
+        // The second riser is recessed under the overhanging coping.
+        // Return along its underside before climbing the outer nose.
+        const double X[]={Stone.X-Radius,3096.2,3142.3,3129.2,3143.2,Stone.X+Radius};
+        constexpr double Heights[]={38.6,68.6,111.1,151.4,161.8};
+        for (double Side:{-1.,1.})
+        {
+            for (int32 I=0;I<int32(UE_ARRAY_COUNT(Heights));++I)
+            {
+                const double Start=FMath::Acos((X[I]-Stone.X)/Radius);
+                const double End=FMath::Acos((X[I+1]-Stone.X)/Radius);
+                const int32 Count=FMath::CeilToInt(FMath::Abs(Start-End)*36./UE_DOUBLE_PI);
+                auto Sample=[&](double Angle)
+                {
+                    return Stone+FVector(Radius*FMath::Cos(Angle),Side*Radius*FMath::Sin(Angle),Heights[I]);
+                };
+                auto A=Sample(Start);
+                if (I>0) Connect(A,FVector(A.X,A.Y,Heights[I-1]));
+                for (int32 J=1;J<=Count;++J)
+                {
+                    const auto B=Sample(FMath::Lerp(Start,End,double(J)/Count));
+                    Connect(A,B);
+                    A=B;
+                }
+            }
+        }
+        return Result;
+    }
+
     // Ground marks follow the stairs instead of disappearing into an upper
     // tread. The visible stone apron on the detailed map begins at x=3145.
     double Surface(double X,double Y,bool Basin)
@@ -279,8 +318,9 @@ void AGateProcession::Refresh(const JinCi::GateWatch& Watch,float Time,bool Show
     // The edge is exactly the 175 cm tile test. Streams run from the lower
     // button to the tile only, leaving the exposed bridge and pond unchanged.
     const Finish Rim=Quiet && Sluice ? Azure : Aligned ? Amber : Charged ? Azure : Ink;
-    Arc(Rim,Stone,175,0,360,72,9,9,false);
-    Arc(Sluice ? Rim : Ink,Stone,161,0,360,72,3,9,false);
+    static const TArray<FTransform> TileOuter=Inlay(175,6.5),TileInner=Inlay(161,2.5);
+    Strokes[Rim].Append(TileOuter);
+    Strokes[Sluice ? Rim : Ink].Append(TileInner);
     for (int K=0;K<8;++K)
     {
         const FVector D=FRotator(0,K*45.,0).Vector();

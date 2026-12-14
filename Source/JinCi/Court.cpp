@@ -107,6 +107,7 @@ static UStaticMeshComponent* PondDisplay(UStaticMeshComponent* Base,UStaticMesh*
 void ACourtRunner::BeginPlay()
 {
     Super::BeginPlay();
+    UStaticMeshComponent *Frame=nullptr,*Doors=nullptr,*Orb=nullptr;
     UStaticMeshComponent *Piers=nullptr,*Rails=nullptr,*Deck=nullptr,*Water=nullptr;
     for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It)
     {
@@ -116,9 +117,13 @@ void ACourtRunner::BeginPlay()
         // discs and the original map, including all of the vent's progress tags.
         auto* Part=It->GetStaticMeshComponent();
         if (It->ActorHasTag("Water")) Water=Part;
+        if (It->GetActorLocation().Equals(FVector(4750,0,400),.1) && Part->GetStaticMesh() &&
+            Part->GetStaticMesh()->GetPathName()==TEXT("/Engine/BasicShapes/Sphere.Sphere")) Orb=Part;
         if (Part->GetStaticMesh() && Part->GetStaticMesh()->GetPathName().StartsWith(TEXT("/Game/Detail/Geometry/")))
         {
             const FString MeshName=Part->GetStaticMesh()->GetName();
+            if (MeshName==TEXT("SM_ShengMu_Frame")) Frame=Part;
+            if (MeshName==TEXT("SM_ShengMu_Doors") && It->ActorHasTag("Door")) Doors=Part;
             if (MeshName==TEXT("SM_YuZhao_StonePiers")) Piers=Part;
             if (MeshName==TEXT("SM_YuZhao_Parapets")) Rails=Part;
             if (MeshName==TEXT("SM_YuZhao_Paving")) Deck=Part;
@@ -142,6 +147,7 @@ void ACourtRunner::BeginPlay()
             It->SetActorEnableCollision(false);
         }
     }
+    if (Frame && Doors && Orb) DressHall(Frame,Doors,Orb);
     if (Piers && Rails && Deck && Water)
     {
         auto* Support=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Yuzhao/SM_YuZhaoPiers.SM_YuZhaoPiers"));
@@ -218,7 +224,8 @@ void ACourtRunner::BeginPlay()
     {
         Capturing=true;
         Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiSwimReel")) ? 170 :
-              FParse::Param(FCommandLine::Get(),TEXT("JinCiHeronReel")) ? 190 : 81;
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiHeronReel")) ? 190 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiPorticoReel")) ? 220 : 81;
     }
     FastStart=FParse::Param(FCommandLine::Get(),TEXT("JinCiCourt"));
     FixedView=FastStart && !Testing && !Capturing && FParse::Param(FCommandLine::Get(),TEXT("JinCiBench"));
@@ -1275,6 +1282,7 @@ void ACourtRunner::Pose(float Dt)
         CourtVisible=Visible;
         for (auto& Ref:CourtDecor) if (UStaticMeshComponent* Mesh=Ref.Get()) Mesh->SetVisibility(Visible);
     }
+    ShowOffering(Visible && Routes(Progress).MainGate);
     Daylight.Apply(GetWorld(),NewLight && Exterior,WalkIn!=nullptr,PerformanceMode);
     if (Garden) Garden->Refresh(WalkIn!=nullptr,Exterior,PerformanceMode);
     Visual.SetCloak(Cloak && Equipped);
@@ -1502,7 +1510,14 @@ void ACourtRunner::Drive(float Dt)
         }
         else Walk(4610,0);
         break;
-    case 25: Activate(Action::Enter); break;
+    case 25:
+        if (Votive.IsValid())
+        {
+            if (!OfferingShown || Loc.X>=4572 || !Knockers->GetOwner()->IsHidden() || Nearby()!=Action::Enter) { Fail(); return; }
+            UE_LOG(LogTemp,Display,TEXT("JC_OFFERING reachable=1 x=%.2f"),Loc.X);
+        }
+        Activate(Action::Enter);
+        break;
     case 26: FinalTest(Dt); break;
     case 27:
         if (Won && Boss.Won() && (FinalOnly || (Progress.PillarReady && Progress.HasWedge && !Remaining() && Puzzle.Solved())))
@@ -1575,6 +1590,47 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
 #if !UE_BUILD_SHIPPING
+    if (Stage==220)
+    {
+        const int Take=TestInput/114,Offset=TestInput%114-24;
+        auto* Director=CastChecked<APlayerController>(Controller);
+        if (Take==4)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_PORTICO_REEL frames=360 fps=30"));
+            Stage=221;
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        if (!TestInput)
+            if (auto* HUD=Director->GetHUD()) HUD->bShowHUD=false;
+        if (Take==2 && Offset==-24)
+        {
+            Apply(Progress,PondAction::SouthMechanism);
+            Apply(Progress,PondAction::NorthWinch);
+            Drain=Court::Duration;
+            Watch.Restore(7);
+            Sync();
+            GetCharacterMovement()->StopMovementImmediately();
+            SetActorLocationAndRotation(FVector(3830,-77,250),FRotator(0,6,0),false,nullptr,ETeleportType::TeleportPhysics);
+        }
+        struct Cut { FVector Start,End,Subject; float Fov; };
+        static const Cut Views[]={
+            {{3340,-610,354},{3310,-886,296},{3577,-1160,369},66},
+            {{2660,148,317},{2960,-80,453},{3510,0,438},59},
+            {{3270,-152,315},{3500,-45,332},{4750,6,366},57},
+            {{4120,228,425},{4120,-206,368},{4745,0,382},57}
+        };
+        const auto& View=Views[Take];
+        const FVector Eye=FMath::Lerp(View.Start,View.End,FMath::SmoothStep(0.,89.,double(Offset)));
+        if (Offset==-24) ArtCamera(Eye,View.Subject,View.Fov);
+        else if (auto* Camera=Cast<ACameraActor>(Director->GetViewTarget()))
+            Camera->SetActorLocationAndRotation(Eye,(View.Subject-Eye).Rotation());
+        if (Offset>=0)
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                FString::Printf(TEXT("Portico/reel/Portico_%04d.png"),Take*90+Offset),false,false);
+        ++TestInput;
+        return;
+    }
     if (Stage==190)
     {
         // Camera-only orbit. The normal simulation supplies idle breathing,
@@ -1794,7 +1850,14 @@ void ACourtRunner::TakeProof(float Dt)
         break;
     case 50: Shot(TEXT("JinCi_Gate")); break;
     case 51: Place({3130,610,249},-76,-16); break;
-    case 52: Shot(TEXT("JinCi_Sluice")); break;
+    case 52: Shot(TEXT("JinCi_Sluice")); Stage=215; break;
+    case 215:
+        Watch.Restore(7);
+        Place({3965,-115,250},8,1);
+        break;
+    case 216: Shot(TEXT("JinCi_Portico")); break;
+    case 217: Place({4542,0,286},0,6); break;
+    case 218: Shot(TEXT("JinCi_Offering")); Stage=53; break;
     case 53: ReturnToStart(true); OpenApproach(false); break;
     case 54: Shot(TEXT("JinCi_Mountain")); break;
     case 55: Place({-20450,0,3695},0,1); break;
@@ -1867,7 +1930,18 @@ void ACourtRunner::TakeProof(float Dt)
         break;
     case 82: Shot(TEXT("JinCi_Reflection")); break;
     case 83: ArtCamera({-2500,-2240,232},{-2060,-2933,162},65); break;
-    case 84: Shot(TEXT("JinCi_Reeds")); break;
+    case 84: Shot(TEXT("JinCi_Reeds")); Stage=201; break;
+    // The same axial view records the plank doors before and after draining.
+    case 201: ArtCamera({2410,-185,316},{3620,16,436},63); break;
+    case 202: case 206:
+        if (Knockers.IsValid() && Votive.IsValid() && Backcloth.IsValid())
+            UE_LOG(LogTemp,Display,TEXT("JC_DOOR pulls=%d lotus=%d cloth=%d"),
+                int(!Knockers->GetOwner()->IsHidden() && Knockers->IsVisible()),
+                int(!Votive->bHiddenInGame && Votive->IsVisible()),int(!Backcloth->bHiddenInGame && Backcloth->IsVisible()));
+        Shot(Stage==203 ? TEXT("JinCi_Shut") : TEXT("JinCi_Ajar"));
+        break;
+    case 203: ArtCamera({3320,-695,328},{3580,-1060,395},69); break;
+    case 204: Shot(TEXT("JinCi_Mullions")); Stage=85; break;
     case 85:
         Apply(Progress,PondAction::SouthMechanism);
         Apply(Progress,PondAction::NorthWinch);
@@ -1879,8 +1953,24 @@ void ACourtRunner::TakeProof(float Dt)
     case 87: ArtCamera({-896,-131,151},{-222,-295,54},68); break;
     case 88: Shot(TEXT("JinCi_Lattice")); break;
     case 89: ArtCamera({-785,-1036,-383},{-94,-89,-325},68); break;
-    case 90: Shot(TEXT("JinCi_Corbel")); break;
+    case 90: Shot(TEXT("JinCi_Corbel")); Stage=205; break;
+    case 205: ArtCamera({2410,-185,316},{3620,16,436},63); break;
+    case 207: ArtCamera({2780,-183,146},{3213,42,137},71); break;
+    case 208: Shot(TEXT("JinCi_Treads")); break;
+    case 209: ArtCamera({3580,0,315},{4740,0,396},53); break;
+    case 210: Shot(TEXT("JinCi_Dais")); break;
+    case 211: ArtCamera({4240,222,412},{4730,15,374},51); break;
+    case 212: Shot(TEXT("JinCi_Votive")); break;
+    case 213:
+        Watch.Restore(7);
+        ArtCamera({2410,-185,316},{3620,16,436},63);
+        break;
+    case 214: Shot(TEXT("JinCi_Passage")); Stage=91; break;
     case 91:
+        // The capture request is consumed after Pose(). Keep the cleared
+        // mask until the following stage or the sentry returns in the shot.
+        UE_LOG(LogTemp,Display,TEXT("JC_DOOR_CLEAR mask=%d"),Watch.Mask());
+        Watch.Restore(0);
         Progress={};
         Drain=0;
         Sync();

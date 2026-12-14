@@ -53,12 +53,12 @@ case "${1:-help}" in
     log="$output/portraits.txt"
     # Keep newly imported materials from appearing as the checkerboard on a cold DDC.
     touch Saved/portraits.started
-    "$ED" "$P" "$level" -game -nosound -unattended -NoSplash -NoLiveCoding -NoScreenMessages -stdout -FullStdOutLogOutput -ModelContextProtocolPort=8607 '-ini:Engine:[DevOptions.Shaders]:bAllowAsynchronousShaderCompiling=False' -RenderOffscreen -windowed -ResX=1600 -ResY=1000 -JinCiPortraits -benchmark -fps=30 -seconds=140 >"$log" 2>&1
+    "$ED" "$P" "$level" -game -nosound -unattended -NoSplash -NoLiveCoding -NoScreenMessages -stdout -FullStdOutLogOutput -ModelContextProtocolPort=8607 '-ini:Engine:[DevOptions.Shaders]:bAllowAsynchronousShaderCompiling=False' -RenderOffscreen -windowed -ResX=1600 -ResY=1000 -JinCiPortraits -benchmark -fps=30 -seconds=165 >"$log" 2>&1
     grep -q "LoadMap($level)" "$log"
     grep -q 'LogExit: Exiting.' "$log"
     grep -q 'JC_PORTRAIT_STEP .*landed=1' "$log"
     if grep -E 'JC_FAIL|missing usage flag|Failed to compile Material|: Error:' "$log"; then exit 1; fi
-    for portrait in Reflection Reeds Crossing Lattice Corbel Glove Invocation Gaze Profile Face Costume ThreeQuarter Ponytail HeronRest HeronBlink HeronFocus HeronSilk Bronze NewtProfile NewtHead Step LotusDetail NewtCall NewtRelic NewtPalm NewtFlood NewtHunt NewtReach NewtPull Suspended Mask Tension Impact Apparition Diadem Undertow Absolution; do
+    for portrait in Reflection Reeds Shut Mullions Crossing Lattice Corbel Ajar Treads Dais Votive Passage Glove Invocation Gaze Profile Face Costume ThreeQuarter Ponytail HeronRest HeronBlink HeronFocus HeronSilk Bronze NewtProfile NewtHead Step LotusDetail NewtCall NewtRelic NewtPalm NewtFlood NewtHunt NewtReach NewtPull Suspended Mask Tension Impact Apparition Diadem Undertow Absolution; do
       test "Saved/JinCi_$portrait.png" -nt Saved/portraits.started
       cp "Saved/JinCi_$portrait.png" "$output/JinCi_$portrait.png"
       echo "$PWD/$output/JinCi_$portrait.png"
@@ -139,7 +139,7 @@ case "${1:-help}" in
       "$ED" "$P" "${common[@]}" -windowed -ResX=1400 -ResY=850 '-ini:Engine:[DevOptions.Shaders]:bAllowAsynchronousShaderCompiling=False' -JinCiProof >"$output/proof.txt" 2>&1
       grep -q "LoadMap($level)" "$output/proof.txt"
       if grep -E 'missing usage flag InstancedStaticMeshes|Failed to compile Material|: Error:' "$output/proof.txt"; then exit 1; fi
-      for image in Start High Low Overview Wardens Seal Shrine Cups Bridge Gallery Cistern Wheel Newt Spell Reward Rafters Rain Puppet Hall Lotus Bloom Tide Clear Cloak Gate Sluice Mountain WaterStage Paper NorthGarden SouthGarden Rubbing Notes Journeys Replace Controller Pause ControllerLesson BellGuide; do
+      for image in Start High Low Overview Wardens Seal Shrine Cups Bridge Gallery Cistern Wheel Newt Spell Reward Rafters Rain Puppet Hall Lotus Bloom Tide Clear Cloak Gate Sluice Portico Offering Mountain WaterStage Paper NorthGarden SouthGarden Rubbing Notes Journeys Replace Controller Pause ControllerLesson BellGuide; do
         test "Saved/JinCi_$image.png" -nt Saved/proof.started
         cp "Saved/JinCi_$image.png" "$output/JinCi_$image.png"
         echo "$PWD/$output/JinCi_$image.png"

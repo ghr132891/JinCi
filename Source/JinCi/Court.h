@@ -82,6 +82,11 @@ private:
     TArray<TWeakObjectPtr<UStaticMeshComponent>> CourtDecor;
     TArray<TWeakObjectPtr<UStaticMeshComponent>> Floodable;
     TWeakObjectPtr<UStaticMeshComponent> WaterLilies;
+    void DressHall(UStaticMeshComponent* Frame,UStaticMeshComponent* Doors,UStaticMeshComponent* Orb);
+    void ShowOffering(bool Open);
+    TWeakObjectPtr<UStaticMeshComponent> Votive,Backcloth,Knockers;
+    TWeakObjectPtr<class USpotLightComponent> SanctuaryLight;
+    bool OfferingShown=false;
     bool GamepadTest=false,PerformanceMode=false;
     int PauseItem=0,TestFrame=0;
     FKey SimulatedKey;

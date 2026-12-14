@@ -97,8 +97,25 @@ def inspect_pond(log):
     require(changes[:3] == [high, low, high], "鱼沼退水或恢复顺序错误")
 
 
+PORTICO = "JC_PORTICO meshes=6 lotus_proxy=0 blocker=1 lamp=1"
+
+
+def inspect_portico(log, views):
+    keys = ["JinCi_" + s for s in ("Shut", "Ajar", "Passage")]
+    require(all(k in views for k in keys) and len({views[k] for k in keys}) == 1,
+            "圣母殿门前机位不符")
+    require(re.findall(r"JC_DOOR pulls=(\d) lotus=(\d) cloth=(\d)", log) ==
+            [("1", "0", "0"), ("0", "1", "1")], "门扇铜饰、莲台或帷幔显隐有误")
+    # UE consumes the request after the actor pose. A mask restored on the
+    # request frame would put the commander back in front of the altar.
+    clear = re.findall(r"JC_DOOR_CLEAR mask=(\d+)", log)
+    require(clear == ["7"] and 0 <= log.find('Tracing Screenshot "JinCi_Passage"') <
+            log.find("JC_DOOR_CLEAR"), "门洞截图完成前已复位守卫")
+
+
 def portraits():
-    log = inspect_log("portraits", POND, MIRE, "JC_PORTRAIT_STEP", "landed=1", "JC_RAFTERS ready=1", VEIL, zones=("court",))
+    log = inspect_log("portraits", POND, PORTICO, MIRE, "JC_PORTRAIT_STEP", "landed=1",
+                      "JC_RAFTERS ready=1", VEIL, zones=("court",))
     inspect_pond(log)
     require("JC_HERON morphs=2 bones=21 collision=0" in log, "沈汀表情绑定失败")
     require(re.findall(r"JC_HERON_VIEW blink=([\d.]+) resolve=([\d.]+)", log)==
@@ -106,7 +123,7 @@ def portraits():
     fall = re.findall(r'JC_PORTRAIT_LOFT mask=7 fall=(\d+\.\d+)', log)
     require(len(fall) == 1 and abs(float(fall[0]) - .7) <= .04, "木伶近景未捕捉到第三索解开后的坠落阶段")
     command = (ROOT / "Tools/jinci.sh").read_text()
-    expected = ["JinCi_" + s for s in re.search(r"for portrait in (Reflection Reeds Crossing Lattice Corbel Glove Invocation Gaze Profile Face [^;]+); do", command)[1].split()]
+    expected = ["JinCi_" + s for s in re.search(r"for portrait in (Reflection Reeds Shut Mullions Crossing Lattice Corbel Ajar Treads Dais Votive Passage Glove Invocation Gaze Profile Face [^;]+); do", command)[1].split()]
     shots = re.findall(r'Tracing Screenshot "(JinCi_\w+)"', log)
     require(shots == expected and log.count("JC_ART_CAMERA eye=") == len(shots), "特写机位或截图顺序不符")
     require(shots[-14:-8] == ["JinCi_Newt" + x for x in ("Relic","Palm","Flood","Hunt","Reach","Pull")],
@@ -130,18 +147,19 @@ def portraits():
     require(cameras[-11] == cameras[-10] == cameras[-9], "中水位与划水机位不同")
     require(cameras[shots.index("JinCi_NewtHead")] == cameras[shots.index("JinCi_NewtCall")],
             "盲渊巨鲵闭口、张颌时视角不同")
-    require(cameras[0] == cameras[2], "鱼沼高低水位机位不符")
+    require(cameras[0] == cameras[shots.index("JinCi_Crossing")], "鱼沼高低水位机位不符")
+    inspect_portico(log, dict(zip(shots, cameras)))
     require(cameras[-1] == cameras[-2], "净水前后取景不符")
     started = (ROOT / "Saved/portraits.started").stat().st_mtime_ns
     hashes = {inspect_frame(frame, started, (1600, 1000)) for frame in shots}
     require(len(hashes) == len(shots), "角色和怪物特写有重复画面")
-    print(f"通过    {len(shots)} 张鱼沼、角色与怪物固定机位、沈汀正侧脸、闭眼、凝神与施印手势、跨阶着地、巨鲵三水位与划水、第三索解开后 {fall[0]} 秒的木伶坠落、邑姜第二潮同机位净水对照")
+    print(f"通过    {len(shots)} 张鱼沼、圣母殿、角色与怪物固定机位、沈汀正侧脸、闭眼、凝神与施印手势、跨阶着地、巨鲵三水位与划水、第三索解开后 {fall[0]} 秒的木伶坠落、邑姜第二潮同机位净水对照")
 
 
 def main():
     for name, walk, dive, order, used in (("run", "15 clues=1 pages=7", 0, "012", 3),
                                           ("sneak", "0 clues=2 pages=0", 1, "210", 2)):
-        log = inspect_log(name, POND, MIRE, "JC_WALK_COMPLETE lessons=" + walk, "JC_RAFTERS ready=1", VEIL,
+        log = inspect_log(name, POND, PORTICO, "JC_OFFERING reachable=1", MIRE, "JC_WALK_COMPLETE lessons=" + walk, "JC_RAFTERS ready=1", VEIL,
                           f"JC_PALACE_COMPLETE plunge={dive}", "JC_RAFTERS_COMPLETE order=" + order,
                           f"JC_ENDING_LOAD used={used} prepared=3", "JC_PRIOR_JOURNAL versions=1,2,3",
                           "JC_PASS full court traversal")

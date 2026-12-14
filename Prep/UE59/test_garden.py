@@ -33,7 +33,7 @@ class GardenTest(unittest.TestCase):
         check.DETAIL.touch()
         check.BINARY.touch()
 
-    def log(self, body, rig="JC_PILGRIM mesh=SK_ShenTingWillow collision=0"):
+    def log(self, body, rig="JC_PILGRIM mesh=SK_ShenTingHeron collision=0"):
         path = check.PROOF / "route.txt"
         path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + body + "LogExit: Exiting.\n")
         return path
@@ -49,9 +49,29 @@ class GardenTest(unittest.TestCase):
             with self.subTest(sequence=invalid), self.assertRaisesRegex(ValueError, "鱼沼"):
                 check.inspect_pond(invalid)
 
+    def test_portico_after_recession(self):
+        shut = line(276, "JC_DOOR pulls=1 lotus=0 cloth=0")
+        opened = line(736, "JC_DOOR pulls=0 lotus=1 cloth=1")
+        shot = line(104, 'Tracing Screenshot "JinCi_Passage"')
+        cleared = line(150, "JC_DOOR_CLEAR mask=7")
+        views = dict.fromkeys(("JinCi_Shut", "JinCi_Ajar", "JinCi_Passage"), "front")
+        good = shut + opened + shot + cleared
+        check.inspect_portico(good, views)
+        for event in (shut, opened, shot, cleared):
+            with self.subTest(missing=event), self.assertRaises(ValueError):
+                check.inspect_portico(good.replace(event, ""), views)
+        for bad in (opened + shut + shot + cleared, shut + opened + cleared + shot,
+                    good.replace("mask=7", "mask=0"), good.replace("lotus=1", "lotus=0"),
+                    good.replace("pulls=0", "pulls=1"), good.replace("cloth=1", "cloth=0")):
+            with self.subTest(event=bad), self.assertRaises(ValueError):
+                check.inspect_portico(bad, views)
+        with self.assertRaisesRegex(ValueError, "机位"):
+            check.inspect_portico(good, dict(views, JinCi_Ajar="side"))
+
     def test_hero_mesh_and_collision(self):
         for invalid in ("", "JC_PILGRIM mesh=SK_ShenTingHero collision=0",
-                        "JC_PILGRIM mesh=SK_ShenTingWillow collision=1"):
+                        "JC_PILGRIM mesh=SK_ShenTingWillow collision=0",
+                        "JC_PILGRIM mesh=SK_ShenTingHeron collision=1"):
             self.log(ROUTE, invalid)
             with self.subTest(rig=invalid), self.assertRaisesRegex(ValueError, "沈汀"):
                 check.inspect_log("route")

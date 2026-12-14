@@ -77,6 +77,16 @@ const pond = gallery([
   ['Lattice', '桥上　·　沿莲纹看向殿前，四向开口留给玩家转身。'],
   ['Corbel', '桥下　·　八角石柱与承梁。可从梯道下到池底找拓片。'],
 ]);
+const portico = gallery([
+  ['Shut', '满水　·　铜铺首衔住门环，朱漆板门遮住殿内。'],
+  ['Ajar', '退水　·　门扇隐去，巨型渊将一度挡住莲台。'],
+  ['Passage', '净化后　·　保持门前的机位，沿中轴可见供台上的泉滴。'],
+  ['Gate', '游玩视角　·　渊将移到右边时，阵眼和供台同时可见。'],
+  ['Mullions', '前廊　·　直棂下方的木裙板饰有八瓣团花。'],
+  ['Treads', '登阶　·　引水纹贴着台阶向上，压檐刻有五组浅莲纹。'],
+  ['Portico', '入殿　·　顺着地面石莲纹走向朱帷深处。'],
+  ['Dais', '供台　·　青玉莲瓣托起泉滴，呼应后续净泉仪式。'],
+]);
 const mire = gallery([
   ['NewtHunt', '中水追声　·　从高台俯看水下的四肢与背部残鼎。'],
   ['NewtRelic', '退水伏地　·　前肢撑住池底，残鼎嵌进隆起的颈背。'],
@@ -192,6 +202,8 @@ const sections = files.map((file, index) => {
     '$1'+scene(paper,'原型实机　·　水镜台的铜环只用来练习。回响晚了，下一圈会重新亮起，玩家不会受伤。'));
   if (index===2) html = html.replace(/(<h2[^>]*>3　机关、水位与三处高差<\/h2>)/,
     '$1<div class="closeups">'+pond+'</div>');
+  if (index===2) html = html.replace(/(<h2[^>]*>4　第一条路　沿桥直入<\/h2>)/,
+    '$1<div class="closeups">'+portico+'</div>');
   if (index===2) html = html.replace(/(<h3[^>]*>5\.3　B2 双杯引泉<\/h3>)/,
     '$1'+scene(cups,'原型实机　·　第二次量水后，大杯余两格。双杯已移至 B2 回廊的量水台。'));
   if (index===3) html = html.replace(/(<h2[^>]*>3　先教会玩家钟楼，再允许绕开正门<\/h2>)/,
@@ -702,7 +714,7 @@ const ids = [...output.matchAll(/\sid="([\w-]+)"/g)].map(m=>m[1]);
 assert.equal(ids.length,new Set(ids).size,'Duplicate anchor');
 for (const [,target] of output.matchAll(/href="#([^"]+)"/g)) assert(ids.includes(target),'Unresolved #'+target);
 assert.equal((output.match(/<table\b/g)||[]).length,tableCount);
-assert.equal((output.match(/<img\b/g)||[]).length,37);
+assert.equal((output.match(/<img\b/g)||[]).length,45);
 assert(output.includes('id="wardens"') && output.includes('id="cups"'),'Missing gameplay figures');
 assert(!/src=["']https?:/i.test(output),'Remote media dependency');
 writeFileSync(book,output+'\n');

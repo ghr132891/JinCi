@@ -9,6 +9,39 @@ UE 5.9 直接打开 `/Game/Maps/L_JinCi_Detail`。建筑、美术材质和新增
 - [国家林草局的晋祠周柏记录](https://www.forestry.gov.cn/lyj/1/dfdt/20260225/660506.html)用于参考殿北古柏南倾、低枝平展的姿态。按游戏空间移动了树根和支撑树的位置，避开屋面跳跃路线。植被不参与碰撞。
 - 灯笼、檐角陶饰的样式和数量是游戏美术设计。建筑尺寸、庭院水位、可开合横桥及两翼高架通道为玩法做过调整。此版采用手工设定的几何和程序纹理，未做现场测绘或文物扫描。
 
+## 1.15 圣母殿前廊与玉莲供台
+
+[晋祠建筑介绍](https://shanxi.weather.com.cn/sxsy/tygjmls/09/1970043.shtml)记载了当心间的板门、两梢间的直棂窗及前廊木雕盘龙。[圣母殿立面图](https://icomoschina.org.cn/Upload/File/202108/20210804181048_6645.pdf#page=60)用于核对中轴与廊柱的关系。游戏保留旧版两侧共六间直棂，引导玩家从中间进殿。兽面铺首、团花卷草、十六瓣石莲、帷幔、供豆和莲心泉滴均为游戏创作。玉莲供台承担进入终战的提示，未复原实地殿内的塑像陈列。
+
+[可编辑源文件](JinCi_Portico.blend)含六组模型，合计 98,978 个三角面。UE 资源位于 `/Game/Portico`。木纹、彩绘、石材和铜件共用 `/Game/Yuzhao` 中的材质，玉瓣与双面织锦独立着色。
+
+| 模型 | 三角面 | 检查要点 |
+| --- | ---: | --- |
+| [窗下裙板](../Tools/portico_panels.py) | 27,120 | 十二块裙板下接石座，竖棂之间保留明暗变化。 |
+| [石阶与铺地](../Tools/portico_treads.py) | 11,796 | 原阶口三道可见踏面，台面留五组浅刻莲纹。门内中轴有十六瓣嵌石。 |
+| [门框与门楣](../Tools/portico.py) | 4,352 | 框、柱脚、木撑和门簪留在原位，开门时仍可见。 |
+| [板门铜饰](../Tools/portico.py) | 12,752 | 一对兽面包围旧环。铜饰随门扇切换显隐。 |
+| [圆屏与朱帷](../Tools/portico_screen.py) | 23,622 | 褶皱收在帷带内，垂带、金线和圆屏留出中央视线。 |
+| [供台](../Tools/portico_lotus.py) | 19,336 | 三层玉瓣共 24 片，按顶点渐变。两只铜供豆分居泉滴两侧。 |
+
+[实机挂接](../Source/JinCi/Portico.cpp)沿用原殿身和板门的坐标，进入游戏后才显示。只有六组资源都找到才隐藏旧黄球。殿门关闭时隐藏莲台和帷幔，关闭局部暖光。新增装饰无独立动态投影。原有门扇与台阶保留碰撞，莲台内另有一处只阻挡角色的盒体，镜头不受其影响。互动半径仍为 240 厘米。门口[引水纹](../Source/JinCi/GateProcession.cpp)沿石阶、压檐底面和立面接续，外圈水平半径与原有 175 厘米判定一致。
+
+在项目根目录运行以下命令。第一条回读保存的源文件，检查 12 块裙板、7 处标高、供台中心和门内通道。第二条在 `Saved/Portico/mesh` 下生成预览工程与导出件。带 `-- --publish` 时仅在源文件不存在时创建。UE 导入器只补缺，去掉 `-JinCiPorticoApply` 后可独立回读。
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b Art/JinCi_Portico.blend --python-exit-code 1 -P Tools/portico_check.py
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 -P Tools/portico.py
+ED="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+"$ED" "$PWD/JinCi.uproject" '-ini:Engine:[ConsoleVariables]:Interchange.FeatureFlags.Import.FBX=False' \
+  -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiPorticoApply \
+  -run=pythonscript -script="$PWD/Tools/portico_import.py" -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+bash Tools/jinci.sh portraits
+python3 -B Tools/check_playtest.py --portraits
+bash Tools/portico_reel.sh
+```
+
+固定镜头的顺序与使用条件见[美术验收表](CharacterReview.md)。短片使用四个实机镜头，固定步长每秒 30 帧，共 12 秒。拍摄脚本会在第三个镜头前直接设置低水位和净化状态。
+
 ## 1.12 鱼沼飞梁
 
 [《人民日报海外版》晋祠博物馆访谈](https://paper.people.com.cn/rmrbhwb/html/2024-10/08/content_26083990.htm)记述了方形水潭、十字形石桥和 34 根小八角石柱。关卡保留原有的 24 根主轴柱、10 根北翼柱，南翼给下行通道留出空间。柱径、两层莲瓣、额枋彩饰、朱栏和桥心十六瓣铜嵌纹均按游戏中的尺度和视线设计，未按文物逐件测绘。八组睡莲、两处泉波与双机关退水也属于游戏演绎。
@@ -68,7 +101,7 @@ bash Tools/jinci.sh proof
 bash Tools/jinci.sh studies
 ```
 
-`test` 在无图形渲染的游戏进程里跑角色路线。`proof` 在独立游戏窗口采集高低水位、角色、院落和终战等 39 张画面。`studies` 在独立编辑器载入完整纹理，等天空光更新后采集 17 张 1920 × 1080 构件图，仅在采图进程隐藏横桥、风眼及最后两个机位的水面，不保存地图。结果在 `Saved/DetailProof`。
+`test` 在无图形渲染的游戏进程里跑角色路线。`proof` 在独立游戏窗口采集高低水位、角色、院落和终战等 41 张画面。`studies` 在独立编辑器载入完整纹理，等天空光更新后采集 17 张 1920 × 1080 构件图，仅在采图进程隐藏横桥、风眼及最后两个机位的水面，不保存地图。结果在 `Saved/DetailProof`。
 
 ## 从源文件重新生成
 

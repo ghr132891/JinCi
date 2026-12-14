@@ -24,10 +24,13 @@ bash Tools/jinci.sh proof
 
 近景使用 Metal 离屏渲染，画幅 1600 × 1000，固定步长每秒 30 帧，保留地图光源和实时姿态，隐藏 HUD。相机位置、目标点和水平视场角记在 `Saved/DetailProof/portraits.txt` 的 `JC_ART_CAMERA` 行中。游玩图为 1400 × 850。截图在 `Saved/DetailProof`，文件名以 `JinCi_` 开头。复拍会更新同名图片，比较时将上一版图和日志另存。本机的 1.7 近景留在 `Saved/ArtReview/1.7`。1.8 的 Face 目标上移 8 厘米，NewtProfile 的视场角从 45° 改为 49°，给发冠与口须留出边距。两组采图使用同步着色器编译，避免首次载入显示灰色占位材质。
 
-| 固定机位 | 同场景游玩图 | 1.14 复核要点 |
+| 固定机位 | 同场景游玩图 | 1.15 复核要点 |
 | --- | --- | --- |
 | Reflection、Crossing | High、Low | 同机位检查殿前倒影、朱栏露出和桥下净空。满水时三组桥体隐藏，退水后浮叶应退尽。 |
 | Reeds、Lattice、Corbel | Bridge、Cloak | 对照岸边叠石、水草、栏杆和柱础。检查行走视角的阵卫轮廓和角色肩颈是否与朱栏混在一起。 |
+| Shut、Ajar、Passage | Gate | 对照板门、水封解除和渊将已净化三种状态。镜头位置、目标和视场角保持一致。 |
+| Mullions、Treads | Sluice | 观察檐下光影与窗下石座，检查引水纹跨越台阶时能否连续读出边界。 |
+| Dais、Votive | Portico、Offering | 从门内确认沈汀不会一直挡住泉滴，再近看渐变玉瓣、双供豆与帷幔。 |
 | Glove、Invocation | Seal、ControllerLesson | 查看手背的水纹、拇指与四指间距和抬臂时的护肩。第二张在施印第 0.20 秒，动作进度 0.4762。 |
 | Gaze、Profile | Start | 镜头与角色中心轴的水平距离均为 183 厘米，目标点高于胶囊中心 70 厘米，水平视场角 17°。对照上睑、鼻背、唇峰与颏下的转折。 |
 | HeronRest、HeronBlink、HeronFocus | Invocation | 固定同一视角看自然、合眼和凝神。上睑覆盖虹膜，睫毛跟随眼皮，收眉时眉头低于眉尾。 |
@@ -52,6 +55,8 @@ bash Tools/jinci.sh proof
 1.10 对照基线在 `Saved/ArtReview/1.9/altar.txt`。普通视角的 Lotus、Tide、Clear 沿用前一版机位。Bloom 从同一个落脚点切入新版的锁定角度。两种净水状态的验收使用测试镜头把第二潮拨回同一时刻，完整对战另由四种准备组合验证。
 
 1.11 的旧模型基线在本机 `Saved/ArtReview/1.10/shenting.txt`。旧模型也用本轮新增的 Gaze 与 Profile 拍摄。手部两张为新版补拍，检查垂手和施印两个状态。施印截图使用原动作和原水纹特效，快速运动的发尾和冠边可见少量重影。
+
+1.15 的实机对照在本机 `Saved/ArtReview/JinCi-1.15.html`，六张改动前的新增近景与相机参数存于 `Saved/ArtReview/1.14/hall.txt` 同目录。`bash Tools/portico_reel.sh` 以四个三秒运镜记录直棂、铺首、沈汀和供台。各镜头预热 24 帧，后两段预置退水及桥上三名守卫净化状态。
 
 1.14 的同机位对照在本机 `Saved/ArtReview/JinCi-1.14.html`，前一版角色镜头来自 `Saved/ArtReview/1.13/`。同高度正侧脸与头肩、全身、背面、手势、跨阶均可回看。三张表情特写以测试参数固定形态。另用 `bash Tools/heron_reel.sh` 在四段运镜中检查自然眨眼、施印、回响和披巾。不向玩家旅程写入测试数据。
 
