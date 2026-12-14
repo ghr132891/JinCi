@@ -488,8 +488,8 @@ python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/TarnNew[12].cs
 
 ```bash
 bash Tools/benchmark.sh LangyuOld1 oldjiyue
-bash Tools/benchmark.sh LangyuNew1 court
-bash Tools/benchmark.sh LangyuNew2 court
+bash Tools/benchmark.sh LangyuNew1 oldlangyu
+bash Tools/benchmark.sh LangyuNew2 oldlangyu
 bash Tools/benchmark.sh LangyuOld2 oldjiyue
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/LangyuOld[12].csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/LangyuNew[12].csv
@@ -545,4 +545,30 @@ bash Tools/benchmark.sh LingguangNew2 gallery
 bash Tools/benchmark.sh LingguangOld2 oldloft
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/LingguangOld[12].csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/LingguangNew[12].csv
+```
+
+## 1.35 沈汀 · 怀瑾
+
+2026 年 12 月 15 日，Apple M4、24 GB，UE 5.9 Mac Development，Metal，1920 × 1080。献殿高水位，沈汀背对相机，视点（−4593.9233，84，673.6093），俯角 10°。按朗玉、怀瑾、怀瑾、朗玉的顺序独立启动。同一个构建，两版均保留相同的地图和光照。每次采集 520 帧，去掉前 120 帧。合并同版两轮原始帧后再取第 95 百分位。
+
+| 版本与轮次 | 帧数 | 平均帧时 ms | 帧 / 秒 | 第 95 百分位 ms | GPU ms | 游戏线程 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| HuaijinOld1 | 400 | 20.93 | 47.78 | 22.39 | 20.52 | 1.44 |
+| HuaijinOld2 | 400 | 20.48 | 48.83 | 21.83 | 20.10 | 1.44 |
+| 朗玉合并 | 800 | 20.70 | 48.30 | 22.18 | 20.31 | 1.44 |
+| HuaijinNew1 | 400 | 20.97 | 47.69 | 22.45 | 20.57 | 1.43 |
+| HuaijinNew2 | 400 | 20.96 | 47.71 | 22.59 | 20.58 | 1.41 |
+| 怀瑾合并 | 800 | 20.96 | 47.70 | 22.47 | 20.57 | 1.42 |
+
+怀瑾比朗玉多 960 个三角面。平均帧时和 GPU 耗时各增加 0.26 毫秒，游戏线程均值减少 0.02 毫秒。朗玉两轮的平均帧时相差 0.45 毫秒，超过两版的合并差值。两版场景实例均值为 367.97 和 358.59。样本不足以将耗时差异归因于模型。两版均未达到每秒 60 帧，仍需另测面部特写和交战场景。
+
+复测请更换标签，保留已有 CSV。
+
+```bash
+bash Tools/benchmark.sh HuaijinOld1 oldlangyu
+bash Tools/benchmark.sh HuaijinNew1 court
+bash Tools/benchmark.sh HuaijinNew2 court
+bash Tools/benchmark.sh HuaijinOld2 oldlangyu
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/HuaijinOld[12].csv
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/HuaijinNew[12].csv
 ```

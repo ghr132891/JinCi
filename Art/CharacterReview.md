@@ -1,6 +1,6 @@
 # 沈汀与水宫异象 · 美术复核
 
-## 1.34 造型依据
+## 1.35 造型依据
 
 沈汀的造型依据是英俊、沉稳的古风青年男主。嵌玉莲冠、偏分碎发、飞鹭云肩和露指护手是本作的造型细化。重塑五官后补拍正侧脸，在檐下检查眼睑、发际、鼻梁和下颌，再以背面马尾、披巾与水纹扣核对游玩时的轮廓。建模、权重与复验步骤见[行泉使沈汀](PilgrimRig.md)。
 
@@ -75,17 +75,17 @@ bash Tools/jinci.sh proof
 
 ## 导入与回读
 
-[可执行的 UE 导入脚本](../Tools/atelier_import.py)与[材质生成器](../Tools/atelier_materials.py)保留 `/Game/Atelier` 的原男主与巨鲵。当前[巨鲵](Grotto.md)在 `/Game/Deep`，水面和潭底在 `/Game/Tarn`，上一套水面、潭底和旧版巨鲵在 `/Game/Abyss`，更早一版保留在 `/Game/Mire`。当前男主存于 `/Game/Langyu`，面部、青丝、金饰和织锦使用[独立材质](../Tools/langyu_materials.py)。现有工程可直接运行。在工程根目录用以下命令只读复核。
+[可执行的 UE 导入脚本](../Tools/atelier_import.py)与[材质生成器](../Tools/atelier_materials.py)保留 `/Game/Atelier` 的原男主与巨鲵。当前[巨鲵](Grotto.md)在 `/Game/Deep`，水面和潭底在 `/Game/Tarn`，上一套水面、潭底和旧版巨鲵在 `/Game/Abyss`，更早一版保留在 `/Game/Mire`。当前男主存于 `/Game/Huaijin`，面部、青丝、金饰和织锦使用[独立材质](../Tools/huaijin_materials.py)。现有工程可直接运行。在工程根目录用以下命令只读复核。
 
 ```bash
 ED="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 "$ED" "$PWD/JinCi.uproject" '-ini:Engine:[ConsoleVariables]:Interchange.FeatureFlags.Import.FBX=False' \
-  -ModelContextProtocolPort=8611 -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiLangyu -JinCiHeroOnly \
+  -ModelContextProtocolPort=8611 -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiHuaijin -JinCiHeroOnly \
   -run=pythonscript -script="$PWD/Tools/atelier_import.py" -unattended -nullrhi \
   -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding -stdout -FullStdOutLogOutput
 ```
 
-仅在缺失精修资源的开发副本中，按[沈汀源模型](PilgrimRig.md)和[旧版巨鲵分件](Grotto.md)生成 FBX。新男主网格来自 `Saved/Langyu/mesh/SK_ShenTingLangyu.fbx`。把 `-JinCiLangyu` 换成 `-JinCiJiyue` 可回读 1.29 至 1.31 的男主，换成 `-JinCiHeng` 可回读 1.26 至 1.28 的男主，换成 `-JinCiLan` 可回读 1.23 至 1.25 的男主，换成 `-JinCiYun` 可回读 1.20 至 1.22 的男主，换成 `-JinCiJade` 可回读 1.17 至 1.19 的男主，换成 `-JinCiHeron` 可回读 1.14 至 1.16 的男主，换成 `-JinCiWillow` 可回读 1.11 至 1.13 的男主。不指定版本时回读 1.8 的男主。去掉 `-JinCiHeroOnly` 可一并检查旧版巨鲵。在上述命令中加 `-JinCiAtelierApply` 只补缺失资产，再移除开关重新打开进程读回。已有资源只核验，避免覆盖美术手动编辑。核对 `JC_HERON_IMPORT`、`JC_ATELIER_RIG` 和 `JC_ATELIER_OK`。没有本地 FBX 清单时，回读仍核验网格、骨骼、动作和材质，跳过与生成清单的面数和尺寸比较。
+仅在缺失精修资源的开发副本中，按[沈汀源模型](PilgrimRig.md)和[旧版巨鲵分件](Grotto.md)生成 FBX。新男主网格来自 `Saved/Huaijin/mesh/SK_ShenTingHuaijin.fbx`。把 `-JinCiHuaijin` 换成 `-JinCiLangyu` 可回读 1.32 至 1.34 的男主，换成 `-JinCiJiyue` 可回读 1.29 至 1.31 的男主，换成 `-JinCiHeng` 可回读 1.26 至 1.28 的男主，换成 `-JinCiLan` 可回读 1.23 至 1.25 的男主，换成 `-JinCiYun` 可回读 1.20 至 1.22 的男主，换成 `-JinCiJade` 可回读 1.17 至 1.19 的男主，换成 `-JinCiHeron` 可回读 1.14 至 1.16 的男主，换成 `-JinCiWillow` 可回读 1.11 至 1.13 的男主。不指定版本时回读 1.8 的男主。去掉 `-JinCiHeroOnly` 可一并检查旧版巨鲵。在上述命令中加 `-JinCiAtelierApply` 只补缺失资产，再移除开关重新打开进程读回。已有资源只核验，避免覆盖美术手动编辑。核对 `JC_HERON_IMPORT`、`JC_ATELIER_RIG` 和 `JC_ATELIER_OK`。没有本地 FBX 清单时，回读仍核验网格、骨骼、动作和材质，跳过与生成清单的面数和尺寸比较。
 
 ## 接回工程时检查
 
@@ -96,6 +96,16 @@ ED="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Content
 脚本检测图像数量、分辨率、文件完整性、重复画面和生成时间。通过脚本后仍需目视检查轮廓、穿插和材质表现。
 
 1.16 的对照页在本机 `Saved/ArtReview/JinCi-1.16.html`。沿用 1.15 的四个木伶固定机位与三个游玩视角，额外记录长指扣梁、退掌和幡铃。用 `bash Tools/theatre_reel.sh` 以每秒 30 帧录制 12 秒演示。最后一段通过预设解索状态展示配重落下。
+
+### 1.35 沈汀 · 怀瑾
+
+打开本机的 `Saved/ArtReview/JinCi-1.35.html`，切换朗玉与怀瑾。19 组画面含 13 组固定近景、3 组方形肖像和 3 组游玩镜头。原图在 `Saved/ArtReview/1.35`，旧版在其下的 `before`。复拍方法见[行泉使沈汀](PilgrimRig.md)。
+
+1. 先看 HeroBrow 和 HeroTurn。试作的眉头偏重，额角有几处黑缝，下唇下方像一道深线。二稿重新梳理眉毛、补齐发根，减轻唇下阴影，调整鼻根、鼻尖和颏尖的转折。对照 Gaze、Profile 和 ThreeQuarter 看日常光线下的眉弓与轮廓。耳后仍有较硬的阴影。
+2. 对照 HeronRest、HeronFocus 和 HeronBlink。看褐色虹膜在凝神时露出多少，合眼时还有没有亮点。短片 `Saved/ArtReview/JinCi-Huaijin-1.35.mp4` 可看连续眨眼、转场和施印。四段各三秒，使用固定时间步长。
+3. 用 HeroCoat 和 HeronSilk 看贴颈处。二稿把一圈暗边改成两片交叠的青瓷色内领。Invocation 能看到袖口水纹。用 Start、Cloak 和 Seal 看背面发冠、马尾和肩线，复核正常视距下的角色轮廓。披巾与发束仍由骨骼带动，近景保留风格化造型。
+
+**邑姜之影原画复核**　2026 年 12 月 15 日，重新放大查看第 23 区下方海报并对读第 26 区。以屏幕方向为准，原画里右侧黑水升过手腕向内回钩，左侧低伏，膝前一股粗流扭成 S 形落向水面。闭眼和金冠见 Diadem、Stillness，披帛、露出的前臂和垂掌见 Brocade。当前 Undercurl 能看清高低钩，但膝前黑水分开过早，Lotus 正面暗裙与莲瓣占的面积较大，手指也较直。下一轮优先让黑水在膝前交叠，往下逐渐混入泥浆，留出垂指和泉滴的空隙。火焰冠芯、莲瓣与提示灯是游戏演绎。复拍落柱、第二潮和净水状态时，检查暗裙何时显露与施印提示是否清楚。模型本轮仍沿用 1.27。
 
 ### 1.34 高梁戏台 · 棂下天光
 
@@ -113,7 +123,7 @@ ED="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Content
 
 **1.33 留给戏台的复核项**　从沈汀身后的 Rafters 和 Puppet 看，梁端和悬索仍能看到平直的圆柱截面，后墙等距重复的窗格与深色木臂同色。下一轮先回看晋祠实景里的梁头、栏槛和窗棂，再调整高梁戏台的木构、透光与投影。保持井沿通行范围和两侧机关红结的辨识度。
 
-**沈汀的下一轮近景**　1.33 复拍沿用朗玉。ThreeQuarter 里高马尾和青玉冠分得开，HeronRest 的虹膜上缘仍贴近眼皮，鼻梁两侧的阴影偏直。Profile 在耳后到颈侧有几条偏硬的竖向阴影。保留青年的眉峰与下颌线，重点看抬眼、侧转时的眼睑贴合、鼻唇转折和耳后发根。
+**沈汀旧版近景**　1.33 复拍沿用朗玉。ThreeQuarter 里高马尾和青玉冠分得开，HeronRest 的虹膜上缘仍贴近眼皮，鼻梁两侧的阴影偏直。Profile 在耳后到颈侧有几条偏硬的竖向阴影。保留青年的眉峰与下颌线，重点看抬眼、侧转时的眼睑贴合、鼻唇转折和耳后发根。
 
 ### 1.32 沈汀 · 朗玉
 

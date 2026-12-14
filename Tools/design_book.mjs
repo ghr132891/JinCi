@@ -36,42 +36,82 @@ function image(id, file, alt) {
   return '<img id="'+id+'" src="__capture_'+id+'__" alt="'+esc(alt)+'">';
 }
 async function embed(source) {
-  const encoded = new Map();
-  let library, prior;
-  // Keep memory bounded while encoding the native-resolution pictures.
   const pairs = [...figures];
-  async function encode([id,path],dense=false) {
-    if (existsSync(path)) {
-      library ??= (await load('sharp')).default;
-      const options = dense ? {lossless:true,effort:6,quality:100} : {lossless:true,effort:5};
-      const data = await library(path).webp(options).toBuffer();
-      const url = 'data:image/webp;base64,'+data.toString('base64');
-      if (dense && encoded.get(id).length<=url.length) return;
-      if (process.argv.includes('--check')) {
-        const rgba = input => library(input).ensureAlpha().raw().toBuffer();
-        assert((await rgba(path)).equals(await rgba(data)), 'Different pixels in '+id);
-      }
-      encoded.set(id,url);
-    } else {
-      prior ??= readFileSync(book,'utf8');
-      const old=prior.match(new RegExp('id="'+id+'" src="(data:image/(?:png|webp);base64,[^"]+)"'));
+  const previous = new Map(), encoded = new Map();
+  // All image IDs, attributes and base64 payloads are ASCII. Scan once in
+  // a one-byte string, even though the rest of the book contains Chinese.
+  if (existsSync(book)) {
+    const tags = /<img id="([\w-]+)" src="(data:image\/(?:png|webp);base64,[\w+/=]+)"(?: data-pack="(fast|done)")?/g;
+    for (const [,id,url,pack] of readFileSync(book,'latin1').matchAll(tags))
+      if (figures.has(id)) previous.set(id,{url,pack});
+  }
+  const local = pairs.filter(([,path])=>existsSync(path));
+  const library = local.length ? (await load('sharp')).default : null;
+  const rgba = async input => library(input).ensureAlpha().raw().toBuffer({resolveWithObject:true});
+  async function matches(path,data) {
+    const old = await rgba(data).catch(()=>null);
+    if (!old) return false;
+    const current = await rgba(path);
+    return current.info.width===old.info.width && current.info.height===old.info.height &&
+      current.info.channels===4 && old.info.channels===4 && current.data.equals(old.data);
+  }
+  async function encode(id,path,dense=false) {
+    const options = dense ? {lossless:true,effort:6,quality:100} : {lossless:true,effort:5};
+    const data = await library(path).webp(options).toBuffer();
+    if (process.argv.includes('--check'))
+      assert(await matches(path,data),'Different pixels in '+id);
+    return 'data:image/webp;base64,'+data.toString('base64');
+  }
+  // Keep decoded buffers local to at most three active jobs. A missing
+  // source keeps the checkout fallback; a different pixel forces a rebuild.
+  async function prepare([id,path]) {
+    const old = previous.get(id);
+    if (!existsSync(path)) {
       assert(old,'Missing screenshot '+path);
-      encoded.set(id,old[1]);
+      encoded.set(id,old);
+    } else if (old && await matches(path,Buffer.from(old.url.slice(old.url.indexOf(',')+1),'base64'))) {
+      encoded.set(id,old);
+    } else {
+      encoded.set(id,{url:await encode(id,path),pack:'fast'});
     }
   }
-  for (let i=0;i<pairs.length;i+=3) await Promise.all(pairs.slice(i,i+3).map(pair=>encode(pair)));
-  // More detailed scenes can push the offline book past 100 MiB. Try
-  // stronger lossless compression on the largest local frames first.
-  const bytes = () => Buffer.byteLength(source) + pairs.reduce((n,[id])=>
-    n + encoded.get(id).length - ('__capture_'+id+'__').length,0);
-  if (bytes()>=100*1024*1024) {
-    const available = pairs.filter(([,path])=>existsSync(path));
-    available.sort(([a],[b])=>encoded.get(b).length-encoded.get(a).length);
-    for (let i=0;i<available.length && bytes()>=100*1024*1024;i+=3)
-      await Promise.all(available.slice(i,i+3).map(pair=>encode(pair,true)));
+  for (let i=0;i<pairs.length;i+=3) await Promise.all(pairs.slice(i,i+3).map(prepare));
+  console.log('Pixel-matched offline images · '+local.filter(([id])=>encoded.get(id)===previous.get(id)).length+'/'+local.length);
+  previous.clear();
+
+  // Track completed attempts even when the denser encoder was no smaller.
+  // Legacy WebP files do not record the effort. If already smaller than
+  // a normal encoding of the same pixels, skip another expensive pass.
+  async function repack([id,path]) {
+    const image = encoded.get(id);
+    if (!image.pack && image.url.startsWith('data:image/webp;')) {
+      const fast = await encode(id,path);
+      if (image.url.length<fast.length) { image.pack='done'; return; }
+      image.url=fast;
+    }
+    const dense = await encode(id,path,true);
+    if (dense.length<image.url.length) image.url=dense;
+    image.pack='done';
+  }
+  const attr = id => {
+    const {url,pack} = encoded.get(id);
+    return 'src="'+url+'"'+(pack?' data-pack="'+pack+'"':'');
+  };
+  const base = Buffer.byteLength(source)+1; // Trailing newline on disk.
+  const bytes = () => base+pairs.reduce((n,[id])=>
+    n+attr(id).length-('src="__capture_'+id+'__"').length,0);
+  const limit = 100*1024*1024;
+  if (bytes()>=limit) {
+    const available = local.filter(([id])=>encoded.get(id).pack!=='done');
+    // Try fresh and known low-effort files before probing unmarked ones.
+    available.sort(([a],[b])=>Number(!!encoded.get(b).pack)-Number(!!encoded.get(a).pack) ||
+      encoded.get(b).url.length-encoded.get(a).url.length);
+    for (let i=0;i<available.length && bytes()>=limit;i+=3)
+      await Promise.all(available.slice(i,i+3).map(repack));
     console.log('Repacked offline images losslessly · '+bytes()+' bytes');
   }
-  return source.replace(/__capture_([A-Za-z0-9-]+)__/g,(_,id)=>encoded.get(id));
+  assert(bytes()<limit,'Lossless book exceeds 100 MiB including final newline');
+  return source.replace(/src="__capture_([A-Za-z0-9-]+)__"/g,(_,id)=>attr(id));
 }
 
 const temple = image('temple','DetailProof/JinCi_Reflection.png','鱼沼水面映出圣母殿重檐，八根盘龙柱分列殿前');
@@ -138,14 +178,14 @@ const apparition = gallery([
   ['Absolution', '同一水位　·　再用铜楔，卷须退尽，清水仍会涨落。'],
 ]);
 const study = gallery([
-  ['Gaze', '正面　·　额发斜梳，发梢在眉峰上方分开。下眼睑托着褐色虹膜，瞳孔旁留有一点天光。'],
+  ['Gaze', '正面　·　剑眉在眼尾上方转折，眉梢渐细。瞳孔旁留有一点天光。'],
   ['Profile', '侧面　·　鬓角从耳廓前垂下来。沿着鼻尖往下看，唇下有一道浅凹，颏尖向前收圆。'],
 ]);
 const expressions = gallery([
   ['HeronRest', '自然　·　褐色虹膜上方映出天光，下缘有一小弧暖色。'],
   ['HeronBlink', '合眼　·　眼睑沿眼球下落，睫毛覆盖眼白。'],
   ['HeronFocus', '凝神　·　眉头下压，眉尾仍然舒展。'],
-  ['HeronSilk', '交领　·　左襟叠在右襟上方，朱边贴着象牙色内领，云肩垂向上臂。'],
+  ['HeronSilk', '交领　·　青瓷色内领在喉下向右交叠。顺着朱边向外看，云肩垂向上臂。'],
 ]);
 const gesture = gallery([
   ['Glove', '露指护手　·　铜线包边，手背缀两道水纹。'],

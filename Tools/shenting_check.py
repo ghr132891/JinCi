@@ -143,7 +143,7 @@ def sculpts(mesh):
 def iris_visibility(mesh, xyz, targets):
     """Cast frontal rays through each iris as both shape keys vary.
 
-    Langyu, Jiyue, Heng, Lan and Yun use the Lacquer slot for the iris, Skin for both lids and glints.
+    Huaijin, Langyu, Jiyue, Heng, Lan and Yun use the Lacquer slot for the iris, Skin for both lids and glints.
     Restrict the cast to the central eye so no fringe or ear is in view.
     """
     from mathutils.bvhtree import BVHTree
@@ -264,6 +264,60 @@ def fringe_clearance(mesh, xyz, targets):
     print('JC_ST_FRINGE poses=12 overlaps=0 vertex_gap_cm=%.5f' % closest, flush=True)
 
 
+def collar_clearance(mesh, xyz, samples):
+    """Find the two isolated 46 x 14 panels, then test the throat against
+    the exposed fold. The underside turns into the coat at the back."""
+    from mathutils.bvhtree import BVHTree
+    tri = read(mesh.data.loop_triangles, 'vertices', 3, np.int32)
+    slots = read(mesh.data.loop_triangles, 'material_index', 1, np.int32).ravel()
+    x, y, z = xyz.T
+    collar = (x > -7.) & (x < 12.) & (abs(y) < 9.) & (z > 43.) & (z < 58.)
+    silk = tri[(slots == mesh.data.materials.find('Silk')) & collar[tri].all(axis=1)]
+    skin = tri[(slots == mesh.data.materials.find('Skin')) &
+               ((z > 46.) & (z < 62.) & (x > -9.) & (abs(y) < 10.))[tri].all(axis=1)]
+    assert len(skin) > 2000
+    # The seam does not share vertices with the body of the garment.
+    edges = {}
+    for a, b, c in silk.tolist():
+        edges.setdefault(a, set()).update((b,c))
+        edges.setdefault(b, set()).update((a,c))
+        edges.setdefault(c, set()).update((a,b))
+    panels = []
+    while edges:
+        component, todo = set(), {next(iter(edges))}
+        while todo:
+            a = todo.pop()
+            component.add(a)
+            todo.update(edges.pop(a) - component)
+        if len(component) == 46 * 14:
+            rows = np.array(sorted(component)).reshape(46, 14)
+            assert np.all(np.diff(rows.ravel()) == 1)
+            assert xyz[rows[0, 2], 0] < -4.
+            # Columns 0 and 1 curl underneath, folded into the base garment.
+            exposed = np.zeros(len(xyz), bool)
+            exposed[rows[:, 2:]] = True
+            strip = silk[exposed[silk].all(axis=1)]
+            assert len(strip) == 45 * 11 * 2
+            panels.append(strip)
+    assert len(panels) == 2
+
+    def group(faces):
+        ids, remap = np.unique(faces.ravel(), return_inverse=True)
+        indices = remap.reshape(-1, 3).tolist()
+        return lambda pos: BVHTree.FromPolygons(pos[ids].tolist(), indices, all_triangles=True)
+
+    throat = group(skin)
+    pieces = [group(f) for f in panels]
+    count = 0
+    for key, points in samples.items():
+        target = throat(points)
+        for side, strip in enumerate(pieces):
+            contacts = target.overlap(strip(points))
+            assert not contacts, (key, side, len(contacts))
+            count += 1
+    assert count == 162
+    print('JC_ST_COLLAR', count, 'overlaps=0', flush=True)
+
 def sleeve_clearance(mesh, weights, bind, samples):
     """Check the weighted upper sleeves against head, neck and ponytail."""
     from mathutils.bvhtree import BVHTree
@@ -310,16 +364,18 @@ def check(source, fbx, manifest):
     assert not rig.data.bones['Waist'].use_connect
     expected = diagnose(mesh, rig, bind, 'SOURCE')
     faces=sculpts(mesh)
-    if any(model in fbx.name for model in ('Heron', 'Jade', 'Yun', 'Lan', 'Heng', 'Jiyue', 'Langyu')):
+    if any(model in fbx.name for model in ('Heron', 'Jade', 'Yun', 'Lan', 'Heng', 'Jiyue', 'Langyu', 'Huaijin')):
         assert faces
     samples = {}
     for key, bones, points in poses(rig, bind, mesh):
         np.testing.assert_allclose(bones, moves[key], atol=1e-4, err_msg=str(key))
         samples[key] = points
-    highlight_check=any(model in fbx.name for model in ('Langyu','Jiyue','Heng'))
+    highlight_check=any(model in fbx.name for model in ('Huaijin','Langyu','Jiyue','Heng'))
     detailed_eyes=highlight_check or 'Lan' in fbx.name
     if detailed_eyes:
         sleeve_clearance(mesh, expected[1], bind, samples)
+    if 'Huaijin' in fbx.name:
+        collar_clearance(mesh, expected[0], samples)
     for clip in CLIPS:
         frames = [v for (name, _), v in samples.items() if name == clip]
         motion = max(np.abs(x - frames[0]).max() for x in frames)
@@ -340,7 +396,7 @@ def check(source, fbx, manifest):
         iris_visibility(mesh, actual[0], reopened)
     if detailed_eyes:
         iris_angles(mesh, actual[0], reopened, glints=highlight_check)
-    if 'Jiyue' in fbx.name or 'Langyu' in fbx.name:
+    if 'Jiyue' in fbx.name or 'Langyu' in fbx.name or 'Huaijin' in fbx.name:
         fringe_clearance(mesh, actual[0], reopened)
     for name,coords in faces.items():
         np.testing.assert_allclose(coords,reopened[name],atol=.0001)

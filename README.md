@@ -16,6 +16,8 @@ UE 5.9.0 C++ 第三人称动作解谜原型。新旅程从山门开始，经水�
 
 两条支线可分别完成。走水宫能取得铜楔与蓑衣，走高梁能布置盘龙柱。净化邑姜之影后，可回访庭院或在殿前按 E 独立重演。高梁侧廊和独立绕行窄道、完整结算和演出、按键重映射、单独删除旅程与发行包尚未完成。
 
+**1.35　沈汀 · 怀瑾**　沈汀束发戴青玉莲冠，细鬓掠过耳前。剑眉从眼尾上方向外收，褐色虹膜里留着一点天光。青瓷色内领在喉下交叠，袖口绣了两道水纹。查看[可编辑源模型](Art/JinCi_ShenTingHuaijin.blend)、[UE 角色和四种材质](Content/Huaijin)、[动作检查](Art/PilgrimRig.md)和[实机对照](Art/CharacterReview.md)。在开发版加 `-JinCiOldLangyu` 可切回朗玉。
+
 **1.34　高梁戏台 · 棂下天光**　从廊口隔井看过去，木伶的长臂落在雾青直棂前。靠近时看斗拱的卷头、额枋的花心和攀梁两端的铜箍。开发版加 `-JinCiOldLoft` 可切回 1.33 的上层木构。[Blender 装配](Art/JinCi_Lingguang.blend) · [UE 网格和材质](Content/Lingguang) · [晋祠参考与复拍](Art/Rafters.md)
 
 **1.33　千手木伶 · 牵丝**　进高梁戏台，先看面具下方单独摆动的长幡。上方两手交替扣梁，下方十手一起张开时留意脚下的浊雨。沿梁廊找三枚红结解索。[Blender 装配](Art/JinCi_Qiansi.blend) · [UE 模型和材质](Content/Qiansi) · [原画依据、动态抽检与复拍](Art/Rafters.md)。开发版加 `-JinCiOldNuo` 可看上版木伶。

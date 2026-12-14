@@ -7,7 +7,7 @@ ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 dir="${2:-Saved/ArtReview/1.32}"
 opts=(-JinCiPortraits -JinCiHeroAlbum)
 case "${1:-new}" in
-    new) model=Langyu ;;
+    new) model=Langyu; opts+=(-JinCiOldLangyu) ;;
     old) dir="$dir/before"
          opts+=(-JinCiOldJiyue)
          model=Jiyue ;;
