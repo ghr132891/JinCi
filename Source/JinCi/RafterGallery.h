@@ -44,11 +44,15 @@ private:
     StringSet Knots[3];
     WingSet Wings[2];
     Piece *Doll=nullptr, *Weight=nullptr, *LiftCord=nullptr, *ExitMark=nullptr, *ExitPulse=nullptr;
+    Piece* MaskFace=nullptr;
+    UInstancedStaticMeshComponent *Links=nullptr, *Palms[2]={}, *Votives=nullptr;
+    double Gesture=0, Lean=0, Tip=0, LastPoseTime=-1;
     Piece *Hands[2]={}, *Burst[2]={}, *Danger=nullptr, *ClockFace=nullptr, *Cloud=nullptr;
     UInstancedStaticMeshComponent *Drops=nullptr, *Spray=nullptr;
     UPointLightComponent* WarningLamp=nullptr;
     TArray<Piece*> Drawables;
     TArray<FTransform> Scratch;
+    TArray<FTransform> PreviousPose[4];
     int32 LastMask=-1;
     bool Built=false;
     void BuildEffects();

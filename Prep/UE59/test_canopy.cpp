@@ -1,5 +1,7 @@
 #include "../../Source/JinCi/Canopy.h"
+#include "../../Source/JinCi/MulingPose.h"
 #include <cassert>
+#include <cmath>
 #include <cstdio>
 
 using namespace JinCi;
@@ -139,6 +141,109 @@ void TestCycle(int Hz)
     assert(C.Active==0 && C.Mask==0);
 }
 
+void TestMulingSignal(int Hz)
+{
+    using namespace Muling;
+    Canopy C;
+    C.Restore(3,false);
+    const float Dt=1.f/Hz;
+    // Play through the standard warning, a bell delay and the longer warning.
+    // The first wet frame must take over at full extension, without a reset.
+    assert(Signal(0,0,0)==0 && Signal(1,0,0)==0);
+    for (int Frames : {3*Hz/2,5*Hz/2})
+    {
+        double Prev=0;
+        for (int N=1;N<=Frames;++N)
+        {
+            C.Step(Dt,East);
+            if (N==1 && Frames==3*Hz/2) assert(C.Delay());
+            assert(C.Duration*Hz==Frames);
+            const double Now=Signal(C.Warning,C.Duration,C.Rain);
+            assert(Now>=Prev && Now<=1 && Now-Prev<=1.51/Frames);
+            if (N==Frames/2) assert(std::abs(Now-.5)<.76/Frames);
+            if (N==Frames) assert(C.Rain==2.5f && !C.Warning && Now==1 && Prev>.998);
+            else assert(!C.Rain && C.Warning>0);
+            Prev=Now;
+        }
+        for (int N=0;N<5*Hz/2;++N)
+        {
+            C.Step(Dt,East);
+            const double Now=Signal(C.Warning,C.Duration,C.Rain);
+            assert(Now<=Prev && Now>=0 && Prev-Now<=1.51*Dt/.57);
+            if (C.Rain>=.57f) assert(Now==1);
+            Prev=Now;
+        }
+        assert(Prev==0 && C.Active==-1);
+        Advance(C,East,3*Hz,Dt);
+        assert(C.Warning==C.Duration && Signal(C.Warning,C.Duration,C.Rain)==0);
+    }
+}
+
+void CheckMulingRods(int I,int Side,const Muling::Bend& B)
+{
+    using Muling::Point;
+    // Rest distances squared in cm. Protect the exported rig against accidental
+    // changes of pivot or scale when posing the six different pairs of arms.
+    constexpr int Lengths[][2]={
+        {27881,12942},{30315,20723},{24890,21037},
+        {22193,21102},{22469,31866},{15603,18084}
+    };
+    const auto& A=Muling::Arms[I];
+    auto Place=[&](Point Root,Point From,Point To,double Angle,int Link)
+    {
+        // Match the two absolute local +X rotations used by RafterGallery.
+        const double R=Side*Angle*std::acos(-1.)/180.;
+        const double X=To.X-From.X,Y=Side*(To.Y-From.Y),Z=To.Z-From.Z;
+        const Point End{Root.X+X,Root.Y+Y*std::cos(R)-Z*std::sin(R),
+                        Root.Z+Y*std::sin(R)+Z*std::cos(R)};
+        const double DY=End.Y-Root.Y,DZ=End.Z-Root.Z;
+        assert(std::abs(X*X+DY*DY+DZ*DZ-Lengths[I][Link])<1e-8);
+        assert(Side*End.Y>0);
+        return End;
+    };
+    const Point Base{A.Base.X,Side*A.Base.Y,A.Base.Z};
+    const auto Elbow=Place(Base,A.Base,A.Elbow,B.Shoulder,0);
+    const auto Wrist=Place(Elbow,A.Elbow,A.Wrist,B.Elbow,1);
+    if (I<2) assert(Wrist.Z>240);
+    if (I>=4) assert(Wrist.Z<150);
+}
+
+void TestMulingFall(int Hz)
+{
+    using namespace Muling;
+    static_assert(sizeof(Arms)/sizeof(Arms[0])==6);
+    const double Impact=(std::sqrt(65.*65+4.*490*130)-65)/(2.*490);
+    auto Prev=Drop::Sample(-1);
+    assert(Prev.Descent==0 && Prev.BodyFall==0 && Prev.Collapse==0);
+    for (int N=0;N<=std::ceil(1.2*Hz);++N)
+    {
+        const double T=double(N)/Hz;
+        const auto Pose=Drop::Sample(T);
+        assert(Pose.Descent>=Prev.Descent && Pose.BodyFall>=Prev.BodyFall);
+        assert(Pose.Collapse>=Prev.Collapse && Pose.Collapse<=1);
+        if (T<Impact) assert(!Pose.BodyFall && !Pose.Collapse);
+        else assert(std::abs(Pose.Descent-Pose.BodyFall-130)<1e-8);
+        for (int S : {-1,1}) for (int I=0;I<6;++I)
+        {
+            const auto Idle=Flex(I,S,T,0,0), Lifted=Flex(I,S,T,1,0);
+            // Lower hands rise further than the two pairs beside the crown.
+            const double Lift=I<2 ? 3. : I==5 ? 12. : 8.;
+            assert(std::abs(Lifted.Shoulder-Idle.Shoulder-Lift)<1e-8);
+            assert(std::abs(Lifted.Elbow-Idle.Elbow-(13-I))<1e-8);
+            const auto B=Flex(I,S,T,1,Pose.Collapse);
+            CheckMulingRods(I,S,Idle);
+            CheckMulingRods(I,S,B);
+            assert(B.Shoulder>=-24 && B.Shoulder<=15.7 && B.Elbow>=-29 && B.Elbow<=18.4);
+            assert(B.Palm>=-24 && B.Palm<=8.7 && B.Twist>=-12 && B.Twist<=26);
+            if (Pose.Collapse==1)
+                assert(B.Shoulder==-14-2*I && B.Elbow==I-29 && B.Palm==-24 && B.Twist==26);
+        }
+        Prev=Pose;
+    }
+    const auto End=Drop::Sample(1.2);
+    assert(Prev.Descent==End.Descent && std::abs(End.BodyFall-653.6)<1e-8 && End.Collapse==1);
+}
+
 void TestPending()
 {
     Canopy C;
@@ -240,7 +345,13 @@ int main()
 {
     TestOrders();
     TestHolds();
-    for (int Hz : {30,60,120,144}) TestCycle(Hz);
+    for (int Hz : {30,60,120,144})
+    {
+        TestCycle(Hz);
+        TestMulingSignal(Hz);
+        TestMulingFall(Hz);
+    }
+    std::puts("PASS Muling: six arm pairs, warning to rain, counterweight contact and collapse at 30/60/120/144 Hz");
     TestPending();
     TestFeathers();
     std::puts("PASS canopy: six orders, holds, rain and bell timing at 30/60/120/144 Hz, recovery, two patrols, wind and unbinding");

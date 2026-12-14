@@ -1430,7 +1430,7 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
     StageTime+=Dt;
-    const float Wait=Stage==120 ? .9f : Stage==0 ? 6.f : Stage==5 ? 2.6f : Stage==31 ? .33f : Stage==32 ? 1.f : Stage==9 ? .93f : (Stage==10 || Stage==26) ? .19f : 1.5f;
+    const float Wait=Stage==128 ? .68f : Stage==120 ? .9f : Stage==0 ? 6.f : Stage==5 ? 2.6f : Stage==31 ? .33f : Stage==32 ? 1.f : Stage==9 ? .93f : (Stage==10 || Stage==26) ? .19f : 1.5f;
     if (StageTime<Wait) return;
     StageTime=0;
     auto Shot=[](FString Name) {
@@ -1679,6 +1679,35 @@ void ACourtRunner::TakeProof(float Dt)
         ArtCamera(Palace::Third+FVector(405,18,94),Palace::Third+FVector(138,-82,57),46);
         break;
     case 120: Shot(TEXT("JinCi_NewtCall")); break;
+    case 121:
+        Below.Foes[5].Mist=0;
+        Progress.HasWedge=true;
+        OpenLoft();
+        if (!Gallery || !Gallery->Ready())
+        {
+            UE_LOG(LogTemp,Error,TEXT("JC_FAIL portrait loft"));
+            FPlatformMisc::RequestExit(false);
+            break;
+        }
+        ArtCamera({1860,3840,4620},{2900,3950,4800},54);
+        break;
+    case 122: Shot(TEXT("JinCi_Suspended")); break;
+    case 123: ArtCamera({2395,3830,4637},{2785,3950,4740},49); break;
+    case 124: Shot(TEXT("JinCi_Mask")); break;
+    case 125:
+        Crown.Mask=3;
+        ArtCamera({1840,4120,4725},{2900,3950,4920},71);
+        break;
+    case 126: Shot(TEXT("JinCi_Tension")); break;
+    case 127:
+        Crown.Restore(3,true);
+        WeightTime=0;
+        ArtCamera({1840,4120,4725},{2900,3950,4720},71);
+        break;
+    case 128:
+        UE_LOG(LogTemp,Display,TEXT("JC_PORTRAIT_LOFT mask=%d fall=%.3f"),Crown.Mask,WeightTime);
+        Shot(TEXT("JinCi_Impact"));
+        break;
 #endif
     default: FPlatformMisc::RequestExit(false);
     }

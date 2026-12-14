@@ -84,21 +84,25 @@ def inspect_frame(name, started, size=(1400, 850)):
 
 
 def portraits():
-    log = inspect_log("portraits", "JC_PORTRAIT_STEP", "landed=1", zones=("court",))
+    log = inspect_log("portraits", "JC_PORTRAIT_STEP", "landed=1", "JC_RAFTERS ready=1", zones=("court",))
+    fall = re.findall(r'JC_PORTRAIT_LOFT mask=7 fall=(\d+\.\d+)', log)
+    require(len(fall) == 1 and abs(float(fall[0]) - .7) <= .04, "木伶近景未捕捉到第三索解开后的坠落阶段")
     command = (ROOT / "Tools/jinci.sh").read_text()
     expected = ["JinCi_" + s for s in re.search(r"for portrait in (Face [^;]+); do", command)[1].split()]
     shots = re.findall(r'Tracing Screenshot "(JinCi_\w+)"', log)
     require(shots == expected and log.count("JC_ART_CAMERA eye=") == len(shots), "特写机位或截图顺序不符")
+    require(shots[-4:] == ["JinCi_Suspended", "JinCi_Mask", "JinCi_Tension", "JinCi_Impact"],
+            "缺少木伶倒悬、面具、偏斜或坠落画面")
     started = (ROOT / "Saved/portraits.started").stat().st_mtime_ns
     hashes = {inspect_frame(frame, started, (1600, 1000)) for frame in shots}
     require(len(hashes) == len(shots), "角色和怪物特写有重复画面")
-    print(f"通过    {len(shots)} 张角色与怪物固定近景、跨阶着地")
+    print(f"通过    {len(shots)} 张角色与怪物固定近景、跨阶着地、第三索解开后 {fall[0]} 秒的木伶坠落")
 
 
 def main():
     for name, walk, dive, order, used in (("run", "15 clues=1 pages=7", 0, "012", 3),
                                           ("sneak", "0 clues=2 pages=0", 1, "210", 2)):
-        log = inspect_log(name, "JC_WALK_COMPLETE lessons=" + walk,
+        log = inspect_log(name, "JC_WALK_COMPLETE lessons=" + walk, "JC_RAFTERS ready=1",
                           f"JC_PALACE_COMPLETE plunge={dive}", "JC_RAFTERS_COMPLETE order=" + order,
                           f"JC_ENDING_LOAD used={used} prepared=3", "JC_PRIOR_JOURNAL versions=1,2,3",
                           "JC_PASS full court traversal")

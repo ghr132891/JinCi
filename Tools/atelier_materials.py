@@ -58,18 +58,20 @@ return float4(tone,clamp(glaze,.19,.43));
 """)
 }
 
-def make(name,allow_create):
-    path=FOLDER+'/'+name
+def make(name,allow_create,*,folder=FOLDER,instanced=False,double_sided=False):
+    path=folder+'/'+name
     lib=u.EditorAssetLibrary
     if lib.does_asset_exist(path):
         obj=lib.load_asset(path)
         assert isinstance(obj,u.Material) and obj.get_editor_property('used_with_skeletal_mesh')==(name in HERO.values())
         return obj
     assert allow_create,path
-    mat=u.AssetToolsHelpers.get_asset_tools().create_asset(name,FOLDER,u.Material,u.MaterialFactoryNew())
+    mat=u.AssetToolsHelpers.get_asset_tools().create_asset(name,folder,u.Material,u.MaterialFactoryNew())
     assert mat
     local,metal,spec,code=SWATCHES[name]
-    mat.set_editor_property('two_sided',name=='M_ShenTingBrocade')
+    mat.set_editor_property('two_sided',double_sided or name=='M_ShenTingBrocade')
+    if instanced:
+        mat.set_editor_property('used_with_instanced_static_meshes',True)
     mat.set_editor_property('used_with_skeletal_mesh',name in HERO.values())
     edit=u.MaterialEditingLibrary
     def node(kind,x,y,**options):

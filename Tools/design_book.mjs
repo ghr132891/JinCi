@@ -47,14 +47,20 @@ const grotto = image('newt','DetailProof/JinCi_Newt.png','听水潭退水后的�
 const canopy = image('puppet','DetailProof/JinCi_Puppet.png','梁廊实机画面，行泉使隔着中庭望向悬在配重下方的千手木伶');
 const lotus = image('lotus','DetailProof/JinCi_Bloom.png','圣母殿实机画面，邑姜之影前方的莲瓣展开，沈汀可对莲座施印');
 const scene = (frame,caption) => `<figure class="game-frame">${frame}<figcaption>${caption}</figcaption></figure>`;
-const closeups = [
+const gallery = (items) => items.map(([name,caption]) =>
+  scene(image('art-'+name,'DetailProof/JinCi_'+name+'.png',caption),caption)).join('');
+const suspension = gallery([
+  ['Suspended', '倒悬　·　六对木臂从背脊两侧展开，残幡与风铃垂在肘下。'],
+  ['Mask', '笑面　·　铜冠下的裂纹从额心分叉，沿嘴角延至下颌。'],
+]);
+const closeups = gallery([
   ['Face', '行泉使沈汀　·　剑眉、偏分额发和朱色巾领。'],
   ['Step', '圣母殿台阶　·　左右靴底各自贴合踏面，相差 24 厘米。'],
   ['Bronze', '铜铃阵卫　·　面具、铜环与流苏在树荫下的层次。'],
   ['NewtProfile', '盲渊巨鲵　·　四足伏地，背部残鼎高出脊背。'],
   ['NewtHead', '盲渊巨鲵　·　退化眼睑、口缘垂须和斑驳的湿皮。'],
   ['NewtCall', '同一机位　·　预警时下颌张开，水波发出前合拢。'],
-].map(([name,caption]) => scene(image('art-'+name,'DetailProof/JinCi_'+name+'.png',caption),caption)).join('');
+]);
 const waves = `<svg viewBox="0 0 108 34" fill="none" stroke="currentColor" aria-hidden="true">
   <path d="M1 21q9 10 18 0t18 0 18 0 18 0 18 0 16 0M8 29q6 5 11 0 9-10 18 0t18 0 18 0 18 0q5 5 10 0" />
   <path d="M21 13h66M27 11q14 2 22-7h10q8 9 22 7M39 13v5m30-5v5M48 13v5m12-5v5" />
@@ -139,7 +145,8 @@ const sections = files.map((file, index) => {
   if (index===3) html = html.replace(/(<h3[^>]*>4\.1　溺泉守 · 盲渊巨鲵<\/h3>)/,
     '$1'+scene(grotto,'原型实机　·　双环落下后，巨鲵在池心伏地。此时既可施印，也能从高台起跳落印。'));
   if (index===3) html = html.replace(/(<h3[^>]*>4\.2　悬梁影 · 千手木伶<\/h3>)/,
-    '$1'+scene(canopy,'原型实机　·　先解三索，让外配重落下。木伶归静后，回到东侧设柱台才能布置主柱。'));
+    '$1'+scene(canopy,'原型实机　·　先解三索，让外配重落下。木伶归静后，回到东侧设柱台才能布置主柱。')+
+    '<div class="closeups">'+suspension+'</div>');
   if (index===3) html = html.replace(/(<h3[^>]*>5\.2　莲座与水面<\/h3>)/,
     '$1'+scene(lotus,'原型实机　·　莲瓣外翻后可直接施印。主柱可以永久破甲，铜楔则能止住黑水回流。'));
   if (index===4) html = html.replace(/(<h2[^>]*>进入、暂停和结束<\/h2>)/,
@@ -638,7 +645,7 @@ const ids = [...output.matchAll(/\sid="([\w-]+)"/g)].map(m=>m[1]);
 assert.equal(ids.length,new Set(ids).size,'Duplicate anchor');
 for (const [,target] of output.matchAll(/href="#([^"]+)"/g)) assert(ids.includes(target),'Unresolved #'+target);
 assert.equal((output.match(/<table\b/g)||[]).length,tableCount);
-assert.equal((output.match(/<img\b/g)||[]).length,17);
+assert.equal((output.match(/<img\b/g)||[]).length,19);
 assert(output.includes('id="wardens"') && output.includes('id="cups"'),'Missing gameplay figures');
 assert(!/src=["']https?:/i.test(output),'Remote media dependency');
 writeFileSync(book,output+'\n');
