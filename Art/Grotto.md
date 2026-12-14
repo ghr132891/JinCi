@@ -12,6 +12,37 @@
 
 盲渊巨鲵的脚掌底面在模型局部 Z=0。池底同样位于第三层原点的 Z=0。原先退水后仍有 1 至 15 厘米的上下漂动。1.7 中，水位离模型起浮高度不足 36 厘米时逐渐收小浮动，退水后脚掌落地。中水位和高水位沿用原有高度，背印的位置、净化判定和回响时机不变。1.7 的整件网格保留作对照。用[固定近景](CharacterReview.md)中的 NewtProfile 对照足底，以 NewtHead 检查面部细节。
 
+## 1.40 听水潭 · 涵光
+
+[可编辑源场景](JinCi_Hanguang.blend)　·　[UE 资产](../Content/Hanguang)　·　[台阶与高台](../Tools/hanguang_steps.py)　·　[莲柱和灯窗](../Tools/hanguang_frame.py)　·　[水面与材质](../Tools/hanguang_water.py)　·　[实机对照](CharacterReview.md)
+
+**从晋祠到听水潭**　[《人民日报海外版》对晋祠博物馆的采访](https://paper.people.com.cn/rmrbhwb/html/2024-10/08/content_26083990.htm)记述，鱼沼飞梁横跨方形水面，桥下有 34 根小八角石柱，约 0.3 米见方。听水潭是虚构地宫。高台下四根小柱沿用这一尺度，柱身收分，莲瓣承接上面的漆木横梁。沿壁另有二十根大柱和十六组灯窗。水轮台、铜饰、垂蕨和悬灯根据游玩视线设计。
+
+**落脚点与承托**　踏步前缘以深色石条和铜包角区分相邻两级。水轮灯座下压入切角垫石，侧沿用错缝石条和铜扣收边，旧水痕留在台壁上。沿墙的柱头有两层莲瓣，石筋间有垂下来的蕨叶。上一版 51 个支撑盒继续负责行走与碰撞查询，装饰网格关闭碰撞和重叠事件。两组实例沿四面墙按 756 厘米柱距排列。格窗内两扇偏冷，外两扇偏暖，每个开间中央吊一盏六棱纱灯。
+
+| 模型 | 单件三角面 | 场景数量 | 材质 |
+| --- | ---: | ---: | --- |
+| SM_HanguangSteps | 85,084 | 1 | 石材、铜饰、漆木 |
+| SM_HanguangPier | 8,890 | 20 | 石材、漆木、蕨叶 |
+| SM_HanguangLight | 3,832 | 16 | 漆木、石材、透光绢纸 |
+
+**倒影**　以潭心为坐标原点，反射方向分别与窗纸和灯心所在的竖直平面求交。两平面距中轴 1,757 和 1,686 厘米，灯心高 746 厘米。取交点在当前开间里的位置计算窗格与灯影，另用四盏平台灯和两盏池底灯的位置计算光斑。波纹在机座和柱脚旁打散高光。青色三道水纹和悬环仍由巨鲵与玩法组件绘制。水面采用材质近似，无法完整反映动态角色和遮挡关系。六棱灯沿用绢纸材质，未逐盏增加动态灯。
+
+**石料**　石材随水位压暗，退水后保留两道浅色沉积带。池底按机座、两列台阶和高台下方柱脚的位置补近地阴影。石、木、铜、植被和池底共用五个动态材质实例，仅在水位变化时更新。首轮近景下灰石颗粒对比过强，水面亮斑太宽。第二版减淡斑点与叶尖，收窄灯影，并在远处保留柱间暗部。
+
+**复验**　从 Blender 源场景和三个 FBX 分别量取 31 处原高程，包括两处与池底齐平的台阶。其余 29 处各向左右偏移 78 厘米，用宽 10 厘米的三个接触点检查脚下支撑。单条射线可能落入灰缝，要求至少一条命中踏面，第二条误差小于 1 毫米，最深处不超过 4.01 厘米，任一点都不得超出台面 0.01 厘米。原中心与两侧最高接触点的最大高程偏差为 0.000061 厘米。检查另核对高台四脚、沿墙柱础和 36 个链接副本。帧耗见[同机位记录](Performance.md)。
+
+在工程根目录执行下列命令。生成的草稿与 FBX 位于 `Saved/Hanguang/mesh`。复验优先读取已发布的源文件。UE 用下方 1.31 的回读命令加 `-JinCiHanguang`，缺件时在开发副本另加 `-JinCiHanguangApply`。开发版用 `-JinCiOldHanguang` 切换到 1.39 听水潭，仍用沉渊巨鲵。
+
+```bash
+B=/Applications/Blender.app/Contents/MacOS/Blender
+"$B" -b --factory-startup --python-exit-code 1 -P Tools/tarn.py -- --draft --hanguang
+"$B" -b --factory-startup --python-exit-code 1 -P Tools/tarn_check.py -- --hanguang
+bash Tools/hanguang_study.sh old
+bash Tools/hanguang_study.sh new
+bash Tools/hanguang_reel.sh
+```
+
 ## 1.39 溺泉守 · 沉渊
 
 [可编辑模型](JinCi_Chenyuan.blend)　·　[UE 资产](../Content/Chenyuan)　·　[宽吻与退化眼](../Tools/chenyuan_face.py)　·　[肩背与侧腹](../Tools/chenyuan_body.py)　·　[残鼎](../Tools/chenyuan_relic.py)　·　[湿皮和铜锈](../Tools/deep_materials.py)
@@ -32,7 +63,7 @@ B=/Applications/Blender.app/Contents/MacOS/Blender
 "$B" -b --factory-startup --python-exit-code 1 -P Tools/abyss_check.py -- --chenyuan
 ```
 
-UE 回读沿用下方 1.13 命令，加 `-JinCiChenyuan`。缺少这套资产时，保留原件并在开发副本中另加 `-JinCiMireApply` 创建。开发版用 `-JinCiPortraits -JinCiAbyssStudy` 复拍九张，加 `-JinCiOldDeep` 在相同石岸和水面下切回蚀鼎。用 `bash Tools/chenyuan_reel.sh` 录制和解码 360 帧动作。另见[帧耗记录](Performance.md)。
+UE 回读沿用下方 1.13 命令，加 `-JinCiChenyuan -JinCiOldHanguang`。缺少这套资产时，保留原件并在开发副本中另加 `-JinCiMireApply` 创建。开发版用 `-JinCiOldHanguang -JinCiPortraits -JinCiAbyssStudy` 复拍九张，加 `-JinCiOldDeep` 在相同石岸和水面下切回蚀鼎。用 `bash Tools/chenyuan_reel.sh` 录制和解码 360 帧动作。另见[帧耗记录](Performance.md)。
 
 ## 1.31 听水潭 · 石岸水影
 

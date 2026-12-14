@@ -1,4 +1,4 @@
-"""B3 listening pool. All lengths in cm. Run in Blender with -- --draft."""
+"""B3 listening pool. All lengths in cm. Run in Blender with -- --draft [--hanguang]."""
 from math import sin,cos,pi
 from pathlib import Path
 from random import Random
@@ -10,9 +10,11 @@ sys.path.insert(0,str(root/'Tools'))
 from pilgrim_shapes import colour,value,joint,solid,scene,slots,export_meshes
 import tarn_pier,tarn_steps
 
-out=root/'Saved/Tarn/mesh'
+hanguang='--hanguang' in sys.argv
+prefix='Hanguang' if hanguang else 'Tarn'
+out=root/'Saved'/prefix/'mesh'
 out.mkdir(exist_ok=True,parents=True)
-dest=root/'Art/JinCi_Tarn.blend'
+dest=root/'Art'/('JinCi_'+prefix+'.blend')
 if '--publish' in sys.argv and dest.exists():
     raise FileExistsError(dest)
 
@@ -76,11 +78,17 @@ def clerestory():
         piece(k*36,-42,938,17,11,17,teal,angle=pi/4)
         piece(k*36,-49,938,7,5,7,bronze,angle=pi/4)
 
-tarn_pier.build()
-tarn_steps.build()
-clerestory()
+if hanguang:
+    import hanguang_frame, hanguang_steps
+    hanguang_frame.pier()
+    hanguang_steps.build()
+    hanguang_frame.clerestory()
+else:
+    tarn_pier.build()
+    tarn_steps.build()
+    clerestory()
 manifest,objects=export_meshes('SM_',out,sharp_angle=.65)
-assert set(objects)=={'TarnSteps','TarnPier','TarnLight'}
+assert set(objects)=={prefix+k for k in ('Steps','Pier','Light')}
 for name,info in manifest.items():
     print('JC_TARN_SOURCE',name,info['triangles'],info['slots'],info['bounds'])
     assert 0<len(info['slots'])<=4
@@ -89,7 +97,7 @@ for name,info in manifest.items():
 # Linked copies in a separate collection form the authoring preview.
 preview=b.data.collections.new('Listening pool')
 scene.collection.children.link(preview)
-for name,n,y in [('TarnPier',5,1745),('TarnLight',4,1800)]:
+for name,n,y in [(prefix+'Pier',5,1745),(prefix+'Light',4,1800)]:
     seed=objects[name]
     for i in range(4):
         a=i*pi/2
@@ -115,4 +123,4 @@ for area in b.context.screen.areas:
         view.region_3d.view_rotation=(target-eye).to_track_quat('-Z','Y')
 b.context.preferences.filepaths.save_version=0
 if '--publish' in sys.argv or '--draft' in sys.argv:
-    b.ops.wm.save_as_mainfile(filepath=str(dest if '--publish' in sys.argv else out/'Tarn.blend'),compress=True)
+    b.ops.wm.save_as_mainfile(filepath=str(dest if '--publish' in sys.argv else out/(prefix+'.blend')),compress=True)

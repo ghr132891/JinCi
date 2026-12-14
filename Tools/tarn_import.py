@@ -1,4 +1,4 @@
-"""Author B3 finishes and import checked FBXs. Only fill absent assets on -JinCiTarnApply."""
+"""Author B3 finishes and import checked FBXs. Use -JinCiHanguang for 1.40. Only fill absent assets on -JinCiHanguangApply or -JinCiTarnApply."""
 from pathlib import Path
 import sys
 import unreal as u
@@ -11,10 +11,12 @@ from tarn_water import pool
 
 flags=u.SystemLibrary.get_command_line().lower()
 assert '-jinciimportgrotto' in flags
-apply='-jincitarnapply' in flags
-folder=graph.M='/Game/Tarn'
-src=root/'Saved/Tarn/mesh'
-names=['TarnSteps','TarnPier','TarnLight']
+hanguang='-jincihanguang' in flags
+edition='Hanguang' if hanguang else 'Tarn'
+apply=('-jinci'+edition.lower()+'apply') in flags
+folder=graph.M='/Game/'+edition
+src=root/'Saved'/edition/'mesh'
+names=[edition+k for k in ('Steps','Pier','Light')]
 info=sculpture_manifest(src,folder,names,apply)
 
 
@@ -80,8 +82,11 @@ return lerp(dry,dry*float3(.58,.69,.60),.45*F.x+.42*F.y);''',
           'Moss':'''return C.rgb*float3(.96,1.14,.91)*(.63+1.09*G.g)*(.98-.22*F.x);'''
         }[slot]
         base=code(slot+' patina',tint,-670,-482,C=dye,G=tex,F=frost)
+    if hanguang:
+        from hanguang_water import patina
+        base=patina(slot,base,p,frost,tex)
     output(base,'BASE_COLOR')
-    relief='.49' if rock else '.32'
+    relief=('.66' if hanguang else '.49') if rock else '.32'
     output(code('Worn relief','return normalize(float3(B.xy*'+relief+',1.));',-591,613,B=normal),'NORMAL')
     rough=dict(Stone=.57,Bed=.46,Lacquer=.42,Carving=.38,Moss=.72)[slot]
     output(code('Wet surface','return clamp(%.3f+.36*(G.r-.37)-.27*F.x-.073*F.w+.084*F.y,.158,.83);'%rough,
@@ -103,11 +108,14 @@ float3 ripple=float3(.098,.347,.387)*bands*reach;
 float3 wetglint=float3(.061,.099,.107)*F.w*(.74+.26*sin(a.x+a.y+T));
 return C*(sky+ripple)+wetglint;
 """,-536,996,P=p,F=frost,C=base,H=level,T=t)
+    if hanguang:
+        from hanguang_water import bounce
+        emit=bounce(emit,base,p,frost,level)
     output(emit,'EMISSIVE_COLOR')
 
 
 def make(slot):
-    name='Tarn'+slot
+    name=edition+slot
     path=folder+'/M_'+name
     if not graph.al.does_asset_exist(path):
         assert apply,path
@@ -116,9 +124,13 @@ def make(slot):
         mat.set_editor_property('two_sided',False)
         mat.set_editor_property('used_with_instanced_static_meshes',True)
         if slot=='Water':
-            pool(mat)
+            pool(mat,hanguang=hanguang)
         elif slot=='Sky':
-            glow=code('Diffuse light behind fretwork',"""
+            if hanguang:
+                from hanguang_water import radiance
+                glow=radiance(node('VertexColor',-1130,124),node('WorldPosition',-1130,335))
+            else:
+                glow=code('Diffuse light behind fretwork',"""
 float v=.77+.23*sin(P.x*.019+P.y*.021+P.z*.012);
 float hue=.5+.5*sin(floor((P.x+P.y+85.)/756.)*4.31);
 return C.rgb*v*float3(.55+.36*hue,.63,.66-.18*hue);
@@ -140,5 +152,6 @@ return C.rgb*v*float3(.55+.36*hue,.63,.66-.18*hue);
 
 
 mats={k:make(k) for k in ('Stone','Lacquer','Carving','Moss','Sky','Bed','Water')}
-check_sculpture(src,folder,names,mats,info,apply,'JC_TARN')
-u.log('JC_TARN_OK apply=%d'%int(apply))
+tag='JC_'+edition.upper()
+check_sculpture(src,folder,names,mats,info,apply,tag)
+u.log(tag+'_OK apply=%d'%int(apply))

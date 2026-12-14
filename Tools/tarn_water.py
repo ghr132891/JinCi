@@ -3,7 +3,7 @@ import unreal as u
 from surface_materials import node,code,output,sample
 
 
-def pool(mat):
+def pool(mat, *, hanguang=False):
     mat.set_editor_property('blend_mode',u.BlendMode.BLEND_TRANSLUCENT)
     mat.set_editor_property('shading_model',u.MaterialShadingModel.MSM_UNLIT)
     p=code('Room position','return P.xyz+float3(0.,5030.,4200.);',-2740,247,
@@ -13,7 +13,7 @@ def pool(mat):
            -2350,191,2,P=p,T=t)
     b=code('Fine ripples','return float2(P.x+.66*P.y,P.y-.66*P.x)/414.+T*float2(-.018,.012);',
            -2350,483,2,P=p,T=t)
-    wave=code('Ripples returning from the pier foot',"""
+    field=code('Ripples returning from the pier foot',"""
 float2 q=abs(P.xy);
 float2 side=q.x>q.y ? q.xy : q.yx;
 float2 toColumn=side-float2(1745.,round(side.y/756.)*756.);
@@ -22,8 +22,22 @@ float ripple=.046*sin(radius*.145-2.14*T)*exp(-radius*.006);
 float2 offset=normalize(toColumn+.0001)*ripple;
 return normalize(float3(A.xy*.39+B.yx*.21+offset,1.));
 """,-1692,380,P=p,T=t,A=sample('Spring_N',-2001,136,a),B=sample('Spring_N',-2001,486,b))
+    wave=field
+    if hanguang:
+        wave=code('Reflected swell and capillary rings',"""
+float2 rel=float2(abs(P.x)-1050.,P.y-538.);
+float dist=length(rel);
+float2 normal=rel*rsqrt(.001+dot(rel,rel));
+normal.x*=sign(P.x);
+float2 swirl=normal*.032*sin(.152*dist-2.32*T)*exp2(-.0095*dist);
+float2 base=N.xy*float2(.81,.91)+swirl;
+return normalize(float3(base,1.));
+""",-1407,538, N=field,P=p,T=t)
     eye=node('CameraVectorWS',-1692,-370)
     depth=node('DepthFade',-1036,717,fade_distance_default=133.,opacity_default=1.)
+    if hanguang:
+        from hanguang_water import reflection
+        return reflection(p,wave,eye,depth,t)
     # Intersect the reflected view ray with the actual square chamber.
     # Keep the broad silhouettes coherent while the narrow muntins disperse.
     wall=code('Reflected piers, upper screens and wood',"""

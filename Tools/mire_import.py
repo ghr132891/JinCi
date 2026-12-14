@@ -156,7 +156,8 @@ def load():
     labels=tuple(edition+s for s in ('Hide','Bronze','Trace')) if (abyss or deep or chenyuan) else ('MireHide','DrownedBronze','SealTrace')
     mats=dict(zip(('Lacquer','Carving','Radiance'),map(finish,labels)))
     if chenyuan:
-        water=lib.load_asset('/Game/Tarn/M_TarnWater')
+        water=lib.load_asset('/Game/Tarn/M_TarnWater' if '-jincioldhanguang' in flags
+                             else '/Game/Hanguang/M_HanguangWater')
     else:
         water=lib.load_asset('/Game/Abyss/M_AbyssWater') if deep else finish(edition+'Water')
     if abyss:

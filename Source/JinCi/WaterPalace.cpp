@@ -54,6 +54,20 @@ bool CarvedCistern()
     return true;
 #endif
 }
+bool HanguangCistern()
+{
+#if !UE_BUILD_SHIPPING
+    static const bool Prior=!CarvedCistern() ||
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiOldHanguang")) ||
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiOldDeep")) ||
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiTarnReel")) ||
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiChenyuanReel"));
+    return !Prior;
+#else
+    return true;
+#endif
+}
+
 constexpr FLinearColor Teal(.22,.82,1), Honey(1,.49,.15);
 }
 
@@ -96,7 +110,11 @@ AWaterPalace::AWaterPalace()
     }
     if (CarvedCistern())
     {
-        for (const TCHAR* Name : {TEXT("/Game/Tarn/SM_TarnSteps"),TEXT("/Game/Tarn/SM_TarnPier"),TEXT("/Game/Tarn/SM_TarnLight")})
+        const bool NewShore=HanguangCistern();
+        for (const TCHAR* Name : {
+            NewShore ? TEXT("/Game/Hanguang/SM_HanguangSteps") : TEXT("/Game/Tarn/SM_TarnSteps"),
+            NewShore ? TEXT("/Game/Hanguang/SM_HanguangPier") : TEXT("/Game/Tarn/SM_TarnPier"),
+            NewShore ? TEXT("/Game/Hanguang/SM_HanguangLight") : TEXT("/Game/Tarn/SM_TarnLight")})
         {
             ConstructorHelpers::FObjectFinder<UStaticMesh> Asset(Name);
             Shapes.Add(Asset.Object);
@@ -107,8 +125,10 @@ AWaterPalace::AWaterPalace()
         TEXT("/Game/Detail/Materials/M_Boards"),TEXT("/Game/Detail/Materials/M_Spring"),
         TEXT("/Game/Blockout/MI_Gold"),TEXT("/Game/Blockout/MI_Jade"),TEXT("/Game/Blockout/MI_Red"),
         TEXT("/Game/Blockout/MI_Wind"),TEXT("/Game/Blockout/MI_Ink"),
+        HanguangCistern() ? TEXT("/Game/Hanguang/M_HanguangWater") :
         CarvedCistern() ? TEXT("/Game/Tarn/M_TarnWater") :
             OldCistern() ? TEXT("/Game/Mire/M_MireWater") : TEXT("/Game/Abyss/M_AbyssWater"),
+        HanguangCistern() ? TEXT("/Game/Hanguang/M_HanguangBed") :
         CarvedCistern() ? TEXT("/Game/Tarn/M_TarnBed") :
             OldCistern() ? TEXT("/Game/Detail/Materials/M_Bank") : TEXT("/Game/Abyss/M_AbyssBed")})
     {
@@ -341,7 +361,7 @@ void AWaterPalace::ShareTide(Mesh* Part)
     for (int I=0; I<Part->GetNumMaterials(); ++I)
     {
         auto* Source=Part->GetMaterial(I);
-        if (!Source || Source->GetFName()==TEXT("M_TarnSky")) continue;
+        if (!Source || Source->GetFName()==TEXT("M_TarnSky") || Source->GetFName()==TEXT("M_HanguangSky")) continue;
         auto*& Instance=TidalSurfaces.FindOrAdd(Source);
         if (!Instance) Instance=UMaterialInstanceDynamic::Create(Source,this);
         Part->SetMaterial(I,Instance);
@@ -380,8 +400,17 @@ void AWaterPalace::DressCistern()
             UE_LOG(LogTemp,Error,TEXT("JC_FAIL tarn supports"));
     }
     // A cool shaft off the landing axis, with warm bounce by the wheel.
-    Glow(Palace::Third+FVector(714,335,596),FLinearColor(.57,.79,1.),4380,962);
-    Glow(Palace::Third+FVector(-913,638,348),FLinearColor(.94,.49,.22),2120,746);
+    if (HanguangCistern())
+    {
+        // Rake the step noses and landing edges. No extra dynamic lights per bay.
+        Glow(Palace::Third+FVector(738,258,636),FLinearColor(.68,.86,1.),4950,1010);
+        Glow(Palace::Third+FVector(-874,545,329),FLinearColor(1.,.56,.27),2640,812);
+    }
+    else
+    {
+        Glow(Palace::Third+FVector(714,335,596),FLinearColor(.57,.79,1.),4380,962);
+        Glow(Palace::Third+FVector(-913,638,348),FLinearColor(.94,.49,.22),2120,746);
+    }
 }
 
 void AWaterPalace::BuildCistern()

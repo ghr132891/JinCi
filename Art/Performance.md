@@ -674,9 +674,35 @@ python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/LingxiaoNew[12
 
 ```bash
 bash Tools/benchmark.sh ChenyuanOld1 olddeep
-bash Tools/benchmark.sh ChenyuanNew1 cistern
-bash Tools/benchmark.sh ChenyuanNew2 cistern
+bash Tools/benchmark.sh ChenyuanNew1 oldhanguang
+bash Tools/benchmark.sh ChenyuanNew2 oldhanguang
 bash Tools/benchmark.sh ChenyuanOld2 olddeep
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/ChenyuanOld[12].csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/ChenyuanNew[12].csv
+```
+
+## 1.40 听水潭 · 涵光
+
+2026 年 12 月 15 日，Apple M4、24 GB，UE 5.9 Mac Development，Metal，1920 × 1080。视点（352，−4712，−3657），目标（16，−5042，−4091），水高 110 厘米。两版都是沉渊版巨鲵与凌霄版沈汀，保留划水和水面动画。按石岸水影、涵光、涵光、石岸水影的顺序启动四个独立进程，每轮采集 520 帧，舍去前 120 帧。合并每版两轮的逐帧数据再取分位数。
+
+| 版本与轮次 | 帧数 | 平均帧时 ms | 帧 / 秒 | 第 95 百分位 ms | GPU ms | 游戏线程 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| HanguangOld1 | 400 | 13.62 | 73.41 | 14.95 | 13.00 | 1.43 |
+| HanguangOld2 | 400 | 13.19 | 75.82 | 14.10 | 12.67 | 1.40 |
+| 石岸水影合并 | 800 | 13.41 | 74.60 | 14.70 | 12.83 | 1.42 |
+| HanguangNew1 | 400 | 13.89 | 72.01 | 15.15 | 13.34 | 1.45 |
+| HanguangNew2 | 400 | 13.82 | 72.36 | 15.13 | 13.24 | 1.45 |
+| 涵光合并 | 800 | 13.85 | 72.18 | 15.15 | 13.29 | 1.45 |
+
+GPU 场景实例均值均为 705。三组模型按完整的实例数量展开，从 223,460 增至 324,196 个三角面，实际可见数量随镜头剔除变化。涵光版平均帧时增加 0.44 毫秒，GPU 耗时增加 0.46 毫秒。旧版两轮平均帧时相差 0.43 毫秒，不能分离判断材质或几何各自的开销。两版在此机位都高于每秒 60 帧，未覆盖排水、追逐或其他关卡。
+
+复测请换用空闲标签，保留已有 CSV。
+
+```bash
+bash Tools/benchmark.sh HanguangOld1 oldhanguang
+bash Tools/benchmark.sh HanguangNew1 cistern
+bash Tools/benchmark.sh HanguangNew2 cistern
+bash Tools/benchmark.sh HanguangOld2 oldhanguang
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/HanguangOld[12].csv
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/HanguangNew[12].csv
 ```

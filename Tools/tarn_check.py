@@ -1,10 +1,11 @@
 """Read-only B3 mesh and landing checks, in game-local centimetres.
 
-Blender -b --factory-startup --python-exit-code 1 -P Tools/tarn_check.py
+Blender -b --factory-startup --python-exit-code 1 -P Tools/tarn_check.py [-- --hanguang]
 Inspect the single prototypes in the production blend or the draft, then
 load each FBX into a fresh in-memory scene. Never import the generator.
 """
 import json
+import sys
 from collections import Counter
 from math import cos, pi, sin
 from pathlib import Path
@@ -14,12 +15,13 @@ from mathutils.bvhtree import BVHTree
 
 
 root = Path(__file__).resolve().parents[1]
-mesh_dir = root / 'Saved/Tarn/mesh'
-source = root / 'Art/JinCi_Tarn.blend'
+edition = 'Hanguang' if '--hanguang' in sys.argv else 'Tarn'
+mesh_dir = root / 'Saved' / edition / 'mesh'
+source = root / 'Art' / ('JinCi_'+edition+'.blend')
 if not source.is_file():
-    source = mesh_dir / 'Tarn.blend'
+    source = mesh_dir / (edition+'.blend')
 parts = json.loads((mesh_dir / 'parts.json').read_text())
-names = ('SM_TarnSteps', 'SM_TarnPier', 'SM_TarnLight')
+names = tuple('SM_'+edition+key for key in ('Steps','Pier','Light'))
 tolerance = .01
 
 
@@ -50,6 +52,25 @@ def landings(tree):
         assert hit is not None, ('missing tread', x, y)
         max_error = max(max_error, abs(hit.z-top))
         assert abs(hit.z-top) < tolerance, (x, y, top, hit.z)
+    if edition == 'Hanguang':
+        # Probe a wider corridor on each side of the centreline. Carved
+        # brass end caps must stay out of the player's actual path.
+        for x,y,top in targets:
+            if top == 0:
+                continue
+            for dx in (-78.,78.):
+                # A single ray can fall inside a recessed mortar joint.
+                # A 10 cm wide sole should bear on at least
+                # two rays. No sample may protrude above the tread.
+                heights = [tree.ray_cast((x+dx+s,y,550.),(0.,0.,-1.),560.)[0]
+                           for s in (-5.,0.,5.)]
+                assert all(heights) and max(v.z for v in heights)<top+tolerance, (x+dx,y,top,heights)
+                error, second, gap = sorted(abs(v.z-top) for v in heights)
+                # At least one exact contact, a second within 1 mm, and
+                # mortar backing no deeper than the designed 4 cm recess.
+                assert error < tolerance and second < .1 and gap < 4.01, (x+dx,y,top,heights)
+                max_error = max(max_error,error)
+        print('JC_HANGUANG_CLEAR width_cm=156 samples=58')
     for x in (-135, 135):
         for y in (488, 774):
             footing(tree, x, y, .25, 94., (14., 19.))
@@ -90,7 +111,7 @@ def inspect(obj, name, label):
 def preview_layout():
     """Check the visible linked copies without counting them as FBX parts."""
     scene = bpy.data.collections['Listening pool']
-    for name,n,y in [('SM_TarnPier',5,1745.), ('SM_TarnLight',4,1800.)]:
+    for name,n,y in [(names[1],5,1745.), (names[2],4,1800.)]:
         master = bpy.data.objects[name]
         linked = [o for o in scene.objects if o.data == master.data]
         assert master.hide_render and len(linked) == 4*n, (name,len(linked))

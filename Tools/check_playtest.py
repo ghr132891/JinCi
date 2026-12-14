@@ -123,8 +123,8 @@ def inspect_loft(name, text, *, old_loft=False, old_well=False):
                 f"{name} 梁廊构件、碰撞、镜头阻挡或井台异常 {events[i:i+3]}")
 
 
-def inspect_tarn(name, text, *, water="M_TarnWater", levels=False):
-    carved = water == "M_TarnWater"
+def inspect_tarn(name, text, *, water="M_HanguangWater", levels=False):
+    carved = water in ("M_HanguangWater", "M_TarnWater")
     flags = "original=0 piers=20 screens=16 supports=51 wet=5" if carved else "original=1 piers=0 screens=0 supports=0 wet=0"
     marker = f"JC_TARN {flags} water={water}"
     rooms = set(re.findall(r"\bJC_TARN original=[^\r\n]+", text))

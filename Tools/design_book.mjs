@@ -35,6 +35,53 @@ function image(id, file, alt) {
   figures.set(id,join(root,'Saved',file));
   return '<img id="'+id+'" src="__capture_'+id+'__" alt="'+esc(alt)+'">';
 }
+// 4 bytes per 5 characters. The Z85 alphabet uses three substitutions
+// for HTML attributes (comma, semicolon and underscore for <, > and &).
+// The original byte count trims zero-padding on the last group.
+const digits85='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ.-:+=^!/*?_,;()[]{}@%$#';
+assert.equal(new Set(digits85).size,85);
+assert(!/[<>&"]/.test(digits85));
+function encode85(bytes) {
+  const chars=Buffer.allocUnsafe(Math.ceil(bytes.length/4)*5);
+  for(let i=0,o=0;i<bytes.length;i+=4,o+=5) {
+    let n=bytes[i]*16777216+((bytes[i+1]<<16)|(bytes[i+2]<<8)|(bytes[i+3]|0));
+    for(let j=4;j>=0;j--) {
+      chars[o+j]=digits85.charCodeAt(n%85);
+      n=Math.floor(n/85);
+    }
+  }
+  return chars.toString('ascii');
+}
+
+// This same decoder is embedded in the offline reader and used by the
+// next build to recover the exact WebP bytes without the Saved directory.
+function decode85(s,size,alphabet) {
+  if (!Number.isSafeInteger(size)||size<=0||s.length!==Math.ceil(size/4)*5)
+    throw Error('Invalid embedded image length');
+  const digit=new Int16Array(128).fill(-1);
+  for(let i=0;i<85;i++) digit[alphabet.charCodeAt(i)]=i;
+  const out=new Uint8Array(size);
+  for(let i=0,o=0;i<s.length;i+=5,o+=4) {
+    let n=0;
+    for(let j=0;j<5;j++) {
+      const d=digit[s.charCodeAt(i+j)];
+      if(!(d>=0)) throw Error('Invalid embedded image character');
+      n=n*85+d;
+    }
+    if(n>0xffffffff) throw Error('Invalid embedded image group');
+    out[o]=n>>>24; out[o+1]=n>>>16; out[o+2]=n>>>8; out[o+3]=n;
+  }
+  return out;
+}
+function restorePhotos(decode,alphabet) {
+  for (const img of document.querySelectorAll('img[data-b85]')) {
+    const bytes=decode(img.dataset.b85,Number(img.dataset.bytes),alphabet);
+    img.src=URL.createObjectURL(new Blob([bytes],{type:'image/webp'}));
+    img.removeAttribute('data-b85');
+    img.removeAttribute('data-bytes');
+  }
+}
+
 async function embed(source) {
   const pairs = [...figures];
   const previous = new Map(), encoded = new Map();
@@ -42,8 +89,15 @@ async function embed(source) {
   // a one-byte string, even though the rest of the book contains Chinese.
   if (existsSync(book)) {
     const tags = /<img id="([\w-]+)" src="(data:image\/(?:png|webp);base64,[\w+/=]+)"(?: data-pack="(fast|done)")?/g;
-    for (const [,id,url,pack] of readFileSync(book,'latin1').matchAll(tags))
+    const oldBook=readFileSync(book,'latin1');
+    for (const [,id,url,pack] of oldBook.matchAll(tags))
       if (figures.has(id)) previous.set(id,{url,pack});
+    const compact=/<img id="([\w-]+)" data-b85="([^"]+)" data-bytes="(\d+)"(?: data-pack="(fast|done)")?/g;
+    for (const [,id,text,size,pack] of oldBook.matchAll(compact)) {
+      if (!figures.has(id)) continue;
+      const url='data:image/webp;base64,'+Buffer.from(decode85(text,Number(size),digits85)).toString('base64');
+      previous.set(id,{url,pack});
+    }
   }
   const local = pairs.filter(([,path])=>existsSync(path));
   const library = local.length ? (await load('sharp')).default : null;
@@ -94,21 +148,38 @@ async function embed(source) {
     image.pack='done';
   }
   const attr = id => {
-    const {url,pack} = encoded.get(id);
-    return 'src="'+url+'"'+(pack?' data-pack="'+pack+'"':'');
+    const {url,pack,compact} = encoded.get(id);
+    return (compact||'src="'+url+'"')+(pack?' data-pack="'+pack+'"':'');
   };
   const base = Buffer.byteLength(source)+1; // Trailing newline on disk.
   const bytes = () => base+pairs.reduce((n,[id])=>
     n+attr(id).length-('src="__capture_'+id+'__"').length,0);
   const limit = 100*1024*1024;
-  if (bytes()>=limit) {
+  // Keep a little headroom for the more compact representation. Only
+  // pay for extra WebP compression when the unmodified frames require it.
+  const denseLimit=limit+2*1024*1024;
+  if (bytes()>=denseLimit) {
     const available = local.filter(([id])=>encoded.get(id).pack!=='done');
     // Try fresh and known low-effort files before probing unmarked ones.
     available.sort(([a],[b])=>Number(!!encoded.get(b).pack)-Number(!!encoded.get(a).pack) ||
       encoded.get(b).url.length-encoded.get(a).url.length);
-    for (let i=0;i<available.length && bytes()>=limit;i+=3)
+    for (let i=0;i<available.length && bytes()>=denseLimit;i+=3)
       await Promise.all(available.slice(i,i+3).map(repack));
     console.log('Repacked offline images losslessly · '+bytes()+' bytes');
+  }
+  if (bytes()>=limit) {
+    const images=[...encoded.values()].filter(img=>img.url.startsWith('data:image/webp;'));
+    images.sort((a,b)=>b.url.length-a.url.length);
+    let count=0;
+    for (const img of images) {
+      if (bytes()<limit-65536) break;
+      const bytesIn=Buffer.from(img.url.slice(img.url.indexOf(',')+1),'base64');
+      const data=encode85(bytesIn);
+      assert(bytesIn.equals(decode85(data,bytesIn.length,digits85)), 'WebP round trip');
+      img.compact='data-b85="'+data+'" data-bytes="'+bytesIn.length+'"';
+      count++;
+    }
+    console.log('Compact WebP count '+count+' · '+bytes()+' bytes');
   }
   assert(bytes()<limit,'Lossless book exceeds 100 MiB including final newline');
   return source.replace(/src="__capture_([A-Za-z0-9-]+)__"/g,(_,id)=>attr(id));
@@ -156,7 +227,7 @@ const portico = gallery([
   ['Dais', '供台　·　青玉莲瓣托起泉滴，呼应后续净泉仪式。'],
 ]);
 const mire = gallery([
-  ['NewtHunt', '中水追声　·　潮面落到肩侧，圆形鼎口内露出三道发光水纹。'],
+  ['NewtHunt', '中水追声　·　潮面落到肩侧，隔水可见前掌。圆形鼎口里的三道水纹标示落印位置。'],
   ['NewtRelic', '退水伏地　·　残鼎的断足向外撇开，锈斑沿回纹一直延伸到缺口。'],
 ]);
 const suspension = gallery([
@@ -283,7 +354,7 @@ const sections = files.map((file, index) => {
   if (index===2) html = html.replace(/(<h3[^>]*>5\.3　B2 双杯引泉<\/h3>)/,
     '$1'+scene(cups,'原型实机　·　第二次量水后，大杯余两格。双杯已移至 B2 回廊的量水台。'));
   if (index===2) html = html.replace(/(<h3[^>]*>5\.4　B3 听水辨路<\/h3>)/,
-    '$1'+scene(wheel,'听水潭　·　满水时沿干台走到西轮，进入青色光圈后长按 E。等东侧浅台露出水面，再去启动第二台水机。'));
+    '$1'+scene(wheel,'听水潭　·　方灯照亮西台的水轮。走入青色光圈，长按 E。等东侧浅台露出水面，再去启动第二台水机。'));
   if (index===3) html = html.replace(/(<h2[^>]*>3　先教会玩家钟楼，再允许绕开正门<\/h2>)/,
     '$1'+scene(wardens,'原型实机　·　留意下方的方位和倒计时。两环重叠时，先处理仍在范围内、最早抵达的钟波。'));
   if (index===3) html = html.replace(/(<h3[^>]*>4\.1　溺泉守 · 盲渊巨鲵<\/h3>)/,
@@ -783,6 +854,7 @@ const output = await embed(`<!doctype html>
   <p id="summary" role="status"></p>
   <div id="results" role="listbox" aria-label="搜索结果"></div>
 </dialog>
+<script>(${restorePhotos.toString()})(${decode85.toString()},${JSON.stringify(digits85)});</script>
 <script>(${reader.toString()})();</script>
 </body>
 </html>`);

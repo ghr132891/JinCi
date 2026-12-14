@@ -105,13 +105,15 @@ class GardenTest(unittest.TestCase):
             check.inspect_garden("oldtree",CYPRESS+COURT+BEDS,("court",),old_tree=True)
 
     def test_cistern_waterline(self):
-        room = line(5, "JC_TARN original=0 piers=20 screens=16 supports=51 wet=5 water=M_TarnWater")
+        room = line(5, "JC_TARN original=0 piers=20 screens=16 supports=51 wet=5 water=M_HanguangWater")
+        tarn = room.replace("M_HanguangWater","M_TarnWater")
         old = line(6, "JC_TARN original=1 piers=0 screens=0 supports=0 wet=0 water=M_AbyssWater")
         levels = "".join(line(i+10, f"JC_TARN_LINE level={z}") for i,z in enumerate((240,110,-30)))
         check.inspect_tarn("portraits", room+room+levels, levels=True)
+        check.inspect_tarn("oldhanguang", tarn+levels, water="M_TarnWater", levels=True)
         check.inspect_tarn("oldtarn", old, water="M_AbyssWater")
         for invalid in ("", old, room+old, room.replace("wet=5","wet=4"), room.replace("51","50"),
-                        room.replace("M_TarnWater","M_AbyssWater")):
+                        tarn, room+tarn, room.replace("M_HanguangWater","M_AbyssWater")):
             with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "听水潭"):
                 check.inspect_tarn("portraits", invalid+levels, levels=True)
         with self.assertRaisesRegex(ValueError, "三档水位"):
