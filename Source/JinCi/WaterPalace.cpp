@@ -374,7 +374,10 @@ void AWaterPalace::Refresh(int Floor,bool Exposed,bool Collected,const JinCi::Sh
         const bool Active=Exposed && Floor==Palace::Zone(I) && F.Mist>0;
         const bool Show=Active && F.Warning>0;
         const double Z=I==5 ? FMath::Max(0.,Surface-58) : (I>1 ? 28. : 14.);
-        const FVector Body=O+FVector(F.X,F.Y,Z+8+7*FMath::Sin(2.9*Now+I));
+        // The newt's four foot pads touch local Z=0. Ease the swimming
+        // motion out before the waterline drops below its belly.
+        const double Buoyancy=I==5 ? FMath::SmoothStep(0.,36.,Z) : 1.;
+        const FVector Body=O+FVector(F.X,F.Y,Z+Buoyancy*(8+7*FMath::Sin(2.9*Now+I)));
         Draw(Figures[I],Active,Body,F.Yaw,I<2 ? .78 : 1.);
         const double H=I==5 ? FMath::Max(14.,Surface+7) : I>1 ? 27. : 14.;
         const FVector Aim=O+FVector(F.AimX,F.AimY,I==5 && Sounds.Level<2 ? FMath::Max(H,F.AimY>=885 || (F.AimX>980 && F.AimY>=320) ? 279. : F.AimX<-980 && F.AimY>=320 ? 159. : H) : H);

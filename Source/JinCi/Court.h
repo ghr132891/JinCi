@@ -13,6 +13,7 @@
 #include "Prologue.h"
 #include "Daylight.h"
 #include "WayfarerInput.h"
+#include "InputRecovery.h"
 #include "Court.generated.h"
 
 struct FJinCiJourneyCard
@@ -67,12 +68,16 @@ private:
     void Gust(FVector Dest, float Seconds);
     void Drive(float Dt);
     void TakeProof(float Dt);
+#if !UE_BUILD_SHIPPING
+    void ArtCamera(FVector Eye,FVector Subject,float FieldOfView);
+#endif
     void Controls(APlayerController& PC, float Dt);
     FWayfarerInput Pad;
     FJinCiDaylight Daylight;
     UPROPERTY()
     TObjectPtr<class AGardenLife> Garden;
-    bool NewLight=true,Intermission=false,AutoPause=false;
+    bool NewLight=true,Intermission=false,ConsumeConfirm=false;
+    JinCi::InputRecovery Recovery;
     bool CourtVisible=true,MovementFrozen=false;
     TArray<TWeakObjectPtr<UStaticMeshComponent>> CourtDecor;
     bool GamepadTest=false,PerformanceMode=false;
@@ -81,12 +86,16 @@ private:
     void PadRoute(APlayerController& PC);
     void ConnectInput();
     void DisconnectInput();
+    void HandleActivation(bool Active);
+    void HandleDevice(bool Connected,FPlatformUserId User);
+    bool PrepareInput(APlayerController& PC);
+    bool HoldingInteraction(APlayerController& PC) const;
     void SetIntermission(bool Active);
     bool PauseControls(APlayerController& PC);
     void ApplyViewSettings();
     float LookSpeed=1.f,Volume=1.f;
     bool FlipVertical=false,ExtendedEcho=false;
-    FDelegateHandle DeviceHandle,FocusHandle;
+    FDelegateHandle DeviceHandle,FocusHandle,ReturnHandle,SlateHandle;
     void Advance(float Dt);
     void Pose(float Dt);
     void Flash(const FString& Message, float Time=1.6f);

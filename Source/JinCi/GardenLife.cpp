@@ -13,6 +13,10 @@ namespace JinCiGarden
     const FVector Up(0,0,1);
     FVector Rad(double T) { return FVector(FMath::Cos(T),FMath::Sin(T),0); }
     FVector Side(const FVector& Axis) { return FVector(-Axis.Y,Axis.X,0); }
+    FVector TangentFor(const FVector& N)
+    {
+        return FMath::Abs(N.Z)>.995 ? FVector(1,0,0) : Side(N).GetSafeNormal();
+    }
 
     FLinearColor Dye(uint32 RGB)
     {
@@ -23,7 +27,13 @@ namespace JinCiGarden
     struct FBatch
     {
         FProcMeshSection Section;
-        int32 Vertex(FVector P,FVector N,FLinearColor Color,double U=0,double V=0)
+        void Reserve(int32 Vertices,int32 Indices)
+        {
+            Section.ProcVertexBuffer.Reserve(Vertices);
+            Section.ProcIndexBuffer.Reserve(Indices);
+        }
+
+        int32 Vertex(FVector P,FVector N,const FVector& Tangent,FLinearColor Color,double U=0,double V=0)
         {
             const int32 Index=Section.ProcVertexBuffer.AddDefaulted();
             FProcMeshVertex& Point=Section.ProcVertexBuffer[Index];
@@ -32,10 +42,14 @@ namespace JinCiGarden
             Point.UV0=FVector2D(U,V);
             Color.A=1;
             Point.Color=Color.ToFColor(false);
-            Point.Tangent.TangentX=FMath::Abs(N.Z)>.995
-                ? FVector(1,0,0) : Side(N).GetSafeNormal();
+            Point.Tangent.TangentX=Tangent;
             Section.SectionLocalBox+=P;
             return Index;
+        }
+
+        int32 Vertex(FVector P,FVector N,FLinearColor Color)
+        {
+            return Vertex(P,N,TangentFor(N),Color);
         }
 
         void Tri(int32 A,int32 B,int32 C)
@@ -52,11 +66,23 @@ namespace JinCiGarden
         }
     };
 
+    using FLayers=FBatch[LayerCount];
+
     struct FBed
     {
-        FBatch Layer[LayerCount];
+        FLayers& Layer;
         FRandomStream Seed;
-        explicit FBed(int32 Key): Seed(Key) {}
+        FBed(FLayers& Scratch,int32 Key): Layer(Scratch),Seed(Key)
+        {
+            // The previous bed has already been copied by SetProcMeshSection.
+            // Reset the arrays, not the whole section (which would free their storage).
+            for (auto& Batch:Layer)
+            {
+                Batch.Section.ProcVertexBuffer.Reset();
+                Batch.Section.ProcIndexBuffer.Reset();
+                Batch.Section.SectionLocalBox.Init();
+            }
+        }
         double Pick(double A,double B) { return A+(B-A)*Seed.FRand(); }
 
         // A folded lance with a darker root and a highlight along its central vein.
@@ -66,11 +92,12 @@ namespace JinCiGarden
             const FVector Cross=Side(D).GetSafeNormal();
             const FVector Mid=P+D*.45+Up*Arch, L=Cross*HalfWidth;
             const FVector Normal=(Up-D.GetSafeNormal()*.43).GetSafeNormal();
-            const int32 K=Out.Vertex(P,Normal,C*.43f);
-            Out.Vertex(Mid-L,Normal,C*.72f);
-            Out.Vertex(Mid+Up*(HalfWidth*.36),Normal,C);
-            Out.Vertex(Mid+L,Normal,C*.87f);
-            Out.Vertex(P+D,Normal,C*1.18f);
+            const FVector Tangent=TangentFor(Normal);
+            const int32 K=Out.Vertex(P,Normal,Tangent,C*.43f);
+            Out.Vertex(Mid-L,Normal,Tangent,C*.72f);
+            Out.Vertex(Mid+Up*(HalfWidth*.36),Normal,Tangent,C);
+            Out.Vertex(Mid+L,Normal,Tangent,C*.87f);
+            Out.Vertex(P+D,Normal,Tangent,C*1.18f);
             Out.Tri(K,K+1,K+2);
             Out.Tri(K,K+2,K+3);
             Out.Tri(K+1,K+4,K+2);
@@ -90,8 +117,9 @@ namespace JinCiGarden
             {
                 const double U=double(I)/N;
                 const FVector V=A*FMath::Cos(U*Turn)+B*FMath::Sin(U*Turn);
-                const int32 K=Out.Vertex(P+V*R0,V,C*.7f,U*Width,Length);
-                Out.Vertex(Q+V*R1,V,C,U*Width,0);
+                const FVector Tangent=TangentFor(V);
+                const int32 K=Out.Vertex(P+V*R0,V,Tangent,C*.7f,U*Width,Length);
+                Out.Vertex(Q+V*R1,V,Tangent,C,U*Width,0);
                 if (I) Out.Quad(K-2,K,K+1,K-1);
             }
         }
@@ -105,12 +133,13 @@ namespace JinCiGarden
             const double Roll=Pick(-1.18,1.18);
             const FVector Wing=(S*FMath::Cos(Roll)+N*FMath::Sin(Roll))*(W*.5);
             const FVector T=(FVector::CrossProduct(D,Wing).GetSafeNormal()+Up*.47).GetSafeNormal();
-            const int32 K=Out.Vertex(P-Wing,T,C*.65f,0,1);
-            Out.Vertex(P-N*(W*.084),T,C*.65f,.5,1);
-            Out.Vertex(P+Wing,T,C*.65f,1,1);
-            Out.Vertex(P+D-Wing,T,C,0,0);
-            Out.Vertex(P+D-N*(W*.084),T,C,.5,0);
-            Out.Vertex(P+D+Wing,T,C,1,0);
+            const FVector Tangent=TangentFor(T);
+            const int32 K=Out.Vertex(P-Wing,T,Tangent,C*.65f,0,1);
+            Out.Vertex(P-N*(W*.084),T,Tangent,C*.65f,.5,1);
+            Out.Vertex(P+Wing,T,Tangent,C*.65f,1,1);
+            Out.Vertex(P+D-Wing,T,Tangent,C,0,0);
+            Out.Vertex(P+D-N*(W*.084),T,Tangent,C,.5,0);
+            Out.Vertex(P+D+Wing,T,Tangent,C,1,0);
             Out.Quad(K,K+3,K+4,K+1);
             Out.Quad(K+1,K+4,K+5,K+2);
         }
@@ -413,10 +442,14 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast)
     const double Start=FPlatformTime::Seconds();
     Requested=true;
     Patches.Reserve(Expected);
+    if (Approach) WalkTrees.Reserve(Expected/2);
     int32 Triangles=0;
     const FTransform Space=GetActorTransform();
+    double Generate=0.,Copy=0.,Registration=0.;
+    double BedStart=FPlatformTime::Seconds();
     auto Finish=[&](FBed& Bed,double Height)
     {
+        Generate+=FPlatformTime::Seconds()-BedStart;
         for (int32 I=0;I<LayerCount;++I)
         {
             FProcMeshSection& Section=Bed.Layer[I].Section;
@@ -437,35 +470,48 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast)
             const bool Tree=Approach && (I==Sprays || I==Bark);
             Patch->SetCastShadow(Tree && !Fast);
             Patch->SetMaterial(0,Pigments[I==Sprays ? 1 : I==Bark ? 2 : 0]);
+            const double CopyStart=FPlatformTime::Seconds();
             Patch->SetProcMeshSection(0,Section);
+            Copy+=FPlatformTime::Seconds()-CopyStart;
             // Cull is measured to the batch centre. Keep a margin for the longer avenue beds.
             const double Radius=Section.SectionLocalBox.GetExtent().Size2D();
             Patch->SetCullDistance(Ranges[I]+float(FMath::Max(0.,Radius-2000.)));
             Triangles+=Section.ProcIndexBuffer.Num()/3;
-            // SetProcMeshSection owns its copy. Release scratch arrays before render registration.
-            Section.Reset();
+            const double RegisterStart=FPlatformTime::Seconds();
             Patch->RegisterComponent();
+            Registration+=FPlatformTime::Seconds()-RegisterStart;
             if (Tree) WalkTrees.Add(Patches.Num());
             Patches.Add(Patch);
         }
+        BedStart=FPlatformTime::Seconds();
     };
 
     if (Approach) PlantWalk(Finish);
     else PlantCourt(Finish);
     const bool Valid=Registered(Patches,Expected);
+    const double Total=FPlatformTime::Seconds()-Start;
+    const TCHAR* ZoneName=Approach ? TEXT("walk") : TEXT("court");
     UE_LOG(LogTemp,Display,TEXT("JC_GARDEN_ZONE zone=%s batches=%d triangles=%d ready=%d build_ms=%.3f"),
-        Approach ? TEXT("walk") : TEXT("court"),Patches.Num(),Triangles,int32(Valid),
-        (FPlatformTime::Seconds()-Start)*1000.);
+        ZoneName,Patches.Num(),Triangles,int32(Valid),Total*1000.);
+    UE_LOG(LogTemp,Display,TEXT("JC_GARDEN_COST zone=%s generate_ms=%.3f copy_ms=%.3f register_ms=%.3f other_ms=%.3f"),
+        ZoneName,Generate*1000.,Copy*1000.,Registration*1000.,(Total-Generate-Copy-Registration)*1000.);
     return Valid;
 }
 
 void JinCiGarden::PlantWalk(FFinish Finish)
 {
+    // Capacity hints for the largest bed per layer. The sections live for this zone build only.
+    FLayers Scratch;
+    Scratch[Ground].Reserve(24000,58000);
+    Scratch[Grove].Reserve(20000,54000);
+    Scratch[Sprays].Reserve(5040,10080);
+    Scratch[Bark].Reserve(3672,9018);
+
     // The prologue is a separate plane at z=3600. Avoid the central 10.2 m avenue,
     // transverse cut channels, gauge, rubbings, stair runs, brass mirror and lesson target.
     for (double S:{-1.,1.})
     {
-        FBed Gate(S>0 ? 1121 : 1122);
+        FBed Gate(Scratch,S>0 ? 1121 : 1122);
         Gate.Tree({-30870,S*1530,0},S>0 ? 635 : 394,S<0);
         Gate.Tree({-27234,S*1490,0},S>0 ? 406 : 660,S>0);
         Gate.Island({-29990,S*1420,0},1.19,true);
@@ -480,7 +526,7 @@ void JinCiGarden::PlantWalk(FFinish Finish)
                 Gate.Seam({X+148*D,S*922,0},{X+148*D,S*2020,0},8,21);
         Finish(Gate,3600);
 
-        FBed Stage(S>0 ? 3171 : 3172);
+        FBed Stage(Scratch,S>0 ? 3171 : 3172);
         Stage.Pond(-22600,S*1020,2780,610);
         Stage.Island({-23530+S*91,S*1587,0},1.3);
         Stage.Island({-21495+S*91,S*1792,0},1.18,true);
@@ -495,7 +541,7 @@ void JinCiGarden::PlantWalk(FFinish Finish)
         Stage.Seam({-24050,S*1367,0},{-21150,S*1367,0},18,24);
         Finish(Stage,3600);
 
-        FBed Lane(S>0 ? 8233 : 8234);
+        FBed Lane(Scratch,S>0 ? 8233 : 8234);
         Lane.Pond(-12650,S*1110,4410,845);
         Lane.Island({-14660+91*S,1920*S,0},1.15,true);
         Lane.Island({-11030+91*S,1835*S,0},1.12);
@@ -514,7 +560,7 @@ void JinCiGarden::PlantWalk(FFinish Finish)
     // the turn into the listening path / two measuring bowls free of tree silhouettes.
     for (double S:{-1.,1.})
     {
-        FBed Yard(S>0 ? 4793 : 4812);
+        FBed Yard(Scratch,S>0 ? 4793 : 4812);
         const bool North=S>0;
         Yard.Pond(-12650,S*(North ? 3970 : 4000),North ? 3610 : 3810,North ? 1570 : 1460);
         Yard.Island({-15160+S*91,S*3700,0},1.36,true);
@@ -538,7 +584,7 @@ void JinCiGarden::PlantWalk(FFinish Finish)
         Finish(Yard,3600);
     }
 
-    FBed Lookout(7126);
+    FBed Lookout(Scratch,7126);
     Lookout.Tree({-16834,7250,0},642,false);
     Lookout.Tree({-8470,7200,0},510,true);
     Lookout.Tree({-11390,8050,0},358,true);
@@ -563,7 +609,7 @@ void JinCiGarden::PlantWalk(FFinish Finish)
     }
     Finish(Lookout,3600);
 
-    FBed Springs(1327);
+    FBed Springs(Scratch,1327);
     for (int32 J=-1;J<=1;++J)
     {
         const double X=-12650.+J*1570.;
@@ -603,11 +649,15 @@ void JinCiGarden::PlantWalk(FFinish Finish)
 
 void JinCiGarden::PlantCourt(FFinish Finish)
 {
+    FLayers Scratch;
+    Scratch[Ground].Reserve(4800,11400);
+    Scratch[Grove].Reserve(2800,8100);
+
     // The lower court already has mature cypresses. Only edge the raised aprons and
     // galleries. The combat bridge, flooded floor and all movable mechanisms stay bare.
     for (double S:{-1.,1.})
     {
-        FBed Apron(S>0 ? 6211 : 6212);
+        FBed Apron(Scratch,S>0 ? 6211 : 6212);
         Apron.Seam({-5540,886*S,148},{-3980,886*S,148},11,26);
         Apron.Seam({-3077,614*S,149},{-3077,1680*S,149},10,19);
         Apron.Island({-3770,1250*S,149},.88,true);
@@ -616,7 +666,7 @@ void JinCiGarden::PlantCourt(FFinish Finish)
         Apron.Island({-670,4200*S,149},1.14,true);
         Finish(Apron,0);
 
-        FBed HallEdge(S>0 ? 6341 : 6342);
+        FBed HallEdge(Scratch,S>0 ? 6341 : 6342);
         HallEdge.Seam({3296,980*S,150},{3296,1718*S,150},6,16);
         HallEdge.Seam({3570,1909*S,149},{5020,1909*S,149},15,20);
         HallEdge.Island({3840,2134*S,149},1.02,true);

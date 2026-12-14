@@ -18,9 +18,11 @@ inline double Follow(double Now,double Target,double Rate,double Dt)
 
 // Height correction is one-sided in swing. A higher step can intercept a
 // toe, but an edge falling away under that toe cannot drag the swing down.
+constexpr double MaxSupportDown=28., MaxSupportUp=32.;
 inline double Offset(double Lift,double Contact,double Weight)
 {
-    return std::clamp(Lift,-19.,32.)*(Lift>0 ? Weight : Contact);
+    const double Down=19.+(MaxSupportDown-19.)*Ease(.52,.95,Contact);
+    return std::clamp(Lift,-Down,MaxSupportUp)*(Lift>0 ? Weight : Contact);
 }
 
 // The boot in pilgrim.py spans X=[-6.07,16.67]. Stay slightly inside the
@@ -52,7 +54,7 @@ inline SupportPlane AtAnkle(const Tread& Surface,double X,double Clearance)
     const double Lift=Surface.Z-X*A+SoleDepth*(std::sqrt(1.+A*A+B*B)-1.);
     // Accept the 24 cm upper stair. A distant floor under a ledge or a
     // tall obstacle shouldn't displace a boot resting on the other end.
-    if (Lift+Clearance < -28. || Lift+Clearance > 34.) return {};
+    if (Lift+Clearance < -MaxSupportDown || Lift+Clearance > 34.) return {};
     return {Lift,A,B,true};
 }
 inline SupportPlane FitSole(const Tread& Heel,const Tread& Toe,double Clearance)
@@ -74,16 +76,38 @@ struct Plant
 {
     double Value=0, LastAnkle=0, LastGoal=0;
     bool Loaded=false;
-    double Step(double Ankle,double Desired,bool Supported,double Dt)
+    double Step(double Ankle,double Lift,bool Supported,double Dt,double Contact=1.,double Weight=1.)
     {
-        const double Goal=Ankle+Desired;
+        // Compare the tread itself before weighting or limiting the offset.
+        const double Goal=Ankle+Lift;
+        const double Desired=Offset(Lift,Contact,Weight);
         if (Loaded && Supported && std::abs(LastGoal-Goal)<2.)
-            Value=std::clamp(Value+(LastAnkle-Ankle),-19.,32.);
+            Value=std::clamp(Value+(LastAnkle-Ankle),-MaxSupportDown,MaxSupportUp);
         LastAnkle=Ankle;
         LastGoal=Goal;
         Loaded=Supported;
         Value=Follow(Value,Desired,Desired>Value ? 57. : 30.,Dt);
         return Value;
+    }
+};
+
+// Both legs share one pelvis. First use spare knee flexion, then lower the
+// hips only by the remaining shortfall of the more extended supporting leg.
+struct Pelvis
+{
+    double Drop=0.;
+    void Include(double Height,double Contact,double TargetZ,double HorizontalSq,double LegLength)
+    {
+        const double Length=LegLength-.15;
+        const double Reach=std::sqrt(std::max(0.,Length*Length-HorizontalSq));
+        const double Limit=std::clamp(-Height,17.,MaxSupportDown);
+        Drop=std::max(Drop,std::min(Limit,Contact*(-TargetZ-Reach)));
+    }
+    double Sink(double Compression) const
+    {
+        // A deep stair can require more than 17 cm. Landing bounce cannot
+        // take us beyond that budget or add to an already deep step.
+        return -std::max(Drop,std::min(17.,Drop+9.5*Compression));
     }
 };
 

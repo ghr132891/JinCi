@@ -47,6 +47,12 @@ const grotto = image('newt','DetailProof/JinCi_Newt.png','听水潭退水后的�
 const canopy = image('puppet','DetailProof/JinCi_Puppet.png','梁廊实机画面，行泉使隔着中庭望向悬在配重下方的千手木伶');
 const lotus = image('lotus','DetailProof/JinCi_Bloom.png','圣母殿实机画面，邑姜之影前方的莲瓣展开，沈汀可对莲座施印');
 const scene = (frame,caption) => `<figure class="game-frame">${frame}<figcaption>${caption}</figcaption></figure>`;
+const closeups = [
+  ['Face', '行泉使沈汀　·　检查发束、巾领与交领收口。'],
+  ['Step', '圣母殿台阶　·　左右靴底各自贴合踏面，相差 24 厘米。'],
+  ['Bronze', '铜铃阵卫　·　面具、铜环与流苏在树荫下的层次。'],
+  ['NewtProfile', '盲渊巨鲵　·　退水后观察四足与池底的接触。'],
+].map(([name,caption]) => scene(image('art-'+name,'DetailProof/JinCi_'+name+'.png',caption),caption)).join('');
 const waves = `<svg viewBox="0 0 108 34" fill="none" stroke="currentColor" aria-hidden="true">
   <path d="M1 21q9 10 18 0t18 0 18 0 18 0 18 0 16 0M8 29q6 5 11 0 9-10 18 0t18 0 18 0 18 0q5 5 10 0" />
   <path d="M21 13h66M27 11q14 2 22-7h10q8 9 22 7M39 13v5m30-5v5M48 13v5m12-5v5" />
@@ -136,6 +142,8 @@ const sections = files.map((file, index) => {
     '$1'+scene(lotus,'原型实机　·　莲瓣外翻后可直接施印。主柱可以永久破甲，铜楔则能止住黑水回流。'));
   if (index===4) html = html.replace(/(<h2[^>]*>进入、暂停和结束<\/h2>)/,
     '$1'+scene(journeys,'原型实机　·　使用示例记录展示旅程选择。按 E 读取最近记录，按 M 读取当前旅程的手动档。'));
+  if (index===5) html = html.replace(/(<h3[^>]*>角色与场景美术复核<\/h3>)/,
+    '$1<div class="closeups">'+closeups+'</div>');
   const chapterName = title.replace(/^(\d\d)/,'<span>$1</span>');
   const head = index ? `<header class="chapter-title"><h1>${chapterName}</h1></header>` : cover;
   return { id, title, headings, content:`<article id="${id}" aria-label="${labels[index]}">${head}
@@ -253,6 +261,9 @@ main{width:min(100%,1152px);margin:0 auto}
 .chapter-title h1{font:700 clamp(30px,3vw,45px)/1.45 var(--song);margin:0;color:var(--pool)}
 .chapter-title h1 span{color:var(--cinnabar)}
 .game-frame{margin:18px 0 26px;break-inside:avoid}
+.closeups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:20px 0;break-inside:avoid}
+.closeups .game-frame{margin:0}
+@media screen and (max-width:660px){.closeups{grid-template-columns:1fr}}
 .game-frame img{display:block;width:100%;height:auto}
 .game-frame figcaption{font-size:.87em;line-height:1.7;color:var(--quiet);padding:8px 0;border-bottom:1px solid var(--line)}
 .portrait{float:right;width:clamp(180px,24%,234px);margin:0 0 24px 34px;break-inside:avoid}
@@ -625,7 +636,7 @@ const ids = [...output.matchAll(/\sid="([\w-]+)"/g)].map(m=>m[1]);
 assert.equal(ids.length,new Set(ids).size,'Duplicate anchor');
 for (const [,target] of output.matchAll(/href="#([^"]+)"/g)) assert(ids.includes(target),'Unresolved #'+target);
 assert.equal((output.match(/<table\b/g)||[]).length,tableCount);
-assert.equal((output.match(/<img\b/g)||[]).length,11);
+assert.equal((output.match(/<img\b/g)||[]).length,15);
 assert(output.includes('id="wardens"') && output.includes('id="cups"'),'Missing gameplay figures');
 assert(!/src=["']https?:/i.test(output),'Remote media dependency');
 writeFileSync(book,output+'\n');

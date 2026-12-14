@@ -151,7 +151,7 @@ void FPilgrimVisual::FitFeet(double Dt,double Weight)
         FQuat Tilt;
     } Legs[2];
     const FCollisionQueryParams Query(NAME_None,false,Body->GetOwner());
-    double Drop=0;
+    JinCi::Pilgrim::Pelvis Hips;
     for (int I=0;I<2;++I)
     {
         FootState& State=Feet[I];
@@ -184,7 +184,7 @@ void FPilgrimVisual::FitFeet(double Dt,double Weight)
 
         using namespace JinCi::Pilgrim;
         FVector Normal=Up, ShoeUp=Up;
-        double Desired=0;
+        double Lift=0;
         bool Supported=false;
         const int Probes=SoleProbes(Contact,Ankle.Z);
         if (Probes)
@@ -211,7 +211,7 @@ void FPilgrimVisual::FitFeet(double Dt,double Weight)
                 if (Plane.Valid)
                 {
                     Supported=Contact>.95;
-                    Desired=Offset(Plane.Lift,Contact,Weight);
+                    Lift=Plane.Lift;
                     const FVector N=(Up-Forward*Plane.Along-Right*Plane.Across).GetSafeNormal();
                     Normal=(Up+(N-Up)*Contact).GetSafeNormal();
                     ShoeUp=(Up+(Shoe.RotateVector(Up)-Up)*Contact).GetSafeNormal();
@@ -222,23 +222,21 @@ void FPilgrimVisual::FitFeet(double Dt,double Weight)
                 // Keep the authored toe roll during swing. Only correct the
                 // clearance of its leading edge, without flattening the boot.
                 const auto Toe=Probe(Shoe.RotateVector(FVector(ToeX,0,-SoleDepth)));
-                if (Toe.Hit) Desired=Offset(Toe.Z,Contact,Weight);
+                if (Toe.Hit) Lift=Toe.Z;
             }
         }
-        const double Height=State.Plant.Step(World.TransformPosition(Ankle).Z,Desired,Supported,Dt);
+        const double Height=State.Plant.Step(World.TransformPosition(Ankle).Z,Lift,Supported,Dt,Contact,Weight);
         State.Normal=(Normal+(State.Normal-Normal)*FMath::Exp(-34.*Dt)).GetSafeNormal();
-        Drop=FMath::Min(Drop,.8*Height);
         P.Target=Ankle+Shift+Up*Height;
         P.Tilt=FQuat::FindBetweenNormals(ShoeUp,State.Normal);
         // Near full extension, share any remaining reach error with the
         // pelvis rather than scaling either leg bone to get to the floor.
         const FVector ToSole=P.Target-P.Hip.GetTranslation();
         const double Length=(P.Hip.GetLocation()-P.Knee.GetLocation()).Size()+
-                            (P.Knee.GetLocation()-Ankle).Size()-.15;
-        const double Reach=FMath::Sqrt(FMath::Max(0.,Length*Length-ToSole.SizeSquared2D()));
-        Drop=FMath::Min(Drop,Contact*(Reach+ToSole.Z));
+                            (P.Knee.GetLocation()-Ankle).Size();
+        Hips.Include(Height,Contact,ToSole.Z,ToSole.SizeSquared2D(),Length);
     }
-    const FVector Sink=Up*FMath::Max(-17.,Drop-9.5*Gait.Compression);
+    const FVector Sink=Up*Hips.Sink(Gait.Compression);
     Bones[Waist].AddToTranslation(Root.InverseTransformVector(Sink));
     for (int I=0;I<2;++I)
     {

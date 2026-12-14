@@ -75,7 +75,8 @@ void FootGeometry()
         Near(std::hypot(Arc.Along,Arc.Bend),43);
         Near(std::hypot(Arc.Reach-Arc.Along,Arc.Bend),38);
     }
-    Near(Offset(-38.,1.,1.),-19.);
+    Near(Offset(-38.,1.,1.),-28.);
+    Near(Offset(-38.,.25,1.),-4.75);
     Near(Offset(-28.,0.,1.),0.);
     Near(Offset(30.,0.,1.),30.);
     Near(Offset(48.,.1,1.),32.);
@@ -118,7 +119,8 @@ void BootEdges()
     }
     const auto Low=FitSole({-32.,0,0,true},{},8.);
     assert(Low.Valid);
-    Near(Offset(Low.Lift,1.,1.),-19.);
+    Near(Offset(Low.Lift,1.,1.),-28.);
+    assert(!FitSole({-28.01,0.,0.,true},{},0.).Valid);
     // A slope can have the same raw height difference as two treads.
     // One remaining contact should recover the same plane as the pair.
     for (double A : {-.7,-.3,0.,.3,.7})
@@ -150,7 +152,7 @@ void CrossTread(int Hz)
         {
             const auto P=FitSole(Floor(HeelX),Floor(ToeX),0.);
             Near(P.Lift,Target);
-            const double Next=Shoe.Step(10.,Offset(P.Lift,1.,1.),true,Dt);
+            const double Next=Shoe.Step(10.,P.Lift,true,Dt);
             assert(Next>=std::min(Lift,Target) && Next<=std::max(Lift,Target));
             Lift=Next;
         }
@@ -168,6 +170,60 @@ void CrossTread(int Hz)
     Near(Lead.Step(10.,0.,false,Dt),0.);
     assert(!Lead.Loaded);
     assert(Lead.Step(24.,-14.,true,Dt)>-14.);
+
+    // The clamp must not turn a new tread into a continuation of the old one.
+    Plant Edge;
+    Edge.Step(10.,0.,true,Dt);
+    assert(Edge.Step(38.,-32.,true,Dt)>-28.);
+}
+
+void LoadedStep(int Hz)
+{
+    // Keep one boot on each tread while the capsule steps up and back down.
+    // Include the floor gap beneath the capsule and a nonvertical leg.
+    const double Dt=1./Hz;
+    for (double Rise : {14.,24.})
+    for (double Gap : {0.,2.15,2.4})
+    {
+        Plant Boots[2];
+        const double Ground[2]={0.,Rise};
+        for (int Frame=-Hz;Frame<Hz;++Frame)
+        {
+            const double Base=Gap+(Frame>=0 && Frame<Hz/2 ? Rise : 0.);
+            const double Ankle=Base+SoleDepth, Hip=Ankle+79.4;
+            double Target[2];
+            Pelvis Hips;
+            for (int I=0;I<2;++I)
+            {
+                const Tread Floor{Ground[I]-Base,0.,0.,true};
+                const auto Plane=FitSole(Floor,Floor,0.);
+                assert(Plane.Valid);
+                const double Height=Boots[I].Step(Ankle,Plane.Lift,true,Dt);
+                Target[I]=Ankle+Height;
+                Hips.Include(Height,1.,Target[I]-Hip,1.4*1.4,81.);
+            }
+            if (Frame<0) continue; // settle both boots before the capsule moves
+            const double Sink=Hips.Sink(0.);
+            assert(-Sink<=Base+.01);
+            if (Base==Gap) assert(-Sink<1.1);
+            if (-Sink>17.) Near(Hips.Sink(1.),Sink);
+            for (int I=0;I<2;++I)
+            {
+                Near(Target[I]-SoleDepth,Ground[I],.01);
+                const double Vertical=Hip+Sink-Target[I], D=std::hypot(Vertical,1.4);
+                const auto Arc=Knee(43.,38.,D);
+                const double Sole=Hip+Sink-Vertical*Arc.Reach/D-SoleDepth;
+                Near(Sole,Ground[I],.05);
+                Near(std::hypot(Arc.Along,Arc.Bend),43.);
+                Near(std::hypot(Arc.Reach-Arc.Along,Arc.Bend),38.);
+            }
+        }
+    }
+    Pelvis Bent;
+    Bent.Include(-26.,1.,-78.,0.,81.); // knee already accommodates the step
+    Bent.Include(-26.,0.,-106.,0.,81.); // swing cannot pull down the pelvis
+    Near(Bent.Sink(0.),0.);
+    Near(Bent.Sink(1.),-9.5);
 }
 }
 
@@ -180,8 +236,9 @@ int main()
         DistanceAndSupport(Hz,600.,258.);
         WindAndLanding(Hz);
         CrossTread(Hz);
+        LoadedStep(Hz);
     }
     FootGeometry();
     BootEdges();
-    std::puts("PASS Pilgrim motion: six rates, three gaits, landing, cloth, steps, slopes, ledges and 1025 leg reaches");
+    std::puts("PASS Pilgrim motion: six rates, three gaits, landing, cloth, planted 14/24 cm steps, slopes, ledges and 1025 leg reaches");
 }

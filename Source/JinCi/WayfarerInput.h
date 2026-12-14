@@ -15,5 +15,7 @@ struct FWayfarerInput
     int NavX=0,NavY=0,Cycle=0;
 
     void Read(APlayerController& PC);
+    static bool PadBusy(APlayerController& PC);
+    static bool KeyboardBusy(APlayerController& PC);
     FString Hint(const FString& Keyboard,bool InHall=false) const;
 };

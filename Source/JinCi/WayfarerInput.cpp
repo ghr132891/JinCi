@@ -3,6 +3,40 @@
 #include "GameFramework/PlayerInput.h"
 #include "InputCoreTypes.h"
 
+namespace
+{
+bool KeyboardActivity(APlayerController& PC,bool Held)
+{
+    for (const auto& K : {EKeys::W,EKeys::A,EKeys::S,EKeys::D,EKeys::E,EKeys::P,EKeys::R,
+             EKeys::F,EKeys::Tab,EKeys::F10,EKeys::Escape,EKeys::Enter,EKeys::M,EKeys::SpaceBar,EKeys::LeftShift,
+             EKeys::RightControl,EKeys::RightShift,EKeys::LeftControl,EKeys::One,EKeys::C,EKeys::Q,EKeys::G,EKeys::Up,EKeys::Down,EKeys::Left,
+             EKeys::Right,EKeys::LeftMouseButton,EKeys::RightMouseButton,EKeys::F5,EKeys::F8,EKeys::F9,
+             EKeys::MouseScrollUp,EKeys::MouseScrollDown,EKeys::Zero,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,EKeys::Six})
+        if (PC.WasInputKeyJustPressed(K) || (Held && PC.IsInputKeyDown(K))) return true;
+    return false;
+}
+}
+
+bool FWayfarerInput::KeyboardBusy(APlayerController& PC)
+{
+    return KeyboardActivity(PC,true);
+}
+
+bool FWayfarerInput::PadBusy(APlayerController& PC)
+{
+    for (const FKey& K:{EKeys::Gamepad_FaceButton_Left,EKeys::Gamepad_FaceButton_Right,
+            EKeys::Gamepad_FaceButton_Bottom,EKeys::Gamepad_FaceButton_Top,
+            EKeys::Gamepad_Special_Left,EKeys::Gamepad_Special_Right,EKeys::Gamepad_RightThumbstick,
+            EKeys::Gamepad_LeftShoulder,EKeys::Gamepad_LeftTrigger,EKeys::Gamepad_RightTrigger,
+            EKeys::Gamepad_DPad_Left,EKeys::Gamepad_DPad_Right,EKeys::Gamepad_DPad_Up,EKeys::Gamepad_DPad_Down})
+        if (PC.IsInputKeyDown(K) || PC.WasInputKeyJustPressed(K)) return true;
+    if (!PC.PlayerInput) return false;
+    auto Raw=[&](FKey Key){return PC.PlayerInput->GetRawKeyValue(Key);};
+    return Raw(EKeys::Gamepad_RightTriggerAxis)>.24f || Raw(EKeys::Gamepad_LeftTriggerAxis)>.24f ||
+        JinCi::Stick::Read(Raw(EKeys::Gamepad_LeftX),Raw(EKeys::Gamepad_LeftY)).Active() ||
+        JinCi::Stick::Read(Raw(EKeys::Gamepad_RightX),Raw(EKeys::Gamepad_RightY)).Active();
+}
+
 void FWayfarerInput::Read(APlayerController& PC)
 {
     auto Press=[&](FKey Key){return PC.WasInputKeyJustPressed(Key);};
@@ -42,12 +76,7 @@ void FWayfarerInput::Read(APlayerController& PC)
     if (UsingPad)
     {
         if (FMath::Abs(DX)+FMath::Abs(DY)>1.0f) UsingPad=false;
-        for (const auto& K : {EKeys::W,EKeys::A,EKeys::S,EKeys::D,EKeys::E,EKeys::P,EKeys::R,
-             EKeys::F,EKeys::Tab,EKeys::F10,EKeys::Escape,EKeys::Enter,EKeys::M,EKeys::SpaceBar,EKeys::LeftShift,
-             EKeys::LeftControl,EKeys::One,EKeys::C,EKeys::Q,EKeys::G,EKeys::Up,EKeys::Down,EKeys::Left,
-             EKeys::Right,EKeys::LeftMouseButton,EKeys::RightMouseButton,EKeys::F5,EKeys::F8,EKeys::F9,
-             EKeys::MouseScrollUp,EKeys::MouseScrollDown,EKeys::Zero,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,EKeys::Six})
-            if (Press(K)) { UsingPad=false; break; }
+        if (KeyboardActivity(PC,false)) UsingPad=false;
     }
 }
 

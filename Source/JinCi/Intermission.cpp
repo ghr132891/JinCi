@@ -6,6 +6,9 @@
 #include "GenericPlatform/GenericPlatformInputDeviceMapper.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/CoreDelegates.h"
+#include "Framework/Application/SlateApplication.h"
+#include "GameFramework/InputDeviceSubsystem.h"
+#include "GameFramework/InputSettings.h"
 
 namespace
 {
@@ -26,21 +29,87 @@ void ACourtRunner::ConnectInput()
         LookSpeed=FMath::IsFinite(LookSpeed) ? FMath::Clamp(LookSpeed,.5f,2.f) : 1.f;
         Volume=FMath::IsFinite(Volume) ? FMath::Clamp(Volume,0.f,1.f) : 1.f;
     }
-    FocusHandle=FCoreDelegates::ApplicationWillDeactivateDelegate.AddWeakLambda(this,[this]()
-    {
-        if (IsPlayerControlled()) AutoPause=true;
-    });
+    // macOS activation changes arrive through Slate. Keep the core delegates
+    // for platforms that suspend without a desktop window event.
+    if (FSlateApplication::IsInitialized())
+        SlateHandle=FSlateApplication::Get().OnApplicationActivationStateChanged().AddUObject(
+            this,&ACourtRunner::HandleActivation);
+    FocusHandle=FCoreDelegates::ApplicationWillDeactivateDelegate.AddWeakLambda(
+        this,[this](){HandleActivation(false);});
+    ReturnHandle=FCoreDelegates::ApplicationHasReactivatedDelegate.AddWeakLambda(
+        this,[this](){HandleActivation(true);});
     DeviceHandle=IPlatformInputDeviceMapper::Get().GetOnInputDeviceConnectionChange().AddWeakLambda(
-        this,[this](EInputDeviceConnectionState State,FPlatformUserId,FInputDeviceId)
+        this,[this](EInputDeviceConnectionState State,FPlatformUserId User,FInputDeviceId Device)
         {
-            if (State==EInputDeviceConnectionState::Disconnected && Pad.UsingPad) AutoPause=true;
+            if (State!=EInputDeviceConnectionState::Connected && State!=EInputDeviceConnectionState::Disconnected) return;
+            if (auto* Devices=UInputDeviceSubsystem::Get())
+            {
+                const auto Type=Devices->GetInputDeviceHardwareIdentifier(Device).PrimaryDeviceType;
+                if (Type!=EHardwareDevicePrimaryType::Unspecified && Type!=EHardwareDevicePrimaryType::Gamepad) return;
+            }
+            HandleDevice(State==EInputDeviceConnectionState::Connected,User);
         });
 }
 
 void ACourtRunner::DisconnectInput()
 {
+    if (SlateHandle.IsValid() && FSlateApplication::IsInitialized())
+        FSlateApplication::Get().OnApplicationActivationStateChanged().Remove(SlateHandle);
     if (FocusHandle.IsValid()) FCoreDelegates::ApplicationWillDeactivateDelegate.Remove(FocusHandle);
+    if (ReturnHandle.IsValid()) FCoreDelegates::ApplicationHasReactivatedDelegate.Remove(ReturnHandle);
     if (DeviceHandle.IsValid()) IPlatformInputDeviceMapper::Get().GetOnInputDeviceConnectionChange().Remove(DeviceHandle);
+}
+
+void ACourtRunner::HandleActivation(bool Active)
+{
+    if (Active || IsPlayerControlled()) Recovery.Activation(Active);
+}
+
+void ACourtRunner::HandleDevice(bool Connected,FPlatformUserId User)
+{
+    auto* PC=Cast<APlayerController>(GetController());
+    if (!PC) return;
+    const auto Local=PC->GetPlatformUserId();
+    if (User.IsValid() && Local.IsValid() && User!=Local) return;
+    // A mouse delta can change the displayed hints while a trigger is still down.
+    if (!Connected && !Pad.UsingPad && !Pad.Trigger && !Pad.Hold && !Pad.Slow &&
+        !Pad.Left.Active() && !Pad.Right.Active() && !Pad.PadBusy(*PC)) return;
+    Recovery.Device(Connected);
+}
+
+bool ACourtRunner::PrepareInput(APlayerController& PC)
+{
+    if (Recovery.RequestPause)
+    {
+        Recovery.RequestPause=false;
+        if (!ContinueMenu && !AskRestart && !Reading && !Measuring && !AskExit) SetIntermission(true);
+        const bool KeepHints=Pad.UsingPad && !Recovery.Disconnected;
+        Pad={};
+        Pad.UsingPad=KeepHints;
+        LeverHeld=Quiet=WedgeKey=PillarKey=SkipFilm=false;
+        ConsumeMovementInputVector();
+        StopJumping();
+        PC.FlushPressedKeys();
+        return false;
+    }
+    if (Recovery.Inactive) return false;
+    if (!Recovery.AcceptKeys(Recovery.WaitKeys && Pad.KeyboardBusy(PC))) return false;
+    if (!PC.IsInputKeyDown(EKeys::E)) ConsumeConfirm=false;
+    if (Recovery.AcceptPad(Recovery.WaitPad && !Recovery.Disconnected && Pad.PadBusy(PC)))
+        Pad.Read(PC);
+    else
+    {
+        // A disconnected or held pad must never prevent keyboard recovery.
+        const bool KeepHints=Pad.UsingPad && !Recovery.Disconnected && !Pad.KeyboardBusy(PC);
+        Pad={};
+        Pad.UsingPad=KeepHints;
+    }
+    return true;
+}
+
+bool ACourtRunner::HoldingInteraction(APlayerController& PC) const
+{
+    return Pad.Hold || (!ConsumeConfirm && PC.IsInputKeyDown(EKeys::E));
 }
 
 void ACourtRunner::ApplyViewSettings()
@@ -66,12 +135,6 @@ bool ACourtRunner::PauseControls(APlayerController& PC)
 {
     auto Tap=[&](FKey K){ return PC.WasInputKeyJustPressed(K); };
     const bool Start=Pad.Menu || Tap(EKeys::Escape) || Tap(EKeys::F10);
-    if (AutoPause)
-    {
-        AutoPause=false;
-        if (!ContinueMenu && !AskRestart && !Reading && !Measuring && !AskExit) SetIntermission(true);
-        return true;
-    }
     if (!Intermission)
     {
         if (!Start || ContinueMenu || AskRestart || Reading || Measuring || AskExit) return false;

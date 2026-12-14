@@ -156,6 +156,11 @@ void ACourtRunner::BeginPlay()
     Testing = FParse::Param(FCommandLine::Get(), TEXT("JinCiTest"));
     SneakTest = Testing && FParse::Param(FCommandLine::Get(), TEXT("JinCiSneak"));
     Capturing = FParse::Param(FCommandLine::Get(), TEXT("JinCiProof"));
+    if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
+    {
+        Capturing=true;
+        Stage=100;
+    }
     FastStart=FParse::Param(FCommandLine::Get(),TEXT("JinCiCourt"));
     FixedView=FastStart && !Testing && !Capturing && FParse::Param(FCommandLine::Get(),TEXT("JinCiBench"));
     if (FixedView)
@@ -1022,8 +1027,7 @@ bool ACourtRunner::AtRest() const
 
 void ACourtRunner::Controls(APlayerController& PC,float Dt)
 {
-    Pad.Read(PC);
-    if (PauseControls(PC)) return;
+    if (!PrepareInput(PC) || PauseControls(PC)) return;
     if (Riding || (Hall && BattleControls(PC))) return;
     auto Tap=[&](FKey K){ return PC.WasInputKeyJustPressed(K); };
     if (JourneyControls(PC)) return;
@@ -1071,7 +1075,7 @@ void ACourtRunner::Controls(APlayerController& PC,float Dt)
         return;
     }
     if (InGust || PendingDrop>=0) return;
-    LeverHeld=Pad.Hold || PC.IsInputKeyDown(EKeys::E);
+    LeverHeld=HoldingInteraction(PC);
     Quiet=Pad.Slow || PC.IsInputKeyDown(EKeys::LeftControl) || PC.IsInputKeyDown(EKeys::RightControl);
     if (Pad.Lock || Tap(EKeys::F))
     {
@@ -1158,7 +1162,8 @@ void ACourtRunner::Tick(float Dt)
         WedgeKey=PillarKey=SkipFilm=false;
         // A resume press consumes this frame's Controls. Sample a continuous
         // interaction now so a held pump or knot never sees a false release.
-        LeverHeld=!Paused && (Pad.Hold || PC->IsInputKeyDown(EKeys::E));
+        if (!Paused && PC->WasInputKeyJustPressed(EKeys::E)) ConsumeConfirm=true;
+        LeverHeld=!Paused && HoldingInteraction(*PC);
     }
     if (!Paused)
     {
@@ -1173,6 +1178,19 @@ void ACourtRunner::Tick(float Dt)
     if ((!Testing || ArchiveTest) && !Capturing && !FixedView && !Hall && !Paused) Remember();
     if (!Intermission) Pose(Paused ? 0 : Dt);
 }
+
+#if !UE_BUILD_SHIPPING
+void ACourtRunner::ArtCamera(FVector Eye,FVector Subject,float FieldOfView)
+{
+    auto* PC=CastChecked<APlayerController>(Controller);
+    auto* Camera=GetWorld()->SpawnActor<ACameraActor>(Eye,(Subject-Eye).Rotation());
+    if (!Camera) { UE_LOG(LogTemp,Error,TEXT("JC_FAIL portrait camera")); return; }
+    Camera->GetCameraComponent()->SetFieldOfView(FieldOfView);
+    Camera->GetCameraComponent()->SetConstraintAspectRatio(false);
+    PC->SetViewTarget(Camera);
+    UE_LOG(LogTemp,Display,TEXT("JC_ART_CAMERA eye=%s target=%s fov=%.1f"),*Eye.ToString(),*Subject.ToString(),FieldOfView);
+}
+#endif
 
 // Fixed-step QA exercises the same movement, prompts, pose and wave clock as play.
 void ACourtRunner::Drive(float Dt)
@@ -1598,6 +1616,53 @@ void ACourtRunner::TakeProof(float Dt)
         Place({300,2700,1000},90,-10);
         break;
     case 78: Shot(TEXT("JinCi_BellGuide")); break;
+#if !UE_BUILD_SHIPPING
+    // Independent, HUD-free references for the actual animated meshes. The
+    // normal proof route and its spring arm keep their original framing.
+    case 100:
+        if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+        SetActorRotation(FRotator(0,-160,0));
+        break;
+    case 101: ArtCamera(GetActorLocation()+FVector(-216,-38,67),GetActorLocation()+FVector(0,0,53),35); break;
+    case 102: Shot(TEXT("JinCi_Face")); break;
+    case 103: ArtCamera(GetActorLocation()+FVector(-403,-148,12),GetActorLocation(),45); break;
+    case 104: Shot(TEXT("JinCi_Costume")); break;
+    case 105:
+        Apply(Progress,PondAction::SouthMechanism);
+        Sync();
+        ArtCamera(Court::Guardian[0]+FVector(117,-400,141),Court::Guardian[0]+FVector(0,0,119),45);
+        break;
+    case 106: Shot(TEXT("JinCi_Bronze")); break;
+    case 107:
+        Apply(Progress,PondAction::NorthWinch);
+        Drain=Court::Duration;
+        Sync();
+        Below.Level=2;
+        Below.Foes[5].X=Below.Foes[5].Y=0;
+        Below.Foes[5].Yaw=-35;
+        Below.Foes[5].Warning=0;
+        Below.Foes[5].Recover=12;
+        Place(Palace::Third+FVector(-680,238,94),0,0);
+        ArtCamera(Palace::Third+FVector(566,420,205),Palace::Third+FVector(0,0,56),45);
+        break;
+    case 108: Shot(TEXT("JinCi_NewtProfile")); break;
+    case 109:
+        ArtCamera(Palace::Third+FVector(405,18,94),Palace::Third+FVector(138,-82,57),46);
+        break;
+    case 110: Shot(TEXT("JinCi_NewtHead")); break;
+    case 111:
+        ConfirmHall();
+        if (!Hall) { UE_LOG(LogTemp,Error,TEXT("JC_FAIL portrait hall")); FPlatformMisc::RequestExit(false); break; }
+        Place(Lotus::Center+FVector(-540,451,175),0,0);
+        ArtCamera(Lotus::Center+FVector(-755,436,123),Lotus::Center+FVector(-540,451,93),41);
+        break;
+    case 112:
+        UE_LOG(LogTemp,Display,TEXT("JC_PORTRAIT_STEP %s landed=%d"),*GetActorLocation().ToString(),
+            int32(GetCharacterMovement()->IsMovingOnGround()));
+        Shot(TEXT("JinCi_Step")); break;
+    case 113: ArtCamera(Lotus::Center+FVector(-559,134,218),Lotus::Core,41); break;
+    case 114: Shot(TEXT("JinCi_LotusDetail")); break;
+#endif
     default: FPlatformMisc::RequestExit(false);
     }
 }

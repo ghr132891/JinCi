@@ -1,4 +1,5 @@
 #include "../../Source/JinCi/StickRules.h"
+#include "../../Source/JinCi/InputRecovery.h"
 #include <cassert>
 #include <cmath>
 #include <cstdio>
@@ -86,6 +87,36 @@ void InvalidSamples()
     Rest(std::numeric_limits<float>::denorm_min(),0);
 }
 
+void Interruption()
+{
+    JinCi::InputRecovery State;
+    assert(State.AcceptPad(true) && State.AcceptKeys(true));
+    // A pair of notifications between frames must not erase the pause.
+    State.Activation(false);
+    State.Activation(true);
+    assert(!State.Inactive && State.RequestPause && !State.AcceptKeys(false));
+    State.RequestPause=false;
+    for (int I=0;I<120;++I)
+        assert(!State.AcceptPad(true) && !State.AcceptKeys(true));
+    assert(!State.AcceptKeys(false) && State.AcceptKeys(true));
+    assert(!State.AcceptPad(false) && State.AcceptPad(true));
+    State.Device(false);
+    assert(State.RequestPause && !State.AcceptPad(true));
+    State.RequestPause=false;
+    assert(!State.AcceptKeys(false) && State.AcceptKeys(true));
+    assert(!State.AcceptPad(false) && !State.AcceptPad(true));
+    State.Activation(false);
+    State.Device(true);
+    State.RequestPause=false;
+    assert(!State.AcceptKeys(false) && !State.AcceptPad(false));
+    State.Activation(true);
+    assert(!State.AcceptPad(true) && !State.AcceptKeys(false));
+    assert(State.AcceptKeys(true) && !State.AcceptPad(true));
+    assert(!State.AcceptPad(false) && State.AcceptPad(true));
+    State.Activation(true);
+    assert(!State.RequestPause && State.AcceptPad(true));
+}
+
 void TriggerEdges()
 {
     Flick Left,Right;
@@ -111,6 +142,7 @@ int main()
     DeadZone();
     Travel();
     InvalidSamples();
+    Interruption();
     TriggerEdges();
-    std::puts("PASS stick: radial dead zone, 820 travel samples, diagonals, invalid axes and independent rearming");
+    std::puts("PASS stick: radial dead zone, 820 travel samples, diagonals, invalid axes, independent rearming and input interruptions");
 }

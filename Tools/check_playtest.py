@@ -1,6 +1,7 @@
 """Read-only acceptance checks across all ten UE detail-map test processes."""
 from pathlib import Path
 import hashlib
+import sys
 import re
 import struct
 import zlib
@@ -60,12 +61,12 @@ def inspect_log(name, *markers, zones=("walk", "court")):
     return text
 
 
-def inspect_frame(name, started):
+def inspect_frame(name, started, size=(1400, 850)):
     path = PROOF / f"{name}.png"
     require(path.stat().st_mtime_ns > started, f"{name} 为旧截图")
     data = path.read_bytes()
     require(data[:8] == b"\x89PNG\r\n\x1a\n", f"{name} 的文件头损坏")
-    require(struct.unpack(">II", data[16:24]) == (1400, 850), f"{name} 的分辨率不符")
+    require(struct.unpack(">II", data[16:24]) == size, f"{name} 的分辨率不符")
     pos, payload = 8, False
     while pos + 12 <= len(data):
         size = int.from_bytes(data[pos:pos+4], "big")
@@ -80,6 +81,18 @@ def inspect_frame(name, started):
             require(pos == len(data) and payload, f"{name} 缺图像或有未读数据")
             return hashlib.sha256(data).digest()
     raise ValueError(f"{name} 缺少 PNG 结束标记")
+
+
+def portraits():
+    log = inspect_log("portraits", "JC_PORTRAIT_STEP", "landed=1", zones=("court",))
+    command = (ROOT / "Tools/jinci.sh").read_text()
+    expected = ["JinCi_" + s for s in re.search(r"for portrait in (Face [^;]+); do", command)[1].split()]
+    shots = re.findall(r'Tracing Screenshot "(JinCi_\w+)"', log)
+    require(shots == expected and log.count("JC_ART_CAMERA eye=") == len(shots), "特写机位或截图顺序不符")
+    started = (ROOT / "Saved/portraits.started").stat().st_mtime_ns
+    hashes = {inspect_frame(frame, started, (1600, 1000)) for frame in shots}
+    require(len(hashes) == len(shots), "角色和怪物特写有重复画面")
+    print(f"通过    {len(shots)} 张角色与怪物固定近景、跨阶着地")
 
 
 def main():
@@ -105,7 +118,12 @@ def main():
             require("JC_SANCTUM_RETRY" in log, "未验证无准备重试")
     pad = inspect_log("controller", "JC_PAD move=", "JC_PAD_PASS journal=1 sticks=2 lesson=15",
                       "jump=1 pause=1 cups=1 hall=3 keys=1 settings=5 hold=1 resume=1 exit=1 tower=7", "JC_LIGHT region=approach",
-                      "JC_LIGHT region=original")
+                      "JC_LIGHT region=original", "JC_PAD_DISCONNECTED fight=1 keyboard=1",
+                      "JC_PAD_FOCUS airborne=1 inactive=1 explicit=1",
+                      "JC_PAD_DEVICE reconnected=1 neutral=1 fallback=1 seal=1",
+                      "focus=1 device=1 release=1 fallback=1")
+    require(pad.split("JC_PAD_FOCUS", 1)[1].count("JC_MOTION 3 aim=-1") == 1,
+            "手柄恢复后旧扳机误触或新施印未生效")
     for stage in ("old=0 learned=1", "old=1 learned=3", "old=3 learned=7"):
         require("JC_TOWER_LESSON " + stage in pad, "北钟楼补课未完成 " + stage)
     require(pad.count("JC_MOTION 3 aim=23") == 1, "持续扣扳机时施印次数异常")
@@ -123,4 +141,9 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:] == ["--portraits"]:
+        portraits()
+    elif not sys.argv[1:]:
+        main()
+    else:
+        raise SystemExit("Usage: python3 Tools/check_playtest.py [--portraits]")

@@ -48,6 +48,20 @@ case "${1:-help}" in
     if [ "$1" = rafters ]; then entry=-JinCiRafters; fi
     if [ "$1" = palace ]; then entry=-JinCiPalace; fi
     "$ED" "$P" "$level" -game ${entry:+"$entry"} -windowed -ResX=1400 -ResY=850 -NoSplash -NoLiveCoding -ModelContextProtocolPort=8600 ;;
+  portraits)
+    test "$level" = /Game/Maps/L_JinCi_Detail || { echo "Use portraits with the detail map"; exit 2; }
+    log="$output/portraits.txt"
+    touch Saved/portraits.started
+    "$ED" "$P" "$level" -game -nosound -unattended -NoSplash -NoLiveCoding -NoScreenMessages -stdout -FullStdOutLogOutput -ModelContextProtocolPort=8607 -RenderOffscreen -windowed -ResX=1600 -ResY=1000 -JinCiPortraits -benchmark -fps=30 -seconds=45 >"$log" 2>&1
+    grep -q "LoadMap($level)" "$log"
+    grep -q 'LogExit: Exiting.' "$log"
+    grep -q 'JC_PORTRAIT_STEP .*landed=1' "$log"
+    if grep -E 'JC_FAIL|missing usage flag|Failed to compile Material|: Error:' "$log"; then exit 1; fi
+    for portrait in Face Costume Bronze NewtProfile NewtHead Step LotusDetail; do
+      test "Saved/JinCi_$portrait.png" -nt Saved/portraits.started
+      cp "Saved/JinCi_$portrait.png" "$output/JinCi_$portrait.png"
+      echo "$PWD/$output/JinCi_$portrait.png"
+    done ;;
   pad)
     log="$output/controller.txt"
     "$ED" "$P" "$level" -game -nosound -unattended -NoSplash -NoLiveCoding -NoScreenMessages -stdout -FullStdOutLogOutput -ModelContextProtocolPort=8605 -nullrhi -JinCiTest -JinCiPad -benchmark -fps=60 -seconds=80 >"$log" 2>&1
@@ -130,5 +144,5 @@ case "${1:-help}" in
         echo "$PWD/$output/JinCi_$image.png"
       done
     fi ;;
-  *) echo "bash Tools/jinci.sh {build|editor|check|play|court|palace|rafters|sanctum|test|sneak|pad|archive|endings|proof|studies} [detail|surface|art|whitebox]" ;;
+  *) echo "bash Tools/jinci.sh {build|editor|check|play|court|palace|rafters|sanctum|test|sneak|pad|archive|endings|proof|portraits|studies} [detail|surface|art|whitebox]" ;;
 esac
