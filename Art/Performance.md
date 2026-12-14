@@ -726,8 +726,8 @@ python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/HanguangNew[12
 
 ```bash
 bash Tools/benchmark.sh QinghengOld1 oldlingxiao
-bash Tools/benchmark.sh QinghengNew1 court
-bash Tools/benchmark.sh QinghengNew2 court
+bash Tools/benchmark.sh QinghengNew1 oldqingheng
+bash Tools/benchmark.sh QinghengNew2 oldqingheng
 bash Tools/benchmark.sh QinghengOld2 oldlingxiao
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/QinghengOld[12].csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/QinghengNew[12].csv
@@ -783,4 +783,30 @@ bash Tools/benchmark.sh LangyingNew2 gallery
 bash Tools/benchmark.sh LangyingOld2 oldlangying
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/LangyingOld[12].csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/LangyingNew[12].csv
+```
+
+## 1.44 沈汀 · 照临
+
+2026 年 12 月 15 日，Apple M4、24 GB，UE 5.9 Mac Development，Metal，1920 × 1080。献殿高水位，沈汀背对相机，视点（−4593.9233，84，673.6093），俯角 10°。使用同一个构建，仅改变沈汀的蒙皮网格和材质。按清衡、照临、照临、清衡的顺序启动独立进程。每轮舍去前 120 帧，合并同一模型的两轮各 400 帧再计算分位数。
+
+| 版本与轮次 | 帧数 | 平均帧时 ms | 帧 / 秒 | 第 95 百分位 ms | GPU ms | 游戏线程 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| ZhaolinOld1 | 400 | 20.53 | 48.70 | 22.07 | 20.17 | 1.42 |
+| ZhaolinOld2 | 400 | 20.98 | 47.66 | 22.66 | 20.58 | 1.41 |
+| 清衡合并 | 800 | 20.76 | 48.17 | 22.41 | 20.38 | 1.42 |
+| ZhaolinNew1 | 400 | 20.66 | 48.41 | 22.27 | 20.30 | 1.44 |
+| ZhaolinNew2 | 400 | 20.60 | 48.55 | 22.06 | 20.23 | 1.43 |
+| 照临合并 | 800 | 20.63 | 48.48 | 22.24 | 20.27 | 1.44 |
+
+三角面从 339,330 增至 342,314，增加 2,984 面，约 0.88%。清衡两轮平均帧时相差 0.45 毫秒，照临两轮相差 0.06 毫秒。版本间仅差 0.13 毫秒，小于清衡两次运行的差距，无法确认帧率有实质提升。该机位包含水面、殿宇和植被，无法单独估算发丝、服饰或皮肤各自的渲染开销。两版都未达到每秒 60 帧。未覆盖正面近景和连续交战。
+
+复测时换用新标签，保留已有数据。
+
+```bash
+bash Tools/benchmark.sh ZhaolinOld1 oldqingheng
+bash Tools/benchmark.sh ZhaolinNew1 court
+bash Tools/benchmark.sh ZhaolinNew2 court
+bash Tools/benchmark.sh ZhaolinOld2 oldqingheng
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/ZhaolinOld[12].csv
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/ZhaolinNew[12].csv
 ```
