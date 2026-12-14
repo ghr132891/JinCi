@@ -111,7 +111,17 @@ void FJinCiDaylight::Apply(UWorld* World,bool Enabled,bool Approach,bool Fast,bo
         V.AOPower=2.13f;
         V.Vignette=.36f;
         V.ShadowGain=FVector4(.92,.962,1.03,1.);
-        if (!AltarView::Original())
+        if (AltarView::Zhaoying())
+        {
+            V.SkyPower*=1.08f;
+            V.KeyPower*=1.13f;
+            V.BouncePower*=1.36f;
+            V.BounceColor=FLinearColor(.63,.78,.93).ToFColor(true);
+            V.AORadius=67.f;
+            V.AOPower=2.39f;
+            V.Vignette=.245f;
+        }
+        else if (!AltarView::Original())
         {
             V.SkyPower*=1.14f;
             V.BouncePower*=1.31f;

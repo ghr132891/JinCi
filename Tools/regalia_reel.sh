@@ -33,7 +33,7 @@ touch "$frames/started"
     '-ini:Engine:[DevOptions.Shaders]:bAllowAsynchronousShaderCompiling=False' \
     '-ini:Engine:[DevOptions.Shaders]:bAllowCompilingThroughWorkers=False' \
     -RenderOffscreen -windowed -ResX=1280 -ResY=800 \
-    -JinCiPortraits "${opts[@]}" -benchmark -fps=30 -seconds=24 \
+    -JinCiPortraits -JinCiOldZhaoying "${opts[@]}" -benchmark -fps=30 -seconds=24 \
     >"$log" 2>&1
 if grep -E 'JC_FAIL|: Error:|Fatal error:|Failed to compile Material|missing usage flag' "$log"; then exit 1; fi
 grep -F 'JC_REGALIA_REEL frames=360 fps=30 phase=2 used=3' "$log"

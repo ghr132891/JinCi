@@ -310,7 +310,7 @@ void ACourtRunner::BeginPlay()
               FParse::Param(FCommandLine::Get(),TEXT("JinCiQinianReel")) ? 280 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiChiLongReel")) ? 280 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiAltarStudy")) ? 350 :
-              FParse::Param(FCommandLine::Get(),TEXT("JinCiAltarReel")) ? 351 :
+              (FParse::Param(FCommandLine::Get(),TEXT("JinCiAltarReel")) || FParse::Param(FCommandLine::Get(),TEXT("JinCiZhaoyingReel"))) ? 351 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiLingguangStudy")) ? 330 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiLingguangReel")) ? 331 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiWellStudy")) ? 330 :
@@ -1860,7 +1860,8 @@ void ACourtRunner::TakeProof(float Dt)
                 Camera->SetActorLocationAndRotation(Eye,(Focus-Eye).Rotation());
         if (Offset>=0)
         {
-            const FString Name=Movie ? FString::Printf(TEXT("Altar/reel/Altar_%04d.png"),Take*90+Offset)
+            const FString Name=Movie ? FString::Printf(TEXT("%s/reel/Altar_%04d.png"),
+                FParse::Param(FCommandLine::Get(),TEXT("JinCiZhaoyingReel")) ? TEXT("Zhaoying") : TEXT("Altar"),Take*90+Offset)
                                      : FString::Printf(TEXT("JinCi_%s.png"),V.Name);
             FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/Name,false,false);
         }

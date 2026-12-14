@@ -13,4 +13,13 @@ namespace AltarView
         return Legacy;
 #endif
     }
+    inline bool Zhaoying()
+    {
+#if UE_BUILD_SHIPPING
+        return true;
+#else
+        static const bool Prior=FParse::Param(FCommandLine::Get(),TEXT("JinCiOldZhaoying"));
+        return !Original() && !Prior;
+#endif
+    }
 }

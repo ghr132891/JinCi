@@ -2,6 +2,47 @@
 
 [Blender 源文件](JinCi_Sanctum.blend)　·　[UE 资产](../Content/Sanctum)　·　[建模与导出](../Tools/sanctum.py)　·　[UE 导入与回读](../Tools/sanctum_import.py)
 
+## 1.37　圣母殿 · 照影
+
+[额枋与绢灯源模型](JinCi_Zhaoying.blend)　·　[UE 资产](../Content/Zhaoying)　·　[额枋彩绘](../Tools/zhaoying_beam.py)　·　[绢灯](../Tools/zhaoying_lamp.py)　·　[材质与导入](../Tools/zhaoying_import.py)
+
+### 梁下留出金冠的轮廓
+
+参考[厦门大学建筑与土木工程学院的圣母殿记录](https://arch.xmu.edu.cn/info/1161/19204.htm)，从柱头向上看木构的层次与残留的彩色。游戏沿用开敞殿心和后龛。暗金缠枝莲、绢灯的盏数与悬挂位置、水淹侧台均为游戏设计。邑姜沿用 1.36 的玄波模型与动作，依据见下节。
+
+- 两面侧墙各八间，前后各六间。横枋向内的一面刻出浅槽和两道木边，青绿卷叶露出赭色底，花心收在开间中部。按开间转动纹理方向，避免把横向木纹竖贴到端面。
+- 单盏绢灯以十二道筋撑开灯腹，两端由铜箍收口，底下垂青珠与九束流苏。左右各四盏，入口四盏，后龛两盏。共用一份网格，悬挂时改变朝向和尺度。所有绳顶接到离地 624 厘米的支杆，穗尖高于 425 厘米，后龛正中留暗。
+- 光源数量不变。朝向金身的暖光来自左前，冷色补光勾出肩臂和卷须。重新分配龛旁灯光的强度，在两侧石板上投出断续窗格。石缝按 166 × 83 厘米错开，靠近水边时加深颜色、减小粗糙度。
+- 清水和浊水各用两层波纹扰动视线，再按殿壁和挂灯的空间位置估算反射。水里的金身用近似轮廓，无法呈现逐根冠枝或移动的沈汀。灯影、水帘和石板上的窗光都不参与水位、伤害或落脚判定。
+
+| 源网格 | 三角面 | 闭合实体 | 材质槽 | 实例 | 装配后三角面 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SM_ZhaoyingBeam | 2,842 | 38 | 3 | 28 | 79,576 |
+| SM_ZhaoyingLamp | 4,380 | 74 | 4 | 14 | 61,320 |
+
+Blender 回读核对了 42 个实例的共享关系、位置、转角和尺寸。112 个实体各自闭合，未发现单个实体内不相邻面的自交。不同构件在接榫和套箍处允许搭接。UE 内殿共 962 件，分 24 批，沿用 24 个碰撞支撑体。新额枋与灯不投射独立阴影，不加碰撞。详见[固定视角性能](Performance.md)。
+
+### 复拍与回读
+
+在工程根目录用 Blender 5.2.2 生成草稿、两份 FBX 和校验清单。默认回读 UE 已有资产。在尚未导入的开发副本中，给 UE 命令加 `-JinCiZhaoyingApply` 可补建缺失项。保留旧内殿的开发参数为 `-JinCiOldZhaoying`，更早的空殿使用 `-JinCiOldAltar`。
+
+```bash
+B=/Applications/Blender.app/Contents/MacOS/Blender
+"$B" -b --factory-startup --python-exit-code 1 -P Tools/zhaoying.py -- --draft
+"$B" -b --factory-startup --python-exit-code 1 -P Tools/zhaoying.py -- --check Art/JinCi_Zhaoying.blend
+ED="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+"$ED" "$PWD/JinCi.uproject" -ModelContextProtocolPort=8611 \
+  -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiZhaoying \
+  '-ini:Engine:[ConsoleVariables]:Interchange.FeatureFlags.Import.FBX=False' \
+  -run=pythonscript -script="$PWD/Tools/zhaoying_import.py" -nullrhi -unattended -nop4 -nosound \
+  -NoSplash -NoShaderCompile -NoLiveCoding -stdout -FullStdOutLogOutput
+bash Tools/zhaoying_study.sh old
+bash Tools/zhaoying_study.sh new
+bash Tools/jinci.sh portraits
+bash Tools/jinci.sh proof
+bash Tools/zhaoying_reel.sh Saved/ArtReview/Zhaoying-take2.mp4
+```
+
 ## 1.36　邑姜之影 · 玄波
 
 [Blender 源模型](JinCi_YiJiangXuanbo.blend)　·　[UE 资产](../Content/Xuanbo)　·　[金面与分枝冠](../Tools/xuanbo_head.py)　·　[披帛与手](../Tools/xuanbo_robe.py)　·　[黑水](../Tools/xuanbo_silt.py)　·　[材质](../Tools/xuanbo_materials.py)

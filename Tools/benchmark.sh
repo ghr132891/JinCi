@@ -4,8 +4,8 @@ set -euo pipefail
 set -C  # Also refuse a competing writer that appears after the existence check.
 export LC_ALL=C
 cd "$(dirname "$0")/.."
-if [[ ( $# != 1 && $# != 2 ) || ( ${2:-court} != court && ${2:-court} != oldyun && ${2:-court} != oldlan && ${2:-court} != oldlangyu && ${2:-court} != oldjiyue && ${2:-court} != oldheng && ${2:-court} != sanctuary && ${2:-court} != oldlotus && ${2:-court} != oldaltar && ${2:-court} != oldregalia && ${2:-court} != cypress && ${2:-court} != oldtree && ${2:-court} != cistern && ${2:-court} != oldmire && ${2:-court} != oldabyss && ${2:-court} != oldtarn && ${2:-court} != oldcourt && ${2:-court} != columns && ${2:-court} != oldcolumns && ${2:-court} != theatre && ${2:-court} != oldtheatre && ${2:-court} != well && ${2:-court} != oldwell && ${2:-court} != gallery && ${2:-court} != oldloft && ${2:-court} != oldnuo ) || ! ${1:-} =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ]]; then
-    echo "Usage: bash Tools/benchmark.sh LABEL [court|oldlangyu|oldjiyue|oldheng|oldlan|oldyun|sanctuary|oldlotus|oldaltar|oldregalia|cypress|oldtree|cistern|oldmire|oldabyss|oldtarn|oldcourt|columns|oldcolumns|theatre|oldtheatre|well|oldwell|gallery|oldloft|oldnuo] (1-64 letters, digits, _ or -, start with a letter or digit)" >&2
+if [[ ( $# != 1 && $# != 2 ) || ( ${2:-court} != court && ${2:-court} != oldyun && ${2:-court} != oldlan && ${2:-court} != oldlangyu && ${2:-court} != oldjiyue && ${2:-court} != oldheng && ${2:-court} != sanctuary && ${2:-court} != oldzhaoying && ${2:-court} != oldlotus && ${2:-court} != oldaltar && ${2:-court} != oldregalia && ${2:-court} != cypress && ${2:-court} != oldtree && ${2:-court} != cistern && ${2:-court} != oldmire && ${2:-court} != oldabyss && ${2:-court} != oldtarn && ${2:-court} != oldcourt && ${2:-court} != columns && ${2:-court} != oldcolumns && ${2:-court} != theatre && ${2:-court} != oldtheatre && ${2:-court} != well && ${2:-court} != oldwell && ${2:-court} != gallery && ${2:-court} != oldloft && ${2:-court} != oldnuo ) || ! ${1:-} =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ]]; then
+    echo "Usage: bash Tools/benchmark.sh LABEL [court|oldlangyu|oldjiyue|oldheng|oldlan|oldyun|sanctuary|oldzhaoying|oldlotus|oldaltar|oldregalia|cypress|oldtree|cistern|oldmire|oldabyss|oldtarn|oldcourt|columns|oldcolumns|theatre|oldtheatre|well|oldwell|gallery|oldloft|oldnuo] (1-64 letters, digits, _ or -, start with a letter or digit)" >&2
     exit 2
 fi
 E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
@@ -50,8 +50,10 @@ elif [[ $room == theatre || $room == oldtheatre || $room == well || $room == old
         scene+=(-JinCiOldTheatre)
     fi
     expected='JC_BENCH point=rafters ready=1 input=0 save=0'
-elif [[ $room == sanctuary || $room == oldlotus || $room == oldaltar || $room == oldregalia ]]; then
+elif [[ $room == sanctuary || $room == oldzhaoying || $room == oldlotus || $room == oldaltar || $room == oldregalia ]]; then
     scene=(-JinCiSanctum -JinCiMask=2)
+    if [[ $room == oldzhaoying || $room == oldlotus ]]; then scene+=(-JinCiOldZhaoying); fi
+
     # oldaltar keeps the 1.27 figure. oldregalia also restores the earlier figure.
     if [[ $room == oldaltar || $room == oldregalia ]]; then scene+=(-JinCiOldAltar); fi
     if [[ $room == oldlotus || $room == oldaltar ]]; then scene+=(-JinCiOldLotus); fi
@@ -105,8 +107,9 @@ from Tools.check_playtest import inspect_altar, inspect_garden, inspect_hero, in
 
 log = Path(sys.argv[1])
 text = log.read_text(errors="replace")
-if sys.argv[2] in ("sanctuary","oldlotus","oldaltar","oldregalia"):
+if sys.argv[2] in ("sanctuary","oldzhaoying","oldlotus","oldaltar","oldregalia"):
     inspect_altar(log.stem, text, old_altar=sys.argv[2] in ("oldaltar","oldregalia"),
+                  old_zhaoying=sys.argv[2] in ("oldzhaoying","oldlotus"),
                   old_regalia=sys.argv[2]=="oldregalia", old_lotus=sys.argv[2] in ("oldlotus","oldaltar"))
     camera = ("JC_ART_CAMERA eye=X=14158.000 Y=391.000 Z=7187.000 "
               "target=X=15000.000 Y=0.000 Z=7282.000 fov=55.0")

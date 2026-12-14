@@ -594,9 +594,37 @@ python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/HuaijinNew[12]
 
 ```bash
 bash Tools/benchmark.sh XuanboGold1 oldlotus
-bash Tools/benchmark.sh XuanboWave1 sanctuary
-bash Tools/benchmark.sh XuanboWave2 sanctuary
+bash Tools/benchmark.sh XuanboWave1 oldzhaoying
+bash Tools/benchmark.sh XuanboWave2 oldzhaoying
 bash Tools/benchmark.sh XuanboGold2 oldlotus
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/XuanboGold[12].csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/XuanboWave[12].csv
+```
+
+## 1.37 圣母殿 · 照影
+
+2026 年 12 月 15 日，Apple M4、24 GB、Metal、UE 5.9 Mac Development、1920 × 1080。固定使用怀瑾版沈汀和玄波版邑姜。仅切换内殿布置、灯光、水面和状态条。第二潮中央水深 60 厘米，淹水侧 110 厘米。盘龙柱已经落下两秒，黑水尚未净化。相机位于 (14158, 391, 7187)，朝向 (0.9023, −0.4190, 0.1018)，水平视场角 55°。
+
+同一构建依旧、新、新、旧的顺序分别启动四次。每轮采 520 帧，舍去前 120 帧。第 95 百分位合并各版本的 800 个帧时样本后计算。
+
+| 版本与轮次 | 帧数 | 平均帧时 ms | 帧 / 秒 | 第 95 百分位 ms | GPU ms | 游戏线程 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| ZhaoyingOld1 | 400 | 20.73 | 48.23 | 22.43 | 20.22 | 1.70 |
+| ZhaoyingOld2 | 400 | 20.14 | 49.65 | 21.41 | 19.65 | 1.66 |
+| 旧内殿合并 | 800 | 20.44 | 48.93 | 22.18 | 19.94 | 1.68 |
+| ZhaoyingNew1 | 400 | 18.74 | 53.37 | 19.96 | 18.16 | 1.65 |
+| ZhaoyingNew2 | 400 | 18.50 | 54.06 | 19.57 | 17.94 | 1.66 |
+| 照影合并 | 800 | 18.62 | 53.71 | 19.85 | 18.05 | 1.65 |
+
+两轮新版的平均帧时均低于两轮旧版。合并后每帧用时少 1.82 毫秒，约下降 8.9%。GPU 计时从 19.94 降到 18.05 毫秒，游戏线程从 1.68 降到 1.65 毫秒。场景实例计数由 1,328 变为 1,325。这是整套改动的结果，不能将差异单独归给某一材质或模型。该机位仍未达每秒 60 帧，移动交战时的帧率需要另外测量。
+
+复拍时另取未占用的标签。
+
+```bash
+bash Tools/benchmark.sh ZhaoyingOld1 oldzhaoying
+bash Tools/benchmark.sh ZhaoyingNew1 sanctuary
+bash Tools/benchmark.sh ZhaoyingNew2 sanctuary
+bash Tools/benchmark.sh ZhaoyingOld2 oldzhaoying
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/ZhaoyingOld[12].csv
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/ZhaoyingNew[12].csv
 ```

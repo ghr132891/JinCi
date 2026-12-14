@@ -139,24 +139,27 @@ def inspect_newt(name, text, model="SK_Deep"):
     require(rigs == {expected[model]}, f"{name} 巨鲵模型、骨骼、碰撞或面数不符 {sorted(rigs)}")
 
 
-def inspect_altar(name, text, *, old_altar=False, old_regalia=False, old_lotus=False):
+def inspect_altar(name, text, *, old_altar=False, old_regalia=False, old_lotus=False, old_zhaoying=False):
     # Retries rebuild the hall. Match each set in order, including the absence
     # of spill meshes in the original hall, even if lighting stays active.
-    events = re.findall(r"\bJC_(?:ALTAR|SANCTUM_HALL|REGALIA|SILL) [^\r\n]*", text)
+    events = re.findall(r"\bJC_(?:ZHAOYING|ALTAR|SANCTUM_HALL|REGALIA|SILL) [^\r\n]*", text)
     altar = ("JC_ALTAR original=1 niche=0 corbels=0 grilles=0" if old_altar else
              "JC_ALTAR original=0 niche=1 corbels=32 grilles=16")
     edition = "Regalia" if old_regalia else "Lotus" if old_lotus else "Xuanbo"
     idol = REGALIA.replace("/Xuanbo/", f"/{edition}/")
-    sill = "JC_SILL spill=2 collision=0 tide=/Game/Altar/M_InkPool.M_InkPool"
-    step = 3 if old_altar else 4
-    require(events and len(events) % step == 0, f"{name} 内殿装配记录不完整")
-    for i in range(0, len(events), step):
-        require(events[i] == altar, f"{name} 神龛、斗拱或窗格数量异常 {events[i]}")
-        require(re.fullmatch(r"JC_SANCTUM_HALL pieces=[1-9]\d* batches=[1-9]\d* supports=24 ready=1", events[i+1]),
-                f"{name} 内殿构件或碰撞支撑异常 {events[i+1]}")
-        require(events[i+2] == idol, f"{name} 邑姜模型或碰撞半径异常 {events[i+2]}")
-        if not old_altar:
-            require(events[i+3] == sill, f"{name} 水帘、碰撞或池水材质异常 {events[i+3]}")
+    painted = not old_altar and not old_zhaoying
+    pieces, batches = (2975, 25) if old_altar else (962, 24) if painted else (965, 23)
+    expected = []
+    if painted:
+        expected.append("JC_ZHAOYING beams=28 lamps=14 collision=0")
+    expected.extend((altar, f"JC_SANCTUM_HALL pieces={pieces} batches={batches} supports=24 ready=1", idol))
+    if not old_altar:
+        room = "Zhaoying" if painted else "Altar"
+        expected.append(f"JC_SILL spill=2 collision=0 tide=/Game/{room}/M_InkPool.M_InkPool")
+    require(events and len(events) % len(expected) == 0, f"{name} 内殿装配记录不完整")
+    for index, event in enumerate(events):
+        target = expected[index % len(expected)]
+        require(event == target, f"{name} 内殿装配异常，预期 {target}，实际 {event}")
     require("JC_LIGHT region=sanctuary" in text, f"{name} 缺少内殿光照")
 
 

@@ -17,7 +17,7 @@ namespace Sanctuary
     constexpr float Elevation[]={14,28,42,56,80};
     constexpr int Steps=UE_ARRAY_COUNT(Elevation);
     constexpr double UpperEdge=LowEdge+(Steps-1)*Tread;
-    enum Form { BlockMesh, ColumnMesh, PetalMesh, Carvings, Doors, Lanterns, Eaves, Lamp, Tablet, ShrineMesh, Crown, Lattice, FormCount };
+    enum Form { BlockMesh, ColumnMesh, PetalMesh, Carvings, Doors, Lanterns, Eaves, Lamp, Tablet, ShrineMesh, Crown, Lattice, Lintel, Pendant, FormCount };
     enum Tint { Flagstone, Marble, Tile, Redwood, Timber, Malachite, Copper, Indigo, Painted, Paper, Native, TintCount };
     constexpr int BatchCount=int(FormCount)*int(TintCount);
 }
@@ -47,7 +47,8 @@ ASanctumHall::ASanctumHall()
         TEXT("/Game/Detail/Geometry/SM_ShengMu_Doors"),TEXT("/Game/Detail/Geometry/SM_Shades"),
         TEXT("/Game/Detail/Geometry/SM_ShengMu_Eaves"),TEXT("/Game/Grotto/SM_Lamp"),
         TEXT("/Game/Grotto/SM_Stele"),TEXT("/Game/Altar/SM_AltarShrine"),
-        TEXT("/Game/Altar/SM_AltarBent"),TEXT("/Game/Altar/SM_AltarLattice")})
+        TEXT("/Game/Altar/SM_AltarBent"),TEXT("/Game/Altar/SM_AltarLattice"),
+        TEXT("/Game/Zhaoying/SM_ZhaoyingBeam"),TEXT("/Game/Zhaoying/SM_ZhaoyingLamp")})
     {
         ConstructorHelpers::FObjectFinder<UStaticMesh> Shape(Path);
         Shapes.Add(Shape.Object);
@@ -59,7 +60,7 @@ ASanctumHall::ASanctumHall()
         TEXT("/Game/Detail/Materials/M_Scroll"),TEXT("/Game/Regalia/M_AltarSilk")})
     {
         ConstructorHelpers::FObjectFinder<UMaterialInterface> Surface(!AltarView::Original() && Surfaces.IsEmpty()
-            ? TEXT("/Game/Altar/M_Paving") : Path);
+            ? (AltarView::Zhaoying() ? TEXT("/Game/Zhaoying/M_Paving") : TEXT("/Game/Altar/M_Paving")) : Path);
         Surfaces.Add(Surface.Object);
     }
 }
@@ -87,6 +88,7 @@ void ASanctumHall::Build()
     // Render each mesh/material combination as a batch. The stone and wood
     // shaders use world-space grain so adjoining pieces keep the same scale.
     const bool Old=AltarView::Original();
+    const bool PaintedHall=AltarView::Zhaoying();
     TArray<FTransform> Batches[BatchCount];
     auto Instance=[&](Form Type,Tint Color,FVector At,FVector Scale,FQuat Q=FQuat::Identity)
     {
@@ -244,7 +246,7 @@ void ASanctumHall::Build()
         for (double Y : {357.,965.})
         {
             Instance(Lamp,Native,{1365,S*Y,Y<450 ? 57. : 80.},FVector(1.04));
-            Light({1232,S*Y,235},Amber,583,497);
+            Light({1232,S*Y,235},Amber,PaintedHall ? (Y<450 ? 910.f : 495.f) : 583.f,497);
         }
     }
     Box({1480,0,115},{124,527,230},Tile);
@@ -352,11 +354,25 @@ void ASanctumHall::Build()
         {
             const double A=(Z-600)*.82;
             Box({0,S*(1160-A),Z},{3050,61,49},Redwood);
-            Box({0,S*(1127-A),Z},{3040,7,32},Painted);
-            Box({0,S*(1121-A),Z-17},{3040,7,4},Copper);
             Box({S*(1432-A),0,Z},{68,2320,56},Redwood);
-            Box({S*(1395-A),0,Z},{8,2308,35},Old || S<0 ? Painted : Timber);
-            if (Old || S<0) Box({S*(1392-A),0,Z-23},{13,2310,5},Copper);
+            if (PaintedHall && Z==641.)
+            {
+                // Eight side bays and six end bays. Seat their backs inside
+                // the long tie and orient the carved face towards the nave.
+                for (int I=0;I<8;++I)
+                    Instance(Lintel,Native,{(I-3.5)*340.,S*(1122-A),Z},
+                             FVector::OneVector,ZTurn(S>0 ? 180. : 0.));
+                for (int I=0;I<6;++I)
+                    Instance(Lintel,Native,{S*(1391-A),(I-2.5)*334.,Z},
+                             {334./340.,1.,1.},ZTurn(S*90.));
+            }
+            else
+            {
+                Box({0,S*(1127-A),Z},{3040,7,32},Painted);
+                Box({0,S*(1121-A),Z-17},{3040,7,4},Copper);
+                Box({S*(1395-A),0,Z},{8,2308,35},Old || S<0 ? Painted : Timber);
+                if (Old || S<0) Box({S*(1392-A),0,Z-23},{13,2310,5},Copper);
+            }
         }
         for (int I=-3;I<=3;++I)
             Brackets({S*1452,I*334.,610},ZTurn(S*90));
@@ -366,17 +382,39 @@ void ASanctumHall::Build()
         for (int I=-14;I<=14;++I)
             Beam({S*1546,I*85.,802},{S*990,I*46.,1026},22,32,Timber);
 
-        Instance(Lanterns,Native,{S*1280,0,520},{.79,.67,.93},ZTurn(S>0 ? 0. : 180.));
-        Instance(Lanterns,Native,{0,S*979,509},{.82,.80,.94},ZTurn(S*90));
-        for (double U : {-1520.,-1042.,-564.,564.,1042.,1520.})
+        if (PaintedHall)
         {
-            Rod({S*1355,.67*U,630},{S*1400,.67*U,660},10,Redwood);
-            Rod({S*1355,.67*U,676},{S*1303,.67*U,741},8,Copper);
-            Rod({.80*U,S*1056,620},{.80*U,S*1128,654},10,Redwood);
-            Rod({.80*U,S*1056,666},{.80*U,S*1034,742},8,Copper);
+            // Independent suspension at the underside of the tie. Leave
+            // the centre of the back curtain unlit behind the gilt figure.
+            auto Hang=[&](FVector Eye,FVector Seat,double Size,double Angle)
+            {
+                Rod(Eye,Seat,5,Redwood);
+                Instance(Pendant,Native,Eye-Up*(105.*Size),FVector(Size),ZTurn(Angle));
+            };
+            for (double X : {-1190.,-510.,510.,1190.})
+                Hang({X,S*1032,624},{X,S*1127,624},FMath::Abs(X)>800 ? .84 : 1.02,S*X*.13);
+            for (double Y : {-501.,501.})
+                Hang({S*1281,Y,624},{S*1394,Y,624},S>0 ? .91 : 1.03,Y*.27);
+            if (S<0)
+                for (double Y : {-835.,835.})
+                    Hang({S*1281,Y,624},{S*1394,Y,624},.81,Y*.14);
+        }
+        else
+        {
+            Instance(Lanterns,Native,{S*1280,0,520},{.79,.67,.93},ZTurn(S>0 ? 0. : 180.));
+            Instance(Lanterns,Native,{0,S*979,509},{.82,.80,.94},ZTurn(S*90));
+            for (double U : {-1520.,-1042.,-564.,564.,1042.,1520.})
+            {
+                Rod({S*1355,.67*U,630},{S*1400,.67*U,660},10,Redwood);
+                Rod({S*1355,.67*U,676},{S*1303,.67*U,741},8,Copper);
+                Rod({.80*U,S*1056,620},{.80*U,S*1128,654},10,Redwood);
+                Rod({.80*U,S*1056,666},{.80*U,S*1034,742},8,Copper);
+            }
         }
         for (double X : {-821.,821.})
-            if (Old) Light({X,S*879,429},Amber,840,581);
+            if (PaintedHall)
+                Light({X,S*1037,531},FLinearColor(.68,.81,1.),S>0 ? 5150 : 2800,849);
+            else if (Old) Light({X,S*879,429},Amber,840,581);
             else Light({X,S*1058,474},FLinearColor(.65,.79,1.),S>0 ? 3600 : 2150,792);
         Light({-1275,S*361,408},Amber,1540,605);
     }
@@ -425,10 +463,18 @@ void ASanctumHall::Build()
             if (!Tier && Old) Lotus((A+B)*.5-Up*31,44,Q*FQuat(FVector::ForwardVector,UE_DOUBLE_PI));
         }
     }
-    Light({-292,-223,643},FLinearColor(1,.724,.457),Old ? 7100 : 6450,811);
-    Light({121,241,483},Moon,Old ? 7640 : 8950,705);
+    if (PaintedHall)
+    {
+        Light({-252,-254,639},FLinearColor(1,.761,.531),8150,813);
+        Light({169,208,505},FLinearColor(.52,.737,1.),10800,692);
+    }
+    else
+    {
+        Light({-292,-223,643},FLinearColor(1,.724,.457),Old ? 7100 : 6450,811);
+        Light({121,241,483},Moon,Old ? 7640 : 8950,705);
+    }
 
-    int32 Count=0;
+    int32 Count=0,DecorationCollisions=0;
     for (int I=0;I<BatchCount;++I)
     {
         auto& Group=Batches[I];
@@ -439,7 +485,8 @@ void ASanctumHall::Build()
         Piece->SetStaticMesh(Shapes[I/TintCount]);
         if (I%TintCount!=Native) Piece->SetMaterial(0,Surfaces[I%TintCount]);
         if (I/TintCount==Lanterns) Piece->SetMaterial(2,Surfaces[Paper]);
-        if (!Old && I/TintCount==Lattice) Piece->SetCastShadow(false);
+        if ((!Old && I/TintCount==Lattice) || I/TintCount==Pendant || I/TintCount==Lintel)
+            Piece->SetCastShadow(false);
         Piece->SetCanEverAffectNavigation(false);
         Piece->SetGenerateOverlapEvents(false);
         Piece->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -447,7 +494,14 @@ void ASanctumHall::Build()
         Piece->RegisterComponent();
         Sections.Add(Piece);
         Count+=Group.Num();
+        if ((I/TintCount==Pendant || I/TintCount==Lintel) &&
+            (Piece->GetCollisionEnabled()!=ECollisionEnabled::NoCollision || Piece->GetGenerateOverlapEvents()))
+            ++DecorationCollisions;
     }
+    if (PaintedHall)
+        UE_LOG(LogTemp,Display,TEXT("JC_ZHAOYING beams=%d lamps=%d collision=%d"),
+               Batches[int(Lintel)*int(TintCount)+int(Native)].Num(),
+               Batches[int(Pendant)*int(TintCount)+int(Native)].Num(),DecorationCollisions);
     UE_LOG(LogTemp,Display,TEXT("JC_ALTAR original=%d niche=%d corbels=%d grilles=%d"),
            Old,Batches[int(ShrineMesh)*int(TintCount)+int(Native)].Num(),Batches[int(Crown)*int(TintCount)+int(Native)].Num(),
            Batches[int(Lattice)*int(TintCount)+int(Native)].Num());

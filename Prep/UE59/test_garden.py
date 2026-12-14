@@ -25,13 +25,19 @@ ROUTE = APPROACH + WALK + COURT + BEDS
 
 
 class AltarTest(unittest.TestCase):
-    def hall(self, edition, old=False):
+    def hall(self, edition, old=False, previous=False):
         msg = ["JC_ALTAR original=1 niche=0 corbels=0 grilles=0" if old else
                "JC_ALTAR original=0 niche=1 corbels=32 grilles=16",
                "JC_SANCTUM_HALL pieces=965 batches=23 supports=24 ready=1",
                f"JC_REGALIA ready=1 meshes=8 radius=205 source=/Game/{edition}/"]
-        if not old:
-            msg.append("JC_SILL spill=2 collision=0 tide=/Game/Altar/M_InkPool.M_InkPool")
+        if old:
+            msg[1] = "JC_SANCTUM_HALL pieces=2975 batches=25 supports=24 ready=1"
+        else:
+            if not previous:
+                msg[1] = "JC_SANCTUM_HALL pieces=962 batches=24 supports=24 ready=1"
+                msg.insert(0, "JC_ZHAOYING beams=28 lamps=14 collision=0")
+            room = "Altar" if previous else "Zhaoying"
+            msg.append(f"JC_SILL spill=2 collision=0 tide=/Game/{room}/M_InkPool.M_InkPool")
         msg.append("JC_LIGHT region=sanctuary sun=1.66")
         return "".join(line(index, item) for index, item in enumerate(msg))
 
@@ -39,17 +45,29 @@ class AltarTest(unittest.TestCase):
         # Old figures can be inspected independently of the room.
         for edition, options in (("Xuanbo", {}), ("Lotus", {"old_lotus": True}),
                                  ("Regalia", {"old_regalia": True})):
-            for old in (False, True):
-                with self.subTest(edition=edition, old_altar=old):
-                    good = self.hall(edition, old)
-                    check.inspect_altar("retry", good * 2, old_altar=old, **options)
+            for old, previous in ((False, False), (False, True), (True, False)):
+                with self.subTest(edition=edition, old_altar=old, previous=previous):
+                    args = dict(old_altar=old, old_zhaoying=previous, **options)
+                    good = self.hall(edition, old, previous)
+                    check.inspect_altar("retry", good * 2, **args)
                     for bad in (good.replace("radius=205", "radius=250"),
                                 good.replace("meshes=8", "meshes=7"),
                                 good.replace("supports=24", "supports=23"),
-                                self.hall("Lotus" if edition=="Xuanbo" else "Xuanbo", old),
+                                self.hall("Lotus" if edition=="Xuanbo" else "Xuanbo", old, previous),
                                 self.hall(edition, not old)):
                         with self.assertRaises(ValueError):
-                            check.inspect_altar("retry", good + bad, old_altar=old, **options)
+                            check.inspect_altar("retry", good + bad, **args)
+
+    def test_zhaoying_assembly(self):
+        good = self.hall("Xuanbo")
+        for a, b in (("beams=28", "beams=27"), ("lamps=14", "lamps=15"),
+                     ("collision=0", "collision=1"), ("pieces=962", "pieces=965"),
+                     ("batches=24", "batches=23"), ("/Zhaoying/", "/Altar/"),
+                     ("JC_ZHAOYING ", "JC_MISSING ")):
+            with self.subTest(case=a), self.assertRaises(ValueError):
+                check.inspect_altar("retry", good + good.replace(a, b, 1))
+        with self.assertRaises(ValueError):
+            check.inspect_altar("previous", good, old_zhaoying=True)
 
 
 class GardenTest(unittest.TestCase):
