@@ -14,17 +14,23 @@ class AGardenLife : public AActor
     GENERATED_BODY()
 public:
     AGardenLife();
+    // Build prepares shared materials. Only Refresh requests geometry.
     bool Build();
     bool Ready() const;
-    void Refresh(bool Approach, bool Enabled,bool Fast);
+    void Refresh(bool Approach, bool Enabled, bool Fast);
 
 private:
+    bool EnsureZone(bool Approach, bool Fast);
+
     UPROPERTY()
     TArray<TObjectPtr<UMaterialInterface>> Pigments;
     UPROPERTY(Transient)
-    TArray<TObjectPtr<UProceduralMeshComponent>> Patches;
-    TArray<int32> Trees;
-    int32 WalkCount=0;
+    TArray<TObjectPtr<UProceduralMeshComponent>> WalkPatches;
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<UProceduralMeshComponent>> CourtPatches;
+    TArray<int32> WalkTrees;
     int32 LastZone=INDEX_NONE;
-    bool Built=false;
+    bool Initialized=false;
+    bool WalkRequested=false;
+    bool CourtRequested=false;
 };

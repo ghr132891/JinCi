@@ -35,7 +35,7 @@ bash Tools/jinci.sh proof
 bash Tools/jinci.sh studies
 ```
 
-`test` 在无图形渲染的游戏进程里跑角色路线。`proof` 在独立游戏窗口采集高低水位等四张带界面的画面。`studies` 在独立编辑器载入完整纹理，等天空光更新后采集 17 张 1920 × 1080 构件图，仅在采图进程隐藏横桥、风眼及最后两个机位的水面，不保存地图。结果在 `Saved/DetailProof`。
+`test` 在无图形渲染的游戏进程里跑角色路线。`proof` 在独立游戏窗口采集高低水位、角色、院落和终战等 39 张画面。`studies` 在独立编辑器载入完整纹理，等天空光更新后采集 17 张 1920 × 1080 构件图，仅在采图进程隐藏横桥、风眼及最后两个机位的水面，不保存地图。结果在 `Saved/DetailProof`。
 
 ## 从源文件重新生成
 
@@ -50,3 +50,16 @@ BL="/Applications/Blender.app/Contents/MacOS/Blender"
 ED="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 "$ED" "$PWD/JinCi.uproject" -ini:Engine:'[ConsoleVariables]':Interchange.FeatureFlags.Import.FBX=False -ModelContextProtocolPort=8611 -JinCiDetail -run=pythonscript -script="$PWD/Tools/build_surfaces.py" -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
 ```
+
+### 柏林分区
+
+精细地图将原有柏林按整棵树分成 12 个独立静态网格。殿前六块、外围六块，各自参与视锥剔除。斜阳沿游戏坐标的正 X 与正 Y 方向落影，树根已在该方向场地边界以外的 83 棵远树关闭投影，保留轮廓。其余 108 棵仍投影。此方案按当前太阳方向制作，若大幅旋转日光或开放东侧、正 Y 一侧的林地，需重新检查远山地面的树影。
+
+原始 Blender 场景中的 `SM_Cypress_Grove` 及其 UE 资产保留。精细地图仅放置分区版本。重建时在上述生成命令之后执行以下两步。当前工程已包含分区资产，直接游玩无需运行。
+
+```bash
+"$BL" -b Art/JinCi_Detail.blend --python-exit-code 1 -P Tools/grove_tiles.py
+"$ED" "$PWD/JinCi.uproject" '-ini:Engine:[ConsoleVariables]:Interchange.FeatureFlags.Import.FBX=False' -ModelContextProtocolPort=8611 -JinCiGroveApply -run=pythonscript -script="$PWD/Tools/grove_import.py" -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+```
+
+导出器按现有树干与枝片的生成顺序拆分，核对面角坐标、UV、颜色和材质索引，共 191 棵、398,686 个三角面。调整树的拓扑或生成顺序后应同步更新导出器。导入器复用同名资产并核验数量、材质、变换、碰撞与投影，不覆盖已导入的网格。修改几何后应在干净副本内重新生成。省略 `-JinCiGroveApply` 可只读检查已分区的地图和导出的清单。成功时输出 `JC_GROVE_OK`。

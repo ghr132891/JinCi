@@ -1,4 +1,5 @@
 #include "GardenLife.h"
+#include "HAL/PlatformTime.h"
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
 #include "UObject/ConstructorHelpers.h"
@@ -358,6 +359,20 @@ namespace JinCiGarden
             }
         }
     };
+
+    using FFinish=TFunctionRef<void(FBed&,double)>;
+    void PlantWalk(FFinish Finish);
+    void PlantCourt(FFinish Finish);
+    constexpr int32 WalkBatches=10*LayerCount, CourtBatches=4*2;
+
+    bool Registered(const TArray<TObjectPtr<UProceduralMeshComponent>>& Group,int32 Expected)
+    {
+        if (Group.Num()!=Expected) return false;
+        for (const auto& Patch:Group)
+            if (!IsValid(Patch.Get()) || !Patch->IsRegistered() || Patch->GetNumSections()!=1 ||
+                !Patch->GetMaterial(0) || Patch->GetCollisionEnabled()!=ECollisionEnabled::NoCollision) return false;
+        return true;
+    }
 }
 
 AGardenLife::AGardenLife()
@@ -376,18 +391,28 @@ AGardenLife::AGardenLife()
 
 bool AGardenLife::Ready() const
 {
-    if (!Built || WalkCount<=0 || WalkCount>=Patches.Num()) return false;
-    for (const auto& Patch:Patches)
-        if (!IsValid(Patch.Get()) || !Patch->IsRegistered() || Patch->GetNumSections()!=1 ||
-            !Patch->GetMaterial(0) || Patch->GetCollisionEnabled()!=ECollisionEnabled::NoCollision) return false;
-    return true;
+    using namespace JinCiGarden;
+    return Initialized && (!WalkRequested || Registered(WalkPatches,WalkBatches)) &&
+        (!CourtRequested || Registered(CourtPatches,CourtBatches));
 }
 
 bool AGardenLife::Build()
 {
+    if (!Initialized) Initialized=Pigments.Num()==3 && !Pigments.Contains(nullptr);
+    return Ready();
+}
+
+bool AGardenLife::EnsureZone(bool Approach,bool Fast)
+{
     using namespace JinCiGarden;
-    if (Built) return Ready();
-    if (Pigments.Num()!=3 || Pigments.Contains(nullptr)) return false;
+    auto& Patches=Approach ? WalkPatches : CourtPatches;
+    bool& Requested=Approach ? WalkRequested : CourtRequested;
+    const int32 Expected=Approach ? WalkBatches : CourtBatches;
+    if (Requested) return Registered(Patches,Expected);
+
+    const double Start=FPlatformTime::Seconds();
+    Requested=true;
+    Patches.Reserve(Expected);
     int32 Triangles=0;
     const FTransform Space=GetActorTransform();
     auto Finish=[&](FBed& Bed,double Height)
@@ -409,20 +434,33 @@ bool AGardenLife::Build()
             Patch->SetGenerateOverlapEvents(false);
             Patch->SetReceivesDecals(false);
             Patch->SetAffectDistanceFieldLighting(false);
-            Patch->SetCastShadow(false);
-            Patch->SetVisibility(false);
+            const bool Tree=Approach && (I==Sprays || I==Bark);
+            Patch->SetCastShadow(Tree && !Fast);
             Patch->SetMaterial(0,Pigments[I==Sprays ? 1 : I==Bark ? 2 : 0]);
             Patch->SetProcMeshSection(0,Section);
             // Cull is measured to the batch centre. Keep a margin for the longer avenue beds.
             const double Radius=Section.SectionLocalBox.GetExtent().Size2D();
             Patch->SetCullDistance(Ranges[I]+float(FMath::Max(0.,Radius-2000.)));
-            Patch->RegisterComponent();
-            if (I==Sprays || I==Bark) Trees.Add(Patches.Num());
-            Patches.Add(Patch);
             Triangles+=Section.ProcIndexBuffer.Num()/3;
+            // SetProcMeshSection owns its copy. Release scratch arrays before render registration.
+            Section.Reset();
+            Patch->RegisterComponent();
+            if (Tree) WalkTrees.Add(Patches.Num());
+            Patches.Add(Patch);
         }
     };
 
+    if (Approach) PlantWalk(Finish);
+    else PlantCourt(Finish);
+    const bool Valid=Registered(Patches,Expected);
+    UE_LOG(LogTemp,Display,TEXT("JC_GARDEN_ZONE zone=%s batches=%d triangles=%d ready=%d build_ms=%.3f"),
+        Approach ? TEXT("walk") : TEXT("court"),Patches.Num(),Triangles,int32(Valid),
+        (FPlatformTime::Seconds()-Start)*1000.);
+    return Valid;
+}
+
+void JinCiGarden::PlantWalk(FFinish Finish)
+{
     // The prologue is a separate plane at z=3600. Avoid the central 10.2 m avenue,
     // transverse cut channels, gauge, rubbings, stair runs, brass mirror and lesson target.
     for (double S:{-1.,1.})
@@ -561,9 +599,10 @@ bool AGardenLife::Build()
     Springs.Shrub({-15458,-6790,0},95,false);
     Springs.Fern({-15254,-6774,0},84);
     Finish(Springs,3600);
+}
 
-    WalkCount=Patches.Num();
-
+void JinCiGarden::PlantCourt(FFinish Finish)
+{
     // The lower court already has mature cypresses. Only edge the raised aprons and
     // galleries. The combat bridge, flooded floor and all movable mechanisms stay bare.
     for (double S:{-1.,1.})
@@ -585,22 +624,23 @@ bool AGardenLife::Build()
         HallEdge.Island({3200,3950*S,149},1.29);
         Finish(HallEdge,0);
     }
-    Built=true;
-    UE_LOG(LogTemp,Display,TEXT("JC_GARDEN_LIFE walk=%d court=%d triangles=%d ready=%d"),
-        WalkCount,Patches.Num()-WalkCount,Triangles,Ready());
-    return Ready();
 }
 
 void AGardenLife::Refresh(bool Approach,bool Enabled,bool Fast)
 {
     const int32 Zone=Enabled ? (Approach ? (Fast ? 3 : 1) : 2) : 0;
-    if (!Built || Zone==LastZone) return;
+    if (!Initialized || Zone==LastZone) return;
+
+    const bool Active=Enabled && EnsureZone(Approach,Fast);
     if ((LastZone==1)!=(Zone==1))
-        for (const int32 I:Trees) Patches[I]->SetCastShadow(Zone==1);
+        for (const int32 I:WalkTrees)
+            if (IsValid(WalkPatches[I].Get())) WalkPatches[I]->SetCastShadow(Active && Zone==1);
     LastZone=Zone;
-    for (int32 I=0;I<Patches.Num();++I)
+    auto Show=[](const TArray<TObjectPtr<UProceduralMeshComponent>>& Group,bool Visible)
     {
-        const bool Show=Enabled && ((I<WalkCount)==Approach);
-        if (Patches[I]->IsVisible()!=Show) Patches[I]->SetVisibility(Show);
-    }
+        for (const auto& Patch:Group)
+            if (IsValid(Patch.Get()) && Patch->IsVisible()!=Visible) Patch->SetVisibility(Visible);
+    };
+    Show(WalkPatches,Active && Approach);
+    Show(CourtPatches,Active && !Approach);
 }

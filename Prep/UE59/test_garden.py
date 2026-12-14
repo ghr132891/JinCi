@@ -1,0 +1,91 @@
+"""Offline fixtures for first-use vegetation and playtest freshness."""
+import os
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "Tools"))
+import check_playtest as check
+
+
+def line(frame, body):
+    return f"[2026.12.14-09.29.38:760][{frame:3d}]LogTemp: Display: {body}\n"
+
+
+APPROACH = line(1, "JC_LIGHT region=approach sun=7.60")
+COURT = line(824, "JC_LIGHT region=court sun=7.60")
+INTERIOR = line(981, "JC_LIGHT region=original sun=6.78")
+WALK = line(1, "JC_GARDEN_ZONE zone=walk batches=40 triangles=249658 ready=1 build_ms=23.017")
+BEDS = line(824, "JC_GARDEN_ZONE zone=court batches=8 triangles=23132 ready=1 build_ms=2.256")
+ROUTE = APPROACH + WALK + COURT + BEDS
+
+
+class GardenTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        root = Path(folder.name)
+        paths = patch.multiple(check, PROOF=root, DETAIL=root / "detail.umap", BINARY=root / "module")
+        paths.start()
+        self.addCleanup(paths.stop)
+        check.DETAIL.touch()
+        check.BINARY.touch()
+
+    def log(self, body):
+        path = check.PROOF / "route.txt"
+        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + body + "LogExit: Exiting.\n")
+        return path
+
+    def test_revisit_fast_switch_and_route_order(self):
+        for body, zones in (
+            (ROUTE + INTERIOR + COURT + APPROACH, ("walk", "court")),
+            (COURT + BEDS + INTERIOR + COURT + APPROACH + WALK, ("court", "walk")),
+            (APPROACH + WALK + line(165, "JC_LIGHT region=approach csm=9800"), ("walk",)),
+            (INTERIOR + COURT + BEDS, ("court",)),
+        ):
+            with self.subTest(zones=zones):
+                self.log(body)
+                check.inspect_log("route", zones=zones)
+
+    def test_unexpected_zone_and_wrong_order(self):
+        self.log(ROUTE)
+        for zones in (("court",), ("walk",), ("court", "walk")):
+            with self.subTest(zones=zones), self.assertRaisesRegex(ValueError, "首次进入顺序"):
+                check.inspect_log("route", zones=zones)
+
+    def test_prebuilt_late_or_missing_beds(self):
+        for body in (WALK + APPROACH + COURT + BEDS,
+                     ROUTE.replace("[  1]LogTemp: Display: JC_GARDEN", "[  2]LogTemp: Display: JC_GARDEN"),
+                     APPROACH + COURT + BEDS, APPROACH + WALK + COURT,
+                     APPROACH + INTERIOR + ROUTE):
+            with self.subTest(body=body), self.assertRaisesRegex(ValueError, "创建"):
+                self.log(body)
+                check.inspect_log("route")
+
+    def test_duplicate_or_incorrect_metrics(self):
+        for body, error in ((ROUTE + APPROACH + WALK, "重复创建"),
+                            (ROUTE + BEDS, "重复创建"),
+                            (ROUTE.replace("23132", "23131"), "三角面数"),
+                            (ROUTE.replace("batches=40", "batches=39"), "批次"),
+                            (ROUTE.replace("ready=1", "ready=0"), "未就绪"),
+                            (ROUTE.replace("2.256", "nan"), "指标不全"),
+                            (ROUTE + "JC_GARDEN_LIFE walk=40 court=8 triangles=272790 ready=1\n", "JC_GARDEN_LIFE")):
+            with self.subTest(body=body), self.assertRaisesRegex(ValueError, error):
+                self.log(body)
+                check.inspect_log("route")
+
+    def test_log_predates_map_or_binary(self):
+        log = self.log(ROUTE)
+        for asset, error in ((check.DETAIL, "精细地图"), (check.BINARY, "游戏模块")):
+            with self.subTest(asset=asset), self.assertRaisesRegex(ValueError, error):
+                for path in (check.DETAIL, check.BINARY):
+                    os.utime(path, (100, 100))
+                os.utime(log, (110, 110))
+                os.utime(asset, (120, 120))
+                check.inspect_log("route")
+
+
+if __name__ == "__main__":
+    unittest.main()

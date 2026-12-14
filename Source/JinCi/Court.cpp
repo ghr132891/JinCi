@@ -39,7 +39,6 @@ const TCHAR* const Side[4]={TEXT("东"),TEXT("南"),TEXT("西"),TEXT("北")};
 const TCHAR* const Facing[4]={TEXT("北"),TEXT("东"),TEXT("南"),TEXT("西")};
 const TCHAR* const Clue[4]={TEXT("东首望北钟"),TEXT("南首与东首相背"),TEXT("西首随南首，右转一刻"),TEXT("北首向东镜")};
 }
-using namespace Court;
 
 AJinCiMode::AJinCiMode()
 {
@@ -102,7 +101,7 @@ void ACourtRunner::BeginPlay()
         }
         if (!Part->GetStaticMesh() || Part->GetStaticMesh()->GetPathName()!=TEXT("/Engine/BasicShapes/Cube.Cube")) continue;
         const auto At=It->GetActorLocation();
-        for (const auto& Center : {Wind,South,North,Vent,Wedge,Pillar})
+        for (const auto& Center : {Court::Wind,Court::South,Court::North,Court::Vent,Court::Wedge,Court::Pillar})
             if (FVector::Dist2D(At,Center)<1 && At.Z-Center.Z>=79 && At.Z-Center.Z<=209
                 && It->GetActorScale3D().Equals(FVector(.38),.001))
                 Part->SetVisibility(false);
@@ -129,7 +128,7 @@ void ACourtRunner::BeginPlay()
         Obstacle->SetGenerateOverlapEvents(false);
         Obstacle->CanCharacterStepUpOn=ECB_No;
         Obstacle->RegisterComponent();
-        Post->SetActorLocation((I<2 ? Guardian[I] : Columns[I-2])+FVector(0,0,86));
+        Post->SetActorLocation((I<2 ? Court::Guardian[I] : Court::Columns[I-2])+FVector(0,0,86));
         CollisionPosts.Add(Post);
     }
     PalaceActor=GetWorld()->SpawnActor<AWaterPalace>();
@@ -196,7 +195,7 @@ void ACourtRunner::BeginPlay()
         Journal=FString::Printf(TEXT("JinCi_SanctumPractice_%d"),FinalMask);
         Progress.Phase=PondPhase::Exposed;
         Bells[0].Clean(100); Bells[1].Clean(100);
-        Drain=Duration;
+        Drain=Court::Duration;
         if (FinalMask&1)
         {
             Progress.HasWedge=Equipped=Cloak=true;
@@ -213,7 +212,7 @@ void ACourtRunner::BeginPlay()
         Journal=TEXT("JinCi_RaftersPractice_v1");
         Progress.Phase=PondPhase::Exposed;
         Bells[0].Clean(100); Bells[1].Clean(100);
-        Drain=Duration;
+        Drain=Court::Duration;
         Sync();
         OpenLoft();
     }
@@ -222,7 +221,7 @@ void ACourtRunner::BeginPlay()
         Journal=TEXT("JinCi_PalacePractice_v1");
         Progress.Phase=PondPhase::Exposed;
         Bells[0].Clean(100); Bells[1].Clean(100);
-        Drain=Duration;
+        Drain=Court::Duration;
         Sync();
         Pass(Palace::First+FVector(136,190,0),-90,TEXT("水宫练习  ·  进度单独保存"));
         if (Testing) Stage=15;
@@ -265,7 +264,7 @@ void ACourtRunner::Sync()
         if (!A) continue;
         if (A->ActorHasTag("Water"))
         {
-            const float T = FMath::SmoothStep(0.f,Duration,Drain);
+            const float T = FMath::SmoothStep(0.f,Court::Duration,Drain);
             A->SetActorLocation(FVector(0,0,113-955*T));
             A->SetActorEnableCollision(false);
             continue;
@@ -325,7 +324,7 @@ void ACourtRunner::ReturnToStart(bool Reset)
     Wet = 0;
     GetCharacterMovement()->StopMovementImmediately();
     const bool Mid = Progress.Phase==PondPhase::CrossingOpen;
-    SetActorLocationAndRotation(Mid ? South+FVector(0,0,100) : FVector(-4200,0,520),
+    SetActorLocationAndRotation(Mid ? Court::South+FVector(0,0,100) : FVector(-4200,0,520),
         FRotator(0,Mid ? 90 : 0,0),false,nullptr,ETeleportType::TeleportPhysics);
     Controller->SetControlRotation(FRotator(-14,Mid ? 90 : 0,0));
     UE_LOG(LogTemp,Display,TEXT("JC_RETURN phase=%d"),int32(Progress.Phase));
@@ -361,17 +360,17 @@ ACourtRunner::Action ACourtRunner::Nearby() const
     auto Near = [Feet](FVector At) { return FVector::Dist2D(Feet,At)<240 && FMath::Abs(Feet.Z-At.Z)<120; };
     if (NearPage()>=0) return Action::Rubbing;
     if (Near(River::Return)) return Action::ToWalk;
-    if (Near(Wind)) return Action::Lift;
-    if (Near(South) && Progress.Phase==PondPhase::Flooded) return Action::Switch;
-    if (Near(North) && Progress.Phase==PondPhase::CrossingOpen && !Remaining()) return Action::Lower;
+    if (Near(Court::Wind)) return Action::Lift;
+    if (Near(Court::South) && Progress.Phase==PondPhase::Flooded) return Action::Switch;
+    if (Near(Court::North) && Progress.Phase==PondPhase::CrossingOpen && !Remaining()) return Action::Lower;
     if (Routes(Progress).MainGate)
     {
-        if (Near(Vent)) return Action::Up;
+        if (Near(Court::Vent)) return Action::Up;
         const auto Gate=GateAction();
         if (Gate!=Action::None) return Gate;
         if (!Puzzle.Aligned() && NearHead()>=0 && Turning<=0) return Action::Rotate;
-        if (Near(Pillar) && !Progress.PillarReady) return Crown.Won() ? Action::Pillar : Action::Gallery;
-        if (Near(Altar)) return Action::Enter;
+        if (Near(Court::Pillar) && !Progress.PillarReady) return Crown.Won() ? Action::Pillar : Action::Gallery;
+        if (Near(Court::Altar)) return Action::Enter;
     }
     return Action::None;
 }
@@ -443,7 +442,7 @@ void ACourtRunner::Use()
         TurningIndex=NearHead();
         if (Puzzle.Turn(TurningIndex))
         {
-            Sound(Cue::Chime,Columns[TurningIndex],.44f);
+            Sound(Cue::Chime,Court::Columns[TurningIndex],.44f);
             Turning=.28f;
             if (Puzzle.Aligned()) Flash(TEXT("四首归流  ·  从中央下行"),2);
         }
@@ -479,7 +478,7 @@ void ACourtRunner::Use()
     case Action::Gallery: OpenLoft(); return;
     case Action::LeaveGallery:
         CloseLoft();
-        Pass(Pillar-FVector(123,0,0),0,Crown.Won() ? TEXT("东侧设柱台  ·  按 E 布柱") : TEXT("离开梁廊  ·  未解的三索复位"));
+        Pass(Court::Pillar-FVector(123,0,0),0,Crown.Won() ? TEXT("东侧设柱台  ·  按 E 布柱") : TEXT("离开梁廊  ·  未解的三索复位"));
         return;
     case Action::QuietBird:
     {
@@ -520,7 +519,7 @@ FString ACourtRunner::Prompt() const
     case Action::Rotate:
     {
         const int I=NearHead();
-        return FString::Printf(TEXT("E    转动%s柱    /    朝%s"), Side[I], Facing[Puzzle.Faces[I]]);
+        return FString::Printf(TEXT("E    转动%s柱    /    朝%s"), Court::Side[I], Court::Facing[Puzzle.Faces[I]]);
     }
     case Action::Unbind: return TEXT("E    解开阵卫封结");
     case Action::Cups: return TEXT("E    双杯引水");
@@ -554,9 +553,9 @@ FVector ACourtRunner::Target() const
 {
     switch (Progress.Phase)
     {
-    case PondPhase::Flooded: return GetActorLocation().Z>800 ? South : Wind;
-    case PondPhase::CrossingOpen: return North;
-    default: return Altar;
+    case PondPhase::Flooded: return GetActorLocation().Z>800 ? Court::South : Court::Wind;
+    case PondPhase::CrossingOpen: return Court::North;
+    default: return Court::Altar;
     }
 }
 
@@ -571,7 +570,7 @@ FString ACourtRunner::Objective() const
     switch (Progress.Phase)
     {
     case PondPhase::Flooded:
-        return Target()==Wind ? TEXT("从左侧青色风场上廊") : TEXT("沿屋面助跑跳跃，启动南机关");
+        return Target()==Court::Wind ? TEXT("从左侧青色风场上廊") : TEXT("沿屋面助跑跳跃，启动南机关");
     case PondPhase::CrossingOpen:
         if (!Remaining()) return TEXT("靠近钟楼绞盘放水");
         return FString::Printf(TEXT("北钟楼  ·  解开两座阵卫    %d / 2"),2-Remaining());
@@ -655,7 +654,7 @@ void ACourtRunner::UpdatePieces()
     {
         const auto& B=Bells[I];
         const bool Visible=Progress.Phase==PondPhase::CrossingOpen && !B.Cleared();
-        const auto Base=Guardian[I];
+        const auto Base=Court::Guardian[I];
         Place(3*I,Visible,Base+FVector(0,0,118+7*FMath::Sin(3*Time+I)),-90);
         Place(3*I+1,Visible && B.Warning>0, Base+FVector(0,0,21),0,3.2);
         Place(3*I+2,Visible && B.Warning>0, Base+FVector(0,0,24),0,.25+2.95*B.Warning/1.20);
@@ -664,8 +663,8 @@ void ACourtRunner::UpdatePieces()
     for (int I=0;I<4;++I)
     {
         const float T=I==TurningIndex ? FMath::SmoothStep(0.f,.28f,Turning) : 0;
-        Place(6+2*I,Low,Columns[I]);
-        Place(7+2*I,Low,Columns[I]+FVector(0,0,102),90*(1+Puzzle.Faces[I]-T));
+        Place(6+2*I,Low,Court::Columns[I]);
+        Place(7+2*I,Low,Court::Columns[I]+FVector(0,0,102),90*(1+Puzzle.Faces[I]-T));
     }
     Place(14,FlashFor>0,EffectLocation,0,.24+(.36-FlashFor)*3,90);
     const bool Cast=Spirit.Motion==MoveKind::Seal || Spirit.Motion==MoveKind::Echo;
@@ -674,7 +673,7 @@ void ACourtRunner::UpdatePieces()
           .11+.65*FMath::Sin(PI*Pct),90);
     for (int I=0;I<2;I++)
     {
-        const FVector Source=I==0 ? Wind : Vent;
+        const FVector Source=I==0 ? Court::Wind : Court::Vent;
         for (int J=0;J<2;J++)
         {
             const float T=FMath::Frac(Time*.53f+.5f*J);
@@ -683,7 +682,7 @@ void ACourtRunner::UpdatePieces()
     }
     for (int I=0;I<3;I++)
     {
-        const auto Base=I==0 ? South : I==1 ? North : Pillar;
+        const auto Base=I==0 ? Court::South : I==1 ? Court::North : Court::Pillar;
         const bool Open=I==0 ? Progress.Phase!=PondPhase::Flooded :
             I==1 ? Progress.Phase==PondPhase::Draining || Low : Progress.PillarReady;
         Place(21+3*I,true,Base+FVector(0,0,10),0,.74);
@@ -701,7 +700,7 @@ void ACourtRunner::UpdatePieces()
     if (PalaceActor->IsHidden()==PalaceVisible) PalaceActor->SetActorHiddenInGame(!PalaceVisible);
     if (PalaceVisible) PalaceActor->Refresh(Depth(),Low,Progress.HasWedge,Puzzle,Below,Time,GalleryFlow,
         285.f*(Riding<0 ? 1-LiftHeight : LiftHeight));
-    Place(16,Low && Puzzle.Aligned(),Wedge+FVector(0,0,30),0,1.37+.09*FMath::Sin(3*Time));
+    Place(16,Low && Puzzle.Aligned(),Court::Wedge+FVector(0,0,30),0,1.37+.09*FMath::Sin(3*Time));
 }
 
 void ACourtRunner::Flash(const FString& Message,float Seconds)
@@ -727,7 +726,7 @@ FVector ACourtRunner::FocusPoint(int Id) const
         const double Z=Id==7 ? FMath::Max(98.f,Below.Height()+55) : 115;
         return Palace::Origin(Palace::Zone(Id-2))+FVector(F.X,F.Y,Z);
     }
-    return Guardian[FMath::Clamp(Id,0,1)]+FVector(0,0,110);
+    return Court::Guardian[FMath::Clamp(Id,0,1)]+FVector(0,0,110);
 }
 
 bool ACourtRunner::CanSee(int Id,float Range,float Height) const
@@ -763,8 +762,8 @@ bool ACourtRunner::CanSee(int Id,float Range,float Height) const
     }
     if (Id<0 || Id>=2 || Progress.Phase!=PondPhase::CrossingOpen || Bells[Id].Cleared()) return false;
     const auto At=GetActorLocation();
-    if (FVector::Dist2D(At,Guardian[Id])>Range || FMath::Abs(At.Z-90-Guardian[Id].Z)>Height) return false;
-    return !GetWorld()->LineTraceTestByChannel(At+FVector(0,0,30),Guardian[Id]+FVector(0,0,110),
+    if (FVector::Dist2D(At,Court::Guardian[Id])>Range || FMath::Abs(At.Z-90-Court::Guardian[Id].Z)>Height) return false;
+    return !GetWorld()->LineTraceTestByChannel(At+FVector(0,0,30),Court::Guardian[Id]+FVector(0,0,110),
         ECC_Visibility,FCollisionQueryParams(NAME_None,false,this));
 }
 
@@ -789,7 +788,7 @@ int ACourtRunner::QuietBell() const
 {
     if (Quiet)
         for (int I=0;I<2;++I)
-            if (CanSee(I,175,110) && Bells[I].Warning<=0 && GetActorLocation().Y>Guardian[I].Y) return I;
+            if (CanSee(I,175,110) && Bells[I].Warning<=0 && GetActorLocation().Y>Court::Guardian[I].Y) return I;
     return -1;
 }
 
@@ -797,7 +796,7 @@ int ACourtRunner::NearHead() const
 {
     const auto At=GetActorLocation();
     for (int I=0;I<4;++I)
-        if (FMath::Abs(At.Z-90-Columns[I].Z)<110 && FVector::Dist2D(At,Columns[I])<180) return I;
+        if (FMath::Abs(At.Z-90-Court::Columns[I].Z)<110 && FVector::Dist2D(At,Court::Columns[I])<180) return I;
     return -1;
 }
 
@@ -860,8 +859,8 @@ void ACourtRunner::Advance(float Dt)
     }
     if (Progress.Phase==PondPhase::Draining)
     {
-        Drain=FMath::Min(Duration,Drain+Dt);
-        if (Drain>=Duration)
+        Drain=FMath::Min(Court::Duration,Drain+Dt);
+        if (Drain>=Court::Duration)
         {
             HoldCrossing=AboveDeck;
             Apply(Progress,PondAction::FinishDrain);
@@ -906,7 +905,7 @@ void ACourtRunner::Advance(float Dt)
         auto& B=Bells[Spirit.Aim];
         B.Clean(25);
         FlashFor=.36f;
-        EffectLocation=Guardian[Spirit.Aim]+FVector(0,0,118);
+        EffectLocation=Court::Guardian[Spirit.Aim]+FVector(0,0,118);
         if (B.Cleared()) Flash(TEXT("阵卫归静"));
         UE_LOG(LogTemp,Display,TEXT("JC_SEAL bell=%d mist=%d"),Spirit.Aim,B.Mist);
     }
@@ -934,7 +933,7 @@ void ACourtRunner::Advance(float Dt)
                 Intro.Teach(2);
                 Flash(TEXT("回响  ·  反冲成功"),.9f);
                 FlashFor=.36f;
-                EffectLocation=Guardian[I]+FVector(0,0,118);
+                EffectLocation=Court::Guardian[I]+FVector(0,0,118);
             }
             else if (Result==WaveResult::Evaded) { Intro.Teach(3); Flash(TEXT("避开钟波"),.7f); }
             else if (Result==WaveResult::Hurt) Flash(TEXT("钟波    −20"),.8f);
@@ -945,9 +944,9 @@ void ACourtRunner::Advance(float Dt)
                 return;
             }
         }
-        else if (Close && !WaveGap && !B.Recover && (!Quiet || Pos.Y<=Guardian[I].Y))
+        else if (Close && !WaveGap && !B.Recover && (!Quiet || Pos.Y<=Court::Guardian[I].Y))
         {
-            Sound(Cue::Chime,Guardian[I],.68);
+            Sound(Cue::Chime,Court::Guardian[I],.68);
             B.Warning=1.20f;
             WaveGap=.81f;
         }
@@ -1251,7 +1250,7 @@ void ACourtRunner::Drive(float Dt)
                 return;
             }
             const int I=Bells[0].Cleared() ? 1 : 0;
-            if (Approach(Guardian[I].X,3505) && QuietBell()==I && Nearby()==Action::Unbind) Use();
+            if (Approach(Court::Guardian[I].X,3505) && QuietBell()==I && Nearby()==Action::Unbind) Use();
             return;
         }
         if (Remaining() && Nearby()==Action::Lower) { Fail(); return; }
@@ -1276,10 +1275,10 @@ void ACourtRunner::Drive(float Dt)
         }
         break;
     case 12:
-        if (SneakTest && (!Routes(Progress).MainGate || StageTime<Duration+.5f))
+        if (SneakTest && (!Routes(Progress).MainGate || StageTime<Court::Duration+.5f))
         {
             Approach(300,1900);
-            if (StageTime>Duration+.25f && (!HoldCrossing || Loc.Z<980)) { Fail(); return; }
+            if (StageTime>Court::Duration+.25f && (!HoldCrossing || Loc.Z<980)) { Fail(); return; }
             break;
         }
         if (Routes(Progress).MainGate)
@@ -1298,14 +1297,14 @@ void ACourtRunner::Drive(float Dt)
             if (TestInput<8)
             {
                 const int Index=Sequence[TestInput];
-                const auto To=FMath::Lerp(FVector(0,-5030,-700),Columns[Index],.84);
+                const auto To=FMath::Lerp(FVector(0,-5030,-700),Court::Columns[Index],.84);
                 if (Approach(To.X,To.Y) && Nearby()==Action::Rotate && NearHead()==Index)
                 {
                     Use(); ++TestInput;
                 }
                 return;
             }
-            if (Approach(Wedge.X,Wedge.Y)) Activate(Action::FirstDown);
+            if (Approach(Court::Wedge.X,Court::Wedge.Y)) Activate(Action::FirstDown);
         }
         break;
     case 16: DeepTest(Dt); break;
@@ -1456,7 +1455,7 @@ void ACourtRunner::TakeProof(float Dt)
     case 10: Shot(TEXT("JinCi_Seal")); break;
     case 11:
         Bells[0].Clean(100); Bells[1].Clean(100);
-        Apply(Progress,PondAction::NorthWinch); Drain=Duration;
+        Apply(Progress,PondAction::NorthWinch); Drain=Court::Duration;
         Place({-377,-5165,-606},152,-13);
         break;
     case 12: Shot(TEXT("JinCi_Shrine")); break;
@@ -1679,7 +1678,7 @@ void ACourtHUD::DrawHUD()
     for (int I=0;I<2;++I)
     {
         if (!OnTower || !R->CanSee(I,950,150)) continue;
-        const auto Mark=Project(Guardian[I]+FVector(0,0,222));
+        const auto Mark=Project(Court::Guardian[I]+FVector(0,0,222));
         if (Mark.Z<=0 || Mark.X<96*S || Mark.X>Canvas->SizeX-96*S) continue;
         const float X=Mark.X/S,Y=FMath::Max(144.f,float(Mark.Y/S)-33);
         const auto& B=R->Bells[I];
@@ -1823,8 +1822,8 @@ void ACourtHUD::DrawHUD()
         for (int I=0;I<4;++I)
         {
             const auto C=Palace::Channel(I,Puzzle) ? Jade : R->NearHead()==I ? Gold : Paper;
-            Text(Clue[I],45,187+28*I,C,1.04f);
-            Text(FString::Printf(TEXT("%s柱  朝%s"),Side[I],Facing[Puzzle.Faces[I]]),252,187+28*I,C,1.04f);
+            Text(Court::Clue[I],45,187+28*I,C,1.04f);
+            Text(FString::Printf(TEXT("%s柱  朝%s"),Court::Side[I],Court::Facing[Puzzle.Faces[I]]),252,187+28*I,C,1.04f);
         }
     }
     if (R->MessageFor>0)
@@ -1854,7 +1853,7 @@ void ACourtHUD::DrawHUD()
         FLinearColor Accent=Gold;
         if (Urgent>=0)
         {
-            const auto Delta=(Guardian[Urgent]-At).GetSafeNormal2D();
+            const auto Delta=(Court::Guardian[Urgent]-At).GetSafeNormal2D();
             const auto Axes=FRotationMatrix(FRotator(0,R->GetControlRotation().Yaw,0));
             const double Lateral=FVector::DotProduct(Axes.GetUnitAxis(EAxis::Y),Delta);
             const double Ahead=FVector::DotProduct(Axes.GetUnitAxis(EAxis::X),Delta);

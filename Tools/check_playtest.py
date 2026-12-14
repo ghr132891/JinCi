@@ -8,6 +8,8 @@ import zlib
 ROOT = Path(__file__).resolve().parents[1]
 PROOF = ROOT / "Saved" / "DetailProof"
 BINARY = ROOT / "Binaries" / "Mac" / "libUnrealEditor-JinCi.dylib"
+DETAIL = ROOT / "Content" / "Maps" / "L_JinCi_Detail.umap"
+GARDEN = {"walk": (40, 249658), "court": (8, 23132)}
 
 
 def require(ok, message):
@@ -15,15 +17,46 @@ def require(ok, message):
         raise ValueError(message)
 
 
-def inspect_log(name, *markers):
+def inspect_garden(name, text, expected):
+    # Pose applies the matching daylight immediately before requesting the visible beds.
+    first, built = {}, []
+    for line in text.splitlines():
+        if "JC_GARDEN_ZONE" not in line and "JC_LIGHT region=" not in line:
+            continue
+        frame = re.search(r"\[\s*(\d+)\]LogTemp:", line)
+        require(frame, f"{name} 缺少 UE 帧号 {line}")
+        if "JC_LIGHT region=" in line:
+            # UE recycles the displayed frame numbers. A later visit cannot satisfy an earlier one.
+            require(len(first) == len(built), f"{name} 首次显示未创建植被就已切换光照")
+            light = re.search(r"JC_LIGHT region=(approach|court)\b", line)
+            if light:
+                first.setdefault("walk" if light[1] == "approach" else "court", frame[1])
+            continue
+        event = re.search(r"JC_GARDEN_ZONE zone=(walk|court) batches=(\d+) triangles=(\d+) "
+                          r"ready=1 build_ms=\d+\.\d+\s*$", line)
+        require(event, f"{name} 植被未就绪或指标不全 {line}")
+        zone = event[1]
+        require(zone not in built, f"{name} 重复创建 {zone} 植被")
+        require(first.get(zone) == frame[1], f"{name} 未在首次显示 {zone} 的帧创建植被")
+        require((int(event[2]), int(event[3])) == GARDEN[zone], f"{name} 植被批次或三角面数不符 {line}")
+        built.append(zone)
+    require(tuple(first) == expected, f"{name} 室外区域首次进入顺序应为 {expected}，实际为 {list(first)}")
+    require(tuple(built) == expected, f"{name} 植被创建顺序应为 {expected}，实际为 {built}")
+
+
+def inspect_log(name, *markers, zones=("walk", "court")):
     path = PROOF / (name + ".txt")
+    modified = path.stat().st_mtime_ns
+    require(modified >= DETAIL.stat().st_mtime_ns, f"{name} 早于当前精细地图，请复测")
     if BINARY.exists():
-        require(path.stat().st_mtime >= BINARY.stat().st_mtime, f"{name} 早于当前游戏模块，请复测")
+        require(modified >= BINARY.stat().st_mtime_ns, f"{name} 早于当前游戏模块，请复测")
     text = path.read_text(encoding="utf-8", errors="replace")
     for marker in ("LoadMap(/Game/Maps/L_JinCi_Detail)", "LogExit: Exiting.", *markers):
         require(marker in text, f"{name} 缺少 {marker}")
-    for error in ("JC_FAIL", ": Error:", "Fatal error:", "missing usage flag", "Failed to compile Material"):
+    for error in ("JC_FAIL", ": Error:", "Fatal error:", "missing usage flag", "Failed to compile Material",
+                  "JC_GARDEN unavailable", "JC_GARDEN_LIFE"):
         require(error not in text, f"{name} 出现 {error}")
+    inspect_garden(name, text, zones)
     return text
 
 
@@ -61,13 +94,13 @@ def main():
                           "JC_BOOKS slots=3 manual_fallback=1 overwrite=guarded empty_path=1",
                           "JC_POSTSCRIPT pages=6 replay=0"):
                 require(check in log, f"缺少 {check}")
-    inspect_log("archive-Write", "JC_ARCHIVE Write keyboard=1 migrated=3 auto=2 manual=1")
+    inspect_log("archive-Write", "JC_ARCHIVE Write keyboard=1 migrated=3 auto=2 manual=1", zones=("walk",))
     inspect_log("archive-Resume", "JC_ARCHIVE Resume keyboard=1 migrated=1,2,3",
                 "manual=1 auto=2 isolated=1 f9_after_manual=1")
     for mask in range(4):
         log = inspect_log(f"end-{mask}", f"JC_SANCTUM_PASS mask={mask} used={mask}",
                           f"JC_ENDING_LOAD used={mask} prepared={mask}", "JC_REPLAY_RETURN",
-                          f"JC_PASS sanctum traversal mask={mask}")
+                          f"JC_PASS sanctum traversal mask={mask}", zones=("court",))
         if mask == 0:
             require("JC_SANCTUM_RETRY" in log, "未验证无准备重试")
     pad = inspect_log("controller", "JC_PAD move=", "JC_PAD_PASS journal=1 sticks=2 lesson=15",
@@ -76,10 +109,9 @@ def main():
     for stage in ("old=0 learned=1", "old=1 learned=3", "old=3 learned=7"):
         require("JC_TOWER_LESSON " + stage in pad, "北钟楼补课未完成 " + stage)
     require(pad.count("JC_MOTION 3 aim=23") == 1, "持续扣扳机时施印次数异常")
+    # TakeProof starts in the court and enters the mountain gate at stage 53.
     proof = inspect_log("proof", "JC_LIGHT region=approach", "JC_LIGHT region=court",
-                        "JC_LIGHT region=original")
-    require(re.search(r"JC_GARDEN_LIFE walk=[1-9]\d* court=[1-9]\d* triangles=[1-9]\d* ready=1", proof),
-            "未收到山门与主庭院植被就绪事件")
+                        "JC_LIGHT region=original", zones=("court", "walk"))
     shots = re.findall(r'Tracing Screenshot "(JinCi_\w+)"', proof)
     command = (ROOT / "Tools/jinci.sh").read_text()
     expected = ["JinCi_" + s for s in re.search(r"for image in (Start [^;]+); do", command)[1].split()]
@@ -87,7 +119,7 @@ def main():
     started = (ROOT / "Saved/proof.started").stat().st_mtime_ns
     hashes = {inspect_frame(frame, started) for frame in shots}
     require(len(hashes) == len(shots), "存在重复画面，请检查取景或载入")
-    print(f"通过    模拟手柄、两条路线、两次存档进程、四种终战、{len(shots)} 张独立实机截图")
+    print(f"通过    模拟手柄、两条路线、两次存档进程、四种终战、植被按区首次创建、{len(shots)} 张独立实机截图")
 
 
 if __name__ == "__main__":

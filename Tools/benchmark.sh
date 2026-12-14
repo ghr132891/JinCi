@@ -33,6 +33,20 @@ if ! grep -q 'JC_BENCH point=court pitch=-10 yaw=0 input=0 save=0' "$log" ||
     exit 1
 fi
 
+# A frame sample with missing plants or a different sun/shadow preset
+# cannot be compared with the documented court measurements.
+python3 -B - "$log" <<'PYTHON'
+from pathlib import Path
+import sys
+from Tools.check_playtest import inspect_garden
+
+log = Path(sys.argv[1])
+text = log.read_text(errors="replace")
+inspect_garden(log.stem, text, ("court",))
+if "JC_LIGHT region=court sun=7.60 yaw=43.0 csm=13800 ao=68" not in text:
+    raise SystemExit(f"{log}: expected detailed courtyard sunlight and shadows")
+PYTHON
+
 # UE logs a relative engine path. Use only the basename of this run's capture.
 profile=$(sed -nE 's|^.*Writing CSV to file : .*/CSV/(Profile[[:alnum:]_().-]*\.csv)[[:space:]]*$|\1|p' "$log")
 source_csv="$HOME/Library/Application Support/Epic/UnrealEngine/5.9/Saved/Profiling/CSV/$profile"
