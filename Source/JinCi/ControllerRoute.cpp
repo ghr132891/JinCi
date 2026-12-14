@@ -23,7 +23,7 @@ void ACourtRunner::PadRoute(APlayerController& PC)
             UE_LOG(LogTemp,Error,TEXT("JC_FAIL pad frame=%d position=%s motion=%d lessons=%d input=%d stick=(%.2f,%.2f) menu=%d lock=%d"),
                 F,*GetActorLocation().ToString(),int(Spirit.Motion),Intro.Lessons,Pad.UsingPad,Pad.Left.X,Pad.Left.Y,Intermission,Locked);
         }
-        else { UE_LOG(LogTemp,Display,TEXT("JC_PAD_PASS journal=1 sticks=2 lesson=15 jump=1 pause=1 cups=1 hall=3 keys=1 settings=4 hold=1 resume=1 exit=1")); }
+        else { UE_LOG(LogTemp,Display,TEXT("JC_PAD_PASS journal=1 sticks=2 lesson=15 jump=1 pause=1 cups=1 hall=3 keys=1 settings=5 hold=1 resume=1 exit=1 tower=7")); }
         for (int J=0;J<3;J++)
             for (const auto* Suffix:{TEXT("_A"),TEXT("_B"),TEXT("_M"),TEXT("_N")})
             {
@@ -50,7 +50,10 @@ void ACourtRunner::PadRoute(APlayerController& PC)
     if (F>=70 && F<=110) Axis(EKeys::Gamepad_LeftTriggerAxis,F<110 ? .86f : 0.f);
     if (F>=111 && F<=128) Axis(EKeys::Gamepad_RightX,F<128 ? .7f : 0.f);
     if (F>=309 && F<=360) Axis(EKeys::Gamepad_RightTriggerAxis,F<360 ? .79f : 0.f);
-    if (F>362 && F<480 && Intro.Warning>.10f && Intro.Warning<.125f && Spirit.Ready())
+    if (F>=840 && F<=872) Axis(EKeys::Gamepad_RightTriggerAxis,F<872 ? .82f : 0.f);
+    // Deliberately outside the normal 0.20 s window, inside the optional 0.35 s.
+    const float Window=F>362 && F<480 ? Intro.Warning : F>=883 && F<961 ? Bells[0].Warning : 0;
+    if (Window>.26f && Window<.30f && Spirit.Ready())
         Push(EKeys::Gamepad_LeftShoulder);
     switch (F)
     {
@@ -86,11 +89,13 @@ void ACourtRunner::PadRoute(APlayerController& PC)
     case 154: Push(EKeys::Gamepad_DPad_Left); break;
     case 156: Push(EKeys::Gamepad_DPad_Down); break;
     case 158: Push(EKeys::Gamepad_DPad_Right); break;
-    case 160:
-        if (TestInput!=FMath::RoundToInt(GetActorLocation().Z) || !FlipVertical || !PerformanceMode ||
+    case 160: Push(EKeys::Gamepad_DPad_Down); break;
+    case 162: Push(A); break;
+    case 164:
+        if (TestInput!=FMath::RoundToInt(GetActorLocation().Z) || !ExtendedEcho || !FlipVertical || !PerformanceMode ||
             !FMath::IsNearlyEqual(LookSpeed,1.1f) || !FMath::IsNearlyEqual(Volume,.9f)) return End(false);
         Push(B); break;
-    case 161:
+    case 165:
         if (!LeverHeld || Intermission || MovementFrozen) return End(false);
         PC.InputKey(FInputKeyEventArgs::CreateSimulated(X,IE_Released,0.f)); break;
     case 217:
@@ -185,7 +190,24 @@ void ACourtRunner::PadRoute(APlayerController& PC)
     case 771:
         if (AskExit || MovementFrozen || StageTime>=Time) return End(false);
         Push(EKeys::F); break;
-    case 778: End(!Pad.UsingPad); break;
+    case 778:
+        if (Pad.UsingPad) return End(false);
+        ReturnToStart(true);
+        Apply(Progress,PondAction::SouthMechanism);
+        Sync();
+        Pass({90,2990,900},90,TEXT("跳过纸偶"));
+        break;
+    case 830: Push(EKeys::Gamepad_RightThumbstick); break;
+    case 836:
+        if (Locked!=0 || Intro.Lessons!=1) return End(false);
+        break;
+    case 880:
+        if (Intro.Lessons!=3 || Bells[0].Mist!=75) return End(false);
+        Pass({90,3160,900},90,TEXT("阵卫回响"));
+        break;
+    case 975:
+        End(Intro.Lessons==7 && Bells[0].Mist==25 && Spirit.Life==100 && ExtendedEcho);
+        break;
     }
 #endif
 }

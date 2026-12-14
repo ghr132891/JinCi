@@ -23,6 +23,70 @@ inline double Offset(double Lift,double Contact,double Weight)
     return std::clamp(Lift,-19.,32.)*(Lift>0 ? Weight : Contact);
 }
 
+// The boot in pilgrim.py spans X=[-6.07,16.67]. Stay slightly inside the
+// rounded ends. Only a supporting foot needs both ends in the same frame.
+constexpr double HeelX=-4.7, ToeX=15.3, SoleDepth=10.;
+inline int SoleProbes(double Contact,double AnkleZ)
+{
+    if (Contact>.25) return 2;
+    return Contact>.025 || AnkleZ<-66. ? 1 : 0;
+}
+
+// Z is measured relative to the unrotated sole. Along and Across are the
+// plane gradients in the heading of the shoe, not those of the capsule.
+struct Tread
+{
+    double Z=0, Along=0, Across=0;
+    bool Hit=false;
+};
+struct SupportPlane
+{
+    double Lift=0, Along=0, Across=0;
+    bool Valid=false;
+};
+inline SupportPlane AtAnkle(const Tread& Surface,double X,double Clearance)
+{
+    if (!Surface.Hit) return {};
+    const double A=Surface.Along, B=Surface.Across;
+    // The perpendicular distance from the ankle to the plane stays 10 cm.
+    const double Lift=Surface.Z-X*A+SoleDepth*(std::sqrt(1.+A*A+B*B)-1.);
+    // Accept the 24 cm upper stair. A distant floor under a ledge or a
+    // tall obstacle shouldn't displace a boot resting on the other end.
+    if (Lift+Clearance < -28. || Lift+Clearance > 34.) return {};
+    return {Lift,A,B,true};
+}
+inline SupportPlane FitSole(const Tread& Heel,const Tread& Toe,double Clearance)
+{
+    const auto H=AtAnkle(Heel,HeelX,Clearance), T=AtAnkle(Toe,ToeX,Clearance);
+    if (!H.Valid) return T;
+    if (!T.Valid) return H;
+    // Compare planes at the ankle, not the raw heights. A continuous
+    // incline has one intercept. Different treads must never create a ramp.
+    if (std::abs(H.Lift-T.Lift)>1. || std::abs(H.Along-T.Along)>.1 ||
+        std::abs(H.Across-T.Across)>.1)
+        return H.Lift>T.Lift ? H : T;
+    return {std::max(H.Lift,T.Lift),.5*(H.Along+T.Along),.5*(H.Across+T.Across),true};
+}
+
+// Compensate a capsule step immediately when a loaded boot stays on the
+// same tread. Damping the local offset alone would lift it a second time.
+struct Plant
+{
+    double Value=0, LastAnkle=0, LastGoal=0;
+    bool Loaded=false;
+    double Step(double Ankle,double Desired,bool Supported,double Dt)
+    {
+        const double Goal=Ankle+Desired;
+        if (Loaded && Supported && std::abs(LastGoal-Goal)<2.)
+            Value=std::clamp(Value+(LastAnkle-Ankle),-19.,32.);
+        LastAnkle=Ankle;
+        LastGoal=Goal;
+        Loaded=Supported;
+        Value=Follow(Value,Desired,Desired>Value ? 57. : 30.,Dt);
+        return Value;
+    }
+};
+
 inline double Touchdown(double Height,double FallSpeed,double Gravity)
 {
     if (Height<=0.) return 0.;

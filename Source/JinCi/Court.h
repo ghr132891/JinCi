@@ -85,7 +85,7 @@ private:
     bool PauseControls(APlayerController& PC);
     void ApplyViewSettings();
     float LookSpeed=1.f,Volume=1.f;
-    bool FlipVertical=false;
+    bool FlipVertical=false,ExtendedEcho=false;
     FDelegateHandle DeviceHandle,FocusHandle;
     void Advance(float Dt);
     void Pose(float Dt);
@@ -212,11 +212,12 @@ private:
     JinCi::PondProgress Progress;
     JinCi::Resonance Spirit;
     JinCi::Bell Bells[2];
+    int ExposedBells=0;
     JinCi::Shrine Puzzle;
     float Wet=0, Drain=0, Time=0, MessageFor=0, FlashFor=0, Turning=0, WaveGap=0;
     int Locked=-1, TurningIndex=-1;
     bool HoldCrossing=false, Won=false, InGust=false, Quiet=false, Reading=false, Measuring=false;
-    bool Testing=false, Capturing=false, SneakTest=false;
+    bool Testing=false, Capturing=false, SneakTest=false, FixedView=false;
     FString Notice;
     FVector DodgeDirection=FVector::ZeroVector;
     FVector EffectLocation=FVector::ZeroVector;

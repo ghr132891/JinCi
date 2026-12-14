@@ -123,6 +123,10 @@ bool FPilgrimVisual::BindPose()
         Leg.Ankle=Body->GetBoneIndex(I==0 ? TEXT("FootR") : TEXT("FootL"));
         Leg.Knee=Skeleton.GetParentIndex(Leg.Ankle);
         Leg.Hip=Skeleton.GetParentIndex(Leg.Knee);
+        FTransform Rest=FTransform::Identity;
+        for (int32 Bone=Leg.Ankle;Bone!=INDEX_NONE;Bone=Skeleton.GetParentIndex(Bone))
+            Rest*=Skeleton.GetRefBonePose()[Bone];
+        Leg.InverseRest=Rest.GetRotation().Inverse();
     }
     SpineRest=FTransform::Identity;
     for (int32 I=Spine;I!=INDEX_NONE;I=Skeleton.GetParentIndex(I))
@@ -178,34 +182,54 @@ void FPilgrimVisual::FitFeet(double Dt,double Weight)
         }
         else State.Anchored=false;
 
-        FVector Normal=Up;
+        using namespace JinCi::Pilgrim;
+        FVector Normal=Up, ShoeUp=Up;
         double Desired=0;
-        if (Contact>.025 || Ankle.Z<-66.)
+        bool Supported=false;
+        const int Probes=SoleProbes(Contact,Ankle.Z);
+        if (Probes)
         {
-            // The boot sole in pilgrim.py is centred 5.3 cm ahead of the
-            // ankle, 10 cm below it. Ignore the far side of ledges and walls.
-            const FVector Sole(5.3,0,-10.);
-            const FVector Probe=World.TransformPosition(Ankle+Shift+Sole);
-            FHitResult Hit;
-            if (Body->GetWorld()->LineTraceSingleByChannel(Hit,Probe+Up*42,Probe-Up*46,ECC_Visibility,Query)
-                && !Hit.bStartPenetrating && Hit.ImpactNormal.Z>.70)
+            // Remove the imported foot joint's bind rotation. The actual
+            // shoe turns outwards in the clips and has a pitched swing.
+            const FQuat Shoe=(P.Foot.GetRotation()*State.InverseRest).GetNormalized();
+            const FVector Forward=Shoe.RotateVector(FVector::ForwardVector).GetSafeNormal2D();
+            const FVector Right=FVector::CrossProduct(Up,Forward);
+            auto Probe=[&](const FVector& Delta) -> Tread
             {
-                const FVector Floor=World.InverseTransformPosition(Hit.ImpactPoint);
+                const FVector Point=World.TransformPosition(Ankle+Shift+Delta);
+                FHitResult Hit;
+                if (!Body->GetWorld()->LineTraceSingleByChannel(Hit,Point+Up*42,Point-Up*46,ECC_Visibility,Query)
+                    || Hit.bStartPenetrating || Hit.ImpactNormal.Z<=.70) return {};
                 const FVector N=World.InverseTransformVectorNoScale(Hit.ImpactNormal);
-                const double Lift=Floor.Z-FQuat::FindBetweenNormals(Up,N).RotateVector(Sole).Z-Ankle.Z;
-                // A rising tread can lift a swinging toe, but a lower tread
-                // must never pull a swinging foot down along with it.
-                const double Strength=Lift>0 ? Weight : Contact;
-                Desired=JinCi::Pilgrim::Offset(Lift,Contact,Weight);
-                Normal=(Up+(N-Up)*Strength).GetSafeNormal();
+                return {Hit.ImpactPoint.Z-Point.Z,-FVector::DotProduct(N,Forward)/N.Z,
+                        -FVector::DotProduct(N,Right)/N.Z,true};
+            };
+            if (Probes==2)
+            {
+                const auto Plane=FitSole(Probe(Forward*HeelX-Up*SoleDepth),Probe(Forward*ToeX-Up*SoleDepth),
+                                         Ankle.Z-SoleDepth+90.);
+                if (Plane.Valid)
+                {
+                    Supported=Contact>.95;
+                    Desired=Offset(Plane.Lift,Contact,Weight);
+                    const FVector N=(Up-Forward*Plane.Along-Right*Plane.Across).GetSafeNormal();
+                    Normal=(Up+(N-Up)*Contact).GetSafeNormal();
+                    ShoeUp=(Up+(Shoe.RotateVector(Up)-Up)*Contact).GetSafeNormal();
+                }
+            }
+            else
+            {
+                // Keep the authored toe roll during swing. Only correct the
+                // clearance of its leading edge, without flattening the boot.
+                const auto Toe=Probe(Shoe.RotateVector(FVector(ToeX,0,-SoleDepth)));
+                if (Toe.Hit) Desired=Offset(Toe.Z,Contact,Weight);
             }
         }
-        const double Rate=Desired>State.Offset ? 57. : 30.;
-        State.Offset=JinCi::Pilgrim::Follow(State.Offset,Desired,Rate,Dt);
+        const double Height=State.Plant.Step(World.TransformPosition(Ankle).Z,Desired,Supported,Dt);
         State.Normal=(Normal+(State.Normal-Normal)*FMath::Exp(-34.*Dt)).GetSafeNormal();
-        Drop=FMath::Min(Drop,.8*State.Offset);
-        P.Target=Ankle+Shift+Up*State.Offset;
-        P.Tilt=FQuat::FindBetweenNormals(Up,State.Normal);
+        Drop=FMath::Min(Drop,.8*Height);
+        P.Target=Ankle+Shift+Up*Height;
+        P.Tilt=FQuat::FindBetweenNormals(ShoeUp,State.Normal);
         // Near full extension, share any remaining reach error with the
         // pelvis rather than scaling either leg bone to get to the floor.
         const FVector ToSole=P.Target-P.Hip.GetTranslation();
@@ -271,7 +295,7 @@ void FPilgrimVisual::Animate(float Dt,float Speed,bool Airborne,float Dodge,floa
         for (auto& State : Feet)
         {
             State.Normal=FVector::UpVector;
-            State.Offset=0;
+            State.Plant={};
             State.Anchored=false;
         }
     }

@@ -36,9 +36,10 @@ private:
     struct FootState
     {
         int32 Hip=INDEX_NONE, Knee=INDEX_NONE, Ankle=INDEX_NONE;
+        FQuat InverseRest=FQuat::Identity;
         FVector Normal=FVector::UpVector;
         FVector Anchor=FVector::ZeroVector;
-        double Offset=0;
+        JinCi::Pilgrim::Plant Plant;
         bool Anchored=false;
     };
     FootState Feet[2];

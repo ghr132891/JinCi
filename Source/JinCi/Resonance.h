@@ -22,6 +22,17 @@ struct Bell
     void ResetEncounter() { if (!Cleared()) *this = {}; }
 };
 
+// Ignore any ringing circle that cannot affect this player, even if it
+// will sound first. Stable order if both timers are exactly equal.
+inline int FirstThreat(const Bell (&Bells)[2],int InReach)
+{
+    int First=-1;
+    for (int I=0;I<2;++I)
+        if ((InReach&(1<<I)) && !Bells[I].Cleared() && Bells[I].Warning>0 &&
+            (First<0 || Bells[I].Warning<Bells[First].Warning)) First=I;
+    return First;
+}
+
 struct Resonance
 {
     int Life = 100;
@@ -33,6 +44,10 @@ struct Resonance
     float Delay = 0;
     float Invulnerable = 0;
     float Recoil = 0;
+    // Capture accessibility settings at action start. Pausing to change
+    // them cannot extend an echo which is already in flight.
+    static constexpr float EchoWindow(bool Extended) { return Extended ? .35f : .20f; }
+    float ActiveWindow = EchoWindow(false);
     bool SpentEcho = false;
     bool Ready() const { return Motion == MoveKind::Idle && Recoil <= 0 && Life > 0; }
     static float Duration(MoveKind K)
@@ -47,7 +62,7 @@ struct Resonance
         }
     }
     float Phase(MoveKind K) const { return K == Motion && K != MoveKind::Idle ? Age / Duration(K) : -1.f; }
-    bool Start(MoveKind K, int Target = -1)
+    bool Start(MoveKind K, int Target = -1, bool ExtendedEcho = false)
     {
         if (!Ready() || K == MoveKind::Idle) return false;
         if (K == MoveKind::Drink && (Drinks == 0 || Life == 100)) return false;
@@ -58,6 +73,7 @@ struct Resonance
         Motion = K;
         Age = 0;
         Aim = Target;
+        ActiveWindow = EchoWindow(ExtendedEcho);
         SpentEcho = false;
         return true;
     }
@@ -82,7 +98,7 @@ struct Resonance
     {
         if (!Inside || Source.Cleared()) return WaveResult::Miss;
         if (Motion == MoveKind::Dodge && Age < .22f) return WaveResult::Evaded;
-        if (Echoable && Motion == MoveKind::Echo && Age < .20f && !SpentEcho)
+        if (Echoable && Motion == MoveKind::Echo && Age < ActiveWindow && !SpentEcho)
         {
             SpentEcho = true;
             Source.Clean(50);

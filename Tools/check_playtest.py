@@ -71,8 +71,10 @@ def main():
         if mask == 0:
             require("JC_SANCTUM_RETRY" in log, "未验证无准备重试")
     pad = inspect_log("controller", "JC_PAD move=", "JC_PAD_PASS journal=1 sticks=2 lesson=15",
-                      "jump=1 pause=1 cups=1 hall=3 keys=1 settings=4 hold=1 resume=1 exit=1", "JC_LIGHT region=approach",
+                      "jump=1 pause=1 cups=1 hall=3 keys=1 settings=5 hold=1 resume=1 exit=1 tower=7", "JC_LIGHT region=approach",
                       "JC_LIGHT region=original")
+    for stage in ("old=0 learned=1", "old=1 learned=3", "old=3 learned=7"):
+        require("JC_TOWER_LESSON " + stage in pad, "北钟楼补课未完成 " + stage)
     require(pad.count("JC_MOTION 3 aim=23") == 1, "持续扣扳机时施印次数异常")
     proof = inspect_log("proof", "JC_LIGHT region=approach", "JC_LIGHT region=court",
                         "JC_LIGHT region=original")

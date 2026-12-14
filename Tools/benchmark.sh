@@ -22,10 +22,16 @@ done
 [[ -x "$ED" && -f "$P" ]] || { echo "Check UE_ENGINE and JinCi.uproject" >&2; exit 1; }
 mkdir -p Saved/Refine
 echo "Capturing 520 frames at 1920x1080. Log: $log"
-"$ED" "$P" /Game/Maps/L_JinCi_Detail -game -JinCiCourt -windowed -ResX=1920 -ResY=1080 \
+"$ED" "$P" /Game/Maps/L_JinCi_Detail -game -JinCiCourt -JinCiBench -windowed -ResX=1920 -ResY=1080 \
     -novsync "-ExecCmds=t.MaxFPS 0" -nosound -unattended -NoSplash -NoLiveCoding \
     -NoScreenMessages -stdout -FullStdOutLogOutput -ModelContextProtocolPort=8609 \
     -csvCaptureFrames=520 -csvCompression=0 -ExitAfterCsvProfiling >"$log" 2>&1
+
+if ! grep -q 'JC_BENCH point=court pitch=-10 yaw=0 input=0 save=0' "$log" ||
+   ! grep -q 'LogExit: Exiting.' "$log" || grep -Eq 'JC_FAIL|: Error:|Fatal error:' "$log"; then
+    echo "Fixed-view benchmark did not complete. See $log" >&2
+    exit 1
+fi
 
 # UE logs a relative engine path. Use only the basename of this run's capture.
 profile=$(sed -nE 's|^.*Writing CSV to file : .*/CSV/(Profile[[:alnum:]_().-]*\.csv)[[:space:]]*$|\1|p' "$log")
@@ -35,4 +41,4 @@ if [[ -z "$profile" || "$profile" == *$'\n'* || ! -s "$source_csv" || ! -f "$sou
     exit 1
 fi
 cat "$source_csv" >"$csv"
-python3 -B Tools/frame_report.py "$csv"
+python3 -B Tools/frame_report.py --fixed-view "$csv"

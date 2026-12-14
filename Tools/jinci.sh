@@ -124,7 +124,7 @@ case "${1:-help}" in
       "$ED" "$P" "${common[@]}" -windowed -ResX=1400 -ResY=850 -JinCiProof >"$output/proof.txt" 2>&1
       grep -q "LoadMap($level)" "$output/proof.txt"
       if grep -E 'missing usage flag InstancedStaticMeshes|Failed to compile Material|: Error:' "$output/proof.txt"; then exit 1; fi
-      for image in Start High Low Overview Wardens Seal Shrine Cups Bridge Gallery Cistern Wheel Newt Spell Reward Rafters Rain Puppet Hall Lotus Bloom Tide Clear Cloak Gate Sluice Mountain WaterStage Paper NorthGarden SouthGarden Rubbing Notes Journeys Replace Controller Pause ControllerLesson; do
+      for image in Start High Low Overview Wardens Seal Shrine Cups Bridge Gallery Cistern Wheel Newt Spell Reward Rafters Rain Puppet Hall Lotus Bloom Tide Clear Cloak Gate Sluice Mountain WaterStage Paper NorthGarden SouthGarden Rubbing Notes Journeys Replace Controller Pause ControllerLesson BellGuide; do
         test "Saved/JinCi_$image.png" -nt Saved/proof.started
         cp "Saved/JinCi_$image.png" "$output/JinCi_$image.png"
         echo "$PWD/$output/JinCi_$image.png"

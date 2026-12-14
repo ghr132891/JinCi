@@ -158,6 +158,11 @@ void ACourtRunner::BeginPlay()
     SneakTest = Testing && FParse::Param(FCommandLine::Get(), TEXT("JinCiSneak"));
     Capturing = FParse::Param(FCommandLine::Get(), TEXT("JinCiProof"));
     FastStart=FParse::Param(FCommandLine::Get(),TEXT("JinCiCourt"));
+    FixedView=FastStart && !Testing && !Capturing && FParse::Param(FCommandLine::Get(),TEXT("JinCiBench"));
+    if (FixedView)
+    {
+        UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=court pitch=-10 yaw=0 input=0 save=0"));
+    }
     FinalOnly=!Capturing && FParse::Param(FCommandLine::Get(),TEXT("JinCiSanctum"));
     GamepadTest=Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPad"));
     FString Token;
@@ -226,8 +231,8 @@ void ACourtRunner::BeginPlay()
 #endif
     Practice=FastStart || FinalOnly || Gallery || Progress.Phase==PondPhase::Exposed;
     if (FastStart) Journal=TEXT("JinCi_CourtPractice_v1");
-    if (!Testing && !Capturing) ConnectInput();
-    if (Practice && !Testing && !Capturing) InitPractice();
+    if (!Testing && !Capturing && !FixedView) ConnectInput();
+    if (Practice && !Testing && !Capturing && !FixedView) InitPractice();
     if (!Capturing && Progress.Phase==PondPhase::Flooded && !FastStart)
     {
         OpenApproach(false);
@@ -312,6 +317,7 @@ void ACourtRunner::ReturnToStart(bool Reset)
     Spirit={};
     Spirit.Invulnerable=1;
     for (Bell& B : Bells) B.ResetEncounter();
+    ExposedBells=0;
     WaveGap=FlashFor=MessageFor=0;
     Locked=-1;
     Reading=Quiet=Measuring=false;
@@ -811,7 +817,7 @@ void ACourtRunner::BeginMotion(MoveKind K,FVector Heading)
 {
     if (!Spirit.Ready() || InGust || Wet>0 || !GetCharacterMovement()->IsMovingOnGround()) return;
     const int Aim=K==MoveKind::Seal ? ChooseBell(460) : -1;
-    if (!Spirit.Start(K,Aim))
+    if (!Spirit.Start(K,Aim,ExtendedEcho))
     {
         Flash(K==MoveKind::Drink ? TEXT("泉囊已空，或生命已满") : TEXT("气力不足"),.8f);
         return;
@@ -888,11 +894,15 @@ void ACourtRunner::Advance(float Dt)
         if (Sliding && Spirit.Ready()) Move->StopMovementImmediately();
         return;
     }
+    // Only completed actions count. Keep the existing lesson bits so a
+    // revisit to the paper doll picks up the missing individual actions.
+    const int PriorLessons=Intro.Lessons;
     if (Impact && Spirit.Aim>=14) GateHit(Spirit.Aim-14,25);
     else if (Impact && Spirit.Aim>=8) LoftHit(Spirit.Aim);
     else if (Impact && Spirit.Aim>=2) DeepHit(Spirit.Aim-2,25);
     else if (Impact)
     {
+        Intro.Teach(1);
         auto& B=Bells[Spirit.Aim];
         B.Clean(25);
         FlashFor=.36f;
@@ -904,11 +914,13 @@ void ACourtRunner::Advance(float Dt)
     DeepStep(Dt);
     if (Gallery && Passage<=0) LoftStep(Dt);
     if (Sliding && Spirit.Ready()) Move->StopMovementImmediately();
+    ExposedBells=0;
     for (int I=0;I<2;++I)
     {
         auto& B=Bells[I];
         if (B.Cleared()) continue;
         const bool Close=CanSee(I,320,110);
+        if (Close) ExposedBells|=1<<I;
         Reduce(B.Recover);
         if (B.Warning>0)
         {
@@ -919,11 +931,12 @@ void ACourtRunner::Advance(float Dt)
             UE_LOG(LogTemp,Display,TEXT("JC_WAVE bell=%d result=%d life=%d mist=%d"),I,int(Result),Spirit.Life,B.Mist);
             if (Result==WaveResult::Reflected)
             {
+                Intro.Teach(2);
                 Flash(TEXT("回响  ·  反冲成功"),.9f);
                 FlashFor=.36f;
                 EffectLocation=Guardian[I]+FVector(0,0,118);
             }
-            else if (Result==WaveResult::Evaded) Flash(TEXT("避开钟波"),.7f);
+            else if (Result==WaveResult::Evaded) { Intro.Teach(3); Flash(TEXT("避开钟波"),.7f); }
             else if (Result==WaveResult::Hurt) Flash(TEXT("钟波    −20"),.8f);
             if (!Spirit.Life)
             {
@@ -940,6 +953,11 @@ void ACourtRunner::Advance(float Dt)
         }
     }
     if (Locked>=0 && !CanSee(Locked,850)) Locked=-1;
+    else if (Locked>=0 && Locked<2) Intro.Teach(0);
+    if (Intro.Lessons!=PriorLessons)
+    {
+        UE_LOG(LogTemp,Display,TEXT("JC_TOWER_LESSON old=%d learned=%d"),PriorLessons,Intro.Lessons);
+    }
 }
 
 bool ACourtRunner::AtRest() const
@@ -1126,7 +1144,10 @@ void ACourtRunner::Tick(float Dt)
     Super::Tick(Dt);
     auto* PC=Cast<APlayerController>(GetController());
     if (!PC) return;
-    if ((!Testing || ArchiveTest || GamepadTest) && !Capturing) Controls(*PC,Dt);
+    // The fixed-view profile uses the normal real-time clock and rendering,
+    // independent of mouse deltas, controller drift and window focus.
+    if (FixedView) PC->SetControlRotation(FRotator(-10,0,0));
+    else if ((!Testing || ArchiveTest || GamepadTest) && !Capturing) Controls(*PC,Dt);
     // Keep the movement component and gameplay clocks in sync even when
     // switching between pause, the journey list and a confirmation dialog.
     const bool Paused=Intermission || Reading || Measuring || ContinueMenu || AskRestart || AskExit;
@@ -1150,7 +1171,7 @@ void ACourtRunner::Tick(float Dt)
     else if (ArchiveTest) ArchiveStep(*PC);
     else if (Testing) Drive(Dt);
     else if (Capturing) TakeProof(Dt);
-    if ((!Testing || ArchiveTest) && !Capturing && !Hall && !Paused) Remember();
+    if ((!Testing || ArchiveTest) && !Capturing && !FixedView && !Hall && !Paused) Remember();
     if (!Intermission) Pose(Paused ? 0 : Dt);
 }
 
@@ -1562,7 +1583,7 @@ void ACourtRunner::TakeProof(float Dt)
     case 70: Shot(TEXT("JinCi_Replace")); break;
     case 71: AskRestart=false; Pad.UsingPad=true; break;
     case 72: Shot(TEXT("JinCi_Controller")); break;
-    case 73: ContinueMenu=false; SetIntermission(true); PauseItem=4; break;
+    case 73: ContinueMenu=false; SetIntermission(true); PauseItem=5; break;
     case 74: Shot(TEXT("JinCi_Pause")); break;
     case 75:
         SetIntermission(false);
@@ -1571,6 +1592,13 @@ void ACourtRunner::TakeProof(float Dt)
         BeginMotion(MoveKind::Seal,FVector::ZeroVector);
         break;
     case 76: Shot(TEXT("JinCi_ControllerLesson")); break;
+    case 77:
+        ReturnToStart(true);
+        Apply(Progress,PondAction::SouthMechanism);
+        Sync();
+        Place({300,2700,1000},90,-10);
+        break;
+    case 78: Shot(TEXT("JinCi_BellGuide")); break;
     default: FPlatformMisc::RequestExit(false);
     }
 }
@@ -1620,7 +1648,9 @@ void ACourtHUD::DrawHUD()
     const auto Foot=R->Sense();
     const int Depth=Foot.Floor;
     const bool InHall=Depth==1;
-    const bool OnTower=!R->WalkIn && R->Progress.Phase==PondPhase::CrossingOpen && At.Y>2350 && At.Z>760;
+    const bool NearTower=!R->WalkIn && R->Progress.Phase==PondPhase::CrossingOpen &&
+        At.Y>1400 && FMath::Abs(At.Z-990)<150 && R->Passage<=0;
+    const bool OnTower=NearTower && At.Y>2350;
     Box(26,24,322,105,Ink);
     Box(26,24,3,105,Gold);
     Text(TEXT("行 泉 使    沈 汀"),44,34,Gold,1.30f);
@@ -1648,7 +1678,7 @@ void ACourtHUD::DrawHUD()
     }
     for (int I=0;I<2;++I)
     {
-        if (!R->CanSee(I,950,150)) continue;
+        if (!OnTower || !R->CanSee(I,950,150)) continue;
         const auto Mark=Project(Guardian[I]+FVector(0,0,222));
         if (Mark.Z<=0 || Mark.X<96*S || Mark.X>Canvas->SizeX-96*S) continue;
         const float X=Mark.X/S,Y=FMath::Max(144.f,float(Mark.Y/S)-33);
@@ -1661,7 +1691,7 @@ void ACourtHUD::DrawHUD()
         {
             Gauge(X-72,Y+32,144,1-B.Warning/1.2f,Red);
             Box(X-66,Y+44,132,24,Ink);
-            Text(FString::Printf(TEXT("钟波   %.1f 秒"),B.Warning),X,Y+46,Red,1.04f,true);
+            Text(FString::Printf(TEXT("钟波   %.1f 秒"),FMath::CeilToInt(B.Warning*10)*.1f),X,Y+46,Red,1.04f,true);
         }
     }
     if (R->WalkIn)
@@ -1810,10 +1840,56 @@ void ACourtHUD::DrawHUD()
         if (R->Gallery && R->Crown.Hold>0) Gauge(W/2-160,H*.755f+41,320,R->Crown.Hold/.8f,Jade);
         if (U.Hold>0) Gauge(W/2-160,H*.755f+41,320,U.Hold,Jade);
     }
-    if (OnTower && R->Remaining())
+    if (NearTower && R->Remaining() && !R->Reading)
     {
-        Box(W/2-310,H-119,620,39,Ink);
-        Text(TEXT("双环将合时按右键回响    ·    或按住 Ctrl 绕至背面，按 E 解缚"),W/2,H-110,Gold,1.10f,true);
+        // Alert against the first wave still in reach. The locked warden
+        // need not be the one sounding, and a ring behind the player may
+        // already be harmless. No additional traces for the HUD.
+        const int Urgent=FirstThreat(R->Bells,R->ExposedBells);
+        const float CX=W*.5f;
+        const bool Guarded=Urgent>=0 && P.Motion==MoveKind::Echo && !P.SpentEcho &&
+            P.Age+R->Bells[Urgent].Warning<P.ActiveWindow;
+        const bool CanGuard=P.Ready() && P.Breath>=15 && R->GetCharacterMovement()->IsMovingOnGround();
+        FString Advice;
+        FLinearColor Accent=Gold;
+        if (Urgent>=0)
+        {
+            const auto Delta=(Guardian[Urgent]-At).GetSafeNormal2D();
+            const auto Axes=FRotationMatrix(FRotator(0,R->GetControlRotation().Yaw,0));
+            const double Lateral=FVector::DotProduct(Axes.GetUnitAxis(EAxis::Y),Delta);
+            const double Ahead=FVector::DotProduct(Axes.GetUnitAxis(EAxis::X),Delta);
+            const TCHAR* Direction=Ahead<-.75 ? TEXT("身后") : Lateral<-.25 ? TEXT("左侧") :
+                Lateral>.25 ? TEXT("右侧") : TEXT("前方");
+            const float Delay=R->Bells[Urgent].Warning;
+            const bool Open=Delay<Resonance::EchoWindow(R->ExtendedEcho);
+            const TCHAR* ActionHint=Guarded ? TEXT("回响中") :
+                !CanGuard ? TEXT("移出朱环") : Open ? TEXT("现在按右键回响") :
+                TEXT("朱环合拢前按右键回响，或移出圆环");
+            Advice=FString::Printf(TEXT("%s钟波   %.1f 秒     ·     %s"),Direction,
+                FMath::CeilToInt(Delay*10)*.1f,ActionHint);
+            Accent=Guarded ? Jade : Open ? Red : Gold;
+        }
+        else if (R->Quiet)
+            Advice=TEXT("保持缓行，绕到阵卫背后    ·    看到提示时按 E 解缚");
+        else if (!OnTower || At.Y<2570)
+            Advice=TEXT("朱环合拢前按右键回响，或移出圆环    ·    按住 Ctrl 可缓行绕后");
+        else if (!(Book.Lessons&1) && R->Locked<0)
+            Advice=TEXT("靠近阵卫按 F 锁定    ·    也可按住 Ctrl 缓行绕后");
+        else if (!(Book.Lessons&2))
+            Advice=TEXT("靠近至 4.6 米内，按左键施印    ·    看准朱环，留出回响的气力");
+        else if (!(Book.Lessons&4))
+            Advice=TEXT("留意阵卫脚下的朱环    ·    两环相合前按右键回响");
+        else if (!(Book.Lessons&8))
+            Advice=TEXT("朝空处移动并按 Shift 闪避    ·    避开合拢的钟波");
+        else Advice=TEXT("双环将合时按右键回响    ·    或按住 Ctrl 绕至背面，按 E 解缚");
+        Box(CX-310,H-119,620,39,Ink);
+        Text(Advice,CX,H-110,Accent,1.10f,true);
+        if (Urgent>=0)
+        {
+            const float Window=Resonance::EchoWindow(R->ExtendedEcho)/1.20f;
+            Gauge(CX-294,H-86,588,1-R->Bells[Urgent].Warning/1.2f,Accent);
+            Box(CX+294-588*Window,H-89,2,10,Paper);
+        }
     }
     Box(26,H-64,930,39,Ink);
     Text(TEXT("WASD  移动     空格  跳跃     E  交互     左键  施印     右键  回响     Shift  闪避     F  锁定     1  饮泉     Tab  手记     Ctrl  缓行     R  返回     P  旅程     F10  暂停"),43,H-54,Paper,1.02f);

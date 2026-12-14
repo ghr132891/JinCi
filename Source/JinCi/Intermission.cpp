@@ -10,6 +10,8 @@
 namespace
 {
 constexpr const TCHAR* PreferenceSection=TEXT("JinCi.Player");
+enum ERow { ResumeRow, SpeedRow, InvertRow, AudioRow, ShadowsRow, EchoRow, SaveOrExitRow, ReturnRow, JournalRow };
+int PauseRows(bool Hall,bool Fighting) { return Hall ? (Fighting ? SaveOrExitRow+1 : SaveOrExitRow) : JournalRow+1; }
 }
 
 void ACourtRunner::ConnectInput()
@@ -20,6 +22,7 @@ void ACourtRunner::ConnectInput()
         GConfig->GetFloat(PreferenceSection,TEXT("Effects"),Volume,GGameUserSettingsIni);
         GConfig->GetBool(PreferenceSection,TEXT("InvertY"),FlipVertical,GGameUserSettingsIni);
         GConfig->GetBool(PreferenceSection,TEXT("FasterShadows"),PerformanceMode,GGameUserSettingsIni);
+        GConfig->GetBool(PreferenceSection,TEXT("ExtendedEcho"),ExtendedEcho,GGameUserSettingsIni);
         LookSpeed=FMath::IsFinite(LookSpeed) ? FMath::Clamp(LookSpeed,.5f,2.f) : 1.f;
         Volume=FMath::IsFinite(Volume) ? FMath::Clamp(Volume,0.f,1.f) : 1.f;
     }
@@ -47,6 +50,7 @@ void ACourtRunner::ApplyViewSettings()
     GConfig->SetFloat(PreferenceSection,TEXT("Effects"),Volume,GGameUserSettingsIni);
     GConfig->SetBool(PreferenceSection,TEXT("InvertY"),FlipVertical,GGameUserSettingsIni);
     GConfig->SetBool(PreferenceSection,TEXT("FasterShadows"),PerformanceMode,GGameUserSettingsIni);
+    GConfig->SetBool(PreferenceSection,TEXT("ExtendedEcho"),ExtendedEcho,GGameUserSettingsIni);
     GConfig->Flush(false,GGameUserSettingsIni);
 }
 
@@ -89,24 +93,25 @@ bool ACourtRunner::PauseControls(APlayerController& PC)
         return true;
     }
     const bool Confirm=Pad.Accept || Tap(EKeys::E) || Tap(EKeys::Enter);
-    const int Rows=Hall ? (Boss.Fighting() ? 6 : 5) : 8;
+    const int Rows=PauseRows(Hall!=nullptr,Boss.Fighting());
     const int Step=Pad.NavY+int(Tap(EKeys::Down))-int(Tap(EKeys::Up));
     if (Step) { PauseItem=(PauseItem+(Step>0 ? 1 : -1)+Rows)%Rows; return true; }
     const int Change=Pad.NavX+int(Tap(EKeys::Right))-int(Tap(EKeys::Left));
-    if (PauseItem>=1 && PauseItem<=4)
+    if (PauseItem>=SpeedRow && PauseItem<=EchoRow)
     {
         if (Change || Confirm)
         {
             const float Amount=Change<0 ? -.1f : .1f;
-            if (PauseItem==1) LookSpeed=FMath::Clamp(LookSpeed+Amount,.5f,2.f);
-            if (PauseItem==2) FlipVertical=!FlipVertical;
-            if (PauseItem==3) Volume=FMath::Clamp(Volume+Amount,0.f,1.f);
-            if (PauseItem==4) PerformanceMode=!PerformanceMode;
+            if (PauseItem==SpeedRow) LookSpeed=FMath::Clamp(LookSpeed+Amount,.5f,2.f);
+            if (PauseItem==InvertRow) FlipVertical=!FlipVertical;
+            if (PauseItem==AudioRow) Volume=FMath::Clamp(Volume+Amount,0.f,1.f);
+            if (PauseItem==ShadowsRow) PerformanceMode=!PerformanceMode;
+            if (PauseItem==EchoRow) ExtendedEcho=!ExtendedEcho;
         }
         return true;
     }
     if (!Confirm) return true;
-    if (PauseItem==0) { SetIntermission(false); return true; }
+    if (PauseItem==ResumeRow) { SetIntermission(false); return true; }
     if (Hall)
     {
         SetIntermission(false);
@@ -115,10 +120,10 @@ bool ACourtRunner::PauseControls(APlayerController& PC)
     }
     if (Riding || InGust || Passage>0 || Turning>0 || PendingDrop>=0 || SaveFailed ||
         !GetCharacterMovement()->IsMovingOnGround()) return true;
-    if (PauseItem==5 && !AtRest()) return true;
+    if (PauseItem==SaveOrExitRow && !AtRest()) return true;
     SetIntermission(false);
-    if (PauseItem==5) Remember(true,true);
-    else if (PauseItem==6)
+    if (PauseItem==SaveOrExitRow) Remember(true,true);
+    else if (PauseItem==ReturnRow)
     {
         if (WalkIn) { Spirit={}; OpenApproach(false); }
         else ReturnToStart(false);
@@ -132,7 +137,7 @@ void ACourtHUD::DrawIntermission(const ACourtRunner& R,float S,float W,float H)
 {
     const FLinearColor Ink(.008,.025,.026,.955),Gold(1,.72,.31),Paper(.95,.91,.78),
         Jade(.36,.89,.75),Dim(.43,.56,.54),Line(.12,.235,.224);
-    const int Rows=R.Hall ? (R.Boss.Fighting() ? 6 : 5) : 8;
+    const int Rows=PauseRows(R.Hall!=nullptr,R.Boss.Fighting());
     const float Height=Rows*49+(R.Hall ? 198 : 229);
     const float Fit=FMath::Min3(1.f,W/600.f,H/(Height+38.f));
     S*=Fit; W/=Fit; H/=Fit;
@@ -154,19 +159,20 @@ void ACourtHUD::DrawIntermission(const ACourtRunner& R,float S,float W,float H)
         R.PendingDrop<0 && !R.SaveFailed && R.GetCharacterMovement()->IsMovingOnGround();
     const bool Safe=CanReturn && R.AtRest();
     const TCHAR* Items[]={TEXT("继续"),TEXT("镜头灵敏度"),TEXT("反转纵向视角"),TEXT("音效音量"),
-        TEXT("日光阴影"),R.Hall ? TEXT("离开挑战") : TEXT("手动保存"),TEXT("返回安全点"),
+        TEXT("日光阴影"),TEXT("回响有效时间"),R.Hall ? TEXT("离开挑战") : TEXT("手动保存"),TEXT("返回安全点"),
         R.Practice ? TEXT("重新练习") : TEXT("旅程册")};
     const FString Value[]={TEXT(""),FString::Printf(TEXT("%d %%"),FMath::RoundToInt(R.LookSpeed*100)),
         R.FlipVertical ? TEXT("开") : TEXT("关"),FString::Printf(TEXT("%d %%"),FMath::RoundToInt(R.Volume*100)),
-        R.PerformanceMode ? TEXT("流畅") : TEXT("精细"),R.Hall ? TEXT("确认后离开") : Safe ? TEXT("可保存") : TEXT("需在安全点站稳"),
+        R.PerformanceMode ? TEXT("流畅") : TEXT("精细"),
+        R.ExtendedEcho ? TEXT("辅助  0.35 秒") : TEXT("标准  0.20 秒"),R.Hall ? TEXT("确认后离开") : Safe ? TEXT("可保存") : TEXT("需在安全点站稳"),
         CanReturn ? TEXT("保留进度") : TEXT("暂不可用"),CanReturn ? TEXT("") : TEXT("暂不可用")};
     for (int I=0;I<Rows;I++)
     {
-        const bool Here=I==R.PauseItem,Allowed=I<5 || R.Hall || (I==5 ? Safe : CanReturn);
+        const bool Here=I==R.PauseItem,Allowed=I<SaveOrExitRow || R.Hall || (I==SaveOrExitRow ? Safe : CanReturn);
         const float Top=99+49*I;
         if (Here) { Box(24,Top,516,45,FLinearColor(.03,.105,.105)); Box(24,Top,3,45,Gold); }
         Text(Items[I],43,Top+10,1.25,!Allowed ? Dim : Here ? Gold : Paper);
-        const FString Detail=I>=1 && I<=4 ? TEXT("‹    ")+Value[I]+TEXT("    ›") : Value[I];
+        const FString Detail=I>=SpeedRow && I<=EchoRow ? TEXT("‹    ")+Value[I]+TEXT("    ›") : Value[I];
         Text(Detail,515,Top+11,1.13,Allowed ? Jade : Dim,true);
     }
     Box(39,Height-(R.Hall ? 78 : 109),486,1,Line);

@@ -119,7 +119,7 @@ const sections = files.map((file, index) => {
   if (index===1) html = html.replace(/(<h2[^>]*>输入与镜头<\/h2>)/,
     '$1'+scene(lesson,'原型实机　·　按下右摇杆锁定青衣纸偶。扣 RT 施印，等铜环收拢时按 LB 回响。'));
   if (index===4) html = html.replace(/(<h2[^>]*>声音、影像与可访问性<\/h2>)/,
-    '$1'+scene(pause,'原型实机　·　按 Menu 暂停，以十字键调整镜头、音效或日光阴影，按 B 返回。'));
+    '$1'+scene(pause,'原型实机　·　按 Menu 暂停，用十字键把回响延长至 0.35 秒，按 B 返回。修改从下一次回响开始生效。'));
   if (index===1) html = html.replace(/(<h2[^>]*>行泉使<\/h2>)/,
     `$1<figure class="portrait">${traveler}<figcaption>行泉使　沈汀</figcaption></figure>`);
   if (index===2) html = html.replace(/(<h2[^>]*>2　玩家第一次如何看懂这座院子<\/h2>)/,
@@ -127,7 +127,7 @@ const sections = files.map((file, index) => {
   if (index===2) html = html.replace(/(<h3[^>]*>5\.3　B2 双杯引泉<\/h3>)/,
     '$1'+scene(cups,'原型实机　·　第二次量水后，大杯余两格。双杯已移至 B2 回廊的量水台。'));
   if (index===3) html = html.replace(/(<h2[^>]*>3　先教会玩家钟楼，再允许绕开正门<\/h2>)/,
-    '$1'+scene(wardens,'原型实机　·　先看被锁定阵卫的倒计时。右侧钟波先到，左侧仍有绕行时间。'));
+    '$1'+scene(wardens,'原型实机　·　留意下方的方位和倒计时。两环重叠时，先处理仍在范围内、最早抵达的钟波。'));
   if (index===3) html = html.replace(/(<h3[^>]*>4\.1　溺泉守 · 盲渊巨鲵<\/h3>)/,
     '$1'+scene(grotto,'原型实机　·　双环落下后，巨鲵在池心伏地。此时既可施印，也能从高台起跳落印。'));
   if (index===3) html = html.replace(/(<h3[^>]*>4\.2　悬梁影 · 千手木伶<\/h3>)/,

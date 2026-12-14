@@ -84,6 +84,91 @@ void FootGeometry()
         for (double Time : {.016,.080,.16,.40,.72})
             Near(Touchdown(Time*Fall+490.*Time*Time,Fall,980.),Time);
 }
+
+void BootEdges()
+{
+    assert(SoleProbes(0.,-60.)==0 && SoleProbes(0.,-67.)==1);
+    assert(SoleProbes(.25,-80.)==1 && SoleProbes(.251,-80.)==2);
+    assert(SoleProbes(1.,-80.)*2==4);
+    const Tread Flat{0,0,0,true};
+    assert(!FitSole({},{},0).Valid);
+    assert(FitSole(Flat,{},0).Valid && FitSole({},Flat,0).Valid);
+    // The upper stair in the sanctum rises 24 cm. A foot straddling the
+    // edge should remain horizontal whether travelling up or down.
+    for (double Rise : {14.,24.})
+    {
+        const Tread Top{Rise,0,0,true};
+        for (auto P : {FitSole(Flat,Top,0),FitSole(Top,Flat,0),
+                       FitSole(Top,{},0),FitSole({},Top,0)})
+        {
+            assert(P.Valid);
+            Near(P.Lift,Rise);
+            Near(P.Along,0);
+            Near(P.Across,0);
+        }
+    }
+    // Reject remote surfaces relative to the capsule base, including
+    // when the clip is lifting the ankle 8 cm above its standing height.
+    for (double Height : {-35.,39.})
+    {
+        const Tread Remote{Height,0,0,true};
+        assert(!FitSole(Remote,{},0).Valid);
+        Near(FitSole(Flat,Remote,0).Lift,0.);
+        Near(FitSole(Remote,Flat,0).Lift,0.);
+    }
+    const auto Low=FitSole({-32.,0,0,true},{},8.);
+    assert(Low.Valid);
+    Near(Offset(Low.Lift,1.,1.),-19.);
+    // A slope can have the same raw height difference as two treads.
+    // One remaining contact should recover the same plane as the pair.
+    for (double A : {-.7,-.3,0.,.3,.7})
+        for (double B : {-.25,0.,.25})
+        {
+            const Tread H{4.+A*HeelX,A,B,true}, T{4.+A*ToeX,A,B,true};
+            for (auto P : {FitSole(H,T,0),FitSole(H,{},0),FitSole({},T,0)})
+            {
+                assert(P.Valid);
+                Near(P.Along,A);
+                Near(P.Across,B);
+                Near((P.Lift+SoleDepth-4.)/std::sqrt(1.+A*A+B*B),SoleDepth);
+            }
+        }
+}
+
+void CrossTread(int Hz)
+{
+    const double Dt=1./Hz;
+    Plant Shoe;
+    double Lift=0.;
+    // Approach, toe on the upper lip, whole sole on top, heel only, clear.
+    // Keep each interval exactly 1/6 s across all six update rates.
+    for (double X : {-20.,-10.,10.,20.,40.})
+    {
+        auto Floor=[&](double D){return Tread{X+D>=0. && X+D<=32. ? 24. : 0.,0.,0.,true};};
+        const double Target=X==-20. || X==40. ? 0. : 24.;
+        for (int Frame=0;Frame<Hz/6;++Frame)
+        {
+            const auto P=FitSole(Floor(HeelX),Floor(ToeX),0.);
+            Near(P.Lift,Target);
+            const double Next=Shoe.Step(10.,Offset(P.Lift,1.,1.),true,Dt);
+            assert(Next>=std::min(Lift,Target) && Next<=std::max(Lift,Target));
+            Lift=Next;
+        }
+        Near(Lift,Target,Target>0. ? .002 : .17);
+    }
+    Near(Lift,24.*(1.-std::exp(-57.*.5))*std::exp(-30./6.));
+
+    // Capsule rises a frame after the leading foot loads the high tread.
+    // The ankle must stay planted in world space, independent of frame rate.
+    Plant Lead;
+    Near(Lead.Step(10.,0.,true,Dt),0.);
+    Near(Lead.Step(24.,-14.,true,Dt),-14.);
+    Near(Lead.Step(10.,0.,true,Dt),0.);
+    Near(Lead.Step(24.,0.,true,Dt),0.); // new support moved with the capsule
+    Near(Lead.Step(10.,0.,false,Dt),0.);
+    assert(!Lead.Loaded);
+    assert(Lead.Step(24.,-14.,true,Dt)>-14.);
+}
 }
 
 int main()
@@ -94,7 +179,9 @@ int main()
         DistanceAndSupport(Hz,420.,213.);
         DistanceAndSupport(Hz,600.,258.);
         WindAndLanding(Hz);
+        CrossTread(Hz);
     }
     FootGeometry();
-    std::puts("PASS Pilgrim motion: six rates, three gaits, landing, cloth and 1025 leg reaches");
+    BootEdges();
+    std::puts("PASS Pilgrim motion: six rates, three gaits, landing, cloth, steps, slopes, ledges and 1025 leg reaches");
 }

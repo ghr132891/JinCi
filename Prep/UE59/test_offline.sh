@@ -2,6 +2,7 @@
 set -eu
 cd "$(dirname "$0")"
 python3 -B test_check.py -v
+python3 -B test_frame_report.py -v
 work=$(mktemp -d "${TMPDIR:-/tmp}/jinci-test.XXXXXXXX")
 trap 'rm -f "$work/pond"; rmdir "$work"' EXIT
 xcrun --sdk macosx clang++ -std=c++17 -Wall -Wextra -Werror -pedantic test_pond.cpp -o "$work/pond"
