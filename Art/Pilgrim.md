@@ -1,5 +1,7 @@
 # 行泉使与镇水机关
 
+> 历史原型记录。当前角色已使用[蒙皮骨架和九条动画](PilgrimRig.md)，下文的分件动作描述保留初版制作过程。
+
 [角色源文件](JinCi_Pilgrim.blend)　·　[机关源文件](JinCi_Ritual.blend)　·　[UE 资产目录](../Content/Pilgrim)　·　[角色与操作设计](../Design/01-角色与操作.md)
 
 ## 为什么从背面设计

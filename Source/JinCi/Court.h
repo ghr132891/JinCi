@@ -6,6 +6,7 @@
 #include "../../Prep/UE59/FishPondRules.h"
 #include "PilgrimVisual.h"
 #include "Resonance.h"
+#include "Undercurrent.h"
 #include "Court.generated.h"
 
 UCLASS()
@@ -36,7 +37,8 @@ public:
     virtual void Landed(const FHitResult& Hit) override;
 private:
     friend class ACourtHUD;
-    enum class Action { None, Lift, Switch, Lower, Up, Wedge, Pillar, Enter, Unbind, Rotate, Cups };
+    enum class Action { None, Lift, Switch, Lower, Up, Wedge, Pillar, Enter, Unbind, Rotate, Cups,
+        FirstDown, FirstUp, SecondDown, SecondUp, Pump, Raise, Descend, SideDoor, LeaveSide, Plunge };
     Action Nearby() const;
     FString Prompt() const;
     FString Objective() const;
@@ -60,7 +62,38 @@ private:
     void RitualPieces();
     void UpdatePieces();
     int Remaining() const { return int(!Bells[0].Cleared())+int(!Bells[1].Cleared()); }
+    int Depth() const;
+    FVector FocusPoint(int Id) const;
+    JinCi::UnderInput Sense() const;
+    Action DeepAction() const;
+    void Pass(FVector Foot, float Yaw, const TCHAR* Message);
+    bool DeepUse(Action Act);
+    void DeepStep(float Dt);
+    void DeepHit(int Id, int Amount);
+    void DeepTest(float Dt);
+    void SafeStone(bool Fall);
+    void Remember(bool Force=false);
+    void Recover();
+    void JumpFromStone();
+    UPROPERTY()
     FPilgrimVisual Visual;
+    UPROPERTY()
+    TObjectPtr<class AWaterPalace> PalaceActor;
+    JinCi::Undercurrent Below;
+    float GalleryFlow=0, Passage=0;
+    bool LeverHeld=false, Pulse=false, PlungeArmed=false, Cloak=false;
+    FString Journal=TEXT("JinCi_WaterPalace_v1");
+    int DiveStep=0, CupSelection=1;
+    float DiveTime=0, NextSave=0;
+    int PendingDrop=-1;
+    int Riding=0;
+    float RideTime=0, SplashTime=0;
+    enum class Cue { Chime,Splash,Surge,Wheel,Clear };
+    UPROPERTY()
+    TArray<TObjectPtr<class USoundWave>> Audio;
+    void Sound(Cue Which,FVector At, float Gain=1.f);
+    FVector DrySpot=FVector::ZeroVector;
+    uint32 LastMark=0;
     JinCi::PondProgress Progress;
     JinCi::Resonance Spirit;
     JinCi::Bell Bells[2];

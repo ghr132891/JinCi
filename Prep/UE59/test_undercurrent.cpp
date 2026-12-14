@@ -1,0 +1,296 @@
+#include "../../Source/JinCi/Undercurrent.h"
+#include "../../Source/JinCi/Resonance.h"
+#include <cassert>
+#include <cmath>
+#include <cstdio>
+using namespace JinCi;
+
+namespace
+{
+constexpr float Frame=1.f/60;
+void Frames(Undercurrent& U, const UnderInput& I, int Count)
+{
+    while (Count-->0) U.Step(Frame,I);
+}
+
+void TestShades()
+{
+    Undercurrent U;
+    UnderInput I{1,-500,-460};
+    I.Moving=true;
+    Frames(U,I,300);
+    assert(U.Foes[0].Alert==0 && U.Foes[1].Alert==0); // Dry steps are inaudible.
+    I.Water=I.Quiet=true;
+    I.X=-80;
+    Frames(U,I,120);
+    assert(U.Foes[0].Alert==0); // quiet, outside 280
+    I.Quiet=false;
+    Frames(U,I,72);
+    assert(U.Foes[0].Warning>0 && U.Foes[1].Warning==0);
+    const auto Target=U.Foes[0].AimX;
+    I.Water=I.Moving=false;
+    I.X=-700;
+    Frames(U,I,15);
+    assert(U.Foes[0].AimX==Target && U.Foes[0].LastX==Target); // No live tracking.
+    Frames(U,I,55);
+    assert(U.Foes[0].Recover>0);
+    Frames(U,I,150);
+    assert(U.Foes[0].Mode==UnderMode::Search);
+    Frames(U,I,350);
+    assert(U.Foes[0].Mode==UnderMode::Patrol && U.Foes[0].Alert==0);
+
+    I.X=-510;
+    I.Y=-510;
+    I.Strong=true;
+    U.Step(Frame,I);
+    assert(U.Foes[0].Alert==70);
+    assert(U.Clean(0,25));
+    I.Strong=false;
+    U.Step(Frame,I);
+    assert(U.Foes[0].Warning>0);
+    assert(!U.Clean(2,25) && !U.Air(4) && !U.Clean(-1,25) && !U.Air(8));
+    U.Step(0,UnderInput{}); // cancel the warning, keep partial essence.
+    assert(!U.Foes[0].Warning && U.Foes[0].Mist==50);
+    U.Step(Frame,I);
+    assert(U.Clean(0,50) && !U.Clean(0,25));
+    U.Step(Frame,UnderInput{2});
+    U.Step(Frame,I);
+    assert(!U.Foes[0].Mist && U.Foes[0].Mode==UnderMode::Cleared);
+}
+
+void TestBell()
+{
+    Undercurrent U;
+    UnderInput I{2,950,500};
+    I.Moving=true;
+    for (int N=0;N<240;++N)
+    {
+        U.Step(Frame,I);
+        assert(!U.Foes[4].Alert && !U.Foes[2].Alert && !U.Foes[3].Alert);
+    }
+    I.Moving=false;
+    I.X=0;
+    I.Visible=false;
+    Frames(U,I,120);
+    assert(!U.Foes[4].Alert);  // closed sight line
+    I.Visible=true;
+    I.Y=-500;
+    Frames(U,I,120);
+    assert(!U.Foes[4].Alert);  // outside cone
+    I.Y=300;
+    I.Quiet=true;
+    Frames(U,I,90);
+    assert(U.Foes[4].Alert==60 && !U.Foes[4].Warning);
+    I.Quiet=false;
+    Frames(U,I,30);
+    assert(U.Foes[4].Alert==100 && U.Foes[4].Warning>0);
+    assert(!U.Clean(4,100));
+    auto Silent=U;
+    assert(Silent.Air(4) && !Silent.Air(4));
+    Frames(Silent,I,180);
+    assert(!Silent.Foes[2].Alert && !Silent.Foes[3].Alert);
+
+    // The final warning position locks 0.3 s before the pulse.
+    Frames(U,I,106);
+    I.X=950;
+    int Chimes=0;
+    for (int N=0;N<20;++N)
+    {
+        const auto H=U.Step(Frame,I);
+        if (H.Chime) { ++Chimes; assert(H.Source==4 && !H.Damage); }
+    }
+    assert(Chimes==1 && U.Foes[4].Cooldown>11);
+    assert(U.Foes[2].LastX==0 && U.Foes[3].LastX==0);
+    Frames(U,I,100);
+    assert(U.Foes[2].Alert<100 && U.Foes[3].Alert<100);
+    assert(U.Air(4) && U.Foes[3].LastY==300); // Old broadcasts stay valid.
+}
+
+void TestWarningSpacing()
+{
+    Undercurrent U;
+    UnderInput I{2,0,0};
+    I.Visible=false;
+    I.Water=I.Moving=true;
+    int Previous=-1000, Contacts=0;
+    for (int N=0; N<600; ++N)
+    {
+        const auto H=U.Step(Frame,I);
+        if (H.Damage)
+        {
+            assert(H.Damage==15 && H.Echo && (H.Source==2 || H.Source==3));
+            assert(N-Previous>=48);
+            Previous=N;
+            ++Contacts;
+        }
+    }
+    assert(Contacts>=3);
+    // A cleansing impact always cancels the target's unsettled pulse.
+    assert(U.Clean(2,75) && U.Clean(3,75));
+    for (int N=0; N<180; ++N) assert(!U.Step(Frame,I).Damage);
+}
+
+const UnderInput West{3,1240,680,270}, East{3,-1240,680,150};
+void Pump(Undercurrent& U, UnderInput I, int Index, int Hz)
+{
+    I.Holding=true;
+    const float Dt=1.f/Hz;
+    for (int N=0; N<Hz-1; ++N) assert(!U.Step(Dt,I).Pump);
+    assert(U.Hold>.95f && !U.Drain && U.Level==Index-1);
+    assert(U.Step(Dt,I).Pump==Index && U.Drain>2.99f);
+    assert(!U.NearPump(I) && !U.Open());
+    assert(U.Foes[5].Warning>0 && U.Foes[5].Fan==(Index==1));
+    assert(U.Foes[5].AimX==(Index==1 ? 880 : -880));
+    float Last=U.Height();
+    for (int N=0; N<3*Hz; ++N)
+    {
+        assert(!U.Air(5) && !U.Clean(5,300));
+        assert(!U.Step(Dt,I).Pump);
+        assert(U.Height()<=Last && !U.Hold);
+        Last=U.Height();
+    }
+    assert(U.Level==Index && !U.Drain && !U.Open());
+}
+
+void TestPumps()
+{
+    Undercurrent U;
+    assert(U.Height()==240 && !U.Level);
+    assert(U.NearPump(West)==1 && !U.NearPump(East));
+    auto I=West;
+    I.Holding=true;
+    Frames(U,I,55);
+    assert(U.Hold>.9f);
+    I.Interrupted=true;
+    U.Step(Frame,I);
+    assert(!U.Hold && !U.Level);
+    I.Interrupted=false;
+    Frames(U,I,55);
+    I.Grounded=false;
+    U.Step(Frame,I);
+    assert(!U.Hold && !U.Level);
+    I.Grounded=true;
+    Frames(U,I,55);
+    I.X+=206;
+    U.Step(Frame,I);
+    assert(!U.Hold && !U.Level);
+    I.X-=206;
+    I.Z+=86;
+    assert(!U.NearPump(I));
+
+    Pump(U,West,1,60);
+    assert(U.Height()==110 && U.NearPump(East)==2 && !U.NearPump(West));
+    I=East;
+    I.Holding=true;
+    Frames(U,I,130);
+    assert(U.Drain>0);
+    U.ResetBoss();
+    assert(!U.Level && U.Height()==240 && !U.Drain && U.Foes[5].Mist==300);
+    Pump(U,West,1,60);
+    U.Step(Frame,UnderInput{2});
+    assert(!U.Level && U.Height()==240);
+}
+
+void TestPoolSound()
+{
+    Undercurrent U;
+    UnderInput I{3,600,-200,240};
+    I.Moving=true;
+    Frames(U,I,300);
+    assert(!U.Foes[5].Alert && !U.Foes[5].Warning);
+    I.Water=I.Strong=true;
+    U.Step(Frame,I);
+    I.X=350;
+    I.Strong=false;
+    Frames(U,I,29);
+    assert(U.Foes[5].Fan && U.Foes[5].AimX==600);
+    I.X=600;
+    I.Moving=false;
+    Frames(U,I,95);
+    const auto H=U.Step(Frame,I);
+    assert(H.Damage==20 && H.Source==5 && !H.Echo && !U.Open());
+    assert(!U.Air(5) && !U.Clean(5,25));
+    I.Water=false;
+    Pump(U,West,1,60);
+    I.X=-450;
+    I.Z=110;
+    I.Water=I.Moving=true;
+    int Contacts=0;
+    for (int N=0; N<340; ++N)
+    {
+        const auto Wave=U.Step(Frame,I);
+        if (Wave.Damage)
+        {
+            assert(!U.Foes[5].Fan && Wave.Echo && Wave.Source==5);
+            assert(!U.Clean(5,50));
+            ++Contacts;
+        }
+    }
+    assert(Contacts==1 && !U.Open() && U.Foes[5].Mist==300);
+}
+
+void TestVictory(int Hz)
+{
+    Undercurrent U;
+    Pump(U,West,1,Hz);
+    Pump(U,East,2,Hz);
+    const float Dt=1.f/Hz;
+    assert(U.Height()==-30 && U.Foes[5].Mist==300 && U.Foes[5].Warning>1.49f);
+    const UnderInput I{3,0,0,0};
+    for (int N=0;N<Hz*3/2-1;++N)
+    {
+        assert(!U.Step(Dt,I).Damage);
+        assert(!U.Open() && !U.Clean(5,25) && !U.Air(5));
+    }
+    auto Above=U;
+    assert(!Above.Step(Dt,UnderInput{3,0,0,270}).Damage && Above.Open());
+    auto Outside=U;
+    assert(!Outside.Step(Dt,UnderInput{3,351,0,0}).Damage && Outside.Open());
+    auto Edge=U;
+    assert(Edge.Step(Dt,UnderInput{3,350,0,0}).Damage==20);
+    const auto Hit=U.Step(Dt,I);
+    assert(Hit.Damage==20 && Hit.Echo && Hit.Source==5 && U.Open());
+    // Use the same wave clock as the UE player and reflect on the exact
+    // frame the boss first becomes vulnerable. Damage resolution is external.
+    Resonance Spirit;
+    Bell Proxy;
+    assert(Spirit.Start(MoveKind::Echo));
+    Spirit.Step(.19f);
+    assert(Spirit.Wave(Proxy,true,Hit.Damage,Hit.Echo)==WaveResult::Reflected);
+    assert(Spirit.Life==100);
+    auto Plunge=U;
+    assert(Plunge.Air(5) && !Plunge.Air(5) && Plunge.Won());
+    Plunge.Step(Dt,UnderInput{});
+    Plunge.ResetBoss();
+    assert(Plunge.Won() && Plunge.Level==2 && !Plunge.Open());
+    assert(U.Clean(5,50) && U.Foes[5].Mist==250);
+    auto Retreat=U;
+    Retreat.Step(Dt,UnderInput{2});
+    assert(Retreat.Level==0 && Retreat.Height()==240 && !Retreat.Open());
+    assert(!Retreat.Air(5) && Retreat.Foes[5].Mist==300 && !Retreat.Foes[5].Warning);
+    for (int N=0;N<Hz*9/2-1;++N)
+    {
+        U.Step(Dt,I);
+        assert(U.Open());
+    }
+    U.Step(Dt,I);
+    assert(!U.Open() && !U.Air(5));
+    for (int N=0;N<Hz*3/2;++N) U.Step(Dt,I);
+    assert(U.Open() && U.Foes[5].Mist==250);
+    for (int N=0;N<10;++N) assert(U.Clean(5,25));
+    assert(U.Won() && !U.Air(5) && !U.Clean(5,25));
+    for (int N=0;N<Hz*9;++N) assert(!U.Step(Dt,I).Damage);
+    assert(U.Won() && U.Level==2 && !U.Open() && !U.NearPump(West));
+}
+}
+
+int main()
+{
+    TestShades();
+    TestBell();
+    TestWarningSpacing();
+    TestPumps();
+    TestPoolSound();
+    for (int Hz : {30,60,120,144}) TestVictory(Hz);
+    std::puts("PASS undercurrent: floor isolation, hearing, patrol, sight, chimes, wave spacing, pumps, retry and two low-water finishes at 30/60/120/144 Hz");
+}

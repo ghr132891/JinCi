@@ -78,11 +78,11 @@ struct Resonance
         }
         return Impact;
     }
-    WaveResult Wave(Bell& Source, bool Inside)
+    WaveResult Wave(Bell& Source, bool Inside, int Damage=20, bool Echoable=true)
     {
         if (!Inside || Source.Cleared()) return WaveResult::Miss;
         if (Motion == MoveKind::Dodge && Age < .22f) return WaveResult::Evaded;
-        if (Motion == MoveKind::Echo && Age < .20f && !SpentEcho)
+        if (Echoable && Motion == MoveKind::Echo && Age < .20f && !SpentEcho)
         {
             SpentEcho = true;
             Source.Clean(50);
@@ -91,7 +91,7 @@ struct Resonance
             return WaveResult::Reflected;
         }
         if (Invulnerable > 0) return WaveResult::Protected;
-        Life = std::max(0, Life - 20);
+        Life = std::max(0, Life - Damage);
         Invulnerable = .60f;
         Recoil = .24f;
         Motion = MoveKind::Idle;

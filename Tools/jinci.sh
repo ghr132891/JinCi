@@ -37,8 +37,10 @@ case "${1:-help}" in
     done ;;
   check)
     python3 -B Prep/UE59/check_ue59.py --project "$P" --port 8599 --level "$level" ;;
-  play)
-    "$ED" "$P" "$level" -game -windowed -ResX=1400 -ResY=850 -NoSplash -NoLiveCoding -ModelContextProtocolPort=8600 ;;
+  play|palace)
+    entry=''
+    if [ "$1" = palace ]; then entry=-JinCiPalace; fi
+    "$ED" "$P" "$level" -game ${entry:+"$entry"} -windowed -ResX=1400 -ResY=850 -NoSplash -NoLiveCoding -ModelContextProtocolPort=8600 ;;
   test|sneak|proof)
     port=8601
     if [ "$1" = proof ]; then port=8602; fi
@@ -47,7 +49,7 @@ case "${1:-help}" in
       log="$output/run.txt"
       variant=''
       if [ "$1" = sneak ]; then log="$output/sneak.txt"; variant=-JinCiSneak; fi
-      "$ED" "$P" "${common[@]}" -nullrhi -JinCiTest ${variant:+"$variant"} -benchmark -fps=60 -seconds=120 >"$log" 2>&1
+      "$ED" "$P" "${common[@]}" -nullrhi -JinCiTest ${variant:+"$variant"} -benchmark -fps=60 -seconds=210 >"$log" 2>&1
       grep -q "LoadMap($level)" "$log"
       grep 'JC_' "$log"
       if [ "$1" = sneak ]; then
@@ -58,16 +60,24 @@ case "${1:-help}" in
         grep -q JC_DUEL "$log"
       fi
       grep -q JC_SHRINE "$log"
-      grep -q JC_PASS "$log"
+      grep -q JC_JOURNAL "$log"
+      grep -q JC_PALACE_COMPLETE "$log"
+      grep -q "JC_PASS full court" "$log"
+      if [ "$1" = sneak ]; then
+        grep -q "JC_PLUNGE foe=4" "$log"
+        grep -q "JC_PLUNGE foe=5" "$log"
+      else
+        grep -q "JC_CLEAN id=5 mist=0" "$log"
+      fi
     else
       touch Saved/proof.started
       "$ED" "$P" "${common[@]}" -windowed -ResX=1400 -ResY=850 -JinCiProof >"$output/proof.txt" 2>&1
       grep -q "LoadMap($level)" "$output/proof.txt"
-      for image in Start High Low Overview Wardens Seal Shrine Cups Bridge; do
+      for image in Start High Low Overview Wardens Seal Shrine Cups Bridge Gallery Cistern Wheel Newt Spell Reward; do
         test "Saved/JinCi_$image.png" -nt Saved/proof.started
         cp "Saved/JinCi_$image.png" "$output/JinCi_$image.png"
         echo "$PWD/$output/JinCi_$image.png"
       done
     fi ;;
-  *) echo "bash Tools/jinci.sh {build|editor|check|play|test|sneak|proof|studies} [detail|surface|art|whitebox]" ;;
+  *) echo "bash Tools/jinci.sh {build|editor|check|play|palace|test|sneak|proof|studies} [detail|surface|art|whitebox]" ;;
 esac

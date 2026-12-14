@@ -8,5 +8,7 @@ xcrun --sdk macosx clang++ -std=c++17 -Wall -Wextra -Werror -pedantic test_pond.
 "$work/pond"
 xcrun --sdk macosx clang++ -std=c++17 -Wall -Wextra -Werror -pedantic test_resonance.cpp -o "$work/pond"
 "$work/pond"
+xcrun --sdk macosx clang++ -std=c++17 -Wall -Wextra -Werror -pedantic test_undercurrent.cpp -o "$work/pond"
+"$work/pond"
 python3 -B test_shrine_puzzles.py -v
 python3 -B test_finale.py -v

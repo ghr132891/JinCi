@@ -1,0 +1,382 @@
+#include "WaterPalace.h"
+#include "Undercurrent.h"
+#include "Resonance.h"
+#include "Components/PointLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Materials/MaterialInterface.h"
+#include "UObject/ConstructorHelpers.h"
+
+namespace
+{
+enum Piece { Cube, Drum, Halo, Tide, Seal, Shade, Chime, Newt, Mount, Arch, Lantern, Stele, Cup, Rotor, Count };
+enum Finish { Stone, Limestone, Edge, Beam, Wood, Water, Gold, Jade, Red, Inlay, Deep, NumFinishes };
+constexpr FLinearColor Teal(.22,.82,1), Honey(1,.49,.15);
+}
+
+bool Palace::Channel(int I,const JinCi::Shrine& P)
+{
+    switch (I)
+    {
+        case 0: return P.Faces[0]==0;
+        case 1: return P.Faces[1]==(P.Faces[0]+2)%4;
+        case 2: return P.Faces[2]==(P.Faces[1]+1)%4;
+        default: return P.Faces[3]==1;
+    }
+}
+
+AWaterPalace::AWaterPalace()
+{
+    PrimaryActorTick.bCanEverTick=false;
+    SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Foundation")));
+    const bool Import=IsRunningCommandlet() && (FParse::Param(FCommandLine::Get(),TEXT("JinCiImportGrotto"))
+        || FParse::Param(FCommandLine::Get(),TEXT("JinCiImportPilgrim")));
+    if (Import) return;
+    for (const TCHAR* Name : {TEXT("/Engine/BasicShapes/Cube"),TEXT("/Engine/BasicShapes/Cylinder"),
+        TEXT("/Game/Pilgrim/SM_Halo"),TEXT("/Game/Pilgrim/SM_Tide"),TEXT("/Game/Pilgrim/SM_SealPlinth"),
+        TEXT("/Game/Grotto/SM_Shade"),TEXT("/Game/Grotto/SM_Chime"),TEXT("/Game/Grotto/SM_Newt"),
+        TEXT("/Game/Grotto/SM_Mount"),TEXT("/Game/Grotto/SM_Arch"),TEXT("/Game/Grotto/SM_Lamp"),
+        TEXT("/Game/Grotto/SM_Stele"),TEXT("/Game/Grotto/SM_Cup"),TEXT("/Game/Grotto/SM_Rotor")})
+    {
+        ConstructorHelpers::FObjectFinder<UStaticMesh> Asset(Name);
+        Shapes.Add(Asset.Object);
+    }
+    for (const TCHAR* Name : {TEXT("/Game/Detail/Materials/M_Bank"),TEXT("/Game/Detail/Materials/M_Plaster"),
+        TEXT("/Game/Detail/Materials/M_Coping"),TEXT("/Game/Detail/Materials/M_Posts"),
+        TEXT("/Game/Detail/Materials/M_Boards"),TEXT("/Game/Detail/Materials/M_Spring"),
+        TEXT("/Game/Blockout/MI_Gold"),TEXT("/Game/Blockout/MI_Jade"),TEXT("/Game/Blockout/MI_Red"),
+        TEXT("/Game/Blockout/MI_Wind"),TEXT("/Game/Blockout/MI_Ink")})
+    {
+        ConstructorHelpers::FObjectFinder<UMaterialInterface> Material(Name);
+        Surfaces.Add(Material.Object);
+    }
+}
+
+bool AWaterPalace::Ready() const
+{
+    if (Shapes.Num()!=Count || Surfaces.Num()!=NumFinishes || Figures.Num()!=6) return false;
+    for (auto S: Shapes) if (!S) return false;
+    for (auto M: Surfaces) if (!M) return false;
+    return true;
+}
+
+UStaticMeshComponent* AWaterPalace::Make(int Kind,int Mat)
+{
+    auto* Part=NewObject<UStaticMeshComponent>(this);
+    Part->SetupAttachment(RootComponent);
+    Part->SetMobility(EComponentMobility::Movable);
+    Part->SetStaticMesh(Shapes[Kind]);
+    if (Mat>=0) Part->SetMaterial(0,Surfaces[Mat]);
+    Part->SetCanEverAffectNavigation(false);
+    Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Part->SetGenerateOverlapEvents(false);
+    Part->SetCastShadow(Kind!=Halo && Kind!=Tide && Mat!=Water);
+    Part->RegisterComponent();
+    return Part;
+}
+
+void AWaterPalace::Box(FVector Place,FVector Size,int Mat,bool Solid,float Yaw)
+{
+    auto* Part=Make(Cube,Mat);
+    Part->SetWorldTransform(FTransform(FRotator(0,Yaw,0),Place,Size*.01));
+    if (Solid)
+    {
+        Part->SetCollisionResponseToAllChannels(ECR_Block);
+        Part->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+    }
+}
+
+void AWaterPalace::Decor(int Kind,FVector Place,float Yaw,double Scale)
+{
+    Make(Kind)->SetWorldTransform(FTransform(FRotator(0,Yaw,0),Place,FVector(Scale)));
+    // Camera-only blockers keep the lintel and stone jambs out of the view.
+    if (Kind==Arch)
+    {
+        auto Stop=[&](FVector Offset,FVector Size)
+        {
+            const auto R=FRotator(0,Yaw,0);
+            auto* Part=Make(Cube);
+            Part->SetVisibility(false);
+            Part->SetCastShadow(false);
+            Part->SetWorldTransform(FTransform(R,Place+R.RotateVector(Offset*Scale),Size*(Scale*.01)));
+            Part->SetCollisionResponseToAllChannels(ECR_Ignore);
+            Part->SetCollisionResponseToChannel(ECC_Camera,ECR_Block);
+            Part->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+        };
+        Stop({0,0,465},{170,620,108});
+        for (int S : {-1,1}) Stop({0,267*S,210},{112,92,420});
+    }
+}
+
+void AWaterPalace::Glow(FVector Place,FLinearColor Tint,float Power,float Range)
+{
+    auto* L=NewObject<UPointLightComponent>(this);
+    L->SetupAttachment(RootComponent);
+    L->SetMobility(EComponentMobility::Movable);
+    L->SetWorldLocation(Place);
+    L->SetCastShadows(false);
+    L->SetLightColor(Tint);
+    L->SetIntensity(Power);
+    L->SetAttenuationRadius(Range);
+    L->RegisterComponent();
+}
+
+void AWaterPalace::Lamp(FVector Place,double Scale)
+{
+    Decor(Lantern,Place,90,Scale);
+    Glow(Place+FVector(0,0,120*Scale),Honey,880*Scale,565*Scale);
+}
+
+// Enclosed, collidable chambers. Recessed shrines, arches and inset lines
+// share world-projected materials with the existing above-ground masonry.
+void AWaterPalace::Room(int Floor,int HalfX,int HalfY)
+{
+    const auto O=Palace::Origin(Floor);
+    const double H=Floor==3 ? 1110 : 970;
+    const double X=HalfX,Y=HalfY;
+    Box(O-FVector(0,0,46),{2*X,2*Y,92},Stone,true);
+    Box(O+FVector(0,0,H+40),{2*X+100,2*Y+100,80},Wood,true);
+    for (int Sign : {-1,1})
+    {
+        const double SX=Sign*X,SY=Sign*Y;
+        Box(O+FVector(SX+Sign*40,0,H*.5),{80,2*Y+80,H},Stone,true);
+        Box(O+FVector(0,SY+Sign*40,H*.5),{2*X,80,H},Stone,true);
+        for (double Z : {50.,545.,H-100})
+        {
+            Box(O+FVector(SX,0,Z),{98,2*Y,64},Z>500 ? Wood : Edge);
+            Box(O+FVector(0,SY,Z),{2*X,98,64},Z>500 ? Wood : Edge);
+            Box(O+FVector(SX,0,Z+32),{103,2*Y,5},Gold);
+            Box(O+FVector(0,SY,Z+32),{2*X,103,5},Gold);
+        }
+        for (int K=-2;K<=2;K++)
+        {
+            const double A=K*.42;
+            Box(O+FVector(SX-Sign*55,A*Y,H*.5),{95,100,H},Beam,true);
+            Box(O+FVector(A*X,SY-Sign*55,H*.5),{100,95,H},Beam,true);
+            Box(O+FVector(SX-Sign*65,A*Y,498),{175,172,48},Wood);
+            Box(O+FVector(A*X,SY-Sign*65,498),{172,175,48},Wood);
+            if (Sign==1) Box(O+FVector(A*X,0,H-90),{84,2*Y,110},Wood);
+        }
+        for (double Offset : {-0.63,-0.21,0.21,0.63})
+        {
+            Decor(Stele,O+FVector(SX-Sign*30,Offset*Y,91),Sign>0 ? 180 : 0,.91);
+            Decor(Stele,O+FVector(Offset*X,SY-Sign*30,91),-90*Sign,.91);
+        }
+        for (double Side : {-1.,1.})
+        {
+            const auto Foot=O+FVector(Sign*(X-275),Side*(Y-265),0);
+            Lamp(Foot,1.15);
+            Glow(Foot+FVector(-Sign*220,-Side*270,480),Teal,2350,1120);
+        }
+    }
+    Glow(O+FVector(0,10,H*.62),Teal,3900,1660);
+}
+
+void AWaterPalace::BuildShrine()
+{
+    const auto O=Palace::First;
+    for (int S : {-1,1})
+    {
+        for (int T : {-1,1})
+        {
+            const auto Foot=O+FVector(582*S,582*T,0);
+            Box(Foot,{385,385,12},Water);
+            Lamp(Foot+FVector(114*S,114*T,8),.79);
+        }
+        Decor(Stele,O+FVector(760*S,0,50),S>0 ? 180 : 0);
+        Decor(Stele,O+FVector(335*S,-760,50),90);
+        Box(O+FVector(0,790*S,537),{1600,80,75},Wood);
+        Box(O+FVector(S*774,0,537),{80,1600,75},Wood);
+    }
+    Decor(Arch,O+FVector(0,760,0),-90,1.02);
+    Glow(O+FVector(0,-100,415),Teal,1150,920);
+    for (int I=0;I<4;I++)
+    {
+        const double A=I*90;
+        const auto P=O+FRotator(0,A,0).RotateVector(FVector(-315,0,14));
+        auto* Part=Make(Cube,Inlay);
+        Part->SetWorldTransform(FTransform(FRotator(0,A,0),P,FVector(2.65,.11,.032)));
+        Channels.Add(Part);
+    }
+    for (int S : {-1,1}) Lamp(Palace::Canal+FVector(S*175,0,0),.76);
+    Decor(Arch,Palace::Canal,180,.78);
+}
+
+void AWaterPalace::Balcony(FVector Center,float Height)
+{
+    // Crescent overlook and ascending run. Tops are separated by <45cm.
+    const int Steps=FMath::CeilToInt(Height/38);
+    const float Tread=490.f/Steps;
+    for (int I=0;I<Steps;I++)
+    {
+        const float Z=Height*(I+1)/Steps;
+        Box(Center+FVector(0,750-(I+.5)*Tread,Z-35),{344,Tread,70},Limestone,true);
+        Box(Center+FVector(0,750-I*Tread-4,Z+.8),{334,7,2},Gold);
+    }
+    for (int S : {-1,1})
+        Box(Center+FVector(144*S,340,Height*.5),{50,70,Height},Beam);
+    Decor(Tide,Center+FVector(0,330,Height+6),0,.60);
+}
+
+void AWaterPalace::BuildGallery()
+{
+    const auto O=Palace::Second;
+    Room(2,1500,1600);
+    for (int S : {-1,1})
+    {
+        Box(O+FVector(1060*S,0,-8),{520,1610,56},Limestone,true);
+        Box(O+FVector(0,1147*S,-8),{2640,685,56},Limestone,true);
+        Box(O+FVector(820*S,0,21),{10,1610,3},Gold);
+        Box(O+FVector(0,826*S,21),{1610,10,3},Gold);
+        for (int K : {-1,1})
+        {
+            Lamp(O+FVector(S*720,K*878,20),.82);
+            Decor(Arch,O+FVector(1090*S,520*K,20),-90,.80);
+        }
+        Decor(Seal,O+FVector(540*S,0,0),90,.86);
+        Decor(Lantern,O+FVector(540*S,0,80),90,.68);
+        Decor(Tide,O+FVector(S*565,0,18),0,1.35);
+        Decor(Cup,O+Palace::Cups+FVector(132*S,-138,20),90,S==1 ? .88 : 1.16);
+    }
+    Balcony(O,255);
+    Decor(Arch,O+FVector(0,-1350,20),90,1.02);
+    Decor(Arch,O+FVector(0,1340,20),-90);
+    Glow(O+FVector(0,-1160,279),Honey,1520,834);
+    Flood=Make(Cube,Water);
+}
+
+void AWaterPalace::BuildCistern()
+{
+    const auto O=Palace::Third;
+    Room(3,1800,1800);
+    Box(O+FVector(0,1230,135),{2980,680,270},Limestone,true);
+    Box(O+FVector(0,915,271),{2920,9,3},Gold);
+    // West machinery is above high water. The lower east dais appears at mid water.
+    for (int S : {-1,1})
+    {
+        const auto Station=O+(S==1 ? Palace::West : Palace::East);
+        const double Z=S==1 ? 270 : 150;
+        Box(Station+FVector(0,-70,-Z*.5),{515,570,Z},Limestone,true);
+        Decor(Mount,Station+FVector(0,-155,0),90,1.16);
+        auto* Wheel=Make(Rotor);
+        Wheel->SetWorldLocation(Station+FVector(0,-155,146.16));
+        Wheel->SetWorldScale3D(FVector(1.16));
+        Wheels[S==1 ? 0 : 1]=Wheel;
+        Glow(Station+FVector(50,-85,223),S==1 ? Honey : Teal,1920,780);
+        Lamp(Station+FVector(-190*S,-142,0),.85);
+        Lamp(O+FVector(S*825,1520,270),.84);
+        for (int K=0;K<9;K++)
+        {
+            const double Top=240-30*K;
+            Box(O+FVector(680*S,859-62*K,Top-34),{350,62,68},Stone,true);
+            Box(O+FVector(680*S,886-62*K,Top+1),{344,6,2},Gold);
+        }
+        Lamp(O+FVector(S*433,-1070,0));
+        Decor(Arch,O+FVector(920*S,-665,0),90);
+    }
+    for (int I=0;I<4;I++) Box(O+FVector(-1240,865-50*I,235-30*I),{300,50,10},Stone,true);
+    Balcony(O+FVector(0,140,270),200);
+    Decor(Arch,O+FVector(0,-1300,0),90,1.3);
+    for (int K=0;K<4;K++) Decor(K%2 ? Tide : Halo,O+FVector(0,0,3+K*1.1),K*30,2.25+.68*K);
+    for (int K=0;K<12;K++)
+    {
+        const double A=K*30;
+        const auto Pos=O+FRotator(0,A,0).RotateVector(FVector(455,0,4));
+        Box(Pos,{52,14,5},Gold,false,A);
+    }
+    Car=Make(Drum,Wood);
+    Trim=Make(Drum,Gold);
+    Pool=Make(Cube,Water);
+    Reward=Make(Cup);
+    LightColumn=Make(Tide);
+    Glow(O+FVector(0,200,390),Honey,1930,845);
+    Glow(O+FVector(0,-1130,295),Teal,2440,956);
+}
+
+void AWaterPalace::Build()
+{
+    BuildShrine();
+    BuildGallery();
+    BuildCistern();
+    for (int I=0;I<6;I++)
+    {
+        Figures.Add(Make(I==4 ? Chime : I==5 ? Newt : Shade));
+        Rim.Add(Make(Halo,Red));
+        Clock.Add(Make(Halo));
+        Wake.Add(Make(Tide));
+    }
+    for (int I=0;I<8;I++) Fan.Add(Make(Halo,Red));
+    for (int I=0;I<11;I++)
+    {
+        Marks.Add(Make(Tide));
+        Indicators.Add(Make(Halo));
+    }
+}
+
+void AWaterPalace::Refresh(int Floor,bool Exposed,bool Collected,const JinCi::Shrine& Puzzle,
+                           const JinCi::Undercurrent& Sounds,float Now,float Flow,float CarHeight)
+{
+    auto Draw=[](Mesh* Part,bool On,FVector P,double Yaw,double Scale)
+    {
+        if (On) Part->SetWorldTransform(FTransform(FRotator(0,Yaw,0),P,FVector(Scale)));
+        if (Part->IsVisible()!=On) Part->SetVisibility(On);
+    };
+    for (int I=0;I<4;I++) Channels[I]->SetVisibility(Palace::Channel(I,Puzzle));
+    const double Surface=Sounds.Height();
+    for (int I=0;I<2;I++)
+    {
+        const double Turns=I==Sounds.Level && Sounds.Drain>0 ? FMath::SmoothStep(0.,3.,3.-Sounds.Drain) : 0.;
+        Wheels[I]->SetWorldRotation(FRotator(0,90,720*Turns*(I ? -1 : 1)));
+    }
+    const auto& Boss=Sounds.Foes[5];
+    for (int K=0;K<Fan.Num();K++)
+    {
+        const float Alpha=(K+1.f)/9;
+        Draw(Fan[K],Floor==3 && Boss.Fan && Boss.Mist>0 && Boss.Warning>0,
+            Palace::Third+FVector(FMath::Lerp(Boss.X,Boss.AimX,Alpha),
+                FMath::Lerp(Boss.Y,Boss.AimY,Alpha),Surface+8+K*.9),0,1.2*Alpha);
+    }
+    Pool->SetWorldTransform(FTransform(FRotator::ZeroRotator,Palace::Third+FVector(0,0,Surface-6),FVector(36,36,.12)));
+    Flood->SetWorldTransform(FTransform(FRotator::ZeroRotator,Palace::Second+FVector(0,0,6-35*Flow),FVector(16,16,.12)));
+    for (int I=0;I<6;I++)
+    {
+        const auto& F=Sounds.Foes[I];
+        const auto O=Palace::Origin(Palace::Zone(I));
+        const bool Active=Exposed && Floor==Palace::Zone(I) && F.Mist>0;
+        const bool Show=Active && F.Warning>0;
+        const double Z=I==5 ? FMath::Max(0.,Surface-58) : (I>1 ? 28. : 14.);
+        const FVector Body=O+FVector(F.X,F.Y,Z+8+7*FMath::Sin(2.9*Now+I));
+        Draw(Figures[I],Active,Body,F.Yaw,I<2 ? .78 : 1.);
+        const double H=I==5 ? FMath::Max(14.,Surface+7) : I>1 ? 27. : 14.;
+        const FVector Aim=O+FVector(F.AimX,F.AimY,I==5 && Sounds.Level<2 ? FMath::Max(H,F.AimY>=885 || (F.AimX>980 && F.AimY>=320) ? 279. : F.AimX<-980 && F.AimY>=320 ? 159. : H) : H);
+        const double Radius=F.Radius/100.;
+        Draw(Rim[I],Show,Aim,0,Radius);
+        Draw(Clock[I],Show,Aim+FVector(0,0,2),Now*55,Radius*FMath::Max(.06f,F.Warning/FMath::Max(.01f,F.Duration)));
+        Draw(Wake[I],Active && (I!=5 || Sounds.Level<2 || Sounds.Open()),
+             O+FVector(F.X,F.Y,H),-Now*45,(I==5 ? 2.4 : .76)+.12*FMath::Sin(Now*4));
+    }
+    auto Marker=[&](int Index, bool On, FVector At, float Scale=1)
+    {
+        const double Phase=FMath::Frac(Now*.67);
+        Draw(Marks[Index],On,At+FVector(0,0,8),Now*15,1.32*Scale);
+        Draw(Indicators[Index],On,At+FVector(0,0,17+68*Phase),-Now*50,(1.15-.72*Phase)*Scale);
+    };
+    Marker(0,Exposed,Palace::Canal);
+    Marker(1,Floor==1,Palace::First+Palace::Branch,.65);
+    Marker(2,Floor==2,Palace::Second+Palace::Upstairs);
+    Marker(3,Floor==2 && !Puzzle.Solved(),Palace::Second+Palace::Cups);
+    Marker(4,Floor==2 && Flow>=1,Palace::Second+Palace::Descent);
+    Marker(5,Floor==3,Palace::Third+Palace::Back);
+    Marker(6,Floor==3 && Sounds.Level==0 && Sounds.Drain<=0,Palace::Third+Palace::West);
+    Marker(7,Floor==3 && Sounds.Level==1 && Sounds.Drain<=0,Palace::Third+Palace::East);
+    const FVector Landing=Palace::Third+Palace::Lift+FVector(0,0,CarHeight);
+    Marker(8,Floor==3 && Sounds.Won(),Landing,1.35);
+    Car->SetVisibility(Sounds.Won());
+    Trim->SetVisibility(Sounds.Won());
+    Car->SetWorldTransform(FTransform(FRotator::ZeroRotator,Landing-FVector(0,0,20),FVector(3.98,3.98,.44)));
+    Trim->SetWorldTransform(FTransform(FRotator::ZeroRotator,Landing-FVector(0,0,9),FVector(4.04,4.04,.048)));
+    Marker(9,Exposed && Sounds.Won(),Palace::Landing);
+    Marker(10,Floor==3 && !Collected && Sounds.Won(),Palace::Third+Palace::Reward,.77);
+    Draw(Reward,Floor==3 && Sounds.Won() && !Collected,Palace::Third+Palace::Reward+FVector(0,0,36+6*FMath::Sin(3*Now)),Now*50,1.05);
+    Draw(LightColumn,Floor==3 && Sounds.Open(),Palace::Third+FVector(0,0,158),Now*40,1.08);
+}

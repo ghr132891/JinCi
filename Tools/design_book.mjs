@@ -39,6 +39,7 @@ const temple = image('temple','DetailProof/Front.png','鱼沼水面映出圣母�
 const traveler = image('pilgrim','Pilgrim/Front.png','行泉使沈汀，深靛短袍、朱色巾尾和铜质水纹腰环');
 const wardens = image('wardens','DetailProof/JinCi_Wardens.png','北钟楼实机画面，沈汀面对两名浮空阵卫，地上有两组相交的预警环');
 const cups = image('cups','DetailProof/JinCi_Cups.png','量水台实机画面，大杯余两格，小杯装满三格，底部显示操作与目标');
+const grotto = image('newt','DetailProof/JinCi_Newt.png','听水潭退水后的实机画面，盲渊巨鲵伏在池心祭纹上');
 const scene = (frame,caption) => `<figure class="game-frame">${frame}<figcaption>${caption}</figcaption></figure>`;
 const waves = `<svg viewBox="0 0 108 34" fill="none" stroke="currentColor" aria-hidden="true">
   <path d="M1 21q9 10 18 0t18 0 18 0 18 0 18 0 16 0M8 29q6 5 11 0 9-10 18 0t18 0 18 0 18 0q5 5 10 0" />
@@ -112,9 +113,11 @@ const sections = files.map((file, index) => {
   if (index===1) html = html.replace(/(<h2[^>]*>行泉使<\/h2>)/,
     `$1<figure class="portrait">${traveler}<figcaption>行泉使　沈汀</figcaption></figure>`);
   if (index===2) html = html.replace(/(<h3[^>]*>5\.3　B2 双杯引泉<\/h3>)/,
-    '$1'+scene(cups,'原型实机　·　第二次量水后，大杯余两格。试玩暂将量水台放在 B1 祭坛。'));
+    '$1'+scene(cups,'原型实机　·　第二次量水后，大杯余两格。双杯已移至 B2 回廊的量水台。'));
   if (index===3) html = html.replace(/(<h2[^>]*>3　先教会玩家钟楼，再允许绕开正门<\/h2>)/,
     '$1'+scene(wardens,'原型实机　·　先看被锁定阵卫的倒计时。右侧钟波先到，左侧仍有绕行时间。'));
+  if (index===3) html = html.replace(/(<h3[^>]*>4\.1　溺泉守 · 盲渊巨鲵<\/h3>)/,
+    '$1'+scene(grotto,'原型实机　·　双环落下后，巨鲵在池心伏地。此时既可施印，也能从高台起跳落印。'));
   const chapterName = title.replace(/^(\d\d)/,'<span>$1</span>');
   const head = index ? `<header class="chapter-title"><h1>${chapterName}</h1></header>` : cover;
   return { id, title, headings, content:`<article id="${id}" aria-label="${labels[index]}">${head}
@@ -604,7 +607,7 @@ const ids = [...output.matchAll(/\sid="([\w-]+)"/g)].map(m=>m[1]);
 assert.equal(ids.length,new Set(ids).size,'Duplicate anchor');
 for (const [,target] of output.matchAll(/href="#([^"]+)"/g)) assert(ids.includes(target),'Unresolved #'+target);
 assert.equal((output.match(/<table\b/g)||[]).length,tableCount);
-assert.equal((output.match(/<img\b/g)||[]).length,4);
+assert.equal((output.match(/<img\b/g)||[]).length,5);
 assert(output.includes('id="wardens"') && output.includes('id="cups"'),'Missing gameplay figures');
 assert(!/src=["']https?:/i.test(output),'Remote media dependency');
 writeFileSync(book,output+'\n');

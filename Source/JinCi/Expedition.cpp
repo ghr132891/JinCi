@@ -1,0 +1,129 @@
+#include "Court.h"
+#include "WaterPalace.h"
+#include "Kismet/GameplayStatics.h"
+#include "Misc/Crc.h"
+
+using namespace JinCi;
+namespace Expedition
+{
+    // Two alternating journals. Only a stable phase and a safe floor are stored.
+    constexpr int Entries=19;
+    static uint32 Read(const TArray<uint8>& Record,int Offset)
+    {
+        uint32 N=0;
+        for (int K=0;K<4;K++) N|=uint32(Record[Offset+K])<<(K*8);
+        return N;
+    }
+    static void Write(TArray<uint8>& Record,uint32 N)
+    {
+        for (int K=0;K<4;K++) Record.Add(uint8(N>>(8*K)));
+    }
+    static bool Valid(const TArray<uint8>& Data)
+    {
+        if (Data.Num()!=Entries+8 || Data[0]!='J' || Data[1]!='C' || Data[2]!=1 ||
+            Read(Data,Entries+4)!=FCrc::MemCrc32(Data.GetData(),Entries+4)) return false;
+        if (Data[3]>3 || Data[3]==2 || Data[4]>3 || Data[5]>1 || Data[6]>1 || Data[7]>3 ||
+            Data[12]>5 || Data[13]>3 || Data[14]>63 || Data[15]>1) return false;
+        Shrine Puzzle;
+        for (int I=0;I<4;I++)
+        {
+            if (Data[8+I]>3) return false;
+            Puzzle.Faces[I]=Data[8+I];
+        }
+        Puzzle.Large=Data[12]; Puzzle.Small=Data[13];
+        if (Data[3]==0 && Data[4]) return false;
+        if (Data[3]!=3 && (Data[5] || Data[6] || Data[7] || Data[14] || Data[15])) return false;
+        if (Data[3]==3 && Data[4]!=3) return false;
+        if ((!Puzzle.Aligned() && (Data[7]>1 || Puzzle.Large || Puzzle.Small)) ||
+            (!Puzzle.Solved() && (Data[7]>2 || (Data[14]&32))) || (Data[5] && !(Data[14]&32))) return false;
+        if (Puzzle.Large>0 && Puzzle.Large<5 && Puzzle.Small>0 && Puzzle.Small<3) return false;
+        return true;
+    }
+    static uint32 Latest(const FString& Prefix,TArray<uint8>& Best)
+    {
+        uint32 Serial=0;
+        for (const TCHAR* Suffix : {TEXT("_A"),TEXT("_B")})
+        {
+            TArray<uint8> Attempt;
+            if (UGameplayStatics::DoesSaveGameExist(Prefix+Suffix,0) &&
+                UGameplayStatics::LoadDataFromSlot(Attempt,Prefix+Suffix,0) &&
+                Valid(Attempt) && Read(Attempt,Entries)>Serial)
+            {
+                Serial=Read(Attempt,Entries);
+                Best=MoveTemp(Attempt);
+            }
+        }
+        return Serial;
+    }
+}
+
+void ACourtRunner::Remember(bool Force)
+{
+    using namespace Expedition;
+    if (Capturing || (!Force && (Time<NextSave || Progress.Phase==PondPhase::Flooded))) return;
+    if (Turning>0) { if (Force) Flash(TEXT("请等兽首停稳再保存")); return; }
+    const auto Stable=OnLoad(Progress);
+    const int Zone=Depth();
+    const int Station=Zone==1 && GetActorLocation().Y>-4210 ? 0 : Zone;
+    uint8 Mask=0;
+    for (int I=0;I<6;I++) if (!Below.Foes[I].Mist) Mask|=1<<I;
+    TArray<uint8> Data={'J','C',1,uint8(Stable.Phase),uint8(Bells[0].Cleared()+2*Bells[1].Cleared()),
+        uint8(Stable.HasWedge),uint8(Stable.PillarReady),uint8(Station)};
+    for (int V:Puzzle.Faces) Data.Add(uint8(V));
+    Data.Append({uint8(Puzzle.Large),uint8(Puzzle.Small),Mask,uint8(Won),0,0,0});
+    const uint32 Mark=FCrc::MemCrc32(Data.GetData(),Data.Num());
+    if (!Force && Mark==LastMark) return;
+
+    TArray<uint8> Old;
+    const uint32 Serial=Latest(Journal,Old)+1;
+    Write(Data,Serial);
+    Write(Data,FCrc::MemCrc32(Data.GetData(),Data.Num()));
+    const FString Slot=Journal+(Serial%2 ? TEXT("_A") : TEXT("_B"));
+    TArray<uint8> Verify;
+    const bool OK=Valid(Data) && UGameplayStatics::SaveDataToSlot(Data,Slot,0) &&
+        UGameplayStatics::LoadDataFromSlot(Verify,Slot,0) && Verify==Data;
+    if (!OK)
+    {
+        Flash(TEXT("保存失败  ·  三秒后重试"));
+        NextSave=Time+3;
+        LastMark=0;
+    }
+    else
+    {
+        LastMark=Mark;
+        NextSave=0;
+        if (Force) Flash(TEXT("旅程已保存"));
+    }
+    if (OK) UE_LOG(LogTemp,Display,TEXT("JC_SAVE %u floor=%d"),Serial,Station);
+}
+
+void ACourtRunner::Recover()
+{
+    TArray<uint8> D;
+    const uint32 Serial=Expedition::Latest(Journal,D);
+    if (!Serial) { Flash(TEXT("暂无可恢复的旅程")); return; }
+    ReturnToStart(true);
+    Progress.Phase=PondPhase(D[3]);
+    for (int I=0;I<2;I++) if (D[4]&(1<<I)) Bells[I].Clean(100);
+    Progress.HasWedge=Cloak=D[5]!=0;
+    Progress.PillarReady=D[6]!=0;
+    for (int I=0;I<4;I++) Puzzle.Faces[I]=D[8+I];
+    Puzzle.Large=D[12]; Puzzle.Small=D[13];
+    GalleryFlow=Puzzle.Solved() ? 1 : 0;
+    for (int I=0;I<6;I++) if (D[14]&(1<<I)) Below.Foes[I].Mist=0;
+    if (Below.Won()) Below.Level=2;
+    Won=D[15]!=0;
+    Drain=Routes(Progress).MainGate ? 3.5f : 0;
+    Sync();
+    LastMark=FCrc::MemCrc32(D.GetData(),Expedition::Entries);
+    ReturnToStart(false);
+    if (D[7]==1) Pass(Palace::First+FVector(-215,54,0),-90,TEXT("返回镇水前殿"));
+    if (D[7]==2) Pass(Palace::Second+FVector(0,1040,20),-90,TEXT("返回引泉回廊"));
+    if (D[7]==3)
+    {
+        DrySpot=Palace::Third+FVector(0,1140,270);
+        Pass(DrySpot,-90,TEXT("返回听水潭"));
+    }
+    Flash(TEXT("已恢复旅程  ·  返回安全点"));
+    UE_LOG(LogTemp,Display,TEXT("JC_LOAD %u floor=%d"),Serial,Depth());
+}

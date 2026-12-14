@@ -1,0 +1,60 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "WaterPalace.generated.h"
+
+class UStaticMeshComponent;
+namespace JinCi { struct Shrine; struct Undercurrent; }
+
+// Floor-local XY displacements use the same orientation as the courtyard.
+namespace Palace
+{
+    // Keep the full B3 ceiling below the landscape skirt at z=-2800.
+    inline const FVector First(0,-5030,-700), Second(0,-5030,-2000), Third(0,-5030,-4200);
+    inline const FVector Canal(1240,1890,-700), Branch(490,335,0), Altar(0,60,0);
+    inline const FVector Upstairs(0,1300,20), Cups(0,-1100,20), Descent(800,-1200,20);
+    inline const FVector Back(0,1410,270), West(1240,680,270), East(-1240,680,150);
+    inline const FVector Reward(0,-490,0), Lift(0,-1260,0), Landing(2360,0,0);
+    inline FVector Origin(int Floor) { return Floor==1 ? First : Floor==2 ? Second : Third; }
+    inline int Zone(int Index) { return Index<2 ? 1 : Index<5 ? 2 : 3; }
+    inline bool Perch(double X,double Y) { return FMath::Abs(X)<=185 && Y>255 && Y<680; }
+    inline bool Shallow(double X,double Y)
+    {
+        return FMath::Abs(Y)<805 && FMath::Abs(X)<800 && !(FMath::Abs(X)<180 && Y>260);
+    }
+    inline bool Pool(double X,double Y) { return FMath::Abs(X)>390 && FMath::Abs(Y)>390; }
+    bool Channel(int I,const JinCi::Shrine& P);
+}
+
+UCLASS()
+class AWaterPalace : public AActor
+{
+    GENERATED_BODY()
+public:
+    AWaterPalace();
+    void Build();
+    void Refresh(int Floor, bool Exposed, bool Collected, const JinCi::Shrine& Puzzle,
+                 const JinCi::Undercurrent& Sounds, float Now, float Flow, float CarHeight);
+    bool Ready() const;
+private:
+    UPROPERTY()
+    TArray<TObjectPtr<class UStaticMesh>> Shapes;
+    UPROPERTY()
+    TArray<TObjectPtr<class UMaterialInterface>> Surfaces;
+    using Mesh = UStaticMeshComponent;
+    Mesh* Make(int Kind,int Mat=-1);
+    void Box(FVector Place,FVector Size,int Mat,bool Solid=false,float Yaw=0);
+    void Decor(int Kind,FVector Place,float Yaw=0,double Scale=1);
+    void Lamp(FVector Place,double Scale=1);
+    void Glow(FVector Place,FLinearColor Tint,float Power,float Range);
+    void Room(int Floor,int HalfX,int HalfY);
+    void Balcony(FVector Center,float Height);
+    void BuildShrine();
+    void BuildGallery();
+    void BuildCistern();
+    // Non-owning references to registered components. All geometry is owned by this actor.
+    TArray<Mesh*> Figures, Rim, Clock, Marks, Channels, Indicators, Wake, Fan;
+    Mesh* Wheels[2]={};
+    Mesh *Car=nullptr, *Trim=nullptr;
+    Mesh *Pool=nullptr, *Flood=nullptr, *Reward=nullptr, *LightColumn=nullptr;
+};

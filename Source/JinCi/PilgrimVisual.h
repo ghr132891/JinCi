@@ -1,21 +1,32 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "PilgrimVisual.generated.h"
 
 class ACharacter;
-class UStaticMeshComponent;
+class UAnimSequence;
+class UPoseableMeshComponent;
 
-// Default subobjects are owned and referenced by the character. This struct
-// stores only the transient pose and non-owning joint handles.
+// GC-visible references keep the skinned character and source sequences in
+// cooked builds. The character owns the root transform and gameplay clocks.
+USTRUCT()
 struct FPilgrimVisual
 {
+    GENERATED_BODY()
+
     void Create(ACharacter* Owner);
+    bool Ready() const;
     // Negative means inactive. An active action traverses [0,1].
-    void Animate(float Dt, float Speed, bool Airborne, float Dodge, float Seal, float Guard, float Hit);
+    void Animate(float Dt, float Speed, bool Airborne, float Dodge, float Seal, float Guard,
+                 float Hit, float Drink=-1.f);
+
 private:
-    using FJoint = TWeakObjectPtr<UStaticMeshComponent>;
-    struct FSide { FJoint Thigh, Shin, Foot, Arm, Forearm; };
-    FSide Left, Right;
-    FJoint Waist, Chest, Head, Scarf;
-    float Cycle = 0, Breath = 0, Motion = 0, Lift = 0;
+    UPROPERTY()
+    TObjectPtr<UPoseableMeshComponent> Body;
+
+    UPROPERTY()
+    TArray<TObjectPtr<UAnimSequence>> Sequences;
+
+    float Cycle=0, Breath=0, Cadence=0, Lift=0, AirTime=0;
+    bool WasAirborne=false;
 };
