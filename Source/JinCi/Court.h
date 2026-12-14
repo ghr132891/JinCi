@@ -9,6 +9,7 @@
 #include "Undercurrent.h"
 #include "Canopy.h"
 #include "Sanctum.h"
+#include "GateWatch.h"
 #include "Court.generated.h"
 
 UCLASS()
@@ -42,7 +43,7 @@ private:
     friend class ACourtHUD;
     enum class Action { None, Lift, Switch, Lower, Up, Wedge, Pillar, Enter, Unbind, Rotate, Cups,
         FirstDown, FirstUp, SecondDown, SecondUp, Pump, Raise, Descend, SideDoor, LeaveSide, Plunge,
-        Gallery, LeaveGallery, Unknot, QuietBird };
+        Gallery, LeaveGallery, Unknot, QuietBird, Unseal, Latch, FlushTile, WaitFlow };
     Action Nearby() const;
     FString Prompt() const;
     FString Objective() const;
@@ -79,6 +80,16 @@ private:
     void Remember(bool Force=false);
     void Recover();
     void JumpFromStone();
+    JinCi::GateInput GateSense(int Only=-1) const;
+    Action GateAction() const;
+    void GateStep(float Dt);
+    void GateHit(int Id,int Amount);
+    void SwitchCloak();
+    UPROPERTY()
+    TObjectPtr<class AGateProcession> Surface;
+    JinCi::GateWatch Watch;
+    bool Sluice=false,Flush=false,Equipped=false;
+    int GateStage=0;
     void StartBattle();
     void LeaveBattle();
     void CloseHall();

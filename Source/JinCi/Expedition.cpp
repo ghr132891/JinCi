@@ -7,7 +7,9 @@ using namespace JinCi;
 namespace Expedition
 {
     // Two alternating journals. Only a stable phase and a safe floor are stored.
-    constexpr int Entries=19;
+    constexpr int LegacySize=19, Entries=21;
+    // The trailer is always the final eight bytes, including for v1 journals.
+    static int Size(const TArray<uint8>& Record) { return Record.Num()-8; }
     static uint32 Read(const TArray<uint8>& Record,int Offset)
     {
         uint32 N=0;
@@ -20,8 +22,16 @@ namespace Expedition
     }
     static bool Valid(const TArray<uint8>& Data)
     {
-        if (Data.Num()!=Entries+8 || Data[0]!='J' || Data[1]!='C' || Data[2]!=1 ||
-            Read(Data,Entries+4)!=FCrc::MemCrc32(Data.GetData(),Entries+4)) return false;
+        const int N=Size(Data);
+        if ((N!=LegacySize && N!=Entries) || Data[0]!='J' || Data[1]!='C' ||
+            Data[2]!=(N==LegacySize ? 1 : 2) ||
+            Read(Data,N+4)!=FCrc::MemCrc32(Data.GetData(),N+4)) return false;
+        if (N==Entries)
+        {
+            // 9 cleared projections, one cloak preference and the gate latch.
+            if (Data[20]>7 || (Data[3]!=3 && (Data[19] || Data[20])) ||
+                ((Data[20]&2) && !Data[5]) || ((Data[20]&4) && !Data[17])) return false;
+        }
         if (Data[3]>3 || Data[3]==2 || Data[4]>3 || Data[5]>1 || Data[6]>1 || Data[7]>3 ||
             Data[12]>5 || Data[13]>3 || Data[14]>63 || Data[15]>1 || Data[16]>3 || Data[17]>1 || Data[18]>16) return false;
         if (Data[18])
@@ -52,9 +62,9 @@ namespace Expedition
             TArray<uint8> Attempt;
             if (UGameplayStatics::DoesSaveGameExist(Prefix+Suffix,0) &&
                 UGameplayStatics::LoadDataFromSlot(Attempt,Prefix+Suffix,0) &&
-                Valid(Attempt) && Read(Attempt,Entries)>Serial)
+                Valid(Attempt) && Read(Attempt,Size(Attempt))>Serial)
             {
-                Serial=Read(Attempt,Entries);
+                Serial=Read(Attempt,Size(Attempt));
                 Best=MoveTemp(Attempt);
             }
         }
@@ -72,12 +82,14 @@ void ACourtRunner::Remember(bool Force)
     const int Station=Zone==1 && GetActorLocation().Y>-4210 ? 0 : Zone;
     uint8 Mask=0;
     for (int I=0;I<6;I++) if (!Below.Foes[I].Mist) Mask|=1<<I;
-    TArray<uint8> Data={'J','C',1,uint8(Stable.Phase),uint8(Bells[0].Cleared()+2*Bells[1].Cleared()),
+    TArray<uint8> Data={'J','C',2,uint8(Stable.Phase),uint8(Bells[0].Cleared()+2*Bells[1].Cleared()),
         uint8(Stable.HasWedge),uint8(Stable.PillarReady),uint8(Station)};
     for (int V:Puzzle.Faces) Data.Add(uint8(V));
     // One plus the two masks distinguishes a direct clear from a legacy arrival.
     const int Ending=Record.Won() ? 1+Record.Outcome+(Record.Available<<2) : 0;
     Data.Append({uint8(Puzzle.Large),uint8(Puzzle.Small),Mask,uint8(Won),uint8(Crown.BirdMask()),uint8(Crown.Won()),uint8(Ending)});
+    const int Gate=Watch.Mask() | (Cloak && Equipped ? 512 : 0) | (Sluice ? 1024 : 0);
+    Data.Add(uint8(Gate)); Data.Add(uint8(Gate>>8));
     const uint32 Mark=FCrc::MemCrc32(Data.GetData(),Data.Num());
     if (!Force && Mark==LastMark) return;
 
@@ -120,6 +132,14 @@ void ACourtRunner::Recover()
     for (int I=0;I<4;I++) Puzzle.Faces[I]=D[8+I];
     Puzzle.Large=D[12]; Puzzle.Small=D[13];
     GalleryFlow=Puzzle.Solved() ? 1 : 0;
+    if (D[2]==2)
+    {
+        const int Gate=D[19]+(D[20]<<8);
+        Watch.Restore(Gate&511);
+        Equipped=(Gate&512)!=0;
+        Sluice=(Gate&1024)!=0;
+    }
+    else Equipped=Cloak;
     for (int I=0;I<6;I++) if (D[14]&(1<<I)) Below.Foes[I].Mist=0;
     if (Below.Won()) Below.Level=2;
     // Earlier prototypes recorded only "reached main hall". Keep those saves playable.
@@ -127,7 +147,7 @@ void ACourtRunner::Recover()
     Boss=Record;
     Drain=Routes(Progress).MainGate ? 3.5f : 0;
     Sync();
-    LastMark=FCrc::MemCrc32(D.GetData(),Expedition::Entries);
+    LastMark=FCrc::MemCrc32(D.GetData(),Expedition::Size(D));
     ReturnToStart(false);
     if (D[7]==1) Pass(Palace::First+FVector(-215,54,0),-90,TEXT("返回镇水前殿"));
     if (D[7]==2) Pass(Palace::Second+FVector(0,1040,20),-90,TEXT("返回引泉回廊"));

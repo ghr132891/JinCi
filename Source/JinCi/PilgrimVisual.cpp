@@ -3,6 +3,8 @@
 #include "Animation/Skeleton.h"
 #include "Components/PoseableMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "GameFramework/Character.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
@@ -32,6 +34,24 @@ void FPilgrimVisual::Create(ACharacter* Owner)
     static ConstructorHelpers::FObjectFinder<USkeletalMesh> Rig(
         TEXT("/Game/PilgrimRig/SK_ShenTing.SK_ShenTing"));
     Body->SetSkinnedAssetAndUpdate(Rig.Object);
+    USceneComponent* Parent=Body;
+    for (const TCHAR* Name : {TEXT("Yoke"),TEXT("Mantle"),TEXT("Fringe")})
+    {
+        auto* C=Owner->CreateDefaultSubobject<UStaticMeshComponent>(FName(*FString::Printf(TEXT("Cloak_%s"),Name)));
+        C->SetupAttachment(Parent);
+        C->SetMobility(EComponentMobility::Movable);
+        C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        C->SetCanEverAffectNavigation(false);
+        C->SetGenerateOverlapEvents(false);
+        C->SetVisibility(false);
+        const FString Path=FString::Printf(TEXT("/Game/Cloak/SM_%s"),Name);
+        ConstructorHelpers::FObjectFinder<UStaticMesh> Mesh(*Path);
+        C->SetStaticMesh(Mesh.Object);
+        Scales.Add(C);
+        Parent=C;
+    }
+    Scales[1]->SetRelativeLocation(FVector(-8,0,-17));
+    Scales[2]->SetRelativeLocation(FVector(-5,0,-22));
     for (const TCHAR* Tag : ShenTing::Labels)
     {
         const FString Path=FString::Printf(TEXT("/Game/PilgrimRig/A_ST_%s.A_ST_%s"),Tag,Tag);
@@ -40,9 +60,21 @@ void FPilgrimVisual::Create(ACharacter* Owner)
     }
 }
 
+void FPilgrimVisual::SetCloak(bool Show)
+{
+    if (Scales.Num()==3 && Scales[0]->IsVisible()!=Show) Scales[0]->SetVisibility(Show,true);
+}
+
+bool FPilgrimVisual::WearingCloak() const
+{
+    return Scales.Num()==3 && Scales[0]->IsVisible() && Scales[1]->IsVisible() && Scales[2]->IsVisible();
+}
+
 bool FPilgrimVisual::Ready() const
 {
     if (!Body || Sequences.Num()!=ShenTing::NumClips) return false;
+    if (Scales.Num()!=3 || Body->GetBoneIndex(TEXT("Spine"))==INDEX_NONE) return false;
+    for (const auto& Piece:Scales) if (!Piece || !Piece->GetStaticMesh()) return false;
     const auto* Mesh=Cast<USkeletalMesh>(Body->GetSkinnedAsset());
     if (!Mesh || !Mesh->GetSkeleton()) return false;
     const auto& Bones=Mesh->GetRefSkeleton();
@@ -115,5 +147,21 @@ void FPilgrimVisual::Animate(float Dt,float Speed,bool Airborne,float Dodge,floa
     Action(Echo,Guard);
     Action(Sip,Drink);
     Action(Recoil,Hit);
+    if (WearingCloak())
+    {
+        const auto& Skeleton=Body->GetSkinnedAsset()->GetRefSkeleton();
+        FTransform Rest=FTransform::Identity,Pose=FTransform::Identity;
+        for (int32 I=Body->GetBoneIndex(TEXT("Spine"));I!=INDEX_NONE;I=Skeleton.GetParentIndex(I))
+        {
+            Rest*=Ref[I];
+            Pose*=Bones[I];
+        }
+        Scales[0]->SetRelativeTransform(FTransform(FVector(-13,6,51))*Rest.Inverse()*Pose);
+        const float Roll=Dodge<0 ? 0.f : FMath::Sin(Dodge*UE_PI);
+        const float Wind=FMath::Max3(.33f*Moving+.67f*Running,Lift,Roll);
+        const float Hurt=Hit<0 ? 0.f : FMath::Clamp(FMath::Min(Hit/.13f,(1-Hit)/.6f),0.f,1.f);
+        Scales[1]->SetRelativeRotation(FRotator(-2-10*Wind-16*Hurt,0,0));
+        Scales[2]->SetRelativeRotation(FRotator(-2-8*Wind-8*Hurt-1.6*FMath::Sin(2*UE_PI*Breath),0,0));
+    }
     Body->MarkRefreshTransformDirty();
 }

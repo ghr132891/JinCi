@@ -1,0 +1,320 @@
+#include "GateProcession.h"
+#include "GateWatch.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Materials/MaterialInterface.h"
+#include "UObject/ConstructorHelpers.h"
+
+namespace Procession
+{
+    enum Shape { BellBody, Listener, Aureole, Current, Lion, Plinth, Mount, Paddle, Strip, ShapeCount };
+    enum Finish { Amber, Azure, Vermilion, Ink, FinishCount };
+    const FVector Upper(3090,2350,1400), Lower(3100,610,150), Stone(3250,0,0);
+
+    // Ground marks follow the stairs instead of disappearing into an upper
+    // tread. The visible stone apron on the detailed map begins at x=3145.
+    double Surface(double X,double Y,bool Basin)
+    {
+        if (Basin)
+        {
+            const double V=FMath::Abs(Y);
+            if (FMath::Abs(FMath::Abs(X)-1450.)<=235 && V>=310 && V<=1810)
+                return -672.+28.*FMath::Clamp(FMath::FloorToDouble((1810.-V)/60.),0.,24.);
+            return -700;
+        }
+        if (X>=3140 || (X>=3000 && FMath::Abs(Y)>=420)) return 158;
+        if (X>=3000) return FMath::FloorToDouble((X-3000.)/50.)*30.;
+        return X*X+Y*Y<430.*430. ? 16. : 8.;
+    }
+}
+
+AGateProcession::AGateProcession()
+{
+    PrimaryActorTick.bCanEverTick=false;
+    SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("GateSigns")));
+    if (IsRunningCommandlet() && (FParse::Param(FCommandLine::Get(),TEXT("JinCiImportGrotto")) ||
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiImportPilgrim")))) return;
+    for (const TCHAR* Path : {TEXT("/Game/Pilgrim/SM_BellWarden"),TEXT("/Game/Grotto/SM_Shade"),
+         TEXT("/Game/Pilgrim/SM_Halo"),TEXT("/Game/Pilgrim/SM_Tide"),TEXT("/Game/Pilgrim/SM_BeastHead"),
+         TEXT("/Game/Pilgrim/SM_SealPlinth"),TEXT("/Game/Grotto/SM_Mount"),TEXT("/Game/Grotto/SM_Rotor"),
+         TEXT("/Engine/BasicShapes/Cube")})
+    {
+        ConstructorHelpers::FObjectFinder<UStaticMesh> Asset(Path);
+        Shapes.Add(Asset.Object);
+    }
+    for (const TCHAR* Path : {TEXT("/Game/Blockout/MI_Gold"),TEXT("/Game/Blockout/MI_Wind"),
+         TEXT("/Game/Blockout/MI_Red"),TEXT("/Game/Blockout/MI_Ink")})
+    {
+        ConstructorHelpers::FObjectFinder<UMaterialInterface> Paint(Path);
+        Paints.Add(Paint.Object);
+    }
+}
+
+UStaticMeshComponent* AGateProcession::Make(int Model,int Paint,bool Instanced)
+{
+    Piece* Mesh=Instanced ? NewObject<UInstancedStaticMeshComponent>(this) : NewObject<UStaticMeshComponent>(this);
+    Mesh->SetupAttachment(RootComponent);
+    Mesh->SetMobility(EComponentMobility::Movable);
+    Mesh->SetStaticMesh(Shapes[Model]);
+    if (Paint>=0) Mesh->SetMaterial(0,Paints[Paint]);
+    Mesh->SetCanEverAffectNavigation(false);
+    Mesh->SetGenerateOverlapEvents(false);
+    Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Mesh->SetCastShadow(Model!=Procession::Aureole && Model!=Procession::Current && !Instanced);
+    Mesh->SetVisibility(false);
+    Mesh->RegisterComponent();
+    Parts.Add(Mesh);
+    return Mesh;
+}
+
+void AGateProcession::Build()
+{
+    using namespace Procession;
+    if (Built || Shapes.Num()!=ShapeCount || Paints.Num()!=FinishCount ||
+        Shapes.Contains(nullptr) || Paints.Contains(nullptr)) return;
+    for (int I=0;I<9;++I)
+    {
+        Body[I]=Make(I<3 ? BellBody : Listener);
+        Sense[I]=Make(I<3 ? Aureole : Current);
+    }
+    for (int I=0;I<2;++I)
+    {
+        Knot[I]=Make(Current);
+        Masks[I]=Make(Lion);
+        Closed[I]=Make(Aureole);
+        Opened[I]=Make(Current);
+    }
+    Wheel=Make(Paddle);
+    Flame=Make(Aureole);
+    Inner=Make(Current);
+    Housing=Make(Mount);
+    Rotor=Make(Paddle);
+    Control=Make(Plinth);
+    Beast=Make(Lion);
+    Valve=Make(Aureole);
+    Breath=Make(Current);
+    for (int I=0;I<FinishCount;++I)
+    {
+        Lines.Add(CastChecked<UInstancedStaticMeshComponent>(Make(Strip,I,true)));
+        Strokes.AddDefaulted_GetRef().Reserve(240);
+    }
+    Lantern=NewObject<UPointLightComponent>(this);
+    Lantern->SetupAttachment(RootComponent);
+    Lantern->SetMobility(EComponentMobility::Movable);
+    Lantern->SetCastShadows(false);
+    Lantern->SetAttenuationRadius(494);
+    Lantern->SetVisibility(false);
+    Lantern->RegisterComponent();
+    Built=true;
+}
+
+bool AGateProcession::Ready() const
+{
+    if (!Built || !IsValid(Lantern) || !Lantern->IsRegistered() ||
+        Shapes.Num()!=Procession::ShapeCount || Paints.Num()!=Procession::FinishCount ||
+        Shapes.Contains(nullptr) || Paints.Contains(nullptr) || Lines.Num()!=Procession::FinishCount ||
+        Parts.Num()!=35+Lines.Num()) return false;
+    for (const auto* Part:Parts)
+        if (!IsValid(Part) || !Part->IsRegistered() || !Part->GetStaticMesh()) return false;
+    return true;
+}
+
+void AGateProcession::Refresh(const JinCi::GateWatch& Watch,float Time,bool Shown,bool Sluice)
+{
+    using namespace Procession;
+    if (!Built) return;
+    auto Show=[](USceneComponent* Part,bool On)
+    {
+        if (Part->IsVisible()!=On) Part->SetVisibility(On);
+    };
+    if (!Shown)
+    {
+        if (Showing)
+        {
+            for (auto* Part:Parts) Show(Part,false);
+            Show(Lantern,false);
+        }
+        Showing=false;
+        return;
+    }
+    Showing=true;
+    const double T=Time;
+    const FVector Up=FVector::UpVector;
+    const auto Turn=[](double Yaw){ return FRotator(0,Yaw,0).Quaternion(); };
+    const auto Upright=FRotator(90,0,0).Quaternion();
+    auto Pose=[&](Piece* Part,bool On,FVector At,FQuat Q,double Scale)
+    {
+        if (On) Part->SetWorldTransform(FTransform(Q,At,FVector(Scale)));
+        Show(Part,On);
+    };
+    // A single draw group per pigment covers both live warning slots and
+    // the sluice carving. The ground sample is independent of camera yaw.
+    auto Line=[&](Finish Color,FVector A,FVector B,double Width,double Clearance,bool Basin)
+    {
+        // Carry the entire short stroke over the higher tread. Sampling
+        // both endpoints and the midpoint keeps the mark clear of a riser
+        // even when the aim straddles the seam at the top of the flight.
+        const double Z=FMath::Max3(Surface(A.X,A.Y,Basin),Surface(B.X,B.Y,Basin),
+                                   Surface(.5*(A.X+B.X),.5*(A.Y+B.Y),Basin));
+        A.Z=B.Z=Z+Clearance;
+        const FVector D=B-A;
+        Strokes[Color].Emplace(D.Rotation().Quaternion(),(A+B)*.5,FVector(D.Size()+1.6,Width,3.5)*.01);
+    };
+    auto Arc=[&](Finish Color,FVector Origin,double Radius,double Start,double Span,int Count,
+                 double Width,double Clearance,bool Basin)
+    {
+        FVector A=Origin+FRotator(0,Start,0).Vector()*Radius;
+        for (int J=1;J<=Count;++J)
+        {
+            const FVector B=Origin+FRotator(0,Start+Span*J/Count,0).Vector()*Radius;
+            Line(Color,A,B,Width,Clearance,Basin);
+            A=B;
+        }
+    };
+
+    for (int I=0;I<9;++I)
+    {
+        const auto& F=Watch.Foes[I];
+        const bool Basin=I>=3, Commander=I==2;
+        const bool Active=F.Mist>0 && (!Basin || Watch.Wake<=0);
+        const bool Casting=Active && F.Warning>0;
+        const double Beat=FMath::Sin(2.45*T+1.7*I);
+        const double Alert=FMath::Clamp(F.Alert*.01,0.,1.);
+        const double Ratio=Casting ? FMath::Clamp(double(F.Warning)/FMath::Max(.01,double(F.Duration)),0.,1.) : 0.;
+        const double Charge=Casting ? 1.-Ratio : 0.;
+        const double Size=Commander ? 2.03 : Basin ? .95 : 1.08;
+        const double Z=Basin ? 18. : Commander ? 186. : 111.;
+        const FVector Foot(F.X,F.Y,F.Z);
+        const FVector P=Foot+Up*(Z+Beat*6+Charge*17);
+        const FQuat Face=FRotator(-Charge*7,F.Yaw,Beat*2.8).Quaternion();
+        Pose(Body[I],Active,P,Face,Size);
+        // The smaller sensing halo sits on the body. Only incoming waves
+        // draw the full two-ring countdown on the paving.
+        Pose(Sense[I],Active && (Alert>.02 || Casting),P+Up*(Basin ? 87 : -22),
+             Turn(-T*(26+Alert*94)),(.38+.27*Alert+.09*Charge)*Size);
+        if (I<2)
+            Pose(Knot[I],Active && !Casting,P+Face.RotateVector({-31,0,1}),Face*Upright*Turn(40*T),.225);
+        if (Commander)
+        {
+            const FVector Back=P+Face.RotateVector({-78,0,21});
+            const double Roll=11*T+Charge*109;
+            Pose(Wheel,Active,Back,Face*FRotator(0,0,Roll).Quaternion(),1.42);
+            Pose(Flame,Active,Back,Face*Upright*Turn(-Roll),1.47+.04*Beat);
+            Pose(Inner,Active,Back,Face*Upright*Turn(Roll),1.20);
+            for (int K=0;K<2;++K)
+            {
+                const double S=K==0 ? -1. : 1.;
+                Pose(Masks[K],Active,P+Face.RotateVector({-24,S*90,-38+4*Beat}),
+                     Face*Turn(S*37),.81);
+            }
+            Show(Lantern,Active);
+            if (Active)
+            {
+                Lantern->SetWorldLocation(P+Face.RotateVector({123,0,36}));
+                Lantern->SetLightColor(Casting && F.Fan ? FLinearColor(1,.13,.05) : FLinearColor(1,.61,.21));
+                Lantern->SetIntensity(1230+2500*Charge);
+            }
+        }
+        if (!Casting) continue;
+        const FVector Aim(F.AimX,F.AimY,0);
+        const double R=F.Radius;
+        if (!F.Fan)
+        {
+            // Keep the final timing cue outside the silhouette of the bell.
+            const double Minimum=Commander ? 114. : Basin ? 18. : 58.;
+            const double Moving=Minimum+(R-Minimum)*Ratio;
+            const int N=Basin ? 48 : 84;
+            Arc(Vermilion,Aim,R,0,360,N,13,17,Basin);
+            Arc(Amber,Aim,R,0,360,N,5,20,Basin);
+            Arc(Azure,Aim,Moving,0,360,N,8,23,Basin);
+        }
+        else
+        {
+            // Unreflectable ninety-degree sector. The two edges use the
+            // same locked bearing as the damage test, including its last .3s.
+            const double Start=F.AimYaw-45.;
+            for (int Ray=0;Ray<=8;++Ray)
+            {
+                const FVector Dir=FRotator(0,Start+11.25*Ray,0).Vector();
+                const bool Edge=Ray==0 || Ray==8;
+                for (int J=0;J<18;++J)
+                {
+                    const double A=J*R/18., B=(J+1)*R/18.;
+                    if (Edge || (J%2==0 && J>2))
+                        Line(Edge ? Vermilion : Ink,Aim+Dir*A,Aim+Dir*B,Edge ? 16. : 8.,18,false);
+                }
+            }
+            Arc(Vermilion,Aim,R,Start,90,36,18,20,false);
+            Arc(Ink,Aim,R-17,Start,90,36,8,17,false);
+            Arc(Amber,Aim,85+(R-85)*Charge,Start,90,36,11,23,false);
+        }
+    }
+
+    // The upper valve and the lower stone button are separate mechanisms.
+    // Nothing here can block the exit to the gallery, player traces or camera.
+    const bool Quiet=Watch.Foes[2].Mist<=0;
+    const bool Charged=Sluice && !Quiet && Watch.Cooldown<=0;
+    const bool Aligned=Charged && Watch.OnTile();
+    const double Flow=Sluice ? FMath::Fmod(T*39.,360.) : 0.;
+    Pose(Housing,true,Upper,Turn(180),.77);
+    Pose(Rotor,true,Upper+Up*(126*.77),FRotator(0,180,Flow).Quaternion(),.77);
+    Pose(Control,true,Lower,Turn(235),.80);
+    Pose(Beast,true,Lower+Up*81.6,Turn(235),.68);
+    for (int K=0;K<2;++K)
+    {
+        const FVector Center=K==0 ? Upper : Lower;
+        const double Size=K==0 ? 1.08 : .86;
+        const bool Blue=Sluice && (K==0 || Quiet || Charged);
+        Pose(Closed[K],!Blue,Center+Up*12,Turn(16*T),Size);
+        Pose(Opened[K],Blue,Center+Up*12,Turn(-29*T),Size);
+    }
+    // The opening on the valve fills back up during the six-second cooldown.
+    const FVector Dial=Lower+Up*(138+3*FMath::Sin(T*2.4));
+    const FQuat Axis=Turn(235)*Upright;
+    Pose(Valve,Sluice && !Quiet,Dial,Axis*Turn(53*T),Aligned ? .43 : .29);
+    Pose(Breath,Sluice && !Quiet,Dial+Turn(235).RotateVector({2,0,0}),Axis*Turn(-39*T),
+         .04+.20*FMath::Clamp(1.-Watch.Cooldown/6.,0.,1.));
+
+    // The edge is exactly the 175 cm tile test. Streams run from the lower
+    // button to the tile only, leaving the exposed bridge and pond unchanged.
+    const Finish Rim=Quiet && Sluice ? Azure : Aligned ? Amber : Charged ? Azure : Ink;
+    Arc(Rim,Stone,175,0,360,72,9,9,false);
+    Arc(Sluice ? Rim : Ink,Stone,161,0,360,72,3,9,false);
+    for (int K=0;K<8;++K)
+    {
+        const FVector D=FRotator(0,K*45.,0).Vector();
+        const FVector Side(-D.Y,D.X,0);
+        const FVector Tip=Stone+D*127;
+        for (double Sign : {-1.,1.})
+            Line(Rim,Tip,Stone+D*150+Side*(Sign*13),6,10,false);
+    }
+    if (Sluice)
+    {
+        const FVector Direction=(Stone-Lower).GetSafeNormal2D();
+        const FVector Across(-Direction.Y,Direction.X,0);
+        for (int I=0;I<13;++I)
+        {
+            const double Travel=(I+FMath::Frac(T*1.31))*26.;
+            const FVector A=Lower+Direction*(102+Travel);
+            for (double S : {-1.,1.})
+                Line(Charged ? Azure : Ink,A+Across*(S*15),A+Direction*16+Across*(S*7),5,12,false);
+        }
+    }
+    for (int I=0;I<Lines.Num();++I)
+    {
+        auto* Group=Lines[I];
+        auto& Batch=Strokes[I];
+        if (!Batch.IsEmpty())
+        {
+            if (Group->GetInstanceCount()!=Batch.Num())
+            {
+                Group->ClearInstances();
+                Group->AddInstances(Batch,false,true,false);
+            }
+            else Group->BatchUpdateInstancesTransforms(0,Batch,true,true,true);
+        }
+        Show(Group,!Batch.IsEmpty());
+        Batch.Reset();
+    }
+}

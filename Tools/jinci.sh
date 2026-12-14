@@ -79,6 +79,10 @@ case "${1:-help}" in
       grep -q JC_JOURNAL "$log"
       grep -q JC_PALACE_COMPLETE "$log"
       grep -q JC_RAFTERS_COMPLETE "$log"
+      grep -q 'JC_CLOAK equip=0 shown=0' "$log"
+      grep -q 'JC_CLOAK equip=1 shown=1' "$log"
+      grep -q JC_SLUICE "$log"
+      if [ "$1" = sneak ]; then grep -q "JC_FLUSH cleared=1" "$log"; fi
       test "$(grep -c JC_KNOT "$log")" -eq 3
       grep -q "JC_SANCTUM_PASS mask=3" "$log"
       grep -q "JC_ENDING_LOAD" "$log"
@@ -95,7 +99,7 @@ case "${1:-help}" in
       "$ED" "$P" "${common[@]}" -windowed -ResX=1400 -ResY=850 -JinCiProof >"$output/proof.txt" 2>&1
       grep -q "LoadMap($level)" "$output/proof.txt"
       if grep -E 'missing usage flag InstancedStaticMeshes|Failed to compile Material|: Error:' "$output/proof.txt"; then exit 1; fi
-      for image in Start High Low Overview Wardens Seal Shrine Cups Bridge Gallery Cistern Wheel Newt Spell Reward Rafters Rain Puppet Hall Lotus Bloom Tide Clear; do
+      for image in Start High Low Overview Wardens Seal Shrine Cups Bridge Gallery Cistern Wheel Newt Spell Reward Rafters Rain Puppet Hall Lotus Bloom Tide Clear Cloak Gate Sluice; do
         test "Saved/JinCi_$image.png" -nt Saved/proof.started
         cp "Saved/JinCi_$image.png" "$output/JinCi_$image.png"
         echo "$PWD/$output/JinCi_$image.png"
