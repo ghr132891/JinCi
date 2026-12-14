@@ -93,7 +93,11 @@ const mire = gallery([
 ]);
 const suspension = gallery([
   ['Suspended', '倒悬　·　六对木臂从背脊两侧展开，残幡与风铃垂在肘下。'],
-  ['Mask', '笑面　·　铜冠下的裂纹从额心分叉，沿嘴角延至下颌。'],
+  ['Mask', '笑面　·　贴额铜冠下，粉底沿眼角和嘴角剥落。'],
+  ['Hook', '扣梁　·　四指弯过梁面，拇指抵住下缘。'],
+  ['Unhook', '退掌　·　0.75 秒后，同一只手从梁下穿过，另一只手仍在承重。'],
+  ['Filigree', '残幡　·　旧铜铃和水纹幡挂在肘下。远处的红结才是机关。'],
+  ['Impact', '坠落　·　松开第三索 0.70 秒后，盘龙配重压下木背。'],
 ]);
 const apparition = gallery([
   ['Apparition', '邑姜之影　·　垂掌端坐，黑水自腰下翻卷。'],
@@ -714,7 +718,7 @@ const ids = [...output.matchAll(/\sid="([\w-]+)"/g)].map(m=>m[1]);
 assert.equal(ids.length,new Set(ids).size,'Duplicate anchor');
 for (const [,target] of output.matchAll(/href="#([^"]+)"/g)) assert(ids.includes(target),'Unresolved #'+target);
 assert.equal((output.match(/<table\b/g)||[]).length,tableCount);
-assert.equal((output.match(/<img\b/g)||[]).length,45);
+assert.equal((output.match(/<img\b/g)||[]).length,49);
 assert(output.includes('id="wardens"') && output.includes('id="cups"'),'Missing gameplay figures');
 assert(!/src=["']https?:/i.test(output),'Remote media dependency');
 writeFileSync(book,output+'\n');

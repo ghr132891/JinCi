@@ -1,5 +1,5 @@
 #include "../../Source/JinCi/Canopy.h"
-#include "../../Source/JinCi/MulingPose.h"
+#include "../../Source/JinCi/TheatrePose.h"
 #include <cassert>
 #include <cmath>
 #include <cstdio>
@@ -139,6 +139,49 @@ void TestCycle(int Hz)
     assert(C.Active==2 && C.Duration==1.5f); // Delay expired.
     Advance(C,East,7*Hz,Dt);
     assert(C.Active==0 && C.Mask==0);
+}
+
+// Check the actual phalange segments against the round beam across two
+// full steps, including the opposed thumb on its way out from underneath.
+void TestTheatre(int Hz)
+{
+    using namespace Muling;
+    int Releases[2]={};
+    for (int N=0;N<=Hz*6;++N)
+    {
+        const double T=double(N)/Hz;
+        assert(Traverse(0,T).Hold==1. || Traverse(1,T).Hold==1.);
+        for (int I=0;I<2;++I)
+        {
+            const auto S=Traverse(I,T);
+            const int Side=I ? -1 : 1;
+            const auto Prev=Traverse(I,T-1./Hz);
+            if (S.Hold==0 && Prev.Hold>0) ++Releases[I];
+            assert(std::abs(S.X-Prev.X)*Hz<240.);
+            if (S.Hold==1.) assert((S.X==1. || S.X==113.) && S.Inward==0 && S.Down==0);
+            for (int K=0;K<5;++K)
+            {
+                double Y=195.-S.Inward+1.05*Digits[K].Root.X-RailY;
+                double Z=423.-S.Down+1.05*Digits[K].Root.Z-RailZ;
+                double Closest=1000.;
+                const double Bend=Clasp(0,K,Side,T,1.,S.Hold,0.);
+                for (int J=0;J<3;++J)
+                {
+                    const auto V=Bone(K,J,Side,Bend,true);
+                    const auto Mirror=Bone(K,J,-Side,Bend,true);
+                    assert(V.X==Mirror.X && V.Z==Mirror.Z && V.Y==-Mirror.Y);
+                    const double DY=1.05*V.X,DZ=1.05*V.Z;
+                    const double F=std::clamp(-(Y*DY+Z*DZ)/(DY*DY+DZ*DZ),0.,1.);
+                    Closest=std::min(Closest,std::hypot(Y+DY*F,Z+DZ*F));
+                    Y+=DY;
+                    Z+=DZ;
+                }
+                assert(Closest>RailRadius+3.);
+                if (S.Hold==1.) assert(Closest<RailRadius+7. && Y>RailRadius && (K==4 ? Z<0 : Z>0));
+            }
+        }
+    }
+    assert(Releases[0]==2 && Releases[1]==2);
 }
 
 void TestMulingSignal(int Hz)
@@ -350,8 +393,10 @@ int main()
         TestCycle(Hz);
         TestMulingSignal(Hz);
         TestMulingFall(Hz);
+        TestTheatre(Hz);
     }
     std::puts("PASS Muling: six arm pairs, warning to rain, counterweight contact and collapse at 30/60/120/144 Hz");
+    std::puts("PASS Theatre: two alternating grips, thumb clearance, 30/60/120/144 Hz");
     TestPending();
     TestFeathers();
     std::puts("PASS canopy: six orders, holds, rain and bell timing at 30/60/120/144 Hz, recovery, two patrols, wind and unbinding");

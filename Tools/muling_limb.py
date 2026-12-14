@@ -102,7 +102,7 @@ def digit(points,radius):
              worn if not last else brass,M if last else W,5)
 
 
-def hand():
+def hand(make_digit=digit):
     joint('MulingHand',(0,0,0))
     ell((0,0,0),(9.35,9.57,9.32),streak(dark,12),W,12,6)
     loom([(2,8,8),(5,9.5,10),(10,7.1,8.4),(14,6.2,9.7),(19,6.7,12.2)],
@@ -124,8 +124,8 @@ def hand():
             tube([(px+sign*off,py,pz) for (px,py,pz),off in zip(shaft,[4.,5.,4.,3.])],
                  [.55,1.28,.94,.34],worn if sign<0 else bronze,M if sign>0 else W,6)
         k=[1.,1.01,.96,.88][i]
-        digit(path,[3.72*k,3.14*k,2.53*k])
-    digit([(3.,-9.45,16.),(8.42,-18.1,22.52),(17.82,-23.25,33.71),(28.75,-19.82,40.33)],
+        make_digit(path,[3.72*k,3.14*k,2.53*k])
+    make_digit([(3.,-9.45,16.),(8.42,-18.1,22.52),(17.82,-23.25,33.71),(28.75,-19.82,40.33)],
           [4.88,4.07,3.14])
     # Four raised copper petals splay across the palm around the axle.
     for side in (-1,1):

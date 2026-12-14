@@ -71,9 +71,9 @@ bool FJinCiDaylight::Bind(UWorld* World)
     return true;
 }
 
-void FJinCiDaylight::Apply(UWorld* World,bool Enabled,bool Approach,bool Fast)
+void FJinCiDaylight::Apply(UWorld* World,bool Enabled,bool Approach,bool Fast,bool Theatre)
 {
-    const ELook Next=!Enabled || !World ? ELook::Original : Approach ? ELook::Avenue : ELook::Court;
+    const ELook Next=!Enabled || !World ? ELook::Original : Theatre ? ELook::Loft : Approach ? ELook::Avenue : ELook::Court;
     if (Next==ELook::Original && Look==ELook::Original) return;
     if (Scene.Get()!=World)
     {
@@ -86,7 +86,18 @@ void FJinCiDaylight::Apply(UWorld* World,bool Enabled,bool Approach,bool Fast)
     FastLook=Fast;
     Look=Next;
     FValues V=Original;
-    if (Next!=ELook::Original)
+    if (Next==ELook::Loft)
+    {
+        // The upper room has shutters and a ceiling. Keep some cool sky
+        // seepage for the outer rail. Local lamps model the figure.
+        V.SkyPower*=.33f;
+        V.BouncePower*=.43f;
+        V.KeyPower*=.54f;
+        V.AORadius=59.f;
+        V.AOPower=1.89f;
+        V.Vignette=.31f;
+    }
+    else if (Next!=ELook::Original)
     {
         // More oblique light across the front elevation and through the
         // colonnade. Match horizontal irradiance to the original pavement:
@@ -121,7 +132,7 @@ void FJinCiDaylight::Apply(UWorld* World,bool Enabled,bool Approach,bool Fast)
     }
     Install(V);
     UE_LOG(LogTemp,Display,TEXT("JC_LIGHT region=%s sun=%.2f yaw=%.1f csm=%.0f ao=%.0f"),
-        Next==ELook::Original ? TEXT("original") : Approach ? TEXT("approach") : TEXT("court"),
+        Next==ELook::Original ? TEXT("original") : Next==ELook::Loft ? TEXT("loft") : Approach ? TEXT("approach") : TEXT("court"),
         V.KeyPower,V.Direction.Yaw,V.ShadowRange,V.AOQuality);
 }
 

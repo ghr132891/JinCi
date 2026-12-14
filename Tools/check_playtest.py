@@ -117,6 +117,7 @@ def portraits():
     log = inspect_log("portraits", POND, PORTICO, MIRE, "JC_PORTRAIT_STEP", "landed=1",
                       "JC_RAFTERS ready=1", VEIL, zones=("court",))
     inspect_pond(log)
+    require("JC_LIGHT region=loft" in log, "高阁灯光没有切换")
     require("JC_HERON morphs=2 bones=21 collision=0" in log, "沈汀表情绑定失败")
     require(re.findall(r"JC_HERON_VIEW blink=([\d.]+) resolve=([\d.]+)", log)==
             [('0.00','0.08'), ('1.00','0.08'), ('0.00','1.00')], "眼睑、剑眉形变未按预期采样")
@@ -126,12 +127,15 @@ def portraits():
     expected = ["JinCi_" + s for s in re.search(r"for portrait in (Reflection Reeds Shut Mullions Crossing Lattice Corbel Ajar Treads Dais Votive Passage Glove Invocation Gaze Profile Face [^;]+); do", command)[1].split()]
     shots = re.findall(r'Tracing Screenshot "(JinCi_\w+)"', log)
     require(shots == expected and log.count("JC_ART_CAMERA eye=") == len(shots), "特写机位或截图顺序不符")
-    require(shots[-14:-8] == ["JinCi_Newt" + x for x in ("Relic","Palm","Flood","Hunt","Reach","Pull")],
+    newt = shots.index("JinCi_NewtRelic")
+    require(shots[newt:newt+6] == ["JinCi_Newt" + x for x in ("Relic","Palm","Flood","Hunt","Reach","Pull")],
             "巨鲵机位不全")
     states = re.findall(r"JC_MIRE_VIEW index=(\d+) surface=(-?\d+) time=([\d.]+) pool=(\d)", log)
     require(states == [(str(i), str(z), "0.96" if i==5 else "0.00", str(int(i<4)))
                        for i,z in enumerate((-30,-30,240,110,110,110))], "巨鲵水位或划水取样有误")
-    require(shots[-8:-4] == ["JinCi_Suspended", "JinCi_Mask", "JinCi_Tension", "JinCi_Impact"],
+    theatre = shots.index("JinCi_Suspended")
+    require(shots[theatre:theatre+7] == ["JinCi_"+s for s in
+            ("Suspended","Mask","Hook","Unhook","Filigree","Tension","Impact")],
             "缺少木伶倒悬、面具、偏斜或坠落画面")
     require(shots[-4:] == ["JinCi_Apparition", "JinCi_Diadem", "JinCi_Undertow", "JinCi_Absolution"],
             "缺少邑姜之影或高水阶段对照")
@@ -144,7 +148,9 @@ def portraits():
     face = shots.index("JinCi_HeronRest")
     require(shots[face:face+4] == ["JinCi_Heron"+s for s in ("Rest","Blink","Focus","Silk")] and
             cameras[face]==cameras[face+1]==cameras[face+2], "表情和织绣机位不符")
-    require(cameras[-11] == cameras[-10] == cameras[-9], "中水位与划水机位不同")
+    require(cameras[theatre+2]==cameras[theatre+3] and
+            re.findall(r"JC_THEATRE_VIEW time=([\d.]+) ready=1",log)==["0.00","0.75"], "攀梁与松指时间或机位不符")
+    require(cameras[newt+3] == cameras[newt+4] == cameras[newt+5], "中水位与划水机位不同")
     require(cameras[shots.index("JinCi_NewtHead")] == cameras[shots.index("JinCi_NewtCall")],
             "盲渊巨鲵闭口、张颌时视角不同")
     require(cameras[0] == cameras[shots.index("JinCi_Crossing")], "鱼沼高低水位机位不符")
@@ -190,7 +196,11 @@ def main():
     require(pad.count("JC_MOTION 3 aim=23") == 1, "持续扣扳机时施印次数异常")
     # TakeProof starts in the court and enters the mountain gate at stage 53.
     proof = inspect_log("proof", VEIL, "JC_LOCK_LOTUS id=13 pitch=2.", "JC_LIGHT region=approach", "JC_LIGHT region=court",
-                        "JC_LIGHT region=original", zones=("court", "walk"))
+                        "JC_LIGHT region=original", "JC_LIGHT region=loft", zones=("court", "walk"))
+    view = re.search(r"JC_LOFT_VIEW eye_x=([\d.]+) player_x=([\d.]+)", proof)
+    require(view and 1496 < float(view[1]) < float(view[2])-100, "入场机位被高阁外墙遮挡或过于接近沈汀")
+    require(proof.index("JC_LIGHT region=loft") < view.start() <
+            proof.find("JC_LIGHT region=original",view.end()), "退出梁廊后未恢复内殿光照")
     shots = re.findall(r'Tracing Screenshot "(JinCi_\w+)"', proof)
     command = (ROOT / "Tools/jinci.sh").read_text()
     expected = ["JinCi_" + s for s in re.search(r"for image in (Start [^;]+); do", command)[1].split()]

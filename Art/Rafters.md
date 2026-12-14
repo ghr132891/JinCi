@@ -2,13 +2,51 @@
 
 [Blender 源文件](JinCi_Rafters.blend)　·　[UE 资源目录](../Content/Rafters)　·　[造型与导出脚本](../Tools/rafters.py)　·　[导入和回读](../Tools/rafters_import.py)
 
-## 1.9　倒悬在梁下的千手木伶
+## 1.16　攀梁与坠落
+
+[当前组装源文件](JinCi_Theatre.blend)　·　[新增网格](../Content/Theatre)　·　[指节与步幅](../Source/JinCi/TheatrePose.h)　·　[梁廊实机装配](../Source/JinCi/RafterGallery.cpp)
+
+[JinCi 原板](https://www.figma.com/board/PNWXKxLCyifCOk1F9SKIZC/JinCi?node-id=0-1) 第 23 区的海报与分镜用低角度表现贴梁的弓背、垂下的笑面、竹节长臂、残幡和风铃。第 25 区说明飞天木偶受水祟侵蚀后在梁上倒行。游戏把上面两只手交给两根圆梁，下面十只手留给浊雨预警。六对臂、双梁与每侧 112 厘米的短程换手是本作的动作设计。木伶仍在井口上方，尚不能跨越斗拱追逐玩家。
+
+从进场机位看，面具压在贴额的铜冠下。偏向一侧的笑口边缘露出剥落的粉底，耳侧的小铃与远处的机关红结分色。后背用深色叠甲与铜钉勾出曲线。六幅幡的布边有破口与散线，幡面采用自绘水滴、回纹和水印。原图文字辨认不清，未据此推断经文。铃体有内腔和铃舌，随整组幡铃按重力方向摆动。
+
+| UE 部件 | 数量 | 单件三角面 | 用途 |
+| --- | ---: | ---: | --- |
+| TheatreBody | 1 | 60,056 | 背甲、颈球与双悬耳 |
+| TheatreMask | 1 | 58,292 | 裂漆面、贴额铜冠、垂铃 |
+| TheatreHand、TheatreLeft | 各 6 | 1,692 | 掌骨、腕箍、掌心铆钉 |
+| TheatrePin | 120 | 208 | 每指两节带横销的木节 |
+| TheatreNail | 60 | 268 | 每指一节弯钩 |
+| TheatreVotive | 6 | 3,697 | 链环、残幡与风铃 |
+| MulingLink、MulingWeight | 24、1 | 2,692、51,248 | 沿用 1.9 的木臂和盘龙配重 |
+
+按 UE 导入后计数，机关偶与配重合计 317,730 个三角面，未含房梁、绳与提示环。旧版同口径为 350,196。面具导入时剔除 12 个三角面。沿用 Loom 的旧榆木、裂漆、铜锈与双面幡布。六组实例共 222 件，单独记录上一帧变换。木臂由肩、肘、腕三点确定长度，抓握侧通过双段反向运动学求肘位。手腕扣住时固定在世界坐标，松开时四指舒展，拇指从下方后撤。三索全解才同时脱梁，配重先行 130 厘米后压入坠落段。视觉部件不参与碰撞，地面雨区与三索逻辑保持原样。
+
+高阁外侧补木格、角部回板和顶棚。高阁单独压低天光与反弹光，用暖色照亮掌缘和脸，冷光勾出木甲。入口处的弹簧臂会在木格前缩短。新增四个阻挡盒只回应镜头通道，角色仍由原有围栏和地板阻挡。离开时恢复所在区域的照明。此版增加了两盏无阴影局部灯，几何量不能直接换算成运行帧率。
+
+### 重建与复验
+
+先保留 1.9 的 Loom 材质、臂杆和配重。用下列命令生成 `Saved/Theatre/mesh` 中的模型和清单。Blender 组装包括旧版两件，UE 导入清单只含七件新增网格。`--publish` 只供首次写入全新源文件。UE 命令默认只读，首次导入时加 `-JinCiTheatreApply`，不会替换现有网格。输出 `JC_THEATRE_OK apply=0` 表示只读回查成功。
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 -P Tools/theatre.py -- --preview
+E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
+ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+"$ED" "$PWD/JinCi.uproject" -ModelContextProtocolPort=8611 -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportRafters -JinCiImportSanctum \
+  '-ini:Engine:[ConsoleVariables]:Interchange.FeatureFlags.Import.FBX=False' \
+  -run=pythonscript -script="$PWD/Tools/theatre_import.py" -unattended -nullrhi \
+  -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding -stdout -FullStdOutLogOutput
+```
+
+用 `bash Tools/jinci.sh rafters` 进入高梁练习。用 `bash Tools/theatre_reel.sh` 录制 12 秒实机运镜，已有录像时传入另一输出文件名。演示预置了两索已松和第三索松开事件。实际解索和返回布柱由正面、绕后两条路线测试。
+
+## 1.9 存档　倒悬在梁下的千手木伶
 
 [木伶源文件](JinCi_Muling.blend)　·　[UE 网格与材质](../Content/Loom)　·　[分件与组装](../Tools/muling.py)　·　[解索与坠落](../Source/JinCi/MulingPose.h)
 
 对照 [JinCi FigJam](https://www.figma.com/board/PNWXKxLCyifCOk1F9SKIZC/JinCi?node-id=0-1) 第 23、25 区，先把重心放回梁下。拱背在上，额头向前探出，开裂的面具垂向天井。细长木臂从背脊向两侧伸展，肘下悬着经幡与风铃。昏暗的眼缝、微笑的嘴角和青铜冠从玩家站立的高度也能看到。
 
-游戏取六对臂，保留中庭两侧红色绳结的视线。经幡上的图案取自游戏的水滴、三道水纹与门框。配重采用较窄的立式盘龙鼓，和东侧设柱机关分开。梁廊沿用日照场景，原画深暗的殿内气氛、倒爬换位和逐指抓握尚未实现。
+游戏取六对臂，保留中庭两侧红色绳结的视线。经幡上的图案取自游戏的水滴、三道水纹与门框。配重采用较窄的立式盘龙鼓，和东侧设柱机关分开。1.9 的梁廊沿用日照场景，原画深暗的殿内气氛、倒爬换位和逐指抓握尚未实现。
 
 ### 网格与运动
 

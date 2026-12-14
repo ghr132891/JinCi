@@ -225,7 +225,9 @@ void ACourtRunner::BeginPlay()
         Capturing=true;
         Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiSwimReel")) ? 170 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiHeronReel")) ? 190 :
-              FParse::Param(FCommandLine::Get(),TEXT("JinCiPorticoReel")) ? 220 : 81;
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiPorticoReel")) ? 220 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiTheatreStudy")) ? 230 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiTheatreReel")) ? 240 : 81;
     }
     FastStart=FParse::Param(FCommandLine::Get(),TEXT("JinCiCourt"));
     FixedView=FastStart && !Testing && !Capturing && FParse::Param(FCommandLine::Get(),TEXT("JinCiBench"));
@@ -1283,7 +1285,7 @@ void ACourtRunner::Pose(float Dt)
         for (auto& Ref:CourtDecor) if (UStaticMeshComponent* Mesh=Ref.Get()) Mesh->SetVisibility(Visible);
     }
     ShowOffering(Visible && Routes(Progress).MainGate);
-    Daylight.Apply(GetWorld(),NewLight && Exterior,WalkIn!=nullptr,PerformanceMode);
+    Daylight.Apply(GetWorld(),NewLight && (Exterior || Gallery),WalkIn!=nullptr,PerformanceMode,Gallery!=nullptr);
     if (Garden) Garden->Refresh(WalkIn!=nullptr,Exterior,PerformanceMode);
     Visual.SetCloak(Cloak && Equipped);
     Visual.Animate(Dt,GetVelocity().Size2D(),GetCharacterMovement()->IsFalling(),
@@ -1590,6 +1592,63 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
 #if !UE_BUILD_SHIPPING
+    if (Stage==230 || (Stage==240 && !TestInput))
+    {
+        if (auto* HUD=CastChecked<APlayerController>(Controller)->GetHUD()) HUD->bShowHUD=false;
+        Apply(Progress,PondAction::SouthMechanism);
+        Apply(Progress,PondAction::NorthWinch);
+        // The film opens on the very first frame. There is no intervening
+        // gameplay tick to finish the drain before entering the gallery.
+        Apply(Progress,PondAction::FinishDrain);
+        Drain=Court::Duration;
+        Sync();
+        if (Stage==230) Stage=121;
+        else
+        {
+            Progress.HasWedge=true;
+            OpenLoft();
+            if (!Gallery || !Gallery->Ready())
+            {
+                UE_LOG(LogTemp,Error,TEXT("JC_FAIL theatre loft"));
+                FPlatformMisc::RequestExit(false);
+                return;
+            }
+        }
+    }
+    if (Stage==240)
+    {
+        const int Take=TestInput/114,Offset=TestInput%114-24;
+        auto* Director=CastChecked<APlayerController>(Controller);
+        if (Take==4)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_THEATRE_REEL frames=360 fps=30"));
+            Stage=241;
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        if (Take==3 && Offset==-24) Crown.Mask=3;
+        if (Take==3 && Offset==56) { Crown.Restore(3,true); WeightTime=0; }
+        struct Cut { FVector Start,End,Subject; float Fov; };
+        static const Cut Views[]={
+            {{1840,3560,4605},{2030,4020,4660},{2890,3950,4820},60},
+            {{2710,3570,5100},{2820,3500,5140},{2957,3747,5039},48},
+            {{2425,3690,4660},{2365,3990,4610},{2795,3950,4730},46},
+            // Stay above the return sigil. Look into the well as the weight drops.
+            {{1720,4200,4745},{2040,4030,4880},{2900,3950,4890},73}
+        };
+        const auto& View=Views[Take];
+        const double Move=FMath::SmoothStep(Take==3 ? 34. : 0.,89.,double(Offset));
+        const FVector Eye=FMath::Lerp(View.Start,View.End,Move);
+        const FVector Focus=View.Subject-FVector::UpVector*(Take==3 ? 295.*FMath::SmoothStep(57.,89.,double(Offset)) : 0.);
+        if (Offset==-24) ArtCamera(Eye,Focus,View.Fov);
+        else if (auto* Camera=Cast<ACameraActor>(Director->GetViewTarget()))
+            Camera->SetActorLocationAndRotation(Eye,(Focus-Eye).Rotation());
+        if (Offset>=0)
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                FString::Printf(TEXT("Theatre/reel/Theatre_%04d.png"),Take*90+Offset),false,false);
+        ++TestInput;
+        return;
+    }
     if (Stage==220)
     {
         const int Take=TestInput/114,Offset=TestInput%114-24;
@@ -1795,7 +1854,14 @@ void ACourtRunner::TakeProof(float Dt)
         break;
     case 28: Shot(TEXT("JinCi_Reward")); break;
     case 29: Progress.HasWedge=Equipped=Cloak=true; OpenLoft(); PC->SetControlRotation(FRotator(-3,0,0)); break;
-    case 30: Shot(TEXT("JinCi_Rafters")); break;
+    case 30:
+    {
+        const auto* Camera=FindComponentByClass<UCameraComponent>();
+        const double ViewX=Camera ? Camera->GetComponentLocation().X : 0.;
+        UE_LOG(LogTemp,Display,TEXT("JC_LOFT_VIEW eye_x=%.2f player_x=%.2f"),ViewX,GetActorLocation().X);
+        Shot(TEXT("JinCi_Rafters"));
+        break;
+    }
     case 31: Place({2490,4610,4695},26,-15); break;
     case 32: Shot(TEXT("JinCi_Rain")); break;
     case 33: Place({2060,3950,4695},0,2); break;
@@ -2127,7 +2193,24 @@ void ACourtRunner::TakeProof(float Dt)
         break;
     case 122: Shot(TEXT("JinCi_Suspended")); break;
     case 123: ArtCamera({2395,3830,4637},{2785,3950,4740},49); break;
-    case 124: Shot(TEXT("JinCi_Mask")); break;
+    case 124: Shot(TEXT("JinCi_Mask")); Stage=231; break;
+    case 231: case 233:
+        Gallery->StudyTime=Stage==232 ? 0. : .75;
+        ArtCamera({2715,3582,5119},{2942,3748,5039},49);
+        break;
+    case 232: case 234:
+        UE_LOG(LogTemp,Display,TEXT("JC_THEATRE_VIEW time=%.2f ready=%d"),Gallery->StudyTime,Gallery->Ready());
+        Shot(Stage==233 ? TEXT("JinCi_Hook") : TEXT("JinCi_Unhook"));
+        break;
+    case 235:
+        Gallery->StudyTime=2.25;
+        ArtCamera({2440,3660,4835},{2810,3732,4854},49);
+        break;
+    case 236:
+        Shot(TEXT("JinCi_Filigree"));
+        Gallery->StudyTime=-1;
+        Stage=125;
+        break;
     case 125:
         Crown.Mask=3;
         ArtCamera({1840,4120,4725},{2900,3950,4920},71);
@@ -2144,6 +2227,11 @@ void ACourtRunner::TakeProof(float Dt)
         break;
     case 129:
         CloseLoft();
+        if (FParse::Param(FCommandLine::Get(),TEXT("JinCiTheatreStudy")))
+        {
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
         Progress.PillarReady=true;
         ConfirmHall();
         if (!Hall || !LotusActor) { UE_LOG(LogTemp,Error,TEXT("JC_FAIL portrait altar")); FPlatformMisc::RequestExit(false); break; }

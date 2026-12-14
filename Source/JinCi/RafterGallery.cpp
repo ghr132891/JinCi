@@ -1,6 +1,6 @@
 #include "RafterGallery.h"
 #include "Canopy.h"
-#include "MulingPose.h"
+#include "TheatrePose.h"
 #include "Components/BoxComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -10,7 +10,7 @@
 
 namespace Rafter
 {
-    enum Form { BeamBox, Turning, RoundBead, StoneLamp, Effigy, Wing, Knot, BellWeight, Halo, Tide, Visage, Limb, RightHand, LeftHand, Votive, Forms };
+    enum Form { BeamBox, Turning, RoundBead, StoneLamp, Effigy, Wing, Knot, BellWeight, Halo, Tide, Visage, Limb, RightHand, LeftHand, Votive, Pin, Nail, Forms };
     enum Coat { OakBoard, Vermilion, AshlarStone, PaleStone, GreyTile, ScrollWork, OldBrass, Malachite, SilkRed, Charcoal, Azure, NativeSurface, Coats };
 }
 
@@ -23,11 +23,12 @@ ARafterGallery::ARafterGallery()
         || FParse::Param(FCommandLine::Get(),TEXT("JinCiImportPilgrim")))) return;
     for (const TCHAR* Name : {TEXT("/Engine/BasicShapes/Cube"),TEXT("/Engine/BasicShapes/Cylinder"),
         TEXT("/Engine/BasicShapes/Sphere"),TEXT("/Game/Grotto/SM_Lamp"),
-        TEXT("/Game/Loom/SM_MulingBody"),TEXT("/Game/Rafters/SM_Feather"),
+        TEXT("/Game/Theatre/SM_TheatreBody"),TEXT("/Game/Rafters/SM_Feather"),
         TEXT("/Game/Rafters/SM_Tassel"),TEXT("/Game/Loom/SM_MulingWeight"),
         TEXT("/Game/Pilgrim/SM_Halo"),TEXT("/Game/Pilgrim/SM_Tide"),
-        TEXT("/Game/Loom/SM_MulingMask"),TEXT("/Game/Loom/SM_MulingLink"),
-        TEXT("/Game/Loom/SM_MulingHand"),TEXT("/Game/Loom/SM_MulingLeft"),TEXT("/Game/Loom/SM_MulingVotive")})
+        TEXT("/Game/Theatre/SM_TheatreMask"),TEXT("/Game/Loom/SM_MulingLink"),
+        TEXT("/Game/Theatre/SM_TheatreHand"),TEXT("/Game/Theatre/SM_TheatreLeft"),TEXT("/Game/Theatre/SM_TheatreVotive"),
+        TEXT("/Game/Theatre/SM_TheatrePin"),TEXT("/Game/Theatre/SM_TheatreNail")})
     {
         ConstructorHelpers::FObjectFinder<UStaticMesh> Found(Name);
         Shapes.Add(Found.Object);
@@ -210,8 +211,13 @@ void ARafterGallery::Build()
         }
         const int Bays=Long ? 6 : 5;
         const double Line=Half-58, Span=2*Line/Bays;
+        // Corner returns keep the dark timber behind the brackets.
+        for (double S : {-1.,1.}) Bar(S*(Half+12),76,253,160,24,650,OakBoard);
         // A continuous outer balustrade and solid plinths on its outboard line.
         Block(P(0,-48,54),{2*Line,20,108},Basis);
+        // A four-metre boom can reach the outside of the shutters from
+        // the landing. Clip only the camera and keep the rail navigable.
+        Block(P(0,12,270),{2*Half+125,16,624},Basis,true);
         Bar(0,-48,18,2*Line,30,32,AshlarStone);
         Bar(0,-48,36,2*Line,35,6,PaleStone);
         Bar(0,-48,94,2*Line,17,12,Vermilion);
@@ -221,6 +227,26 @@ void ARafterGallery::Build()
         {
             const double X=-Line+I*Span;
             const double Mid=X+Span*.5;
+            // Recessed shutters behind the old balustrade. Leave a band of
+            // borrowed light between the carved head boards and sill.
+            Bar(Mid,76,134,Span+1,24,324,OakBoard);
+            Bar(Mid,76,508,Span+1,24,119,OakBoard);
+            for (double Z : {110.,295.,448.})
+            {
+                Bar(Mid,54,Z,Span+2,25,18,Vermilion);
+                Bar(Mid,40,Z-8,Span+2,4,3,OldBrass);
+            }
+            for (int K=0;K<20;++K)
+            {
+                const double W=Span/20, U=X+W*(K+.5);
+                Bar(U,73,370,W-3.8,22,151,OakBoard);
+                if (K%4==0) Bar(U-W*.5,46,327,8,23,436,OakBoard);
+            }
+            for (int K=0;K<5;++K)
+            {
+                const double U=X+Span*(K+.5)/5;
+                Put(BeamBox,ScrollWork,P(U,52,371),{43,9,43},Basis*FRotator(45,0,0).Quaternion());
+            }
             for (int J=1;J<8;J++)
             {
                 const double X0=X+J*Span/8;
@@ -270,7 +296,7 @@ void ARafterGallery::Build()
             {
                 Shade(P(Mid,-140,403));
                 Block(P(Mid,-140,403),{85,85,106},Basis,true);
-                Light(P(Mid,-178,377),FLinearColor(1,.43,.12),1500,650);
+                Light(P(Mid,-178,377),FLinearColor(1,.43,.12),4490,568);
             }
             else
             {
@@ -310,7 +336,7 @@ void ARafterGallery::Build()
             Rod(P(S*(Half-100),-79,531),P(S*(Half-650),-615,712),8,OakBoard);
         }
         Block(P(0,-245,625),{2*Half,900,102},Basis,true);
-        Light(P(0,-471,462),FLinearColor(.54,.73,.93),1940,1010);
+        Light(P(0,-471,462),FLinearColor(.54,.73,.93),5220,995);
     }
     // A king post truss carries the overhead tackle. Keep its entire span
     // above the clear sightline from the eastern landing to the puppet.
@@ -337,8 +363,46 @@ void ARafterGallery::Build()
             Rod(Origin+FVector(X-4,Y,805),Origin+FVector(X+4,Y,805),67,OldBrass);
         Rod(Origin+FVector(-16,Y,805),Origin+FVector(16,Y,805),48,Malachite);
     }
-    Light(Origin+FVector(-342,128,365),FLinearColor(1,.65,.37),2800,895);
-    Light(Origin+FVector(307,-195,423),FLinearColor(.35,.69,1),2450,937);
+    // Two round climbing beams sit inside the void, hung from the truss.
+    // They belong to the same visual batches as the balustrade.
+    for (double Sign : {-1.,1.})
+    {
+        using namespace JinCi::Muling;
+        auto Rail=[&](double X){return Origin+FVector(X,RailY*Sign,RailZ);};
+        Light(Origin+FVector(-21.,Sign*339.,575.),FLinearColor(1,.64,.31),14100,349);
+        Rod(Rail(-194),Rail(308),RailRadius*2,OakBoard);
+        for (double End : {-1.,1.})
+        {
+            const double X=57.+End*213.;
+            const FVector Cap=Origin+FVector(X,Sign*48,856);
+            Rod(Rail(X),Cap,7,OakBoard);
+            for (double Shift : {-13.,0.,13.,29.})
+            {
+                const double A=X+End*Shift;
+                Rod(Rail(A-3.),Rail(A+3.),Shift==0 ? 39 : 30,Shift==0 ? Malachite : OldBrass);
+            }
+        }
+    }
+    // Raised lantern roof. Keep narrow slots between the slats, and leave
+    // the upper gallery open to daylight above the outer shutters.
+    Put(BeamBox,OakBoard,Origin+FVector(0,0,984),{1890,1360,45});
+    for (double S : {-1.,1.})
+    {
+        for (int I=-10;I<=10;++I)
+        {
+            Put(BeamBox,OakBoard,Origin+FVector(86.*I,S*630,838),{82,38,260});
+            Put(BeamBox,Vermilion,Origin+FVector(S*857,63.*I,838),{38,60,260});
+        }
+        for (double Z : {736.,928.})
+        {
+            Put(BeamBox,ScrollWork,Origin+FVector(0,S*602,Z),{1700,32,33});
+            Put(BeamBox,ScrollWork,Origin+FVector(S*828,0,Z),{32,1250,33});
+        }
+    }
+    for (int I=-8;I<=8;++I)
+        Put(BeamBox,Vermilion,Origin+FVector(I*98.,0,947),{16,1310,36});
+    Light(Origin+FVector(-321,104,247),FLinearColor(1,.71,.44),18600,674);
+    Light(Origin+FVector(307,-195,423),FLinearColor(.38,.72,1),25250,832);
     int32 Drawn=0;
     for (int I=0;I<int(Forms)*int(Coats);++I)
     {
@@ -396,6 +460,8 @@ void ARafterGallery::BuildEffects()
     Palms[0]=Instances(RightHand);
     Palms[1]=Instances(LeftHand);
     Votives=Instances(Votive);
+    Pins=Instances(Pin);
+    Nails=Instances(Nail);
     Weight=Create(BellWeight);
     LiftCord=Create(Turning,OakBoard);
     for (int I=0;I<2;++I)
@@ -431,7 +497,7 @@ void ARafterGallery::BuildEffects()
     WarningLamp->SetCastShadows(false);
     WarningLamp->SetVisibility(false);
     WarningLamp->RegisterComponent();
-    Scratch.Reserve(84);
+    Scratch.Reserve(120);
 }
 
 bool ARafterGallery::Ready() const
@@ -445,16 +511,17 @@ bool ARafterGallery::Ready() const
             Part->GetCollisionEnabled()!=ECollisionEnabled::NoCollision) return false;
     if (Doll->IsVisible())
     {
-        const UInstancedStaticMeshComponent* Parts[]={Links,Palms[0],Palms[1],Votives};
-        for (int I=0;I<4;++I)
+        const UInstancedStaticMeshComponent* Parts[]={Links,Palms[0],Palms[1],Votives,Pins,Nails};
+        constexpr int32 Counts[]={24,6,6,6,120,60};
+        for (int I=0;I<6;++I)
         {
             FTransform Prev;
-            const int32 Count=I==0 ? 24 : 6;
+            const int32 Count=Counts[I];
             if (Parts[I]->GetInstanceCount()!=Count || PreviousPose[I].Num()!=Count ||
                 !Parts[I]->GetInstancePrevTransform(Count-1,Prev) || !Prev.IsValid()) return false;
         }
     }
-    return Drawables.Num()==3+2*6+3*5+7+5 && WarningLamp->IsRegistered();
+    return Drawables.Num()==3+2*6+3*5+7+7 && WarningLamp->IsRegistered();
 }
 
 void ARafterGallery::Refresh(const JinCi::Canopy& C,float Time,float FallTime)
@@ -527,22 +594,29 @@ void ARafterGallery::Refresh(const JinCi::Canopy& C,float Time,float FallTime)
         Lean+=Blend*(7.5*((C.Mask&1)-((C.Mask>>2)&1))-Lean);
         Tip+=Blend*((C.Mask&2 ? 6. : 0.)-Tip);
     }
-    const double Bob=8*FMath::Sin(1.74*T);
+    double Clock=FMath::Max(0.,T-Elapsed);
+#if !UE_BUILD_SHIPPING
+    if (StudyTime>=0) Clock=StudyTime;
+#endif
+    const Contact Step[]={Traverse(0,Clock),Traverse(1,Clock)};
+    const double Travel=(Step[0].X+Step[1].X)*.5-57.;
+    const double Release=Ease((Elapsed-.14)/.28);
+    const double Bob=8*FMath::Sin(1.74*Clock);
     const double Yaw=180.+2.2*FMath::Sin(.94*T);
-    const FVector Silhouette=Center+FVector(0,9*FMath::Sin(.77*T),-53+Bob-DropPose.BodyFall);
-    const FQuat DollPose=FRotator(-8*After,Yaw+22*After,2*FMath::Sin(1.22*T)+14*After).Quaternion();
+    const FVector Silhouette=Center+FVector(Travel,11*FMath::Sin(.77*Clock),-53+Bob-DropPose.BodyFall);
+    const FQuat DollPose=FRotator(-8*After,Yaw+22*After,4*FMath::Sin(1.22*Clock)+14*After).Quaternion();
     const FTransform Body(DollPose,Silhouette);
     // The weight is centred above the top of the arched back. The suspension
     // points follow their actual cast lugs, even as released lines tilt it.
-    const FVector Cap=Center+FVector(57,0,523+Bob-DropPose.Descent);
+    const FVector Cap=Center+FVector(57+Travel,0,523+Bob-DropPose.Descent);
     const FQuat CapPose=FRotator(Tip*(1.-After),180-6*After,Lean*(1.-After)).Quaternion();
     Place(Doll,OnStage,Silhouette,DollPose);
     Place(Weight,OnStage,Cap,CapPose);
     Cord(LiftCord,Alive,Center+805*Up,Cap+CapPose.RotateVector(217*Up),11.);
-    const FQuat Nod=FRotator(-12.-6.*Gesture-12.*After+2.*FMath::Sin(T*1.31),
-                             6.*FMath::Sin(T*.82),4.*FMath::Cos(T*1.26)).Quaternion();
+    const FQuat Nod=FRotator(-19.-7.*Gesture-12.*After+3.*FMath::Sin(Clock*1.31),
+                             6.+11.*FMath::Sin(Clock*.82),-6.+6.*FMath::Cos(Clock*1.26)).Quaternion();
     const FVector Neck(98,0,190);
-    Place(MaskFace,OnStage,Body.TransformPosition(Neck+Nod.RotateVector(FVector(16,0,-15))),DollPose*Nod);
+    Place(MaskFace,OnStage,Body.TransformPosition(Neck+Nod.RotateVector(FVector(21,0,-14))),DollPose*Nod,FVector(.91));
 
     FTransform Fingers[2][6], Paper[6];
     int Pennants=0;
@@ -563,12 +637,30 @@ void ARafterGallery::Refresh(const JinCi::Canopy& C,float Time,float FallTime)
         for (int J=0;J<6;++J)
         {
             const auto& A=Arms[J];
-            const auto Angle=Flex(J,Side,T,Gesture,After);
+            const auto Angle=Flex(J,Side,Clock,Gesture,After);
             constexpr double Widths[]={1.05,1.,1.09,1.,.86,.89};
             const double Width=Widths[J];
             const FVector Shoulder=Mirror(A.Base);
-            const FVector Elbow=Shoulder+Rotate(Mirror(A.Elbow)-Shoulder,Angle.Shoulder);
-            const FVector Wrist=Elbow+Rotate(Mirror(A.Wrist)-Mirror(A.Elbow),Angle.Elbow);
+            const double Lilt=(1.-After)*Side*(J==1 ? -12. : J==2 ? 8. : -6.);
+            FVector Elbow=Shoulder+Rotate(Mirror(A.Elbow)-Shoulder,Angle.Shoulder+Lilt);
+            FVector Wrist=Elbow+Rotate(Mirror(A.Wrist)-Mirror(A.Elbow),Angle.Elbow+Lilt*1.31);
+            if (!J)
+            {
+                // Solve the elbow on its original two rod lengths. A planted
+                // wrist is stationary in world space even when the spine rolls.
+                const auto& S=Step[I];
+                const FVector Anchor=Center+FVector(S.X,-Side*(195.-S.Inward-Release*13.),
+                                      423.-S.Down-Release*47.-DropPose.BodyFall);
+                Wrist=Body.InverseTransformPosition(Anchor);
+                const FVector Axis=(Wrist-Shoulder).GetSafeNormal();
+                const double U=(Mirror(A.Elbow)-Shoulder).Size();
+                const double V=(Mirror(A.Wrist)-Mirror(A.Elbow)).Size();
+                const double Reach=FMath::Clamp((Wrist-Shoulder).Size(),FMath::Abs(U-V)+.01,U+V-.01);
+                Wrist=Shoulder+Axis*Reach;
+                const double Along=(U*U-V*V+Reach*Reach)/(2.*Reach);
+                const FVector Pole=FVector::VectorPlaneProject(FVector(-1.,0,.25),Axis).GetSafeNormal();
+                Elbow=Shoulder+Axis*Along+Pole*FMath::Sqrt(FMath::Max(0.,U*U-Along*Along));
+            }
             auto Frame=[](const FVector& Axis)
             {
                 return FRotationMatrix::MakeFromZX(Axis,FVector::ForwardVector).ToQuat();
@@ -581,15 +673,16 @@ void ARafterGallery::Refresh(const JinCi::Canopy& C,float Time,float FallTime)
             Rod(Shoulder,Elbow);
             Rod(Elbow,Wrist);
             const FQuat Curl=FQuat(Up,FMath::DegreesToRadians(Angle.Twist*Side));
-            Fingers[I][J]=FTransform(DollPose*Frame(Rotate(Mirror(A.Reach),Angle.Palm))*Curl,
-                                      Body.TransformPosition(Wrist),FVector(Width));
+            const FQuat Palm=J ? DollPose*Frame(Rotate(Mirror(A.Reach),Angle.Palm+Lilt))*Curl :
+                                  FRotator(After*66.,-90.*Side,After*23.*Side).Quaternion();
+            Fingers[I][J]=FTransform(Palm,Body.TransformPosition(Wrist),FVector(Width));
             if (J%2)
             {
                 // Pendants hang in world gravity, not in the spinning rod frame.
-                const double Phase=T*2.34+Side*1.17+J;
+                const double Phase=Clock*2.34+Side*1.17+J;
                 const FRotator Swing(6*FMath::Cos(Phase)+After*37.,Yaw+Side*17.+9*FMath::Sin(Phase),
                                       (6.+12.*Gesture)*FMath::Sin(Phase)-Side*After*25.);
-                Paper[Pennants++]=FTransform(Swing,Body.TransformPosition(Elbow),FVector(J==3 ? 1.06 : .75));
+                Paper[Pennants++]=FTransform(Swing,Body.TransformPosition(Elbow),FVector(J==3 ? 1.06 : J==1 ? .98 : .81));
             }
         }
     }
@@ -601,6 +694,36 @@ void ARafterGallery::Refresh(const JinCi::Canopy& C,float Time,float FallTime)
     }
     Scratch.Append(Paper,Pennants);
     Paint(Votives,&PreviousPose[3]);
+
+    // The two instance buffers keep a stable ordering for velocity history.
+    FTransform Tips[60];
+    int N=0;
+    if (OnStage) for (int I=0;I<2;++I) for (int J=0;J<6;++J)
+    {
+        const auto& Palm=Fingers[I][J];
+        const int Side=I==0 ? 1 : -1;
+        const auto Right=Palm.GetRotation().GetRightVector();
+        for (int K=0;K<5;++K)
+        {
+            const Digit& Finger=Digits[K];
+            const Point P=Finger.Root;
+            FVector Top=Palm.TransformPosition(FVector(P.X,Side*P.Y,P.Z));
+            const double Curve=Clasp(J,K,Side,Clock,Gesture,Step[I].Hold*(1.-Release),After);
+            for (int H=0;H<3;++H)
+            {
+                const Point B=Bone(K,H,Side,Curve,J==0);
+                const FVector D=Palm.TransformVector(FVector(B.X,B.Y,B.Z));
+                const double R=Finger.Radius*Palm.GetScale3D().X*(H==0 ? 1. : H==1 ? .83 : .65);
+                const FTransform Knuckle(FRotationMatrix::MakeFromZY(D,Right).ToQuat(),Top,FVector(R,R,D.Size()*.1));
+                if (H==2) Tips[N++]=Knuckle;
+                else Scratch.Add(Knuckle);
+                Top+=D;
+            }
+        }
+    }
+    Paint(Pins,&PreviousPose[4]);
+    Scratch.Append(Tips,N);
+    Paint(Nails,&PreviousPose[5]);
 
     // One anchored knot on each outer half of the gallery. Retraction is
     // visual only, so a restored save doesn't replay an old release event.
