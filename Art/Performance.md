@@ -100,7 +100,7 @@
 
 ## 1.18 圣母殿 · 第二潮
 
-苹果 M4，Metal，1920 × 1080，精细阴影。用 `bash Tools/benchmark.sh Regalia1 sanctuary` 与新标签 Regalia2 分别启动游戏，每次记录 520 帧，跳过前 120 帧。用 `python3 -B Tools/frame_report.py --pool --fixed-view Saved/Refine/Regalia[12].csv` 核对视角并合并有效帧。重测须改用未用过的标签。
+苹果 M4，Metal，1920 × 1080，精细阴影。用 `bash Tools/benchmark.sh Regalia1 oldregalia` 与新标签 Regalia2 分别启动游戏，每次记录 520 帧，跳过前 120 帧。用 `python3 -B Tools/frame_report.py --pool --fixed-view Saved/Refine/Regalia[12].csv` 核对视角并合并有效帧。重测须改用未用过的标签。
 
 固定在 Undertow 的机位，水平视场 55°，第二潮 8.2 秒，破甲未净水。中央与侧台水位分别为 60 和 110 厘米。战斗计时锁定，保留金身与水纹动画，不显示 HUD，不读输入、不写旅程。两轮均载入金身八件、殿内 25 批构件和圣母殿专用光照。
 
@@ -356,8 +356,8 @@ python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/HengFirst[12].
 
 ```bash
 bash Tools/benchmark.sh Regalia127a oldregalia
-bash Tools/benchmark.sh Lotus127a sanctuary
-bash Tools/benchmark.sh Lotus127b sanctuary
+bash Tools/benchmark.sh Lotus127a oldaltar
+bash Tools/benchmark.sh Lotus127b oldaltar
 bash Tools/benchmark.sh Regalia127b oldregalia
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/Regalia127[ab].csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/Lotus127[ab].csv
@@ -380,8 +380,8 @@ python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/Lotus127[ab].c
 
 ```bash
 bash Tools/benchmark.sh AltarOld1 oldaltar
-bash Tools/benchmark.sh AltarNew1 sanctuary
-bash Tools/benchmark.sh AltarNew2 sanctuary
+bash Tools/benchmark.sh AltarNew1 oldlotus
+bash Tools/benchmark.sh AltarNew2 oldlotus
 bash Tools/benchmark.sh AltarOld2 oldaltar
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/AltarOld[12].csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/AltarNew[12].csv
@@ -571,4 +571,32 @@ bash Tools/benchmark.sh HuaijinNew2 court
 bash Tools/benchmark.sh HuaijinOld2 oldlangyu
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/HuaijinOld[12].csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/HuaijinNew[12].csv
+```
+
+## 1.36 圣母殿 · 邑姜之影「玄波」
+
+2026 年 12 月 15 日，Apple M4、24 GB、Metal、UE 5.9 Mac Development、1920 × 1080。保持 1.28 的后龛、照明和水帘，以及 1.35 的沈汀。第二潮中央水深 60 厘米，淹水侧 110 厘米。盘龙柱已经落下两秒，黑水尚未净化。相机位于 (14158, 391, 7187)，朝向 (0.9023, −0.4190, 0.1018)，水平视场角 55°。
+
+同一构建依旧、新、新、旧的顺序分别启动四次。每轮采 520 帧，舍去前 120 帧。第 95 百分位合并各版本的 800 个帧时样本后计算。表中只列第三稿定稿和原金身，早期试作另存。
+
+| 版本与轮次 | 帧数 | 平均帧时 ms | 帧 / 秒 | 第 95 百分位 ms | GPU ms | 游戏线程 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| XuanboGold1 | 400 | 20.12 | 49.70 | 21.60 | 19.61 | 1.67 |
+| XuanboGold2 | 400 | 19.76 | 50.61 | 21.13 | 19.31 | 1.69 |
+| 浊水金身合并 | 800 | 19.94 | 50.15 | 21.45 | 19.46 | 1.68 |
+| XuanboWave1 | 400 | 20.23 | 49.44 | 21.66 | 19.73 | 1.65 |
+| XuanboWave2 | 400 | 19.95 | 50.12 | 21.35 | 19.49 | 1.68 |
+| 玄波合并 | 800 | 20.09 | 49.78 | 21.54 | 19.61 | 1.66 |
+
+新旧装配均为 1,328 个场景实例，玄波增加了 33,434 个首级三角面。平均帧时和 GPU 耗时各增加 0.15 毫秒。旧版两轮差 0.36 毫秒，新版两轮差 0.28 毫秒。两版差值小于同版两轮的差异。该机位没有达到每秒 60 帧，结果只适用于这段静止观察，不能外推到移动交战。
+
+复测时使用未占用的标签。
+
+```bash
+bash Tools/benchmark.sh XuanboGold1 oldlotus
+bash Tools/benchmark.sh XuanboWave1 sanctuary
+bash Tools/benchmark.sh XuanboWave2 sanctuary
+bash Tools/benchmark.sh XuanboGold2 oldlotus
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/XuanboGold[12].csv
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/XuanboWave[12].csv
 ```

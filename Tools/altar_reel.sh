@@ -15,7 +15,7 @@ touch "$frames/started"
     '-ini:Engine:[DevOptions.Shaders]:bAllowAsynchronousShaderCompiling=False' \
     '-ini:Engine:[DevOptions.Shaders]:bAllowCompilingThroughWorkers=False' \
     -RenderOffscreen -windowed -ResX=1280 -ResY=800 \
-    -JinCiPortraits -JinCiAltarReel -benchmark -fps=30 -seconds=24 >"$log" 2>&1
+    -JinCiPortraits -JinCiOldLotus -JinCiAltarReel -benchmark -fps=30 -seconds=24 >"$log" 2>&1
 if grep -E 'JC_FAIL|: Error:|Fatal error:|Failed to compile Material|missing usage flag' "$log"; then exit 1; fi
 grep -F 'JC_ALTAR original=0 niche=1 corbels=32 grilles=16' "$log"
 grep -F 'JC_ALTAR_END shots=360 phase=2 tide=60.0 side=110.0' "$log"

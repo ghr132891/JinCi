@@ -2,6 +2,58 @@
 
 [Blender 源文件](JinCi_Sanctum.blend)　·　[UE 资产](../Content/Sanctum)　·　[建模与导出](../Tools/sanctum.py)　·　[UE 导入与回读](../Tools/sanctum_import.py)
 
+## 1.36　邑姜之影 · 玄波
+
+[Blender 源模型](JinCi_YiJiangXuanbo.blend)　·　[UE 资产](../Content/Xuanbo)　·　[金面与分枝冠](../Tools/xuanbo_head.py)　·　[披帛与手](../Tools/xuanbo_robe.py)　·　[黑水](../Tools/xuanbo_silt.py)　·　[材质](../Tools/xuanbo_materials.py)
+
+### 从原画到实机
+
+重新放大 [JinCi FigJam 第 23 区下方的邑姜之影](https://www.figma.com/board/PNWXKxLCyifCOk1F9SKIZC/JinCi?node-id=0-1)，按第 26 区的文字核对护体黑水和净化的顺序。原画的上半身闭目端坐，额头与耳侧有垂饰，肩部圆润，指尖松弛下垂。腰下黑水和淤泥纠缠。以观者为准，右面有高过手腕的回钩，左面低伏，较粗的一股在膝前弯成 S 形。
+
+金面重新调整眉弓、眼睑、下颌和鬓边的发流。冠枝错落地分开，后面有一道支撑弧。肩部露出，双层披帛在肘弯处翻折。两腕倾角不同，指尖分级内收，指甲随末节弯曲。红芯悬叶、青玉耳饰、缠带、莲纹扣和泉滴灯是游戏细化。手指、耳坠与披帛仍随各自的刚性分件运动。
+
+从膝前看，近处水流从高钩一侧斜过莲瓣，另一股从背后穿过。水线随截面扭转，低处掺入褐色泥层。高钩收细，左侧短流下压，落柱时仍按原先的顺序回落。材质按局部高度调节泥色和粗糙度，表面细波比泥层移动得快。殿内柱影与顶光用程序近似，黑水采用三件动态网格，未运行流体模拟。
+
+### 网格和动作范围
+
+| 构件 | Blender 三角面 | UE 首级三角面 |
+| --- | ---: | ---: |
+| 金面与冠饰 | 138,720 | 138,507 |
+| 身躯与衣袍 | 122,060 | 122,060 |
+| 左臂 | 42,744 | 42,744 |
+| 右臂 | 42,744 | 42,744 |
+| 膝前水流 | 78,964 | 78,964 |
+| 矮卷须 | 19,666 | 19,666 |
+| 高回钩 | 28,532 | 28,532 |
+| 泉滴灯 | 5,662 | 5,652 |
+| 合计 | 479,092 | 478,869 |
+
+头部与泉滴灯导入后合计少 223 个三角面。检查了材质分区、包围盒和实机近景。八件均关闭碰撞，沿用半径 205 厘米的角色与相机阻挡。五种材质位于 `/Game/Xuanbo`，发光水滴沿用 Grotto 的 Radiance。室内仍使用 1.28 的水面、照明与后龛。
+
+- 计入转动和抬升后，冠顶最高 528.72 厘米，离落柱最低端至少 19.28 厘米。以屏幕左右为准，左掌与黑水至少相隔 12.00 厘米，右掌至少相隔 11.33 厘米，检测上限为 12 厘米。高钩最大水平半径 192.79 厘米，完全隐去时最高点已在地面以下约 7.15 厘米。
+- [检查脚本](../Tools/yijiang_check.py)计入泉滴起伏与放大，计算正面投影相交处的深度差，最小 10.10 厘米。另从水平正负 45 度的 19 个方向、3 种俯仰和 3 个发光点高度向外投射，组合三组水流的偏转、起伏和下沉，17,955 条采样射线均未遇到黑水。这项检查只覆盖所取视线和水流，不能推断画面中所有部件都不会互相遮挡。
+
+### 重建、回读与实拍
+
+使用 Blender 5.2.2。首次执行在 `Saved/Xuanbo/mesh` 生成草稿和八份 FBX。若只校验已保存源文件，保留同版的 `parts.json` 作为核对基准。UE 默认只读，只有在目标资产缺失的开发副本中才加 `-JinCiXuanboApply`。开发开关 `-JinCiOldLotus` 保留上一套金身，`-JinCiOldRegalia` 回看 1.18。
+
+```bash
+B=/Applications/Blender.app/Contents/MacOS/Blender
+"$B" -b --factory-startup --python-exit-code 1 -P Tools/yijiang.py -- --xuanbo
+"$B" -b --factory-startup --disable-autoexec Art/JinCi_YiJiangXuanbo.blend --python-exit-code 1 -P Tools/yijiang_check.py
+ED="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+"$ED" "$PWD/JinCi.uproject" -ModelContextProtocolPort=8611 \
+  -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiXuanbo \
+  '-ini:Engine:[ConsoleVariables]:Interchange.FeatureFlags.Import.FBX=False' \
+  -run=pythonscript -script="$PWD/Tools/yijiang_import.py" -nullrhi -unattended -nop4 -nosound \
+  -NoSplash -NoShaderCompile -NoLiveCoding -stdout -FullStdOutLogOutput
+bash Tools/jinci.sh portraits
+bash Tools/jinci.sh proof
+bash Tools/regalia_reel.sh --xuanbo Saved/ArtReview/Xuanbo-take2.mp4
+```
+
+对照时使用[固定机位及游玩画面](CharacterReview.md)。短片按每秒 30 帧的固定步长录制。独立帧率见[性能记录](Performance.md)。
+
 ## 1.28　圣母殿 · 帷影听潮
 
 [Blender 源文件](JinCi_Altar.blend)　·　[UE 资产](../Content/Altar)　·　[内殿装配](../Source/JinCi/SanctumHall.cpp)　·　[潮水与莲座](../Source/JinCi/LotusStage.cpp)　·　[九种材质](../Tools/altar_import.py)　·　[性能记录](Performance.md)

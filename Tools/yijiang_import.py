@@ -1,4 +1,4 @@
-"""Verify Veil, -JinCiRegalia or -JinCiLotus. The per-version Apply flag only creates missing assets."""
+"""Verify Veil, -JinCiRegalia, -JinCiLotus or -JinCiXuanbo. The per-version Apply flag only creates missing assets."""
 from pathlib import Path
 import sys
 import unreal as u
@@ -8,11 +8,12 @@ assert '-jinciimportsanctum' in flags
 flags=set(flags.split())
 lotus='-jincilotus' in flags
 current='-jinciregalia' in flags
-assert not (lotus and current)
-edition='Lotus' if lotus else 'Regalia' if current else 'Veil'
+xuanbo='-jincixuanbo' in flags
+assert sum((lotus,current,xuanbo)) <= 1
+edition='Xuanbo' if xuanbo else 'Lotus' if lotus else 'Regalia' if current else 'Veil'
 write_flag='-jinci'+edition.lower()+'apply'
 apply=write_flag in flags
-assert not flags.intersection({'-jinciveilapply','-jinciregaliaapply','-jincilotusapply'}-{write_flag})
+assert not flags.intersection({'-jinciveilapply','-jinciregaliaapply','-jincilotusapply','-jincixuanboapply'}-{write_flag})
 root=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))
 sys.path.insert(0,str(root/'Tools'))
 from mesh_io import sculpture_manifest,check_sculpture
@@ -20,7 +21,7 @@ from atelier_materials import SWATCHES,make
 import surface_materials as graph
 
 src=root/'Saved'/edition
-if current or lotus: src=src/'mesh'
+if current or lotus or xuanbo: src=src/'mesh'
 folder='/Game/'+edition
 tag='JC_'+edition.upper()
 names=('YiVisage','YiVesture','YiGraceL','YiGraceR','YiSpate','YiEddyL','YiEddyR','YiSpring')
@@ -140,7 +141,10 @@ return abyss+vault+float3(1.,.46,.13)*(lamp*(.35+1.1*f)*(1.-sh)+.25*gild)+float3
     return graph.mat
 
 
-if lotus:
+if xuanbo:
+    import xuanbo_materials
+    mats=xuanbo_materials.finishes(folder,apply)
+elif lotus:
     import lotus_materials
     mats=lotus_materials.finishes(folder,apply)
 elif current:
@@ -149,7 +153,7 @@ elif current:
 else:
     mats={key:make(name,apply,folder=folder,double_sided=key=='Silk') for key,name in channels.items()}
     mats['Torrent']=torrent()
-ink=u.load_asset('/Game/Regalia/M_InkCrest') if lotus else ink_crest()
+ink=u.load_asset('/Game/Regalia/M_InkCrest') if (lotus or xuanbo) else ink_crest()
 assert ink.get_editor_property('shading_model')==u.MaterialShadingModel.MSM_UNLIT
 u.log(tag+'_TIDE '+ink.get_path_name())
 mats['Radiance']=u.load_asset('/Game/Grotto/M_Grotto_Radiance')

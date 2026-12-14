@@ -1,7 +1,7 @@
 """Build the gilded apparition of section 26, in cm, facing local +X.
 
 Blender -b --factory-startup --python-exit-code 1 -P Tools/yijiang.py -- --preview
-Add --regalia for the 1.18 apparition or --lotus for 1.27. Add --publish once for a new file. Does not modify Sanctum.
+Add --regalia for the 1.18 apparition, --lotus for 1.27 or --xuanbo for 1.36. Add --publish once for a new file. Does not modify Sanctum.
 """
 from pathlib import Path
 import sys
@@ -15,17 +15,20 @@ from pilgrim_shapes import (slots,parts,scene,colour,value,joint,add,loom,ell,
                             tube,smooth,circ,solid,braid,export_meshes)
 regalia='--regalia' in sys.argv
 lotus='--lotus' in sys.argv
-assert not (regalia and lotus)
-if lotus:
+xuanbo='--xuanbo' in sys.argv
+assert sum((regalia,lotus,xuanbo)) <= 1
+if xuanbo:
+    import xuanbo_head as yijiang_head, xuanbo_robe as yijiang_robe, xuanbo_silt as yijiang_silt
+elif lotus:
     import lotus_head as yijiang_head, lotus_robe as yijiang_robe, lotus_silt as yijiang_silt
 elif regalia:
     import regalia_head as yijiang_head, regalia_robe as yijiang_robe, regalia_silt as yijiang_silt
 else:
     import yijiang_head,yijiang_robe,yijiang_silt
 
-out=root/('Saved/Lotus/mesh' if lotus else 'Saved/Regalia/mesh' if regalia else 'Saved/Veil')
+out=root/('Saved/Xuanbo/mesh' if xuanbo else 'Saved/Lotus/mesh' if lotus else 'Saved/Regalia/mesh' if regalia else 'Saved/Veil')
 out.mkdir(parents=True,exist_ok=True)
-artist=root/('Art/JinCi_YiJiangLotus.blend' if lotus else 'Art/JinCi_YiJiangRegalia.blend' if regalia else 'Art/JinCi_YiJiang.blend')
+artist=root/('Art/JinCi_YiJiangXuanbo.blend' if xuanbo else 'Art/JinCi_YiJiangLotus.blend' if lotus else 'Art/JinCi_YiJiangRegalia.blend' if regalia else 'Art/JinCi_YiJiang.blend')
 publish='--publish' in sys.argv
 if publish:
     assert not artist.exists(), 'Keep the original artist file'
@@ -125,6 +128,8 @@ for screen in b.data.screens:
             view.region_3d.view_rotation=cam.rotation_euler.to_quaternion()
 if publish:
     b.ops.wm.save_as_mainfile(filepath=str(artist),compress=True)
+elif xuanbo:
+    b.ops.wm.save_as_mainfile(filepath=str(out/'Xuanbo.blend'),compress=True)
 elif lotus:
     b.ops.wm.save_as_mainfile(filepath=str(out/'Lotus.blend'),compress=True)
 elif regalia:

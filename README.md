@@ -16,6 +16,8 @@ UE 5.9.0 C++ 第三人称动作解谜原型。新旅程从山门开始，经水�
 
 两条支线可分别完成。走水宫能取得铜楔与蓑衣，走高梁能布置盘龙柱。净化邑姜之影后，可回访庭院或在殿前按 E 独立重演。高梁侧廊和独立绕行窄道、完整结算和演出、按键重映射、单独删除旅程与发行包尚未完成。
 
+**1.36　邑姜之影 · 玄波**　依照 JinCi FigJam 第 23 区下方的原画重塑闭目金身、分枝高冠与垂掌。黑水从膝前交缠而下，泉滴正下方可见一道斜过莲瓣的暗流。第 26 区的破甲和净水分别对应落柱、黑水退尽。查看[可编辑模型](Art/JinCi_YiJiangXuanbo.blend)、[八件 UE 网格和五种材质](Content/Xuanbo)、[制作与实拍说明](Art/Sanctum.md)及[原画复核](Art/CharacterReview.md)。开发版加 `-JinCiOldLotus` 可切回 1.27 至 1.35 的金身。
+
 **1.35　沈汀 · 怀瑾**　沈汀束发戴青玉莲冠，细鬓掠过耳前。剑眉从眼尾上方向外收，褐色虹膜里留着一点天光。青瓷色内领在喉下交叠，袖口绣了两道水纹。查看[可编辑源模型](Art/JinCi_ShenTingHuaijin.blend)、[UE 角色和四种材质](Content/Huaijin)、[动作检查](Art/PilgrimRig.md)和[实机对照](Art/CharacterReview.md)。在开发版加 `-JinCiOldLangyu` 可切回朗玉。
 
 **1.34　高梁戏台 · 棂下天光**　从廊口隔井看过去，木伶的长臂落在雾青直棂前。靠近时看斗拱的卷头、额枋的花心和攀梁两端的铜箍。开发版加 `-JinCiOldLoft` 可切回 1.33 的上层木构。[Blender 装配](Art/JinCi_Lingguang.blend) · [UE 网格和材质](Content/Lingguang) · [晋祠参考与复拍](Art/Rafters.md)

@@ -107,7 +107,7 @@ MIRE = "JC_MIRE mesh=SK_Deep bones=25 limbs=4 collision=0 faces=314108"
 WELL = "JC_WELL original=0 ready=1 bents=14 lamps=14 water=-860"
 QIANSI = "JC_QIANSI body=SM_QiansiBody mask=SM_QiansiMask link=SM_QiansiLink votive=SM_QiansiVotive"
 LINGGUANG = "JC_LINGGUANG original=0 ready=1 bays=22 bents=22 rails=2 friezes=22 solid=40 camera=42"
-REGALIA = "JC_REGALIA ready=1 meshes=8 radius=205 source=/Game/Lotus/"
+REGALIA = "JC_REGALIA ready=1 meshes=8 radius=205 source=/Game/Xuanbo/"
 
 
 def inspect_loft(name, text, *, old_loft=False, old_well=False):
@@ -139,13 +139,14 @@ def inspect_newt(name, text, model="SK_Deep"):
     require(rigs == {expected[model]}, f"{name} 巨鲵模型、骨骼、碰撞或面数不符 {sorted(rigs)}")
 
 
-def inspect_altar(name, text, *, old_altar=False, old_regalia=False):
+def inspect_altar(name, text, *, old_altar=False, old_regalia=False, old_lotus=False):
     # Retries rebuild the hall. Match each set in order, including the absence
     # of spill meshes in the original hall, even if lighting stays active.
     events = re.findall(r"\bJC_(?:ALTAR|SANCTUM_HALL|REGALIA|SILL) [^\r\n]*", text)
     altar = ("JC_ALTAR original=1 niche=0 corbels=0 grilles=0" if old_altar else
              "JC_ALTAR original=0 niche=1 corbels=32 grilles=16")
-    idol = REGALIA.replace("/Lotus/", "/Regalia/") if old_regalia else REGALIA
+    edition = "Regalia" if old_regalia else "Lotus" if old_lotus else "Xuanbo"
+    idol = REGALIA.replace("/Xuanbo/", f"/{edition}/")
     sill = "JC_SILL spill=2 collision=0 tide=/Game/Altar/M_InkPool.M_InkPool"
     step = 3 if old_altar else 4
     require(events and len(events) % step == 0, f"{name} 内殿装配记录不完整")

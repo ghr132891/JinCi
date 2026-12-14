@@ -15,6 +15,12 @@ namespace Lotus
     enum Finish { CleanWater, SiltWater, Glint, MaterialCount };
 }
 
+const TCHAR* ALotusStage::FigureFolder() const
+{
+    if (OriginalGold) return TEXT("/Game/Regalia/");
+    return LotusGold ? TEXT("/Game/Lotus/") : TEXT("/Game/Xuanbo/");
+}
+
 ALotusStage::ALotusStage()
 {
     PrimaryActorTick.bCanEverTick=false;
@@ -22,15 +28,17 @@ ALotusStage::ALotusStage()
     if (IsRunningCommandlet() && FParse::Param(FCommandLine::Get(),TEXT("JinCiImportSanctum"))) return;
 #if !UE_BUILD_SHIPPING
     OriginalGold=FParse::Param(FCommandLine::Get(),TEXT("JinCiOldRegalia"));
+    LotusGold=FParse::Param(FCommandLine::Get(),TEXT("JinCiOldLotus")) ||
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiLotusReel"));
 #endif
-    for (const TCHAR* Name : {TEXT("/Game/Lotus/SM_YiVesture"),TEXT("/Game/Sanctum/SM_Throne"),
-        TEXT("/Game/Sanctum/SM_Petal"),TEXT("/Game/Sanctum/SM_Lock"),TEXT("/Game/Lotus/SM_YiSpate"),
-        TEXT("/Game/Lotus/SM_YiVisage"),TEXT("/Game/Lotus/SM_YiGraceL"),TEXT("/Game/Lotus/SM_YiGraceR"),
-        TEXT("/Game/Lotus/SM_YiEddyL"),TEXT("/Game/Lotus/SM_YiEddyR"),TEXT("/Game/Lotus/SM_YiSpring"),
+    for (const TCHAR* Name : {TEXT("/Game/Xuanbo/SM_YiVesture"),TEXT("/Game/Sanctum/SM_Throne"),
+        TEXT("/Game/Sanctum/SM_Petal"),TEXT("/Game/Sanctum/SM_Lock"),TEXT("/Game/Xuanbo/SM_YiSpate"),
+        TEXT("/Game/Xuanbo/SM_YiVisage"),TEXT("/Game/Xuanbo/SM_YiGraceL"),TEXT("/Game/Xuanbo/SM_YiGraceR"),
+        TEXT("/Game/Xuanbo/SM_YiEddyL"),TEXT("/Game/Xuanbo/SM_YiEddyR"),TEXT("/Game/Xuanbo/SM_YiSpring"),
         TEXT("/Game/Pilgrim/SM_Halo"),TEXT("/Game/Pilgrim/SM_Tide"),TEXT("/Game/Loom/SM_MulingWeight"),
         TEXT("/Engine/BasicShapes/Cube"),TEXT("/Game/Pilgrim/SM_SealPlinth"),TEXT("/Game/Altar/SM_AltarSpill")})
     {
-        const FString Path=OriginalGold ? FString(Name).Replace(TEXT("/Game/Lotus/"),TEXT("/Game/Regalia/")) : FString(Name);
+        const FString Path=FString(Name).Replace(TEXT("/Game/Xuanbo/"),FigureFolder());
         ConstructorHelpers::FObjectFinder<UStaticMesh> Asset(*Path);
         Shapes.Add(Asset.Object);
     }
@@ -92,7 +100,7 @@ bool ALotusStage::Build()
     for (const auto* Part : {Idol,Head,Spring,Arms[0],Arms[1],Stain,Eddies[0],Eddies[1]})
         if (!Part->IsRegistered() || Part->GetCollisionEnabled()!=ECollisionEnabled::NoCollision ||
             Part->GetGenerateOverlapEvents()) return false;
-    const FString RootPath=OriginalGold ? TEXT("/Game/Regalia/") : TEXT("/Game/Lotus/");
+    const FString RootPath=FigureFolder();
     for (const auto* Part : {Idol,Head,Spring,Arms[0],Arms[1],Stain,Eddies[0],Eddies[1]})
         if (!Part->GetStaticMesh()->GetPathName().StartsWith(RootPath)) return false;
     UE_LOG(LogTemp,Display,TEXT("JC_REGALIA ready=1 meshes=8 radius=%.0f source=%s"),CoreBlock->GetUnscaledCapsuleRadius(),*RootPath);

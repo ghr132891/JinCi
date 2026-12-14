@@ -24,6 +24,34 @@ COLUMNS = line(0, "JC_CHILONG meshes=8 collision=0 original=0 preserved=1")
 ROUTE = APPROACH + WALK + COURT + BEDS
 
 
+class AltarTest(unittest.TestCase):
+    def hall(self, edition, old=False):
+        msg = ["JC_ALTAR original=1 niche=0 corbels=0 grilles=0" if old else
+               "JC_ALTAR original=0 niche=1 corbels=32 grilles=16",
+               "JC_SANCTUM_HALL pieces=965 batches=23 supports=24 ready=1",
+               f"JC_REGALIA ready=1 meshes=8 radius=205 source=/Game/{edition}/"]
+        if not old:
+            msg.append("JC_SILL spill=2 collision=0 tide=/Game/Altar/M_InkPool.M_InkPool")
+        msg.append("JC_LIGHT region=sanctuary sun=1.66")
+        return "".join(line(index, item) for index, item in enumerate(msg))
+
+    def test_figure_in_current_and_historical_halls(self):
+        # Old figures can be inspected independently of the room.
+        for edition, options in (("Xuanbo", {}), ("Lotus", {"old_lotus": True}),
+                                 ("Regalia", {"old_regalia": True})):
+            for old in (False, True):
+                with self.subTest(edition=edition, old_altar=old):
+                    good = self.hall(edition, old)
+                    check.inspect_altar("retry", good * 2, old_altar=old, **options)
+                    for bad in (good.replace("radius=205", "radius=250"),
+                                good.replace("meshes=8", "meshes=7"),
+                                good.replace("supports=24", "supports=23"),
+                                self.hall("Lotus" if edition=="Xuanbo" else "Xuanbo", old),
+                                self.hall(edition, not old)):
+                        with self.assertRaises(ValueError):
+                            check.inspect_altar("retry", good + bad, old_altar=old, **options)
+
+
 class GardenTest(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()

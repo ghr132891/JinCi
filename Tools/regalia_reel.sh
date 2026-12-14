@@ -6,7 +6,12 @@ ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 P="$PWD/JinCi.uproject"
 version=Regalia
 opts=(-JinCiRegaliaReel -JinCiOldRegalia)
-if [[ ${1:-} == --lotus ]]; then
+if [[ ${1:-} == --xuanbo ]]; then
+    version=Xuanbo
+    opts=(-JinCiXuanboReel)
+    shift
+    out="${1:-Saved/ArtReview/JinCi-Xuanbo-1.36.mp4}"
+elif [[ ${1:-} == --lotus ]]; then
     version=Lotus
     opts=(-JinCiLotusReel)
     shift
@@ -45,3 +50,9 @@ done
 test "$(find "$frames" -name 'Regalia_*.png' -newer "$frames/started" |wc -l | tr -d ' ')" = 360
 xcrun swiftc -O Tools/mire_reel.swift -o Saved/$version/encode
 Saved/$version/encode "$frames" "$out" Regalia
+if [[ $version == Xuanbo && $out == Saved/ArtReview/JinCi-Xuanbo-1.36.mp4 ]]; then
+    test -s "$frames/decoded-45.png"
+    test "$frames/decoded-45.png" -nt "$frames/started"
+    mkdir -p Saved/ArtReview/1.36
+    cp "$frames/decoded-45.png" Saved/ArtReview/1.36/Xuanbo.png
+fi

@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
 ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 dir=Saved/ArtReview/1.28
-opts=(-JinCiPortraits -JinCiAltarStudy)
+opts=(-JinCiPortraits -JinCiOldLotus -JinCiAltarStudy)
 case "${1:-new}" in
     new) marker='JC_ALTAR original=0 niche=1 corbels=32 grilles=16' ;;
     old) dir="$dir/before"
