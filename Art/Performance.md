@@ -38,6 +38,18 @@
 
 首次进入山门时仍需同步生成 40 组植被。空渲染路线测试中，正常路线首次创建耗时 14.34 ms，跨进程读档测试中的一次创建耗时 23.82 ms。截图进程由庭院切到山门时，首次创建耗时 46.02 ms。三项记录均来自并行测试，不能视为独立试玩的帧时。仍需单独测量切换时的停顿。
 
+## 1.11 沈汀新模型
+
+两轮均加载 `SK_ShenTingWillow`。角色在献殿前静止，镜头、阴影和预热规则沿用上文。两轮各取第 121 至 520 帧，合并 800 帧。
+
+| 版本与轮次 | 平均帧时 ms | 折合帧 / 秒 | 第 95 百分位 ms | GPU ms | 游戏线程 ms | GPU 场景实例均值 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1.11 · Willow1 | 20.41 | 49.00 | 21.88 | 20.06 | 1.40 | 352.17 |
+| 1.11 · Willow2 | 19.30 | 51.81 | 20.73 | 18.95 | 1.38 | 348.53 |
+| **1.11 合并** | 19.85 | 50.37 | 21.55 | 19.50 | 1.39 | 350.35 |
+
+本轮没有在同一构建里切换新旧男主做对照，无法单独归因到角色网格或着色器。固定机位也不覆盖跑动、回访和殿内交锋。
+
 ## 优化范围
 
 - 主庭院在山门段、梁廊、殿内交锋、B2 与 B3 隐藏主要装饰网格，保留远山。返回地表或切到结局外景时恢复。水宫仅在退水后需要时刷新。B2、B3 各自处理网格与灯光显隐，保留落脚面、碰撞、升降台和任务进度。
@@ -56,13 +68,14 @@ python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/Check1.csv Sav
 
 脚本传入 `-JinCiCourt -JinCiBench`。日志中须有 `JC_BENCH`，1.6 起脚本还核对首次显示时只创建庭院地被，并检查 `JC_LIGHT region=court` 和 `csm=13800`。严格模式检查预热后的每帧和不同轮次间的极差。相机位置每轴最多相差 0.01 厘米，方向每轴最多相差 0.0001。缺帧、未完成的 UE 文件、损坏的数值、缺失的视点或异常朝向均会报错。
 
-[十一轮逐帧记录](Frames/)保留 520 行原值以及统计和视角所需的 14 列，去掉环境路径、事件与无关计数器。以下命令先校验全部机位，再按版本分别合并。
+[十三轮逐帧记录](Frames/)保留 520 行原值以及统计和视角所需的 14 列，去掉环境路径、事件与无关计数器。以下命令先校验全部机位，再按版本分别合并。
 
 ```bash
 python3 -B Tools/frame_report.py --fixed-view Art/Frames/*.csv
 python3 -B Tools/frame_report.py --fixed-view --pool Art/Frames/OldStatic*.csv
 python3 -B Tools/frame_report.py --fixed-view --pool Art/Frames/NewStatic*.csv
 python3 -B Tools/frame_report.py --fixed-view --pool Art/Frames/Grove[123].csv Art/Frames/GroveGuard16.csv
+python3 -B Tools/frame_report.py --fixed-view --pool Art/Frames/Willow[12].csv
 ```
 
 **验收边界**　这个固定机位的精细阴影测试仍未达到平均 60 帧。还需在檐上转身、退水、地宫战、终战与回访段分别采集 60 秒，并对照打包版。运行主线测试时使用的固定步长及截图过程都不能代替实时性能测量。

@@ -160,7 +160,7 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=100;
+        Stage=91;
     }
     FastStart=FParse::Param(FCommandLine::Get(),TEXT("JinCiCourt"));
     FixedView=FastStart && !Testing && !Capturing && FParse::Param(FCommandLine::Get(),TEXT("JinCiBench"));
@@ -1448,7 +1448,9 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
     StageTime+=Dt;
-    const float Wait=Stage==128 ? .68f : Stage==120 ? .9f : Stage==0 ? 6.f : Stage==5 ? 2.6f : Stage==31 ? .33f : Stage==32 ? 1.f : Stage==9 ? .93f : (Stage==10 || Stage==26) ? .19f : 1.5f;
+    // Include the cast within one idle slot. Two full breathing periods
+    // elapse before the original eye-level portraits.
+    const float Wait=Stage==94 ? 1.32f : Stage==95 ? .19f : Stage==128 ? .68f : Stage==120 ? .9f : Stage==0 ? 6.f : Stage==5 ? 2.6f : Stage==31 ? .33f : Stage==32 ? 1.f : Stage==9 ? .93f : (Stage==10 || Stage==26) ? .19f : 1.5f;
     if (StageTime<Wait) return;
     StageTime=0;
     auto Shot=[](FString Name) {
@@ -1647,10 +1649,45 @@ void ACourtRunner::TakeProof(float Dt)
 #if !UE_BUILD_SHIPPING
     // Independent, HUD-free references for the actual animated meshes. The
     // normal proof route and its spring arm keep their original framing.
-    case 100:
+    case 91:
         if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
         SetActorRotation(FRotator(0,-160,0));
         break;
+    case 92:
+    {
+        const FVector Focus=GetActorLocation()+GetActorRightVector()*30.+FVector(0,0,-10.);
+        ArtCamera(Focus+GetActorRightVector()*116.+GetActorForwardVector()*49.,Focus,29);
+        break;
+    }
+    case 93: Shot(TEXT("JinCi_Glove")); break;
+    case 94:
+    {
+        BeginMotion(MoveKind::Seal,FVector::ZeroVector);
+        const FVector Focus=GetActorLocation()+GetActorForwardVector()*24.+FVector(0,0,49.);
+        ArtCamera(Focus+GetActorRightVector()*164.+GetActorForwardVector()*165.,Focus,44);
+        break;
+    }
+    case 95:
+        UE_LOG(LogTemp,Display,TEXT("JC_ART_CAST phase=%.4f"),Spirit.Phase(MoveKind::Seal));
+        Shot(TEXT("JinCi_Invocation"));
+        break;
+    // Eye-level lenses along the actor's axes, without perspective tilt.
+    case 96:
+    {
+        SetActorRotation(FRotator(0,-160,0));
+        const FVector Focus=GetActorLocation()+FVector(0,0,70);
+        ArtCamera(Focus+GetActorForwardVector()*183.,Focus,17);
+        break;
+    }
+    case 97: Shot(TEXT("JinCi_Gaze")); break;
+    case 98:
+    {
+        const FVector Focus=GetActorLocation()+FVector(0,0,70);
+        ArtCamera(Focus+GetActorRightVector()*183.,Focus,17);
+        break;
+    }
+    case 99: Shot(TEXT("JinCi_Profile")); break;
+    case 100: break;
     case 101: ArtCamera(GetActorLocation()+FVector(-216,-38,67),GetActorLocation()+FVector(0,0,61),35); break;
     case 102: Shot(TEXT("JinCi_Face")); break;
     case 103: ArtCamera(GetActorLocation()+FVector(-403,-148,12),GetActorLocation(),45); break;

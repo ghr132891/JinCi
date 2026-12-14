@@ -1,8 +1,8 @@
 # 沈汀与水宫异象 · 美术复核
 
-## 1.10 造型依据
+## 1.11 造型依据
 
-沈汀按古风青年男主重塑。发冠、剑眉、连续鼻梁、肩颈和衣襟沿用 1.8。背面用高马尾、朱巾与肩甲分出三层，避免相互遮挡。深色头发对上檐下的阴影时，还要检查发际线与脸侧的分界。
+沈汀的造型依据是英俊、沉稳的古风青年男主。嵌玉莲冠、偏分碎发、三层水纹肩甲和露指护手是本作的造型细化。重塑五官后补拍正侧脸，在檐下检查眼睑、发际、鼻梁和下颌，再以背面马尾、披巾与水纹扣核对游玩时的轮廓。建模、权重与复验步骤见[行泉使沈汀](PilgrimRig.md)。
 
 [原始 FigJam](https://www.figma.com/board/PNWXKxLCyifCOk1F9SKIZC/JinCi?node-id=0-1) 的第 23 区有首领海报和分阶段配图，图板分区号与项目逐节解读的编号不同。按下表从大轮廓查到近景细节。
 
@@ -24,8 +24,10 @@ bash Tools/jinci.sh proof
 
 近景使用 Metal 离屏渲染，画幅 1600 × 1000，固定步长每秒 30 帧，保留地图光源和实时姿态，隐藏 HUD。相机位置、目标点和水平视场角记在 `Saved/DetailProof/portraits.txt` 的 `JC_ART_CAMERA` 行中。游玩图为 1400 × 850。截图在 `Saved/DetailProof`，文件名以 `JinCi_` 开头。复拍会更新同名图片，比较时将上一版图和日志另存。本机的 1.7 近景留在 `Saved/ArtReview/1.7`。1.8 的 Face 目标上移 8 厘米，NewtProfile 的视场角从 45° 改为 49°，给发冠与口须留出边距。两组采图使用同步着色器编译，避免首次载入显示灰色占位材质。
 
-| 固定近景 | 同场景游玩图 | 1.10 复核要点 |
+| 固定近景 | 同场景游玩图 | 1.11 复核要点 |
 | --- | --- | --- |
+| Glove、Invocation | Seal、ControllerLesson | 查看手背的水纹、拇指与四指间距和抬臂时的护肩。第二张在施印第 0.20 秒，动作进度 0.4762。 |
+| Gaze、Profile | Start | 镜头与角色中心轴的水平距离均为 183 厘米，目标点高于胶囊中心 70 厘米，水平视场角 17°。对照上睑、鼻背、唇峰与颏下的转折。 |
 | Face、Costume | Start、Seal | 检查发冠上缘、剑眉、鼻唇和下颌。全身检查交领、腰环、肩甲、护臂与靴子比例。 |
 | ThreeQuarter、Ponytail | Start、Cloak | 侧前方检查眼睑包覆与鼻梁，背面检查马尾、朱巾和水纹扣。转向和施印时检查肩部穿插。 |
 | Step | Hall、Tide | 圣母殿最后两级相差 24 厘米，两只靴子分别落在低阶与平台。观察脚跟、靴边和膝盖弯曲，另在移动中复核承重切换。 |
@@ -42,19 +44,21 @@ bash Tools/jinci.sh proof
 
 1.10 对照基线在 `Saved/ArtReview/1.9/altar.txt`。普通视角的 Lotus、Tide、Clear 沿用前一版机位。Bloom 从同一个落脚点切入新版的锁定角度。两种净水状态的验收使用测试镜头把第二潮拨回同一时刻，完整对战另由四种准备组合验证。
 
+1.11 的旧模型基线在本机 `Saved/ArtReview/1.10/shenting.txt`。旧模型也用本轮新增的 Gaze 与 Profile 拍摄。手部两张为新版补拍，检查垂手和施印两个状态。施印截图使用原动作和原水纹特效，快速运动的发尾和冠边可见少量重影。
+
 ## 导入与回读
 
-[可执行的 UE 导入脚本](../Tools/atelier_import.py)与[材质生成器](../Tools/atelier_materials.py)使用独立的 `/Game/Atelier` 目录。发布的工程已带四个材质、沈汀的蒙皮网格和巨鲵的三个网格，不需要 Blender 即可运行。在工程根目录用以下命令只读复核。
+[可执行的 UE 导入脚本](../Tools/atelier_import.py)与[材质生成器](../Tools/atelier_materials.py)保留 `/Game/Atelier` 的原男主与巨鲵。新版男主存于 `/Game/Willow`，新增面部和发色材质，复用织锦与錾铜。现有工程可直接运行。在工程根目录用以下命令只读复核。
 
 ```bash
 ED="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 "$ED" "$PWD/JinCi.uproject" '-ini:Engine:[ConsoleVariables]:Interchange.FeatureFlags.Import.FBX=False' \
-  -ModelContextProtocolPort=8611 -JinCiImportPilgrim -JinCiImportGrotto \
+  -ModelContextProtocolPort=8611 -JinCiImportPilgrim -JinCiImportGrotto -JinCiWillow \
   -run=pythonscript -script="$PWD/Tools/atelier_import.py" -unattended -nullrhi \
   -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding -stdout -FullStdOutLogOutput
 ```
 
-仅在缺失精修资源的开发副本中，按[沈汀源模型](PilgrimRig.md)和[巨鲵分件](Grotto.md)生成 FBX。已有男主源时，可直接把预览导出的 `Saved/Atelier/hero/lead/SK_ShenTingHero.fbx` 复制到 `Saved/Atelier/`。在上述命令中加 `-JinCiAtelierApply` 只补缺失资产，再移除开关重新打开进程读回。已有资源只核验，避免覆盖美术手动编辑。查看日志中的 `JC_ATELIER_RIG`、`JC_ATELIER_BUILD` 和 `JC_ATELIER_OK`。没有本地 FBX 清单时，回读仍核验网格、骨骼、动作和材质，跳过与生成清单的面数和尺寸比较。
+仅在缺失精修资源的开发副本中，按[沈汀源模型](PilgrimRig.md)和[巨鲵分件](Grotto.md)生成 FBX。新男主网格来自 `Saved/Willow/mesh/SK_ShenTingWillow.fbx`。加 `-JinCiHeroOnly` 可只查男主。去掉 `-JinCiWillow` 可回读 1.8 的旧版。在上述命令中加 `-JinCiAtelierApply` 只补缺失资产，再移除开关重新打开进程读回。已有资源只核验，避免覆盖美术手动编辑。查看日志中的 `JC_ATELIER_RIG`、`JC_ATELIER_BUILD` 和 `JC_ATELIER_OK`。没有本地 FBX 清单时，回读仍核验网格、骨骼、动作和材质，跳过与生成清单的面数和尺寸比较。
 
 ## 接回工程时检查
 

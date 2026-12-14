@@ -57,6 +57,7 @@ def inspect_log(name, *markers, zones=("walk", "court")):
     for error in ("JC_FAIL", ": Error:", "Fatal error:", "missing usage flag", "Failed to compile Material",
                   "JC_GARDEN unavailable", "JC_GARDEN_LIFE"):
         require(error not in text, f"{name} 出现 {error}")
+    require("JC_PILGRIM mesh=SK_ShenTingWillow collision=0" in text, f"{name} 沈汀模型或显示网格碰撞有误")
     inspect_garden(name, text, zones)
     return text
 
@@ -91,13 +92,15 @@ def portraits():
     fall = re.findall(r'JC_PORTRAIT_LOFT mask=7 fall=(\d+\.\d+)', log)
     require(len(fall) == 1 and abs(float(fall[0]) - .7) <= .04, "木伶近景未捕捉到第三索解开后的坠落阶段")
     command = (ROOT / "Tools/jinci.sh").read_text()
-    expected = ["JinCi_" + s for s in re.search(r"for portrait in (Face [^;]+); do", command)[1].split()]
+    expected = ["JinCi_" + s for s in re.search(r"for portrait in (Glove Invocation Gaze Profile Face [^;]+); do", command)[1].split()]
     shots = re.findall(r'Tracing Screenshot "(JinCi_\w+)"', log)
     require(shots == expected and log.count("JC_ART_CAMERA eye=") == len(shots), "特写机位或截图顺序不符")
     require(shots[-8:-4] == ["JinCi_Suspended", "JinCi_Mask", "JinCi_Tension", "JinCi_Impact"],
             "缺少木伶倒悬、面具、偏斜或坠落画面")
     require(shots[-4:] == ["JinCi_Apparition", "JinCi_Diadem", "JinCi_Undertow", "JinCi_Absolution"],
             "缺少邑姜之影或高水阶段对照")
+    cast = re.findall(r"JC_ART_CAST phase=(-?[\d.]+)", log)
+    require(len(cast) == 1 and abs(float(cast[0]) - .20 / .42) < .002, "没有拍到抬手施印的第 0.20 秒")
     phases = re.findall(r"JC_PORTRAIT_VEIL phase=(\d+) used=(\d+) tide=([\d.]+) side=([\d.]+)", log)
     require(phases == [("2", "2", "60.0", "110.0"), ("2", "3", "60.0", "110.0")],
             "破甲和净水对照的阶段、道具或水位不符")
@@ -106,7 +109,7 @@ def portraits():
     started = (ROOT / "Saved/portraits.started").stat().st_mtime_ns
     hashes = {inspect_frame(frame, started, (1600, 1000)) for frame in shots}
     require(len(hashes) == len(shots), "角色和怪物特写有重复画面")
-    print(f"通过    {len(shots)} 张角色与怪物固定近景、跨阶着地、第三索解开后 {fall[0]} 秒的木伶坠落、邑姜第二潮同机位净水对照")
+    print(f"通过    {len(shots)} 张角色与怪物固定近景、男主正侧脸与施印手势、跨阶着地、第三索解开后 {fall[0]} 秒的木伶坠落、邑姜第二潮同机位净水对照")
 
 
 def main():

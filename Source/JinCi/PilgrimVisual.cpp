@@ -34,8 +34,12 @@ void FPilgrimVisual::Create(ACharacter* Owner)
     if (IsRunningCommandlet() && FParse::Param(FCommandLine::Get(),TEXT("JinCiImportPilgrim"))) return;
 
     static ConstructorHelpers::FObjectFinder<USkeletalMesh> Rig(
-        TEXT("/Game/Atelier/SK_ShenTingHero.SK_ShenTingHero"));
+        TEXT("/Game/Willow/SK_ShenTingWillow.SK_ShenTingWillow"));
     Body->SetSkinnedAssetAndUpdate(Rig.Object);
+#if !UE_BUILD_SHIPPING
+    UE_LOG(LogTemp,Display,TEXT("JC_PILGRIM mesh=%s collision=%d"),*GetNameSafe(Rig.Object),
+        Body->GetCollisionEnabled()!=ECollisionEnabled::NoCollision);
+#endif
     USceneComponent* Parent=Body;
     for (const TCHAR* Name : {TEXT("Yoke"),TEXT("Mantle"),TEXT("Fringe")})
     {

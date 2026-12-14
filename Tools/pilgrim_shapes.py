@@ -149,7 +149,7 @@ def export_meshes(prefix,out):
                 gain=1
                 if m=='Silk':
                     gain+=.073*sin(z*.64+.35*y)+.051*cos(x*.43-.15*z)
-                pigments.extend((*value(c,gain),1))
+                pigments.extend((*value(c(x,y,z) if callable(c) else c,gain),1))
                 uv.extend((vs[vi][a]/38.,vs[vi][d]/38.))
         for m in names:data.materials.append(slots[m])
         data.polygons.foreach_set('material_index',index)

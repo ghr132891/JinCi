@@ -3,10 +3,35 @@ import unreal as u
 
 FOLDER='/Game/Atelier'
 HERO={'Silk':'M_ShenTingBrocade','Skin':'M_ShenTingFace','Bronze':'M_ChasedBronze'}
+WILLOW={'Skin':'M_ShenTingPeach','Lacquer':'M_ShenTingJet'}
+RIGGED=set(HERO.values())|set(WILLOW.values())
 NEWT={'Lacquer':'M_NewtSkin','Bronze':'M_ChasedBronze'}
 # Garment UVs follow the bones. The newt FBXs share a rest-space origin, so
 # the marbling continues through the skin folds, jaw and tail when at rest.
 SWATCHES={
+    'M_ShenTingPeach': (False,0.,.285, """
+// Softly modulate the painted planes. Attenuate microstructure outside
+// macro shots so the temple and forehead do not form a regular screen.
+float2 p=ST.xy*38.;
+float2 cells=p*float2(13.1,17.7);
+float fade=1.-smoothstep(.5,2.3,length(fwidth(cells)));
+float grain=sin(cells.x+1.9*sin(cells.y*1.21))*sin(cells.y+1.4*cos(cells.x*.71));
+float warm=smoothstep(.04,.27,Dye.r-Dye.b)*smoothstep(.26,.65,Dye.r);
+float3 base=Dye.rgb*lerp(float3(1.,1.,1.),float3(1.105,1.081,1.068),warm);
+return float4(base*(1.+.008*grain*fade),.58-.065*warm+.021*fade*grain);
+"""),
+    'M_ShenTingJet': (False,.025,.405, """
+// Shared by hair, jade, the dark iris, belts and boots. Narrow cool
+// highlights on combed hair, a tighter specular lobe on the jade.
+float3 dyed=Dye.rgb;
+float fiber=smoothstep(.001,.012,dyed.b-dyed.r)*(1.-smoothstep(.04,.09,dyed.g));
+float jade=smoothstep(.015,.11,dyed.g-dyed.r);
+float2 p=ST.xy*38.;
+float phase=p.x*17.3+1.95*sin(1.21*p.y+.83*sin(2.29*p.x));
+float thread=sin(phase)*cos(phase*.61)*(1.-smoothstep(.5,2.6,fwidth(phase)));
+float3 base=dyed*(1.+fiber*(.21+.13*thread));
+return float4(base,.405+.046*fiber-.116*jade+.034*thread*fiber);
+"""),
     'M_ShenTingBrocade': (False,0.,.34, """
 float2 cm=ST.xy*38.;
 float2 yarn=cm*float2(23.8,19.);
@@ -63,7 +88,7 @@ def make(name,allow_create,*,folder=FOLDER,instanced=False,double_sided=False):
     lib=u.EditorAssetLibrary
     if lib.does_asset_exist(path):
         obj=lib.load_asset(path)
-        assert isinstance(obj,u.Material) and obj.get_editor_property('used_with_skeletal_mesh')==(name in HERO.values())
+        assert isinstance(obj,u.Material) and obj.get_editor_property('used_with_skeletal_mesh')==(name in RIGGED)
         return obj
     assert allow_create,path
     mat=u.AssetToolsHelpers.get_asset_tools().create_asset(name,folder,u.Material,u.MaterialFactoryNew())
@@ -72,7 +97,7 @@ def make(name,allow_create,*,folder=FOLDER,instanced=False,double_sided=False):
     mat.set_editor_property('two_sided',double_sided or name=='M_ShenTingBrocade')
     if instanced:
         mat.set_editor_property('used_with_instanced_static_meshes',True)
-    mat.set_editor_property('used_with_skeletal_mesh',name in HERO.values())
+    mat.set_editor_property('used_with_skeletal_mesh',name in RIGGED)
     edit=u.MaterialEditingLibrary
     def node(kind,x,y,**options):
         n=edit.create_material_expression(mat,getattr(u,'MaterialExpression'+kind),x,y)

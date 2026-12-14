@@ -59,8 +59,14 @@ const apparition = gallery([
   ['Undertow', '第二潮　·　单用盘龙柱，莲瓣打开，卷须仍在。'],
   ['Absolution', '同一水位　·　再用铜楔，卷须退尽，清水仍会涨落。'],
 ]);
+const study = gallery([
+  ['Gaze', '正面　·　眉尾微扬，额发偏向一侧，露出眼睛。'],
+  ['Profile', '侧面　·　看鼻梁到鼻尖的起伏和耳下收紧的下颌线。'],
+  ['Glove', '露指护手　·　铜线包边，手背缀两道水纹。'],
+  ['Invocation', '施印　·　动作第 0.20 秒，右手抬起，左手在胸前接应。'],
+]);
 const closeups = gallery([
-  ['Face', '行泉使沈汀　·　剑眉、偏分额发和朱色巾领。'],
+  ['Face', '行泉使沈汀　·　嵌玉莲冠、低束朱巾和三层水纹肩甲。'],
   ['Step', '圣母殿台阶　·　左右靴底各自贴合踏面，相差 24 厘米。'],
   ['Bronze', '铜铃阵卫　·　面具、铜环与流苏在树荫下的层次。'],
   ['NewtProfile', '盲渊巨鲵　·　四足伏地，背部残鼎高出脊背。'],
@@ -137,7 +143,7 @@ const sections = files.map((file, index) => {
   const cover = index ? null : `<header class="cover">${temple}
     <h1>${title.replace(/( · .+)$/,'<span>$1</span>')}</h1></header>`;
   if (index===1) html = html.replace(/(<h2[^>]*>输入与镜头<\/h2>)/,
-    '$1'+scene(lesson,'原型实机　·　按下右摇杆锁定青衣纸偶。扣 RT 施印，等铜环收拢时按 LB 回响。'));
+    '<div class="closeups">'+study+'</div>$1'+scene(lesson,'原型实机　·　按下右摇杆锁定青衣纸偶。扣 RT 施印，等铜环收拢时按 LB 回响。'));
   if (index===4) html = html.replace(/(<h2[^>]*>声音、影像与可访问性<\/h2>)/,
     '$1'+scene(pause,'原型实机　·　按 Menu 暂停，用十字键把回响延长至 0.35 秒，按 B 返回。修改从下一次回响开始生效。'));
   if (index===1) html = html.replace(/(<h2[^>]*>行泉使<\/h2>)/,
@@ -652,7 +658,7 @@ const ids = [...output.matchAll(/\sid="([\w-]+)"/g)].map(m=>m[1]);
 assert.equal(ids.length,new Set(ids).size,'Duplicate anchor');
 for (const [,target] of output.matchAll(/href="#([^"]+)"/g)) assert(ids.includes(target),'Unresolved #'+target);
 assert.equal((output.match(/<table\b/g)||[]).length,tableCount);
-assert.equal((output.match(/<img\b/g)||[]).length,23);
+assert.equal((output.match(/<img\b/g)||[]).length,27);
 assert(output.includes('id="wardens"') && output.includes('id="cups"'),'Missing gameplay figures');
 assert(!/src=["']https?:/i.test(output),'Remote media dependency');
 writeFileSync(book,output+'\n');

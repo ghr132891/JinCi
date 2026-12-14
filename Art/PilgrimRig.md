@@ -1,22 +1,23 @@
 # 行泉使沈汀 · 骨骼与动作
 
-当前男主的可编辑源为 [JinCi_ShenTingHero.blend](JinCi_ShenTingHero.blend)。打开 Blender，选中 Armature，在动作编辑器里切换九条 `A_ST_*` 动作。角色仍由十四件模型按中立姿态合并为一张蒙皮网格。原版的[十四件模型](JinCi_Pilgrim.blend)、[蒙皮与动作](JinCi_PilgrimRig.blend)和 [UE 资源](../Content/PilgrimRig)均已保留。需要回退时可换回 `SK_ShenTing`，继续使用 `SK_ShenTing_Skeleton` 与同一套动画。UE 接入和游戏内近景复核见[角色美术复核](CharacterReview.md)。
+当前男主的可编辑源为 [JinCi_ShenTing.blend](JinCi_ShenTing.blend)。1.8 至 1.10 的[男主模型](JinCi_ShenTingHero.blend)和[对应 UE 网格](../Content/Atelier/SK_ShenTingHero.uasset)保留在原处。打开 Blender，选中 Armature，在动作编辑器里切换九条 `A_ST_*` 动作。角色仍由十四件模型按中立姿态合并为一张蒙皮网格。原版的[十四件模型](JinCi_Pilgrim.blend)、[蒙皮与动作](JinCi_PilgrimRig.blend)和 [UE 资源](../Content/PilgrimRig)均已保留。需要回退时可换回 `SK_ShenTing`，继续使用 `SK_ShenTing_Skeleton` 与同一套动画。UE 接入和游戏内近景复核见[角色美术复核](CharacterReview.md)。
 
 ## 青年男主建模与实测
 
-- **面部。** 青年沈汀的颞部向内收，下颌线从耳下斜向颏部。鼻梁、鼻翼、眼窝、颧部和下颌共用连续曲面。眉尾上挑，眼睑窄长，虹膜在眼睑边缘收口。唇峰、唇缝和下唇分层造型，降低了唇色饱和度。
-- **发冠和马尾。** 用嵌玉紫金冠束起乌发，鬓发沿两侧落到领口，前额留一缕偏分碎发。去掉了原来的圆发髻和耳坠。背面高马尾与朱巾分落左右，留出水纹背扣。上段随头骨转动，下段逐渐过渡到脊背与头骨共同驱动，未增加发骨或独立动力学。
-- **领巾和交领。** 深朱色领巾沿颈部环绕，在玉扣附近收褶，上下缘向内翻折，领口和巾尾有独立缝线。两片交领贴合胸廓叠放，边缘以铜线收口，深色织带上交替排列青白纹与金线。
-- **肩甲和衣袖。** 加宽肩颈轮廓，压低内侧甲缘并向外抬起肩峰，墨青色肩甲随上臂轮廓收窄，分出铜边、深色凹带、莲瓣纹、铆钉和玉饰。袖褶直接塑在衣袖曲面上，保留肩部向脊背、袖口向前臂的权重过渡。
+- **面部。** 从眉弓到鼻尖按高度逐段控制鼻梁前伸量和宽度。下颌从耳前向下巴收拢，颏下曲面向颈部回收。上眼睑压住部分虹膜，内眼角略低。眉头、眉尾和瞳孔各有不同的着色。眼睑、鼻翼、颧骨和唇下的肤色随曲面渐变。
+- **发冠和发束。** 额前偏分，长短不一的发绺分别从眉尾掠过和贴近颊侧，露出耳廓。金线莲叶围绕水滴形青玉。马尾从冠后翻起，与朱巾分落背扣两侧。发束保持头骨和脊背之间的权重过渡，没有额外发骨。
+- **肩颈与衣领。** 朱巾在右锁骨旁用玉扣收拢，前缘降到浅色交领下方。每边三层弧面甲片，波纹沿各片下摆展开。护肩上缘与脊背共同转动，衣袖下缘过渡到前臂。
+- **手型。** 掌根收进护腕，手背用缀水纹的半掌皮护手，拇指与四指分开，关节和甲床分别造型。指尖与手掌共用手骨，施印时随整手转动。当前没有单指曲伸或眨眼。
 
 | Blender 网格 | 顶点 | 双骨骼影响顶点 | 三角面 | 骨骼 | 材质槽 |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 原版 SK_ShenTing | 48,666 | 12,231 | 91,924 | 21 | 4 |
-| 当前男主 SK_ShenTingHero | 118,899 | 33,380 | 228,654 | 21 | 4 |
+| 1.8–1.10 SK_ShenTingHero | 118,899 | 33,380 | 228,654 | 21 | 4 |
+| 1.11 SK_ShenTingWillow | 119,119 | 33,465 | 228,004 | 21 | 4 |
 
-用 Blender 5.2.2 在独立进程中重新导入男主 FBX，读回一张蒙皮网格、21 根骨骼、四个材质槽、顶点色和 UV。逐顶点检查权重总和与 1 的偏差小于 0.00001。Root 负责层级定位，其余 20 根骨骼直接驱动顶点。中立姿势的鞋底和束发最高点分别位于 Z = −90.00 和 96.39 厘米。原版与当前男主导出的 `bind.json` 逐字节一致，包含骨名、父骨和参考位置。
+用 Blender 5.2.2 在独立进程中重新导入男主 FBX，读回一张蒙皮网格、21 根骨骼、四个材质槽、顶点色和 UV。逐顶点检查权重总和与 1 的偏差小于 0.00001。Root 负责层级定位，其余 20 根骨骼直接驱动顶点。中立姿势的鞋底和束发最高点分别位于 Z = −90.00 和 96.06 厘米。原版与当前男主导出的 `bind.json` 逐字节一致，包含骨名、父骨和参考位置。
 
-重新打开男主源文件，分别切换九条动作，在第 9 帧检查右手骨位置。已复核待机时的面部正面、侧前方、全身正面和背面。该抽查未覆盖全部动作混合或蓑衣碰撞。急转、闪避和施印时应重点检查马尾末端与肩甲、蓑衣的相对位置。男主三角面数约为原版的 2.49 倍，实际运行开销需在相同 UE 机位测量。
+[复验脚本](../Tools/shenting_check.py)从源文件和重新导入的 FBX 各采样 9 条动作，每条 9 帧。Blender 会将腰骨推断为与根骨相连，验证时先检查骨位，再在内存中恢复源文件的非连接状态，以免过滤掉腰部位移。81 个姿态的逐顶点最大位置差为 0.0000335 厘米。另用 UE 独立进程加载已保存的网格和 9 条动画，每条取 11 帧，21 根骨骼共 2,079 个位置样本，与原骨架相差不到 0.000001 厘米。角色胶囊仍承担移动碰撞。蒙皮网格不参与碰撞，未做逐帧衣料自碰撞。
 
 ## 网格与绑定
 
@@ -59,16 +60,21 @@
 
 ### 男主 Blender 源与 FBX
 
-从工程根目录运行[精修脚本](../Tools/pilgrim_detail.py)。脚本调用[共用造型函数](../Tools/pilgrim_shapes.py)，并从 `Art/JinCi_PilgrimRig.blend` 复制九条动作。重建时保留这两个依赖。脚本依据建模参数重新生成几何，手工修改男主源文件后应单独保存编辑成果。
+从工程根目录运行[精修脚本](../Tools/pilgrim_detail.py)。脚本用[共用造型函数](../Tools/pilgrim_shapes.py)组合[面部](../Tools/shenting_face.py)、[束发与发冠](../Tools/shenting_hair.py)、[朱巾和护肩](../Tools/shenting_mantle.py)、[手部](../Tools/shenting_hand.py)，并从 `Art/JinCi_PilgrimRig.blend` 复制九条动作。脚本依据建模参数重新生成几何，手工修改男主源文件后应单独保存编辑成果。
 
 ```bash
 B=/Applications/Blender.app/Contents/MacOS/Blender
 "$B" -b --factory-startup --python-exit-code 1 -P Tools/pilgrim_detail.py -- --preview
 ```
 
-在 `Saved/Atelier/hero/lead/` 查看 `Face.png`、`Portrait.png`、`Front.png`、`Rear.png`。同目录还包含分件、`parts.json`、`bind.json` 与合并后的 `SK_ShenTingHero.fbx`。该 FBX 只含网格和骨架，动画保存在可编辑源文件中。若已生成下文的原版骨位清单，执行 `cmp Saved/Atelier/hero/lead/bind.json Saved/Rig/bind.json` 即可比较两套绑定。
+在 `Saved/Willow/mesh/` 查看 `Face.png`、`Portrait.png`、`Front.png`、`Rear.png`。同目录还包含分件、`parts.json`、`bind.json` 与合并后的 `SK_ShenTingWillow.fbx`。该 FBX 只含网格和骨架，动画保存在可编辑源文件中。若已生成下文的原版骨位清单，执行 `cmp Saved/Willow/mesh/bind.json Saved/Rig/bind.json` 即可比较两套绑定。
 
-仅在尚无同名男主源的副本中，将 `--preview` 换为 `--publish`，生成 `Art/JinCi_ShenTingHero.blend`，并将合并后的 FBX 复制到 `Saved/Atelier/SK_ShenTingHero.fbx`。已有同名源时脚本会退出，日常复查使用 `--preview` 即可。
+仅在尚无同名源的副本中使用 `--publish`，它生成 `Art/JinCi_ShenTing.blend` 并保留上述 FBX。已有同名源时脚本会退出。使用 `--draft` 可将试作另存到 `Saved/Willow/mesh/ShenTing.blend`。以下命令复验已发布的源和同一版本的 FBX。
+
+```bash
+"$B" -b --factory-startup --python-exit-code 1 -P Tools/shenting_check.py -- \
+    Art/JinCi_ShenTing.blend Saved/Willow/mesh/SK_ShenTingWillow.fbx Saved/Rig/bind.json
+```
 
 ### 离线动作测试
 

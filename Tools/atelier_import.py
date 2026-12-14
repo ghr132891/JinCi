@@ -16,7 +16,8 @@ src=root/'Saved/Atelier'
 folder=surfaces.FOLDER
 lib=u.EditorAssetLibrary
 rig='/Game/PilgrimRig/'
-hero='SK_ShenTingHero'
+willow='-jinciwillow' in flags
+hero='SK_ShenTingWillow' if willow else 'SK_ShenTingHero'
 creature=('SM_NewtDetail','SM_NewtJaw','SM_NewtTail')
 
 
@@ -86,12 +87,17 @@ def character():
     assert skel==old.get_editor_property('skeleton')
     before=read_skeleton(skel)
     reference=bone_list(old)
-    materials={k:surfaces.make(v,apply) for k,v in surfaces.HERO.items()}
-    materials['Lacquer']=get(rig+'M_ShenTing_Lacquer')
-    target=folder+'/'+hero
+    destination='/Game/Willow' if willow else folder
+    materials={k:surfaces.make(v,apply) for k,v in surfaces.HERO.items()
+               if not willow or k not in surfaces.WILLOW}
+    if willow:
+        materials.update({k:surfaces.make(v,apply,folder=destination) for k,v in surfaces.WILLOW.items()})
+    else:
+        materials['Lacquer']=get(rig+'M_ShenTing_Lacquer')
+    target=destination+'/'+hero
     fresh=not lib.does_asset_exist(target)
     if fresh:
-        f=src/(hero+'.fbx')
+        f=(root/'Saved/Willow/mesh' if willow else src)/(hero+'.fbx')
         assert apply and f.is_file(),target
         ui=props(u.FbxImportUI(),import_mesh=True,import_as_skeletal=True,import_materials=False,
                  import_textures=False,import_animations=False,create_physics_asset=False,skeleton=skel,
@@ -99,7 +105,7 @@ def character():
         props(ui.skeletal_mesh_import_data,update_skeleton_reference_pose=False,use_t0_as_ref_pose=False,
               import_morph_targets=False,vertex_color_import_option=u.VertexColorImportOption.REPLACE,
               normal_import_method=u.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
-        task=props(u.AssetImportTask(),filename=str(f),destination_path=folder,destination_name=hero,
+        task=props(u.AssetImportTask(),filename=str(f),destination_path=destination,destination_name=hero,
                    options=ui,automated=True,replace_existing=False,save=False)
         u.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
         items=task.get_objects()

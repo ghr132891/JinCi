@@ -1,0 +1,180 @@
+"""Read-only Blender round trip for Shen Ting.
+
+blender -b --factory-startup --python-exit-code 1 -P Tools/shenting_check.py -- \
+    Art/JinCi_ShenTing.blend Saved/Willow/mesh/SK_ShenTingWillow.fbx Saved/Rig/bind.json
+
+The FBX intentionally contains no animation. Reapply the original clips in
+memory to test the bind transforms and vertex deformation after export.
+"""
+import json
+import sys
+from pathlib import Path
+
+import bpy as b
+import numpy as np
+
+
+REFERENCE = Path(__file__).resolve().parents[1] / 'Art/JinCi_PilgrimRig.blend'
+CLIPS = dict(Idle=180, Walk=42, Run=26, Jump=60, Dodge=22, Seal=25, Echo=30, Hurt=15, Drink=48)
+
+
+def read(collection, attr, n, dtype=np.float32):
+    values = np.empty(len(collection) * n, dtype=dtype)
+    collection.foreach_get(attr, values)
+    assert np.isfinite(values).all(), attr
+    return values.reshape(-1, n)
+
+
+def unique(kind):
+    obj, = [o for o in b.context.scene.objects if o.type == kind]
+    return obj
+
+
+def rest(rig, bind):
+    bones = rig.data.bones
+    assert len(bones) == len(bind) == 21 and set(bones.keys()) == set(bind)
+    np.testing.assert_allclose(rig.matrix_world, np.eye(4), atol=1e-5)
+    for name, (parent, xyz) in bind.items():
+        bone = bones[name]
+        assert (bone.parent.name if bone.parent else None) == parent, name
+        np.testing.assert_allclose(bone.head_local, np.array(xyz) * [1, -1, 1],
+                                   atol=1e-4, err_msg=name)
+    return np.array([bones[n].matrix_local for n in bind])
+
+
+def diagnose(mesh, rig, bind, label):
+    assert mesh.find_armature() == rig
+    np.testing.assert_allclose(mesh.matrix_world, np.eye(4), atol=1e-5)
+    data = mesh.data
+    xyz = read(data.vertices, 'co', 3)
+    names = list(bind)
+    indices = [names.index(g.name) for g in mesh.vertex_groups]
+    weights = np.zeros((len(xyz), len(names)), dtype=np.float32)
+    for v in data.vertices:
+        for g in v.groups:
+            weights[v.index, indices[g.group]] = g.weight
+    assert weights.min() >= 0 and weights.max() <= 1
+    assert set(np.array(names)[weights.max(axis=0) > 0]) == set(names) - {'Root'}
+    residue = abs(weights.sum(axis=1) - 1).max()
+    assert residue < 1e-5, residue
+    influences = np.count_nonzero(weights, axis=1)
+    shared = np.count_nonzero(influences > 1)
+    assert shared > 2000 and influences.max() <= 2
+    masks = {n: weights[:, names.index(n)] > .99 for n in ('Head', 'FootL', 'FootR')}
+    soles = [xyz[masks[n], 2].min() for n in ('FootL', 'FootR')]
+    np.testing.assert_allclose([*soles, xyz[:, 2].min()], -90, atol=.001)
+    crown = xyz[masks['Head'], 2].max()
+    assert 82 < crown < 110 and crown == xyz[:, 2].max()
+
+    mats = [m.name for m in data.materials]
+    assert len(mats) == 4 and set(mats) == {'Silk', 'Bronze', 'Lacquer', 'Skin'}
+    sizes = read(data.polygons, 'loop_total', 1, np.int32).ravel()
+    slots = read(data.polygons, 'material_index', 1, np.int32).ravel()
+    counts = np.bincount(slots, weights=sizes - 2).astype(int)
+    assert len(counts) == 4 and counts.min() > 0 and counts.sum() == len(data.loop_triangles)
+    attrs = data.color_attributes['Col']
+    assert attrs.domain == 'CORNER' and data.uv_layers.active.name == 'Cloth'
+    rgba = read(attrs.data, 'color', 4)
+    uv = read(data.uv_layers.active.data, 'uv', 2)
+    assert len(uv) == len(rgba) == len(data.loops)
+    assert rgba.min() >= 0 and rgba.max() <= 1.00001 and np.ptp(rgba[:, :3], axis=0).min() > .1
+    assert np.ptp(uv, axis=0).min() > .5
+    # Triangulation duplicates corners and can reorder loops. Compare the
+    # extrema at each vertex so both sides of an existing UV seam survive.
+    vertex = read(data.loops, 'vertex_index', 1, np.int32).ravel()
+    corners = np.hstack([rgba, uv])
+    lo = np.full((len(xyz), 6), np.inf, dtype=np.float32)
+    hi = -lo
+    np.minimum.at(lo, vertex, corners)
+    np.maximum.at(hi, vertex, corners)
+    assert np.isfinite(lo).all()
+    print('JC_ST_MESH', label, mesh.name, 'vertices', len(xyz), 'shared', shared,
+          'triangles', counts.sum(), dict(zip(mats, counts.tolist())),
+          'weight_error %.9f soles %.3f %.3f crown %.3f' % (residue, *soles, crown), flush=True)
+    return xyz, weights, counts, lo, hi
+
+
+def poses(rig, bind, mesh=None):
+    scene = b.context.scene
+    assert set(a.name for a in b.data.actions if a.name.startswith('A_ST_')) == {
+        'A_ST_' + n for n in CLIPS}
+    rig.animation_data_create()
+    for name, duration in CLIPS.items():
+        action = b.data.actions['A_ST_' + name]
+        assert tuple(action.frame_range) == (1, duration + 1)
+        rig.animation_data.action = action
+        rig.animation_data.action_slot = action.slots[0]
+        for i in range(9):
+            frame = 1 + round(duration * i / 8)
+            scene.frame_set(frame)
+            matrices = np.array([rig.pose.bones[n].matrix for n in bind])
+            points = None
+            if mesh:
+                posed = mesh.evaluated_get(b.context.evaluated_depsgraph_get())
+                points = read(posed.data.vertices, 'co', 3)
+                # World motion comes from UE, e.g. the jump clip tucks the legs in place.
+                assert np.abs(points).max() < 130, (name, frame)
+                assert 115 < np.ptp(points[:, 2]) < 211, (name, frame)
+            yield (name, frame), matrices, points
+
+
+def check(source, fbx, manifest):
+    bind = json.loads(manifest.read_text())
+    b.ops.wm.open_mainfile(filepath=str(REFERENCE), load_ui=False, use_scripts=False)
+    original = unique('ARMATURE')
+    rest_pose = rest(original, bind)
+    moves = {key: bones for key, bones, _ in poses(original, bind)}
+    assert len(moves) == 81
+    b.ops.wm.open_mainfile(filepath=str(source), load_ui=False, use_scripts=False)
+    scene = b.context.scene
+    assert abs(scene.unit_settings.scale_length - .01) < 1e-6
+    assert scene.render.fps / scene.render.fps_base == 60
+    rig, mesh = unique('ARMATURE'), unique('MESH')
+    np.testing.assert_allclose(rest(rig, bind), rest_pose, atol=1e-5)
+    assert not rig.data.bones['Waist'].use_connect
+    expected = diagnose(mesh, rig, bind, 'SOURCE')
+    samples = {}
+    for key, bones, points in poses(rig, bind, mesh):
+        np.testing.assert_allclose(bones, moves[key], atol=1e-4, err_msg=str(key))
+        samples[key] = points
+    for clip in CLIPS:
+        frames = [v for (name, _), v in samples.items() if name == clip]
+        motion = max(np.abs(x - frames[0]).max() for x in frames)
+        assert motion > .2, clip
+        print('JC_ST_CLIP %s z_cm=[%.3f,%.3f] motion=%.3f' % (
+            clip, min(x[:, 2].min() for x in frames), max(x[:, 2].max() for x in frames), motion))
+
+    b.ops.wm.read_factory_settings(use_empty=True)
+    b.context.scene.unit_settings.scale_length = .01
+    b.ops.import_scene.fbx(filepath=str(fbx), colors_type='LINEAR')
+    rig, mesh = unique('ARMATURE'), unique('MESH')
+    assert not b.data.actions
+    np.testing.assert_allclose(rest(rig, bind), rest_pose, atol=1e-4)
+    actual = diagnose(mesh, rig, bind, 'FBX')
+    for old, new in zip(expected, actual):
+        np.testing.assert_allclose(old, new, atol=1e-5)
+    # FBX stores joint transforms, not Blender bone lengths. The importer
+    # extends Root to its sole child and infers a connected Waist, suppressing
+    # the original translation channel. Restore only this Blender editing flag
+    # in memory before posing and verify that no bind transform changed.
+    if rig.data.bones['Waist'].use_connect:
+        b.context.view_layer.objects.active = rig
+        b.ops.object.mode_set(mode='EDIT')
+        rig.data.edit_bones['Waist'].use_connect = False
+        b.ops.object.mode_set(mode='OBJECT')
+        np.testing.assert_allclose(rest(rig, bind), rest_pose, atol=1e-4)
+        print('JC_ST_FBX restored Blender Waist translation channel in memory')
+    with b.data.libraries.load(str(REFERENCE), link=False) as (src, dest):
+        dest.actions = [n for n in src.actions if n.startswith('A_ST_')]
+    peak = 0.
+    for key, bones, points in poses(rig, bind, mesh):
+        np.testing.assert_allclose(bones, moves[key], atol=.001, err_msg=str(key))
+        delta = np.linalg.norm(points - samples.pop(key), axis=1).max()
+        assert delta < .002, (key, delta)
+        peak = max(peak, delta)
+    assert not samples
+    print('JC_ST_VERIFIED bones=21 clips=9 poses=81 max_vertex_delta_cm=%.7f' % peak)
+
+
+if __name__ == '__main__':
+    check(*(Path(p).resolve(strict=True) for p in sys.argv[sys.argv.index('--') + 1:]))
