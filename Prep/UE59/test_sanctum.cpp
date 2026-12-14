@@ -1,4 +1,4 @@
-#include "../../Source/JinCi/Sanctum.h"
+#include "../../Source/JinCi/YiJiangPose.h"
 #include <cassert>
 #include <cstdio>
 
@@ -369,6 +369,34 @@ int DryRoute(int Mask,bool UseTools,int Hz)
     return 0;
 }
 
+void TestApparition(int Hz)
+{
+    Sanctum B;
+    B.State=SanctumState::Combat;
+    const auto Rest=YiJiangPose::Sample(B,-1,-1);
+    assert(Rest.Current==0 && Rest.Gesture==0 && Rest.Veil==1);
+    B.Time=2;
+    assert(YiJiangPose::Sample(B,-1,-1).Gesture>3.5);
+    B.Time=8;
+    assert(YiJiangPose::Sample(B,.48,-1).Bow>5);
+    const auto First=YiJiangPose::Sample(B,-1,-1);
+    B.Phase=2;
+    const auto Second=YiJiangPose::Sample(B,-1,-1);
+    assert(First.Current>0 && First.Current<Second.Current && Second.Current==1);
+    B.Clean=true;
+    double Prior=1;
+    for (int K=0;K<2*Hz;++K)
+    {
+        const auto P=YiJiangPose::Sample(B,-1,double(K)/Hz);
+        assert(P.Veil<=Prior && P.Veil>=0 && P.Current==1);
+        Prior=P.Veil;
+    }
+    assert(Prior==0 && B.Time==8 && B.WaterHeight(1)==110);
+    B.State=SanctumState::Defeat;
+    const auto Retry=YiJiangPose::Sample(B,-1,-1);
+    assert(Retry.Current==0 && Retry.Veil==1 && Retry.Gesture==0);
+}
+
 void TestRate(int Hz)
 {
     constexpr int Expected[]={28,20,6,5};
@@ -398,6 +426,6 @@ int main()
     TestTide();
     TestPriorityAndRetry();
     TestEnding();
-    for (int Hz:{30,60,120,144}) TestRate(Hz);
-    std::puts("PASS sanctum: 1000 pillar thresholds, echo/armor, tide, priority, retry, endings, isolated replay and dry routes 28/20/6/5 at 30/60/120/144 Hz");
+    for (int Hz:{30,60,120,144}) { TestRate(Hz); TestApparition(Hz); }
+    std::puts("PASS sanctum: apparition and purification, 1000 pillar thresholds, echo/armor, tide, priority, retry, endings, isolated replay and dry routes 28/20/6/5 at 30/60/120/144 Hz");
 }

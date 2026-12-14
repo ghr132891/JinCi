@@ -53,6 +53,12 @@ const suspension = gallery([
   ['Suspended', '倒悬　·　六对木臂从背脊两侧展开，残幡与风铃垂在肘下。'],
   ['Mask', '笑面　·　铜冠下的裂纹从额心分叉，沿嘴角延至下颌。'],
 ]);
+const apparition = gallery([
+  ['Apparition', '邑姜之影　·　垂掌端坐，黑水自腰下翻卷。'],
+  ['Diadem', '鎏金冠饰　·　冠叶镂空，耳坠垂至肩前。'],
+  ['Undertow', '第二潮　·　单用盘龙柱，莲瓣打开，卷须仍在。'],
+  ['Absolution', '同一水位　·　再用铜楔，卷须退尽，清水仍会涨落。'],
+]);
 const closeups = gallery([
   ['Face', '行泉使沈汀　·　剑眉、偏分额发和朱色巾领。'],
   ['Step', '圣母殿台阶　·　左右靴底各自贴合踏面，相差 24 厘米。'],
@@ -148,7 +154,8 @@ const sections = files.map((file, index) => {
     '$1'+scene(canopy,'原型实机　·　先解三索，让外配重落下。木伶归静后，回到东侧设柱台才能布置主柱。')+
     '<div class="closeups">'+suspension+'</div>');
   if (index===3) html = html.replace(/(<h3[^>]*>5\.2　莲座与水面<\/h3>)/,
-    '$1'+scene(lotus,'原型实机　·　莲瓣外翻后可直接施印。主柱可以永久破甲，铜楔则能止住黑水回流。'));
+    '$1'+scene(lotus,'原型实机　·　莲瓣外翻后可直接施印。主柱可以永久破甲，铜楔则能止住黑水回流。')+
+    '<div class="closeups">'+apparition+'</div>');
   if (index===4) html = html.replace(/(<h2[^>]*>进入、暂停和结束<\/h2>)/,
     '$1'+scene(journeys,'原型实机　·　使用示例记录展示旅程选择。按 E 读取最近记录，按 M 读取当前旅程的手动档。'));
   if (index===5) html = html.replace(/(<h3[^>]*>角色与场景美术复核<\/h3>)/,
@@ -645,7 +652,7 @@ const ids = [...output.matchAll(/\sid="([\w-]+)"/g)].map(m=>m[1]);
 assert.equal(ids.length,new Set(ids).size,'Duplicate anchor');
 for (const [,target] of output.matchAll(/href="#([^"]+)"/g)) assert(ids.includes(target),'Unresolved #'+target);
 assert.equal((output.match(/<table\b/g)||[]).length,tableCount);
-assert.equal((output.match(/<img\b/g)||[]).length,19);
+assert.equal((output.match(/<img\b/g)||[]).length,23);
 assert(output.includes('id="wardens"') && output.includes('id="cups"'),'Missing gameplay figures');
 assert(!/src=["']https?:/i.test(output),'Remote media dependency');
 writeFileSync(book,output+'\n');

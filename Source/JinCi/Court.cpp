@@ -6,6 +6,7 @@
 #include "GardenLife.h"
 #include "TempleWalk.h"
 #include "LotusStage.h"
+#include "SanctumHall.h"
 #include "Sound/SoundWave.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/CameraActor.h"
@@ -734,6 +735,23 @@ FVector ACourtRunner::FocusPoint(int Id) const
     return Court::Guardian[FMath::Clamp(Id,0,1)]+FVector(0,0,110);
 }
 
+namespace
+{
+    FRotator LockView(FVector Actor,FVector Aim,bool AtLotus)
+    {
+        double Pitch=-13;
+        if (AtLotus)
+        {
+            // Keep the face below the banner at close range. Floor height,
+            // rather than jumping, biases the view back towards the seal.
+            const FVector Local=Actor-Lotus::Center;
+            const double Floor=ASanctumHall::Height(Local.X,Local.Y);
+            Pitch=FMath::Clamp(6.5-(Local.Size2D()-240)*.023-Floor*.033,-9.,7.);
+        }
+        return FRotator(Pitch,Aim.Rotation().Yaw,0);
+    }
+}
+
 bool ACourtRunner::CanSee(int Id,float Range,float Height) const
 {
     if (Id==23)
@@ -1094,7 +1112,7 @@ void ACourtRunner::Controls(APlayerController& PC,float Dt)
     if (Locked>=0)
     {
         const auto Aim=FocusPoint(Locked)-GetActorLocation();
-        Look=FMath::RInterpTo(Look,FRotator(-13,Aim.Rotation().Yaw,0),Dt,10.f);
+        Look=FMath::RInterpTo(Look,LockView(GetActorLocation(),Aim,Locked==13),Dt,10.f);
     }
     else
     {
@@ -1538,9 +1556,19 @@ void ACourtRunner::TakeProof(float Dt)
     case 40: SkipFilm=true; break;
     case 41:
         Place(Lotus::Center+FVector(-374,-205,95),24,-4);
+        if (!CanSee(13,1450))
+        {
+            UE_LOG(LogTemp,Error,TEXT("JC_FAIL lotus lock"));
+            FPlatformMisc::RequestExit(false);
+            break;
+        }
+        Locked=13;
+        PC->SetControlRotation(LockView(GetActorLocation(),FocusPoint(13)-GetActorLocation(),true));
+        UE_LOG(LogTemp,Display,TEXT("JC_LOCK_LOTUS id=%d pitch=%.2f"),Locked,PC->GetControlRotation().Pitch);
         break;
     case 42: Shot(TEXT("JinCi_Bloom")); break;
     case 43:
+        Locked=-1;
         Place(Lotus::Center+FVector(-455,-573,175),48,-16);
         break;
     case 44:
@@ -1707,6 +1735,36 @@ void ACourtRunner::TakeProof(float Dt)
     case 128:
         UE_LOG(LogTemp,Display,TEXT("JC_PORTRAIT_LOFT mask=%d fall=%.3f"),Crown.Mask,WeightTime);
         Shot(TEXT("JinCi_Impact"));
+        break;
+    case 129:
+        CloseLoft();
+        Progress.PillarReady=true;
+        ConfirmHall();
+        if (!Hall || !LotusActor) { UE_LOG(LogTemp,Error,TEXT("JC_FAIL portrait altar")); FPlatformMisc::RequestExit(false); break; }
+        Place(Lotus::Center+FVector(-910,-670,175),0,0);
+        ArtCamera(Lotus::Center+FVector(-949,-239,207),Lotus::Center+FVector(0,0,268),52);
+        break;
+    case 130: Shot(TEXT("JinCi_Apparition")); break;
+    case 131:
+        ArtCamera(Lotus::Center+FVector(-283,104,404),Lotus::Center+FVector(-4,0,456),57);
+        break;
+    case 132: Shot(TEXT("JinCi_Diadem")); break;
+    case 133: StartBattle(); PillarKey=true; break;
+    case 134: SkipFilm=true; break;
+    case 135:
+        // Align the crest and both renders to the same tidal instant.
+        Boss.Time=6.7;
+        ArtCamera(Lotus::Center+FVector(-842,391,187),Lotus::Center+FVector(0,0,282),55);
+        break;
+    case 136: case 138:
+        UE_LOG(LogTemp,Display,TEXT("JC_PORTRAIT_VEIL phase=%d used=%d tide=%.1f side=%.1f"),
+            Boss.Phase,Boss.UsedMask(),Boss.WaterHeight(0),Boss.WaterHeight(1));
+        Shot(Boss.Clean ? TEXT("JinCi_Absolution") : TEXT("JinCi_Undertow"));
+        break;
+    case 137:
+        Boss.Time=6.7;
+        WedgeKey=true;
+        ArtCamera(Lotus::Center+FVector(-842,391,187),Lotus::Center+FVector(0,0,282),55);
         break;
 #endif
     default: FPlatformMisc::RequestExit(false);

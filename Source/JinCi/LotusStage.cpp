@@ -1,5 +1,5 @@
 #include "LotusStage.h"
-#include "Sanctum.h"
+#include "YiJiangPose.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -9,7 +9,8 @@
 
 namespace Lotus
 {
-    enum Model { Figure, Base, Leaf, Clasp, Pool, GoldRing, GreenRing, Disc, PlaneBox, Wedge, ModelCount };
+    enum Model { Figure, Base, Leaf, Clasp, Pool, Visage, GraceL, GraceR, EddyL, EddyR, DropLamp,
+                 GoldRing, GreenRing, Disc, PlaneBox, Wedge, ModelCount };
     enum Finish { CleanWater, SiltWater, Wood, Brass, Lapis, Glint, Copper, MaterialCount };
 }
 
@@ -18,15 +19,17 @@ ALotusStage::ALotusStage()
     PrimaryActorTick.bCanEverTick=false;
     SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("LotusCore")));
     if (IsRunningCommandlet() && FParse::Param(FCommandLine::Get(),TEXT("JinCiImportSanctum"))) return;
-    for (const TCHAR* Name : {TEXT("/Game/Sanctum/SM_YiJiang"),TEXT("/Game/Sanctum/SM_Throne"),
-        TEXT("/Game/Sanctum/SM_Petal"),TEXT("/Game/Sanctum/SM_Lock"),TEXT("/Game/Sanctum/SM_Silt"),
+    for (const TCHAR* Name : {TEXT("/Game/Veil/SM_YiVesture"),TEXT("/Game/Sanctum/SM_Throne"),
+        TEXT("/Game/Sanctum/SM_Petal"),TEXT("/Game/Sanctum/SM_Lock"),TEXT("/Game/Veil/SM_YiSpate"),
+        TEXT("/Game/Veil/SM_YiVisage"),TEXT("/Game/Veil/SM_YiGraceL"),TEXT("/Game/Veil/SM_YiGraceR"),
+        TEXT("/Game/Veil/SM_YiEddyL"),TEXT("/Game/Veil/SM_YiEddyR"),TEXT("/Game/Veil/SM_YiSpring"),
         TEXT("/Game/Pilgrim/SM_Halo"),TEXT("/Game/Pilgrim/SM_Tide"),TEXT("/Engine/BasicShapes/Cylinder"),
         TEXT("/Engine/BasicShapes/Cube"),TEXT("/Game/Pilgrim/SM_SealPlinth")})
     {
         ConstructorHelpers::FObjectFinder<UStaticMesh> Asset(Name);
         Shapes.Add(Asset.Object);
     }
-    for (const TCHAR* Name : {TEXT("/Game/Sanctum/M_ClearTide"),TEXT("/Game/Sanctum/M_BlackTide"),
+    for (const TCHAR* Name : {TEXT("/Game/Sanctum/M_ClearTide"),TEXT("/Game/Veil/M_InkCrest"),
         TEXT("/Game/Detail/Materials/M_Posts"),TEXT("/Game/Detail/Materials/M_Gilt"),
         TEXT("/Game/Blockout/MI_Jade"),TEXT("/Game/Blockout/MI_Wind"),TEXT("/Game/Blockout/MI_Gold")})
     {
@@ -45,7 +48,7 @@ UStaticMeshComponent* ALotusStage::Create(int Id,int Paint)
     M->SetCanEverAffectNavigation(false);
     M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     M->SetGenerateOverlapEvents(false);
-    M->SetCastShadow(Id<=Lotus::Pool);
+    M->SetCastShadow(Id<=Lotus::GraceR);
     M->SetVisibility(false);
     M->RegisterComponent();
     return M;
@@ -74,6 +77,16 @@ bool ALotusStage::Build()
     Throne=Create(Base);
     Lock=Create(Clasp);
     Stain=Create(Pool);
+    Head=Create(Visage);
+    Spring=Create(DropLamp);
+    Arms[0]=Create(GraceL);
+    Arms[1]=Create(GraceR);
+    Eddies[0]=Create(EddyL);
+    Eddies[1]=Create(EddyR);
+    for (const auto* Part : {Idol,Head,Spring,Arms[0],Arms[1],Stain,Eddies[0],Eddies[1]})
+        if (!Part->IsRegistered() || Part->GetCollisionEnabled()!=ECollisionEnabled::NoCollision ||
+            Part->GetGenerateOverlapEvents()) return false;
+    UE_LOG(LogTemp,Display,TEXT("JC_VEIL ready=1 meshes=8 radius=%.0f"),CoreBlock->GetUnscaledCapsuleRadius());
     for (auto& P:Petals) P=Create(Leaf);
     for (auto& P:Flood) P=Create(PlaneBox,SiltWater);
     for (auto& P:Pads) P=Create(GreenRing);
@@ -108,7 +121,7 @@ void ALotusStage::Refresh(const JinCi::Sanctum& B,float Clock,float Dt)
     const bool Open=B.Open() || Broken || Done;
     const bool Clear=(B.Clean && B.State!=JinCi::SanctumState::Defeat) || Done;
     const double T=Clock;
-    const double Face=180+2.5*FMath::Sin(T*.77);
+    const double Face=180+1.4*FMath::Sin(T*.77);
     auto Place=[](Piece* P,bool Show,FVector Offset,FRotator R=FRotator::ZeroRotator,FVector Scale=FVector::OneVector)
     {
         if (Show) P->SetWorldTransform(FTransform(R,Lotus::Center+Offset,Scale));
@@ -131,11 +144,38 @@ void ALotusStage::Refresh(const JinCi::Sanctum& B,float Clock,float Dt)
     WasClean=Clear;
     WasBroken=Broken;
     const double Lift=4*FMath::Sin(T*2.3)+2*Bloom;
-    Place(Idol,true,{0,0,114+Lift},{0,Face,0});
+    const auto Pose=JinCi::YiJiangPose::Sample(B,ImpactTime,PurifyTime);
+    constexpr double Size=.86;
+    const FVector Rise(0,0,1.5*FMath::Sin(T*1.24)+1.1*Bloom);
+    const FQuat Facing=FRotator(0,Face,0).Quaternion();
+    // All four FBX pieces share a rest frame. Rotate about the socket, then
+    // carry the whole assembly by the same small drift, keeping the seat fixed.
+    auto Pivot=[&](Piece* P,FVector Socket,FRotator Rotation)
+    {
+        const FQuat Q=Rotation.Quaternion();
+        const FVector Offset=Facing.RotateVector((Socket-Q.RotateVector(Socket))*Size);
+        Place(P,true,Rise+Offset,(Facing*Q).Rotator(),FVector(Size));
+    };
+    Place(Idol,true,Rise,{0,Face,0},FVector(Size));
+    Pivot(Head,{0,0,465},{-Pose.Bow+.75*FMath::Cos(.82*T),2.3*FMath::Sin(.65*T),.86*FMath::Sin(.58*T)});
     Place(Throne,true,{0,0,0},{0,180,0});
     Place(Lock,!Open && LotusAngle<.05f,{0,0,0},{0,180,0});
-    Place(Stain,!Clear || PurifyTime<.8f,{0,0,-(Clear ? 165*FMath::SmoothStep(0.f,.8f,PurifyTime) : 0.)},
-        {0,180+4*FMath::Sin(.84*T),0});
+    // Fixed seal axis. The old hand-held flame is now suspended above the
+    // front petal, clear of the fingers even while the mantle is lifting.
+    Place(Spring,true,{-120,0,210+1.1*FMath::Sin(1.7*T)},{0,180,0},FVector(1.+.08*Bloom));
+    const bool Flow=Pose.Veil>.001;
+    const double Sink=-(1.-Pose.Veil)*290.;
+    Place(Stain,Flow,{0,0,Sink},{0,180+1.7*FMath::Sin(.84*T),0},FVector(Size));
+    for (int I=0;I<2;++I)
+    {
+        const double Side=I ? -1. : 1.;
+        const double Wave=FMath::Sin(T*1.46+Side*.91);
+        Pivot(Arms[I],{0,55*Side,436},{1.5*Wave,Side*1.2*FMath::Cos(T*.76+Side),
+            -Side*(Pose.Gesture+.97*Wave)});
+        const double Reach=1.+.085*Pose.Current+.014*Wave;
+        Place(Eddies[I],Flow,{0,0,1.32*Sink},{0,180+Side*(2.7*Wave+1.1*Pose.Current),0},
+              FVector(Size,Size,Size*Reach));
+    }
     for (int I=0;I<8;I++)
     {
         const double A=45.*I;
@@ -159,7 +199,7 @@ void ALotusStage::Refresh(const JinCi::Sanctum& B,float Clock,float Dt)
     Circle(Ring,Warn,{0,0,96},460-104*B.Time,-67*T);
     Circle(Halo,Warn || Open,{0,0,Warn ? 96. : 125+Lift},Warn ? 252. : 163+3*FMath::Sin(4*T),-30*T);
     Circle(Afterglow,PurifyTime>=0 && PurifyTime<1.45f,{0,0,26+FMath::Max(0.,H)},195+715*PurifyTime,42*T);
-    Place(Heart,Open,{-139,0,154+Lift},{90,0,0},FVector(.41+.035*FMath::Sin(5*T)));
+    Place(Heart,Open,{-132,0,210},{90,0,0},FVector(.365+.018*FMath::Sin(5*T)));
     Place(Bronze,B.Clean && Clear,{-266,-186,6},{0,210,0},FVector(.64));
     const bool Drop=ImpactTime>=0 && ImpactTime<1.28f;
     const double Z=384+829*(1-FMath::SmoothStep(0.f,.45f,ImpactTime))+1070*FMath::SmoothStep(.54f,1.28f,ImpactTime);

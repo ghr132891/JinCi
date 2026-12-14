@@ -2,13 +2,63 @@
 
 [Blender 源文件](JinCi_Sanctum.blend)　·　[UE 资产](../Content/Sanctum)　·　[建模与导出](../Tools/sanctum.py)　·　[UE 导入与回读](../Tools/sanctum_import.py)
 
-## 战斗信息怎样体现在造型上
+## 1.10　浊水圣母 · 邑姜之影
+
+[新版源文件](JinCi_YiJiang.blend)　·　[UE 资产](../Content/Veil)　·　[组合与导出](../Tools/yijiang.py)　·　[材质与回读](../Tools/yijiang_import.py)　·　[动作曲线](../Source/JinCi/YiJiangPose.h)
+
+[JinCi 白板](https://www.figma.com/board/PNWXKxLCyifCOk1F9SKIZC/JinCi?node-id=0-1) 第 26 区写明，上半身保留庄严金身，腰下由水祟和淤泥缠成。第 23 区底部的分镜中，额上是镂空金冠，双眼闭合，两肩披帛向后垂，掌心摊向两侧。黑色水流从腰间盘绕到池面，后方伸起两道回卷的大弧。
+
+本作把冠叶组织为五峰，胸前用珠链与水滴纹收拢，保留墨色衣褶作为净水后的下装。旧版双手捧起的清泉移到莲座前方，普通施印的目标仍是莲心。三层动作各有用途。
+
+- 双环合拢，金身微微抬掌。盘龙柱落下时，头部绕颈轴短暂俯低。腕、指与长披帛随整臂转动，耳坠与后发随头部转动。
+- 两侧卷须分别偏转，第二潮起伏更大。铜楔净水时，三组黑水用 1.04 秒下沉，露出原本藏在里面的深色衣摆。净水只去除污染，仍需避浪。
+- 锁定时镜头俯仰随人物到莲座的水平距离和台阶标高变化。起跳不改变地面参考高度。瞄准点、施印距离、莲瓣开合时机和角色碰撞保持不变。
+
+### 分件与表面
+
+| 分件 | UE LOD0 三角面 | 说明 |
+| --- | ---: | --- |
+| SM_YiVisage | 109,838 | 闭目金面、发束、垂饰和五峰镂空冠，颈轴位于源坐标 (0, 0, 465) |
+| SM_YiVesture | 88,528 | 肩颈、交领、胸饰、腰带和坐姿衣褶 |
+| SM_YiGraceL、SM_YiGraceR | 各 25,118 | 肩轴 (0, ±55, 436)，金臂、腕饰、披帛和低垂的双手 |
+| SM_YiSpate | 34,218 | 腰下主流、漩涡边缘和水滴 |
+| SM_YiEddyL、SM_YiEddyR | 16,154、17,170 | 左右回卷，入潮时增高，跟随水位变化 |
+| SM_YiSpring | 5,652 | 独立水滴与小莲灯，中心在莲座正前 120 厘米、高 210 厘米 |
+
+八件合计 321,796 个三角面，旧金身与旧黑水合计 127,876 个。沿用宝座、锁环和八片活动莲瓣。除泉灯外统一缩放为 0.86，放置后冠顶离地约 531 厘米。系统沿用半径 205 厘米的角色与相机阻挡体，八件新网格不参与碰撞。上述数据是几何量，本轮未测终战帧率。
+
+金面、金饰、织物和发束分开控制色泽与粗糙度。黑水卷须用局部空间生成流痕，叠加随视线变化的高光。墨潮使用原泉水法线纹理，以反射方向估算灯笼、立柱和金身的倒影。清水复用原正殿材质。倒影为近似投影，无法反映玩家的精确动作。殿内也保留原有的红灯、彩绘与日照，整体明度高于原画。
+
+### 新版复建与验收
+
+先运行 Blender 导出约定尺寸与 FBX，再回读现有源文件，最后独立回读 UE 资产。仅首次创建源文件时添加 `--publish`。已有源文件会受到保护。UE 回读命令默认只读，在新目录首次导入才添加 `-JinCiVeilApply`。需要工程现有的庭院水纹和地宫发光材质。
+
+```bash
+BL=/Applications/Blender.app/Contents/MacOS/Blender
+"$BL" -b --factory-startup --python-exit-code 1 -P Tools/yijiang.py -- --preview
+"$BL" -b --factory-startup --disable-autoexec Art/JinCi_YiJiang.blend --python-exit-code 1 -P Tools/yijiang_check.py
+
+E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
+ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+"$ED" "$PWD/JinCi.uproject" -ModelContextProtocolPort=8611 -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum \
+  '-ini:Engine:[ConsoleVariables]:Interchange.FeatureFlags.Import.FBX=False' \
+  -run=pythonscript -script="$PWD/Tools/yijiang_import.py" -nullrhi -unattended \
+  -nop4 -nosound -NoSplash -NoShaderCompile -NoLiveCoding -stdout -FullStdOutLogOutput
+```
+
+Blender 检查三角面、轴点、包围盒、材质槽、UV 和顶点色。正面间距按投影重叠的三角面包围盒估算，覆盖黑水 ±4° 偏转、10% 增高、下沉全程及灯座的 8% 放大。现版剩余约 5.79 厘米，侧向观察仍需实机复核。UE 成功回读会输出 `JC_VEIL_OK apply=0`。检查镜头见[美术复核](CharacterReview.md)。
+
+## 1.9 存档与沿用部件
+
+以下保留原模型数据，作为旧版的还原依据。当前版本使用其中的 SM_Throne、SM_Lock、SM_Petal 和清水材质。
+
+### 旧版战斗信息与造型
 
 沿用[原板解读](../JinCi-UE5-关卡解读.md)第 4 节与[终战设计](../Design/03-敌人与首领.md)第 5 节。敌对的异象来自黑水，金身手中的一滴清泉始终保留。冠上两只金凤相向而立，冠沿垂下青玉和珍珠，披帛在背光前展开。宽袖和交领将视线引向捧水的双手，再落到裙摆下的莲座。人物、服饰和器物采用本游戏的原创造型。
 
 玩家靠近时，最先看到的是黑色的莲瓣外壁和朱红锁纹。开甲时锁纹消失，莲瓣向外翻开，露出浅青内壁和中央发光的水滴。黑水卷须、锁纹和活动莲瓣各自独立。铜楔可以去除污染，同时保留锁纹。龙柱可以让花瓣保持打开，同时保留黑水。两种效果允许叠加。
 
-## 模型与轴点
+### 旧版模型与轴点
 
 UE 单位为厘米。O 表示莲座在池底的中心，正面指向本地 +X。闭合时组合总高 504 厘米。下表按 5 个源网格各一份计算，总计 163,824 个三角面。八片莲瓣复用同一网格，整组 12 个组件在全部可见时为 191,600 个三角面。
 
@@ -33,7 +83,7 @@ const FRotator Rotation(-66.0 * Open, Degrees, 0.0);
 
 锁纹只在完全闭合时显示。原点设在莲座底部，可直接统一收放。八道主卷须和莲瓣的初始方位相差 22.5°，卷须变化宜以竖向起伏为主，避免绕中心大幅旋转。开合与净水在逻辑层独立判定，模型无自动凸包碰撞。当前五件皆为静态网格，莲瓣有实际旋转轴，卷须和金身可分别由游戏组件移动，未设置单独的面部、披帛和触须骨骼。
 
-## 复现与检查
+### 旧版复现与检查
 
 从工程根目录运行下列命令，输出 5 个 FBX、尺寸清单与合甲、开甲两张 Blender 预览到 Saved/Sanctum。只有首次生成源文件时才追加 `--publish`，遇到已有 .blend 会退出。
 
