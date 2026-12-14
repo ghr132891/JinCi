@@ -2,9 +2,61 @@
 
 [Blender 源文件](JinCi_Rafters.blend)　·　[UE 资源目录](../Content/Rafters)　·　[造型与导出脚本](../Tools/rafters.py)　·　[导入和回读](../Tools/rafters_import.py)
 
-## 1.16　攀梁与坠落
+## 1.24　千手木伶 · 悬铃
 
-[当前组装源文件](JinCi_Theatre.blend)　·　[新增网格](../Content/Theatre)　·　[指节与步幅](../Source/JinCi/TheatrePose.h)　·　[梁廊实机装配](../Source/JinCi/RafterGallery.cpp)
+[木伶与配重的组装源文件](JinCi_Nuo.blend)　·　[九件 UE 网格与四种材质](../Content/Nuo)　·　[装配与导出](../Tools/nuo.py)　·　[动作采样](../Tools/nuo_clearance.py)　·　[插图与验收](CharacterReview.md)
+
+### 从图板到梁廊
+
+在 [JinCi FigJam](https://www.figma.com/board/PNWXKxLCyifCOk1F9SKIZC/JinCi?node-id=0-1) 第 23 区，先对照千手木伶海报里的整体姿态，再放大头部、肢体和附着物三张小图。低头偏向一侧的飞天木偶贴在暗梁下，多节长臂从拱背向外展开。幡和一高一低的旧铃垂在木臂之间。第 25 区说明其身世、倒挂行动、雨势和三索。实机仍在中井上方换手，暂未做到跨斗拱追逐。最后一索触发外配重下落，回平台另行布置主柱。
+
+| 观察位置 | 本版处理 |
+| --- | --- |
+| [粉面和铜冠](../Tools/nuo_mask.py) | 压低冠沿，缩短眉心垂饰，重做弧形眼睑、鼻翼、颊面与笑口。粉层的缺口露出深色木胎，左右两侧裂线长短不同。头在颈后球窝上偏转，倾侧保持在 9° 至 17° 之间。花瓣耳坠、冠沿纹样与具体裂线为本作设计。 |
+| [分节木臂](../Tools/nuo_limb.py) | 以两片弧木夹出能透光的狭缝，贯索从中通过。浅色磨痕沿木纤维延伸，轴头分出沉槽、铜绿与铆钉。保留 100 厘米双轴基准和原抓握解算。上手沿梁移动 112 厘米，其余十只手在预警时张开。 |
+| [六幅残幡和十二只铃](../Tools/nuo_votive.py) | 做出断边、孔洞与双尾，保留原图的深色笔触。原图文字难以辨认，幡面用自绘水滴、浪纹和双涡。两铃分开悬挂，内腔、铃舌、穿孔铜钱和玉坠可从下方看见。机关红结仍在外廊。 |
+| [木身和表面](../Tools/nuo_import.py) | 保留 1.16 的弓背结构。降低背甲红色，重新调配榆木、白粉、锈铜与双面麻布。纹理在网格本地计算。左侧补一盏无阴影冷光，把腕、肘和梁架分开。 |
+| [运动与水珠](../Source/JinCi/RafterGallery.cpp) | 弯臂时让三层挂件错开，坠落时跟随躯干翻转。水珠聚在铃下坠尖，脱落时继承挂件速度，按每平方秒 980 厘米下落。井内水珠与地面浊雨判定相互独立。 |
+
+### 组装预算
+
+| 网格 | 数量 | UE 单件三角面 | 用途 |
+| --- | ---: | ---: | --- |
+| NuoBody | 1 | 60,056 | 弓背、胸甲、颈球与支座 |
+| NuoMask | 1 | 72,052 | 面具、铜冠与耳坠 |
+| NuoLink | 24 | 4,496 | 每臂两段 |
+| NuoHand、NuoLeft | 各 6 | 1,692 | 左右掌 |
+| NuoPin | 126 | 208 | 120 个指节、6 个带铜箍的短撑 |
+| NuoNail | 60 | 268 | 每指一节弯钩 |
+| NuoVotive | 6 | 7,194 | 每组一幡双铃 |
+| NuoDew | 12 | 92 | 每只铜铃一滴水 |
+| MulingWeight | 1 | 51,240 | 沿用原盘龙配重 |
+
+按 UE 首级网格计，木伶连配重最多 398,112 个三角面，旧版 317,722。本版面具源网格 72,056 面，UE 中少 4 面。旧配重源网格 51,248 面，UE 中为 51,240 面，1.16 的记录也已按同一口径修正。七组实例合计 240 件，每组单独保留前一帧变换。坠落时收起水珠。整体不含绳索、雨区、房梁与提示环。造型部件不参与碰撞或导航。[运行帧时](Performance.md)另按固定机位测量。
+
+### 复验
+
+[动作表](../Source/JinCi/TheatrePose.h)同时供源模型、碰撞抽样与实机读取。每侧第一组挂件改从前臂中点引出短撑，另外两组从肘部引出。静态整装与 624 个动态样本中，未发现幡铃探测面与木臂、掌指、短撑、面具或其他幡铃相交。常态取 96 个时点和三档抬臂幅度，坠落取 12 个起始姿态、两档抬臂幅度与 14 个坠落时刻。检查限于幡铃局部 Z 低于 −24 厘米的面，排除挂点、水珠、场景和配重。该检查无法排除帧间穿插与完全包裹。
+
+从工程根目录运行。Blender 将临时源文件、FBX 和清单写入 `Saved/Nuo/mesh`。另加 `--preview` 可渲染组装图。仅在尚无正式源文件时使用 `--publish`。UE 默认只读，首次导入缺失资产时添加 `-JinCiNuoApply`，保留已有材质与网格。
+
+```bash
+B=/Applications/Blender.app/Contents/MacOS/Blender
+"$B" -b --factory-startup --python-exit-code 1 -P Tools/nuo.py -- --draft
+"$B" -b Saved/Nuo/mesh/Nuo.blend --python-exit-code 1 -P Tools/nuo_clearance.py
+E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
+ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+"$ED" "$PWD/JinCi.uproject" -ModelContextProtocolPort=8611 -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportRafters -JinCiImportSanctum \
+  '-ini:Engine:[ConsoleVariables]:Interchange.FeatureFlags.Import.FBX=False' \
+  -run=pythonscript -script="$PWD/Tools/nuo_import.py" -unattended -nullrhi \
+  -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding -stdout -FullStdOutLogOutput
+```
+
+检查日志中的 `JC_NUO_OK apply=0`。用 `bash Tools/jinci.sh rafters` 进入高梁，`bash Tools/nuo_reel.sh` 录制四段实机镜头。开发版可加 `-JinCiOldTheatre` 切回 1.16 木伶。旧录制脚本沿用旧版造型。
+
+## 1.16 存档　攀梁与坠落
+
+[1.16 组装源文件](JinCi_Theatre.blend)　·　[新增网格](../Content/Theatre)　·　[指节与步幅](../Source/JinCi/TheatrePose.h)　·　[梁廊实机装配](../Source/JinCi/RafterGallery.cpp)
 
 [JinCi 原板](https://www.figma.com/board/PNWXKxLCyifCOk1F9SKIZC/JinCi?node-id=0-1) 第 23 区的海报与分镜用低角度表现贴梁的弓背、垂下的笑面、竹节长臂、残幡和风铃。第 25 区说明飞天木偶受水祟侵蚀后在梁上倒行。游戏把上面两只手交给两根圆梁，下面十只手留给浊雨预警。六对臂、双梁与每侧 112 厘米的短程换手是本作的动作设计。木伶仍在井口上方，尚不能跨越斗拱追逐玩家。
 
@@ -18,9 +70,9 @@
 | TheatrePin | 120 | 208 | 每指两节带横销的木节 |
 | TheatreNail | 60 | 268 | 每指一节弯钩 |
 | TheatreVotive | 6 | 3,697 | 链环、残幡与风铃 |
-| MulingLink、MulingWeight | 24、1 | 2,692、51,248 | 沿用 1.9 的木臂和盘龙配重 |
+| MulingLink、MulingWeight | 24、1 | 2,692、51,240 | 沿用 1.9 的木臂和盘龙配重 |
 
-按 UE 导入后计数，机关偶与配重合计 317,730 个三角面，未含房梁、绳与提示环。旧版同口径为 350,196。面具导入时剔除 12 个三角面。沿用 Loom 的旧榆木、裂漆、铜锈与双面幡布。六组实例共 222 件，单独记录上一帧变换。木臂由肩、肘、腕三点确定长度，抓握侧通过双段反向运动学求肘位。手腕扣住时固定在世界坐标，松开时四指舒展，拇指从下方后撤。三索全解才同时脱梁，配重先行 130 厘米后压入坠落段。视觉部件不参与碰撞，地面雨区与三索逻辑保持原样。
+按 UE 导入后计数，机关偶与配重合计 317,722 个三角面，未含房梁、绳与提示环。旧版同口径为 350,196。面具导入时剔除 12 个三角面。沿用 Loom 的旧榆木、裂漆、铜锈与双面幡布。六组实例共 222 件，单独记录上一帧变换。木臂由肩、肘、腕三点确定长度，抓握侧通过双段反向运动学求肘位。手腕扣住时固定在世界坐标，松开时四指舒展，拇指从下方后撤。三索全解才同时脱梁，配重先行 130 厘米后压入坠落段。视觉部件不参与碰撞，地面雨区与三索逻辑保持原样。
 
 高阁外侧补木格、角部回板和顶棚。高阁单独压低天光与反弹光，用暖色照亮掌缘和脸，冷光勾出木甲。入口处的弹簧臂会在木格前缩短。新增四个阻挡盒只回应镜头通道，角色仍由原有围栏和地板阻挡。离开时恢复所在区域的照明。此版增加了两盏无阴影局部灯，几何量不能直接换算成运行帧率。
 

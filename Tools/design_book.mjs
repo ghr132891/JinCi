@@ -38,10 +38,12 @@ function image(id, file, alt) {
 async function embed(source) {
   const encoded = new Map();
   let library, prior;
-  for (const [id,path] of figures) {
+  // Keep memory bounded while encoding the native-resolution pictures.
+  const pairs = [...figures];
+  async function encode([id,path]) {
     if (existsSync(path)) {
       library ??= (await load('sharp')).default;
-      const data = await library(path).webp({lossless:true,effort:3}).toBuffer();
+      const data = await library(path).webp({lossless:true,effort:4}).toBuffer();
       if (process.argv.includes('--check')) {
         const rgba = input => library(input).ensureAlpha().raw().toBuffer();
         assert((await rgba(path)).equals(await rgba(data)), 'Different pixels in '+id);
@@ -54,6 +56,7 @@ async function embed(source) {
       encoded.set(id,old[1]);
     }
   }
+  for (let i=0;i<pairs.length;i+=3) await Promise.all(pairs.slice(i,i+3).map(encode));
   return source.replace(/__capture_([A-Za-z0-9-]+)__/g,(_,id)=>encoded.get(id));
 }
 
@@ -102,11 +105,11 @@ const mire = gallery([
   ['NewtRelic', '退水伏地　·　前肢撑住湿石，褐色水藻沿开裂的鼎壁垂到肩背。'],
 ]);
 const suspension = gallery([
-  ['Suspended', '倒悬　·　六对木臂从背脊两侧展开，残幡与风铃垂在肘下。'],
-  ['Mask', '笑面　·　贴额铜冠下，粉底沿眼角和嘴角剥落。'],
+  ['Suspended', '倒悬　·　沿着露出浅色木胎的棱边看，六对木臂从拱背两侧展开。'],
+  ['Mask', '笑面　·　木伶歪头垂眼，粉底从两边的嘴角裂开，露出深色的木胎。'],
   ['Hook', '扣梁　·　四指弯过梁面，拇指抵住下缘。'],
   ['Unhook', '退掌　·　0.75 秒后，同一只手从梁下穿过，另一只手仍在承重。'],
-  ['Filigree', '残幡　·　旧铜铃和水纹幡挂在肘下。远处的红结才是机关。'],
+  ['Filigree', '悬铃　·　残幡在下摆分成两尾，旁边吊着一高一低两只旧铃。解索要去外廊找红结。'],
   ['Impact', '坠落　·　松开第三索 0.70 秒后，盘龙配重压下木背。'],
 ]);
 const apparition = gallery([

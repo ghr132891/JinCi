@@ -263,3 +263,27 @@ bash Tools/benchmark.sh LanOld2 oldyun
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/LanOld[12].csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/LanFirst[12].csv
 ```
+
+## 1.24 千手木伶 · 梁廊
+
+苹果 M4、24 GB、Metal、UE 5.9 Mac Development，1920 × 1080，精细阴影。复用 Suspended 的相机位置 (1860, 3840, 4620) 厘米、目标 (2900, 3950, 4800) 厘米、水平视场角 54°。相机与游戏状态固定，木伶仍按实时钟换手、转头和摆动。两版均载入 5,524 个梁廊静态部件，关闭输入、界面与存档。对照切换的是木伶整套网格、材质、挂件动作和左侧一盏补光。新版多 6 枚短撑和 12 枚水珠。
+
+各次独立启动，不同时录屏、编译或跑其他进程的路线测试。取每轮 520 帧中的后 400 帧，按旧、新、新、旧顺序记录。
+
+| 版本 | 两轮均值（毫秒） | 800 帧均值（毫秒） | 帧 / 秒 | P95（毫秒） | GPU（毫秒） | 游戏线程（毫秒） |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1.23 使用的木伶 | 17.46 / 17.14 | 17.30 | 57.80 | 19.14 | 16.80 | 1.45 |
+| 1.24 悬铃 | 17.76 / 17.85 | 17.80 | 56.17 | 19.16 | 17.38 | 1.49 |
+
+新版平均每帧增加 0.50 毫秒，GPU 均值增加 0.58 毫秒，游戏线程增加 0.04 毫秒。P95 相差 0.02 毫秒。两版都未稳定达到 60 帧。这里没有追踪镜头、浊雨、玩家输入和坠落开销。后续可在游玩距离单独对比肘轴细节与局部补光的成本。固定步长的短片不参与性能统计。
+
+复测需使用新标签。
+
+```bash
+bash Tools/benchmark.sh NuoOld1 oldtheatre
+bash Tools/benchmark.sh NuoFirst1 theatre
+bash Tools/benchmark.sh NuoFirst2 theatre
+bash Tools/benchmark.sh NuoOld2 oldtheatre
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/NuoOld[12].csv
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/NuoFirst[12].csv
+```

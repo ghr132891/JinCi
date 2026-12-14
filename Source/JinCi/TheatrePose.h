@@ -17,6 +17,14 @@ inline Contact Traverse(int I,double T)
     return {57.+(Phase<.5 ? 1. : -1.)*(Slide*112.-56.),19.*Open,59.*Lift,1.-Open};
 }
 
+// Nuo offerings. Keep these tables in local centimetres (+Y side).
+// The artist assembly and offline motion probe read these same values.
+constexpr Point NuoHang[]={{-38,90,-98},{-50,0,0},{-24,12,-9}};
+constexpr double NuoSocket[]={0.5,0,0};
+constexpr double NuoScale[]={0.98,1.06,0.81};
+constexpr double NuoFan[]={0,7,1,-7,8,-9};
+constexpr Point NuoFinial[]={{-13,-33,-123},{17,-32,-180}};
+
 struct Digit { Point Root,Lengths; double Splay,Radius; };
 constexpr Digit Digits[]={
     {{1,-11.25,34.3},{23,17,14},-14,3.75},

@@ -55,7 +55,17 @@ private:
     UPointLightComponent* WarningLamp=nullptr;
     TArray<Piece*> Drawables;
     TArray<FTransform> Scratch;
-    TArray<FTransform> PreviousPose[6];
+    TArray<FTransform> PreviousPose[7];
+    UInstancedStaticMeshComponent* Dew=nullptr;
+    struct Runoff
+    {
+        FVector Start=FVector::ZeroVector;
+        FVector Previous=FVector::ZeroVector;
+        FVector Velocity=FVector::ZeroVector;
+        double Age=-1;
+    };
+    Runoff Beads[12];
+    double LastDewTime=-1;
     int32 LastMask=-1;
     bool Built=false;
     void BuildEffects();

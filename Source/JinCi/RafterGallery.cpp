@@ -10,7 +10,18 @@
 
 namespace Rafter
 {
-    enum Form { BeamBox, Turning, RoundBead, StoneLamp, Effigy, Wing, Knot, BellWeight, Halo, Tide, Visage, Limb, RightHand, LeftHand, Votive, Pin, Nail, Forms };
+    bool Theatre()
+    {
+#if UE_BUILD_SHIPPING
+        return false;
+#else
+        static const bool Old=FParse::Param(FCommandLine::Get(),TEXT("JinCiOldTheatre")) ||
+                              FParse::Param(FCommandLine::Get(),TEXT("JinCiTheatreReel"));
+        return Old;
+#endif
+    }
+
+    enum Form { BeamBox, Turning, RoundBead, StoneLamp, Effigy, Wing, Knot, BellWeight, Halo, Tide, Visage, Limb, RightHand, LeftHand, Votive, Pin, Nail, Droplet, Forms };
     enum Coat { OakBoard, Vermilion, AshlarStone, PaleStone, GreyTile, ScrollWork, OldBrass, Malachite, SilkRed, Charcoal, Azure, NativeSurface, Coats };
 }
 
@@ -21,14 +32,20 @@ ARafterGallery::ARafterGallery()
     if (IsRunningCommandlet() && (FParse::Param(FCommandLine::Get(),TEXT("JinCiImportGrotto"))
         || FParse::Param(FCommandLine::Get(),TEXT("JinCiImportRafters"))
         || FParse::Param(FCommandLine::Get(),TEXT("JinCiImportPilgrim")))) return;
+    const bool Old=Rafter::Theatre();
     for (const TCHAR* Name : {TEXT("/Engine/BasicShapes/Cube"),TEXT("/Engine/BasicShapes/Cylinder"),
         TEXT("/Engine/BasicShapes/Sphere"),TEXT("/Game/Grotto/SM_Lamp"),
-        TEXT("/Game/Theatre/SM_TheatreBody"),TEXT("/Game/Rafters/SM_Feather"),
+        Old ? TEXT("/Game/Theatre/SM_TheatreBody") : TEXT("/Game/Nuo/SM_NuoBody"),TEXT("/Game/Rafters/SM_Feather"),
         TEXT("/Game/Rafters/SM_Tassel"),TEXT("/Game/Loom/SM_MulingWeight"),
         TEXT("/Game/Pilgrim/SM_Halo"),TEXT("/Game/Pilgrim/SM_Tide"),
-        TEXT("/Game/Theatre/SM_TheatreMask"),TEXT("/Game/Loom/SM_MulingLink"),
-        TEXT("/Game/Theatre/SM_TheatreHand"),TEXT("/Game/Theatre/SM_TheatreLeft"),TEXT("/Game/Theatre/SM_TheatreVotive"),
-        TEXT("/Game/Theatre/SM_TheatrePin"),TEXT("/Game/Theatre/SM_TheatreNail")})
+        Old ? TEXT("/Game/Theatre/SM_TheatreMask") : TEXT("/Game/Nuo/SM_NuoMask"),
+        Old ? TEXT("/Game/Loom/SM_MulingLink") : TEXT("/Game/Nuo/SM_NuoLink"),
+        Old ? TEXT("/Game/Theatre/SM_TheatreHand") : TEXT("/Game/Nuo/SM_NuoHand"),
+        Old ? TEXT("/Game/Theatre/SM_TheatreLeft") : TEXT("/Game/Nuo/SM_NuoLeft"),
+        Old ? TEXT("/Game/Theatre/SM_TheatreVotive") : TEXT("/Game/Nuo/SM_NuoVotive"),
+        Old ? TEXT("/Game/Theatre/SM_TheatrePin") : TEXT("/Game/Nuo/SM_NuoPin"),
+        Old ? TEXT("/Game/Theatre/SM_TheatreNail") : TEXT("/Game/Nuo/SM_NuoNail"),
+        Old ? TEXT("/Engine/BasicShapes/Sphere") : TEXT("/Game/Nuo/SM_NuoDew")})
     {
         ConstructorHelpers::FObjectFinder<UStaticMesh> Found(Name);
         Shapes.Add(Found.Object);
@@ -402,6 +419,7 @@ void ARafterGallery::Build()
     for (int I=-8;I<=8;++I)
         Put(BeamBox,Vermilion,Origin+FVector(I*98.,0,947),{16,1310,36});
     Light(Origin+FVector(-321,104,247),FLinearColor(1,.71,.44),18600,674);
+    if (!Theatre()) Light(Origin+FVector(-205,-362,346),FLinearColor(.47,.79,.91),12800,621);
     Light(Origin+FVector(307,-195,423),FLinearColor(.38,.72,1),25250,832);
     int32 Drawn=0;
     for (int I=0;I<int(Forms)*int(Coats);++I)
@@ -462,6 +480,7 @@ void ARafterGallery::BuildEffects()
     Votives=Instances(Votive);
     Pins=Instances(Pin);
     Nails=Instances(Nail);
+    if (!Theatre()) Dew=Instances(Droplet);
     Weight=Create(BellWeight);
     LiftCord=Create(Turning,OakBoard);
     for (int I=0;I<2;++I)
@@ -497,7 +516,10 @@ void ARafterGallery::BuildEffects()
     WarningLamp->SetCastShadows(false);
     WarningLamp->SetVisibility(false);
     WarningLamp->RegisterComponent();
-    Scratch.Reserve(120);
+    Scratch.Reserve(126);
+    UE_LOG(LogTemp,Display,TEXT("JC_NUO body=%s mask=%s link=%s votive=%s"),
+           *Doll->GetStaticMesh()->GetName(),*MaskFace->GetStaticMesh()->GetName(),
+           *Links->GetStaticMesh()->GetName(),*Votives->GetStaticMesh()->GetName());
 }
 
 bool ARafterGallery::Ready() const
@@ -511,9 +533,9 @@ bool ARafterGallery::Ready() const
             Part->GetCollisionEnabled()!=ECollisionEnabled::NoCollision) return false;
     if (Doll->IsVisible())
     {
-        const UInstancedStaticMeshComponent* Parts[]={Links,Palms[0],Palms[1],Votives,Pins,Nails};
-        constexpr int32 Counts[]={24,6,6,6,120,60};
-        for (int I=0;I<6;++I)
+        const UInstancedStaticMeshComponent* Parts[]={Links,Palms[0],Palms[1],Votives,Pins,Nails,Dew};
+        const int32 Counts[]={24,6,6,6,Dew ? 126 : 120,60,12};
+        for (int I=0;I<(Dew && Dew->IsVisible() ? 7 : 6);++I)
         {
             FTransform Prev;
             const int32 Count=Counts[I];
@@ -521,7 +543,7 @@ bool ARafterGallery::Ready() const
                 !Parts[I]->GetInstancePrevTransform(Count-1,Prev) || !Prev.IsValid()) return false;
         }
     }
-    return Drawables.Num()==3+2*6+3*5+7+7 && WarningLamp->IsRegistered();
+    return Drawables.Num()==3+2*6+3*5+7+7+(Dew ? 1 : 0) && WarningLamp->IsRegistered();
 }
 
 void ARafterGallery::Refresh(const JinCi::Canopy& C,float Time,float FallTime)
@@ -613,12 +635,16 @@ void ARafterGallery::Refresh(const JinCi::Canopy& C,float Time,float FallTime)
     Place(Doll,OnStage,Silhouette,DollPose);
     Place(Weight,OnStage,Cap,CapPose);
     Cord(LiftCord,Alive,Center+805*Up,Cap+CapPose.RotateVector(217*Up),11.);
+    const bool Old=Rafter::Theatre();
+    // The mask turns around the socket behind the temple. Maintain the
+    // sideways tilt even at the lightest point in its nod.
+    const double Cant=Old ? -6.+6.*FMath::Cos(Clock*1.26) : -13.+4.*FMath::Cos(Clock*1.26);
     const FQuat Nod=FRotator(-19.-7.*Gesture-12.*After+3.*FMath::Sin(Clock*1.31),
-                             6.+11.*FMath::Sin(Clock*.82),-6.+6.*FMath::Cos(Clock*1.26)).Quaternion();
+                             (Old ? 6. : 10.)+11.*FMath::Sin(Clock*.82),Cant).Quaternion();
     const FVector Neck(98,0,190);
     Place(MaskFace,OnStage,Body.TransformPosition(Neck+Nod.RotateVector(FVector(21,0,-14))),DollPose*Nod,FVector(.91));
 
-    FTransform Fingers[2][6], Paper[6];
+    FTransform Fingers[2][6], Paper[6], Supports[6];
     int Pennants=0;
     for (int I=0;I<2;++I)
     {
@@ -641,7 +667,9 @@ void ARafterGallery::Refresh(const JinCi::Canopy& C,float Time,float FallTime)
             constexpr double Widths[]={1.05,1.,1.09,1.,.86,.89};
             const double Width=Widths[J];
             const FVector Shoulder=Mirror(A.Base);
-            const double Lilt=(1.-After)*Side*(J==1 ? -12. : J==2 ? 8. : -6.);
+            // Open the lower fan away from the mouth. Keep the climbing pair
+            // entirely on its two-bone solve and fold all arms on impact.
+            const double Lilt=(1.-After)*(Side*(J==1 ? -12. : J==2 ? 8. : -6.)+(Old ? 0. : NuoFan[J]));
             FVector Elbow=Shoulder+Rotate(Mirror(A.Elbow)-Shoulder,Angle.Shoulder+Lilt);
             FVector Wrist=Elbow+Rotate(Mirror(A.Wrist)-Mirror(A.Elbow),Angle.Elbow+Lilt*1.31);
             if (!J)
@@ -679,10 +707,24 @@ void ARafterGallery::Refresh(const JinCi::Canopy& C,float Time,float FallTime)
             if (J%2)
             {
                 // Pendants hang in world gravity, not in the spinning rod frame.
-                const double Phase=Clock*2.34+Side*1.17+J;
-                const FRotator Swing(6*FMath::Cos(Phase)+After*37.,Yaw+Side*17.+9*FMath::Sin(Phase),
-                                      (6.+12.*Gesture)*FMath::Sin(Phase)-Side*After*25.);
-                Paper[Pennants++]=FTransform(Swing,Body.TransformPosition(Elbow),FVector(J==3 ? 1.06 : J==1 ? .98 : .81));
+                const double Phase=Clock*2.34+Side*1.17+J-(Old ? 0. : .38*J);
+                const double Turn=Old ? 0. : Side*7.*FMath::Sin(1.7*Clock+.73*J);
+                const FRotator Swing((Old ? 6. : 3.)*FMath::Cos(Phase)+After*(Old ? 37. : -8.),
+                                      Yaw+Side*17.+9*FMath::Sin(Phase)+Turn+(Old ? 0. : 22.*After),
+                                      (Old ? 6.+12.*Gesture : 4.+3.*Gesture)*FMath::Sin(Phase)+
+                                          After*(Old ? -Side*25. : 14.));
+                FVector Eye=Elbow;
+                if (!Old)
+                {
+                    // Mount each hanger behind the swinging forearm on a
+                    // short pin. The lowest pair must also clear the cheeks.
+                    Eye+=Mirror(NuoHang[J/2]);
+                    const FVector Socket=FMath::Lerp(Elbow,Wrist,NuoSocket[J/2]);
+                    const FVector Stem=Eye-Socket;
+                    Supports[Pennants]=FTransform(DollPose*FRotationMatrix::MakeFromZX(Stem,Up).ToQuat(),
+                                                  Body.TransformPosition(Socket),FVector(2.84,2.84,Stem.Size()*.1));
+                }
+                Paper[Pennants++]=FTransform(Swing,Body.TransformPosition(Eye),FVector(NuoScale[J/2]));
             }
         }
     }
@@ -721,9 +763,43 @@ void ARafterGallery::Refresh(const JinCi::Canopy& C,float Time,float FallTime)
             }
         }
     }
+    if (!Old) Scratch.Append(Supports,Pennants);
     Paint(Pins,&PreviousPose[4]);
     Scratch.Append(Tips,N);
     Paint(Nails,&PreviousPose[5]);
+
+    if (Dew)
+    {
+        // Water accumulates at the two finials. On shedding, retain the
+        // velocity of the swinging bell and fall independently into the well.
+        const double Dt=T-LastDewTime;
+        if (Alive) for (int I=0;I<12;++I)
+        {
+            Runoff& Bead=Beads[I];
+            const Point& End=NuoFinial[I%2];
+            const FVector Finial=Paper[I/2].TransformPosition(FVector(End.X,End.Y,End.Z));
+            const double Period=1.26+.109*(I%5);
+            const double Age=FMath::Frac(T/Period+.381966*I)*Period;
+            const double Air=FMath::Max(0.,Age-(Period-.68));
+            const double Size=Ease(Age/.31)*(1.-Ease((Air-.52)/.16));
+            const bool Reset=LastDewTime<0. || Dt<=0. || Dt>.15;
+            if (Reset || Air<=0. || Bead.Age<=0.)
+            {
+                Bead.Velocity=Reset ? FVector::ZeroVector : ((Finial-Bead.Previous)/Dt).GetClampedToMaxSize(75.);
+                Bead.Start=Finial-Bead.Velocity*(Reset ? 0. : Air);
+            }
+            const bool Emitted=Bead.Age>Air;
+            Bead.Previous=Finial;
+            Bead.Age=Air;
+            const FVector Pos=Bead.Start+Air*Bead.Velocity-Up*(490.*Air*Air);
+            const double Radius=FMath::Max(.02,Size);
+            Scratch.Emplace(FQuat::Identity,Pos,FVector(Radius,Radius,Radius*(1.+2.4*Air)));
+            // Do not draw a velocity streak from a spent drop to a new one.
+            if ((Emitted || Reset) && PreviousPose[6].IsValidIndex(I)) PreviousPose[6][I]=Scratch.Last();
+        }
+        LastDewTime=Alive ? T : -1.;
+        Paint(Dew,&PreviousPose[6]);
+    }
 
     // One anchored knot on each outer half of the gallery. Retraction is
     // visual only, so a restored save doesn't replay an old release event.

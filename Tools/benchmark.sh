@@ -4,8 +4,8 @@ set -euo pipefail
 set -C  # Also refuse a competing writer that appears after the existence check.
 export LC_ALL=C
 cd "$(dirname "$0")/.."
-if [[ ( $# != 1 && $# != 2 ) || ( ${2:-court} != court && ${2:-court} != oldyun && ${2:-court} != sanctuary && ${2:-court} != cypress && ${2:-court} != oldtree && ${2:-court} != cistern && ${2:-court} != oldmire && ${2:-court} != oldcourt && ${2:-court} != columns && ${2:-court} != oldcolumns ) || ! ${1:-} =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ]]; then
-    echo "Usage: bash Tools/benchmark.sh LABEL [court|oldyun|sanctuary|cypress|oldtree|cistern|oldmire|oldcourt|columns|oldcolumns] (1-64 letters, digits, _ or -, start with a letter or digit)" >&2
+if [[ ( $# != 1 && $# != 2 ) || ( ${2:-court} != court && ${2:-court} != oldyun && ${2:-court} != sanctuary && ${2:-court} != cypress && ${2:-court} != oldtree && ${2:-court} != cistern && ${2:-court} != oldmire && ${2:-court} != oldcourt && ${2:-court} != columns && ${2:-court} != oldcolumns && ${2:-court} != theatre && ${2:-court} != oldtheatre ) || ! ${1:-} =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ]]; then
+    echo "Usage: bash Tools/benchmark.sh LABEL [court|oldyun|sanctuary|cypress|oldtree|cistern|oldmire|oldcourt|columns|oldcolumns|theatre|oldtheatre] (1-64 letters, digits, _ or -, start with a letter or digit)" >&2
     exit 2
 fi
 E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
@@ -26,6 +26,12 @@ scene=(-JinCiCourt)
 expected='JC_BENCH point=court pitch=-10 yaw=0 input=0 save=0'
 if [[ $room == oldyun ]]; then
     scene+=(-JinCiOldYun)
+elif [[ $room == theatre || $room == oldtheatre ]]; then
+    scene+=(-JinCiNuoBench)
+    if [[ $room == oldtheatre ]]; then
+        scene+=(-JinCiOldTheatre)
+    fi
+    expected='JC_BENCH point=rafters ready=1 input=0 save=0'
 elif [[ $room == sanctuary ]]; then
     scene=(-JinCiSanctum -JinCiMask=2)
     expected='JC_BENCH point=sanctuary phase=2 water=60 side=110 input=0 save=0'
@@ -77,6 +83,13 @@ if sys.argv[2]=="sanctuary":
     if not all(marker in text for marker in ("JC_LIGHT region=sanctuary", "JC_REGALIA ready=1 meshes=8 radius=205",
                                             "JC_SANCTUM_HALL pieces=", "JC_ART_CAMERA eye=")):
         raise SystemExit(f"{log}: missing altar, fixed camera or hall lighting")
+elif sys.argv[2] in ("theatre","oldtheatre"):
+    model="Nuo" if sys.argv[2]=="theatre" else "Theatre"
+    link="Muling" if model=="Theatre" else model
+    if not all(marker in text for marker in ("JC_LIGHT region=loft", "JC_RAFTERS ready=1",
+            f"JC_NUO body=SM_{model}Body mask=SM_{model}Mask link=SM_{link}Link votive=SM_{model}Votive",
+            "JC_ART_CAMERA eye=X=1860.000 Y=3840.000 Z=4620.000")):
+        raise SystemExit(f"{log}: expected {model} and fixed loft camera")
 elif sys.argv[2] in ("cistern","oldmire"):
     new=sys.argv[2]=="cistern"
     model="SK_Abyss" if new else "SK_Mire"

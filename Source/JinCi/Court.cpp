@@ -304,6 +304,7 @@ void ACourtRunner::BeginPlay()
               FParse::Param(FCommandLine::Get(),TEXT("JinCiChiLongReel")) ? 280 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiTheatreStudy")) ? 230 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiTheatreReel")) ? 240 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiNuoReel")) ? 240 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiRegaliaStudy")) ? 250 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiRegaliaReel")) ? 251 : 81;
     }
@@ -329,6 +330,18 @@ void ACourtRunner::BeginPlay()
             ArtCamera(Palace::Third+FVector(352,318,543),Palace::Third+FVector(16,-12,109),52);
             UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=cistern depth=%d water=%d input=0 save=0"),
                 Depth(),int32(Below.Height()));
+        }
+        else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiNuoBench")))
+        {
+            Progress.Phase=PondPhase::Exposed;
+            Bells[0].Clean(100); Bells[1].Clean(100);
+            Drain=Court::Duration;
+            Sync();
+            OpenLoft();
+            if (auto* PC=Cast<APlayerController>(Controller))
+                if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+            ArtCamera({1860,3840,4620},{2900,3950,4800},54);
+            UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=rafters ready=%d input=0 save=0"),int(Gallery && Gallery->Ready()));
         }
         else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiColumnsBench")))
         {
@@ -1130,7 +1143,7 @@ void ACourtRunner::Advance(float Dt)
     Time+=Dt;
 #if !UE_BUILD_SHIPPING
     // Hold the encounter at mid water but let the swimming cycle run.
-    if (FixedView && Depth()==3) return;
+    if (FixedView && (Depth()==3 || Gallery)) return;
 #endif
     auto Reduce=[Dt](float& Clock){ Clock=FMath::Max(0.f,Clock-Dt); };
     Reduce(FlashFor); Reduce(Turning); Reduce(WaveGap);
@@ -1833,11 +1846,12 @@ void ACourtRunner::TakeProof(float Dt)
     }
     if (Stage==240)
     {
+        static const bool Nuo=FParse::Param(FCommandLine::Get(),TEXT("JinCiNuoReel"));
         const int Take=TestInput/114,Offset=TestInput%114-24;
         auto* Director=CastChecked<APlayerController>(Controller);
         if (Take==4)
         {
-            UE_LOG(LogTemp,Display,TEXT("JC_THEATRE_REEL frames=360 fps=30"));
+            UE_LOG(LogTemp,Display,TEXT("JC_%s_REEL frames=360 fps=30"),Nuo ? TEXT("NUO") : TEXT("THEATRE"));
             Stage=241;
             FPlatformMisc::RequestExit(false);
             return;
@@ -1861,7 +1875,7 @@ void ACourtRunner::TakeProof(float Dt)
             Camera->SetActorLocationAndRotation(Eye,(Focus-Eye).Rotation());
         if (Offset>=0)
             FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
-                FString::Printf(TEXT("Theatre/reel/Theatre_%04d.png"),Take*90+Offset),false,false);
+                FString::Printf(TEXT("%s_%04d.png"),Nuo ? TEXT("Nuo/reel/Nuo") : TEXT("Theatre/reel/Theatre"),Take*90+Offset),false,false);
         ++TestInput;
         return;
     }
