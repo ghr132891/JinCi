@@ -36,7 +36,9 @@ void ACourtHUD::DrawEncounter(const ACourtRunner& R,float S,float W,float H)
         const TCHAR* Lines[]={TEXT("未借外力，莲心自明"),TEXT("铜楔止浊，清波复流"),
             TEXT("龙柱破障，清泉再涌"),TEXT("铜楔止浊，龙柱开莲")};
         Text(R.Boss.ReplayOnly ? TEXT("回 望    ·    晋 水 归 清") : TEXT("晋 水 归 清"),Mid,11,Gold,1.54f);
-        Text(Lines[B.Outcome],Mid,H-80,Paper,1.48f);
+        if (B.EndingTime>=7 && R.Intro.Epilogue(true))
+            Text(TEXT("渠尺上的两条墨线只剩一条。那个「归」字也跟着散了。"),Mid,H-80,Paper,1.27f);
+        else Text(Lines[B.Outcome],Mid,H-80,Paper,1.48f);
         Text(R.SaveFailed ? TEXT("结局未能保存，正在重试") : TEXT("空格    跳过回望"),Mid,H-40,R.SaveFailed ? Red : Faint);
         return;
     }

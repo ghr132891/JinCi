@@ -1,0 +1,84 @@
+"""Read-only acceptance checks across all nine UE detail-map test processes."""
+from pathlib import Path
+import hashlib
+import re
+import struct
+import zlib
+
+ROOT = Path(__file__).resolve().parents[1]
+PROOF = ROOT / "Saved" / "DetailProof"
+BINARY = ROOT / "Binaries" / "Mac" / "libUnrealEditor-JinCi.dylib"
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def inspect_log(name, *markers):
+    path = PROOF / (name + ".txt")
+    if BINARY.exists():
+        require(path.stat().st_mtime >= BINARY.stat().st_mtime, f"{name} 早于当前游戏模块，请复测")
+    text = path.read_text(encoding="utf-8", errors="replace")
+    for marker in ("LoadMap(/Game/Maps/L_JinCi_Detail)", "LogExit: Exiting.", *markers):
+        require(marker in text, f"{name} 缺少 {marker}")
+    for error in ("JC_FAIL", ": Error:", "Fatal error:", "missing usage flag", "Failed to compile Material"):
+        require(error not in text, f"{name} 出现 {error}")
+    return text
+
+
+def inspect_frame(name, started):
+    path = PROOF / f"{name}.png"
+    require(path.stat().st_mtime_ns > started, f"{name} 为旧截图")
+    data = path.read_bytes()
+    require(data[:8] == b"\x89PNG\r\n\x1a\n", f"{name} 的文件头损坏")
+    require(struct.unpack(">II", data[16:24]) == (1400, 850), f"{name} 的分辨率不符")
+    pos, payload = 8, False
+    while pos + 12 <= len(data):
+        size = int.from_bytes(data[pos:pos+4], "big")
+        kind = data[pos+4:pos+8]
+        end = pos + 8 + size
+        require(end + 4 <= len(data), f"{name} 的数据被截断")
+        crc = int.from_bytes(data[end:end+4], "big")
+        require(zlib.crc32(data[pos+4:end]) == crc, f"{name} 的 PNG 校验失败")
+        payload |= kind == b"IDAT" and size > 0
+        pos = end + 4
+        if kind == b"IEND":
+            require(pos == len(data) and payload, f"{name} 缺图像或有未读数据")
+            return hashlib.sha256(data).digest()
+    raise ValueError(f"{name} 缺少 PNG 结束标记")
+
+
+def main():
+    for name, walk, dive, order, used in (("run", "15 clues=1 pages=7", 0, "012", 3),
+                                          ("sneak", "0 clues=2 pages=0", 1, "210", 2)):
+        log = inspect_log(name, "JC_WALK_COMPLETE lessons=" + walk,
+                          f"JC_PALACE_COMPLETE plunge={dive}", "JC_RAFTERS_COMPLETE order=" + order,
+                          f"JC_ENDING_LOAD used={used} prepared=3", "JC_PRIOR_JOURNAL versions=1,2,3",
+                          "JC_PASS full court traversal")
+        if name == "run":
+            for check in ("JC_PRACTICE_RESET entries=3 launch_preserves=1 future_guard=1",
+                          "JC_BOOKS slots=3 manual_fallback=1 overwrite=guarded empty_path=1",
+                          "JC_POSTSCRIPT pages=6 replay=0"):
+                require(check in log, f"缺少 {check}")
+    inspect_log("archive-Write", "JC_ARCHIVE Write keyboard=1 migrated=3 auto=2 manual=1")
+    inspect_log("archive-Resume", "JC_ARCHIVE Resume keyboard=1 migrated=1,2,3",
+                "manual=1 auto=2 isolated=1 f9_after_manual=1")
+    for mask in range(4):
+        log = inspect_log(f"end-{mask}", f"JC_SANCTUM_PASS mask={mask} used={mask}",
+                          f"JC_ENDING_LOAD used={mask} prepared={mask}", "JC_REPLAY_RETURN",
+                          f"JC_PASS sanctum traversal mask={mask}")
+        if mask == 0:
+            require("JC_SANCTUM_RETRY" in log, "未验证无准备重试")
+    shots = re.findall(r'Tracing Screenshot "(JinCi_\w+)"', inspect_log("proof"))
+    command = (ROOT / "Tools/jinci.sh").read_text()
+    expected = ["JinCi_" + s for s in re.search(r"for image in (Start [^;]+); do", command)[1].split()]
+    require(len(shots) == len(set(expected)) and set(shots) == set(expected), "截图清单与实机输出不符")
+    started = (ROOT / "Saved/proof.started").stat().st_mtime_ns
+    hashes = {inspect_frame(frame, started) for frame in shots}
+    require(len(hashes) == len(shots), "存在重复画面，请检查取景或载入")
+    print(f"通过    两条路线、两次存档进程、四种终战、{len(shots)} 张独立实机截图")
+
+
+if __name__ == "__main__":
+    main()

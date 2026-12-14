@@ -1,13 +1,18 @@
 #include "Court.h"
 #include "WaterPalace.h"
+#include "RafterGallery.h"
+#include "TempleWalk.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/Crc.h"
+#include "GameFramework/PlayerController.h"
+#include "Misc/DateTime.h"
+#include "InputCoreTypes.h"
 
 using namespace JinCi;
 namespace Expedition
 {
     // Two alternating journals. Only a stable phase and a safe floor are stored.
-    constexpr int LegacySize=19, Entries=21;
+    constexpr int LegacySize=19, GateSize=21, IntroSize=25, Entries=37;
     // The trailer is always the final eight bytes, including for v1 journals.
     static int Size(const TArray<uint8>& Record) { return Record.Num()-8; }
     static uint32 Read(const TArray<uint8>& Record,int Offset)
@@ -23,10 +28,12 @@ namespace Expedition
     static bool Valid(const TArray<uint8>& Data)
     {
         const int N=Size(Data);
-        if ((N!=LegacySize && N!=Entries) || Data[0]!='J' || Data[1]!='C' ||
-            Data[2]!=(N==LegacySize ? 1 : 2) ||
+        if ((N!=LegacySize && N!=GateSize && N!=IntroSize && N!=Entries) || Data[0]!='J' || Data[1]!='C' ||
+            Data[2]!=(N==LegacySize ? 1 : N==GateSize ? 2 : N==IntroSize ? 3 : 4) ||
             Read(Data,N+4)!=FCrc::MemCrc32(Data.GetData(),N+4)) return false;
-        if (N==Entries)
+        if (N>=IntroSize && (Data[21]>63 || Data[22]>3 || Data[23]>15 || Data[24]>2 ||
+            (Data[24] && Data[7]) || (Data[3]!=3 && (Data[21]&56)))) return false;
+        if (N>=GateSize)
         {
             // 9 cleared projections, one cloak preference and the gate latch.
             if (Data[20]>7 || (Data[3]!=3 && (Data[19] || Data[20])) ||
@@ -54,10 +61,26 @@ namespace Expedition
         if (Puzzle.Large>0 && Puzzle.Large<5 && Puzzle.Small>0 && Puzzle.Small<3) return false;
         return true;
     }
-    static uint32 Latest(const FString& Prefix,TArray<uint8>& Best)
+    static bool Newer(const FString& Prefix)
+    {
+        for (const auto* Suffix : {TEXT("_A"),TEXT("_B"),TEXT("_M"),TEXT("_N")})
+        {
+            TArray<uint8> D;
+            if (UGameplayStatics::DoesSaveGameExist(Prefix+Suffix,0) &&
+                UGameplayStatics::LoadDataFromSlot(D,Prefix+Suffix,0) && D.Num()>=3 &&
+                D[0]=='J' && D[1]=='C' && D[2]>4) return true;
+        }
+        return false;
+    }
+    static uint32 Generation(const TArray<uint8>& Data)
+    {
+        return Size(Data)==Entries ? Read(Data,33) : 0;
+    }
+    static uint32 Latest(const FString& Prefix,TArray<uint8>& Best,bool Manual=false)
     {
         uint32 Serial=0;
-        for (const TCHAR* Suffix : {TEXT("_A"),TEXT("_B")})
+        Best.Reset();
+        for (const TCHAR* Suffix : {Manual ? TEXT("_M") : TEXT("_A"),Manual ? TEXT("_N") : TEXT("_B")})
         {
             TArray<uint8> Attempt;
             if (UGameplayStatics::DoesSaveGameExist(Prefix+Suffix,0) &&
@@ -70,19 +93,83 @@ namespace Expedition
         }
         return Serial;
     }
+
+    // Autosaves and manual saves each retain a verified previous copy. The
+    // generation changes only on confirmed replacement of a journey.
+    static bool Commit(const FString& Prefix,TArray<uint8>& Data,uint32 Seconds,uint32 GenerationId,bool Manual)
+    {
+        if (Data.Num()!=IntroSize || Newer(Prefix)) return false;
+        TArray<uint8> Old;
+        const uint32 Serial=Latest(Prefix,Old,Manual)+1;
+        if (!Serial) return false;
+        Write(Data,Seconds);
+        Write(Data,uint32(FDateTime::UtcNow().ToUnixTimestamp()));
+        Write(Data,GenerationId);
+        Write(Data,Serial);
+        Write(Data,FCrc::MemCrc32(Data.GetData(),Data.Num()));
+        const FString Slot=Prefix+(Manual ? (Serial%2 ? TEXT("_M") : TEXT("_N")) :
+                                          (Serial%2 ? TEXT("_A") : TEXT("_B")));
+        TArray<uint8> Verify;
+        return Valid(Data) && UGameplayStatics::SaveDataToSlot(Data,Slot,0) &&
+            UGameplayStatics::LoadDataFromSlot(Verify,Slot,0) && Verify==Data;
+    }
+
+    static uint32 Load(const FString& Prefix,TArray<uint8>& Best,bool Manual)
+    {
+        if (Newer(Prefix)) return 0;
+        TArray<uint8> Auto,Backup;
+        const uint32 A=Latest(Prefix,Auto);
+        const uint32 B=Latest(Prefix,Backup,true);
+        if (B && (!A || Generation(Backup)>Generation(Auto) ||
+                  (Manual && Generation(Backup)==Generation(Auto))))
+        {
+            Best=MoveTemp(Backup);
+            return B;
+        }
+        if (Manual || !A) return 0;
+        Best=MoveTemp(Auto);
+        return A;
+    }
+
+    static FJinCiJourneyCard Describe(const TArray<uint8>& Data)
+    {
+        FJinCiJourneyCard Card;
+        Card.Valid=true;
+        Card.Clear=Data[18]!=0;
+        const TCHAR* Floor[]={TEXT("献殿"),TEXT("镇水前殿"),TEXT("引泉回廊"),TEXT("听水潭")};
+        Card.Place=Data[7]==0 && Data[3]==1 ? TEXT("南廊机关") : Floor[Data[7]];
+        if (Data[2]>=3)
+        {
+            if (Data[24]) Card.Place=Data[24]==1 ? TEXT("山门听水") : TEXT("水镜台");
+            Prologue Pages;
+            Pages.Restore(Data[21],Data[22],Data[23]);
+            Card.Pages=Pages.Count();
+        }
+        if (Data[2]>=4)
+        {
+            const uint32 Seconds=Read(Data,25);
+            Card.Elapsed=FString::Printf(TEXT("%02u:%02u:%02u"),Seconds/3600,Seconds/60%60,Seconds%60);
+            Card.Stamp=Read(Data,29);
+            const auto Local=FDateTime::FromUnixTimestamp(Card.Stamp)+(FDateTime::Now()-FDateTime::UtcNow());
+            Card.Date=Local.ToString(TEXT("%Y.%m.%d  %H:%M"));
+        }
+        else
+        {
+            Card.Date=TEXT("旧版旅程");
+            Card.Elapsed=TEXT("--:--:--");
+        }
+        return Card;
+    }
 }
 
-void ACourtRunner::Remember(bool Force)
+void ACourtRunner::Snapshot(TArray<uint8>& Data) const
 {
-    using namespace Expedition;
-    if (Capturing || (!Force && (Time<NextSave || Progress.Phase==PondPhase::Flooded))) return;
-    if (Turning>0) { if (Force) Flash(TEXT("请等兽首停稳再保存")); return; }
     const auto Stable=OnLoad(Progress);
     const int Zone=Depth();
     const int Station=Zone==1 && GetActorLocation().Y>-4210 ? 0 : Zone;
     uint8 Mask=0;
     for (int I=0;I<6;I++) if (!Below.Foes[I].Mist) Mask|=1<<I;
-    TArray<uint8> Data={'J','C',2,uint8(Stable.Phase),uint8(Bells[0].Cleared()+2*Bells[1].Cleared()),
+    Data={'J','C',4,uint8(Stable.Phase),uint8(Bells[0].Cleared()+2*Bells[1].Cleared()),
         uint8(Stable.HasWedge),uint8(Stable.PillarReady),uint8(Station)};
     for (int V:Puzzle.Faces) Data.Add(uint8(V));
     // One plus the two masks distinguishes a direct clear from a legacy arrival.
@@ -90,17 +177,41 @@ void ACourtRunner::Remember(bool Force)
     Data.Append({uint8(Puzzle.Large),uint8(Puzzle.Small),Mask,uint8(Won),uint8(Crown.BirdMask()),uint8(Crown.Won()),uint8(Ending)});
     const int Gate=Watch.Mask() | (Cloak && Equipped ? 512 : 0) | (Sluice ? 1024 : 0);
     Data.Add(uint8(Gate)); Data.Add(uint8(Gate>>8));
-    const uint32 Mark=FCrc::MemCrc32(Data.GetData(),Data.Num());
-    if (!Force && Mark==LastMark) return;
+    const int Entrance=WalkIn ? (GetActorLocation().X<-21200 ? 1 : 2) : 0;
+    Data.Append({uint8(Intro.Rubbings),uint8(Intro.Clues),uint8(Intro.Lessons),uint8(Entrance)});
+}
 
-    TArray<uint8> Old;
-    const uint32 Serial=Latest(Journal,Old)+1;
-    Write(Data,Serial);
-    Write(Data,FCrc::MemCrc32(Data.GetData(),Data.Num()));
-    const FString Slot=Journal+(Serial%2 ? TEXT("_A") : TEXT("_B"));
-    TArray<uint8> Verify;
-    const bool OK=Valid(Data) && UGameplayStatics::SaveDataToSlot(Data,Slot,0) &&
-        UGameplayStatics::LoadDataFromSlot(Verify,Slot,0) && Verify==Data;
+void ACourtRunner::InitPractice()
+{
+    // Remember the requested practice entry without overwriting progress on launch.
+    PracticeLoft=Gallery!=nullptr;
+    Snapshot(PracticeStart);
+    LastMark=FCrc::MemCrc32(PracticeStart.GetData(),PracticeStart.Num());
+    TArray<uint8> Previous;
+    if (Expedition::Load(Journal,Previous,false)) BookGeneration=Expedition::Generation(Previous);
+}
+
+bool ACourtRunner::Remember(bool Force,bool Manual)
+{
+    using namespace Expedition;
+    // The entrance itself is progress, even without a lesson or rubbing.
+    if (Capturing || (!Force && Time<NextSave)) return false;
+    if (Manual && !AtRest())
+    {
+        Flash(TEXT("请先脱离交锋，在安全点站稳后按 F5"));
+        return false;
+    }
+    if (Turning>0) { if (Force) Flash(TEXT("请等兽首停稳再保存")); return false; }
+    TArray<uint8> Data;
+    Snapshot(Data);
+    const uint32 Mark=FCrc::MemCrc32(Data.GetData(),Data.Num());
+    if (!Force && Mark==LastMark) return true;
+    const bool OK=Commit(Journal,Data,uint32(ElapsedPlay),BookGeneration,Manual);
+    if (Manual)
+    {
+        Flash(OK ? TEXT("手动记录已保存  ·  按 F8 载入") : TEXT("手动保存失败  ·  请检查可用空间"));
+        return OK;
+    }
     SaveFailed=!OK;
     if (!OK)
     {
@@ -114,14 +225,19 @@ void ACourtRunner::Remember(bool Force)
         NextSave=0;
         if (Force) Flash(TEXT("旅程已保存"));
     }
-    if (OK) UE_LOG(LogTemp,Display,TEXT("JC_SAVE %u floor=%d"),Serial,Station);
+    if (OK) UE_LOG(LogTemp,Display,TEXT("JC_SAVE %u floor=%d"),Read(Data,Entries),int(Data[7]));
+    return OK;
 }
 
-void ACourtRunner::Recover()
+bool ACourtRunner::Recover(bool Manual)
 {
     TArray<uint8> D;
-    const uint32 Serial=Expedition::Latest(Journal,D);
-    if (!Serial) { Flash(TEXT("暂无可恢复的旅程")); return; }
+    const uint32 Serial=Expedition::Load(Journal,D,Manual);
+    if (!Serial)
+    {
+        Flash(Manual ? TEXT("此旅程没有可用的手动记录") : TEXT("暂无可恢复的旅程"));
+        return false;
+    }
     ReturnToStart(true);
     Progress.Phase=PondPhase(D[3]);
     for (int I=0;I<2;I++) if (D[4]&(1<<I)) Bells[I].Clean(100);
@@ -132,7 +248,7 @@ void ACourtRunner::Recover()
     for (int I=0;I<4;I++) Puzzle.Faces[I]=D[8+I];
     Puzzle.Large=D[12]; Puzzle.Small=D[13];
     GalleryFlow=Puzzle.Solved() ? 1 : 0;
-    if (D[2]==2)
+    if (D[2]>=2)
     {
         const int Gate=D[19]+(D[20]<<8);
         Watch.Restore(Gate&511);
@@ -140,6 +256,7 @@ void ACourtRunner::Recover()
         Sluice=(Gate&1024)!=0;
     }
     else Equipped=Cloak;
+    if (D[2]>=3) Intro.Restore(D[21],D[22],D[23]);
     for (int I=0;I<6;I++) if (D[14]&(1<<I)) Below.Foes[I].Mist=0;
     if (Below.Won()) Below.Level=2;
     // Earlier prototypes recorded only "reached main hall". Keep those saves playable.
@@ -147,8 +264,19 @@ void ACourtRunner::Recover()
     Boss=Record;
     Drain=Routes(Progress).MainGate ? 3.5f : 0;
     Sync();
-    LastMark=FCrc::MemCrc32(D.GetData(),Expedition::Size(D));
+    if (D[2]>=4)
+    {
+        ElapsedPlay=Expedition::Read(D,25);
+        BookGeneration=Expedition::Generation(D);
+        // Merely reading a manual record must not replace the autosave.
+        LastMark=FCrc::MemCrc32(D.GetData(),Expedition::IntroSize);
+    }
     ReturnToStart(false);
+    if (D[2]>=3 && D[24])
+    {
+        OpenApproach(false);
+        if (WalkIn && D[24]==2) Pass({-20370,0,3600},0,TEXT("返回水镜台"));
+    }
     if (D[7]==1) Pass(Palace::First+FVector(-215,54,0),-90,TEXT("返回镇水前殿"));
     if (D[7]==2) Pass(Palace::Second+FVector(0,1040,20),-90,TEXT("返回引泉回廊"));
     if (D[7]==3)
@@ -156,6 +284,252 @@ void ACourtRunner::Recover()
         DrySpot=Palace::Third+FVector(0,1140,270);
         Pass(DrySpot,-90,TEXT("返回听水潭"));
     }
-    Flash(TEXT("已恢复旅程  ·  返回安全点"));
+    Flash(Manual ? TEXT("已载入手动记录  ·  返回安全点") : TEXT("已恢复旅程  ·  返回安全点"));
     UE_LOG(LogTemp,Display,TEXT("JC_LOAD %u floor=%d"),Serial,Depth());
+    return true;
+}
+
+bool ACourtRunner::VerifyPriorJournals() const
+{
+#if !UE_BUILD_SHIPPING
+    using namespace Expedition;
+    for (int Version : {1,2,3})
+    {
+        const int N=Version==1 ? LegacySize : Version==2 ? GateSize : IntroSize;
+        // Construct both previous layouts independently. Never write to an actual slot.
+        TArray<uint8> Data;
+        Data.SetNumZeroed(N);
+        Data[0]='J'; Data[1]='C'; Data[2]=uint8(Version); Data[3]=3; Data[4]=3;
+        Data[6]=1; Data[15]=1;
+        if (Version==3) { Data[21]=63; Data[22]=3; Data[23]=15; Data[24]=2; }
+        if (Version>=2) { Data[17]=1; Data[18]=11; Data[19]=4; Data[20]=4; }
+        Write(Data,5678);
+        Write(Data,FCrc::MemCrc32(Data.GetData(),Data.Num()));
+        if (!Valid(Data) || Read(Data,Size(Data))!=5678) return false;
+        Data[4]^=1;
+        if (Valid(Data)) return false;
+    }
+    UE_LOG(LogTemp,Display,TEXT("JC_PRIOR_JOURNAL versions=1,2,3"));
+#endif
+    return true;
+}
+
+FString ACourtRunner::JournalName(int Id) const
+{
+    // Slot one retains its historic name so existing games remain visible.
+    return Id ? Profile+FString::Printf(TEXT("_Journey%d"),Id+1) : Profile;
+}
+
+void ACourtRunner::ListJourneys(bool DuringPlay)
+{
+    using namespace Expedition;
+    FromPlay=DuringPlay;
+    ContinueMenu=true;
+    AskRestart=false;
+    MessageFor=0;
+    Cursor=DuringPlay ? CurrentBook : 0;
+    int FirstValid=-1,Empty=-1;
+    for (int Id=0;Id<3;Id++)
+    {
+        const FString Prefix=JournalName(Id);
+        auto& Card=Cards[Id];
+        Card={};
+        TArray<uint8> D;
+        if (Newer(Prefix))
+        {
+            Card.Newer=Card.Damaged=true;
+            continue;
+        }
+        if (Load(Prefix,D,false))
+        {
+            Card=Describe(D);
+            if (FirstValid<0 || Cards[FirstValid].Stamp<Card.Stamp) FirstValid=Id;
+            if (Load(Prefix,D,true))
+            {
+                const auto M=Describe(D);
+                Card.Manual=true;
+                Card.ManualDetail=FString::Printf(TEXT("%s    %d / 6    %s"),*M.Place,M.Pages,*M.Date);
+            }
+        }
+        else
+        {
+            for (const auto* Suffix : {TEXT("_A"),TEXT("_B"),TEXT("_M"),TEXT("_N")})
+                if (UGameplayStatics::DoesSaveGameExist(Prefix+Suffix,0)) Card.Damaged=true;
+            if (!Card.Damaged && Empty<0) Empty=Id;
+        }
+    }
+    if (!DuringPlay) Cursor=FirstValid>=0 ? FirstValid : FMath::Max(0,Empty);
+}
+
+bool ACourtRunner::SelectJourney(bool Manual,bool Start)
+{
+    using namespace Expedition;
+    const FString Prefix=Practice ? Journal : JournalName(Cursor);
+    if (Newer(Prefix)) { Flash(TEXT("记录来自新版游戏，请先升级")); return false; }
+    if (Start)
+    {
+        if (!AskRestart && (Cards[Cursor].Valid || Cards[Cursor].Damaged)) return false;
+        // Keep the active world intact until a fresh checkpoint can be read back.
+        TArray<uint8> Old,Other;
+        Latest(Prefix,Old);
+        Latest(Prefix,Other,true);
+        const uint32 Fresh=FMath::Max(Generation(Old),Generation(Other))+1;
+        TArray<uint8> Blank;
+        Blank.SetNumZeroed(IntroSize);
+        Blank[0]='J'; Blank[1]='C'; Blank[2]=4;
+        Shrine NewShrine;
+        for (int I=0;I<4;I++) Blank[8+I]=uint8(NewShrine.Faces[I]);
+        Blank[24]=1;
+        if (Practice) Blank=PracticeStart;
+        if (!Fresh || !Commit(Prefix,Blank,0,Fresh,false))
+        {
+            Flash(TEXT("无法写入新记录，原旅程已保留"));
+            return false;
+        }
+    }
+    const FString Previous=Journal;
+    Journal=Prefix;
+    if (!Recover(Manual)) { Journal=Previous; return false; }
+    CurrentBook=Cursor;
+    FromPlay=false;
+    if (Start && Practice && PracticeLoft) OpenLoft();
+    if (Start && Practice && FinalOnly) ConfirmHall();
+    if (Start) Flash(Practice ? TEXT("练习重开") : TEXT("山门听水  ·  上游还有钟声"));
+    return true;
+}
+
+bool ACourtRunner::JourneyControls(APlayerController& PC)
+{
+    if (!AskRestart && !ContinueMenu) return false;
+    auto Tap=[&](FKey K){ return PC.WasInputKeyJustPressed(K); };
+    if (AskRestart)
+    {
+        if (Tap(EKeys::R) || Tap(EKeys::Tab)) { AskRestart=false; MessageFor=0; }
+        else if (Tap(EKeys::E)) SelectJourney(false,true);
+        return true;
+    }
+    if (FromPlay && (Tap(EKeys::R) || Tap(EKeys::Tab)))
+    {
+        FromPlay=ContinueMenu=false;
+        MessageFor=0;
+        return true;
+    }
+    if (Tap(EKeys::Up) || Tap(EKeys::Down))
+    {
+        Cursor=(Cursor+(Tap(EKeys::Up) ? 2 : 1))%3;
+        MessageFor=0;
+        return true;
+    }
+    const auto& Card=Cards[Cursor];
+    if (Card.Newer)
+    {
+        if (Tap(EKeys::P) || Tap(EKeys::E)) Flash(TEXT("请先升级游戏，再读取这段旅程"));
+        return true;
+    }
+    if (Tap(EKeys::P) && (Card.Valid || Card.Damaged)) { AskRestart=true; MessageFor=0; }
+    else if (Tap(EKeys::M) && Card.Manual) SelectJourney(true,false);
+    else if (Tap(EKeys::E) || Tap(EKeys::F9))
+    {
+        if (Card.Damaged) Flash(TEXT("记录损坏，按 P 可重开此旅程"));
+        else if (Card.Valid || Tap(EKeys::E)) SelectJourney(false,!Card.Valid);
+    }
+    return true;
+}
+
+bool ACourtRunner::VerifyBooks()
+{
+#if !UE_BUILD_SHIPPING
+    // Every destructive corruption case runs under its own temporary prefix.
+    if (!Testing || !WalkIn || !AtRest() || !Intro.Epilogue(Won)) return false;
+    Profile=FString(TEXT("JinCi_JourneyTest_"))+FGuid::NewGuid().ToString();
+    Journal=JournalName(0);
+    auto Exercise=[&]()
+    {
+        ElapsedPlay=3662;
+        if (!Remember(true) || !Remember(true,true)) return false;
+        Locked=23;
+        if (Remember(true,true)) return false;
+        Locked=-1;
+        Intro.Learn(1);
+        if (!Remember(true,true) || !Remember()) return false;
+        // Damage the newest manual copy. Continue must still use the newest
+        // auto record, while M must use the previous valid manual copy.
+        if (!UGameplayStatics::SaveDataToSlot(TArray<uint8>{1,2,3},Journal+TEXT("_N"),0)) return false;
+        ListJourneys(false);
+        if (Cursor!=0 || !Cards[0].Manual || !Cards[0].Clear || Cards[0].Pages!=6 ||
+            Cards[0].Elapsed!=TEXT("01:01:02") || Cards[1].Valid || Cards[2].Valid) return false;
+        if (!SelectJourney(false,false) || !Intro.Knows(1) || !Won) return false;
+        ListJourneys(true);
+        if (!SelectJourney(true,false) || Intro.Knows(1) || !Intro.Knows(0) || !Won) return false;
+        if (Remember(true,true)) return false; // The pawn hasn't landed.
+        ListJourneys(true);
+        Cursor=1;
+        if (!SelectJourney(false,true) || Won || Intro.Count() || !WalkIn) return false;
+        Intro.Note(0);
+        if (!Remember()) return false;
+        ListJourneys(true);
+        Cursor=2;
+        if (!SelectJourney(false,true) || Intro.Count()) return false;
+        Intro.Note(1); Intro.Note(2);
+        if (!Remember()) return false;
+        ListJourneys(true);
+        if (Cards[0].Pages!=6 || Cards[1].Pages!=1 || Cards[2].Pages!=2) return false;
+        Cursor=0;
+        if (SelectJourney(false,true)) return false;
+        AskRestart=true;
+        if (!SelectJourney(false,true) || Intro.Count() || Won || Recover(true)) return false;
+        ListJourneys(true);
+        if (Cards[0].Manual || Cards[0].Clear || Cards[1].Pages!=1 || Cards[2].Pages!=2) return false;
+        Cursor=2;
+        if (!SelectJourney(false,false) || Intro.Rubbings!=6) return false;
+        // No lessons, clues, or pages. Both transitions must leave a checkpoint.
+        Intro={};
+        CloseApproach();
+        ReturnToStart(false);
+        if (!Remember() || !Recover() || WalkIn || Intro.Count()) return false;
+        OpenApproach(true);
+        if (!Remember() || !Recover() || !WalkIn || GetActorLocation().X<=-21200 ||
+            Intro.Lessons || Intro.Rubbings || Intro.Clues) return false;
+
+        // A newer save in a mixed-version pair must survive even an explicit restart.
+        const FString Protected=JournalName(1)+TEXT("_B");
+        TArray<uint8> Future={'J','C',5,42},Check;
+        if (!UGameplayStatics::SaveDataToSlot(Future,Protected,0)) return false;
+        ListJourneys(true);
+        Cursor=1;
+        AskRestart=true;
+        if (!Cards[1].Newer || SelectJourney(false,true) || !UGameplayStatics::LoadDataFromSlot(Check,Protected,0) ||
+            Check!=Future) return false;
+        Practice=true;
+        for (int Mode=0;Mode<3;Mode++)
+        {
+            ReturnToStart(true);
+            if (Mode)
+            {
+                Progress.Phase=PondPhase::Exposed;
+                Bells[0].Clean(100); Bells[1].Clean(100);
+                Drain=3.5f;
+                Sync();
+                if (Mode==1) Pass(Palace::First+FVector(136,190,0),-90,TEXT("练习回归"));
+                else OpenLoft();
+            }
+            const uint32 Previous=Expedition::Latest(Journal,Check);
+            InitPractice();
+            if (!Remember() || Expedition::Latest(Journal,Check)!=Previous || BookGeneration==0) return false;
+            AskRestart=true;
+            if (!SelectJourney(false,true) || WalkIn || (Mode==1)!=(Depth()==1) ||
+                (Mode==2)!=(Gallery!=nullptr) || (Mode>0)!=Routes(Progress).MainGate) return false;
+        }
+        UE_LOG(LogTemp,Display,TEXT("JC_PRACTICE_RESET entries=3 launch_preserves=1 future_guard=1"));
+        return true;
+    };
+    const bool Passed=Exercise();
+    for (int Id=0;Id<3;Id++)
+        for (const auto* Suffix : {TEXT("_A"),TEXT("_B"),TEXT("_M"),TEXT("_N")})
+            if (UGameplayStatics::DoesSaveGameExist(JournalName(Id)+Suffix,0))
+                UGameplayStatics::DeleteGameInSlot(JournalName(Id)+Suffix,0);
+    if (!Passed) return false;
+    UE_LOG(LogTemp,Display,TEXT("JC_BOOKS slots=3 manual_fallback=1 overwrite=guarded empty_path=1"));
+#endif
+    return true;
 }

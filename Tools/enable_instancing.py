@@ -1,11 +1,11 @@
-"""Persist the shader permutation required by the runtime ISMs in both halls."""
+"""Persist the shader permutation required by the runtime ISMs in the halls and entrance."""
 import unreal as u
 
 paths = ['/Game/Detail/Materials/M_' + label for label in (
     'Bank', 'Boards', 'Carved', 'Coping', 'Earthen', 'Fringe', 'Gilt', 'Glaze',
     'Lacquer', 'Limestone', 'Plaster', 'Posts', 'Scroll', 'Timber')]
 paths += ['/Game/Pilgrim/M_' + label for label in (
-    'Pilgrim_Bronze', 'Pilgrim_Lacquer', 'Ritual_Carving', 'Ritual_Inlay', 'Ritual_Stone')]
+    'Pilgrim_Bronze', 'Pilgrim_Silk', 'Pilgrim_Lacquer', 'Ritual_Carving', 'Ritual_Inlay', 'Ritual_Stone')]
 paths.append('/Game/Grotto/M_Grotto_Radiance')
 key = 'used_with_instanced_static_meshes'
 assets = u.EditorAssetLibrary

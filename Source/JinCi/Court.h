@@ -10,7 +10,16 @@
 #include "Canopy.h"
 #include "Sanctum.h"
 #include "GateWatch.h"
+#include "Prologue.h"
 #include "Court.generated.h"
+
+struct FJinCiJourneyCard
+{
+    FString Place,Elapsed,Date,ManualDetail;
+    int Pages=0;
+    bool Valid=false,Manual=false,Clear=false,Damaged=false,Newer=false;
+    uint32 Stamp=0;
+};
 
 UCLASS()
 class AJinCiMode : public AGameModeBase
@@ -26,6 +35,7 @@ class ACourtHUD : public AHUD
     GENERATED_BODY()
 public:
     virtual void DrawHUD() override;
+    void DrawJourneys(const class ACourtRunner& Player,float Scale,float W,float H);
     void DrawEncounter(const class ACourtRunner& Player,float Scale,float W,float H);
 };
 
@@ -43,7 +53,7 @@ private:
     friend class ACourtHUD;
     enum class Action { None, Lift, Switch, Lower, Up, Wedge, Pillar, Enter, Unbind, Rotate, Cups,
         FirstDown, FirstUp, SecondDown, SecondUp, Pump, Raise, Descend, SideDoor, LeaveSide, Plunge,
-        Gallery, LeaveGallery, Unknot, QuietBird, Unseal, Latch, FlushTile, WaitFlow };
+        Gallery, LeaveGallery, Unknot, QuietBird, Unseal, Latch, FlushTile, WaitFlow, ToCourt, ToWalk, Rubbing };
     Action Nearby() const;
     FString Prompt() const;
     FString Objective() const;
@@ -77,9 +87,43 @@ private:
     void DeepHit(int Id, int Amount);
     void DeepTest(float Dt);
     void SafeStone(bool Fall);
-    void Remember(bool Force=false);
-    void Recover();
+    void Snapshot(TArray<uint8>& Data) const;
+    void InitPractice();
+    TArray<uint8> PracticeStart;
+    bool PracticeLoft=false;
+    bool Remember(bool Force=false,bool Manual=false);
+    bool Recover(bool Manual=false);
+    bool AtRest() const;
+    bool JourneyControls(APlayerController& PC);
+    FString JournalName(int Id) const;
+    void ListJourneys(bool DuringPlay);
+    bool SelectJourney(bool Manual,bool Start);
+    bool VerifyBooks();
+    void ArchiveStep(APlayerController& PC);
+    bool ArchiveTest=false,ArchiveRead=false;
+    int ArchiveFrame=0;
+    FKey ArchiveKey;
+    FJinCiJourneyCard Cards[3];
+    int Cursor=0,CurrentBook=0;
+    bool FromPlay=false,Practice=false;
+    double ElapsedPlay=0;
+    uint32 BookGeneration=0;
     void JumpFromStone();
+    void OpenApproach(bool AtExit);
+    void CloseApproach();
+    int NearPage() const;
+    void CollectPage();
+    void LessonStep(float Dt,bool Hit);
+    void WalkTest(float Dt);
+    bool VerifyPriorJournals() const;
+    FString ApproachGoal() const;
+    UPROPERTY()
+    TObjectPtr<class ATempleWalk> WalkIn;
+    UPROPERTY()
+    TObjectPtr<class ARiverNotes> NotesActor;
+    JinCi::Prologue Intro;
+    int WalkStage=0, SelectedPage=-1;
+    bool ShowPages=false,ContinueMenu=false,AskRestart=false,FastStart=false;
     JinCi::GateInput GateSense(int Only=-1) const;
     Action GateAction() const;
     void GateStep(float Dt);
@@ -129,6 +173,7 @@ private:
     JinCi::Undercurrent Below;
     float GalleryFlow=0, Passage=0;
     bool LeverHeld=false, Pulse=false, PlungeArmed=false, Cloak=false;
+    FString Profile=TEXT("JinCi_WaterPalace_v1");
     FString Journal=TEXT("JinCi_WaterPalace_v1");
     int DiveStep=0, CupSelection=1;
     float DiveTime=0, NextSave=0;

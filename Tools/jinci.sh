@@ -37,16 +37,25 @@ case "${1:-help}" in
     done ;;
   check)
     python3 -B Prep/UE59/check_ue59.py --project "$P" --port 8599 --level "$level" ;;
-  play|palace|rafters|sanctum)
+  play|court|palace|rafters|sanctum)
     entry=''
     if [ "$1" = sanctum ]; then
       case "${3:-3}" in 0|1|2|3) ;; *) echo "Expected preparation 0..3"; exit 2 ;; esac
       "$ED" "$P" "$level" -game -JinCiSanctum "-JinCiMask=${3:-3}" -windowed -ResX=1400 -ResY=850 -NoSplash -NoLiveCoding -ModelContextProtocolPort=8600
       exit 0
     fi
+    if [ "$1" = court ]; then entry=-JinCiCourt; fi
     if [ "$1" = rafters ]; then entry=-JinCiRafters; fi
     if [ "$1" = palace ]; then entry=-JinCiPalace; fi
     "$ED" "$P" "$level" -game ${entry:+"$entry"} -windowed -ResX=1400 -ResY=850 -NoSplash -NoLiveCoding -ModelContextProtocolPort=8600 ;;
+  archive)
+    token=$(uuidgen)
+    for phase in Write Resume; do
+      log="$output/archive-$phase.txt"
+      "$ED" "$P" "$level" -game -nosound -unattended -NoSplash -NoLiveCoding -NoScreenMessages -stdout -FullStdOutLogOutput -ModelContextProtocolPort=8604 -nullrhi -JinCiTest "-JinCiArchive=$token" "-JinCi$phase" -benchmark -fps=60 -seconds=55 >"$log" 2>&1
+      grep "JC_ARCHIVE $phase" "$log"
+      if grep -E 'JC_FAIL|: Error:' "$log"; then exit 1; fi
+    done ;;
   endings)
     for mask in 0 1 2 3; do
       log="$output/end-$mask.txt"
@@ -74,6 +83,16 @@ case "${1:-help}" in
         grep -q "JC_BRIDGE retracted" "$log"
       else
         grep -q JC_DUEL "$log"
+        grep -q "JC_PRACTICE_RESET entries=3 launch_preserves=1 future_guard=1" "$log"
+        grep -q JC_POSTSCRIPT "$log"
+        grep -q "JC_BOOKS slots=3 manual_fallback=1 overwrite=guarded empty_path=1" "$log"
+      fi
+      grep -q JC_PRIOR_JOURNAL "$log"
+      grep -q JC_WALK_COMPLETE "$log"
+      if [ "$1" = sneak ]; then
+        grep -q "JC_WALK_COMPLETE lessons=0 clues=2 pages=0" "$log"
+      else
+        grep -q "JC_WALK_COMPLETE lessons=15 clues=1 pages=7" "$log"
       fi
       grep -q JC_SHRINE "$log"
       grep -q JC_JOURNAL "$log"
@@ -99,11 +118,11 @@ case "${1:-help}" in
       "$ED" "$P" "${common[@]}" -windowed -ResX=1400 -ResY=850 -JinCiProof >"$output/proof.txt" 2>&1
       grep -q "LoadMap($level)" "$output/proof.txt"
       if grep -E 'missing usage flag InstancedStaticMeshes|Failed to compile Material|: Error:' "$output/proof.txt"; then exit 1; fi
-      for image in Start High Low Overview Wardens Seal Shrine Cups Bridge Gallery Cistern Wheel Newt Spell Reward Rafters Rain Puppet Hall Lotus Bloom Tide Clear Cloak Gate Sluice; do
+      for image in Start High Low Overview Wardens Seal Shrine Cups Bridge Gallery Cistern Wheel Newt Spell Reward Rafters Rain Puppet Hall Lotus Bloom Tide Clear Cloak Gate Sluice Mountain WaterStage Paper NorthGarden SouthGarden Rubbing Notes Journeys Replace; do
         test "Saved/JinCi_$image.png" -nt Saved/proof.started
         cp "Saved/JinCi_$image.png" "$output/JinCi_$image.png"
         echo "$PWD/$output/JinCi_$image.png"
       done
     fi ;;
-  *) echo "bash Tools/jinci.sh {build|editor|check|play|palace|rafters|sanctum|test|sneak|endings|proof|studies} [detail|surface|art|whitebox]" ;;
+  *) echo "bash Tools/jinci.sh {build|editor|check|play|court|palace|rafters|sanctum|test|sneak|archive|endings|proof|studies} [detail|surface|art|whitebox]" ;;
 esac

@@ -20,7 +20,7 @@ void ACourtRunner::Sound(Cue Which,FVector At,float Gain)
 int ACourtRunner::Depth() const
 {
     const FVector Feet=GetActorLocation()-FVector(0,0,90);
-    if (Feet.Y>=-2950 || !Routes(Progress).Underground) return 0;
+    if (WalkIn || Feet.Y>=-2950 || !Routes(Progress).Underground) return 0;
     if (Feet.Z<-2420) return 3;
     if (Feet.Z<-1170) return 2;
     return Feet.Z<-280 ? 1 : 0;
@@ -110,7 +110,7 @@ void ACourtRunner::Pass(FVector Foot,float Yaw,const TCHAR* Message)
     GetCharacterMovement()->StopMovementImmediately();
     SetActorLocationAndRotation(Foot+FVector(0,0,95),FRotator(0,Yaw,0),false,nullptr,ETeleportType::TeleportPhysics);
     GetCharacterMovement()->SetMovementMode(MOVE_Falling);
-    Controller->SetControlRotation(FRotator(-16,Yaw,0));
+    if (Controller) Controller->SetControlRotation(FRotator(-16,Yaw,0));
     Passage=.50f;
     Spirit.Invulnerable=1;
     Below.Step(0,Sense());

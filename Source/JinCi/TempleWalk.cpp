@@ -1,0 +1,614 @@
+#include "TempleWalk.h"
+#include "Components/BoxComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Materials/MaterialInterface.h"
+#include "UObject/ConstructorHelpers.h"
+
+namespace WalkGarden
+{
+    enum Form { Block, RoundPost, Bead, Roof, Eaves, Shades, Colonnade, Pagoda, Pavilion,
+                Doors, Lamp, Vessel, Inscription, TunnelArch, ShapeCount };
+    enum Tint { Bank, Chalk, SlateTrim, Cedar, Planks, Scroll, Brass, InlaidJade, Ink, Flame, Spring, Native, TintCount };
+    constexpr int WalkBatchCount=int(ShapeCount)*int(TintCount);
+    const FVector Base(0,0,3600);
+}
+
+ATempleWalk::ATempleWalk()
+{
+    PrimaryActorTick.bCanEverTick=false;
+    SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Approach")));
+    if (IsRunningCommandlet() && (FParse::Param(FCommandLine::Get(),TEXT("JinCiImportGrotto"))
+        || FParse::Param(FCommandLine::Get(),TEXT("JinCiImportPilgrim")))) return;
+    for (const TCHAR* Name : {TEXT("/Engine/BasicShapes/Cube"),TEXT("/Engine/BasicShapes/Cylinder"),
+         TEXT("/Engine/BasicShapes/Sphere"),TEXT("/Game/Detail/Geometry/SM_XianDian_Roof"),
+         TEXT("/Game/Detail/Geometry/SM_ShengMu_Eaves"),TEXT("/Game/Detail/Geometry/SM_Shades"),
+         TEXT("/Game/Detail/Geometry/SM_North_Gallery"),TEXT("/Game/Detail/Geometry/SM_North_Pavilion"),
+         TEXT("/Game/Detail/Geometry/SM_South_Pavilion"),TEXT("/Game/Detail/Geometry/SM_ShengMu_Doors"),
+         TEXT("/Game/Grotto/SM_Lamp"),TEXT("/Game/Grotto/SM_Cup"),TEXT("/Game/Grotto/SM_Stele"),
+         TEXT("/Game/Grotto/SM_Arch")})
+    {
+        ConstructorHelpers::FObjectFinder<UStaticMesh> Asset(Name);
+        Shapes.Add(Asset.Object);
+    }
+    for (const TCHAR* Name : {TEXT("/Game/Detail/Materials/M_Bank"),TEXT("/Game/Detail/Materials/M_Plaster"),
+         TEXT("/Game/Detail/Materials/M_Coping"),TEXT("/Game/Detail/Materials/M_Posts"),
+         TEXT("/Game/Detail/Materials/M_Boards"),TEXT("/Game/Detail/Materials/M_Scroll"),
+         TEXT("/Game/Blockout/MI_Gold"),TEXT("/Game/Blockout/MI_Jade"),TEXT("/Game/Blockout/MI_Ink"),
+         TEXT("/Game/Grotto/M_Grotto_Radiance"),TEXT("/Game/Detail/Materials/M_Spring")})
+    {
+        ConstructorHelpers::FObjectFinder<UMaterialInterface> Surface(Name);
+        Surfaces.Add(Surface.Object);
+    }
+}
+
+bool ATempleWalk::Ready() const
+{
+    if (!Built || Shapes.Num()!=WalkGarden::ShapeCount || Surfaces.Num()!=WalkGarden::Native ||
+        Shapes.Contains(nullptr) || Surfaces.Contains(nullptr) || GroundCount<22) return false;
+    for (const auto* Part : Parts)
+    {
+        if (!IsValid(Part) || !Part->IsRegistered()) return false;
+        if (const auto* Mesh=Cast<UStaticMeshComponent>(Part); Mesh && !Mesh->GetStaticMesh()) return false;
+    }
+    return true;
+}
+
+void ATempleWalk::Build()
+{
+    using namespace WalkGarden;
+    if (Built || Shapes.Num()!=ShapeCount || Surfaces.Num()!=Native ||
+        Shapes.Contains(nullptr) || Surfaces.Contains(nullptr)) return;
+    TArray<FTransform> Batch[WalkBatchCount];
+    const FTransform Space=GetActorTransform();
+    const FVector Up=FVector::UpVector;
+    auto Turn=[](double Angle){ return FRotator(0,Angle,0).Quaternion(); };
+    auto Place=[&](Form Shape,FVector P,FVector Scale,FQuat R=FQuat::Identity,Tint M=Native)
+    {
+        Batch[int(Shape)*TintCount+int(M)].Add(FTransform(R,Base+P,Scale).GetRelativeTransform(Space));
+    };
+    auto Box=[&](FVector P,FVector Size,Tint M,FQuat R=FQuat::Identity){ Place(Block,P,Size*.01,R,M); };
+    auto Post=[&](FVector P,double D,double H,Tint M){ Place(RoundPost,P,FVector(D,D,H)*.01,FQuat::Identity,M); };
+    auto Beam=[&](FVector A,FVector B,double W,double H,Tint M)
+    {
+        Box((A+B)*.5,{(B-A).Size()+1,W,H},M,(B-A).Rotation().Quaternion());
+    };
+    auto Solid=[&](FVector P,FVector Size,FQuat R=FQuat::Identity)
+    {
+        auto* Floor=NewObject<UBoxComponent>(this);
+        Floor->SetupAttachment(RootComponent);
+        Floor->SetMobility(EComponentMobility::Movable);
+        Floor->InitBoxExtent(Size*.5);
+        Floor->SetRelativeTransform(FTransform(R,Base+P).GetRelativeTransform(Space));
+        Floor->SetCanEverAffectNavigation(false);
+        Floor->SetGenerateOverlapEvents(false);
+        Floor->SetCollisionResponseToAllChannels(ECR_Block);
+        Floor->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+        Floor->RegisterComponent();
+        Parts.Add(Floor);
+        ++GroundCount;
+    };
+    auto Light=[&](FVector P,FLinearColor Color,float Energy,float Radius)
+    {
+        auto* L=NewObject<UPointLightComponent>(this);
+        L->SetupAttachment(RootComponent);
+        L->SetMobility(EComponentMobility::Movable);
+        L->SetRelativeLocation(Space.InverseTransformPosition(Base+P));
+        L->SetLightColor(Color);
+        L->SetIntensity(Energy);
+        L->SetAttenuationRadius(Radius);
+        L->SetCastShadows(false);
+        L->RegisterComponent();
+    };
+    // The spring shader uses the non-instanced vertex factory. Keep these
+    // large reflecting sheets separate from the small solid masonry batches.
+    auto Water=[&](FVector P,double X,double Y)
+    {
+        auto* Sheet=NewObject<UStaticMeshComponent>(this);
+        Sheet->SetupAttachment(RootComponent);
+        Sheet->SetMobility(EComponentMobility::Movable);
+        Sheet->SetStaticMesh(Shapes[Block]);
+        Sheet->SetMaterial(0,Surfaces[Spring]);
+        Sheet->SetRelativeTransform(FTransform(FQuat::Identity,Base+P-Up*4,FVector(X,Y,8)*.01).GetRelativeTransform(Space));
+        Sheet->SetCanEverAffectNavigation(false);
+        Sheet->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Sheet->SetGenerateOverlapEvents(false);
+        Sheet->SetCastShadow(false);
+        Sheet->RegisterComponent();
+        Parts.Add(Sheet);
+    };
+    auto Ramp=[&](FVector A,FVector B,double Width,Tint Stone)
+    {
+        const auto Q=(B-A).Rotation().Quaternion();
+        const auto Size=FVector((B-A).Size(),Width,30);
+        const auto Center=(A+B)*.5-Q.RotateVector(Up*15);
+        Solid(Center,Size,Q);
+        if (B.Z-A.Z<100) { Box(Center,Size,Stone,Q); return; }
+        // Keep the walkable slope continuous beneath shallow dressed treads.
+        constexpr int Risers=18;
+        const FVector Step=(B-A)/Risers;
+        const double Run=FMath::Abs(Step.X);
+        for (int J=0;J<Risers;J++)
+        {
+            const FVector Edge=A+(J+.5)*Step;
+            const double Top=Edge.Z+.5*Step.Z;
+            Box({Edge.X,Edge.Y,Top*.5},{Run+.12,Width,Top},Bank);
+            for (int K=-2;K<=2;K++)
+            {
+                const double Span=(Width-65)*.2;
+                Box({Edge.X,Edge.Y+K*Span,Top-2},{Run+1,Span-1,6},Stone);
+            }
+        }
+        for (double Sign : {-1.,1.})
+        {
+            const FVector Side(0,Sign*(Width*.5-16),0);
+            Beam(A+Side+Up*12,B+Side+Up*12,34,37,SlateTrim);
+            Beam(A+Side+Up*32,B+Side+Up*32,38,7,Chalk);
+            for (int J=0;J<=Risers;J+=6)
+            {
+                const FVector Foot=A+Side+Step*J;
+                Box(Foot+Up*38,{46,46,93},Bank);
+                Box(Foot+Up*78,{54,54,9},Chalk);
+                Box(Foot+Up*87,{47,47,10},SlateTrim);
+                Post(Foot+Up*97,34,13,Chalk);
+                Place(Bead,Foot+Up*110,{.28,.28,.24},FQuat::Identity,Stone);
+                Solid(Foot+Up*53,{42,42,102});
+            }
+        }
+    };
+    const FLinearColor Warm(1,.45,.15), Cool(.32,.78,1);
+    auto Road=[&](double X0,double X1)
+    {
+        const double Run=X1-X0, X=(X1+X0)*.5;
+        Box({X,0,-60},{Run,5060,120},Bank);
+        Solid({X,0,-60},{Run,5060,120});
+        // Inlaid limestone paving. Vertical seams alternate along the avenue.
+        const int N=FMath::Max(1,int(FMath::RoundToInt(Run/184)));
+        const double Unit=Run/N;
+        for (int Lane=-3;Lane<=3;++Lane)
+        {
+            const bool Shift=Lane%2!=0;
+            for (int I=0;I<N+int(Shift);++I)
+            {
+                const double A=X0+Unit*FMath::Max(0.,I-(Shift ? .5 : 0.));
+                const double B=FMath::Min(X1,X0+Unit*(I+(Shift ? .5 : 1.)));
+                Box({(A+B)*.5,Lane*132.,-.74},{B-A-1.9,130,4},Chalk);
+            }
+        }
+        for (double S : {-1.,1.})
+        {
+            Box({X,S*487,0},{Run,47,4},SlateTrim);
+            Box({X,S*472,2},{Run,4,2},Brass);
+            for (int K=0;K<N;++K)
+                Box({X0+(K+.5)*Unit,S*488,2.2},{15,15,1.5},InlaidJade,Turn(45));
+        }
+    };
+    double Previous=-31700;
+    for (double X : {-27900.,-26400.,-24900.})
+    {
+        Road(Previous,X-120);
+        Previous=X+120;
+        // The 36 cm channel is walkable at either lip, even without jumping.
+        // Its bed and ramps are physical, the moving water has no collision.
+        Box({X,0,-96},{120,5060,120},SlateTrim);
+        Solid({X,0,-96},{120,5060,120});
+        for (double S : {-1.,1.})
+        {
+            Ramp({X+60*S,0,-36},{X+120*S,0,0},5060,Bank);
+            Box({X+135*S,0,1.5},{20,4980,4},SlateTrim);
+            Box({X+126*S,0,3.5},{5,1040,2},Brass);
+        }
+        Water({X,0,-6},218,4930);
+        const int Marks=X<-27000 ? 2 : X<-26000 ? 5 : 9;
+        for (int J=0;J<Marks;++J)
+        {
+            const double Y=135*J-60*Marks;
+            Place(Bead,{X+22*FMath::Sin(Y),Y,-6},{.25,.91,.018},Turn(J*13),Ink);
+        }
+    }
+    Road(Previous,-6220);
+    for (double S : {-1.,1.})
+    {
+        Box({-12650,S*5515,-70},{10100,5970,140},Bank);
+        Solid({-12650,S*5515,-70},{10100,5970,140});
+    }
+
+    // Brick screen walls and slate copings. Leave two real entrances to
+    // each side garden so that a full loop returns to the central axis.
+    auto Wall=[&](FVector A,FVector B,double H)
+    {
+        const FQuat Q=(B-A).Rotation().Quaternion();
+        const double Length=(B-A).Size();
+        const FVector Mid=(A+B)*.5;
+        Solid(Mid+Up*(H*.5),{Length,92,H+92},Q);
+        Box(Mid+Up*(H*.5),{Length,78,H},Chalk,Q);
+        Box(Mid+Up*38,{Length,95,79},SlateTrim,Q);
+        Box(Mid+Up*(H-14),{Length,102,16},Cedar,Q);
+        Box(Mid+Up*(H+10),{Length,136,32},SlateTrim,Q);
+        Box(Mid+Up*(H+34),{Length,58,19},InlaidJade,Q);
+        const int N=FMath::Max(1,int(FMath::RoundToInt(Length/650)));
+        for (int I=0;I<N;++I)
+        {
+            const FVector C=A+(B-A)*((I+.5)/N);
+            Box(C+Up*(H*.5),{62,92,H},Bank,Q);
+            Box(C+Up*(H+29),{86,149,23},SlateTrim,Q);
+            Box(C+Up*(H+46),{48,88,17},InlaidJade,Q);
+        }
+    };
+    Wall({-31600,-2500,0},{-31600,2500,0},565);
+    Wall({-6310,-2500,0},{-6310,2500,0},648);
+    for (double S : {-1.,1.})
+    {
+        const double Y=2500*S;
+        Wall({-31600,Y,0},{-16800,Y,0},344);
+        Wall({-15400,Y,0},{-9900,Y,0},278);
+        Wall({-8500,Y,0},{-6310,Y,0},338);
+        for (double X : {-17650.,-7650.}) Wall({X,Y,0},{X,8450*S,0},389);
+        Wall({-17650,8450*S,0},{-7650,8450*S,0},420);
+        Place(Colonnade,{-23780,2900*S,-3},{1.15,.98,1});
+        Place(Colonnade,{-12650,8850*S,-3},{.94,.92,.96});
+    }
+
+    // Hand-laid gold strokes keep the plaques readable on a clean install
+    // without depending on a particular system font or font atlas.
+    auto Letter=[&](const TCHAR* Paths,FVector Anchor,FVector Across,FVector Down,double Width)
+    {
+        const FVector N=FVector::CrossProduct(Across,Down).GetSafeNormal();
+        FVector Last(0,0,0);
+        bool Joined=false;
+        while (*Paths)
+        {
+            if (*Paths==' ') { Joined=false; ++Paths; continue; }
+            auto Digit=[](TCHAR D){ return double(D<='9' ? D-'0' : D-'a'+10); };
+            const FVector P=Anchor+Across*Digit(Paths[0])+Down*Digit(Paths[1]);
+            if (Joined && !P.Equals(Last))
+            {
+                const FVector Axis=P-Last;
+                const FQuat R=FQuat::FindBetweenNormals(Up,Axis.GetSafeNormal());
+                Place(RoundPost,(P+Last)*.5+N*.5,FVector(Width,Width,Axis.Size()+Width*.46)*.01,R,Brass);
+            }
+            Last=P;
+            Joined=true;
+            Paths+=2;
+        }
+    };
+    // A full sequence of blocks, short arms, intermediate pads and crossed
+    // cantilevers joins each column head to the projecting painted lintel.
+    auto Capital=[&](FVector P,FQuat Q,double Scale)
+    {
+        auto Pad=[&](double X,double Y,double Z,double W,double D,double H,Tint Color)
+        {
+            Box(P+Q.RotateVector(FVector(X,Y,Z)*Scale),FVector(W,D,H)*Scale,Color,Q);
+        };
+        Pad(0,0,0,96,92,42,Cedar);
+        Pad(0,0,19,104,99,7,Brass);
+        for (int Tier=0;Tier<3;++Tier)
+        {
+            const double Half=61+27*Tier, Z=34+46*Tier, X=Tier*30;
+            Pad(X,0,Z,39,Half*2,20,Tier==1 ? Cedar : Scroll);
+            Pad(X+24,0,Z+18,100,27,20,InlaidJade);
+            for (double S : {-1.,1.})
+            {
+                Pad(X,S*(Half-13),Z+17,34,31,17,Cedar);
+                Pad(X,S*(Half-13),Z+27,38,35,5,Brass);
+                Pad(X+14,S*(Half-13),Z+35,66,26,14,Scroll);
+            }
+        }
+        Beam(P+Q.RotateVector(FVector(-35,0,48)*Scale),P+Q.RotateVector(FVector(166,0,155)*Scale),
+             Scale*28,Scale*31,Cedar);
+    };
+    auto Pillar=[&](FVector At,double H,double D,FQuat Q)
+    {
+        Solid(At+Up*(H*.5),{D*1.26,D*1.26,H});
+        Post(At+Up*19,D*1.64,38,SlateTrim);
+        Post(At+Up*48,D*1.4,22,Chalk);
+        Post(At+Up*((H+54)*.5),D,H-54,Cedar);
+        for (double Z : {66.,H-46.})
+        {
+            Post(At+Up*Z,D*1.10,19,Scroll);
+            Post(At+Up*(Z+11),D*1.13,4,Brass);
+        }
+        Capital(At+Up*H,Q,D/84.);
+    };
+
+    // The theatre is an open pass-through stage. The upper storey and balcony
+    // sit above the playable arch, with the paper reflection in front of it.
+    auto Gate=[&](double X,bool Theatre,bool End)
+    {
+        const double Inside=Theatre ? 695. : 482.;
+        const double Outside=Theatre ? 1510. : 1060.;
+        const double Depth=Theatre ? 452. : 284.;
+        const double H=Theatre ? 595. : 527.;
+        const double W=Outside+228;
+        for (double S : {-1.,1.})
+        {
+            for (double T : {-1.,1.})
+            {
+                for (double Y : {Inside,Outside})
+                    Pillar({X+Depth*T,Y*S,0},H,Theatre ? 97. : 78.,Turn(T>0 ? 0 : 180));
+                if (Theatre)
+                    Pillar({X+Depth*T,S*(Inside+Outside)*.5,0},H,81,Turn(T>0 ? 0 : 180));
+            }
+            const double Span=Outside-Inside, Mid=S*(Outside+Inside)*.5;
+            Box({X,Mid,245},{96,Span,491},Cedar);
+            Solid({X,Mid,245},{108,Span,491});
+            Box({X-56,Mid,263},{22,Span-75,351},InlaidJade);
+            for (int Bar=-7;Bar<=7;++Bar)
+                Box({X-73,Mid+Bar*(Span-96)/15,260},{23,12,362},Planks);
+            for (double Z : {84.,311.,441.})
+                Box({X-81,Mid,Z},{31,Span-35,19},Cedar);
+            // Horizontal framing and coloured cloud bands.
+            for (double Z : {H-31,H+115})
+            {
+                Box({X+S*Depth,0,Z},{98,2*W,77},Cedar);
+                Box({X+S*(Depth+52),0,Z},{9,2*W-54,48},Scroll);
+                Box({X+S*(Depth+58),0,Z-26},{6,2*W,5},Brass);
+                Box({X,S*Outside,Z},{2*Depth+85,89,71},Planks);
+            }
+            Light({X-Depth-135,S*Inside,365},Warm,1820,627);
+            if (!End) Place(Lamp,{X-Depth-245,S*(Inside+213),0},FVector(1.08),Turn(180));
+        }
+        const double Header=H+169;
+        Box({X,0,Header},{2*Depth+217,2*W,72},Planks);
+        Solid({X,0,H+57},{2*Depth+132,2*Outside,164});
+        for (int I=-13;I<=13;++I)
+            Box({X,W*I/14,Header-56},{2*Depth+388,36,41},Cedar);
+        const double Mirror=Theatre ? 1. : .72;
+        Place(Shades,{X-Depth-90,0,H-169},{.92,Mirror,.94});
+        if (Theatre)
+        {
+            // Deep lower skirt, open balcony and upper roof of the theatre.
+            Place(Eaves,{X+21,0,137},{.58,.96,.754});
+            Box({X,0,969},{818,2924,380},Cedar);
+            Box({X-416,0,985},{24,2820,320},Ink);
+            Box({X-497,0,866},{260,3050,59},Planks);
+            for (int J=-5;J<=5;++J)
+            {
+                Box({X-469,J*272.,1022},{62,46,322},Cedar);
+                Box({X-473,J*272.,1139},{88,64,43},Scroll);
+                if (J==5) continue;
+                for (int K=1;K<6;++K)
+                    Box({X-447,J*272.+K*45.,1032},{21,10,254},Planks);
+            }
+            for (int I=-22;I<=22;++I)
+                Box({X-615,I*65.,931},{19,19,105},Cedar);
+            Box({X-615,0,984},{25,2960,17},Brass);
+            Box({X-480,0,1170},{171,3157,89},Scroll);
+            Place(Roof,{X-37,0,592},{.68,1.47,.88});
+        }
+        else
+        {
+            Place(Roof,{X-28,0,165},{.51,1.24,.85});
+        }
+        if (End) Place(Doors,{X+62,0,313},{1.46,1.44,1.02});
+        const double Face=X-Depth-118, Top=H-8;
+        Box({Face,0,Top},{39,548,162},Ink);
+        for (double S : {-1.,1.})
+        {
+            Box({Face-19,0,Top+S*79},{13,560,10},Brass);
+            Box({Face-19,S*269,Top},{13,9,164},Brass);
+        }
+        auto Glyph=[&](const TCHAR* Path,double U)
+        {
+            Letter(Path,{Face-25,U-58,Top+57},{0,8.2,0},{0,0,-8.2},7.6);
+        };
+        if (Theatre)
+        {
+            Glyph(TEXT("717c5d 145447391b 7479bd 86c3 8799db"),-154);
+            Glyph(TEXT("3113 2343 1545 1747 353c5b 91a2 62c2 7384 b3a4 55d5 6669 66c6c969 67c7 897b5d a9adcddb"),0);
+            Glyph(TEXT("6124b4 a2c6 37b7bd3d37"),154);
+        }
+        else if (!End)
+        {
+            Glyph(TEXT("21c1 5156 9196 2335 b395 16d6 383d 38b8bd 3aba 3cbc"),-81);
+            Glyph(TEXT("2132 1343271a 373d 3749 62d2ddbd 64b4 66a6aa6a66"),81);
+        }
+        else
+            for (int I=-3;I<=3;++I) Box({Face-25,I*62.,Top},{9,42,42},I ? InlaidJade : Brass,FRotator(0,0,45).Quaternion());
+    };
+    Gate(-29300,false,false);
+    Gate(-18800,true,false);
+    Gate(-6530,false,true);
+    Solid({-6530,0,305},{95,918,610});
+
+    // Carved level gauge on the dry stone immediately before the first cut.
+    // Two black lines at consecutive divisions are the first rubbing clue.
+    Box({-28077,-586,96},{42,68,192},Chalk);
+    Solid({-28077,-586,96},{46,74,198});
+    Box({-28077,-586,203},{57,95,26},SlateTrim);
+    Box({-28077,-586,218},{33,66,7},Brass);
+    for (int J=0;J<13;++J)
+        Box({-28100,-586,21+13.*J},{6,J%3 ? 18. : 49.,3},J==5 || J==6 ? Ink : Brass);
+    for (double H : {86.,99.})
+        Box({-28077,-551,H},{44,3,4},Ink);
+    Place(Lamp,{-28100,-815,0},FVector(.74));
+
+    // An ankle-deep reflecting apron sits in front of the raised stage.
+    // Its flat collision is shared with the main road, including the paper
+    // figure at (-19800,0). The reversed writing is a real inset on the rim.
+    Water({-19695,0,3.9},796,1008);
+    for (double S : {-1.,1.})
+    {
+        Box({-19695,S*521,3},{860,35,4},SlateTrim);
+        Box({-19695,S*510,5.2},{857,3,2},Brass);
+        Box({-19695+S*408,0,3},{28,1012,4},SlateTrim);
+        for (double Y : {777.,1065.})
+            Box({-19696,Y*S,1},{1250,17,4},SlateTrim);
+    }
+    Box({-19366,707,6},{252,256,14},SlateTrim);
+    Box({-19366,707,14},{227,230,5},Ink);
+    // 归 extends the reflection beyond the three characters on the plaque.
+    Letter(TEXT("333b 515a4d 73c3cb7b 77c7"),{-19282,620,20},{0,12,0},{-12,0,0},10);
+    Light({-19553,356,337},Cool,1200,675);
+
+    // Pools frame the axial road without cutting across its side entries.
+    auto Pool=[&](FVector P,double Length,double Span)
+    {
+        Water(P+Up*3.2,Length,Span);
+        for (double S : {-1.,1.})
+        {
+            Box(P+FVector(0,S*Span*.5,7),{Length+42,43,23},SlateTrim);
+            Box(P+FVector(S*Length*.5,0,7),{43,Span,23},SlateTrim);
+            Box(P+FVector(0,S*(Span*.5-21),12),{Length,4,5},InlaidJade);
+        }
+        for (int I=-2;I<=2;++I)
+        {
+            const double Angle=I*85.;
+            const FVector C=P+FVector(I*Length*.168,Span*.28*FMath::Sin(Angle),6);
+            Post(C,54+4*I,3,InlaidJade);
+            for (int J=0;J<8;++J)
+            {
+                const FQuat Q=Turn(Angle+J*45.);
+                Place(Bead,C+Q.RotateVector({9,0,4}),{.28,.092,.065},Q,Chalk);
+            }
+            Post(C+Up*7,9,6,Brass);
+        }
+    };
+    for (double S : {-1.,1.})
+    {
+        Pool({-22600,1020*S,0},2780,610);
+        Pool({-12650,1110*S,0},4410,845);
+        for (double X : {-30300.,-27530.,-25920.,-24100.,-21040.,-17350.,-15000.,-12650.,-10300.,-7870.})
+        {
+            Place(Lamp,{X,S*603,0},FVector(.92),Turn(S>0 ? -90 : 90));
+            Solid({X,S*603,68},{47,47,138});
+        }
+    }
+
+    // Covered side gates, with the path kept clear along each centreline.
+    for (double S : {-1.,1.})
+    {
+        for (double X : {-16100.,-9200.})
+        {
+            for (double D : {-1.,1.})
+            {
+                for (double K : {-1.,1.})
+                    Pillar({X+K*595,2500*S+D*162,0},404,65,Turn(D*90));
+                Box({X,2500*S+D*162,416},{1420,67,42},Scroll);
+                Box({X,2500*S+D*162,448},{1480,84,18},Cedar);
+                Box({X+D*317,4060*S,0},{24,3800,5},SlateTrim);
+            }
+            Box({X,2500*S,520},{1500,545,59},Planks);
+            Solid({X,2500*S,504},{1480,533,148});
+            Place(Roof,{X,2500*S-15,205},{.28,.724,.475},Turn(90));
+            Place(Shades,{X,(2500-236)*S,344},{.61,.45,.66},Turn(90*S));
+            for (int J=0;J<22;++J)
+                Box({X,S*(2180+J*152.),-.72},{613,149,4},Chalk);
+            for (double Y : {3460.,4670.,6230.})
+                for (double K : {-1.,1.}) Place(Lamp,{X+K*446,Y*S,0},FVector(.83));
+        }
+        for (int I=0;I<38;++I)
+        {
+            const double X=-15751.+I*167.;
+            Box({X,5600*S,-.67},{164,576,4},Chalk);
+        }
+        for (double K : {-1.,1.}) Box({-12650,5600*S+K*296,0},{6310,21,6},SlateTrim);
+
+        // A framed skyline behind the side walls reads above the galleries.
+        for (int J=-1;J<=1;++J)
+        {
+            const double Scale=(J==0 ? 1.12 : .79)+(S>0 ? .09 : 0.);
+            Place(S>0 ? Pagoda : Pavilion,{-12650+2720.*J,9770*S,135},FVector(Scale));
+        }
+        // A second wall and a row of roofs behind the end doors prevent
+        // a view straight into the lower courtyard while approaching the gate.
+        Place(Pavilion,{-5050,S*1530,80},FVector(.95));
+        Place(Pavilion,{-32640,S*1395,0},FVector(.84));
+    }
+    Box({-5180,0,152},{2185,7100,674},SlateTrim);
+    Box({-32640,0,108},{2150,5900,588},SlateTrim);
+
+    // North court. The patterned stones are a short listening path. An
+    // optional pair of ramps leads to the timber lookout on the far side.
+    Place(Inscription,{-16104,6260,0},FVector(.84),Turn(-90));
+    Solid({-16104,6260,159},{306,58,320});
+    for (int I=-2;I<=2;++I)
+    {
+        for (int J=0;J<4;++J)
+        {
+            const double X=-16100.+I*72., Y=5770.+J*99.;
+            Box({X,Y,5},{66,93,10},SlateTrim);
+            Box({X,Y,12},{16,77,6},InlaidJade);
+            Place(RoundPost,{X,Y-38,13},{.18,.18,.06},FRotator(0,0,90).Quaternion(),Brass);
+        }
+    }
+    Box({-12650,6830,111},{2620,1360,222},Bank);
+    Solid({-12650,6830,111},{2620,1360,222});
+    Box({-12650,6830,219},{2620,1360,10},Chalk);
+    for (double Sign : {-1.,1.})
+    {
+        const double Y=6830+Sign*680;
+        for (int I=-6;I<=6;I++)
+        {
+            const double X=-12650.+I*199.;
+            Box({X,Y,25},{198,54,50},SlateTrim);
+            Box({X,Y,57},{196,42,16},Chalk);
+            Box({X,Y,186},{198,47,20},SlateTrim);
+            Box({X,Y,209},{198,62,30},Bank);
+            Box({X,Y,121},{173,16,95},SlateTrim);
+            Box({X,Y,121},{148,19,79},Chalk);
+            Place(RoundPost,{X,Y+Sign*11,121},{.51,.51,.055},FRotator(0,0,90).Quaternion(),SlateTrim);
+            Box({X,Y+Sign*15,121},{24,6,24},Chalk,FRotator(45,0,0).Quaternion());
+        }
+        Beam({-13960,Y,220},{-11340,Y,220},76,10,Chalk);
+    }
+    for (double S : {-1.,1.})
+    {
+        Ramp({-12650+S*2200,6830,0},{-12650+S*1310,6830,222},1230,Chalk);
+        for (double X : {-13710.,-11590.}) Pillar({X,6830+S*436,222},546,74,Turn(S*90));
+        Box({-12650,6830+S*436,802},{2640,72,81},Scroll);
+    }
+    Box({-12650,6830,906},{2460,1090,90},Planks);
+    Place(Roof,{-12650,6800,427},{.66,1.32,.71},Turn(90));
+    Place(Shades,{-12650,6340,676},{.74,.855,.79},Turn(90));
+    Light({-12650,6710,626},Warm,2100,820);
+    Pool({-12650,3970,0},3610,1570);
+
+    // South court. Two different vessels share one broad stone lip. Three
+    // springs lead through the stone arch back to the second side entrance.
+    Box({-16100,-5967,41},{510,205,82},SlateTrim);
+    Box({-16100,-5967,88},{534,234,18},Chalk);
+    Solid({-16100,-5967,48},{522,217,96});
+    for (double S : {-1.,1.})
+    {
+        const double Size=S<0 ? 1.51 : 1.03;
+        Place(Vessel,{-16100+S*111,-5934,97},FVector(Size),Turn(90));
+        Place(Lamp,{-16100+S*350,-5998,0},FVector(.97));
+    }
+    Light({-16100,-5830,289},Cool,1530,503);
+    for (int J=-1;J<=1;++J)
+    {
+        const double X=-12650.+J*1570.;
+        Pool({X,-6940,0},1460,1840);
+        Place(Inscription,{X,-7890,0},FVector(.95),Turn(90));
+        for (int I=0;I<=J+2;++I)
+            Box({X,-7854,88.+I*42},{174,6,8},InlaidJade);
+    }
+    Pool({-12650,-4000,0},3810,1460);
+    Place(TunnelArch,{-10520,-5600,0},FVector(1.23));
+    Solid({-10520,-5600,582},{190,774,156});
+    for (double S : {-1.,1.}) Solid({-10520,-5600+S*328,244},{119,118,489});
+
+    int32 Instances=0;
+    for (int I=0;I<WalkBatchCount;++I)
+    {
+        const auto& Group=Batch[I];
+        if (Group.IsEmpty()) continue;
+        auto* Mesh=NewObject<UInstancedStaticMeshComponent>(this);
+        Mesh->SetupAttachment(RootComponent);
+        Mesh->SetMobility(EComponentMobility::Movable);
+        Mesh->SetCanEverAffectNavigation(false);
+        Mesh->SetGenerateOverlapEvents(false);
+        Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Mesh->SetStaticMesh(Shapes[I/TintCount]);
+        if (I%TintCount!=Native) Mesh->SetMaterial(0,Surfaces[I%TintCount]);
+        if (I/TintCount==Shades) Mesh->SetMaterial(2,Surfaces[Flame]);
+        Mesh->AddInstances(Group,false,false,false);
+        Mesh->RegisterComponent();
+        Parts.Add(Mesh);
+        Instances+=Group.Num();
+    }
+    Built=true;
+    UE_LOG(LogTemp,Display,TEXT("JC_TEMPLE_WALK pieces=%d supports=%d ready=%d"),Instances,GroundCount,Ready());
+}

@@ -56,6 +56,6 @@ ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 
 ## 殿内渲染与复测
 
-正殿与梁廊使用实例化网格。现有 20 个木作、彩绘、石材与饰物材质已启用对应着色器。重建旧版材质后用 UE Python 命令行运行 `Tools/enable_instancing.py`，加 `-JinCiWriteISM` 会补齐支持；去掉此参数可独立核对。日志应为 `JC_ISM checked=20 changed=0`。
+正殿、梁廊与山门使用实例化网格。现有 21 个木作、彩绘、石材与饰物材质已启用对应着色器。重建旧版材质后用 UE Python 命令行运行 `Tools/enable_instancing.py`，加 `-JinCiWriteISM` 会补齐支持；去掉此参数可独立核对。日志应为 `JC_ISM checked=21 changed=0`。
 
 殿内水位独立于鱼沼。用 `Tools/sanctum_water.py` 生成黑、清两套材质，复用庭院泉水法线贴图，双向水纹叠加，按法线与视线估算两侧悬灯和莲座的反光。镜像采用近似投影。低台、左台与右台分别由同一潮汐时钟驱动，第一阶段左右均可避潮，第二阶段交替。

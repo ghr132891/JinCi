@@ -1,0 +1,44 @@
+# 山门与水镜台
+
+[组合源文件](JinCi_Prelude.blend)包含三件原创静态网格。脚下或树根处为原点，单位为厘米。纸偶与拓印台以 +X 为正面，沿本地 Y 展开。下表列出未缩放时的包围盒。
+
+| 路径 | X × Y × Z | 源三角面 | LOD0 材质分区 |
+| --- | --- | ---: | ---: |
+| `/Game/Prelude/SM_Paper` | 8.84 × 167.04 × 195 | 25,632 | 3 |
+| `/Game/Prelude/SM_Rubbing` | 54.87 × 91.72 × 86 | 9,926 | 4 |
+| `/Game/Prelude/SM_Cypress` | 987.50 × 881.05 × 1600 | 6,984 | 2 |
+
+## 北院观景台
+
+[山门关卡](../Source/JinCi/TempleWalk.cpp)在播放时生成。北院两侧各铺 18 级石阶，高差 222 厘米，水平长度 890 厘米。踏步由分块石面、压边、石柱和柱顶组成。角色胶囊沿连续斜面行走。栏柱使用独立碰撞体，平台前后的基座分段铺设压顶与石芯。山门、水镜台与两院共 5,321 个实例和 136 个碰撞体，另有树木、纸偶与拓片独立布置。
+
+## 如何布置
+
+**青衣纸偶**　薄片侧影与水袖构成戏台轮廓，侧脸、红花、凤冠、飘带、肘钉和六片扇裙分层。透光感来自空心花瓣、冠饰、裙片间隙以及 Ritual 的 Inlay 亮色。纸片本身使用不透明材质。为保留剪影，建议让 +X 朝向玩家主要来路，玩家沿世界 +X 方向行进时可取 Yaw 180°。腰间水滴扣位于约 z=95。动作按整件轻摆，关节没有单独骨骼。训练目标是水中倒影里游动的墨团。保持人物与目标的交互独立，避免误导玩家攻击纸偶。
+
+**水纹拓印台**　斜案向 +X 下倾 16°，展开的素纸中心约 z=74。左右滚轴间留白，朱印只放角落。案前铜扣嵌水滴和三道波纹，左右分置拓包和印章。六个观察点可共用同一模型，各自保留拓片索引。建议交互提示置于 z=110 左右，给相邻谜题留出站位。
+
+**柏树**　原点在根部，树冠略向 +X 倾，最远至 x=603.4。选用工程已有的 Detail 树皮和枝叶材质，628 张带中脊的折面承接柏叶遮罩。建议沿墙错开树位，转动朝向并略改比例，使枝叶避让水镜台视线。密集成片时优先减少树冠之间的遮罩重叠。树干碰撞可由关卡单独设置，避免树冠挡住镜头和走道。
+
+三件均不包含自动碰撞体，不增加材质。由游戏层控制可见性、动作、交互和进度。
+
+## 重建与复测
+
+在工程根目录运行。Blender 5.2.2 脚本沿用 [几何工具](../Tools/pilgrim_shapes.py)。柏叶遮罩优先读取 `Saved/Detail/T_Spray.png`，也可从源文件内的打包数据读取。首次从零搭建时可用 [detail_patterns.py](../Tools/detail_patterns.py) 生成原始遮罩。
+
+```sh
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 -P Tools/prelude.py -- --preview
+```
+
+每次导出三份 FBX 与 `Saved/Prelude/parts.json`。预览输出同目录下的 Prelude、Paper、Rubbing、Cypress 四张 PNG。脚本会将网格副本三角化，校验每个角点的切线和副法线。首次另行指定 `--publish` 才会创建 .blend，并重新打开检查网格数、UV、顶点色、材质和柏叶遮罩。已有艺术源文件受到覆盖保护。
+
+UE 5.9 使用 [prelude_import.py](../Tools/prelude_import.py) 检查资产包。首次导入时三个目标必须均为空，将下方的 `-JinCiCheckPrelude` 改为 `-JinCiImportPrelude`。新进程运行原命令可只读复核包围盒、落地原点、材质路径和 LOD0 分区。
+
+```sh
+ED="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+"$ED" "$PWD/JinCi.uproject" -JinCiImportPilgrim -JinCiCheckPrelude -ModelContextProtocolPort=8625 \
+  '-ini:Engine:[ConsoleVariables]:Interchange.FeatureFlags.Import.FBX=False' \
+  -run=pythonscript -script="$PWD/Tools/prelude_import.py" -nullrhi -unattended -nop4 -nosound -NoSplash -NoShaderCompile -NoLiveCoding
+```
+
+修订后的纸偶在眉眼处保留整片剪纸轮廓。三件模型均通过 Blender 三角化和切线检查。UE 5.9 重导纸偶及另进程读回三件资产均为 0 错误、0 警告，读回标记为 `JC_PRELUDE_READBACK`。

@@ -1,0 +1,200 @@
+#include "Court.h"
+#include "RiverNotes.h"
+#include "TempleWalk.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Engine/World.h"
+
+using namespace JinCi;
+
+void ACourtRunner::OpenApproach(bool AtExit)
+{
+    if (Hall || Gallery || !NotesActor) return;
+    if (!WalkIn)
+    {
+        WalkIn=GetWorld()->SpawnActor<ATempleWalk>();
+        if (WalkIn) WalkIn->Build();
+        if (!WalkIn || !WalkIn->Ready())
+        {
+            CloseApproach();
+            UE_LOG(LogTemp,Error,TEXT("JC_FAIL missing approach materials"));
+            return;
+        }
+    }
+    Quiet=false;
+    Pass(AtExit ? River::Exit-FVector(300,0,0) : River::Gate,AtExit ? 180.f : 0.f,
+         AtExit ? TEXT("回到水镜台  ·  沿石径寻访两院") : TEXT("山门听水  ·  上游还有钟声"));
+    if (Controller) Controller->SetControlRotation(FRotator(-9,AtExit ? 180 : 0,0));
+    UE_LOG(LogTemp,Display,TEXT("JC_APPROACH ready=%d visit=%d"),WalkIn->Ready(),AtExit);
+}
+
+void ACourtRunner::CloseApproach()
+{
+    if (IsValid(WalkIn)) WalkIn->Destroy();
+    WalkIn=nullptr;
+    Intro.Warning=0;
+}
+
+int ACourtRunner::NearPage() const
+{
+    if (Gallery || Hall || InGust || Passage>0 || !GetCharacterMovement()->IsMovingOnGround()) return -1;
+    const auto P=GetActorLocation()-FVector(0,0,90);
+    for (int Id=0;Id<6;Id++)
+        if ((Id<2)==(WalkIn!=nullptr) && (Id<3 || Routes(Progress).MainGate) &&
+            FVector::Dist(P,River::Pages[Id])<175) return Id;
+    return -1;
+}
+
+void ACourtRunner::CollectPage()
+{
+    const int Id=NearPage();
+    if (Id<0) return;
+    const bool Fresh=Intro.Note(Id);
+    SelectedPage=Id;
+    Flash(FString::Printf(TEXT("%s  ·  %d / 6    %s"),River::Titles[Id],Intro.Count(),
+        Fresh ? TEXT("已拓印，按 Tab 回看") : TEXT("已收录，按 Tab 回看")),2.8f);
+    if (Fresh) Sound(Cue::Clear,River::Pages[Id]);
+    UE_LOG(LogTemp,Display,TEXT("JC_RUBBING id=%d count=%d new=%d"),Id,Intro.Count(),int(Fresh));
+}
+
+void ACourtRunner::LessonStep(float Dt,bool Hit)
+{
+    if (!WalkIn) return;
+    const auto Loc=GetActorLocation();
+    if (Loc.Z<3310)
+    {
+        OpenApproach(false);
+        return;
+    }
+    if (Passage>0) return;
+    const bool Near=FVector::Dist2D(Loc,River::Paper)<780;
+    const auto Event=Intro.Step(Dt,Spirit,Near,Locked==23,Hit);
+    if (Hit)
+    {
+        Sound(Cue::Chime,River::Paper,.6f);
+        FlashFor=.36f;
+        EffectLocation=FocusPoint(23);
+    }
+    if (Event.Reflected)
+    {
+        Sound(Cue::Clear,River::Paper);
+        Flash(TEXT("回响成功  ·  试试向一侧闪避"),1.1f);
+    }
+    else if (Event.Missed)
+    {
+        Sound(Cue::Splash,River::Paper,.5f);
+        Flash(TEXT("水面轻震  ·  再试一次"),.85f);
+    }
+    if (Event.Changed)
+    {
+        UE_LOG(LogTemp,Display,TEXT("JC_LESSON learned=%d life=%d"),Intro.Lessons,Spirit.Life);
+        if (Intro.Hint()==4) { Locked=-1; Flash(TEXT("纸偶归静  ·  穿过台门，前往献殿")); }
+    }
+    for (int Id=0;Id<2;Id++)
+    {
+        const double Y=Id ? -5600. : 5600.;
+        if (FMath::Abs(Loc.Y-Y)<780 && Loc.X>=-16950 && Loc.X<=-8450 && Intro.Learn(Id))
+        {
+            Sound(Cue::Chime,Loc);
+            Flash(Id ? TEXT("南院  ·  互倒到杯空或杯满才停") : TEXT("北院  ·  按住 Ctrl 缓行，瓦声更轻"),3.6f);
+            UE_LOG(LogTemp,Display,TEXT("JC_YARD id=%d"),Id);
+        }
+    }
+}
+
+FString ACourtRunner::ApproachGoal() const
+{
+    const auto At=GetActorLocation();
+    if (At.X<-28300) return TEXT("循石道前行，查看渠尺");
+    if (At.X<-23600) return TEXT("跨过三道浅渠，前往水镜台");
+    if (At.X<-20600) return TEXT("沿石道靠近青衣纸偶");
+    if (At.X<-18400) return Intro.Hint()==4 ? TEXT("穿过台门，前往献殿") : TEXT("随纸偶试印，或从台下穿过");
+    if (FMath::Abs(At.Y)>2900) return TEXT("沿院墙到另一端，返回石道");
+    if (At.X<-9750) return TEXT("直行至献殿，左右可访两院");
+    return TEXT("前往金环，按 E 入献殿");
+}
+
+void ACourtRunner::WalkTest(float Dt)
+{
+#if !UE_BUILD_SHIPPING
+    const auto P=GetActorLocation();
+    auto Next=[&]()
+    {
+        UE_LOG(LogTemp,Display,TEXT("JC_WALK stage=%d p=%s"),WalkStage,*P.ToString());
+        ++WalkStage;
+        StageTime=0;
+    };
+    auto Fail=[&]()
+    {
+        UE_LOG(LogTemp,Error,TEXT("JC_FAIL walk=%d p=%s life=%d lessons=%d clues=%d pages=%d nearby=%d"),
+            WalkStage,*P.ToString(),Spirit.Life,Intro.Lessons,Intro.Clues,Intro.Rubbings,int(Nearby()));
+        FPlatformMisc::RequestExit(false);
+    };
+    if (StageTime>24) { Fail(); return; }
+    if (Passage>0) return;
+    auto Reach=[&](double X,double Y)
+    {
+        const FVector D(X-P.X,Y-P.Y,0);
+        if (D.Size2D()<34)
+        {
+            GetCharacterMovement()->StopMovementImmediately();
+            return GetCharacterMovement()->IsMovingOnGround();
+        }
+        AddMovementInput(D.GetSafeNormal2D());
+        return false;
+    };
+    auto Walk=[&](double X,double Y){ if (Reach(X,Y)) Next(); };
+    auto Print=[&](int Id)
+    {
+        if (Reach(River::Pages[Id].X-79,River::Pages[Id].Y) && Nearby()==Action::Rubbing)
+        {
+            Use();
+            if (!Intro.Has(Id)) { Fail(); return; }
+            Next();
+        }
+    };
+    const double Y=SneakTest ? -5600 : 5600;
+    switch (WalkStage)
+    {
+    case 0: if (SneakTest) Next(); else Print(0); break;
+    case 1: Walk(-20160,0); break;
+    case 2:
+        if (SneakTest) { Next(); break; }
+        if (Intro.Hint()==4 && Spirit.Ready())
+        {
+            if (Spirit.Life!=100) { Fail(); return; }
+            Next(); break;
+        }
+        if (!Spirit.Ready()) break;
+        if (Intro.Hint()==0) Locked=ChooseBell(850);
+        else if (Intro.Hint()==1) BeginMotion(MoveKind::Seal,FVector::ZeroVector);
+        else if (Intro.Hint()==2 && Intro.Warning>0 && Intro.Warning<.12f)
+            BeginMotion(MoveKind::Echo,FVector::ZeroVector);
+        else if (Intro.Hint()==3) BeginMotion(MoveKind::Dodge,FVector::RightVector);
+        break;
+    case 3: if (SneakTest) Next(); else Print(1); break;
+    case 4: Walk(-19760,0); break;
+    case 5: Walk(-16100,0); break;
+    case 6: Walk(-16100,Y); break;
+    case 7: Walk(-9200,Y); break;
+    case 8: Walk(-9200,0); break;
+    case 9:
+        if (Reach(-7060,0) && Nearby()==Action::ToCourt) { Use(); Next(); }
+        break;
+    case 10:
+        if (WalkIn || !Intro.Knows(SneakTest ? 1 : 0) || (SneakTest ? Intro.Lessons!=0 : Intro.Hint()!=4))
+        {
+            Fail(); return;
+        }
+        if (!SneakTest) Print(2);
+        else Next();
+        break;
+    case 11:
+        if (!Reach(-4200,0)) break;
+        UE_LOG(LogTemp,Display,TEXT("JC_WALK_COMPLETE lessons=%d clues=%d pages=%d"),Intro.Lessons,Intro.Clues,Intro.Rubbings);
+        Stage=0;
+        StageTime=0;
+        break;
+    }
+#endif
+}

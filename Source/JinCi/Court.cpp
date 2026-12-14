@@ -2,6 +2,8 @@
 #include "WaterPalace.h"
 #include "RafterGallery.h"
 #include "GateProcession.h"
+#include "RiverNotes.h"
+#include "TempleWalk.h"
 #include "LotusStage.h"
 #include "Sound/SoundWave.h"
 #include "Camera/CameraComponent.h"
@@ -125,6 +127,13 @@ void ACourtRunner::BeginPlay()
     PalaceActor->Build();
     Surface=GetWorld()->SpawnActor<AGateProcession>();
     Surface->Build();
+    NotesActor=GetWorld()->SpawnActor<ARiverNotes>();
+    if (!NotesActor || !NotesActor->Build())
+    {
+        SetActorTickEnabled(false);
+        UE_LOG(LogTemp,Error,TEXT("JC_FAIL missing prelude meshes"));
+        return;
+    }
     UE_LOG(LogTemp, Display, TEXT("JC_READY %d linked pieces"),Linked.Num());
     Sync();
     UpdatePieces();
@@ -133,7 +142,25 @@ void ACourtRunner::BeginPlay()
     Testing = FParse::Param(FCommandLine::Get(), TEXT("JinCiTest"));
     SneakTest = Testing && FParse::Param(FCommandLine::Get(), TEXT("JinCiSneak"));
     Capturing = FParse::Param(FCommandLine::Get(), TEXT("JinCiProof"));
+    FastStart=FParse::Param(FCommandLine::Get(),TEXT("JinCiCourt"));
     FinalOnly=!Capturing && FParse::Param(FCommandLine::Get(),TEXT("JinCiSanctum"));
+    FString Token;
+    if (Testing && FParse::Value(FCommandLine::Get(),TEXT("JinCiArchive="),Token))
+    {
+        FGuid Session;
+        if (!FGuid::Parse(Token,Session) || !Session.IsValid() || FinalOnly || FastStart || Capturing)
+        {
+            UE_LOG(LogTemp,Error,TEXT("JC_FAIL invalid archive test session"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        Profile=Journal=TEXT("JinCi_ArchiveTest_")+Session.ToString();
+        ArchiveTest=true;
+        ArchiveRead=FParse::Param(FCommandLine::Get(),TEXT("JinCiResume"));
+        OpenApproach(false);
+        ListJourneys(false);
+        return;
+    }
     if (FinalOnly)
     {
         FParse::Value(FCommandLine::Get(),TEXT("JinCiMask="),FinalMask);
@@ -174,12 +201,23 @@ void ACourtRunner::BeginPlay()
         UE_LOG(LogTemp,Display,TEXT("JC_PRACTICE depth=%d"),Depth());
     }
 #endif
+    Practice=FastStart || FinalOnly || Gallery || Progress.Phase==PondPhase::Exposed;
+    if (FastStart) Journal=TEXT("JinCi_CourtPractice_v1");
+    if (Practice && !Testing && !Capturing) InitPractice();
+    if (!Capturing && Progress.Phase==PondPhase::Flooded && !FastStart)
+    {
+        OpenApproach(false);
+        if (Testing) Stage=-1;
+        else ListJourneys(false);
+    }
 }
 
 void ACourtRunner::EndPlay(const EEndPlayReason::Type Reason)
 {
     CloseHall();
     CloseLoft();
+    CloseApproach();
+    if (IsValid(NotesActor)) NotesActor->Destroy();
     if (IsValid(Surface)) Surface->Destroy();
     if (IsValid(PalaceActor)) PalaceActor->Destroy();
     for (auto Post : CollisionPosts) if (Post.IsValid()) Post->Destroy();
@@ -212,8 +250,14 @@ void ACourtRunner::ReturnToStart(bool Reset)
 {
     CloseHall();
     CloseLoft();
+    CloseApproach();
+    ShowPages=ContinueMenu=AskRestart=false;
     if (Reset)
     {
+        ElapsedPlay=0;
+        BookGeneration=0;
+        SelectedPage=-1;
+        Intro=Prologue{};
         Crown=Canopy{};
         Boss=Record=Sanctum{};
         Progress = {};
@@ -257,6 +301,12 @@ void ACourtRunner::ReturnToStart(bool Reset)
 ACourtRunner::Action ACourtRunner::Nearby() const
 {
     if (Hall || Riding || InGust || !Spirit.Ready() || Reading || Measuring || Passage>0) return Action::None;
+    if (WalkIn)
+    {
+        if (NearPage()>=0) return Action::Rubbing;
+        return GetCharacterMovement()->IsMovingOnGround() &&
+            FVector::Dist(GetActorLocation(),River::Exit+FVector(0,0,90))<265 ? Action::ToCourt : Action::None;
+    }
     if (Gallery)
     {
         const auto I=LoftInput();
@@ -276,6 +326,8 @@ ACourtRunner::Action ACourtRunner::Nearby() const
     if (QuietBell()>=0) return Action::Unbind;
     const FVector Feet = GetActorLocation()-FVector(0,0,90);
     auto Near = [Feet](FVector At) { return FVector::Dist2D(Feet,At)<240 && FMath::Abs(Feet.Z-At.Z)<120; };
+    if (NearPage()>=0) return Action::Rubbing;
+    if (Near(River::Return)) return Action::ToWalk;
     if (Near(Wind)) return Action::Lift;
     if (Near(South) && Progress.Phase==PondPhase::Flooded) return Action::Switch;
     if (Near(North) && Progress.Phase==PondPhase::CrossingOpen && !Remaining()) return Action::Lower;
@@ -334,6 +386,12 @@ void ACourtRunner::Use()
     const Action Act = Nearby();
     switch (Act)
     {
+    case Action::Rubbing: CollectPage(); return;
+    case Action::ToCourt:
+        CloseApproach();
+        Pass(River::Home,0,TEXT("献殿  ·  沿左侧青色风场登廊"));
+        return;
+    case Action::ToWalk: OpenApproach(true); return;
     case Action::Lift: Gust({-3300,-3150,900},2.25f); break;
     case Action::Switch:
         Apply(Progress,PondAction::SouthMechanism);
@@ -433,6 +491,13 @@ FString ACourtRunner::Prompt() const
     }
     case Action::Unbind: return TEXT("E    解开阵卫封结");
     case Action::Cups: return TEXT("E    双杯引水");
+    case Action::ToWalk: return TEXT("E    回访水镜台与两院");
+    case Action::ToCourt: return TEXT("E    进入献殿");
+    case Action::Rubbing:
+    {
+        const int Id=NearPage();
+        return Id<0 ? FString{} : FString::Printf(TEXT("E    %s  ·  %s"),Intro.Has(Id) ? TEXT("回看") : TEXT("拓印"),River::Titles[Id]);
+    }
     case Action::Lift: return TEXT("E    乘风上廊");
     case Action::Switch: return TEXT("E    开启南侧机关");
     case Action::Lower: return TEXT("E    转动绞盘");
@@ -464,6 +529,7 @@ FVector ACourtRunner::Target() const
 
 FString ACourtRunner::Objective() const
 {
+    if (WalkIn) return ApproachGoal();
     if (Gallery)
     {
         if (Crown.Won()) return WeightTime<1.2f ? TEXT("外配重落下") : TEXT("回东侧青环，另行布柱");
@@ -611,6 +677,7 @@ void ACourtRunner::Flash(const FString& Message,float Seconds)
 
 FVector ACourtRunner::FocusPoint(int Id) const
 {
+    if (Id==23) return River::Paper+FVector(0,0,110);
     if (Id>=14 && Id<23)
     {
         const auto& F=Watch.Foes[Id-14];
@@ -630,6 +697,11 @@ FVector ACourtRunner::FocusPoint(int Id) const
 
 bool ACourtRunner::CanSee(int Id,float Range,float Height) const
 {
+    if (Id==23)
+        return WalkIn && FVector::Dist2D(GetActorLocation(),River::Paper)<=Range &&
+            !GetWorld()->LineTraceTestByChannel(GetActorLocation()+FVector(0,0,32),FocusPoint(23),
+                ECC_Visibility,FCollisionQueryParams(NAME_None,false,this));
+    if (WalkIn) return false;
     if (Id>=14 && Id<23) return Watch.CanSee(Id-14,GateSense(Id-14),Range);
     if (Id==13)
     {
@@ -667,7 +739,7 @@ int ACourtRunner::ChooseBell(float Range) const
     const auto Forward=GetControlRotation().Vector().GetSafeNormal2D();
     double Best=-1;
     int Id=-1;
-    for (int I=0;I<23;++I)
+    for (int I=0;I<24;++I)
     {
         if (!CanSee(I,Range)) continue;
         const auto Delta=FocusPoint(I)-GetActorLocation();
@@ -779,6 +851,14 @@ void ACourtRunner::Advance(float Dt)
         if (Locked>=0 && !CanSee(Locked,1600)) Locked=-1;
         return;
     }
+    if (WalkIn)
+    {
+        Reduce(Passage);
+        LessonStep(Dt,Impact && Spirit.Aim==23);
+        if (Locked>=0 && !CanSee(Locked,850)) Locked=-1;
+        if (Sliding && Spirit.Ready()) Move->StopMovementImmediately();
+        return;
+    }
     if (Impact && Spirit.Aim>=14) GateHit(Spirit.Aim-14,25);
     else if (Impact && Spirit.Aim>=8) LoftHit(Spirit.Aim);
     else if (Impact && Spirit.Aim>=2) DeepHit(Spirit.Aim-2,25);
@@ -833,10 +913,72 @@ void ACourtRunner::Advance(float Dt)
     if (Locked>=0 && !CanSee(Locked,850)) Locked=-1;
 }
 
+bool ACourtRunner::AtRest() const
+{
+    const auto* Movement=GetCharacterMovement();
+    if (!Movement || !Movement->IsMovingOnGround() || GetVelocity().SizeSquared2D()>2500 ||
+        !Spirit.Ready() || Locked>=0 || InGust || Riding || Passage>0 || PendingDrop>=0 ||
+        PlungeArmed || Wet>0 || Hall || Gallery || Turning>0 || Measuring ||
+        Progress.Phase==JinCi::PondPhase::Draining) return false;
+
+    // Test feet against actual walkable levels, not just plan distance.
+    const FVector Feet=GetActorLocation()-FVector(0,0,90);
+    auto Near=[&](const FVector& Anchor,double Radius)
+    {
+        return FMath::Abs(Feet.Z-Anchor.Z)<=45 &&
+               FVector::DistSquared2D(Feet,Anchor)<=Radius*Radius;
+    };
+    if (WalkIn)
+        return Intro.Warning<=0 && (Near(River::Gate,360) || Near(River::Paper,760));
+
+    const int Room=Depth();
+    if (Room)
+    {
+        const auto I=Sense();
+        if (I.Water || Below.Drain>0 || Below.Hold>0) return false;
+        // The cistern encounter starts at entry, even during the newt's
+        // initial silent patrol. Only the cleared room has safe landings.
+        if (Room==3)
+            return Below.Won() && (Near(Palace::Third+FVector(0,1260,270),225) ||
+                                   Near(Palace::Third+Palace::Lift,210));
+
+        // B1 and B2 share the simulation. Check only live actors on this
+        // floor. Active search and recovery still belong to the encounter.
+        for (int Id=0;Id<5;++Id)
+        {
+            const auto& F=Below.Foes[Id];
+            if (Palace::Zone(Id)!=Room || !F.Mist) continue;
+            if (F.Warning>0 || F.Recover>0 || F.Alert>=30 ||
+                (F.Mode!=JinCi::UnderMode::Patrol && F.Mode!=JinCi::UnderMode::Return))
+                return false;
+        }
+        if (Room==1) return Near(Palace::First+Palace::Altar,355);
+        if (Room==2)
+            return (GalleryFlow<=0 || GalleryFlow>=1) &&
+                   (Near(Palace::Second+FVector(0,1160,20),245) ||
+                    Near(Palace::Second+Palace::Cups,210));
+        return false;
+    }
+
+    for (const auto& B:Bells)
+        if (!B.Cleared() && (B.Warning>0 || B.Recover>0)) return false;
+    if (Watch.Combat()) return false;
+    for (const auto& F:Watch.Foes)
+        if (F.Mist && (F.Alert>=30 || F.Mode==JinCi::GateMode::Investigate ||
+                       F.Mode==JinCi::GateMode::Search)) return false;
+
+    if (Near(River::Home,360) || Near(River::Return,220)) return true;
+    if (Progress.Phase==JinCi::PondPhase::CrossingOpen)
+        return Near(Court::South,230);
+    if (Progress.Phase!=JinCi::PondPhase::Exposed) return false;
+    return Near(Court::North,230) || Near(FVector(0,0,7),240) || Near(Lotus::Return,325);
+}
+
 void ACourtRunner::Controls(APlayerController& PC,float Dt)
 {
     if (Riding || (Hall && BattleControls(PC))) return;
     auto Tap=[&](FKey K){ return PC.WasInputKeyJustPressed(K); };
+    if (JourneyControls(PC)) return;
     if (Measuring)
     {
         if (Tap(EKeys::Tab) || Tap(EKeys::Escape)) { Measuring=false; return; }
@@ -850,15 +992,35 @@ void ACourtRunner::Controls(APlayerController& PC,float Dt)
     if (!Hall && Tap(EKeys::Tab) && !InGust && GetCharacterMovement()->IsMovingOnGround() && !Wet)
     {
         Reading=!Reading;
+        ShowPages=Reading && SelectedPage>=0;
+        if (!Reading) SelectedPage=-1;
         GetCharacterMovement()->StopMovementImmediately();
         return;
     }
     if (Reading && Tap(EKeys::C)) SwitchCloak();
+    if (Reading && (Tap(EKeys::Left) || Tap(EKeys::Right))) ShowPages=!ShowPages;
     if (Reading || Passage>0) return;
+    if (!Hall && (Tap(EKeys::F9) || Tap(EKeys::F8) || Tap(EKeys::P)) && (Turning>0 || SaveFailed))
+    {
+        Flash(Turning>0 ? TEXT("请等兽首停稳") : TEXT("尚未保存，稍后重试"));
+        return;
+    }
     if (!Hall && Tap(EKeys::F9)) { Recover(); return; }
-    if (!Hall && Tap(EKeys::F5)) { Remember(true); return; }
-    if (!Hall && Tap(EKeys::P)) { ReturnToStart(true); return; }
-    if (!Hall && Tap(EKeys::R)) { ReturnToStart(false); return; }
+    if (!Hall && Tap(EKeys::F5)) { Remember(true,true); return; }
+    if (!Hall && Tap(EKeys::F8)) { Recover(true); return; }
+    if (!Hall && Tap(EKeys::P) && !InGust && GetCharacterMovement()->IsMovingOnGround())
+    {
+        if (Practice) { AskRestart=true; MessageFor=0; }
+        else ListJourneys(true);
+        GetCharacterMovement()->StopMovementImmediately();
+        return;
+    }
+    if (!Hall && Tap(EKeys::R))
+    {
+        if (WalkIn) { Spirit={}; OpenApproach(false); }
+        else ReturnToStart(false);
+        return;
+    }
     if (InGust || PendingDrop>=0) return;
     LeverHeld=PC.IsInputKeyDown(EKeys::E);
     Quiet=PC.IsInputKeyDown(EKeys::LeftControl) || PC.IsInputKeyDown(EKeys::RightControl);
@@ -868,9 +1030,9 @@ void ACourtRunner::Controls(APlayerController& PC,float Dt)
         if (Locked<0) Flash(TEXT("自由视角"),.65f);
     }
     if (Locked>=0 && (Tap(EKeys::MouseScrollUp) || Tap(EKeys::MouseScrollDown)))
-        for (int Offset=1;Offset<23;Offset++)
+        for (int Offset=1;Offset<24;Offset++)
         {
-            const int Next=(Locked+Offset*(Tap(EKeys::MouseScrollUp) ? 1 : 22))%23;
+            const int Next=(Locked+Offset*(Tap(EKeys::MouseScrollUp) ? 1 : 23))%24;
             if (CanSee(Next,850)) { Locked=Next; break; }
         }
     float X,Y;
@@ -909,7 +1071,8 @@ void ACourtRunner::Pose(float Dt)
         Spirit.Recoil>0 ? 1-Spirit.Recoil/.24f : -1,Spirit.Phase(MoveKind::Drink));
     UpdatePieces();
     if (Gallery) Gallery->Refresh(Crown,Time,WeightTime);
-    Surface->Refresh(Watch,Time,Routes(Progress).MainGate && !Gallery && !Hall,Sluice);
+    Surface->Refresh(Watch,Time,Routes(Progress).MainGate && !Gallery && !Hall && !WalkIn,Sluice);
+    if (NotesActor) NotesActor->Refresh(Intro,WalkIn!=nullptr,Routes(Progress).MainGate,Time);
 }
 
 void ACourtRunner::Tick(float Dt)
@@ -918,18 +1081,25 @@ void ACourtRunner::Tick(float Dt)
     auto* PC=Cast<APlayerController>(GetController());
     if (!PC) return;
     MessageFor=FMath::Max(0.f,MessageFor-Dt);
-    if (!Testing && !Capturing) Controls(*PC,Dt);
-    if (!Reading && !Measuring) Advance(Dt);
-    if (Testing) Drive(Dt);
+    if ((!Testing || ArchiveTest) && !Capturing) Controls(*PC,Dt);
+    const bool Paused=Reading || Measuring || ContinueMenu || AskRestart;
+    if (!Paused)
+    {
+        if (!Boss.ReplayOnly) ElapsedPlay+=Dt;
+        Advance(Dt);
+    }
+    if (ArchiveTest) ArchiveStep(*PC);
+    else if (Testing) Drive(Dt);
     else if (Capturing) TakeProof(Dt);
-    if (!Testing && !Capturing && !Hall) Remember();
-    Pose(Reading || Measuring ? 0 : Dt);
+    if ((!Testing || ArchiveTest) && !Capturing && !Hall && !ContinueMenu && !AskRestart) Remember();
+    Pose(Paused ? 0 : Dt);
 }
 
 // Fixed-step QA exercises the same movement, prompts, pose and wave clock as play.
 void ACourtRunner::Drive(float Dt)
 {
     StageTime+=Dt;
+    if (Stage<0) { WalkTest(Dt); return; }
     const auto Loc=GetActorLocation();
     auto Next=[&]()
     {
@@ -1103,6 +1273,7 @@ void ACourtRunner::Drive(float Dt)
             Recover();
             UGameplayStatics::DeleteGameInSlot(Journal+TEXT("_A"),0);
             if (!Won || Boss.Outcome!=Used || Boss.Available!=Available || Boss.State!=SanctumState::Cleared) { Fail(); return; }
+            if (!FinalOnly && (!Intro.Knows(SneakTest ? 1 : 0) || (!SneakTest && Intro.Count()<3))) { Fail(); return; }
             if (!FinalOnly && (!Sluice || !Equipped || !Cloak || (SneakTest && Watch.Foes[2].Mist))) { Fail(); return; }
             UE_LOG(LogTemp,Display,TEXT("JC_ENDING_LOAD used=%d prepared=%d"),Used,Available);
             ConfirmHall();
@@ -1111,10 +1282,50 @@ void ACourtRunner::Drive(float Dt)
             LeaveBattle();
             if (Hall || Boss.Outcome!=Used || !Won || Boss.ReplayOnly || IsHidden()) { Fail(); return; }
             UE_LOG(LogTemp,Display,TEXT("JC_REPLAY_RETURN retained=%d"),Used);
+            if (!VerifyPriorJournals()) { Fail(); return; }
+            if (!FinalOnly && !SneakTest) { TestInput=0; Next(); break; }
             if (FinalOnly) { UE_LOG(LogTemp,Display,TEXT("JC_PASS sanctum traversal mask=%d"),FinalMask); }
             else { UE_LOG(LogTemp,Display,TEXT("JC_PASS full court traversal")); }
             FPlatformMisc::RequestExit(false);
         }
+        break;
+    case 28: case 29: case 30:
+    {
+        // Isolated placement tests for the three return-visit inscriptions.
+        // Earlier pages are picked up on foot during the main route.
+        const int Id=Stage-25;
+        if (!TestInput)
+        {
+            Pass(River::Pages[Id]+FVector(-95,0,0),0,TEXT("回访拓印台"));
+            TestInput=1;
+            return;
+        }
+        if (StageTime>5) { Fail(); return; }
+        if (Passage>0 || !GetCharacterMovement()->IsMovingOnGround()) return;
+        if (NearPage()!=Id || Nearby()!=Action::Rubbing) { Fail(); return; }
+        Use(); Use();
+        if (Intro.Count()!=Id+1) { Fail(); return; }
+        TestInput=0;
+        Next();
+        break;
+    }
+    case 31:
+        if (!Intro.Epilogue(Won)) { Fail(); return; }
+        OpenApproach(true);
+        Journal=FString(TEXT("JinCi_Pages_"))+FGuid::NewGuid().ToString();
+        Remember(true);
+        ReturnToStart(true);
+        Recover();
+        UGameplayStatics::DeleteGameInSlot(Journal+TEXT("_A"),0);
+        if (!WalkIn || !Intro.Epilogue(Won) || Intro.Lessons!=15 || !Intro.Knows(0)) { Fail(); return; }
+        UE_LOG(LogTemp,Display,TEXT("JC_POSTSCRIPT pages=6 replay=0"));
+        Next();
+        break;
+    case 32:
+        if (StageTime<1.f) break;
+        if (!VerifyBooks()) { Fail(); return; }
+        UE_LOG(LogTemp,Display,TEXT("JC_PASS full court traversal"));
+        FPlatformMisc::RequestExit(false);
         break;
     }
 }
@@ -1256,6 +1467,40 @@ void ACourtRunner::TakeProof(float Dt)
     case 50: Shot(TEXT("JinCi_Gate")); break;
     case 51: Place({3130,610,249},-76,-16); break;
     case 52: Shot(TEXT("JinCi_Sluice")); break;
+    case 53: ReturnToStart(true); OpenApproach(false); break;
+    case 54: Shot(TEXT("JinCi_Mountain")); break;
+    case 55: Place({-20450,0,3695},0,1); break;
+    case 56: Shot(TEXT("JinCi_WaterStage")); break;
+    case 57:
+        Place({-20110,-68,3695},12,-9);
+        Locked=23;
+        BeginMotion(MoveKind::Seal,FVector::ZeroVector);
+        break;
+    case 58: Shot(TEXT("JinCi_Paper")); break;
+    case 59: Place({-16100,4900,3695},47,-9); break;
+    case 60: Shot(TEXT("JinCi_NorthGarden")); break;
+    case 61: Place({-16100,-4900,3695},-46,-10); break;
+    case 62: Shot(TEXT("JinCi_SouthGarden")); break;
+    case 63: Place({-28390,-286,3695},-32,-16); break;
+    case 64: Shot(TEXT("JinCi_Rubbing")); break;
+    case 65: Intro.Note(0); Intro.Note(1); ShowPages=Reading=true; break;
+    case 66: Shot(TEXT("JinCi_Notes")); break;
+    case 67:
+        Reading=ShowPages=false;
+        Place({-30400,0,3695},0,-5);
+        // Synthetic UI fixtures. Proof mode never opens the player's saves.
+        ContinueMenu=true; MessageFor=0;
+        Cards[0].Valid=Cards[0].Manual=true;
+        Cards[0].Place=TEXT("引泉回廊"); Cards[0].Pages=4;
+        Cards[0].ManualDetail=TEXT("水镜台    2 / 6    2026.12.14  10:27");
+        Cards[0].Elapsed=TEXT("00:32:45"); Cards[0].Date=TEXT("2026.12.14  10:52");
+        Cards[1].Valid=Cards[1].Clear=true;
+        Cards[1].Place=TEXT("献殿"); Cards[1].Pages=6;
+        Cards[1].Elapsed=TEXT("01:08:12"); Cards[1].Date=TEXT("2026.12.12  17:09");
+        break;
+    case 68: Shot(TEXT("JinCi_Journeys")); break;
+    case 69: AskRestart=true; Cursor=1; break;
+    case 70: Shot(TEXT("JinCi_Replace")); break;
     default: FPlatformMisc::RequestExit(false);
     }
 }
@@ -1284,6 +1529,11 @@ void ACourtHUD::DrawHUD()
         Box(X,Y,Width,5,Track);
         Box(X,Y,Width*FMath::Clamp(Percent,0.f,1.f),5,C);
     };
+    if (R->AskRestart || R->ContinueMenu)
+    {
+        DrawJourneys(*R,S,W,H);
+        return;
+    }
     if (R->Hall)
     {
         DrawEncounter(*R,S,W,H);
@@ -1294,10 +1544,11 @@ void ACourtHUD::DrawHUD()
     const auto At=R->GetActorLocation();
     const bool Low=Routes(R->Progress).MainGate;
     const auto& U=R->Below;
+    const auto& Book=R->Intro;
     const auto Foot=R->Sense();
     const int Depth=Foot.Floor;
     const bool InHall=Depth==1;
-    const bool OnTower=R->Progress.Phase==PondPhase::CrossingOpen && At.Y>2350 && At.Z>760;
+    const bool OnTower=!R->WalkIn && R->Progress.Phase==PondPhase::CrossingOpen && At.Y>2350 && At.Z>760;
     Box(26,24,322,105,Ink);
     Box(26,24,3,105,Gold);
     Text(TEXT("行 泉 使    沈 汀"),44,34,Gold,1.30f);
@@ -1308,11 +1559,12 @@ void ACourtHUD::DrawHUD()
     Gauge(93,102,192,P.Breath/100.f,Jade);
     Text(FString::FromInt(P.Life),296,65,Paper);
     Text(FString::FromInt(int(P.Breath)),296,93,Paper);
-    const FString Zone=R->Gallery ? TEXT("悬梁影") : Depth==3 ? TEXT("B3   听水潭") : Depth==2 ? TEXT("B2   引泉回廊") :
+    const FString Zone=R->WalkIn ? (At.X<-23000 ? TEXT("山门听水") :
+        At.Y>2930 ? TEXT("北院听瓦") : At.Y<-2930 ? TEXT("南院量泉") : TEXT("水镜台")) : R->Gallery ? TEXT("悬梁影") : Depth==3 ? TEXT("B3   听水潭") : Depth==2 ? TEXT("B2   引泉回廊") :
         InHall ? TEXT("B1   镇水前殿") : OnTower ? TEXT("北钟楼") : TEXT("鱼沼飞梁");
     Box(W-383,24,357,Low ? 110 : 80,Ink);
     Box(W-29,24,3,Low ? 110 : 80,Low ? Jade : Gold);
-    const TCHAR* Tide=R->Gallery ? TEXT("三层梁廊") : Depth==3 ? (U.Level==0 ? TEXT("高水") : U.Level==1 ? TEXT("中水") : TEXT("低水")) :
+    const TCHAR* Tide=R->WalkIn ? TEXT("循水入祠") : R->Gallery ? TEXT("三层梁廊") : Depth==3 ? (U.Level==0 ? TEXT("高水") : U.Level==1 ? TEXT("中水") : TEXT("低水")) :
         Depth==2 ? (R->GalleryFlow>=1 ? TEXT("渠水已退") : TEXT("浅水")) : Depth==1 ? TEXT("四首归流") :
         (Low ? TEXT("低水位") : TEXT("高水位"));
     Text(Zone+TEXT("    /    ")+Tide,W-362,36,Low ? Jade : Gold);
@@ -1338,6 +1590,27 @@ void ACourtHUD::DrawHUD()
             Gauge(X-72,Y+32,144,1-B.Warning/1.2f,Red);
             Box(X-66,Y+44,132,24,Ink);
             Text(FString::Printf(TEXT("钟波   %.1f 秒"),B.Warning),X,Y+46,Red,1.04f,true);
+        }
+    }
+    if (R->WalkIn)
+    {
+        const bool Lesson=FVector::Dist2D(At,River::Paper)<780;
+        if (Lesson)
+        {
+            Box(W/2-195,24,390,92,Ink);
+            Text(R->Locked==23 ? TEXT("水镜纸偶   /   已锁定") : TEXT("水 镜 纸 偶"),W/2,33,Gold,1.24f,true);
+            const bool Relock=(Book.Hint()==1 || Book.Hint()==2) && R->Locked!=23 && Book.Warning<=0;
+            Text(Relock ? TEXT("按 F 重新锁定，接着试印") : River::Tips[Book.Hint()],W/2,67,Paper,1.14f,true);
+            if (Book.Warning>0) Gauge(W/2-156,98,312,Book.Warning/Book.Duration,Jade);
+        }
+        if (R->Prompt().IsEmpty())
+        {
+            const TCHAR* Hint=Lesson ? TEXT("铜环只用来练习，错过不会受伤    ·    也可以直接穿过台门") :
+                At.X<-23700 ? TEXT("WASD  沿石道前行    ·    鼠标  转动视角    ·    空格  跨过浅渠") :
+                At.X<-16700 ? TEXT("靠近金色水纹按 E 拓印    ·    按 Tab 翻看手记") :
+                TEXT("左行入南院，右行入北院    ·    沿正中石道直走可到献殿");
+            Box(W/2-336,H-114,672,35,Ink);
+            Text(Hint,W/2,H-108,Paper,1.10f,true);
         }
     }
     if (Low && !R->Gallery && !Depth && At.Z<520)
@@ -1471,12 +1744,12 @@ void ACourtHUD::DrawHUD()
         Text(TEXT("双环将合时按右键回响    ·    或按住 Ctrl 绕至背面，按 E 解缚"),W/2,H-110,Gold,1.10f,true);
     }
     Box(26,H-64,930,39,Ink);
-    Text(TEXT("WASD  移动     空格  跳跃     E  交互     左键  施印     右键  回响     Shift  闪避     F  锁定     1  饮泉     Tab  手记     Ctrl  缓行     R  返回     P  重开"),43,H-54,Paper,1.06f);
+    Text(TEXT("WASD  移动     空格  跳跃     E  交互     左键  施印     右键  回响     Shift  闪避     F  锁定     1  饮泉     Tab  手记     Ctrl  缓行     R  返回     P  旅程"),43,H-54,Paper,1.06f);
     if (R->SaveFailed) Text(TEXT("保存失败，正在重试"),W-160,H-54,Red,1.12f,true);
     else if (R->Cloak || R->LastMark)
     {
         Box(W-295,H-64,269,39,Ink);
-        Text(R->Cloak ? (R->Equipped ? TEXT("黑鳞蓑衣  已穿戴   ·   F9  载入") : TEXT("黑鳞蓑衣  已收起   ·   F9  载入")) : TEXT("F5  保存旅程    ·    F9  载入"),W-160,H-54,Jade,1.06f,true);
+        Text(R->Cloak ? (R->Equipped ? TEXT("黑鳞蓑衣  已穿戴   ·   F9  载入") : TEXT("黑鳞蓑衣  已收起   ·   F9  载入")) : (R->AtRest() ? TEXT("F5  保存    F8  手动    F9  自动") : TEXT("F8  手动档    ·    F9  自动档")),W-160,H-54,Jade,1.06f,true);
     }
     if (R->Riding)
     {
@@ -1522,7 +1795,49 @@ void ACourtHUD::DrawHUD()
         }
         else
         {
+            if (R->ShowPages)
+            {
+                Text(FString::Printf(TEXT("泉 纹 拓 片    %d / 6"),Book.Count()),X+36,Y+21,Gold,1.58f);
+                Text(TEXT("←  →    翻页"),X+501,Y+28,Faint,1.05f);
+                for (int Id=0;Id<6;Id++)
+                {
+                    const float Row=Y+74+Id*38;
+                    const bool Found=Book.Has(Id);
+                    if (Id==R->SelectedPage) Box(X+24,Row-4,612,31,Track);
+                    Text(River::Titles[Id],X+36,Row,Found ? Jade : Faint,1.10f);
+                    Text(Found ? River::Notes[Id] : TEXT("尚未拓印"),X+169,Row,Found ? Paper : Faint,1.01f);
+                }
+                if (Book.Epilogue(R->Won))
+                {
+                    Text(TEXT("补记    我又沿着来路量了一遍水。山门处，渠尺上的两条墨线只剩一条。"),X+36,Y+310,Gold,1.04f);
+                    Text(TEXT("等我从水里收回手，那个「归」字也跟着散了。"),X+36,Y+334,Paper,1.04f);
+                    Text(TEXT("左入水宫，潭后乘台返回    /    右登高梁，东侧青环返回"),X+36,Y+358,Jade,1.01f);
+                }
+                else
+                {
+                    const auto Channels=Book.Branches() ?
+                        FString(R->Progress.HasWedge ? TEXT("水宫已取楔") : TEXT("桥左下水宫"))+TEXT("    /    ")+
+                        (R->Progress.PillarReady ? TEXT("高梁已布柱") : TEXT("桥右登高梁")) : FString(TEXT("集齐两枚查看支路，四枚查看回程，六枚净泉后解锁补记"));
+                    Text(Channels,X+36,Y+310,Gold,1.10f);
+                    if (Book.Returns()) Text(TEXT("听水潭后方乘回程台    /    梁廊东侧青环返回设柱台"),X+36,Y+340,Paper,1.05f);
+                }
+                Text(TEXT("Tab    合上手记"),X+36,Y+389,Gold,1.11f);
+                Text(TEXT("←  →    操作与线索"),X+435,Y+389,Jade,1.11f);
+                return;
+            }
             Text(TEXT("行 泉 手 记"),X+40,Y+28,Gold,1.8f);
+            Text(FString::Printf(TEXT("←  →    拓片    %d / 6"),Book.Count()),X+433,Y+37,Jade,1.06f);
+            if (R->WalkIn)
+            {
+                Text(TEXT("循 水 入 祠"),X+42,Y+88,Jade,1.23f);
+                Text(TEXT("沿石径越过三道浅渠。水镜台前可随纸偶练习，也可直行。"),X+42,Y+125,Paper);
+                Text(TEXT("F 锁定，左键施印。青环快合拢时按右键回响，再按 Shift 闪避。"),X+42,Y+163,Paper,1.05f);
+                Text(TEXT("遇到铜台按 E，拓下水纹。通关后依旧可以回来补齐。"),X+42,Y+200,Paper);
+                Text(Book.Knows(0) ? TEXT("北院    ·    瓦面传声，按住 Ctrl 可收住脚步。") : TEXT("北院    ·    尚未听瓦"),X+42,Y+256,Book.Knows(0)?Jade:Faint);
+                Text(Book.Knows(1) ? TEXT("南院    ·    两杯互倒，倒到一杯满或另一杯空。") : TEXT("南院    ·    尚未量泉"),X+42,Y+292,Book.Knows(1)?Jade:Faint);
+                Text(TEXT("Tab    合上手记"),X+42,Y+388,Gold,1.18f);
+                return;
+            }
             if (R->Gallery)
             {
                 Text(TEXT("飞 羽 绕 悬 梁"),X+42,Y+87,Jade,1.2f);
@@ -1540,7 +1855,10 @@ void ACourtHUD::DrawHUD()
             Text(TEXT("退水后按 R 回献殿。桥左下水宫，桥右乘风，直行入殿。"),X+42,Y+196,Paper);
             Text(TEXT("B1 转柱开祭坛    ·    B2 沿干渠量水    ·    B3 双轮退水"),X+42,Y+249,Jade);
             Text(TEXT("潭中先西后东。巨鲵伏地时施印，或跃下高台按 E 落印。"),X+42,Y+284,Paper);
-            Text(TEXT("R  回地表    P  重开    F5  保存    F9  载入    滚轮  切换锁定"),X+42,Y+337,Faint,1.04f);
+            if (Book.Clues)
+                Text(FString(Book.Knows(0) ? TEXT("北院 · 缓行减声    ") : TEXT(""))+
+                    (Book.Knows(1) ? TEXT("南院 · 互倒至杯空或杯满") : TEXT("")),X+42,Y+318,Gold,1.02f);
+            Text(TEXT("P  旅程    F5  安全点保存    F8  手动档    F9  自动档    滚轮  切换锁定"),X+42,Y+349,Faint,1.04f);
             if (R->Cloak)
                 Text(R->Watch.Combat() || (Depth==3 && !U.Won()) ? TEXT("交锋中暂时无法换装") :
                     R->Equipped ? TEXT("C    卸下黑鳞蓑衣") : TEXT("C    披上黑鳞蓑衣"),X+355,Y+388,Jade,1.15f);
