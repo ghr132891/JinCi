@@ -16,6 +16,8 @@ UE 5.9.0 C++ 第三人称动作解谜原型。新旅程从山门开始，经水�
 
 两条支线可分别完成。走水宫能取得铜楔与蓑衣，走高梁能布置盘龙柱。净化邑姜之影后，可回访庭院或在殿前按 E 独立重演。高梁侧廊和独立绕行窄道、完整结算和演出、按键重映射、单独删除旅程与发行包尚未完成。
 
+**1.26　沈汀 · 佩珩**　转到沈汀脸前看眉眼、鼻梁和唇颏，绕过鬓角能看到耳廓和簪坠。交领旁的一只飞鹭朝着盘扣，腰带下悬着弧形佩玉。查看 [Blender 源模型](Art/JinCi_ShenTingHeng.blend)、[UE 蒙皮网格](Content/Heng/SK_ShenTingHeng.uasset)、[动作与眼睑复验](Art/PilgrimRig.md)和[第一章实机图](Design/晋水崇影-完整游戏策划案.html#chapter-01)。在开发版启动参数中加入 `-JinCiOldLan` 可加载上一版。
+
 **1.25　梁下听泉**　站在梁廊边往下看，八角柱从斗拱一直落到井水里，隔扇前的方灯映在柱间。松开最后一索，木伶和配重先后落水，灯影被两道涟漪打散。查看 [Blender 井室模型](Art/JinCi_Well.blend)、[UE 网格和材质](Content/Well)、[实景依据与复验方法](Art/Rafters.md)和[第三章木伶战](Design/晋水崇影-完整游戏策划案.html#chapter-03)。用 `bash Tools/jinci.sh rafters` 直接试玩。
 
 **1.24　千手木伶 · 悬铃**　进梁廊后先看低垂的笑面。两只长手交替扣住圆梁，下方十只手抬起才是浊雨的前兆。肘下悬着双尾幡和一高一低的旧铃，沿外廊找系红结的机关。查看 [Blender 组装模型](Art/JinCi_Nuo.blend)、[UE 网格与材质](Content/Nuo)、[原画对照及验证方法](Art/Rafters.md)和[第三章实机近景](Design/晋水崇影-完整游戏策划案.html#chapter-03)。用 `bash Tools/jinci.sh rafters` 直接试玩。

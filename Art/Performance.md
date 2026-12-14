@@ -316,3 +316,25 @@ for take in WellOld WellFirst GalleryOld GalleryFirst; do
     python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/${take}[12].csv
 done
 ```
+
+## 1.26 沈汀 · 佩珩
+
+2026 年 12 月 15 日，苹果 M4、24 GB、Metal、UE 5.9 Mac Development。献殿望水高水位，1920 × 1080，精细阴影，俯角 10°。机位在 (−4593.92, 84.00, 673.61) 厘米。测试沿用同一张精细地图，切换角色网格与材质。独立启动四次，岚影、佩珩、佩珩、岚影，每次取 520 帧中的后 400 帧。关闭垂直同步、帧率限制、玩家输入、存档和音频，测量期间没有其他 UE 进程、导入、录制或编译。
+
+| 角色 | 两轮均值（毫秒） | 800 帧均值（毫秒） | 帧 / 秒 | P95（毫秒） | GPU（毫秒） | 游戏线程（毫秒） |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 岚影 | 20.15 / 20.25 | 20.20 | 49.50 | 21.71 | 19.85 | 1.43 |
+| 佩珩 | 20.25 / 20.54 | 20.39 | 49.04 | 22.09 | 20.06 | 1.39 |
+
+新版增加 24,346 个源三角面，平均帧时增加 0.19 毫秒，GPU 均值增加 0.21 毫秒。新版两轮帧时相差 0.29 毫秒，观察到的平均差距小于这项波动。两版均未达到稳定 60 帧。这个结果只代表此处的第三人称固定镜头，不包含近景、手势、战斗与过场。12 秒短片按固定步长录制，不参与统计。
+
+复测时选用新标签，保留原始数据。
+
+```bash
+bash Tools/benchmark.sh HengOld1 oldlan
+bash Tools/benchmark.sh HengFirst1 court
+bash Tools/benchmark.sh HengFirst2 court
+bash Tools/benchmark.sh HengOld2 oldlan
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/HengOld[12].csv
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/HengFirst[12].csv
+```

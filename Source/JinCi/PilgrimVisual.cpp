@@ -34,9 +34,12 @@ void FPilgrimVisual::Create(ACharacter* Owner)
     Body->SetBoundsScale(1.35f);
     if (IsRunningCommandlet() && FParse::Param(FCommandLine::Get(),TEXT("JinCiImportPilgrim"))) return;
 
-    const TCHAR* BodyPath=TEXT("/Game/Lan/SK_ShenTingLan.SK_ShenTingLan");
+    const TCHAR* BodyPath=TEXT("/Game/Heng/SK_ShenTingHeng.SK_ShenTingHeng");
 #if !UE_BUILD_SHIPPING
-    if (FParse::Param(FCommandLine::Get(),TEXT("JinCiOldYun")) ||
+    if (FParse::Param(FCommandLine::Get(),TEXT("JinCiOldLan")) ||
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiLanReel")))
+        BodyPath=TEXT("/Game/Lan/SK_ShenTingLan.SK_ShenTingLan");
+    else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiOldYun")) ||
         FParse::Param(FCommandLine::Get(),TEXT("JinCiYunReel")))
         BodyPath=TEXT("/Game/Yun/SK_ShenTingYun.SK_ShenTingYun");
 #endif

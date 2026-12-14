@@ -1,6 +1,6 @@
 """Independent high-detail Shen Ting mesh for the original Spring Envoy clips.
 Blender -b --factory-startup --python-exit-code 1 -P Tools/pilgrim_detail.py -- --preview
-Use --lan for the current model, --yun, --jade or --heron for earlier portraits. Use --publish to publish a new .blend and the sole final character FBX.
+Use --heng for the current model, --lan, --yun, --jade or --heron for earlier portraits. Use --publish to publish a new .blend and the sole final character FBX.
 """
 import sys
 from contextlib import contextmanager, nullcontext
@@ -16,12 +16,19 @@ from pilgrim_shapes import (scene, rng, deep, indigo, denim, dusk, teal, jade, c
 from mathutils import Matrix,Vector
 import json
 from shenting_hand import hand
-assert sum(key in sys.argv for key in ('--heron','--jade','--yun','--lan'))<=1
+assert sum(key in sys.argv for key in ('--heron','--jade','--yun','--lan','--heng'))<=1
+heng='--heng' in sys.argv
 lan='--lan' in sys.argv
 yun='--yun' in sys.argv
-jade_hero='--jade' in sys.argv or yun or lan
+jade_hero='--jade' in sys.argv or yun or lan or heng
 heron='--heron' in sys.argv or jade_hero
-if lan:
+if heng:
+    import heng_mantle as mantle
+    from heng_hair import hairstyle
+    from heng_face import portrait, track_vertices, expressions, proportions
+    out=root/'Saved/Heng/mesh'
+    target=root/'Art/JinCi_ShenTingHeng.blend'
+elif lan:
     import lan_mantle as mantle
     from lan_hair import hairstyle
     from lan_face import portrait, track_vertices, expressions, proportions
@@ -190,7 +197,7 @@ for j in range(len(rows)-1):
     add([shoulder(a,t) for t in (rows[j],rows[j+1]) for a in ring],[(i,i+49,i+50,i+1) for i in range(48)],swatches[j],'Bronze' if j==6 else 'Silk')
 for s in (-1,1):
     smooth([(-1,16*s,53),(-8,16*s,49),(-12,11*s,47),(-16,5*s,44),(-16.2,1*s,39)],.55,copper,'Bronze')
-    if lan:
+    if heng or lan:
         # Follow the narrower coat rather than bridging it with a free cord.
         def back_dart(t):
             a=pi-s*(.34+.37*t+.052*sin(1.5*pi*t))
@@ -290,7 +297,7 @@ for s,suffix in ((-1,'L'),(1,'R')):
     mantle.sleeve(s)
     for z,r,c in [(24.63,.75,teal),(23.18,.19,celadon),(22.6,.46,gilt)]:
         braid(0,y+s*2,z,8.1,7.41,r,c,'Bronze' if c==gilt else 'Silk')
-    if lan or yun: mantle.tailor(s)
+    if heng or lan or yun: mantle.tailor(s)
     y=s*22
     joint('Forearm'+suffix,(0,y,22),'Arm'+suffix)
     loom([(-5,4.11,3.42,0,y),(3,4.92,4.05,0,y),(12,5.8,5.5,0,y),(19,6.95,6.32,0,y),(23,6.67,6.1,0,y)],indigo,n=24)

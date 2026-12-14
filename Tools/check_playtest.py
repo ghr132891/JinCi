@@ -60,7 +60,7 @@ def inspect_log(name, *markers, zones=("walk", "court")):
                   "JC_GARDEN unavailable", "JC_GARDEN_LIFE"):
         require(error not in text, f"{name} 出现 {error}")
     require("JC_CHILONG meshes=8 collision=0 original=0 preserved=1" in text, f"{name} 盘龙柱显示或碰撞异常")
-    require("JC_PILGRIM mesh=SK_ShenTingLan collision=0" in text, f"{name} 沈汀模型或显示网格碰撞有误")
+    require("JC_PILGRIM mesh=SK_ShenTingHeng collision=0" in text, f"{name} 沈汀模型或显示网格碰撞有误")
     inspect_garden(name, text, zones)
     return text
 

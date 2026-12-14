@@ -17,7 +17,7 @@ src=root/'Saved/Atelier'
 folder=surfaces.FOLDER
 lib=u.EditorAssetLibrary
 rig='/Game/PilgrimRig/'
-versions=[name for name in ('Lan','Yun','Jade','Heron','Willow')
+versions=[name for name in ('Heng','Lan','Yun','Jade','Heron','Willow')
           if '-jinci'+name.lower() in flags.split()]
 assert len(versions)<=1, versions
 version=versions[0] if versions else None

@@ -143,7 +143,7 @@ def sculpts(mesh):
 def iris_visibility(mesh, xyz, targets):
     """Cast frontal rays through each iris as both shape keys vary.
 
-    Lan and Yun use the Lacquer slot for the iris, Skin for both lids and glints.
+    Heng, Lan and Yun use the Lacquer slot for the iris, Skin for both lids and glints.
     Restrict the cast to the central eye so no fringe or ear is in view.
     """
     from mathutils.bvhtree import BVHTree
@@ -182,7 +182,7 @@ def iris_visibility(mesh, xyz, targets):
             assert all(a > b or a == b == 0 for a, b in zip(row, row[1:])), row
 
 
-def iris_angles(mesh, xyz, targets):
+def iris_angles(mesh, xyz, targets, glints=False):
     """Check for slivers visible under closed eyelids, including in profile.
 
     Trace outward from every moving iris triangle centroid. Hair shares
@@ -199,14 +199,28 @@ def iris_angles(mesh, xyz, targets):
     moving = np.linalg.norm(targets['Blink'], axis=1) > .002
     iris = tri[(slots == data.materials.find('Lacquer')) & moving[tri].all(axis=1)]
     assert len(iris) == 2 * 2 * 48 * 22 and local[iris].all()
-    cover = tri[(slots == data.materials.find('Skin')) & local[tri].any(axis=1)]
+    surface = (slots == data.materials.find('Skin')) & local[tri].any(axis=1)
+    if glints:
+        # The three catchlights of each eye retreat along X as whole objects.
+        # Exclude their surfaces from the lid occluders, including the unseen
+        # half of each ellipsoid, before testing for any visible centre.
+        dx, dy, dz = targets['Blink'].T
+        retreat = (dx < -.24) & (abs(dy) < 1.e-5) & (abs(dz) < 1.e-5)
+        bright = surface & retreat[tri].all(axis=1)
+        dots = tri[bright]
+        assert len(dots) == 680, len(dots)
+        surface &= ~bright
+    cover = tri[surface]
     vertices, remap = np.unique(cover.ravel(), return_inverse=True)
     polygons = remap.reshape(-1, 3).tolist()
     angles = [(-50, 0), (-35, 0), (0, 0), (35, 0), (50, 0), (0, -22), (0, 22)]
+    if glints:
+        angles.extend((yaw, pitch) for yaw in (-35, 35) for pitch in (-22, 22))
     for resolve in (0., .08, .5, 1.):
         for blink in (0., 1.):
             posed = xyz + targets['Blink'] * blink + targets['Resolve'] * resolve
-            points = posed[iris].mean(axis=1).tolist()
+            probes = np.concatenate([iris, dots]) if glints and blink else iris
+            points = posed[probes].mean(axis=1).tolist()
             skin = BVHTree.FromPolygons(posed[vertices].tolist(), polygons, all_triangles=True)
             counts = []
             for yaw, pitch in angles:
@@ -266,13 +280,13 @@ def check(source, fbx, manifest):
     assert not rig.data.bones['Waist'].use_connect
     expected = diagnose(mesh, rig, bind, 'SOURCE')
     faces=sculpts(mesh)
-    if any(model in fbx.name for model in ('Heron', 'Jade', 'Yun', 'Lan')):
+    if any(model in fbx.name for model in ('Heron', 'Jade', 'Yun', 'Lan', 'Heng')):
         assert faces
     samples = {}
     for key, bones, points in poses(rig, bind, mesh):
         np.testing.assert_allclose(bones, moves[key], atol=1e-4, err_msg=str(key))
         samples[key] = points
-    if 'Lan' in fbx.name:
+    if 'Heng' in fbx.name or 'Lan' in fbx.name:
         sleeve_clearance(mesh, expected[1], bind, samples)
     for clip in CLIPS:
         frames = [v for (name, _), v in samples.items() if name == clip]
@@ -290,10 +304,10 @@ def check(source, fbx, manifest):
     actual = diagnose(mesh, rig, bind, 'FBX')
     reopened=sculpts(mesh)
     assert faces.keys()==reopened.keys()
-    if 'Lan' in fbx.name or 'Yun' in fbx.name:
+    if 'Heng' in fbx.name or 'Lan' in fbx.name or 'Yun' in fbx.name:
         iris_visibility(mesh, actual[0], reopened)
-    if 'Lan' in fbx.name:
-        iris_angles(mesh, actual[0], reopened)
+    if 'Heng' in fbx.name or 'Lan' in fbx.name:
+        iris_angles(mesh, actual[0], reopened, glints='Heng' in fbx.name)
     for name,coords in faces.items():
         np.testing.assert_allclose(coords,reopened[name],atol=.0001)
     for old, new in zip(expected, actual):

@@ -43,7 +43,7 @@ async function embed(source) {
   async function encode([id,path]) {
     if (existsSync(path)) {
       library ??= (await load('sharp')).default;
-      const data = await library(path).webp({lossless:true,effort:4}).toBuffer();
+      const data = await library(path).webp({lossless:true,effort:5}).toBuffer();
       if (process.argv.includes('--check')) {
         const rgba = input => library(input).ensureAlpha().raw().toBuffer();
         assert((await rgba(path)).equals(await rgba(data)), 'Different pixels in '+id);
@@ -61,7 +61,7 @@ async function embed(source) {
 }
 
 const temple = image('temple','DetailProof/JinCi_Reflection.png','鱼沼水面映出圣母殿重檐，八根盘龙柱分列殿前');
-const traveler = image('pilgrim','DetailProof/JinCi_Costume.png','行泉使沈汀，偏分束发，肩绣飞鹭，交领袍两侧的衣摆分开垂落');
+const traveler = image('pilgrim','DetailProof/JinCi_Costume.png','行泉使沈汀，青玉莲冠束起高马尾，飞鹭绣在交领旁，腰间垂着弧形玉佩与红穗');
 const journeys = image('journeys','DetailProof/JinCi_Journeys.png','山门前打开的旅程册，显示三段旅程与独立手动记录');
 const pause = image('pause-screen','DetailProof/JinCi_Pause.png','山门暂停菜单，可调整镜头、音效与日光阴影，画面下方提示手柄操作');
 const lesson = image('pad-lesson','DetailProof/JinCi_ControllerLesson.png','水镜台的纸偶练习，屏幕随当前输入显示手柄按键');
@@ -123,14 +123,14 @@ const apparition = gallery([
   ['Absolution', '同一水位　·　再用铜楔，卷须退尽，清水仍会涨落。'],
 ]);
 const study = gallery([
-  ['Gaze', '正面　·　额发让出眉峰，眼尾顺着剑眉的方向略向上提。'],
-  ['Profile', '侧面　·　短鬓贴近耳廓，下颌线从耳下收向颏部。'],
+  ['Gaze', '正面　·　额发向一侧拢起，碎发掠过眉峰上方。眼尾顺着剑眉略向上提。'],
+  ['Profile', '侧面　·　鬓角从耳廓前垂下来。沿着鼻尖往下看，唇下有一道浅凹，颏尖向前收圆。'],
 ]);
 const expressions = gallery([
-  ['HeronRest', '自然　·　眼角略提，深褐虹膜上保留一点高光。'],
+  ['HeronRest', '自然　·　褐色虹膜上方映出天光，下缘有一小弧暖色。'],
   ['HeronBlink', '合眼　·　眼睑沿眼球下落，睫毛覆盖眼白。'],
   ['HeronFocus', '凝神　·　眉头下压，眉尾仍然舒展。'],
-  ['HeronSilk', '交领　·　象牙色内襟交于上方，墨青外袍沿柳纹收向腰带。'],
+  ['HeronSilk', '交领　·　象牙色内襟贴近颈侧，青白飞鹭从柳纹边上掠过，喙尖对着盘扣。'],
 ]);
 const gesture = gallery([
   ['Glove', '露指护手　·　铜线包边，手背缀两道水纹。'],
