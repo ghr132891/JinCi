@@ -47,6 +47,14 @@ def inspect_garden(name, text, expected, *, old_tree=False):
     require(tuple(built) == expected, f"{name} 植被创建顺序应为 {expected}，实际为 {built}")
 
 
+def inspect_hero(name, text, model="Jiyue"):
+    # The class default object and spawned characters must agree, including
+    # after traversal or retry. A single matching startup record is insufficient.
+    rigs = set(re.findall(r"\bJC_PILGRIM mesh=[^\r\n]+", text))
+    require(rigs == {f"JC_PILGRIM mesh=SK_ShenTing{model} collision=0"},
+            f"{name} 沈汀模型或显示网格碰撞有误，预期 {model}，实际 {sorted(rigs)}")
+
+
 def inspect_log(name, *markers, zones=("walk", "court")):
     path = PROOF / (name + ".txt")
     modified = path.stat().st_mtime_ns
@@ -60,7 +68,7 @@ def inspect_log(name, *markers, zones=("walk", "court")):
                   "JC_GARDEN unavailable", "JC_GARDEN_LIFE"):
         require(error not in text, f"{name} 出现 {error}")
     require("JC_CHILONG meshes=8 collision=0 original=0 preserved=1" in text, f"{name} 盘龙柱显示或碰撞异常")
-    require("JC_PILGRIM mesh=SK_ShenTingHeng collision=0" in text, f"{name} 沈汀模型或显示网格碰撞有误")
+    inspect_hero(name, text)
     inspect_garden(name, text, zones)
     if REGALIA in markers:
         inspect_altar(name, text)

@@ -143,7 +143,7 @@ def sculpts(mesh):
 def iris_visibility(mesh, xyz, targets):
     """Cast frontal rays through each iris as both shape keys vary.
 
-    Heng, Lan and Yun use the Lacquer slot for the iris, Skin for both lids and glints.
+    Jiyue, Heng, Lan and Yun use the Lacquer slot for the iris, Skin for both lids and glints.
     Restrict the cast to the central eye so no fringe or ear is in view.
     """
     from mathutils.bvhtree import BVHTree
@@ -234,6 +234,36 @@ def iris_angles(mesh, xyz, targets, glints=False):
                 assert min(counts) > len(iris) / 2, counts
 
 
+def fringe_clearance(mesh, xyz, targets):
+    """Check the imported locks against the active eyelids, lashes and brows."""
+    from mathutils.bvhtree import BVHTree
+    data = mesh.data
+    tri = read(data.loop_triangles, 'vertices', 3, np.int32)
+    slots = read(data.loop_triangles, 'material_index', 1, np.int32).ravel()
+    moving = np.maximum.reduce([np.linalg.norm(d, axis=1) for d in targets.values()]) > .00001
+    patch = moving[tri].any(axis=1)
+    x, y, z = xyz.T
+    nearby = (x > 2.) & (abs(y) < 9.) & (z > 62.) & (z < 79.)
+    # Iris and hair share a material slot. Only the iris moves during a blink.
+    fringe = (slots == data.materials.find('Lacquer')) & ~patch & nearby[tri].any(axis=1)
+    assert fringe.sum() > 800 and patch.sum() > 2000
+    ix, remap = np.unique(tri[fringe], return_inverse=True)
+    hair = BVHTree.FromPolygons(xyz[ix].tolist(), remap.reshape(-1, 3).tolist(), all_triangles=True)
+    ix, remap = np.unique(tri[patch], return_inverse=True)
+    polygons = remap.reshape(-1, 3).tolist()
+    closest = float('inf')
+    for blink in (0., .5, 1.):
+        for resolve in (0., .08, .5, 1.):
+            pts = xyz[ix] + blink * targets['Blink'][ix] + resolve * targets['Resolve'][ix]
+            face = BVHTree.FromPolygons(pts.tolist(), polygons, all_triangles=True)
+            hits = hair.overlap(face)
+            assert not hits, (blink, resolve, len(hits))
+            # Report sampled vertex clearance separately from surface crossings.
+            gap = min(hair.find_nearest(v)[3] for v in pts[moving[ix]].tolist())
+            closest = min(closest, gap)
+    print('JC_ST_FRINGE poses=12 overlaps=0 vertex_gap_cm=%.5f' % closest, flush=True)
+
+
 def sleeve_clearance(mesh, weights, bind, samples):
     """Check the weighted upper sleeves against head, neck and ponytail."""
     from mathutils.bvhtree import BVHTree
@@ -280,13 +310,15 @@ def check(source, fbx, manifest):
     assert not rig.data.bones['Waist'].use_connect
     expected = diagnose(mesh, rig, bind, 'SOURCE')
     faces=sculpts(mesh)
-    if any(model in fbx.name for model in ('Heron', 'Jade', 'Yun', 'Lan', 'Heng')):
+    if any(model in fbx.name for model in ('Heron', 'Jade', 'Yun', 'Lan', 'Heng', 'Jiyue')):
         assert faces
     samples = {}
     for key, bones, points in poses(rig, bind, mesh):
         np.testing.assert_allclose(bones, moves[key], atol=1e-4, err_msg=str(key))
         samples[key] = points
-    if 'Heng' in fbx.name or 'Lan' in fbx.name:
+    highlight_check=any(model in fbx.name for model in ('Jiyue','Heng'))
+    detailed_eyes=highlight_check or 'Lan' in fbx.name
+    if detailed_eyes:
         sleeve_clearance(mesh, expected[1], bind, samples)
     for clip in CLIPS:
         frames = [v for (name, _), v in samples.items() if name == clip]
@@ -304,10 +336,12 @@ def check(source, fbx, manifest):
     actual = diagnose(mesh, rig, bind, 'FBX')
     reopened=sculpts(mesh)
     assert faces.keys()==reopened.keys()
-    if 'Heng' in fbx.name or 'Lan' in fbx.name or 'Yun' in fbx.name:
+    if detailed_eyes or 'Yun' in fbx.name:
         iris_visibility(mesh, actual[0], reopened)
-    if 'Heng' in fbx.name or 'Lan' in fbx.name:
-        iris_angles(mesh, actual[0], reopened, glints='Heng' in fbx.name)
+    if detailed_eyes:
+        iris_angles(mesh, actual[0], reopened, glints=highlight_check)
+    if 'Jiyue' in fbx.name:
+        fringe_clearance(mesh, actual[0], reopened)
     for name,coords in faces.items():
         np.testing.assert_allclose(coords,reopened[name],atol=.0001)
     for old, new in zip(expected, actual):

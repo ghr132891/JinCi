@@ -7,7 +7,7 @@ import unreal as u
 
 flags=u.SystemLibrary.get_command_line().lower()
 assert '-jinciimportpilgrim' in flags and '-jinciimportgrotto' in flags
-apply='-jinciatelierapply' in flags
+apply='-jinciatelierapply' in flags.split()
 root=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))
 sys.path.insert(0,str(root/'Tools'))
 import atelier_materials as surfaces
@@ -17,7 +17,7 @@ src=root/'Saved/Atelier'
 folder=surfaces.FOLDER
 lib=u.EditorAssetLibrary
 rig='/Game/PilgrimRig/'
-versions=[name for name in ('Heng','Lan','Yun','Jade','Heron','Willow')
+versions=[name for name in ('Jiyue','Heng','Lan','Yun','Jade','Heron','Willow')
           if '-jinci'+name.lower() in flags.split()]
 assert len(versions)<=1, versions
 version=versions[0] if versions else None

@@ -17,7 +17,7 @@ namespace Sanctuary
     constexpr float Elevation[]={14,28,42,56,80};
     constexpr int Steps=UE_ARRAY_COUNT(Elevation);
     constexpr double UpperEdge=LowEdge+(Steps-1)*Tread;
-    enum Form { BlockMesh, ColumnMesh, PetalMesh, Carvings, Doors, Lanterns, Eaves, Lamp, Tablet, Shrine, Crown, Lattice, FormCount };
+    enum Form { BlockMesh, ColumnMesh, PetalMesh, Carvings, Doors, Lanterns, Eaves, Lamp, Tablet, ShrineMesh, Crown, Lattice, FormCount };
     enum Tint { Flagstone, Marble, Tile, Redwood, Timber, Malachite, Copper, Indigo, Painted, Paper, Native, TintCount };
     constexpr int BatchCount=int(FormCount)*int(TintCount);
 }
@@ -229,7 +229,7 @@ void ASanctumHall::Build()
     // Leave the dragons at the portico. A dark timber niche takes the place
     // of the bright discs behind the moving hands and the high curl.
     if (Old) Instance(Carvings,Native,{1462,0,0},{.77,.635,1.09});
-    else Instance(Shrine,Native,FVector::ZeroVector,FVector::OneVector);
+    else Instance(ShrineMesh,Native,FVector::ZeroVector,FVector::OneVector);
     Box({1509,0,397},{44,2378,801},Redwood);
     for (double Z : {130.,160.,682.,742.})
         Box({1469,0,Z},{50,2480,24},Timber);
@@ -449,7 +449,7 @@ void ASanctumHall::Build()
         Count+=Group.Num();
     }
     UE_LOG(LogTemp,Display,TEXT("JC_ALTAR original=%d niche=%d corbels=%d grilles=%d"),
-           Old,Batches[int(Shrine)*int(TintCount)+int(Native)].Num(),Batches[int(Crown)*int(TintCount)+int(Native)].Num(),
+           Old,Batches[int(ShrineMesh)*int(TintCount)+int(Native)].Num(),Batches[int(Crown)*int(TintCount)+int(Native)].Num(),
            Batches[int(Lattice)*int(TintCount)+int(Native)].Num());
     UE_LOG(LogTemp,Display,TEXT("JC_SANCTUM_HALL pieces=%d batches=%d supports=%d ready=%d"),
            Count,Sections.Num(),Supports.Num(),Ready());

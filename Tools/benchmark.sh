@@ -4,8 +4,8 @@ set -euo pipefail
 set -C  # Also refuse a competing writer that appears after the existence check.
 export LC_ALL=C
 cd "$(dirname "$0")/.."
-if [[ ( $# != 1 && $# != 2 ) || ( ${2:-court} != court && ${2:-court} != oldyun && ${2:-court} != oldlan && ${2:-court} != sanctuary && ${2:-court} != oldaltar && ${2:-court} != oldregalia && ${2:-court} != cypress && ${2:-court} != oldtree && ${2:-court} != cistern && ${2:-court} != oldmire && ${2:-court} != oldcourt && ${2:-court} != columns && ${2:-court} != oldcolumns && ${2:-court} != theatre && ${2:-court} != oldtheatre && ${2:-court} != well && ${2:-court} != oldwell && ${2:-court} != gallery ) || ! ${1:-} =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ]]; then
-    echo "Usage: bash Tools/benchmark.sh LABEL [court|oldlan|oldyun|sanctuary|oldaltar|oldregalia|cypress|oldtree|cistern|oldmire|oldcourt|columns|oldcolumns|theatre|oldtheatre|well|oldwell|gallery] (1-64 letters, digits, _ or -, start with a letter or digit)" >&2
+if [[ ( $# != 1 && $# != 2 ) || ( ${2:-court} != court && ${2:-court} != oldyun && ${2:-court} != oldlan && ${2:-court} != oldheng && ${2:-court} != sanctuary && ${2:-court} != oldaltar && ${2:-court} != oldregalia && ${2:-court} != cypress && ${2:-court} != oldtree && ${2:-court} != cistern && ${2:-court} != oldmire && ${2:-court} != oldcourt && ${2:-court} != columns && ${2:-court} != oldcolumns && ${2:-court} != theatre && ${2:-court} != oldtheatre && ${2:-court} != well && ${2:-court} != oldwell && ${2:-court} != gallery ) || ! ${1:-} =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ]]; then
+    echo "Usage: bash Tools/benchmark.sh LABEL [court|oldheng|oldlan|oldyun|sanctuary|oldaltar|oldregalia|cypress|oldtree|cistern|oldmire|oldcourt|columns|oldcolumns|theatre|oldtheatre|well|oldwell|gallery] (1-64 letters, digits, _ or -, start with a letter or digit)" >&2
     exit 2
 fi
 E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
@@ -24,7 +24,9 @@ mkdir -p Saved/Refine
 room=${2:-court}
 scene=(-JinCiCourt)
 expected='JC_BENCH point=court pitch=-10 yaw=0 input=0 save=0'
-if [[ $room == oldlan ]]; then
+if [[ $room == oldheng ]]; then
+    scene+=(-JinCiOldHeng)
+elif [[ $room == oldlan ]]; then
     scene+=(-JinCiOldLan)
 elif [[ $room == oldyun ]]; then
     scene+=(-JinCiOldYun)
@@ -86,7 +88,7 @@ fi
 python3 -B - "$log" "$room" <<'PYTHON'
 from pathlib import Path
 import sys
-from Tools.check_playtest import inspect_altar, inspect_garden
+from Tools.check_playtest import inspect_altar, inspect_garden, inspect_hero
 
 log = Path(sys.argv[1])
 text = log.read_text(errors="replace")
@@ -117,9 +119,10 @@ elif sys.argv[2] in ("cistern","oldmire"):
     if ("JC_LIGHT region=cistern" in text)!=new:
         raise SystemExit(f"{log}: unexpected pool lighting")
 else:
-    if sys.argv[2] in ("oldyun","oldlan","court"):
-        hero="SK_ShenTing"+dict(oldyun="Yun",oldlan="Lan",court="Heng")[sys.argv[2]]
-        if not all(marker in text for marker in (f"JC_PILGRIM mesh={hero} collision=0", "JC_HERON morphs=2 bones=21 collision=0")):
+    if sys.argv[2] in ("oldyun","oldlan","oldheng","court"):
+        hero=dict(oldyun="Yun",oldlan="Lan",oldheng="Heng",court="Jiyue")[sys.argv[2]]
+        inspect_hero(log.stem, text, hero)
+        if "JC_HERON morphs=2 bones=21 collision=0" not in text:
             raise SystemExit(f"{log}: expected expressive hero {hero}")
     columns="JC_CHILONG baseline original=1" if sys.argv[2] in ("oldcolumns","oldcourt") else "JC_CHILONG meshes=8 collision=0 original=0 preserved=1"
     if columns not in text:

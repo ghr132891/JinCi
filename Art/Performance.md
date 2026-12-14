@@ -388,3 +388,29 @@ python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/AltarNew[12].c
 ```
 
 复测时要改用未占用的标签。若要复现 1.27 记录中的金身对比，使用 `oldregalia` 和 `oldaltar`，两边均恢复旧内殿。
+
+## 1.29 沈汀 · 霁月
+
+2026 年 12 月 15 日，Apple M4、24 GB，UE 5.9 Mac Development，Metal，1920 × 1080。献殿高水位，静止背身，固定相机位置（−4593.9233，84，673.6093），俯角 10°。按佩珩、霁月、霁月、佩珩顺序独立启动。每轮录制 520 帧，跳过前 120 帧。两轮原始帧合并后再取第 95 百分位。
+
+| 版本与轮次 | 帧数 | 平均帧时 ms | 帧 / 秒 | 第 95 百分位 ms | GPU ms | 游戏线程 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| JiyueOld1 | 400 | 20.69 | 48.34 | 22.19 | 20.32 | 1.42 |
+| JiyueOld2 | 400 | 20.20 | 49.51 | 21.36 | 19.88 | 1.41 |
+| 1.28 佩珩合并 | 800 | 20.44 | 48.92 | 21.87 | 20.10 | 1.42 |
+| JiyueNew1 | 400 | 20.33 | 49.20 | 21.73 | 19.99 | 1.44 |
+| JiyueNew2 | 400 | 20.31 | 49.24 | 21.56 | 19.96 | 1.42 |
+| 1.29 霁月合并 | 800 | 20.32 | 49.22 | 21.61 | 19.97 | 1.43 |
+
+霁月增加了 7,598 个三角面，沿用四个材质槽。两版平均帧时相差 0.12 毫秒，小于佩珩两轮之间的 0.49 毫秒。这个游玩机位没有观察到明显回退。光影和植被也会影响帧时，不能由此推断正面特写或战斗时的开销。此机位仍未达到 60 帧目标。
+
+复测请换用未占用的标签。
+
+```bash
+bash Tools/benchmark.sh JiyueOld1 oldheng
+bash Tools/benchmark.sh JiyueNew1 court
+bash Tools/benchmark.sh JiyueNew2 court
+bash Tools/benchmark.sh JiyueOld2 oldheng
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/JiyueOld[12].csv
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/JiyueNew[12].csv
+```

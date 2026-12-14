@@ -1,6 +1,6 @@
 # 行泉使沈汀 · 骨骼与动作
 
-当前男主的可编辑源为 [JinCi_ShenTingHeng.blend](JinCi_ShenTingHeng.blend)，游戏加载 [SK_ShenTingHeng](../Content/Heng/SK_ShenTingHeng.uasset)。开发版启动加 `-JinCiOldLan` 可切回 1.23 至 1.25 的[岚影版](JinCi_ShenTingLan.blend)与[对应 UE 网格](../Content/Lan/SK_ShenTingLan.uasset)。加 `-JinCiOldYun` 可切回 1.20 至 1.22 的[云冠版](JinCi_ShenTingYun.blend)与[对应 UE 网格](../Content/Yun/SK_ShenTingYun.uasset)。保留 1.17 至 1.19 的[莲冠版](JinCi_ShenTingJade.blend)与[对应 UE 网格](../Content/Jade/SK_ShenTingJade.uasset)。1.14 至 1.16 的[表情版男主](JinCi_ShenTingHeron.blend)与[对应 UE 网格](../Content/Heron/SK_ShenTingHeron.uasset)仍在原处。保留 1.11 至 1.13 的[男主模型](JinCi_ShenTing.blend)与[对应 UE 网格](../Content/Willow/SK_ShenTingWillow.uasset)。1.8 至 1.10 的[男主模型](JinCi_ShenTingHero.blend)和[对应 UE 网格](../Content/Atelier/SK_ShenTingHero.uasset)保留在原处。打开 Blender，选中 Armature，在动作编辑器里切换九条 `A_ST_*` 动作。角色仍由十四件模型按中立姿态合并为一张蒙皮网格。原版的[十四件模型](JinCi_Pilgrim.blend)、[蒙皮与动作](JinCi_PilgrimRig.blend)和 [UE 资源](../Content/PilgrimRig)均已保留。如需回到原版，应同时恢复该版本的角色驱动与网格 `SK_ShenTing`，继续使用 `SK_ShenTing_Skeleton` 与同一套动画。UE 接入和游戏内近景复核见[角色美术复核](CharacterReview.md)。
+当前男主的可编辑源为 [JinCi_ShenTingJiyue.blend](JinCi_ShenTingJiyue.blend)，游戏加载 [SK_ShenTingJiyue](../Content/Jiyue/SK_ShenTingJiyue.uasset)。开发版加 `-JinCiOldHeng` 可切回 1.26 至 1.28 的[佩珩源文件](JinCi_ShenTingHeng.blend)与[对应 UE 网格](../Content/Heng/SK_ShenTingHeng.uasset)。开发版启动加 `-JinCiOldLan` 可切回 1.23 至 1.25 的[岚影版](JinCi_ShenTingLan.blend)与[对应 UE 网格](../Content/Lan/SK_ShenTingLan.uasset)。加 `-JinCiOldYun` 可切回 1.20 至 1.22 的[云冠版](JinCi_ShenTingYun.blend)与[对应 UE 网格](../Content/Yun/SK_ShenTingYun.uasset)。保留 1.17 至 1.19 的[莲冠版](JinCi_ShenTingJade.blend)与[对应 UE 网格](../Content/Jade/SK_ShenTingJade.uasset)。1.14 至 1.16 的[表情版男主](JinCi_ShenTingHeron.blend)与[对应 UE 网格](../Content/Heron/SK_ShenTingHeron.uasset)仍在原处。保留 1.11 至 1.13 的[男主模型](JinCi_ShenTing.blend)与[对应 UE 网格](../Content/Willow/SK_ShenTingWillow.uasset)。1.8 至 1.10 的[男主模型](JinCi_ShenTingHero.blend)和[对应 UE 网格](../Content/Atelier/SK_ShenTingHero.uasset)保留在原处。打开 Blender，选中 Armature，在动作编辑器里切换九条 `A_ST_*` 动作。角色仍由十四件模型按中立姿态合并为一张蒙皮网格。原版的[十四件模型](JinCi_Pilgrim.blend)、[蒙皮与动作](JinCi_PilgrimRig.blend)和 [UE 资源](../Content/PilgrimRig)均已保留。如需回到原版，应同时恢复该版本的角色驱动与网格 `SK_ShenTing`，继续使用 `SK_ShenTing_Skeleton` 与同一套动画。UE 接入和游戏内近景复核见[角色美术复核](CharacterReview.md)。
 
 ## 青年男主建模与实测
 
@@ -19,10 +19,21 @@
 | 1.20 SK_ShenTingYun | 145,719 | 38,000 | 279,144 | 21 | 4 |
 | 1.23 SK_ShenTingLan | 155,790 | 38,476 | 298,486 | 21 | 4 |
 | 1.26 SK_ShenTingHeng | 168,229 | 40,959 | 322,832 | 21 | 4 |
+| 1.29 SK_ShenTingJiyue | 172,238 | 40,851 | 330,430 | 21 | 4 |
 
 用 Blender 5.2.2 在独立进程中重新导入男主 FBX，读回一张蒙皮网格、21 根骨骼、四个材质槽、顶点色和 UV。逐顶点检查权重总和与 1 的偏差小于 0.00001。Root 负责层级定位，其余 20 根骨骼直接驱动顶点。中立姿势的鞋底和束发最高点分别位于 Z = −90.00 和 94.887 厘米。原版与当前男主导出的 `bind.json` 逐字节一致，包含骨名、父骨和参考位置。
 
 [复验脚本](../Tools/shenting_check.py)从源文件和重新导入的 FBX 各采样 9 条动作，每条 9 帧。Blender 会将腰骨推断为与根骨相连，验证时先检查骨位，再在内存中恢复源文件的非连接状态，以免过滤掉腰部位移。81 个姿态的逐顶点最大位置差为 0.0000335 厘米。另用 UE 独立进程加载已保存的网格和 9 条动画，每条取 11 帧，21 根骨骼共 2,079 个位置样本，与原骨架相差不到 0.000001 厘米。角色胶囊仍承担移动碰撞。蒙皮网格不参与碰撞，未做逐帧衣料自碰撞。
+
+### 1.29 霁月
+
+[面部](../Tools/jiyue_face.py)调整了眉弓、眼睑和颧面的过渡。两侧眉毛分别铺了 102 根短毛，眉头疏、眉峰清楚、尾端渐细。眼尾向上收，虹膜被上睑遮住一部分，角膜上有冷白和暖色的小亮点。第一稿的嘴角有些紧，第二稿拉开唇缝、放平唇峰，末稿收了鼻尖与颏尖，耳轮向前转，让耳廓从正面也有厚度。
+
+[发束](../Tools/jiyue_hair.py)分两侧从冠前斜梳。粗束下方另外铺了几绺细发，长的一侧从眉峰外掠过。耳前有长短不同的鬓发，后脑的发束沿头皮汇到发冠下。马尾根部仍跟随头骨，发尾和脊柱混合蒙皮。[交领](../Tools/jiyue_mantle.py)在原来较低的圆口处增加一对窄衣片，沿颈侧落到胸前，一片压住另一片，朱红色只露出一线。飞鹭、佩玉与云肩仍沿用佩珩版。四种[表面材质](../Tools/jiyue_materials.py)保存在 `/Game/Jiyue`，眼睑、虹膜、唇色和发丝都按蒙皮前的位置计算。
+
+初稿在最大凝神与合眼同时出现时，左、右眼中有一只仍有两个正面采样点能看到虹膜。将合眼时的虹膜后退量从 0.237 厘米增至 0.302 厘米，同时调整眼白与高光，缩小两层眼睑在凝神时的交叠。最终模型按 0.002 厘米的位移阈值计，眨眼影响 15,270 个顶点，凝神影响 12,410 个。每眼 35 × 53 条正面射线、两种表情、九档合眼权重，虹膜可见采样随闭合程度递减到零。另在四档凝神权重下，从 11 个方向检查全闭时的 4,224 个虹膜面中心及 680 个高光面中心，未检测到外露。
+
+[FBX 回读](../Tools/shenting_check.py)按三档眨眼、四档凝神组合测试，提取活动眉眼和附近不随表情移动的发束三角面。12 次检查未检出表面相交。受检活动顶点到附近发束的最小采样距离为 0.559 厘米。另对九段动作各取九帧，左右上臂与头颈区域做了 162 次检查，未检出交面。这些结果只覆盖采样区域和姿态。发尾、簪坠和衣料没有独立动力学，仍需在转身、披蓑和手势中看遮挡。
 
 ### 1.26 佩珩
 
@@ -113,22 +124,22 @@
 
 ## 复查与重建
 
-### 1.26 的源模型与实机复拍
+### 1.29 的源模型与实机复拍
 
-从工程根目录执行以下命令。第一条 Blender 指令生成 `Saved/Heng/mesh/ShenTing.blend` 与新的 FBX，第二条对这份试作进行独立回读。已有正式源文件时保留 `--draft`，若要验证该源文件，可将第二条命令中的第一个路径换为 `Art/JinCi_ShenTingHeng.blend`。给空目录首次发布使用 `--publish` 代替 `--draft`。手工修改的源文件应另存副本。脚本按参数重新生成模型。
+从工程根目录执行以下命令。第一条 Blender 指令生成 `Saved/Jiyue/mesh/ShenTing.blend` 与新的 FBX，第二条对这份试作进行独立回读。已有正式源文件时保留 `--draft`，若要验证该源文件，可将第二条命令中的第一个路径换为 `Art/JinCi_ShenTingJiyue.blend`。给空目录首次发布使用 `--publish` 代替 `--draft`。手工修改的源文件应另存副本。脚本按参数重新生成模型。
 
 ```bash
 B=/Applications/Blender.app/Contents/MacOS/Blender
-"$B" -b --factory-startup --python-exit-code 1 -P Tools/pilgrim_detail.py -- --heng --draft
+"$B" -b --factory-startup --python-exit-code 1 -P Tools/pilgrim_detail.py -- --jiyue --draft
 "$B" -b --factory-startup --python-exit-code 1 -P Tools/shenting_check.py -- \
-    Saved/Heng/mesh/ShenTing.blend Saved/Heng/mesh/SK_ShenTingHeng.fbx Saved/Rig/bind.json
+    Saved/Jiyue/mesh/ShenTing.blend Saved/Jiyue/mesh/SK_ShenTingJiyue.fbx Saved/Rig/bind.json
 ```
 
 本版使用 Blender 5.2.2。该版本为带形态键的蒙皮网格额外写入只含网格的绑定姿势。合并网格导出时仅保留包含完整骨架的那一份，此处理仅作用于本次导出。UE 日志需出现 `Valid bind pose`、`JC_HERON_IMPORT` 和 2,079 个骨位采样。导入参数见[角色美术复核](CharacterReview.md)。
 
-在编译好的 Mac 开发版执行 `bash Tools/heng_reel.sh`，自动预热、录制、合成并解码验证 360 帧。默认文件位于 `Saved/ArtReview/JinCi-Heng-1.26.mp4`。复拍可传入其他 MP4 文件名。四段运镜各 3 秒，使用实际角色时钟和两次测试触发的手势，展示正常眨眼与动作表情。`portraits` 的三张固定表情图用于看造型极值。两种方法均不测量实际帧率。
+在编译好的 Mac 开发版执行 `bash Tools/jiyue_reel.sh`，自动预热、录制、合成并解码验证 360 帧。默认文件位于 `Saved/ArtReview/JinCi-Jiyue-1.29.mp4`。四段运镜各 3 秒，使用实际角色时钟和两次测试触发的手势，展示正常眨眼与动作表情。`portraits` 的三张固定表情图用于看造型极值。两种方法均不测量实际帧率。
 
-若要复验岚影版，使用 `--lan`、`Saved/Lan/mesh/SK_ShenTingLan.fbx` 和 `Art/JinCi_ShenTingLan.blend`。若要复验云冠版，使用 `--yun`、`Saved/Yun/mesh/SK_ShenTingYun.fbx` 和 `Art/JinCi_ShenTingYun.blend`。回读 1.17 至 1.19 的源模型，使用 `--jade`、`Saved/Jade/mesh/SK_ShenTingJade.fbx` 和 `Art/JinCi_ShenTingJade.blend`。回读 1.14 至 1.16 的源模型，使用 `--heron`、`Saved/Heron/mesh/SK_ShenTingHeron.fbx` 和 `Art/JinCi_ShenTingHeron.blend`。开发版用 `-JinCiOldYun` 或 `-JinCiYunReel` 加载云冠版，用 `-JinCiOldLan` 或 `-JinCiLanReel` 加载岚影版，默认使用佩珩版。
+若要复验佩珩版，使用 `--heng`、`Saved/Heng/mesh/SK_ShenTingHeng.fbx` 和 `Art/JinCi_ShenTingHeng.blend`。若要复验岚影版，使用 `--lan`、`Saved/Lan/mesh/SK_ShenTingLan.fbx` 和 `Art/JinCi_ShenTingLan.blend`。若要复验云冠版，使用 `--yun`、`Saved/Yun/mesh/SK_ShenTingYun.fbx` 和 `Art/JinCi_ShenTingYun.blend`。回读 1.17 至 1.19 的源模型，使用 `--jade`、`Saved/Jade/mesh/SK_ShenTingJade.fbx` 和 `Art/JinCi_ShenTingJade.blend`。回读 1.14 至 1.16 的源模型，使用 `--heron`、`Saved/Heron/mesh/SK_ShenTingHeron.fbx` 和 `Art/JinCi_ShenTingHeron.blend`。开发版用 `-JinCiOldYun` 或 `-JinCiYunReel` 加载云冠版，用 `-JinCiOldLan` 或 `-JinCiLanReel` 加载岚影版，默认使用佩珩版。
 
 ### 1.11 至 1.13 的男主 Blender 源与 FBX
 
