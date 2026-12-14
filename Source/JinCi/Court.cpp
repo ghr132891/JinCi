@@ -310,6 +310,8 @@ void ACourtRunner::BeginPlay()
               FParse::Param(FCommandLine::Get(),TEXT("JinCiChiLongReel")) ? 280 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiAltarStudy")) ? 350 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiAltarReel")) ? 351 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiLingguangStudy")) ? 330 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiLingguangReel")) ? 331 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiWellStudy")) ? 330 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiWellReel")) ? 331 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiTheatreStudy")) ? 230 :
@@ -1929,18 +1931,21 @@ void ACourtRunner::TakeProof(float Dt)
         // The stills and film use the live gallery, real materials and fall
         // simulation. Only the viewpoint and the third release are scripted.
         const bool Film=Stage==331;
+        static const bool Loft=FParse::Param(FCommandLine::Get(),TEXT("JinCiLingguangStudy")) ||
+                               FParse::Param(FCommandLine::Get(),TEXT("JinCiLingguangReel"));
+        const TCHAR* Series=Loft ? TEXT("LINGGUANG") : TEXT("WELL");
         const int Span=Film ? 114 : 60;
         const int Take=TestInput/Span,Offset=TestInput%Span-(Film ? 24 : 48);
         if (Take==4)
         {
             if (!Gallery || !Gallery->Ready()) UE_LOG(LogTemp,Error,TEXT("JC_FAIL well assembly"));
-            UE_LOG(LogTemp,Display,TEXT("JC_WELL_%s frames=%d fps=30"),Film ? TEXT("REEL") : TEXT("STUDY"),Film ? 360 : 4);
+            UE_LOG(LogTemp,Display,TEXT("JC_%s_%s frames=%d fps=30"),Series,Film ? TEXT("REEL") : TEXT("STUDY"),Film ? 360 : 4);
             Stage=332;
             FPlatformMisc::RequestExit(false);
             return;
         }
-        if (Take==3 && Offset==(Film ? -24 : -48)) Crown.Mask=3;
-        if (Take==3 && Offset==(Film ? 13 : -33)) { Crown.Restore(3,true); WeightTime=0; }
+        if (!Loft && Take==3 && Offset==(Film ? -24 : -48)) Crown.Mask=3;
+        if (!Loft && Take==3 && Offset==(Film ? 13 : -33)) { Crown.Restore(3,true); WeightTime=0; }
         struct WellShot { FVector From,To,Look; float Fov; const TCHAR* Name; };
         static const WellShot Cameras[]={
             {{-639,-278,356},{-578,203,123},{180,72,-382},85,TEXT("WellHall")},
@@ -1948,12 +1953,18 @@ void ACourtRunner::TakeProof(float Dt)
             {{-590,-334,-766},{-668,216,-738},{770,204,-719},72,TEXT("WellPool")},
             {{-682,210,87},{-724,-154,-249},{46,0,-334},87,TEXT("WellFall")}
         };
-        const auto& Shot=Cameras[Take];
+        static const WellShot GalleryCameras[]={
+            {{182,538,164},{548,667,221},{527,1118,252},68,TEXT("Shutter")},
+            {{139,734,293},{362,689,367},{449,985,502},56,TEXT("Capital")},
+            {{-388,-378,518},{-291,-456,478},{-139,-214,465},47,TEXT("RailEnd")},
+            {{-1150,482,169},{-1070,-282,123},{182,-120,209},72,TEXT("Loft")}
+        };
+        const auto& Shot=Loft ? GalleryCameras[Take] : Cameras[Take];
         const double Alpha=Film ? FMath::SmoothStep(0.,89.,double(Offset)) : .5;
         const FVector Center(2900,3950,4600);
         const FVector Eye=Center+FMath::Lerp(Shot.From,Shot.To,Alpha);
         FVector Focus=Center+Shot.Look;
-        if (Film && Take==3) Focus.Z+=435.-884.*FMath::SmoothStep(16.,70.,double(Offset));
+        if (!Loft && Film && Take==3) Focus.Z+=435.-884.*FMath::SmoothStep(16.,70.,double(Offset));
         if (Offset==(Film ? -24 : -48)) ArtCamera(Eye,Focus,Shot.Fov);
         else if (Film)
         {
@@ -1962,10 +1973,10 @@ void ACourtRunner::TakeProof(float Dt)
         }
         if (Film && Offset>=0)
             FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
-                FString::Printf(TEXT("Well/reel/Well_%04d.png"),Take*90+Offset),false,false);
+                FString::Printf(TEXT("%s_%04d.png"),Loft ? TEXT("Lingguang/reel/Lingguang") : TEXT("Well/reel/Well"),Take*90+Offset),false,false);
         else if (!Film && Offset==0)
         {
-            UE_LOG(LogTemp,Display,TEXT("JC_WELL_SHOT name=%s time=%.3f ready=%d"),Shot.Name,WeightTime,Gallery->Ready());
+            UE_LOG(LogTemp,Display,TEXT("JC_%s_SHOT name=%s time=%.3f ready=%d"),Series,Shot.Name,WeightTime,Gallery->Ready());
             FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
                 FString::Printf(TEXT("JinCi_%s.png"),Shot.Name),false,false);
         }

@@ -4,8 +4,8 @@ set -euo pipefail
 set -C  # Also refuse a competing writer that appears after the existence check.
 export LC_ALL=C
 cd "$(dirname "$0")/.."
-if [[ ( $# != 1 && $# != 2 ) || ( ${2:-court} != court && ${2:-court} != oldyun && ${2:-court} != oldlan && ${2:-court} != oldjiyue && ${2:-court} != oldheng && ${2:-court} != sanctuary && ${2:-court} != oldaltar && ${2:-court} != oldregalia && ${2:-court} != cypress && ${2:-court} != oldtree && ${2:-court} != cistern && ${2:-court} != oldmire && ${2:-court} != oldabyss && ${2:-court} != oldtarn && ${2:-court} != oldcourt && ${2:-court} != columns && ${2:-court} != oldcolumns && ${2:-court} != theatre && ${2:-court} != oldtheatre && ${2:-court} != well && ${2:-court} != oldwell && ${2:-court} != gallery && ${2:-court} != oldnuo ) || ! ${1:-} =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ]]; then
-    echo "Usage: bash Tools/benchmark.sh LABEL [court|oldjiyue|oldheng|oldlan|oldyun|sanctuary|oldaltar|oldregalia|cypress|oldtree|cistern|oldmire|oldabyss|oldtarn|oldcourt|columns|oldcolumns|theatre|oldtheatre|well|oldwell|gallery|oldnuo] (1-64 letters, digits, _ or -, start with a letter or digit)" >&2
+if [[ ( $# != 1 && $# != 2 ) || ( ${2:-court} != court && ${2:-court} != oldyun && ${2:-court} != oldlan && ${2:-court} != oldjiyue && ${2:-court} != oldheng && ${2:-court} != sanctuary && ${2:-court} != oldaltar && ${2:-court} != oldregalia && ${2:-court} != cypress && ${2:-court} != oldtree && ${2:-court} != cistern && ${2:-court} != oldmire && ${2:-court} != oldabyss && ${2:-court} != oldtarn && ${2:-court} != oldcourt && ${2:-court} != columns && ${2:-court} != oldcolumns && ${2:-court} != theatre && ${2:-court} != oldtheatre && ${2:-court} != well && ${2:-court} != oldwell && ${2:-court} != gallery && ${2:-court} != oldloft && ${2:-court} != oldnuo ) || ! ${1:-} =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ]]; then
+    echo "Usage: bash Tools/benchmark.sh LABEL [court|oldjiyue|oldheng|oldlan|oldyun|sanctuary|oldaltar|oldregalia|cypress|oldtree|cistern|oldmire|oldabyss|oldtarn|oldcourt|columns|oldcolumns|theatre|oldtheatre|well|oldwell|gallery|oldloft|oldnuo] (1-64 letters, digits, _ or -, start with a letter or digit)" >&2
     exit 2
 fi
 E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
@@ -32,15 +32,18 @@ elif [[ $room == oldlan ]]; then
     scene+=(-JinCiOldLan)
 elif [[ $room == oldyun ]]; then
     scene+=(-JinCiOldYun)
-elif [[ $room == theatre || $room == oldtheatre || $room == well || $room == oldwell || $room == gallery || $room == oldnuo ]]; then
+elif [[ $room == theatre || $room == oldtheatre || $room == well || $room == oldwell || $room == gallery || $room == oldloft || $room == oldnuo ]]; then
     scene+=(-JinCiNuoBench)
+    # Keep Qiansi and the carved shaft for both sides of the loft comparison.
+    # Earlier comparisons use the original gallery on both sides.
+    if [[ $room != gallery ]]; then scene+=(-JinCiOldLoft); fi
     if [[ $room == oldwell || $room == well ]]; then
         scene+=(-JinCiWellBench)
     fi
-    if [[ $room != gallery && $room != oldnuo && $room != well ]]; then
+    if [[ $room == theatre || $room == oldtheatre || $room == oldwell ]]; then
         scene+=(-JinCiOldWell)
     fi
-    if [[ $room != gallery ]]; then scene+=(-JinCiOldNuo); fi
+    if [[ $room != gallery && $room != oldloft ]]; then scene+=(-JinCiOldNuo); fi
     if [[ $room == oldtheatre ]]; then
         scene+=(-JinCiOldTheatre)
     fi
@@ -95,7 +98,7 @@ fi
 python3 -B - "$log" "$room" <<'PYTHON'
 from pathlib import Path
 import sys
-from Tools.check_playtest import inspect_altar, inspect_garden, inspect_hero, inspect_newt, inspect_tarn
+from Tools.check_playtest import inspect_altar, inspect_garden, inspect_hero, inspect_loft, inspect_newt, inspect_tarn
 
 log = Path(sys.argv[1])
 text = log.read_text(errors="replace")
@@ -106,17 +109,17 @@ if sys.argv[2] in ("sanctuary","oldaltar","oldregalia"):
     strike = "JC_REGALIA_STRIKE t=2.000 z=1088.00 bow=2.30"
     if text.count("JC_ART_CAMERA eye=") != 1 or camera not in text or strike not in text:
         raise SystemExit(f"{log}: unexpected sanctuary camera or strike time")
-elif sys.argv[2] in ("theatre","oldtheatre","well","oldwell","gallery","oldnuo"):
-    model="Theatre" if sys.argv[2]=="oldtheatre" else "Qiansi" if sys.argv[2]=="gallery" else "Nuo"
+elif sys.argv[2] in ("theatre","oldtheatre","well","oldwell","gallery","oldloft","oldnuo"):
+    inspect_loft(log.stem, text, old_loft=sys.argv[2]!="gallery",
+                 old_well=sys.argv[2] in ("theatre","oldtheatre","oldwell"))
+    model="Theatre" if sys.argv[2]=="oldtheatre" else "Qiansi" if sys.argv[2] in ("gallery","oldloft") else "Nuo"
     camera=("X=2250.000 Y=3630.000 Z=4720.000" if sys.argv[2] in ("well","oldwell")
             else "X=1860.000 Y=3840.000 Z=4620.000")
-    basin=("original=0 ready=1 bents=14 lamps=14 water=-860"
-           if sys.argv[2] in ("gallery","well","oldnuo") else "original=1")
     tag="QIANSI" if model=="Qiansi" else "NUO"
     link="Muling" if model=="Theatre" else model
-    if not all(marker in text for marker in ("JC_LIGHT region=loft", "JC_RAFTERS ready=1",
+    if not all(marker in text for marker in ("JC_LIGHT region=loft",
             f"JC_{tag} body=SM_{model}Body mask=SM_{model}Mask link=SM_{link}Link votive=SM_{model}Votive",
-            f"JC_ART_CAMERA eye={camera}", f"JC_WELL {basin}")):
+            f"JC_ART_CAMERA eye={camera}")):
         raise SystemExit(f"{log}: expected {model} and fixed loft camera")
 elif sys.argv[2] in ("cistern","oldabyss","oldmire","oldtarn"):
     new=sys.argv[2]!="oldmire"

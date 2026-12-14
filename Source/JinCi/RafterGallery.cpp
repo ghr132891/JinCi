@@ -45,8 +45,22 @@ namespace Rafter
 #endif
     }
 
-    enum Form { BeamBox, Turning, RoundBead, StoneLamp, Effigy, Wing, Knot, BellWeight, Halo, Tide, Visage, Limb, RightHand, LeftHand, Votive, Pin, Nail, Droplet, LongSilk, Enclosure, Bent, Lantern, PoolSurface, Forms };
-    enum Coat { OakBoard, Vermilion, AshlarStone, PaleStone, GreyTile, ScrollWork, OldBrass, Malachite, SilkRed, Charcoal, Azure, NativeSurface, Coats };
+    bool Lingguang()
+    {
+#if UE_BUILD_SHIPPING
+        return true;
+#else
+        static const bool Current=!OpenShaft() && !FParse::Param(FCommandLine::Get(),TEXT("JinCiOldLoft")) &&
+            !FParse::Param(FCommandLine::Get(),TEXT("JinCiQiansiReel")) &&
+            !FParse::Param(FCommandLine::Get(),TEXT("JinCiWellReel")) &&
+            !FParse::Param(FCommandLine::Get(),TEXT("JinCiWellStudy"));
+        return Current;
+#endif
+    }
+
+    enum Form { BeamBox, Turning, RoundBead, StoneLamp, Effigy, Wing, Knot, BellWeight, Halo, Tide, Visage, Limb, RightHand, LeftHand, Votive, Pin, Nail, Droplet, LongSilk, Enclosure, Bent, Lantern, PoolSurface, ScreenBay, PillarSet, ClimbingRail, HeaderPanel, Forms };
+    int32 ShapeCount() { return OpenShaft() ? Enclosure : Lingguang() ? Forms : ScreenBay; }
+    enum Coat { OakBoard, Vermilion, AshlarStone, PaleStone, GreyTile, ScrollWork, OldBrass, Malachite, SilkRed, Charcoal, Azure, RedShade, NativeSurface, Coats };
 }
 
 ARafterGallery::ARafterGallery()
@@ -85,11 +99,21 @@ ARafterGallery::ARafterGallery()
             Shapes.Add(Found.Object);
         }
     }
+    if (Rafter::Lingguang())
+    {
+        for (const TCHAR* Name : {TEXT("/Game/Lingguang/SM_LingguangShutter"),TEXT("/Game/Lingguang/SM_LingguangBent"),
+                                  TEXT("/Game/Lingguang/SM_LingguangRail"),TEXT("/Game/Lingguang/SM_LingguangFrieze")})
+        {
+            ConstructorHelpers::FObjectFinder<UStaticMesh> Found(Name);
+            Shapes.Add(Found.Object);
+        }
+    }
     for (const TCHAR* Name : {TEXT("/Game/Detail/Materials/M_Boards"),TEXT("/Game/Detail/Materials/M_Posts"),
         TEXT("/Game/Detail/Materials/M_Bank"),TEXT("/Game/Detail/Materials/M_Plaster"),
         TEXT("/Game/Detail/Materials/M_Coping"),TEXT("/Game/Detail/Materials/M_Scroll"),
         TEXT("/Game/Blockout/MI_Gold"),TEXT("/Game/Blockout/MI_Jade"),
-        TEXT("/Game/Blockout/MI_Red"),TEXT("/Game/Blockout/MI_Ink"),TEXT("/Game/Blockout/MI_Wind")})
+        TEXT("/Game/Blockout/MI_Red"),TEXT("/Game/Blockout/MI_Ink"),TEXT("/Game/Blockout/MI_Wind"),
+        Rafter::Lingguang() ? TEXT("/Game/Lingguang/M_LingguangSilk") : TEXT("/Game/Blockout/MI_Red")})
     {
         ConstructorHelpers::FObjectFinder<UMaterialInterface> Found(Name);
         Finishes.Add(Found.Object);
@@ -100,7 +124,8 @@ void ARafterGallery::Build()
 {
     using namespace Rafter;
     const bool Legacy=OpenShaft();
-    if (Built || Shapes.Num()!=(Legacy ? Enclosure : Forms) || Finishes.Num()!=NativeSurface) return;
+    const bool Carved=Lingguang();
+    if (Built || Shapes.Num()!=ShapeCount() || Finishes.Num()!=NativeSurface) return;
     for (const auto& Shape : Shapes) if (!Shape) return;
     for (const auto& Material : Finishes) if (!Material) return;
     const FVector Origin(2900,3950,4600);
@@ -114,6 +139,7 @@ void ARafterGallery::Build()
     };
     auto Block=[&](FVector Position,FVector Size,FQuat Rotation,bool CameraOnly=false)
     {
+        if (CameraOnly) ++CameraBoxes; else ++SolidBoxes;
         auto* Box=NewObject<UBoxComponent>(this);
         Box->SetupAttachment(RootComponent);
         Box->InitBoxExtent(Size*.5);
@@ -151,7 +177,7 @@ void ARafterGallery::Build()
         {
             Put(Turning,Paint,Center+FVector(0,0,Z),{D,D,H});
         };
-        Put(RoundBead,SilkRed,Center,{89,89,86});
+        Put(RoundBead,Carved ? RedShade : SilkRed,Center,{89,89,86});
         for (double Sign : {-1.,1.})
         {
             Ring(33*Sign,59,3,OldBrass);
@@ -266,91 +292,108 @@ void ARafterGallery::Build()
         const int Bays=Long ? 6 : 5;
         const double Line=Half-58, Span=2*Line/Bays;
         // Corner returns keep the dark timber behind the brackets.
-        for (double S : {-1.,1.}) Bar(S*(Half+12),76,253,160,24,650,OakBoard);
+        for (double S : {-1.,1.}) Bar(S*(Half+12),76,253,160,Carved ? 22. : 24.,650,OakBoard);
         // A continuous outer balustrade and solid plinths on its outboard line.
         Block(P(0,-48,54),{2*Line,20,108},Basis);
         // A four-metre boom can reach the outside of the shutters from
         // the landing. Clip only the camera and keep the rail navigable.
         Block(P(0,12,270),{2*Half+125,16,624},Basis,true);
-        Bar(0,-48,18,2*Line,30,32,AshlarStone);
-        Bar(0,-48,36,2*Line,35,6,PaleStone);
-        Bar(0,-48,94,2*Line,17,12,Vermilion);
-        Bar(0,-48,103,2*Line,21,8,OakBoard);
-        Bar(0,-48,86,2*Line,13,4,OldBrass);
+        if (!Carved)
+        {
+            Bar(0,-48,18,2*Line,30,32,AshlarStone);
+            Bar(0,-48,36,2*Line,35,6,PaleStone);
+            Bar(0,-48,94,2*Line,17,12,Vermilion);
+            Bar(0,-48,103,2*Line,21,8,OakBoard);
+            Bar(0,-48,86,2*Line,13,4,OldBrass);
+        }
         for (int I=0;I<Bays;++I)
         {
             const double X=-Line+I*Span;
             const double Mid=X+Span*.5;
-            // Recessed shutters behind the old balustrade. Leave a band of
-            // borrowed light between the carved head boards and sill.
-            Bar(Mid,76,134,Span+1,24,324,OakBoard);
-            Bar(Mid,76,508,Span+1,24,119,OakBoard);
-            for (double Z : {110.,295.,448.})
+            if (Carved)
             {
-                Bar(Mid,54,Z,Span+2,25,18,Vermilion);
-                Bar(Mid,40,Z-8,Span+2,4,3,OldBrass);
+                // Span differs by only 2% between the returns and the long sides.
+                const FVector Size(Span*100./440.,100.,100.);
+                Put(ScreenBay,NativeSurface,P(Mid,0,0),Size,Basis);
+                Put(HeaderPanel,NativeSurface,P(Mid,-58,0),Size,Basis);
+                Put(PillarSet,NativeSurface,P(X,-58,0),FVector(100.),Basis);
             }
-            for (int K=0;K<20;++K)
+            else
             {
-                const double W=Span/20, U=X+W*(K+.5);
-                Bar(U,73,370,W-3.8,22,151,OakBoard);
-                if (K%4==0) Bar(U-W*.5,46,327,8,23,436,OakBoard);
+                // Recessed shutters behind the old balustrade. Leave a band of
+                // borrowed light between the carved head boards and sill.
+                Bar(Mid,76,134,Span+1,24,324,OakBoard);
+                Bar(Mid,76,508,Span+1,24,119,OakBoard);
+                for (double Z : {110.,295.,448.})
+                {
+                    Bar(Mid,54,Z,Span+2,25,18,Vermilion);
+                    Bar(Mid,40,Z-8,Span+2,4,3,OldBrass);
+                }
+                for (int K=0;K<20;++K)
+                {
+                    const double W=Span/20, U=X+W*(K+.5);
+                    Bar(U,73,370,W-3.8,22,151,OakBoard);
+                    if (K%4==0) Bar(U-W*.5,46,327,8,23,436,OakBoard);
+                }
+                for (int K=0;K<5;++K)
+                {
+                    const double U=X+Span*(K+.5)/5;
+                    Put(BeamBox,ScrollWork,P(U,52,371),{43,9,43},Basis*FRotator(45,0,0).Quaternion());
+                }
+                for (int J=1;J<8;J++)
+                {
+                    const double X0=X+J*Span/8;
+                    Bar(X0,-48,61,8,9,52,Vermilion);
+                    Bar(X0,-48,52,13,15,8,Malachite);
+                }
+                for (double S : {-1.,1.})
+                {
+                    const double A=Mid+S*Span*.25;
+                    Put(BeamBox,Malachite,P(A,-53,61),{35,5,35},Basis*FRotator(45,0,0).Quaternion());
+                    Put(BeamBox,OldBrass,P(A,-57,61),{16,3,16},Basis*FRotator(45,0,0).Quaternion());
+                }
             }
-            for (int K=0;K<5;++K)
-            {
-                const double U=X+Span*(K+.5)/5;
-                Put(BeamBox,ScrollWork,P(U,52,371),{43,9,43},Basis*FRotator(45,0,0).Quaternion());
-            }
-            for (int J=1;J<8;J++)
-            {
-                const double X0=X+J*Span/8;
-                Bar(X0,-48,61,8,9,52,Vermilion);
-                Bar(X0,-48,52,13,15,8,Malachite);
-            }
-            for (double S : {-1.,1.})
-            {
-                const double A=Mid+S*Span*.25;
-                Put(BeamBox,Malachite,P(A,-53,61),{35,5,35},Basis*FRotator(45,0,0).Quaternion());
-                Put(BeamBox,OldBrass,P(A,-57,61),{16,3,16},Basis*FRotator(45,0,0).Quaternion());
-            }
-
             // Each corner post is emitted once. Crossed bracket tiers carry
             // the short flying rafters and the painted perimeter lintels.
             Block(P(X,-58,269),{75,75,538},Basis);
-            Bar(X,-58,9,100,100,18,AshlarStone);
-            Disc(X,-58,24,95,13,PaleStone);
-            Disc(X,-58,37,83,15,GreyTile);
-            Disc(X,-58,47,74,8,PaleStone);
-            Disc(X,-58,270,60,442,Vermilion);
-            for (double Z : {58.,77.,395.,412.})
+            if (!Carved)
             {
-                Disc(X,-58,Z,64,7,OakBoard);
-                Disc(X,-58,Z+4.5,65,2,OldBrass);
-            }
-            Disc(X,-58,441,73,29,Malachite);
-            Bar(X,-58,459,84,84,21,Vermilion);
-            Bar(X,-58,472,88,88,5,OldBrass);
-            Bar(X,-58,492,183,42,28,Malachite);
-            Bar(X,-58,512,46,194,31,ScrollWork);
-            for (double S : {-1.,1.})
-            {
-                Bar(X+S*73,-58,516,44,58,21,Vermilion);
-                Bar(X+S*73,-58,530,51,60,8,OldBrass);
-                Bar(X,-58+S*78,537,53,44,27,Malachite);
-                Brace(P(X+S*21,-58,485),P(X+S*150,-58,559),29,24,ScrollWork);
-                Brace(P(X,-58+S*21,495),P(X,-58+S*159,573),30,24,Vermilion);
-            }
+                Bar(X,-58,9,100,100,18,AshlarStone);
+                Disc(X,-58,24,95,13,PaleStone);
+                Disc(X,-58,37,83,15,GreyTile);
+                Disc(X,-58,47,74,8,PaleStone);
+                Disc(X,-58,270,60,442,Vermilion);
+                for (double Z : {58.,77.,395.,412.})
+                {
+                    Disc(X,-58,Z,64,7,OakBoard);
+                    Disc(X,-58,Z+4.5,65,2,OldBrass);
+                }
+                Disc(X,-58,441,73,29,Malachite);
+                Bar(X,-58,459,84,84,21,Vermilion);
+                Bar(X,-58,472,88,88,5,OldBrass);
+                Bar(X,-58,492,183,42,28,Malachite);
+                Bar(X,-58,512,46,194,31,ScrollWork);
+                for (double S : {-1.,1.})
+                {
+                    Bar(X+S*73,-58,516,44,58,21,Vermilion);
+                    Bar(X+S*73,-58,530,51,60,8,OldBrass);
+                    Bar(X,-58+S*78,537,53,44,27,Malachite);
+                    Brace(P(X+S*21,-58,485),P(X+S*150,-58,559),29,24,ScrollWork);
+                    Brace(P(X,-58+S*21,495),P(X,-58+S*159,573),30,24,Vermilion);
+                }
 
-            // Tie beam above the clear path, with a short diagonal knee.
-            Bar(X,-329,601,48,1000,44,OakBoard);
-            Bar(X,-329,575,36,999,9,Malachite);
-            Brace(P(X,-58,369),P(X,-335,586),30,33,Vermilion);
+                // Tie beam above the clear path, with a short diagonal knee.
+                Bar(X,-329,601,48,1000,44,OakBoard);
+                Bar(X,-329,575,36,999,9,Malachite);
+                Brace(P(X,-58,369),P(X,-335,586),30,33,Vermilion);
+            }
             Block(P(X,-174,491),{55,260,220},Basis,true);
             if (I%2==0)
             {
                 Shade(P(Mid,-140,403));
                 Block(P(Mid,-140,403),{85,85,106},Basis,true);
-                Light(P(Mid,-178,377),FLinearColor(1,.43,.12),4490,568);
+                if (Carved) Light(P(Mid,-243,351),FLinearColor(1,.415,.17),3780,505);
+                else Light(P(Mid,-178,377),FLinearColor(1,.43,.12),4490,568);
             }
             else
             {
@@ -358,9 +401,12 @@ void ARafterGallery::Build()
                 Block(P(Mid,-95,51),{43,43,102},Basis);
             }
         }
-        Bar(0,-58,554,2*Half+60,79,56,OakBoard);
-        Bar(0,-100,555,2*Half+60,9,34,ScrollWork);
-        for (double Z : {535.,575.}) Bar(0,-106,Z,2*Half+60,8,4,OldBrass);
+        if (!Carved)
+        {
+            Bar(0,-58,554,2*Half+60,79,56,OakBoard);
+            Bar(0,-100,555,2*Half+60,9,34,ScrollWork);
+            for (double Z : {535.,575.}) Bar(0,-106,Z,2*Half+60,8,4,OldBrass);
+        }
         Bar(0,-587,621,2*Half-810,68,66,Vermilion);
         Bar(0,-623,617,2*Half-810,7,39,ScrollWork);
         Bar(0,-626,592,2*Half-810,9,5,OldBrass);
@@ -390,7 +436,8 @@ void ARafterGallery::Build()
             Rod(P(S*(Half-100),-79,531),P(S*(Half-650),-615,712),8,OakBoard);
         }
         Block(P(0,-245,625),{2*Half,900,102},Basis,true);
-        Light(P(0,-471,462),FLinearColor(.54,.73,.93),5220,995);
+        if (Carved) Light(P(0,-240,380),FLinearColor(.52,.71,.94),10400,1150);
+        else Light(P(0,-471,462),FLinearColor(.54,.73,.93),5220,995);
     }
     // A king post truss carries the overhead tackle. Keep its entire span
     // above the clear sightline from the eastern landing to the puppet.
@@ -423,7 +470,15 @@ void ARafterGallery::Build()
     {
         using namespace JinCi::Muling;
         auto Rail=[&](double X){return Origin+FVector(X,RailY*Sign,RailZ);};
-        Light(Origin+FVector(-21.,Sign*339.,575.),FLinearColor(1,.64,.31),14100,349);
+        if (Carved) Light(Origin+FVector(-96.,Sign*313.,555.),FLinearColor(1,.68,.34),11300,349);
+        else Light(Origin+FVector(-21.,Sign*339.,575.),FLinearColor(1,.64,.31),14100,349);
+        if (Carved)
+        {
+            // The full timber, both end sockets and the two strands are
+            // one mesh. Turn the other rail, keeping a right-handed basis.
+            Put(ClimbingRail,NativeSurface,Rail(57),FVector(100.),FRotator(0,Sign>0 ? 0. : 180.,0).Quaternion());
+            continue;
+        }
         Rod(Rail(-194),Rail(308),RailRadius*2,OakBoard);
         for (double End : {-1.,1.})
         {
@@ -495,7 +550,13 @@ void ARafterGallery::Build()
         Mesh->SetGenerateOverlapEvents(false);
         Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         const int32 Index=I/Coats;
-        if (Index>=Enclosure)
+        if (Index>=ScreenBay)
+        {
+            LoftParts[Index-ScreenBay]=Mesh;
+            // The relief sits flush against the load-bearing lintel.
+            if (Index==HeaderPanel) Mesh->SetCastShadow(false);
+        }
+        else if (Index>=Enclosure)
         {
             WellParts[Index-Enclosure]=Mesh;
             // This room is shaded by its own deck. Its added lights have
@@ -509,6 +570,13 @@ void ARafterGallery::Build()
     }
     BuildEffects();
     Built=Drawn>0;
+    if (Carved)
+    {
+        UE_LOG(LogTemp,Display,TEXT("JC_LINGGUANG original=0 ready=%d bays=%d bents=%d rails=%d friezes=%d solid=%d camera=%d"),
+            int(Ready()),LoftParts[0]->GetInstanceCount(),LoftParts[1]->GetInstanceCount(),LoftParts[2]->GetInstanceCount(),
+            LoftParts[3]->GetInstanceCount(),SolidBoxes,CameraBoxes);
+    }
+    else UE_LOG(LogTemp,Display,TEXT("JC_LINGGUANG original=1 solid=%d camera=%d"),SolidBoxes,CameraBoxes);
     if (Legacy) { UE_LOG(LogTemp,Display,TEXT("JC_WELL original=1")); }
     else UE_LOG(LogTemp,Display,TEXT("JC_WELL original=0 ready=%d bents=%d lamps=%d water=%.0f"),
         int(Ready()),WellParts[1]->GetInstanceCount(),WellParts[2]->GetInstanceCount(),JinCi::Well::Water);
@@ -598,7 +666,7 @@ void ARafterGallery::BuildEffects()
 
 bool ARafterGallery::Ready() const
 {
-    if (!Built || !WarningLamp || Shapes.Num()!=(Rafter::OpenShaft() ? Rafter::Enclosure : Rafter::Forms) || Finishes.Num()!=Rafter::NativeSurface)
+    if (!Built || !WarningLamp || Shapes.Num()!=Rafter::ShapeCount() || Finishes.Num()!=Rafter::NativeSurface)
         return false;
     for (const auto& Shape : Shapes) if (!Shape) return false;
     for (const auto& Material : Finishes) if (!Material) return false;
@@ -613,6 +681,18 @@ bool ARafterGallery::Ready() const
             if (!IsValid(WellParts[I]) || !WellParts[I]->IsRegistered() ||
                 WellParts[I]->GetCollisionEnabled()!=ECollisionEnabled::NoCollision ||
                 WellParts[I]->GetInstanceCount()!=Counts[I]) return false;
+    }
+    if (SolidBoxes!=40 || CameraBoxes!=42) return false;
+    if (Rafter::Lingguang())
+    {
+        constexpr int32 Counts[]={22,22,2,22};
+        for (int32 I=0;I<4;++I)
+        {
+            const auto* Part=LoftParts[I];
+            if (!IsValid(Part) || !Part->IsRegistered() || Part->GetInstanceCount()!=Counts[I] ||
+                Part->GetCollisionEnabled()!=ECollisionEnabled::NoCollision ||
+                Part->GetStaticMesh()!=Shapes[Rafter::ScreenBay+I]) return false;
+        }
     }
     if (Rafter::Qiansi() && (!IsValid(Streamer) || Streamer->IsVisible()!=Doll->IsVisible())) return false;
     if (Doll->IsVisible())

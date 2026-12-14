@@ -2,6 +2,49 @@
 
 [Blender 源文件](JinCi_Rafters.blend)　·　[UE 资源目录](../Content/Rafters)　·　[造型与导出脚本](../Tools/rafters.py)　·　[导入和回读](../Tools/rafters_import.py)
 
+## 1.34　高梁戏台 · 棂下天光
+
+[Blender 装配](JinCi_Lingguang.blend) · [UE 模型与材质](../Content/Lingguang) · [拼装和导出](../Tools/lingguang.py) · [材质图与回读](../Tools/lingguang_import.py) · [关卡装配](../Source/JinCi/RafterGallery.cpp)
+
+### 从戏台望向井口
+
+从梁廊入口看，旧版后墙的木板和暗色的木臂叠在一起。新版把菱花抬到窗上沿，中段的细直棂之间露出雾青色窗纸。原有十二只灯笼保留流苏和竹骨，另给灯罩一层有经纬纹的透光绢。绢面中心偏橙，上下缘逐渐转红。首轮近景里，灯罩下方和伸到井心的两道梁头出现白斑。将灯光移离绢面，把攀梁上方两盏补光向侧面移开，镜头里的梁端可以看清金线和木纹。
+
+[广东工业大学的晋祠资料](https://jianzhushi.gdut.edu.cn/info/1182/1298.htm)说明献殿用直棂栅栏围合敞开的空间，这里借用它的疏密关系。[厦门大学的晋祠建筑记录](https://arch.xmu.edu.cn/info/1161/19204.htm)区分圣母殿斗拱各层构件的厚薄，柱头据此区分主拱、横拱和薄翼。[王新生对水镜台的研究](https://m.fx361.com/news/2019/0313/4879053.html)介绍了彩画和雕刻的搭配。高梁戏台为虚构关卡。雾青窗纸、额枋涡叶花心、两根攀梁与深井均为本作设计，未按文物尺寸复建。千手木伶沿用第 23 区原画对应的牵丝版。
+
+| 网格 | 单件三角面 | 数量 | 从井口能见到的细节 |
+| --- | ---: | ---: | --- |
+| [Shutter](../Tools/lingguang_shutter.py) | 5,200 | 22 | 顶部菱花、直棂、下槛和镂空栏杆 |
+| [Bent](../Tools/lingguang_bent.py) | 8,220 | 22 | 柱础、朱柱、层叠斗拱、彩绘梁头 |
+| Rail | 12,920 | 2 | [榆木年轮、端面裂纹、钉箍、捻绳和吊索](../Tools/lingguang_rail.py) |
+| Frieze | 3,284 | 22 | 额枋、起棱边框、三处花心、青绿卷叶 |
+
+以上四件按首级网格展开共 393,328 个三角面，只统计新装配。长边六跨，短边五跨，每个转角共用一组柱架。上层连井室的静态装配由 5,352 件变成 3,448 件。六种材质分别表现木材、漆面、石材、铜件、透光窗纸和灯罩。木石等四种材质复用院落贴图，色差由顶点色和纹理控制。透光窗纸和绢灯靠自发光与原有点光配合，没有新增灯光或实时透射。侧窗重复使用同一跨，近看花纹仍有明显的重复。
+
+### 攀梁与验收
+
+两根攀梁在井心局部坐标（57，±214，459）厘米，第二件绕竖轴转半圈。握持段长 300 厘米，半径 12 厘米。挂绳和铜箍留在两端。[动作测试](../Prep/UE59/test_canopy.cpp)按 30、60、120、144 Hz 模拟六秒换手，将指根偏移和三段指骨沿梁轴的投影绝对值相加，再保留两倍指根半径。每一帧都在握持段以内。这里只约束攀梁时手指的活动范围，坠落中的全身和吊索没有逐三角面检测。
+
+装饰网格关闭碰撞，沿用 40 个实体碰撞盒和 42 个镜头阻挡盒。红结、羽人的条纹和浊雨预警沿用原材质。启动时检查 `JC_LINGGUANG original=0 ready=1 bays=22 bents=22 rails=2 friezes=22 solid=40 camera=42`。开发版加 `-JinCiOldLoft` 恢复 1.33 的上层，保留当前木伶与下层井水。
+
+从项目根目录重建临时装配并只读核对 UE 资源。仅在首次补入缺件时给导入命令追加 `-JinCiLingguangApply`。正式 Blender 文件已保存在 Art 目录。
+
+```bash
+B=/Applications/Blender.app/Contents/MacOS/Blender
+"$B" -b --factory-startup --python-exit-code 1 -P Tools/lingguang.py -- --draft
+E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
+ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+"$ED" "$PWD/JinCi.uproject" -ModelContextProtocolPort=8611 -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportRafters -JinCiImportSanctum \
+  '-ini:Engine:[ConsoleVariables]:Interchange.FeatureFlags.Import.FBX=False' \
+  -run=pythonscript -script="$PWD/Tools/lingguang_import.py" -unattended -nullrhi \
+  -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding -stdout -FullStdOutLogOutput
+bash Tools/lingguang_study.sh Saved/Lingguang/check-old old
+bash Tools/lingguang_study.sh Saved/Lingguang/check-new new
+bash Tools/lingguang_reel.sh Saved/Lingguang/check.mp4
+```
+
+复拍时请换用未占用的输出目录和影片名。四个近景为 1600 × 1000，影片为 1280 × 800、每秒 30 帧、共 12 秒。演示镜头由脚本控制，另在跟随视角检查玩法。[画面对照](CharacterReview.md) · [固定机位性能](Performance.md)
+
 ## 1.33　千手木伶 · 牵丝
 
 [可编辑装配](JinCi_Qiansi.blend) · [十件网格和四种材质](../Content/Qiansi) · [导出](../Tools/qiansi.py) · [动作表](../Source/JinCi/TheatrePose.h) · [实机装配](../Source/JinCi/RafterGallery.cpp)

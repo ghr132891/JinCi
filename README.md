@@ -16,6 +16,8 @@ UE 5.9.0 C++ 第三人称动作解谜原型。新旅程从山门开始，经水�
 
 两条支线可分别完成。走水宫能取得铜楔与蓑衣，走高梁能布置盘龙柱。净化邑姜之影后，可回访庭院或在殿前按 E 独立重演。高梁侧廊和独立绕行窄道、完整结算和演出、按键重映射、单独删除旅程与发行包尚未完成。
 
+**1.34　高梁戏台 · 棂下天光**　从廊口隔井看过去，木伶的长臂落在雾青直棂前。靠近时看斗拱的卷头、额枋的花心和攀梁两端的铜箍。开发版加 `-JinCiOldLoft` 可切回 1.33 的上层木构。[Blender 装配](Art/JinCi_Lingguang.blend) · [UE 网格和材质](Content/Lingguang) · [晋祠参考与复拍](Art/Rafters.md)
+
 **1.33　千手木伶 · 牵丝**　进高梁戏台，先看面具下方单独摆动的长幡。上方两手交替扣梁，下方十手一起张开时留意脚下的浊雨。沿梁廊找三枚红结解索。[Blender 装配](Art/JinCi_Qiansi.blend) · [UE 模型和材质](Content/Qiansi) · [原画依据、动态抽检与复拍](Art/Rafters.md)。开发版加 `-JinCiOldNuo` 可看上版木伶。
 
 **1.32　沈汀 · 朗玉**　偏分的墨发收进青玉莲冠，发梢停在眉峰上方。侧脸能看清鼻梁、唇下浅凹和下颌的转折。三层衣襟叠向右侧，云肩沿上臂落下。查看 [Blender 源模型](Art/JinCi_ShenTingLangyu.blend)、[UE 角色](Content/Langyu/SK_ShenTingLangyu.uasset)、[眼睑与蒙皮复核](Art/PilgrimRig.md)和[实机对照说明](Art/CharacterReview.md)。开发版加 `-JinCiOldJiyue` 可切回霁月版。

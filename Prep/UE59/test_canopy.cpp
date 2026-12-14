@@ -165,12 +165,18 @@ void TestTheatre(int Hz)
                 double Y=195.-S.Inward+1.05*Digits[K].Root.X-RailY;
                 double Z=423.-S.Down+1.05*Digits[K].Root.Z-RailZ;
                 double Closest=1000.;
+                // Y in the planted palm runs along the suspended beam. Bound
+                // both hands by accumulating absolute segment projections,
+                // with two root radii reserved for hardware around the joints.
+                double Span=std::abs(S.X-57.)+1.05*(std::abs(Digits[K].Root.Y)+2.*Digits[K].Radius);
                 const double Bend=Clasp(0,K,Side,T,1.,S.Hold,0.);
                 for (int J=0;J<3;++J)
                 {
                     const auto V=Bone(K,J,Side,Bend,true);
                     const auto Mirror=Bone(K,J,-Side,Bend,true);
                     assert(V.X==Mirror.X && V.Z==Mirror.Z && V.Y==-Mirror.Y);
+                    Span+=1.05*std::abs(V.Y);
+                    assert(Span<150.); // LingguangRail leaves the centre 300 cm unbound.
                     const double DY=1.05*V.X,DZ=1.05*V.Z;
                     const double F=std::clamp(-(Y*DY+Z*DZ)/(DY*DY+DZ*DZ),0.,1.);
                     Closest=std::min(Closest,std::hypot(Y+DY*F,Z+DZ*F));
@@ -474,7 +480,7 @@ int main()
         TestTheatre(Hz);
     }
     std::puts("PASS Muling: six arm pairs, warning to rain, counterweight contact and collapse at 30/60/120/144 Hz");
-    std::puts("PASS Theatre: two alternating grips, thumb clearance, 30/60/120/144 Hz");
+    std::puts("PASS Theatre: two alternating grips, thumb and cuff clearance, 30/60/120/144 Hz");
     TestQiansiReach();
     TestWell();
     std::puts("PASS Well: 14 frames and 14 lamps, weight impact and clearance");

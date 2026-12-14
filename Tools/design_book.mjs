@@ -40,15 +40,18 @@ async function embed(source) {
   let library, prior;
   // Keep memory bounded while encoding the native-resolution pictures.
   const pairs = [...figures];
-  async function encode([id,path]) {
+  async function encode([id,path],dense=false) {
     if (existsSync(path)) {
       library ??= (await load('sharp')).default;
-      const data = await library(path).webp({lossless:true,effort:5}).toBuffer();
+      const options = dense ? {lossless:true,effort:6,quality:100} : {lossless:true,effort:5};
+      const data = await library(path).webp(options).toBuffer();
+      const url = 'data:image/webp;base64,'+data.toString('base64');
+      if (dense && encoded.get(id).length<=url.length) return;
       if (process.argv.includes('--check')) {
         const rgba = input => library(input).ensureAlpha().raw().toBuffer();
         assert((await rgba(path)).equals(await rgba(data)), 'Different pixels in '+id);
       }
-      encoded.set(id,'data:image/webp;base64,'+data.toString('base64'));
+      encoded.set(id,url);
     } else {
       prior ??= readFileSync(book,'utf8');
       const old=prior.match(new RegExp('id="'+id+'" src="(data:image/(?:png|webp);base64,[^"]+)"'));
@@ -56,7 +59,18 @@ async function embed(source) {
       encoded.set(id,old[1]);
     }
   }
-  for (let i=0;i<pairs.length;i+=3) await Promise.all(pairs.slice(i,i+3).map(encode));
+  for (let i=0;i<pairs.length;i+=3) await Promise.all(pairs.slice(i,i+3).map(pair=>encode(pair)));
+  // More detailed scenes can push the offline book past 100 MiB. Try
+  // stronger lossless compression on the largest local frames first.
+  const bytes = () => Buffer.byteLength(source) + pairs.reduce((n,[id])=>
+    n + encoded.get(id).length - ('__capture_'+id+'__').length,0);
+  if (bytes()>=100*1024*1024) {
+    const available = pairs.filter(([,path])=>existsSync(path));
+    available.sort(([a],[b])=>encoded.get(b).length-encoded.get(a).length);
+    for (let i=0;i<available.length && bytes()>=100*1024*1024;i+=3)
+      await Promise.all(available.slice(i,i+3).map(pair=>encode(pair,true)));
+    console.log('Repacked offline images losslessly · '+bytes()+' bytes');
+  }
   return source.replace(/__capture_([A-Za-z0-9-]+)__/g,(_,id)=>encoded.get(id));
 }
 
@@ -70,7 +84,7 @@ const wardens = image('wardens','DetailProof/JinCi_Wardens.png','北钟楼实机
 const cups = image('cups','DetailProof/JinCi_Cups.png','量水台实机画面，大杯余两格，小杯装满三格，底部显示操作与目标');
 const grotto = image('newt','DetailProof/JinCi_Newt.png','听水潭退水后的实机画面，盲渊巨鲵伏在池心祭纹上');
 const wheel = image('wheel','DetailProof/JinCi_Wheel.png','满水时沈汀站在西侧石台的交互圈内，前方是水轮，远处格窗映入潭面');
-const canopy = image('puppet','DetailProof/JinCi_Puppet.png','梁廊实机画面，行泉使隔着中井望向悬在配重下方的千手木伶');
+const canopy = image('puppet','DetailProof/JinCi_Puppet.png','沈汀隔井望向千手木伶，深色木臂伸向雾青直棂窗前');
 const lotus = image('lotus','DetailProof/JinCi_Bloom.png','圣母殿实机画面，邑姜之影前方的莲瓣展开，沈汀可对莲座施印');
 const scene = (frame,caption) => `<figure class="game-frame">${frame}<figcaption>${caption}</figcaption></figure>`;
 const gallery = (items) => items.map(([name,caption]) =>
@@ -108,7 +122,7 @@ const mire = gallery([
 const suspension = gallery([
   ['Suspended', '倒悬　·　六对长臂从弓背两侧错开，颈下的长幡独自垂向中井。'],
   ['Mask', '飞天面　·　铜冠的叶片间露出暗木。目光沿着额上斜裂落向眼尾，再看粉面下微微挑起的唇角。'],
-  ['Hook', '扣梁　·　四指弯过梁面，拇指抵住下缘。'],
+  ['Hook', '扣梁　·　看四指如何沿木纹弯过圆梁，拇指从下方抵住梁底。'],
   ['Unhook', '退掌　·　0.75 秒后，同一只手从梁下穿过，另一只手仍在承重。'],
   ['Filigree', '肘轴　·　铜箍将弯木连成一节节长臂。附在臂下的是旧幡和风铃，解索要去外廊找红结。'],
   ['Impact', '坠落　·　松开第三索 0.70 秒后，盘龙配重压下木背。顺着指尖往下看，木伶即将落入井心。'],

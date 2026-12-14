@@ -520,3 +520,29 @@ bash Tools/benchmark.sh QiansiOld2 oldnuo
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/QiansiOld[12].csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/QiansiRim[12].csv
 ```
+
+## 1.34 高梁戏台 · 棂下天光
+
+2026 年 12 月 15 日，Apple M4、24 GB，UE 5.9 Mac Development，Metal，1920 × 1080。沿用朗玉版沈汀、牵丝版木伶和同一井室。固定相机（1860，3840，4620），目标（2900，3950，4800），水平视场角 54°。关闭界面与存取进度，每次采集 520 帧，略去前 120 帧。两轮数据合并后再计算第 95 百分位。
+
+| 版本与轮次 | 帧数 | 平均帧时 ms | 帧 / 秒 | 第 95 百分位 ms | GPU ms | 游戏线程 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| LingguangOld1 | 400 | 18.90 | 52.92 | 20.48 | 18.47 | 1.59 |
+| LingguangOld2 | 400 | 18.83 | 53.12 | 20.04 | 18.44 | 1.55 |
+| 旧廊合并 | 800 | 18.86 | 53.02 | 20.20 | 18.46 | 1.57 |
+| LingguangNew1 | 400 | 19.20 | 52.10 | 20.66 | 18.83 | 1.61 |
+| LingguangNew2 | 400 | 19.19 | 52.12 | 20.60 | 18.81 | 1.62 |
+| 棂下天光合并 | 800 | 19.19 | 52.11 | 20.60 | 18.82 | 1.62 |
+
+实测顺序为 Old1、New1、New2、Old2。旧廊和新廊分别使用 `oldloft` 和 `gallery`。只切换上层木构、攀梁、灯罩材质和灯位。GPU 场景实例从 5,956 减至 4,052，减少 1,904 个。新廊平均帧时增加 0.33 毫秒，GPU 时间增加 0.36 毫秒，游戏线程增加 0.05 毫秒。两次新廊都比两次旧廊慢，距离每帧 16.67 毫秒仍有差距。这里记录的是单机固定视角，不能推导整条关卡的帧率，尚未把材质、几何和灯光的开销拆开测量。
+
+换用未占用的标签复测。早期木伶对照需要沿用旧廊，`oldnuo` 应和 `oldloft` 配对。
+
+```bash
+bash Tools/benchmark.sh LingguangOld1 oldloft
+bash Tools/benchmark.sh LingguangNew1 gallery
+bash Tools/benchmark.sh LingguangNew2 gallery
+bash Tools/benchmark.sh LingguangOld2 oldloft
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/LingguangOld[12].csv
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/LingguangNew[12].csv
+```
