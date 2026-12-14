@@ -1,8 +1,9 @@
 """Independent high-detail Shen Ting mesh for the original Spring Envoy clips.
 Blender -b --factory-startup --python-exit-code 1 -P Tools/pilgrim_detail.py -- --preview
-Use --publish to publish a new .blend and the sole final character FBX.
+Use --heron for the expressive Shen Ting revision. Use --publish to publish a new .blend and the sole final character FBX.
 """
 import sys
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 import bpy as b
 from mathutils import Vector as V
@@ -14,13 +15,20 @@ from pilgrim_shapes import (scene, rng, deep, indigo, denim, dusk, teal, jade, c
     blush, lip, eye, value, joint, add, loom, ell, band, tube, braid, circ, smooth, plaque, export_meshes)
 from mathutils import Matrix,Vector
 import json
-import shenting_mantle as mantle
-from shenting_hair import hairstyle
-from shenting_face import portrait
 from shenting_hand import hand
-
-out=root/'Saved/Willow/mesh'
-target=root/'Art/JinCi_ShenTing.blend'
+heron='--heron' in sys.argv
+if heron:
+    import heron_mantle as mantle
+    from heron_hair import hairstyle
+    from heron_face import portrait, track_vertices, expressions
+    out=root/'Saved/Heron/mesh'
+    target=root/'Art/JinCi_ShenTingHeron.blend'
+else:
+    import shenting_mantle as mantle
+    from shenting_hair import hairstyle
+    from shenting_face import portrait
+    out=root/'Saved/Willow/mesh'
+    target=root/'Art/JinCi_ShenTing.blend'
 if '--publish' in sys.argv:
     assert not target.exists(), 'Keep existing artist edits.'
 out.mkdir(exist_ok=True,parents=True)
@@ -106,42 +114,47 @@ def section(rows,z):
 joint('Chest',(0,0,10),'Waist')
 coat=[(9.5,11.5,15),(15.5,12.5,16.7),(21,11.8,16.2),(31,12.3,17.5),(40,13.8,19.4),
       (46,12.9,19.6),(49,11.2,16.3),(52,9.8,12.7),(55,7.42,8.95),(57,4.43,5.51)]
+if heron: mantle.neckline(coat)
+
 def tunic(a,z):
     rx,ry=section(coat,z)
     crease=(.25*sin(10*a+.12*z)+.12*sin(17*a-.21*z)+.25*cos(.86*z+5*a))*sin(a)**2
     return ((rx+crease)*cos(a),(ry+crease)*sin(a),z)
 solid([[tunic(i*tau/68,9.5+47.5*k/38) for i in range(68)] for k in range(39)],indigo,'Silk')
-# Woven left over right lapels on the actual curved chest. Gold piping,
-# alternating chevrons, pale inner facing and indigo recessed welts.
-for s in (-1,1):
-    def lapel(u,v,h=0):
-        w=(u-.5)*5.13
-        z=53-v*(38 if s==1 else 12.84)
-        a=(40-z)*(.041+.000019*(40-z)**2)*s+w/16
-        x,y,z=tunic(a,z)
-        r=.76+.39*s+.25*cos(.7*w)+h-max(0,z-47)*.27
-        return (x+r*cos(a),y+r*sin(a),z)
-    n=54 if s==1 else 22
-    def brocade(i):
-        x=i%12
-        return [deep,gilt,teal,deep,deep,deep,deep,deep,deep,teal,cream,deep][x]
-    cloth_panel(lapel,12,n,brocade,reverse=True)
-    for w in (.025,.975):
-        tube([lapel(w,k/n,.04) for k in range(n+1)],.14,copper,'Bronze',6)
-    for i in range(n//2):
-        tube([lapel(.27+.46*k/4,(i*2+.33+.84*(1-abs(k-2)/2))/n,.05) for k in range(5)],
-             .084,celadon if i%4 else gilt,'Silk',5)
+if heron:
+    mantle.robe(tunic,cloth_panel)
+else:
+    # Woven left over right lapels on the actual curved chest. Gold piping,
+    # alternating chevrons, pale inner facing and indigo recessed welts.
+    for s in (-1,1):
+        def lapel(u,v,h=0):
+            w=(u-.5)*5.13
+            z=53-v*(38 if s==1 else 12.84)
+            a=(40-z)*(.041+.000019*(40-z)**2)*s+w/16
+            x,y,z=tunic(a,z)
+            r=.76+.39*s+.25*cos(.7*w)+h-max(0,z-47)*.27
+            return (x+r*cos(a),y+r*sin(a),z)
+        n=54 if s==1 else 22
+        def brocade(i):
+            x=i%12
+            return [deep,gilt,teal,deep,deep,deep,deep,deep,deep,teal,cream,deep][x]
+        cloth_panel(lapel,12,n,brocade,reverse=True)
+        for w in (.025,.975):
+            tube([lapel(w,k/n,.04) for k in range(n+1)],.14,copper,'Bronze',6)
+        for i in range(n//2):
+            tube([lapel(.27+.46*k/4,(i*2+.33+.84*(1-abs(k-2)/2))/n,.05) for k in range(5)],
+                 .084,celadon if i%4 else gilt,'Silk',5)
+        for i in range(3):
+            def seam(u):
+                a=.55+.71*u
+                x,y,z=tunic(a*s,18+5*i+4.32*u+.46*sin(u*pi))
+                return (x,y,z)
+            tube([seam(j/18) for j in range(19)],
+                 [.018+.19*sin(j*pi/18) for j in range(19)],value(denim,.88),'Silk',6)
     for i in range(3):
-        def seam(u):
-            a=.55+.71*u
-            x,y,z=tunic(a*s,18+5*i+4.32*u+.46*sin(u*pi))
-            return (x,y,z)
-        tube([seam(j/18) for j in range(19)],
-             [.018+.19*sin(j*pi/18) for j in range(19)],value(denim,.88),'Silk',6)
-for i in range(3):
-    z=19.2+5.62*i
-    smooth([(10.9,-6,z),(12.3,-4,z+.8),(12.69,0,z),(12.05,3,z)],.43,deep)
-    ell((12.4,-2.4,z+1),(.65,.79,.7),copper,'Bronze',9,5)
+        z=19.2+5.62*i
+        smooth([(10.9,-6,z),(12.3,-4,z+.8),(12.69,0,z),(12.05,3,z)],.43,deep)
+        ell((12.4,-2.4,z+1),(.65,.79,.7),copper,'Bronze',9,5)
 # Short, scalloped mantle. Cut the front away for the crossed collar.
 def shoulder(a,t):
     edge=(1-cos(a))*.5
@@ -406,10 +419,12 @@ for name,o in parts.items():
     for v in o.data.vertices:
         for n,w in skin(name,v.co):
             groups[n].add([v.index],w,'REPLACE')
+if heron: track_vertices(parts['Head'].data)
 b.context.view_layer.objects.active = parts['Waist']
 b.ops.object.join()
 mesh = b.context.object
-mesh.name = 'SK_ShenTingWillow'
+mesh.name = 'SK_ShenTingHeron' if heron else 'SK_ShenTingWillow'
+if heron: expressions(mesh)
 mesh.data.name = mesh.name
 modifier = mesh.modifiers.new('SpringEnvoy','ARMATURE')
 modifier.object = rig
@@ -430,10 +445,32 @@ assert set(m.name for m in mesh.data.materials)=={'Silk','Skin','Bronze','Lacque
 print('JC_DETAIL_MATERIALS',[m.name for m in mesh.data.materials])
 # The reference rig is appended into the finished asset as local actions.
 # Keep only the mesh and armature in the exported FBX.
-b.ops.export_scene.fbx(filepath=str(out/(mesh.name+'.fbx')),use_selection=True,
-    object_types={'MESH','ARMATURE'},axis_forward='-Y',axis_up='Z',colors_type='LINEAR',
-    mesh_smooth_type='FACE',use_triangles=True,add_leaf_bones=False,armature_nodetype='NULL',
-    bake_anim=False)
+@contextmanager
+def skinned_pose():
+    # Blender 5.2 writes a second, mesh-only bind pose when shape keys are
+    # present. For this one-mesh export the full armature pose already
+    # includes that node. Limit the hook to this export in this process.
+    from io_scene_fbx import export_fbx_bin as exporter
+    original=exporter.fbx_data_bindpose_element
+    full=[]
+    def bind(root,obj,data,scene_data,arm_obj=None,mat_world_arm=None,bones=()):
+        if arm_obj is None and obj.bdata==mesh:
+            return
+        full.append(len(bones))
+        return original(root,obj,data,scene_data,arm_obj,mat_world_arm,bones)
+    exporter.fbx_data_bindpose_element=bind
+    try:
+        yield
+    finally:
+        exporter.fbx_data_bindpose_element=original
+    assert full==[21],full
+    print("JC_HERON_BIND armatures=1 bones=21")
+
+with skinned_pose() if heron else nullcontext():
+    b.ops.export_scene.fbx(filepath=str(out/(mesh.name+'.fbx')),use_selection=True,
+        object_types={'MESH','ARMATURE'},axis_forward='-Y',axis_up='Z',colors_type='LINEAR',
+        mesh_smooth_type='FACE',use_mesh_modifiers=not heron,use_triangles=True,add_leaf_bones=False,armature_nodetype='NULL',
+        bake_anim=False)
 with b.data.libraries.load(str(root/'Art/JinCi_PilgrimRig.blend'),link=False) as (source,dest):
     dest.actions=[n for n in source.actions if n.startswith('A_ST_')]
 assert len(dest.actions)==9

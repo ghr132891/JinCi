@@ -16,8 +16,10 @@ src=root/'Saved/Atelier'
 folder=surfaces.FOLDER
 lib=u.EditorAssetLibrary
 rig='/Game/PilgrimRig/'
+heron='-jinciheron' in flags
 willow='-jinciwillow' in flags
-hero='SK_ShenTingWillow' if willow else 'SK_ShenTingHero'
+assert not (heron and willow)
+hero='SK_ShenTingHeron' if heron else 'SK_ShenTingWillow' if willow else 'SK_ShenTingHero'
 creature=('SM_NewtDetail','SM_NewtJaw','SM_NewtTail')
 
 
@@ -87,23 +89,26 @@ def character():
     assert skel==old.get_editor_property('skeleton')
     before=read_skeleton(skel)
     reference=bone_list(old)
-    destination='/Game/Willow' if willow else folder
+    destination='/Game/Heron' if heron else '/Game/Willow' if willow else folder
     materials={k:surfaces.make(v,apply) for k,v in surfaces.HERO.items()
-               if not willow or k not in surfaces.WILLOW}
-    if willow:
+               if not heron and (not willow or k not in surfaces.WILLOW)}
+    if heron:
+        import heron_materials
+        materials=heron_materials.costume(destination,apply)
+    elif willow:
         materials.update({k:surfaces.make(v,apply,folder=destination) for k,v in surfaces.WILLOW.items()})
     else:
         materials['Lacquer']=get(rig+'M_ShenTing_Lacquer')
     target=destination+'/'+hero
     fresh=not lib.does_asset_exist(target)
     if fresh:
-        f=(root/'Saved/Willow/mesh' if willow else src)/(hero+'.fbx')
+        f=(root/'Saved/Heron/mesh' if heron else root/'Saved/Willow/mesh' if willow else src)/(hero+'.fbx')
         assert apply and f.is_file(),target
         ui=props(u.FbxImportUI(),import_mesh=True,import_as_skeletal=True,import_materials=False,
                  import_textures=False,import_animations=False,create_physics_asset=False,skeleton=skel,
                  automated_import_should_detect_type=False,mesh_type_to_import=u.FBXImportType.FBXIT_SKELETAL_MESH)
         props(ui.skeletal_mesh_import_data,update_skeleton_reference_pose=False,use_t0_as_ref_pose=False,
-              import_morph_targets=False,vertex_color_import_option=u.VertexColorImportOption.REPLACE,
+              import_morph_targets=heron,vertex_color_import_option=u.VertexColorImportOption.REPLACE,
               normal_import_method=u.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
         task=props(u.AssetImportTask(),filename=str(f),destination_path=destination,destination_name=hero,
                    options=ui,automated=True,replace_existing=False,save=False)
@@ -126,6 +131,11 @@ def character():
     for slot in mesh.get_editor_property('materials'):
         assert slot.material_interface==materials[str(slot.material_slot_name)]
         assert slot.material_interface.get_editor_property('used_with_skeletal_mesh')
+    if heron:
+        assert not mesh.get_editor_property('physics_asset')
+        names=[m.get_name() for m in mesh.get_editor_property('morph_targets')]
+        assert len(names)==2 and all(any(n.endswith(t) for n in names) for t in ('Blink','Resolve')), names
+        u.log('JC_HERON_IMPORT '+str(names))
     compare_animations(old,mesh)
     # Never save all dirty packages. The legacy importer can mark the shared
     # skeleton dirty even when the reference data is unchanged.

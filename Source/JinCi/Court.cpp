@@ -217,7 +217,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiSwimReel")) ? 170 : 81;
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiSwimReel")) ? 170 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiHeronReel")) ? 190 : 81;
     }
     FastStart=FParse::Param(FCommandLine::Get(),TEXT("JinCiCourt"));
     FixedView=FastStart && !Testing && !Capturing && FParse::Param(FCommandLine::Get(),TEXT("JinCiBench"));
@@ -1574,6 +1575,49 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
 #if !UE_BUILD_SHIPPING
+    if (Stage==190)
+    {
+        // Camera-only orbit. The normal simulation supplies idle breathing,
+        // involuntary blinks, hand gestures and their facial responses.
+        const int Take=TestInput/114;
+        const int Offset=TestInput%114-24;
+        auto* Director=CastChecked<APlayerController>(Controller);
+        if (Take==4)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_HERON_REEL frames=360 fps=30"));
+            Stage=191;
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        if (TestInput==0)
+        {
+            if (auto* HUD=Director->GetHUD()) HUD->bShowHUD=false;
+            SetActorRotation(FRotator(0,-160,0));
+        }
+        if (Take==2 && Offset==18) BeginMotion(MoveKind::Seal,FVector::ZeroVector);
+        if (Take==2 && Offset==57) BeginMotion(MoveKind::Echo,FVector::ZeroVector);
+        const double Alpha=FMath::SmoothStep(0.,89.,double(Offset));
+        struct Cut { double From,To,StartZ,EndZ,Radius,Fov,Raise,Along; };
+        static constexpr Cut Study[]={
+            {-27.,8.,70.,70.,181.,17.,1.,0.},
+            {103.,38.,70.,71.,188.,28.,5.,0.},
+            {48.,22.,46.,49.,216.,47.,8.,20.},
+            {-52.,-11.,58.,65.,196.,34.,-4.,0.}
+        };
+        const Cut& Lens=Study[Take];
+        const FVector Focus=GetActorLocation()+FVector(0,0,FMath::Lerp(Lens.StartZ,Lens.EndZ,Alpha))+
+            GetActorForwardVector()*Lens.Along;
+        const FVector Eye=Focus+FVector(0,0,Lens.Raise)+GetActorForwardVector().RotateAngleAxis(
+            FMath::Lerp(Lens.From,Lens.To,Alpha),FVector::UpVector)*Lens.Radius;
+        if (Offset==-24) ArtCamera(Eye,Focus,Lens.Fov);
+        else if (auto* LensActor=Cast<ACameraActor>(Director->GetViewTarget()))
+            LensActor->SetActorLocationAndRotation(Eye,(Focus-Eye).Rotation());
+        if (Offset>=0)
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                FString::Printf(TEXT("Heron/reel/Heron_%04d.png"),Take*90+Offset),false,false);
+        ++TestInput;
+        return;
+    }
     if (Stage==171)
     {
         // Warm each cut for 24 frames before collecting its 90-frame take.
@@ -1863,6 +1907,7 @@ void ACourtRunner::TakeProof(float Dt)
     // Eye-level lenses along the actor's axes, without perspective tilt.
     case 96:
     {
+        Visual.StudyExpression(0,.08f);
         SetActorRotation(FRotator(0,-160,0));
         const FVector Focus=GetActorLocation()+FVector(0,0,70);
         ArtCamera(Focus+GetActorForwardVector()*183.,Focus,17);
@@ -1884,7 +1929,31 @@ void ACourtRunner::TakeProof(float Dt)
     case 105: ArtCamera(GetActorLocation()+FVector(-106,-183,65),GetActorLocation()+FVector(0,0,61),36); break;
     case 106: Shot(TEXT("JinCi_ThreeQuarter")); break;
     case 107: ArtCamera(GetActorLocation()+FVector(212,-48,71),GetActorLocation()+FVector(0,0,43),49); break;
-    case 108: Shot(TEXT("JinCi_Ponytail")); break;
+    case 108: Shot(TEXT("JinCi_Ponytail")); Stage=181; break;
+    case 181:
+    case 183:
+    case 185:
+    {
+        const int Index=(Stage-182)/2;
+        const float Shut=Index==1 ? 1.f : 0.f;
+        const float Intent=Index==2 ? 1.f : .08f;
+        Visual.StudyExpression(Shut,Intent);
+        const FVector Focus=GetActorLocation()+FVector(0,0,69.);
+        ArtCamera(Focus+GetActorForwardVector()*155.+GetActorRightVector()*43.,Focus,13.5);
+        UE_LOG(LogTemp,Display,TEXT("JC_HERON_VIEW blink=%.2f resolve=%.2f"),Shut,Intent);
+        break;
+    }
+    case 182: Shot(TEXT("JinCi_HeronRest")); break;
+    case 184: Shot(TEXT("JinCi_HeronBlink")); break;
+    case 186: Shot(TEXT("JinCi_HeronFocus")); break;
+    case 187:
+    {
+        Visual.StudyExpression(-1,-1);
+        const FVector Focus=GetActorLocation()+FVector(0,0,33.);
+        ArtCamera(Focus+GetActorForwardVector()*150.-GetActorRightVector()*62.+FVector(0,0,11),Focus,34);
+        break;
+    }
+    case 188: Shot(TEXT("JinCi_HeronSilk")); Stage=109; break;
     case 109:
         Apply(Progress,PondAction::SouthMechanism);
         Sync();

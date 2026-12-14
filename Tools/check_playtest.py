@@ -57,7 +57,7 @@ def inspect_log(name, *markers, zones=("walk", "court")):
     for error in ("JC_FAIL", ": Error:", "Fatal error:", "missing usage flag", "Failed to compile Material",
                   "JC_GARDEN unavailable", "JC_GARDEN_LIFE"):
         require(error not in text, f"{name} 出现 {error}")
-    require("JC_PILGRIM mesh=SK_ShenTingWillow collision=0" in text, f"{name} 沈汀模型或显示网格碰撞有误")
+    require("JC_PILGRIM mesh=SK_ShenTingHeron collision=0" in text, f"{name} 沈汀模型或显示网格碰撞有误")
     inspect_garden(name, text, zones)
     return text
 
@@ -100,6 +100,9 @@ def inspect_pond(log):
 def portraits():
     log = inspect_log("portraits", POND, MIRE, "JC_PORTRAIT_STEP", "landed=1", "JC_RAFTERS ready=1", VEIL, zones=("court",))
     inspect_pond(log)
+    require("JC_HERON morphs=2 bones=21 collision=0" in log, "沈汀表情绑定失败")
+    require(re.findall(r"JC_HERON_VIEW blink=([\d.]+) resolve=([\d.]+)", log)==
+            [('0.00','0.08'), ('1.00','0.08'), ('0.00','1.00')], "眼睑、剑眉形变未按预期采样")
     fall = re.findall(r'JC_PORTRAIT_LOFT mask=7 fall=(\d+\.\d+)', log)
     require(len(fall) == 1 and abs(float(fall[0]) - .7) <= .04, "木伶近景未捕捉到第三索解开后的坠落阶段")
     command = (ROOT / "Tools/jinci.sh").read_text()
@@ -121,6 +124,9 @@ def portraits():
     require(phases == [("2", "2", "60.0", "110.0"), ("2", "3", "60.0", "110.0")],
             "破甲和净水对照的阶段、道具或水位不符")
     cameras = re.findall(r"JC_ART_CAMERA eye=([^\r\n]+)", log)
+    face = shots.index("JinCi_HeronRest")
+    require(shots[face:face+4] == ["JinCi_Heron"+s for s in ("Rest","Blink","Focus","Silk")] and
+            cameras[face]==cameras[face+1]==cameras[face+2], "表情和织绣机位不符")
     require(cameras[-11] == cameras[-10] == cameras[-9], "中水位与划水机位不同")
     require(cameras[shots.index("JinCi_NewtHead")] == cameras[shots.index("JinCi_NewtCall")],
             "盲渊巨鲵闭口、张颌时视角不同")
@@ -129,7 +135,7 @@ def portraits():
     started = (ROOT / "Saved/portraits.started").stat().st_mtime_ns
     hashes = {inspect_frame(frame, started, (1600, 1000)) for frame in shots}
     require(len(hashes) == len(shots), "角色和怪物特写有重复画面")
-    print(f"通过    {len(shots)} 张鱼沼、角色与怪物固定机位、男主正侧脸与施印手势、跨阶着地、巨鲵三水位与划水、第三索解开后 {fall[0]} 秒的木伶坠落、邑姜第二潮同机位净水对照")
+    print(f"通过    {len(shots)} 张鱼沼、角色与怪物固定机位、沈汀正侧脸、闭眼、凝神与施印手势、跨阶着地、巨鲵三水位与划水、第三索解开后 {fall[0]} 秒的木伶坠落、邑姜第二潮同机位净水对照")
 
 
 def main():

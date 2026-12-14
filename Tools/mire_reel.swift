@@ -10,6 +10,7 @@ let width = 1280, height = 800, count = 360
 let fps: Int32 = 30
 let directory = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
 let output = URL(fileURLWithPath: CommandLine.arguments[2])
+let prefix = CommandLine.arguments.count > 3 ? CommandLine.arguments[3] : "Mire"
 precondition(!FileManager.default.fileExists(atPath: output.path), "Choose a new output path")
 let writer = try AVAssetWriter(outputURL: output, fileType: .mp4)
 let settings: [String: Any] = [
@@ -31,7 +32,7 @@ let color = CGColorSpaceCreateDeviceRGB()
 func time(_ i: Int) -> CMTime { CMTime(value: Int64(i), timescale: fps) }
 for i in 0..<count {
     autoreleasepool {
-        let url = directory.appendingPathComponent(String(format: "Mire_%04d.png", i))
+        let url = directory.appendingPathComponent(prefix + String(format: "_%04d.png", i))
         let src = CGImageSourceCreateWithURL(url as CFURL, nil)!
         let image = CGImageSourceCreateImageAtIndex(src, 0, nil)!
         precondition(image.width == width && image.height == height, url.lastPathComponent)

@@ -118,6 +118,28 @@ def poses(rig, bind, mesh=None):
             yield (name, frame), matrices, points
 
 
+def sculpts(mesh):
+    if not mesh.data.shape_keys:
+        return {}
+    keys=mesh.data.shape_keys.key_blocks
+    basis=read(keys[0].data,'co',3)
+    targets={}
+    for key in list(keys)[1:]:
+        delta=read(key.data,'co',3)-basis
+        moved=np.linalg.norm(delta,axis=1)>.002
+        assert 500<moved.sum()<16000
+        region=basis[moved]
+        assert region[:,0].min()>4 and abs(region[:,1]).max()<6.2
+        assert region[:,2].min()>67 and region[:,2].max()<72
+        for side in (-1,1):
+            half=delta[moved & (basis[:,1]*side>0)]
+            assert len(half)>200 and half[:,2].min()<(-.65 if key.name=='Blink' else -.24)
+        targets[key.name]=delta
+        print("JC_ST_MORPH",key.name,int(moved.sum()),float(delta[:,2].min()))
+    assert set(targets)=={'Blink','Resolve'}
+    return targets
+
+
 def check(source, fbx, manifest):
     bind = json.loads(manifest.read_text())
     b.ops.wm.open_mainfile(filepath=str(REFERENCE), load_ui=False, use_scripts=False)
@@ -133,6 +155,8 @@ def check(source, fbx, manifest):
     np.testing.assert_allclose(rest(rig, bind), rest_pose, atol=1e-5)
     assert not rig.data.bones['Waist'].use_connect
     expected = diagnose(mesh, rig, bind, 'SOURCE')
+    faces=sculpts(mesh)
+    if 'Heron' in fbx.name: assert faces
     samples = {}
     for key, bones, points in poses(rig, bind, mesh):
         np.testing.assert_allclose(bones, moves[key], atol=1e-4, err_msg=str(key))
@@ -151,6 +175,10 @@ def check(source, fbx, manifest):
     assert not b.data.actions
     np.testing.assert_allclose(rest(rig, bind), rest_pose, atol=1e-4)
     actual = diagnose(mesh, rig, bind, 'FBX')
+    reopened=sculpts(mesh)
+    assert faces.keys()==reopened.keys()
+    for name,coords in faces.items():
+        np.testing.assert_allclose(coords,reopened[name],atol=.0001)
     for old, new in zip(expected, actual):
         np.testing.assert_allclose(old, new, atol=1e-5)
     # FBX stores joint transforms, not Blender bone lengths. The importer

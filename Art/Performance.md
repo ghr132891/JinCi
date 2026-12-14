@@ -62,6 +62,18 @@
 
 与 1.11 合并值相比，平均帧时增加 0.86 ms，折算帧率降低 2.09 帧 / 秒。GPU 均时增加 0.85 ms。两版未在同一进程逐项开关水面、投影和植被，无法把差异归到单个改动。下次应分开采集水面材质开销与退水后的桥下视角。
 
+## 1.14 沈汀表情与衣饰
+
+两次分别启动独立游戏，均加载 `SK_ShenTingHeron`。`JC_HERON` 确认 2 个表情形态、21 根骨骼和无碰撞的显示网格。沿用献殿望水的静止镜头，每次先预热 120 帧，再取 400 帧。
+
+| 版本与轮次 | 平均帧时 ms | 折合帧 / 秒 | 第 95 百分位 ms | GPU ms | 游戏线程 ms | GPU 场景实例均值 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1.14 · Heron1 | 20.18 | 49.55 | 21.54 | 19.84 | 1.43 | 354.83 |
+| 1.14 · Heron2 | 20.22 | 49.45 | 21.57 | 19.87 | 1.41 | 357.56 |
+| **1.14 合并** | 20.20 | 49.50 | 21.57 | 19.85 | 1.42 | 356.19 |
+
+1.12 的同机位记录为 48.28 帧 / 秒。两版来自不同构建，不能把这点差异归因于男主改动。此处只测了庭院静止视角，未覆盖面部特写、奔跑和听水潭排水。
+
 ## 优化范围
 
 - 主庭院在山门段、梁廊、殿内交锋、B2 与 B3 隐藏主要装饰网格，保留远山。返回地表或切到结局外景时恢复。水宫仅在退水后需要时刷新。B2、B3 各自处理网格与灯光显隐，保留落脚面、碰撞、升降台和任务进度。
@@ -80,7 +92,7 @@ python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/Check1.csv Sav
 
 脚本传入 `-JinCiCourt -JinCiBench`。日志中须有 `JC_BENCH`，1.6 起脚本还核对首次显示时只创建庭院地被，并检查 `JC_LIGHT region=court` 和 `csm=13800`。严格模式检查预热后的每帧和不同轮次间的极差。相机位置每轴最多相差 0.01 厘米，方向每轴最多相差 0.0001。缺帧、未完成的 UE 文件、损坏的数值、缺失的视点或异常朝向均会报错。
 
-[十五轮逐帧记录](Frames/)保留 520 行原值以及统计和视角所需的 14 列，去掉环境路径、事件与无关计数器。以下命令先校验全部机位，再按版本分别合并。
+[十七轮逐帧记录](Frames/)保留 520 行原值以及统计和视角所需的 14 列，去掉环境路径、事件与无关计数器。以下命令先校验全部机位，再按版本分别合并。
 
 ```bash
 python3 -B Tools/frame_report.py --fixed-view Art/Frames/*.csv
@@ -89,6 +101,7 @@ python3 -B Tools/frame_report.py --fixed-view --pool Art/Frames/NewStatic*.csv
 python3 -B Tools/frame_report.py --fixed-view --pool Art/Frames/Grove[123].csv Art/Frames/GroveGuard16.csv
 python3 -B Tools/frame_report.py --fixed-view --pool Art/Frames/Willow[12].csv
 python3 -B Tools/frame_report.py --fixed-view --pool Art/Frames/Yuzhao[12].csv
+python3 -B Tools/frame_report.py --fixed-view --pool Art/Frames/Heron[12].csv
 ```
 
 **验收边界**　这个固定机位的精细阴影测试仍未达到平均 60 帧。还需在檐上转身、退水、地宫战、终战与回访段分别采集 60 秒，并对照打包版。运行主线测试时使用的固定步长及截图过程都不能代替实时性能测量。

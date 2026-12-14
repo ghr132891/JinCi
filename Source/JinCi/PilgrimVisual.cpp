@@ -1,5 +1,6 @@
 #include "PilgrimVisual.h"
 #include "Animation/AnimSequence.h"
+#include "Animation/MorphTarget.h"
 #include "Animation/Skeleton.h"
 #include "Components/PoseableMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -34,7 +35,7 @@ void FPilgrimVisual::Create(ACharacter* Owner)
     if (IsRunningCommandlet() && FParse::Param(FCommandLine::Get(),TEXT("JinCiImportPilgrim"))) return;
 
     static ConstructorHelpers::FObjectFinder<USkeletalMesh> Rig(
-        TEXT("/Game/Willow/SK_ShenTingWillow.SK_ShenTingWillow"));
+        TEXT("/Game/Heron/SK_ShenTingHeron.SK_ShenTingHeron"));
     Body->SetSkinnedAssetAndUpdate(Rig.Object);
 #if !UE_BUILD_SHIPPING
     UE_LOG(LogTemp,Display,TEXT("JC_PILGRIM mesh=%s collision=%d"),*GetNameSafe(Rig.Object),
@@ -82,7 +83,8 @@ bool FPilgrimVisual::Ready() const
     if (Scales.Num()!=3 || Body->GetBoneIndex(TEXT("Spine"))==INDEX_NONE) return false;
     for (const auto& Piece:Scales) if (!Piece || !Piece->GetStaticMesh()) return false;
     const auto* Mesh=Cast<USkeletalMesh>(Body->GetSkinnedAsset());
-    if (!Mesh || !Mesh->GetSkeleton()) return false;
+    if (!Mesh || !Mesh->GetSkeleton() || Mesh->GetMorphTargets().Num()!=2 ||
+        Body->GetCollisionEnabled()!=ECollisionEnabled::NoCollision) return false;
     const auto& Bones=Mesh->GetRefSkeleton();
     const auto& Source=Mesh->GetSkeleton()->GetReferenceSkeleton();
     if (Bones.GetNum()!=21 || Source.GetNum()!=21 || Body->BoneSpaceTransforms.Num()!=21) return false;
@@ -114,6 +116,21 @@ bool FPilgrimVisual::Ready() const
 bool FPilgrimVisual::BindPose()
 {
     if (!Ready()) return false;
+    // The poseable mesh has no AnimInstance to initialize morph curves.
+    // GPU weights use asset order, which is not guaranteed to be alphabetical.
+    const auto& Targets=Body->GetSkinnedAsset()->GetMorphTargets();
+    for (int32 I=0;I<Targets.Num();++I)
+    {
+        if (!Targets[I] || !Targets[I]->HasDataForLOD(0)) return false;
+        const FString Name=Targets[I]->GetName();
+        if (Name.EndsWith(TEXT("Blink"))) BlinkIndex=I;
+        if (Name.EndsWith(TEXT("Resolve"))) ResolveIndex=I;
+    }
+    if (BlinkIndex==INDEX_NONE || ResolveIndex==INDEX_NONE) return false;
+    Body->MorphTargetWeights.SetNumZeroed(Targets.Num());
+    Body->ActiveMorphTargets.Reset();
+    for (int32 I=0;I<Targets.Num();++I)
+        Body->ActiveMorphTargets.Add(Targets[I].Get(),I);
     const auto& Skeleton=Body->GetSkinnedAsset()->GetRefSkeleton();
     Waist=Body->GetBoneIndex(TEXT("Waist"));
     Chest=Body->GetBoneIndex(TEXT("Chest"));
@@ -135,8 +152,38 @@ bool FPilgrimVisual::BindPose()
     SpineRest=FTransform::Identity;
     for (int32 I=Spine;I!=INDEX_NONE;I=Skeleton.GetParentIndex(I))
         SpineRest*=Skeleton.GetRefBonePose()[I];
+#if !UE_BUILD_SHIPPING
+    UE_LOG(LogTemp,Display,TEXT("JC_HERON morphs=%d bones=%d collision=%d"),
+        Body->ActiveMorphTargets.Num(),Skeleton.GetNum(),Body->GetCollisionEnabled()!=ECollisionEnabled::NoCollision);
+#endif
     return true;
 }
+
+void FPilgrimVisual::ApplyExpression()
+{
+    auto& Weights=Body->MorphTargetWeights;
+    if (Weights.Num()!=2) return;
+    Weights[BlinkIndex]=float(Expression.Blink);
+    Weights[ResolveIndex]=float(Expression.Resolve);
+#if !UE_BUILD_SHIPPING
+    if (StudyBlink>=0 && StudyResolve>=0)
+    {
+        Weights[BlinkIndex]=StudyBlink;
+        Weights[ResolveIndex]=StudyResolve;
+    }
+#endif
+}
+
+#if !UE_BUILD_SHIPPING
+void FPilgrimVisual::StudyExpression(float Blink,float Resolve)
+{
+    StudyBlink=FMath::Min(Blink,1.f);
+    StudyResolve=FMath::Min(Resolve,1.f);
+    if (!Body || (Waist==INDEX_NONE && !BindPose())) return;
+    ApplyExpression();
+    Body->MarkRenderDynamicDataDirty();
+}
+#endif
 
 void FPilgrimVisual::FitFeet(double Dt,double Weight)
 {
@@ -307,6 +354,8 @@ void FPilgrimVisual::Animate(float Dt,float Speed,bool Airborne,float Dodge,floa
     const double Velocity=Warp || Airborne ? Speed : Travel/Dt;
     Gait.Step(Step,Travel,Velocity,Airborne,Vertical,Turning);
     Breath=FMath::Frac(Breath+Step/3.);
+    Expression.Step(Step,Seal,Guard,Hit,Drink);
+    ApplyExpression();
     if (Takeoff) JumpPhase=0;
     if (Airborne)
     {

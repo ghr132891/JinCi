@@ -1,6 +1,6 @@
 # 沈汀与水宫异象 · 美术复核
 
-## 1.13 造型依据
+## 1.14 造型依据
 
 沈汀的造型依据是英俊、沉稳的古风青年男主。嵌玉莲冠、偏分碎发、三层水纹肩甲和露指护手是本作的造型细化。重塑五官后补拍正侧脸，在檐下检查眼睑、发际、鼻梁和下颌，再以背面马尾、披巾与水纹扣核对游玩时的轮廓。建模、权重与复验步骤见[行泉使沈汀](PilgrimRig.md)。
 
@@ -24,12 +24,14 @@ bash Tools/jinci.sh proof
 
 近景使用 Metal 离屏渲染，画幅 1600 × 1000，固定步长每秒 30 帧，保留地图光源和实时姿态，隐藏 HUD。相机位置、目标点和水平视场角记在 `Saved/DetailProof/portraits.txt` 的 `JC_ART_CAMERA` 行中。游玩图为 1400 × 850。截图在 `Saved/DetailProof`，文件名以 `JinCi_` 开头。复拍会更新同名图片，比较时将上一版图和日志另存。本机的 1.7 近景留在 `Saved/ArtReview/1.7`。1.8 的 Face 目标上移 8 厘米，NewtProfile 的视场角从 45° 改为 49°，给发冠与口须留出边距。两组采图使用同步着色器编译，避免首次载入显示灰色占位材质。
 
-| 固定机位 | 同场景游玩图 | 1.13 复核要点 |
+| 固定机位 | 同场景游玩图 | 1.14 复核要点 |
 | --- | --- | --- |
 | Reflection、Crossing | High、Low | 同机位检查殿前倒影、朱栏露出和桥下净空。满水时三组桥体隐藏，退水后浮叶应退尽。 |
 | Reeds、Lattice、Corbel | Bridge、Cloak | 对照岸边叠石、水草、栏杆和柱础。检查行走视角的阵卫轮廓和角色肩颈是否与朱栏混在一起。 |
 | Glove、Invocation | Seal、ControllerLesson | 查看手背的水纹、拇指与四指间距和抬臂时的护肩。第二张在施印第 0.20 秒，动作进度 0.4762。 |
 | Gaze、Profile | Start | 镜头与角色中心轴的水平距离均为 183 厘米，目标点高于胶囊中心 70 厘米，水平视场角 17°。对照上睑、鼻背、唇峰与颏下的转折。 |
+| HeronRest、HeronBlink、HeronFocus | Invocation | 固定同一视角看自然、合眼和凝神。上睑覆盖虹膜，睫毛跟随眼皮，收眉时眉头低于眉尾。 |
+| HeronSilk | Cloak、Bridge | 查看朱巾、浅色内领、水草绣、盘扣与三层肩甲。披挂蓑衣后复核背扣与马尾。 |
 | Face、Costume | Start、Seal | 检查发冠上缘、剑眉、鼻唇和下颌。全身检查交领、腰环、肩甲、护臂与靴子比例。 |
 | ThreeQuarter、Ponytail | Start、Cloak | 侧前方检查眼睑包覆与鼻梁，背面检查马尾、朱巾和水纹扣。转向和施印时检查肩部穿插。 |
 | Step | Hall、Tide | 圣母殿最后两级相差 24 厘米，两只靴子分别落在低阶与平台。观察脚跟、靴边和膝盖弯曲，另在移动中复核承重切换。 |
@@ -51,23 +53,25 @@ bash Tools/jinci.sh proof
 
 1.11 的旧模型基线在本机 `Saved/ArtReview/1.10/shenting.txt`。旧模型也用本轮新增的 Gaze 与 Profile 拍摄。手部两张为新版补拍，检查垂手和施印两个状态。施印截图使用原动作和原水纹特效，快速运动的发尾和冠边可见少量重影。
 
+1.14 的同机位对照在本机 `Saved/ArtReview/JinCi-1.14.html`，前一版角色镜头来自 `Saved/ArtReview/1.13/`。同高度正侧脸与头肩、全身、背面、手势、跨阶均可回看。三张表情特写以测试参数固定形态。另用 `bash Tools/heron_reel.sh` 在四段运镜中检查自然眨眼、施印、回响和披巾。不向玩家旅程写入测试数据。
+
 1.13 以 `Saved/ArtReview/1.12/before_mire.txt` 核对九张巨鲵画面的相机。新版保存在本机 `Saved/ArtReview/1.13/`。近景对照应使用相同水位，注意区分隐藏水面的两张检查图与实际水下的颜色。另可用 `bash Tools/mire_reel.sh` 录制四段连续动作，详见[巨鲵源模型与复验](Grotto.md)。
 
 1.12 在角色镜头前加入鱼沼五个画面。旧版参考保存在本机 `Saved/ArtReview/1.11/yuzhao.txt`，新版机位与图在 `Saved/ArtReview/1.12/`。对照旧版时以五个机位的位置、目标点和视场角为准。回到沈汀近景前恢复满水初始状态。
 
 ## 导入与回读
 
-[可执行的 UE 导入脚本](../Tools/atelier_import.py)与[材质生成器](../Tools/atelier_materials.py)保留 `/Game/Atelier` 的原男主与巨鲵。当前巨鲵与池水存于 `/Game/Mire`。新版男主存于 `/Game/Willow`，新增面部和发色材质，复用织锦与錾铜。现有工程可直接运行。在工程根目录用以下命令只读复核。
+[可执行的 UE 导入脚本](../Tools/atelier_import.py)与[材质生成器](../Tools/atelier_materials.py)保留 `/Game/Atelier` 的原男主与巨鲵。当前巨鲵与池水存于 `/Game/Mire`。当前男主存于 `/Game/Heron`，面部、青丝、金饰和织锦使用[独立材质](../Tools/heron_materials.py)。现有工程可直接运行。在工程根目录用以下命令只读复核。
 
 ```bash
 ED="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 "$ED" "$PWD/JinCi.uproject" '-ini:Engine:[ConsoleVariables]:Interchange.FeatureFlags.Import.FBX=False' \
-  -ModelContextProtocolPort=8611 -JinCiImportPilgrim -JinCiImportGrotto -JinCiWillow \
+  -ModelContextProtocolPort=8611 -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiHeron -JinCiHeroOnly \
   -run=pythonscript -script="$PWD/Tools/atelier_import.py" -unattended -nullrhi \
   -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding -stdout -FullStdOutLogOutput
 ```
 
-仅在缺失精修资源的开发副本中，按[沈汀源模型](PilgrimRig.md)和[旧版巨鲵分件](Grotto.md)生成 FBX。新男主网格来自 `Saved/Willow/mesh/SK_ShenTingWillow.fbx`。加 `-JinCiHeroOnly` 可只查男主。去掉 `-JinCiWillow` 可回读 1.8 的旧版。在上述命令中加 `-JinCiAtelierApply` 只补缺失资产，再移除开关重新打开进程读回。已有资源只核验，避免覆盖美术手动编辑。查看日志中的 `JC_ATELIER_RIG`、`JC_ATELIER_BUILD` 和 `JC_ATELIER_OK`。没有本地 FBX 清单时，回读仍核验网格、骨骼、动作和材质，跳过与生成清单的面数和尺寸比较。
+仅在缺失精修资源的开发副本中，按[沈汀源模型](PilgrimRig.md)和[旧版巨鲵分件](Grotto.md)生成 FBX。新男主网格来自 `Saved/Heron/mesh/SK_ShenTingHeron.fbx`。把 `-JinCiHeron` 换成 `-JinCiWillow` 可回读 1.11 至 1.13 的男主。两者都不加时回读 1.8 的男主。去掉 `-JinCiHeroOnly` 可一并检查旧版巨鲵。在上述命令中加 `-JinCiAtelierApply` 只补缺失资产，再移除开关重新打开进程读回。已有资源只核验，避免覆盖美术手动编辑。核对 `JC_HERON_IMPORT`、`JC_ATELIER_RIG` 和 `JC_ATELIER_OK`。没有本地 FBX 清单时，回读仍核验网格、骨骼、动作和材质，跳过与生成清单的面数和尺寸比较。
 
 ## 接回工程时检查
 

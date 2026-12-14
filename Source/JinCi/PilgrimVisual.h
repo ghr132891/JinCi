@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "HeronExpression.h"
 #include "PilgrimMotion.h"
 #include "PilgrimVisual.generated.h"
 
@@ -22,6 +23,10 @@ struct FPilgrimVisual
     // Negative means inactive. An active action traverses [0,1].
     void Animate(float Dt, float Speed, bool Airborne, float Dodge, float Seal, float Guard,
                  float Hit, float Drink=-1.f);
+#if !UE_BUILD_SHIPPING
+    // Pass either value below zero to return to simulation-driven weights.
+    void StudyExpression(float Blink,float Resolve);
+#endif
 
 private:
     UPROPERTY()
@@ -45,6 +50,11 @@ private:
     FootState Feet[2];
     int32 Waist=INDEX_NONE, Chest=INDEX_NONE, Spine=INDEX_NONE, Cloth[3]={};
     JinCi::Pilgrim::Gait Gait;
+    JinCi::Pilgrim::HeronExpression Expression;
+    int32 BlinkIndex=INDEX_NONE, ResolveIndex=INDEX_NONE;
+#if !UE_BUILD_SHIPPING
+    float StudyBlink=-1.f, StudyResolve=-1.f;
+#endif
     FTransform SpineRest=FTransform::Identity;
     FVector Previous=FVector::ZeroVector;
     double LastYaw=0, Breath=0, JumpPhase=0;
@@ -54,5 +64,6 @@ private:
     bool Tracking=false;
 
     bool BindPose();
+    void ApplyExpression();
     void FitFeet(double Dt,double Weight);
 };

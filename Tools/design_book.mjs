@@ -1,7 +1,7 @@
 /**
  * Assemble all six production chapters into one portable reading copy.
  * Run node Tools/design_book.mjs from any directory. Add --check for browser QA.
- * Supports marked/playwright in node_modules or Codex's bundled Node runtime.
+ * Supports marked/sharp/playwright in node_modules or Codex's bundled Node runtime.
  */
 import { readFileSync, existsSync, writeFileSync } from 'node:fs';
 import { join, dirname, resolve, relative } from 'node:path';
@@ -26,13 +26,35 @@ const plain = text => text.replace(/<[^>]+>/g,'').trim();
 const labels = ['策划总览', ...files.slice(1).map(file => file.slice(3,-3))];
 const footnotes = new Map();
 
+// Keep screenshots at native resolution. Lossless WebP keeps the embedded
+// gallery under the repository's single-file limit. A checkout without
+// Saved/ can reuse its checked-in images, including the earlier PNG edition.
+const figures = new Map();
 function image(id, file, alt) {
-  const src = join(root,'Saved',file);
-  // Saved/ is ignored by Git. A checked-in edition also carries the original PNGs.
-  const encoded = existsSync(src) ? readFileSync(src, 'base64')
-    : existsSync(book) && readFileSync(book,'utf8').match(new RegExp('id="'+id+'" src="data:image/png;base64,([^"]+)"'))?.[1];
-  assert(encoded && encoded.startsWith('iVBORw0KGgo'), 'Missing original PNG '+src);
-  return `<img id="${id}" src="data:image/png;base64,${encoded}" alt="${esc(alt)}">`;
+  assert(!figures.has(id),'Duplicate image '+id);
+  figures.set(id,join(root,'Saved',file));
+  return '<img id="'+id+'" src="__capture_'+id+'__" alt="'+esc(alt)+'">';
+}
+async function embed(source) {
+  const encoded = new Map();
+  let library, prior;
+  for (const [id,path] of figures) {
+    if (existsSync(path)) {
+      library ??= (await load('sharp')).default;
+      const data = await library(path).webp({lossless:true,effort:3}).toBuffer();
+      if (process.argv.includes('--check')) {
+        const rgba = input => library(input).ensureAlpha().raw().toBuffer();
+        assert((await rgba(path)).equals(await rgba(data)), 'Different pixels in '+id);
+      }
+      encoded.set(id,'data:image/webp;base64,'+data.toString('base64'));
+    } else {
+      prior ??= readFileSync(book,'utf8');
+      const old=prior.match(new RegExp('id="'+id+'" src="(data:image/(?:png|webp);base64,[^"]+)"'));
+      assert(old,'Missing screenshot '+path);
+      encoded.set(id,old[1]);
+    }
+  }
+  return source.replace(/__capture_([A-Za-z0-9-]+)__/g,(_,id)=>encoded.get(id));
 }
 
 const temple = image('temple','DetailProof/JinCi_Reflection.png','鱼沼水面映出圣母殿重檐，八根盘龙柱分列殿前');
@@ -72,6 +94,14 @@ const apparition = gallery([
 const study = gallery([
   ['Gaze', '正面　·　眉尾微扬，额发偏向一侧，露出眼睛。'],
   ['Profile', '侧面　·　看鼻梁到鼻尖的起伏和耳下收紧的下颌线。'],
+]);
+const expressions = gallery([
+  ['HeronRest', '自然　·　眼角略提，深褐虹膜上保留一点高光。'],
+  ['HeronBlink', '合眼　·　眼睑沿眼球下落，睫毛覆盖眼白。'],
+  ['HeronFocus', '凝神　·　眉头下压，眉尾仍然舒展。'],
+  ['HeronSilk', '交领　·　低束朱巾下露出浅色衬领与墨青镶边。'],
+]);
+const gesture = gallery([
   ['Glove', '露指护手　·　铜线包边，手背缀两道水纹。'],
   ['Invocation', '施印　·　动作第 0.20 秒，右手抬起，左手在胸前接应。'],
 ]);
@@ -153,7 +183,7 @@ const sections = files.map((file, index) => {
   const cover = index ? null : `<header class="cover">${temple}
     <h1>${title.replace(/( · .+)$/,'<span>$1</span>')}</h1></header>`;
   if (index===1) html = html.replace(/(<h2[^>]*>输入与镜头<\/h2>)/,
-    '<div class="closeups">'+study+'</div>$1'+scene(lesson,'原型实机　·　按下右摇杆锁定青衣纸偶。扣 RT 施印，等铜环收拢时按 LB 回响。'));
+    '<div class="closeups">'+study+'</div><div class="closeups">'+expressions+'</div><div class="closeups">'+gesture+'</div>$1'+scene(lesson,'原型实机　·　按下右摇杆锁定青衣纸偶。扣 RT 施印，等铜环收拢时按 LB 回响。'));
   if (index===4) html = html.replace(/(<h2[^>]*>声音、影像与可访问性<\/h2>)/,
     '$1'+scene(pause,'原型实机　·　按 Menu 暂停，用十字键把回响延长至 0.35 秒，按 B 返回。修改从下一次回响开始生效。'));
   if (index===1) html = html.replace(/(<h2[^>]*>行泉使<\/h2>)/,
@@ -621,7 +651,7 @@ function reader() {
   });
 }
 
-const output = `<!doctype html>
+const output = await embed(`<!doctype html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
@@ -665,13 +695,14 @@ const output = `<!doctype html>
 </dialog>
 <script>(${reader.toString()})();</script>
 </body>
-</html>`;
+</html>`);
+assert(!output.includes("__capture_") && Buffer.byteLength(output)<100*1024*1024);
 
 const ids = [...output.matchAll(/\sid="([\w-]+)"/g)].map(m=>m[1]);
 assert.equal(ids.length,new Set(ids).size,'Duplicate anchor');
 for (const [,target] of output.matchAll(/href="#([^"]+)"/g)) assert(ids.includes(target),'Unresolved #'+target);
 assert.equal((output.match(/<table\b/g)||[]).length,tableCount);
-assert.equal((output.match(/<img\b/g)||[]).length,33);
+assert.equal((output.match(/<img\b/g)||[]).length,37);
 assert(output.includes('id="wardens"') && output.includes('id="cups"'),'Missing gameplay figures');
 assert(!/src=["']https?:/i.test(output),'Remote media dependency');
 writeFileSync(book,output+'\n');
