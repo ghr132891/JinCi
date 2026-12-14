@@ -1430,7 +1430,7 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
     StageTime+=Dt;
-    const float Wait=Stage==0 ? 6.f : Stage==5 ? 2.6f : Stage==31 ? .33f : Stage==32 ? 1.f : Stage==9 ? .93f : (Stage==10 || Stage==26) ? .19f : 1.5f;
+    const float Wait=Stage==120 ? .9f : Stage==0 ? 6.f : Stage==5 ? 2.6f : Stage==31 ? .33f : Stage==32 ? 1.f : Stage==9 ? .93f : (Stage==10 || Stage==26) ? .19f : 1.5f;
     if (StageTime<Wait) return;
     StageTime=0;
     auto Shot=[](FString Name) {
@@ -1623,17 +1623,21 @@ void ACourtRunner::TakeProof(float Dt)
         if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
         SetActorRotation(FRotator(0,-160,0));
         break;
-    case 101: ArtCamera(GetActorLocation()+FVector(-216,-38,67),GetActorLocation()+FVector(0,0,53),35); break;
+    case 101: ArtCamera(GetActorLocation()+FVector(-216,-38,67),GetActorLocation()+FVector(0,0,61),35); break;
     case 102: Shot(TEXT("JinCi_Face")); break;
     case 103: ArtCamera(GetActorLocation()+FVector(-403,-148,12),GetActorLocation(),45); break;
     case 104: Shot(TEXT("JinCi_Costume")); break;
-    case 105:
+    case 105: ArtCamera(GetActorLocation()+FVector(-106,-183,65),GetActorLocation()+FVector(0,0,61),36); break;
+    case 106: Shot(TEXT("JinCi_ThreeQuarter")); break;
+    case 107: ArtCamera(GetActorLocation()+FVector(212,-48,71),GetActorLocation()+FVector(0,0,43),49); break;
+    case 108: Shot(TEXT("JinCi_Ponytail")); break;
+    case 109:
         Apply(Progress,PondAction::SouthMechanism);
         Sync();
         ArtCamera(Court::Guardian[0]+FVector(117,-400,141),Court::Guardian[0]+FVector(0,0,119),45);
         break;
-    case 106: Shot(TEXT("JinCi_Bronze")); break;
-    case 107:
+    case 110: Shot(TEXT("JinCi_Bronze")); break;
+    case 111:
         Apply(Progress,PondAction::NorthWinch);
         Drain=Court::Duration;
         Sync();
@@ -1643,25 +1647,38 @@ void ACourtRunner::TakeProof(float Dt)
         Below.Foes[5].Warning=0;
         Below.Foes[5].Recover=12;
         Place(Palace::Third+FVector(-680,238,94),0,0);
-        ArtCamera(Palace::Third+FVector(566,420,205),Palace::Third+FVector(0,0,56),45);
+        ArtCamera(Palace::Third+FVector(566,420,205),Palace::Third+FVector(0,0,56),49);
         break;
-    case 108: Shot(TEXT("JinCi_NewtProfile")); break;
-    case 109:
+    case 112: Shot(TEXT("JinCi_NewtProfile")); break;
+    case 113:
         ArtCamera(Palace::Third+FVector(405,18,94),Palace::Third+FVector(138,-82,57),46);
         break;
-    case 110: Shot(TEXT("JinCi_NewtHead")); break;
-    case 111:
+    case 114: Shot(TEXT("JinCi_NewtHead")); break;
+    case 115:
         ConfirmHall();
         if (!Hall) { UE_LOG(LogTemp,Error,TEXT("JC_FAIL portrait hall")); FPlatformMisc::RequestExit(false); break; }
         Place(Lotus::Center+FVector(-540,451,175),0,0);
         ArtCamera(Lotus::Center+FVector(-755,436,123),Lotus::Center+FVector(-540,451,93),41);
         break;
-    case 112:
+    case 116:
         UE_LOG(LogTemp,Display,TEXT("JC_PORTRAIT_STEP %s landed=%d"),*GetActorLocation().ToString(),
             int32(GetCharacterMovement()->IsMovingOnGround()));
         Shot(TEXT("JinCi_Step")); break;
-    case 113: ArtCamera(Lotus::Center+FVector(-559,134,218),Lotus::Core,41); break;
-    case 114: Shot(TEXT("JinCi_LotusDetail")); break;
+    case 117: ArtCamera(Lotus::Center+FVector(-559,134,218),Lotus::Core,41); break;
+    case 118: Shot(TEXT("JinCi_LotusDetail")); break;
+    case 119:
+        CloseHall();
+        Boss=Sanctum{};
+        Below.Level=2;
+        Below.Foes[5].X=Below.Foes[5].Y=0;
+        Below.Foes[5].Yaw=-35;
+        Below.Foes[5].Recover=0;
+        Below.Foes[5].Duration=Below.Foes[5].Warning=1.5;
+        Below.Foes[5].Radius=350;
+        Place(Palace::Third+FVector(-680,238,94),0,0);
+        ArtCamera(Palace::Third+FVector(405,18,94),Palace::Third+FVector(138,-82,57),46);
+        break;
+    case 120: Shot(TEXT("JinCi_NewtCall")); break;
 #endif
     default: FPlatformMisc::RequestExit(false);
     }

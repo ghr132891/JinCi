@@ -51,13 +51,14 @@ case "${1:-help}" in
   portraits)
     test "$level" = /Game/Maps/L_JinCi_Detail || { echo "Use portraits with the detail map"; exit 2; }
     log="$output/portraits.txt"
+    # Keep newly imported materials from appearing as the checkerboard on a cold DDC.
     touch Saved/portraits.started
-    "$ED" "$P" "$level" -game -nosound -unattended -NoSplash -NoLiveCoding -NoScreenMessages -stdout -FullStdOutLogOutput -ModelContextProtocolPort=8607 -RenderOffscreen -windowed -ResX=1600 -ResY=1000 -JinCiPortraits -benchmark -fps=30 -seconds=45 >"$log" 2>&1
+    "$ED" "$P" "$level" -game -nosound -unattended -NoSplash -NoLiveCoding -NoScreenMessages -stdout -FullStdOutLogOutput -ModelContextProtocolPort=8607 '-ini:Engine:[DevOptions.Shaders]:bAllowAsynchronousShaderCompiling=False' -RenderOffscreen -windowed -ResX=1600 -ResY=1000 -JinCiPortraits -benchmark -fps=30 -seconds=45 >"$log" 2>&1
     grep -q "LoadMap($level)" "$log"
     grep -q 'LogExit: Exiting.' "$log"
     grep -q 'JC_PORTRAIT_STEP .*landed=1' "$log"
     if grep -E 'JC_FAIL|missing usage flag|Failed to compile Material|: Error:' "$log"; then exit 1; fi
-    for portrait in Face Costume Bronze NewtProfile NewtHead Step LotusDetail; do
+    for portrait in Face Costume ThreeQuarter Ponytail Bronze NewtProfile NewtHead Step LotusDetail NewtCall; do
       test "Saved/JinCi_$portrait.png" -nt Saved/portraits.started
       cp "Saved/JinCi_$portrait.png" "$output/JinCi_$portrait.png"
       echo "$PWD/$output/JinCi_$portrait.png"
@@ -135,7 +136,7 @@ case "${1:-help}" in
       fi
     else
       touch Saved/proof.started
-      "$ED" "$P" "${common[@]}" -windowed -ResX=1400 -ResY=850 -JinCiProof >"$output/proof.txt" 2>&1
+      "$ED" "$P" "${common[@]}" -windowed -ResX=1400 -ResY=850 '-ini:Engine:[DevOptions.Shaders]:bAllowAsynchronousShaderCompiling=False' -JinCiProof >"$output/proof.txt" 2>&1
       grep -q "LoadMap($level)" "$output/proof.txt"
       if grep -E 'missing usage flag InstancedStaticMeshes|Failed to compile Material|: Error:' "$output/proof.txt"; then exit 1; fi
       for image in Start High Low Overview Wardens Seal Shrine Cups Bridge Gallery Cistern Wheel Newt Spell Reward Rafters Rain Puppet Hall Lotus Bloom Tide Clear Cloak Gate Sluice Mountain WaterStage Paper NorthGarden SouthGarden Rubbing Notes Journeys Replace Controller Pause ControllerLesson BellGuide; do

@@ -1,5 +1,6 @@
 #include "../../Source/JinCi/Undercurrent.h"
 #include "../../Source/JinCi/Resonance.h"
+#include "../../Source/JinCi/NewtMotion.h"
 #include <cassert>
 #include <cmath>
 #include <cstdio>
@@ -130,6 +131,91 @@ void TestWarningSpacing()
     for (int N=0; N<180; ++N) assert(!U.Step(Frame,I).Damage);
 }
 
+void TestNewtMotion(int Hz)
+{
+    const double Dt=1./Hz;
+    for (double Surface : {-30.,110.,240.})
+    {
+        const bool Grounded=Surface<0;
+        const double Duration=Grounded ? 1.5 : Surface==110 ? 1.4 : 1.6;
+        const double Limit=Grounded ? 1.65 : 8.9;
+        auto Prev=NewtPose::Sample(0,Surface,0,0,0);
+        double Low=Prev.Height,High=Low,Left=0,Right=0;
+        for (int N=0; N<=6*Hz; ++N)
+        {
+            const double T=N*Dt;
+            const auto Idle=NewtPose::Sample(T,Surface,0,0,0);
+            const auto Invalid=NewtPose::Sample(T,Surface,.5,0,0);
+            assert(Invalid.Height==Idle.Height && Invalid.JawPitch==Idle.JawPitch &&
+                   Invalid.TailYaw==Idle.TailYaw);
+            assert(Idle.JawPitch>=-1.111 && Idle.JawPitch<=-.24);
+            assert(std::abs(Idle.Height-Prev.Height)<=21*Dt);
+            assert(std::abs(Idle.TailYaw-Prev.TailYaw)<=34*Dt);
+            assert(std::abs(Idle.TailYaw)<=Limit);
+            if (Grounded) assert(Idle.Height==0);
+            else assert(Idle.Height>=Surface-57 && Idle.Height<=Surface-43);
+            Low=std::min(Low,Idle.Height);
+            High=std::max(High,Idle.Height);
+            Left=std::min(Left,Idle.TailYaw);
+            Right=std::max(Right,Idle.TailYaw);
+            Prev=Idle;
+        }
+        if (!Grounded) assert(High-Low>13.9);
+        assert(Left<-.6*Limit && Right>.95*Limit);
+
+        // Hold the breathing phase constant to isolate the warning envelope.
+        const auto Rest=NewtPose::Sample(1.,Surface,0,Duration,0);
+        Prev=NewtPose::Sample(1.,Surface,Duration,Duration,0);
+        assert(Prev.JawPitch==Rest.JawPitch);
+        for (int N=1; N<=std::ceil(Duration*Hz); ++N)
+        {
+            const double Remaining=std::max(0.,Duration-N*Dt);
+            const auto P=NewtPose::Sample(1.,Surface,Remaining,Duration,0);
+            assert(P.Height==Rest.Height && P.JawPitch>=-5.000001 && P.JawPitch<=Rest.JawPitch);
+            assert(std::abs(P.JawPitch-Prev.JawPitch)<=32*Dt);
+            assert(std::abs(P.TailYaw)<=std::abs(Rest.TailYaw));
+            if (Remaining>=.23) assert(P.JawPitch<=Prev.JawPitch);
+            else assert(P.JawPitch>=Prev.JawPitch);
+            if (Remaining>=.23 && Remaining<=Duration*.5)
+            {
+                assert(std::abs(P.JawPitch+5.)<1.e-8);
+                assert(std::abs(P.TailYaw)<.6*std::abs(Rest.TailYaw));
+            }
+            Prev=P;
+        }
+        assert(std::abs(Prev.JawPitch-Rest.JawPitch)<1.e-8);
+        assert(std::abs(Prev.TailYaw-Rest.TailYaw)<1.e-8);
+
+        // An impact starts the recovery clock at different values at each
+        // level. The extra breath must fade in and out without a jaw snap.
+        const double Recover=Grounded ? 4.5 : Surface==110 ? 3.6 : 4.4;
+        if (!Grounded)
+        {
+            // A delayed pump can start a new warning with the previous
+            // recovery still at 1.2 s. That stale clock resets on impact.
+            const auto Old=NewtPose::Sample(1.,Surface,0,Duration,1.2);
+            const auto Start=NewtPose::Sample(1.,Surface,Duration,Duration,1.2);
+            const auto Before=NewtPose::Sample(1.,Surface,1.e-6,Duration,1.2);
+            const auto Hit=NewtPose::Sample(1.,Surface,0,Duration,Recover);
+            assert(Old.JawPitch<Rest.JawPitch-.2 && Old.JawPitch==Start.JawPitch);
+            assert(std::abs(Before.JawPitch-Hit.JawPitch)<1.e-8);
+        }
+        double Deepest=Rest.JawPitch;
+        for (int N=0; N<=std::ceil(Recover*Hz); ++N)
+        {
+            const double Remaining=std::max(0.,Recover-N*Dt);
+            const auto P=NewtPose::Sample(1.,Surface,0,Duration,Remaining);
+            if (!N) assert(std::abs(P.JawPitch-Rest.JawPitch)<1.e-8);
+            assert(P.JawPitch>=-1.661 && P.JawPitch<=Rest.JawPitch);
+            assert(std::abs(P.JawPitch-Prev.JawPitch)<=3.1*Dt);
+            Deepest=std::min(Deepest,P.JawPitch);
+            Prev=P;
+        }
+        assert(Deepest<Rest.JawPitch-.2);
+        assert(std::abs(Prev.JawPitch-Rest.JawPitch)<1.e-8);
+    }
+}
+
 const UnderInput West{3,1240,680,270}, East{3,-1240,680,150};
 void Pump(Undercurrent& U, UnderInput I, int Index, int Hz)
 {
@@ -142,12 +228,22 @@ void Pump(Undercurrent& U, UnderInput I, int Index, int Hz)
     assert(U.Foes[5].Warning>0 && U.Foes[5].Fan==(Index==1));
     assert(U.Foes[5].AimX==(Index==1 ? 880 : -880));
     float Last=U.Height();
+    const auto& Boss=U.Foes[5];
+    auto Pose=NewtPose::Sample(0,Last,Boss.Warning,Boss.Duration,Boss.Recover);
     for (int N=0; N<3*Hz; ++N)
     {
         assert(!U.Air(5) && !U.Clean(5,300));
         assert(!U.Step(Dt,I).Pump);
         assert(U.Height()<=Last && !U.Hold);
         Last=U.Height();
+        const auto Next=NewtPose::Sample((N+1.)/Hz,Last,Boss.Warning,Boss.Duration,Boss.Recover);
+        // The actual three-second drain must settle the body without clipping
+        // the floor or snapping a joint when the encounter resets its clocks.
+        assert(Next.Height>=0 && std::abs(Next.Height-Pose.Height)<=140*Dt);
+        if (Last<=58) assert(Next.Height==0);
+        assert(std::abs(Next.TailYaw-Pose.TailYaw)<=85*Dt);
+        assert(std::abs(Next.JawPitch-Pose.JawPitch)<=35*Dt);
+        Pose=Next;
     }
     assert(U.Level==Index && !U.Drain && !U.Open());
 }
@@ -291,6 +387,11 @@ int main()
     TestWarningSpacing();
     TestPumps();
     TestPoolSound();
-    for (int Hz : {30,60,120,144}) TestVictory(Hz);
+    for (int Hz : {30,60,120,144})
+    {
+        TestNewtMotion(Hz);
+        TestVictory(Hz);
+    }
+    std::puts("PASS newt motion: buoyancy, landing, jaw warnings, tail limits, continuity and zero duration at 30/60/120/144 Hz");
     std::puts("PASS undercurrent: floor isolation, hearing, patrol, sight, chimes, wave spacing, pumps, retry and two low-water finishes at 30/60/120/144 Hz");
 }

@@ -36,7 +36,7 @@ function image(id, file, alt) {
 }
 
 const temple = image('temple','DetailProof/Front.png','鱼沼水面映出圣母殿重檐，八根盘龙柱分列殿前');
-const traveler = image('pilgrim','Pilgrim/Front.png','行泉使沈汀，深靛短袍、朱色巾尾和铜质水纹腰环');
+const traveler = image('pilgrim','DetailProof/JinCi_Costume.png','行泉使沈汀，束发金冠、墨青肩甲与深靛交领短袍');
 const journeys = image('journeys','DetailProof/JinCi_Journeys.png','山门前打开的旅程册，显示三段旅程与独立手动记录');
 const pause = image('pause-screen','DetailProof/JinCi_Pause.png','山门暂停菜单，可调整镜头、音效与日光阴影，画面下方提示手柄操作');
 const lesson = image('pad-lesson','DetailProof/JinCi_ControllerLesson.png','水镜台的纸偶练习，屏幕随当前输入显示手柄按键');
@@ -48,10 +48,12 @@ const canopy = image('puppet','DetailProof/JinCi_Puppet.png','梁廊实机画面
 const lotus = image('lotus','DetailProof/JinCi_Bloom.png','圣母殿实机画面，邑姜之影前方的莲瓣展开，沈汀可对莲座施印');
 const scene = (frame,caption) => `<figure class="game-frame">${frame}<figcaption>${caption}</figcaption></figure>`;
 const closeups = [
-  ['Face', '行泉使沈汀　·　检查发束、巾领与交领收口。'],
+  ['Face', '行泉使沈汀　·　剑眉、偏分额发和朱色巾领。'],
   ['Step', '圣母殿台阶　·　左右靴底各自贴合踏面，相差 24 厘米。'],
   ['Bronze', '铜铃阵卫　·　面具、铜环与流苏在树荫下的层次。'],
-  ['NewtProfile', '盲渊巨鲵　·　退水后观察四足与池底的接触。'],
+  ['NewtProfile', '盲渊巨鲵　·　四足伏地，背部残鼎高出脊背。'],
+  ['NewtHead', '盲渊巨鲵　·　退化眼睑、口缘垂须和斑驳的湿皮。'],
+  ['NewtCall', '同一机位　·　预警时下颌张开，水波发出前合拢。'],
 ].map(([name,caption]) => scene(image('art-'+name,'DetailProof/JinCi_'+name+'.png',caption),caption)).join('');
 const waves = `<svg viewBox="0 0 108 34" fill="none" stroke="currentColor" aria-hidden="true">
   <path d="M1 21q9 10 18 0t18 0 18 0 18 0 18 0 16 0M8 29q6 5 11 0 9-10 18 0t18 0 18 0 18 0q5 5 10 0" />
@@ -266,7 +268,7 @@ main{width:min(100%,1152px);margin:0 auto}
 @media screen and (max-width:660px){.closeups{grid-template-columns:1fr}}
 .game-frame img{display:block;width:100%;height:auto}
 .game-frame figcaption{font-size:.87em;line-height:1.7;color:var(--quiet);padding:8px 0;border-bottom:1px solid var(--line)}
-.portrait{float:right;width:clamp(180px,24%,234px);margin:0 0 24px 34px;break-inside:avoid}
+.portrait{float:right;width:clamp(224px,38%,368px);margin:0 0 24px 34px;break-inside:avoid}
 .portrait img{display:block;width:100%;height:auto}
 .portrait figcaption{color:var(--quiet);font-size:13px;padding-top:7px;text-align:center}
 .table-frame{margin:24px 0;max-width:100%;overflow-x:auto;scrollbar-color:#9fb7ad var(--mist)}
@@ -636,7 +638,7 @@ const ids = [...output.matchAll(/\sid="([\w-]+)"/g)].map(m=>m[1]);
 assert.equal(ids.length,new Set(ids).size,'Duplicate anchor');
 for (const [,target] of output.matchAll(/href="#([^"]+)"/g)) assert(ids.includes(target),'Unresolved #'+target);
 assert.equal((output.match(/<table\b/g)||[]).length,tableCount);
-assert.equal((output.match(/<img\b/g)||[]).length,15);
+assert.equal((output.match(/<img\b/g)||[]).length,17);
 assert(output.includes('id="wardens"') && output.includes('id="cups"'),'Missing gameplay figures');
 assert(!/src=["']https?:/i.test(output),'Remote media dependency');
 writeFileSync(book,output+'\n');

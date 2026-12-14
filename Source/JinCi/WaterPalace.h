@@ -57,6 +57,7 @@ private:
     TArray<USceneComponent*> Chambers[2];
     int BuildingFloor=0, VisibleFloor=0;
     TArray<Mesh*> Figures, Rim, Clock, Marks, Channels, Indicators, Wake, Fan;
+    Mesh *Mandible=nullptr, *TailFin=nullptr;
     Mesh* Wheels[2]={};
     Mesh *Car=nullptr, *Trim=nullptr;
     Mesh *Pool=nullptr, *Flood=nullptr, *Reward=nullptr, *LightColumn=nullptr;

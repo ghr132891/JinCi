@@ -1,5 +1,6 @@
 #include "WaterPalace.h"
 #include "Undercurrent.h"
+#include "NewtMotion.h"
 #include "Resonance.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -9,7 +10,7 @@
 
 namespace
 {
-enum Piece { Cube, Drum, Halo, Tide, Seal, Shade, Chime, Newt, Mount, Arch, Lantern, Stele, Cup, Rotor, Count };
+enum Piece { Cube, Drum, Halo, Tide, Seal, Shade, Chime, Newt, Mount, Arch, Lantern, Stele, Cup, Rotor, LowerJaw, TailSection, Count };
 enum Finish { Stone, Limestone, Edge, Beam, Wood, Water, Gold, Jade, Red, Inlay, Deep, NumFinishes };
 constexpr FLinearColor Teal(.22,.82,1), Honey(1,.49,.15);
 }
@@ -34,9 +35,10 @@ AWaterPalace::AWaterPalace()
     if (Import) return;
     for (const TCHAR* Name : {TEXT("/Engine/BasicShapes/Cube"),TEXT("/Engine/BasicShapes/Cylinder"),
         TEXT("/Game/Pilgrim/SM_Halo"),TEXT("/Game/Pilgrim/SM_Tide"),TEXT("/Game/Pilgrim/SM_SealPlinth"),
-        TEXT("/Game/Grotto/SM_Shade"),TEXT("/Game/Grotto/SM_Chime"),TEXT("/Game/Grotto/SM_Newt"),
+        TEXT("/Game/Grotto/SM_Shade"),TEXT("/Game/Grotto/SM_Chime"),TEXT("/Game/Atelier/SM_NewtDetail"),
         TEXT("/Game/Grotto/SM_Mount"),TEXT("/Game/Grotto/SM_Arch"),TEXT("/Game/Grotto/SM_Lamp"),
-        TEXT("/Game/Grotto/SM_Stele"),TEXT("/Game/Grotto/SM_Cup"),TEXT("/Game/Grotto/SM_Rotor")})
+        TEXT("/Game/Grotto/SM_Stele"),TEXT("/Game/Grotto/SM_Cup"),TEXT("/Game/Grotto/SM_Rotor"),
+        TEXT("/Game/Atelier/SM_NewtJaw"),TEXT("/Game/Atelier/SM_NewtTail")})
     {
         ConstructorHelpers::FObjectFinder<UStaticMesh> Asset(Name);
         Shapes.Add(Asset.Object);
@@ -56,6 +58,9 @@ bool AWaterPalace::Ready() const
 {
     if (Shapes.Num()!=Count || Surfaces.Num()!=NumFinishes || Figures.Num()!=6) return false;
     for (auto S: Shapes) if (!S) return false;
+    for (auto* Part : {Mandible,TailFin})
+        if (!IsValid(Part) || !Part->IsRegistered() || !Part->GetStaticMesh() ||
+            Part->GetCollisionEnabled()!=ECollisionEnabled::NoCollision) return false;
     for (auto M: Surfaces) if (!M) return false;
     return true;
 }
@@ -319,6 +324,8 @@ void AWaterPalace::Build()
         Clock.Add(Make(Halo));
         Wake.Add(Make(Tide));
     }
+    Mandible=Make(LowerJaw);
+    TailFin=Make(TailSection);
     for (int I=0;I<8;I++) Fan.Add(Make(Halo,Red));
     for (int I=0;I<11;I++)
     {
@@ -373,12 +380,31 @@ void AWaterPalace::Refresh(int Floor,bool Exposed,bool Collected,const JinCi::Sh
         const auto O=Palace::Origin(Palace::Zone(I));
         const bool Active=Exposed && Floor==Palace::Zone(I) && F.Mist>0;
         const bool Show=Active && F.Warning>0;
-        const double Z=I==5 ? FMath::Max(0.,Surface-58) : (I>1 ? 28. : 14.);
-        // The newt's four foot pads touch local Z=0. Ease the swimming
-        // motion out before the waterline drops below its belly.
-        const double Buoyancy=I==5 ? FMath::SmoothStep(0.,36.,Z) : 1.;
-        const FVector Body=O+FVector(F.X,F.Y,Z+Buoyancy*(8+7*FMath::Sin(2.9*Now+I)));
-        Draw(Figures[I],Active,Body,F.Yaw,I<2 ? .78 : 1.);
+        if (I==5)
+        {
+            // All three meshes share the original body coordinates. Hinge
+            // rotations are local to the animal even while chasing a sound.
+            for (auto* Part : {Figures[I],Mandible,TailFin})
+                if (Part->IsVisible()!=Active) Part->SetVisibility(Active);
+            if (Active)
+            {
+                const auto Pose=JinCi::NewtPose::Sample(Now,Surface,F.Warning,F.Duration,F.Recover);
+                const FTransform Body(FRotator(0,F.Yaw,0),O+FVector(F.X,F.Y,Pose.Height));
+                Figures[I]->SetWorldTransform(Body);
+                auto Hinge=[&](Mesh* Part,FVector Pivot,FRotator Rotation)
+                {
+                    const auto Q=Rotation.Quaternion();
+                    Part->SetWorldTransform(FTransform(Q,Pivot-Q.RotateVector(Pivot))*Body);
+                };
+                Hinge(Mandible,{135,0,40},FRotator(Pose.JawPitch,0,0));
+                Hinge(TailFin,{-115,0,40},FRotator(0,Pose.TailYaw,0));
+            }
+        }
+        else
+        {
+            const double Z=(I>1 ? 28. : 14.)+8+7*FMath::Sin(2.9*Now+I);
+            Draw(Figures[I],Active,O+FVector(F.X,F.Y,Z),F.Yaw,I<2 ? .78 : 1.);
+        }
         const double H=I==5 ? FMath::Max(14.,Surface+7) : I>1 ? 27. : 14.;
         const FVector Aim=O+FVector(F.AimX,F.AimY,I==5 && Sounds.Level<2 ? FMath::Max(H,F.AimY>=885 || (F.AimX>980 && F.AimY>=320) ? 279. : F.AimX<-980 && F.AimY>=320 ? 159. : H) : H);
         const double Radius=F.Radius/100.;
@@ -416,5 +442,5 @@ void AWaterPalace::Refresh(int Floor,bool Exposed,bool Collected,const JinCi::Sh
     Marker(9,Exposed && Sounds.Won(),Palace::Landing);
     Marker(10,Floor==3 && !Collected && Sounds.Won(),Palace::Third+Palace::Reward,.77);
     Draw(Reward,Floor==3 && Sounds.Won() && !Collected,Palace::Third+Palace::Reward+FVector(0,0,36+6*FMath::Sin(3*Now)),Now*50,1.05);
-    Draw(LightColumn,Floor==3 && Sounds.Open(),Palace::Third+FVector(0,0,158),Now*40,1.08);
+    Draw(LightColumn,Floor==3 && Sounds.Open(),Palace::Third+FVector(0,0,186),Now*40,1.08);
 }

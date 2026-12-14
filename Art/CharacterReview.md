@@ -1,5 +1,17 @@
 # 沈汀与水宫异象 · 美术复核
 
+## 1.8 造型依据
+
+沈汀按古风青年男主重塑。发冠、剑眉、连续鼻梁、肩颈和衣襟为本版设计。背面用高马尾、朱巾与肩甲分出三层，避免相互遮挡。深色头发对上檐下的阴影时，还要检查发际线与脸侧的分界。
+
+[原始 FigJam](https://www.figma.com/board/PNWXKxLCyifCOk1F9SKIZC/JinCi?node-id=0-1) 的第 23 区有首领海报和分阶段配图，图板分区号与项目逐节解读的编号不同。按下表从大轮廓查到近景细节。
+
+| 图板 | 原图中可辨认的特征 | 工程处理 |
+| --- | --- | --- |
+| 24　盲渊巨鲵 | 低伏的宽头、退化眼部、口须、湿黑皮褶。破损的青铜祭器从背部突出，覆有腐败物 | 1.8 用闭合眼睑和纤细须丝表现感知方式，用破损方鼎、筋络和垂链组织背部。中央三道发光水纹和悬环是落印提示 |
+| 25　千手木伶 | 木身悬于梁下，细长肢体向四周张开。画面强调悬索、鼓形配重与坠落 | 后续按悬挂和落地两态检查木雕比例、手臂层次、悬索受力与梁架背景。三索次序和主柱交互沿用游戏规则 |
+| 26　邑姜之影 | 冠饰与金色上身端坐，暗色水流从座下翻卷，后段黑水升高 | 后续对照冠饰、身姿和下部水势，保留本作托灯与莲瓣开合的反馈。故事中的异象是水中投影 |
+
 ## 先看实机近景，再看游玩视角
 
 在 Mac 上编译当前 UE 5.9 工程后，从工程根目录执行以下命令。第一组用独立镜头观察角色和怪物，第二组检查玩家实际能看到的轮廓、动作与场景关系。两组采图都直接设置测试场景，不写旅程。
@@ -10,15 +22,31 @@ python3 -B Tools/check_playtest.py --portraits
 bash Tools/jinci.sh proof
 ```
 
-近景使用 Metal 离屏渲染，画幅 1600 × 1000，固定步长每秒 30 帧，保留地图光源和实时姿态，隐藏 HUD。相机位置、目标点和水平视场角记在 `Saved/DetailProof/portraits.txt` 的 `JC_ART_CAMERA` 行中。游玩图为 1400 × 850。截图在 `Saved/DetailProof`，文件名以 `JinCi_` 开头。复拍会更新同名图片，比较时将上一版图和日志另存。本机的 1.7 近景留在 `Saved/ArtReview/1.7`，可从本版代码重新采集。
+近景使用 Metal 离屏渲染，画幅 1600 × 1000，固定步长每秒 30 帧，保留地图光源和实时姿态，隐藏 HUD。相机位置、目标点和水平视场角记在 `Saved/DetailProof/portraits.txt` 的 `JC_ART_CAMERA` 行中。游玩图为 1400 × 850。截图在 `Saved/DetailProof`，文件名以 `JinCi_` 开头。复拍会更新同名图片，比较时将上一版图和日志另存。本机的 1.7 近景留在 `Saved/ArtReview/1.7`。1.8 的 Face 目标上移 8 厘米，NewtProfile 的视场角从 45° 改为 49°，给发冠与口须留出边距。两组采图使用同步着色器编译，避免首次载入显示灰色占位材质。
 
-| 固定近景 | 同场景游玩图 | 1.7 画面观察与下一步 |
+| 固定近景 | 同场景游玩图 | 1.8 复核要点 |
 | --- | --- | --- |
-| Face、Costume | Start、Cloak、Seal | 沈汀的发束、领巾和肩甲在正面形成整块色面。精修眼睑、额发走向、巾领褶皱与交领收口。转向和施印时检查肩部穿插。 |
+| Face、Costume | Start、Seal | 检查发冠上缘、剑眉、鼻唇和下颌。全身检查交领、腰环、肩甲、护臂与靴子比例。 |
+| ThreeQuarter、Ponytail | Start、Cloak | 侧前方检查眼睑包覆与鼻梁，背面检查马尾、朱巾和水纹扣。转向和施印时检查肩部穿插。 |
 | Step | Hall、Tide | 圣母殿最后两级相差 24 厘米，两只靴子分别落在低阶与平台。观察脚跟、靴边和膝盖弯曲，另在移动中复核承重切换。 |
 | Bronze | Wardens、BellGuide | 面具和铜环轮廓清晰，金属表面过于均匀。区分凹槽积色、凸起磨痕和耳侧铜锈，检查流苏摆动。 |
-| NewtProfile、NewtHead | Newt、Spell | 巨鲵在低水位伏地，身体仍是一整件网格。头部特写可见疣粒棱线、体侧色带和嘴角硬边。先改眼眶和侧褶，再分离下颌、尾段与四足，保留背印上方的落印空间。 |
+| NewtProfile | Newt、Spell | 核对足底与池底、寄生残鼎与背部的衔接、落印提示环和鼎足的间隔。尾段低水收摆、中高水位摆幅加大。 |
+| NewtHead、NewtCall | Newt、Spell | 相同机位捕捉静息与蓄力，检查眼睑、口须、下颌铰点和舌面。四足仍随躯干。 |
 | LotusDetail | Lotus、Bloom | 特写对准双手托灯、衣袖、珠链和前排莲瓣。检查手指包覆关系、袖口硬折与灯芯过曝，并用双潮画面判断攻击提示是否仍可辨认。 |
+
+## 导入与回读
+
+[可执行的 UE 导入脚本](../Tools/atelier_import.py)与[材质生成器](../Tools/atelier_materials.py)使用独立的 `/Game/Atelier` 目录。发布的工程已带四个材质、沈汀的蒙皮网格和巨鲵的三个网格，不需要 Blender 即可运行。在工程根目录用以下命令只读复核。
+
+```bash
+ED="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+"$ED" "$PWD/JinCi.uproject" '-ini:Engine:[ConsoleVariables]:Interchange.FeatureFlags.Import.FBX=False' \
+  -ModelContextProtocolPort=8611 -JinCiImportPilgrim -JinCiImportGrotto \
+  -run=pythonscript -script="$PWD/Tools/atelier_import.py" -unattended -nullrhi \
+  -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding -stdout -FullStdOutLogOutput
+```
+
+仅在缺失精修资源的开发副本中，按[沈汀源模型](PilgrimRig.md)和[巨鲵分件](Grotto.md)生成 FBX。已有男主源时，可直接把预览导出的 `Saved/Atelier/hero/lead/SK_ShenTingHero.fbx` 复制到 `Saved/Atelier/`。在上述命令中加 `-JinCiAtelierApply` 只补缺失资产，再移除开关重新打开进程读回。已有资源只核验，避免覆盖美术手动编辑。查看日志中的 `JC_ATELIER_RIG`、`JC_ATELIER_BUILD` 和 `JC_ATELIER_OK`。没有本地 FBX 清单时，回读仍核验网格、骨骼、动作和材质，跳过与生成清单的面数和尺寸比较。
 
 ## 接回工程时检查
 

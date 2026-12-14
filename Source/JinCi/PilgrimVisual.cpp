@@ -34,7 +34,7 @@ void FPilgrimVisual::Create(ACharacter* Owner)
     if (IsRunningCommandlet() && FParse::Param(FCommandLine::Get(),TEXT("JinCiImportPilgrim"))) return;
 
     static ConstructorHelpers::FObjectFinder<USkeletalMesh> Rig(
-        TEXT("/Game/PilgrimRig/SK_ShenTing.SK_ShenTing"));
+        TEXT("/Game/Atelier/SK_ShenTingHero.SK_ShenTingHero"));
     Body->SetSkinnedAssetAndUpdate(Rig.Object);
     USceneComponent* Parent=Body;
     for (const TCHAR* Name : {TEXT("Yoke"),TEXT("Mantle"),TEXT("Fringe")})
