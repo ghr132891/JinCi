@@ -1,0 +1,133 @@
+#pragma once
+#include <array>
+#include <algorithm>
+
+// The court and the headless boundary tests share this deterministic clock.
+// Distances in cm. Windows use [start,end) and cost is paid on entry.
+namespace JinCi
+{
+enum class MoveKind { Idle, Dodge, Echo, Seal, Drink };
+enum class WaveResult { Miss, Evaded, Reflected, Hurt, Protected };
+struct Bell
+{
+    int Mist = 100;
+    float Warning = 0;
+    float Recover = 0;
+    bool Cleared() const { return Mist == 0; }
+    void Clean(int Amount)
+    {
+        Mist = std::max(0, Mist - Amount);
+        if (Cleared()) Warning = Recover = 0;
+    }
+    void ResetEncounter() { if (!Cleared()) *this = {}; }
+};
+
+struct Resonance
+{
+    int Life = 100;
+    float Breath = 100;
+    int Drinks = 2;
+    MoveKind Motion = MoveKind::Idle;
+    int Aim = -1;
+    float Age = 0;
+    float Delay = 0;
+    float Invulnerable = 0;
+    float Recoil = 0;
+    bool SpentEcho = false;
+    bool Ready() const { return Motion == MoveKind::Idle && Recoil <= 0 && Life > 0; }
+    static float Duration(MoveKind K)
+    {
+        switch(K)
+        {
+        case MoveKind::Dodge: return .36f;
+        case MoveKind::Echo: return .50f;
+        case MoveKind::Seal: return .42f;
+        case MoveKind::Drink: return .8f;
+        default: return 0;
+        }
+    }
+    float Phase(MoveKind K) const { return K == Motion && K != MoveKind::Idle ? Age / Duration(K) : -1.f; }
+    bool Start(MoveKind K, int Target = -1)
+    {
+        if (!Ready() || K == MoveKind::Idle) return false;
+        if (K == MoveKind::Drink && (Drinks == 0 || Life == 100)) return false;
+        const float Cost = K == MoveKind::Dodge ? 25 : K == MoveKind::Echo ? 15 : K == MoveKind::Seal ? 12 : 0;
+        if (Breath < Cost) return false;
+        Breath -= Cost;
+        if (Cost > 0) Delay = .75f;
+        Motion = K;
+        Age = 0;
+        Aim = Target;
+        SpentEcho = false;
+        return true;
+    }
+    // The caller rechecks line of sight and range if the seal reaches its impact frame.
+    bool Step(float Dt)
+    {
+        Invulnerable = std::max(0.f, Invulnerable-Dt);
+        Recoil = std::max(0.f, Recoil-Dt);
+        Breath = std::min(100.f, Breath + 25*std::max(0.f, Dt-Delay));
+        Delay = std::max(0.f, Delay-Dt);
+        if (Motion == MoveKind::Idle) return false;
+        const bool Impact = Motion == MoveKind::Seal && Age < .14f && Age + Dt >= .14f;
+        Age += Dt;
+        if (Age >= Duration(Motion))
+        {
+            if (Motion == MoveKind::Drink) { --Drinks; Life = std::min(100, Life+35); }
+            Motion = MoveKind::Idle;
+        }
+        return Impact;
+    }
+    WaveResult Wave(Bell& Source, bool Inside)
+    {
+        if (!Inside || Source.Cleared()) return WaveResult::Miss;
+        if (Motion == MoveKind::Dodge && Age < .22f) return WaveResult::Evaded;
+        if (Motion == MoveKind::Echo && Age < .20f && !SpentEcho)
+        {
+            SpentEcho = true;
+            Source.Clean(50);
+            Breath = std::min(100.f, Breath + 20);
+            Invulnerable = std::max(Invulnerable, .20f);
+            return WaveResult::Reflected;
+        }
+        if (Invulnerable > 0) return WaveResult::Protected;
+        Life = std::max(0, Life - 20);
+        Invulnerable = .60f;
+        Recoil = .24f;
+        Motion = MoveKind::Idle;
+        return WaveResult::Hurt;
+    }
+};
+
+struct Shrine
+{
+    // Indices E,S,W,N. Faces from north clockwise.
+    std::array<int,4> Faces{3,0,1,2};
+    int Large = 0, Small = 0;
+    bool Aligned() const { return Faces[0]==0 && Faces[1]==2 && Faces[2]==3 && Faces[3]==1; }
+    bool Solved() const { return Aligned() && Large==4 && Small==3; }
+    bool Turn(int Index)
+    {
+        if (Aligned() || Index<0 || Index>=4) return false;
+        Faces[Index]=(Faces[Index]+1)%4;
+        return true;
+    }
+    bool Pour(int Key)
+    {
+        if (!Aligned() || Solved()) return false;
+        const int Diff = Key == 5 ? std::min(Large,3-Small) : -std::min(Small,5-Large);
+        const int OldL=Large, OldS=Small;
+        switch(Key)
+        {
+        case 1: Large=5; break;
+        case 2: Small=3; break;
+        case 3: Large=0; break;
+        case 4: Small=0; break;
+        case 5: case 6: Large-=Diff; Small+=Diff; break;
+        case 0: Large=Small=0; break;
+        default: return false;
+        }
+        return OldL!=Large || OldS!=Small;
+    }
+};
+}
