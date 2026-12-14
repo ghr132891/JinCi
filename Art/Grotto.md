@@ -12,6 +12,40 @@
 
 盲渊巨鲵的脚掌底面在模型局部 Z=0。池底同样位于第三层原点的 Z=0。原先退水后仍有 1 至 15 厘米的上下漂动。1.7 中，水位离模型起浮高度不足 36 厘米时逐渐收小浮动，退水后脚掌落地。中水位和高水位沿用原有高度，背印的位置、净化判定和回响时机不变。1.7 的整件网格保留作对照。用[固定近景](CharacterReview.md)中的 NewtProfile 对照足底，以 NewtHead 检查面部细节。
 
+## 1.31 听水潭 · 石岸水影
+
+[Blender 源场景](JinCi_Tarn.blend) · [UE 模型和材质](../Content/Tarn) · [台阶](../Tools/tarn_steps.py) · [柱础](../Tools/tarn_pier.py) · [水面](../Tools/tarn_water.py) · [运行时装配](../Source/JinCi/WaterPalace.cpp)
+
+**取材**　[《人民日报海外版》对晋祠博物馆的采访](https://paper.people.com.cn/rmrbhwb/html/2024-10/08/content_26083990.htm)记述鱼沼为方形，沼中有 34 根约 0.3 米见方的小八角石柱。本作取其柱身比例和石木承托关系。地下水宫是虚构场景。高台下四根八角小柱支起横梁，沿壁二十根大柱承接朱漆木构。莲瓣、蕨叶、金边踏步、十六扇格窗与轮机位置均按关卡视线设计。
+
+**装配**　Blender 里保留三个独立原件，Listening pool 集合是沿墙排列的链接副本。UE 按下表装配。金边由踏步模型提供。旧场景中 51 个支撑盒隐藏并关闭投影，保留原本的碰撞查询。三组新模型不增加碰撞。检查脚本从上方量取台面和踏步高度，核对 31 个位置，其中两处最低踏步与池底齐平。源模型与 FBX 的高度偏差均小于 0.001 厘米。
+
+| UE 模型 | 单件三角面 | 数量 | 材质 |
+| --- | ---: | ---: | --- |
+| SM_TarnSteps | 56,860 | 1 | 石材、铜饰、漆木 |
+| SM_TarnPier | 6,458 | 20 | 石材、漆木、苔叶 |
+| SM_TarnLight | 2,340 | 16 | 漆木、石材、窗光 |
+
+**退水**　以池底为零，高水位 240 厘米，中水位 110 厘米，排尽时水面降到池底以下 30 厘米。池底和模型共用五个动态材质实例。仅在高度变化时更新 Waterline。近水处压暗底色，收窄高光。两道浅色旧水痕在水面离开后出现，退尽后停掉水光。根据反射方向与四壁交点取柱列和窗格颜色，另以六处灯位估算碎光。近岸按深度渐隐。这种近似不会反映动态角色或完整遮挡关系。
+
+**复现**　在工程根目录执行。首行写入 Saved 下的草稿和三份 FBX。检查脚本优先读取正式源文件。UE 命令默认只读。仅在缺少新资产的开发副本中加 `-JinCiTarnApply` 生成缺件。
+
+```bash
+B=/Applications/Blender.app/Contents/MacOS/Blender
+"$B" -b --factory-startup --python-exit-code 1 -P Tools/tarn.py -- --draft
+"$B" -b --factory-startup --python-exit-code 1 -P Tools/tarn_check.py
+E="/Users/Shared/Epic Games/UE_5.9/Engine"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+  '-ini:Engine:[ConsoleVariables]:Interchange.FeatureFlags.Import.FBX=False' \
+  -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -run=pythonscript \
+  -script="$PWD/Tools/tarn_import.py" -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+bash Tools/tarn_study.sh old
+bash Tools/tarn_study.sh new
+bash Tools/tarn_reel.sh
+```
+
+两次取景各生成五张 1600 × 1000 实机画面，保存在本机 `Saved/ArtReview/1.31/before` 和 `Saved/ArtReview/1.31`。用 `-JinCiOldTarn` 单独对照 1.30 场景。巨鲵模型与游姿保持一致。详见[同机位复核](CharacterReview.md)和[性能记录](Performance.md)。
+
 ## 1.30 溺泉守 · 蚀鼎
 
 [Blender 蒙皮源文件](JinCi_Deep.blend) · [UE 资产](../Content/Deep) · [吻端与下颌](../Tools/deep_face.py) · [体侧](../Tools/deep_body.py) · [残鼎](../Tools/deep_relic.py) · [湿皮与铜锈](../Tools/deep_materials.py)
@@ -32,7 +66,7 @@ BLENDER=/Applications/Blender.app/Contents/MacOS/Blender
 "$BLENDER" -b --factory-startup --python-exit-code 1 -P Tools/abyss_check.py -- --deep
 ```
 
-**UE 回读与复拍**　下方 1.13 的 UE 回读命令加 `-JinCiDeep` 检查新模型。需要在缺少该套资产的开发副本中创建时另加 `-JinCiMireApply`，保留 `/Game/Abyss` 的潭水和池底。开发版使用 `-JinCiPortraits -JinCiAbyssStudy` 单拍九张。加 `-JinCiOldAbyss` 复拍 1.29 的巨鲵和游姿。`bash Tools/deep_reel.sh` 录制四段镜头并逐帧解码验证，文件在 `Saved/ArtReview/JinCi-Deep-1.30.mp4`。详见[美术验收](CharacterReview.md)和[性能记录](Performance.md)。
+**UE 回读与复拍**　下方 1.13 的 UE 回读命令加 `-JinCiDeep` 检查新模型。需要在缺少该套资产的开发副本中创建时另加 `-JinCiMireApply`，保留 `/Game/Abyss` 的潭水和池底。开发版使用 `-JinCiOldTarn -JinCiPortraits -JinCiAbyssStudy` 在 1.30 场景单拍九张。加 `-JinCiOldAbyss` 复拍 1.29 的巨鲵和游姿。`bash Tools/deep_reel.sh` 录制四段镜头并逐帧解码验证，文件在 `Saved/ArtReview/JinCi-Deep-1.30.mp4`。详见[美术验收](CharacterReview.md)和[性能记录](Performance.md)。
 
 ## 1.21 溺泉守 · 盲渊巨鲵
 

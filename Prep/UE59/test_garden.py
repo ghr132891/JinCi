@@ -58,6 +58,19 @@ class GardenTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "古柏"):
             check.inspect_garden("oldtree",CYPRESS+COURT+BEDS,("court",),old_tree=True)
 
+    def test_cistern_waterline(self):
+        room = line(5, "JC_TARN original=0 piers=20 screens=16 supports=51 wet=5 water=M_TarnWater")
+        old = line(6, "JC_TARN original=1 piers=0 screens=0 supports=0 wet=0 water=M_AbyssWater")
+        levels = "".join(line(i+10, f"JC_TARN_LINE level={z}") for i,z in enumerate((240,110,-30)))
+        check.inspect_tarn("portraits", room+room+levels, levels=True)
+        check.inspect_tarn("oldtarn", old, water="M_AbyssWater")
+        for invalid in ("", old, room+old, room.replace("wet=5","wet=4"), room.replace("51","50"),
+                        room.replace("M_TarnWater","M_AbyssWater")):
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "听水潭"):
+                check.inspect_tarn("portraits", invalid+levels, levels=True)
+        with self.assertRaisesRegex(ValueError, "三档水位"):
+            check.inspect_tarn("portraits", room+levels.replace("-30","30"), levels=True)
+
     def test_cistern_creature(self):
         deep = line(5, check.MIRE)
         old = line(15, "JC_MIRE mesh=SK_Abyss bones=25 limbs=4 collision=0 faces=309158")

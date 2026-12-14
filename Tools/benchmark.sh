@@ -4,8 +4,8 @@ set -euo pipefail
 set -C  # Also refuse a competing writer that appears after the existence check.
 export LC_ALL=C
 cd "$(dirname "$0")/.."
-if [[ ( $# != 1 && $# != 2 ) || ( ${2:-court} != court && ${2:-court} != oldyun && ${2:-court} != oldlan && ${2:-court} != oldheng && ${2:-court} != sanctuary && ${2:-court} != oldaltar && ${2:-court} != oldregalia && ${2:-court} != cypress && ${2:-court} != oldtree && ${2:-court} != cistern && ${2:-court} != oldmire && ${2:-court} != oldabyss && ${2:-court} != oldcourt && ${2:-court} != columns && ${2:-court} != oldcolumns && ${2:-court} != theatre && ${2:-court} != oldtheatre && ${2:-court} != well && ${2:-court} != oldwell && ${2:-court} != gallery ) || ! ${1:-} =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ]]; then
-    echo "Usage: bash Tools/benchmark.sh LABEL [court|oldheng|oldlan|oldyun|sanctuary|oldaltar|oldregalia|cypress|oldtree|cistern|oldmire|oldabyss|oldcourt|columns|oldcolumns|theatre|oldtheatre|well|oldwell|gallery] (1-64 letters, digits, _ or -, start with a letter or digit)" >&2
+if [[ ( $# != 1 && $# != 2 ) || ( ${2:-court} != court && ${2:-court} != oldyun && ${2:-court} != oldlan && ${2:-court} != oldheng && ${2:-court} != sanctuary && ${2:-court} != oldaltar && ${2:-court} != oldregalia && ${2:-court} != cypress && ${2:-court} != oldtree && ${2:-court} != cistern && ${2:-court} != oldmire && ${2:-court} != oldabyss && ${2:-court} != oldtarn && ${2:-court} != oldcourt && ${2:-court} != columns && ${2:-court} != oldcolumns && ${2:-court} != theatre && ${2:-court} != oldtheatre && ${2:-court} != well && ${2:-court} != oldwell && ${2:-court} != gallery ) || ! ${1:-} =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ]]; then
+    echo "Usage: bash Tools/benchmark.sh LABEL [court|oldheng|oldlan|oldyun|sanctuary|oldaltar|oldregalia|cypress|oldtree|cistern|oldmire|oldabyss|oldtarn|oldcourt|columns|oldcolumns|theatre|oldtheatre|well|oldwell|gallery] (1-64 letters, digits, _ or -, start with a letter or digit)" >&2
     exit 2
 fi
 E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
@@ -56,12 +56,14 @@ elif [[ $room == oldcourt || $room == columns || $room == oldcolumns ]]; then
         scene+=(-JinCiColumnsBench)
         expected='JC_BENCH point=portico input=0 save=0'
     fi
-elif [[ $room == cistern || $room == oldabyss || $room == oldmire ]]; then
+elif [[ $room == cistern || $room == oldabyss || $room == oldmire || $room == oldtarn ]]; then
     scene+=(-JinCiCisternBench)
     if [[ $room == oldmire ]]; then
         scene+=(-JinCiOldMire)
     elif [[ $room == oldabyss ]]; then
         scene+=(-JinCiOldAbyss)
+    elif [[ $room == oldtarn ]]; then
+        scene+=(-JinCiOldTarn)
     fi
     expected='JC_BENCH point=cistern depth=3 water=110 input=0 save=0'
 elif [[ $room == cypress || $room == oldtree ]]; then
@@ -90,7 +92,7 @@ fi
 python3 -B - "$log" "$room" <<'PYTHON'
 from pathlib import Path
 import sys
-from Tools.check_playtest import inspect_altar, inspect_garden, inspect_hero, inspect_newt
+from Tools.check_playtest import inspect_altar, inspect_garden, inspect_hero, inspect_newt, inspect_tarn
 
 log = Path(sys.argv[1])
 text = log.read_text(errors="replace")
@@ -112,11 +114,13 @@ elif sys.argv[2] in ("theatre","oldtheatre","well","oldwell","gallery"):
             f"JC_NUO body=SM_{model}Body mask=SM_{model}Mask link=SM_{link}Link votive=SM_{model}Votive",
             f"JC_ART_CAMERA eye={camera}", f"JC_WELL {basin}")):
         raise SystemExit(f"{log}: expected {model} and fixed loft camera")
-elif sys.argv[2] in ("cistern","oldabyss","oldmire"):
+elif sys.argv[2] in ("cistern","oldabyss","oldmire","oldtarn"):
     new=sys.argv[2]!="oldmire"
-    model=dict(cistern="SK_Deep",oldabyss="SK_Abyss",oldmire="SK_Mire")[sys.argv[2]]
+    model=dict(cistern="SK_Deep",oldtarn="SK_Deep",oldabyss="SK_Abyss",oldmire="SK_Mire")[sys.argv[2]]
     if new:
         inspect_newt(log.stem, text, model)
+    water = dict(cistern="M_TarnWater",oldmire="M_MireWater").get(sys.argv[2], "M_AbyssWater")
+    inspect_tarn(log.stem, text, water=water)
     if not all(marker in text for marker in (f"JC_MIRE mesh={model} bones=25 limbs=4 collision=0",
                                             "JC_ART_CAMERA eye=X=352.000 Y=-4712.000 Z=-3657.000")):
         raise SystemExit(f"{log}: expected swimming model and fixed pool camera")

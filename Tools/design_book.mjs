@@ -69,6 +69,7 @@ const paper = image('paper','DetailProof/JinCi_Paper.png','水镜台前的青衣
 const wardens = image('wardens','DetailProof/JinCi_Wardens.png','北钟楼实机画面，沈汀面对两名浮空阵卫，地上有两组相交的预警环');
 const cups = image('cups','DetailProof/JinCi_Cups.png','量水台实机画面，大杯余两格，小杯装满三格，底部显示操作与目标');
 const grotto = image('newt','DetailProof/JinCi_Newt.png','听水潭退水后的实机画面，盲渊巨鲵伏在池心祭纹上');
+const wheel = image('wheel','DetailProof/JinCi_Wheel.png','满水时沈汀站在西侧石台的交互圈内，前方是水轮，远处格窗映入潭面');
 const canopy = image('puppet','DetailProof/JinCi_Puppet.png','梁廊实机画面，行泉使隔着中井望向悬在配重下方的千手木伶');
 const lotus = image('lotus','DetailProof/JinCi_Bloom.png','圣母殿实机画面，邑姜之影前方的莲瓣展开，沈汀可对莲座施印');
 const scene = (frame,caption) => `<figure class="game-frame">${frame}<figcaption>${caption}</figcaption></figure>`;
@@ -227,6 +228,8 @@ const sections = files.map((file, index) => {
     '$1<div class="closeups">'+cypress+'</div><div class="closeups">'+columns+'</div><div class="closeups">'+portico+'</div>');
   if (index===2) html = html.replace(/(<h3[^>]*>5\.3　B2 双杯引泉<\/h3>)/,
     '$1'+scene(cups,'原型实机　·　第二次量水后，大杯余两格。双杯已移至 B2 回廊的量水台。'));
+  if (index===2) html = html.replace(/(<h3[^>]*>5\.4　B3 听水辨路<\/h3>)/,
+    '$1'+scene(wheel,'听水潭　·　满水时沿干台走到西轮，进入青色光圈后长按 E。等东侧浅台露出水面，再去启动第二台水机。'));
   if (index===3) html = html.replace(/(<h2[^>]*>3　先教会玩家钟楼，再允许绕开正门<\/h2>)/,
     '$1'+scene(wardens,'原型实机　·　留意下方的方位和倒计时。两环重叠时，先处理仍在范围内、最早抵达的钟波。'));
   if (index===3) html = html.replace(/(<h3[^>]*>4\.1　溺泉守 · 盲渊巨鲵<\/h3>)/,
@@ -735,7 +738,7 @@ const ids = [...output.matchAll(/\sid="([\w-]+)"/g)].map(m=>m[1]);
 assert.equal(ids.length,new Set(ids).size,'Duplicate anchor');
 for (const [,target] of output.matchAll(/href="#([^"]+)"/g)) assert(ids.includes(target),'Unresolved #'+target);
 assert.equal((output.match(/<table\b/g)||[]).length,tableCount);
-assert.equal((output.match(/<img\b/g)||[]).length,59);
+assert.equal((output.match(/<img\b/g)||[]).length,60);
 assert(output.includes('id="wardens"') && output.includes('id="cups"'),'Missing gameplay figures');
 assert(!/src=["']https?:/i.test(output),'Remote media dependency');
 writeFileSync(book,output+'\n');

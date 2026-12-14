@@ -72,6 +72,7 @@ def inspect_log(name, *markers, zones=("walk", "court")):
     inspect_garden(name, text, zones)
     if MIRE in markers:
         inspect_newt(name, text)
+        inspect_tarn(name, text, levels=name in ("portraits","run","sneak"))
     if REGALIA in markers:
         inspect_altar(name, text)
     return text
@@ -104,6 +105,17 @@ MIRE = "JC_MIRE mesh=SK_Deep bones=25 limbs=4 collision=0 faces=314108"
 WELL = "JC_WELL original=0 ready=1 bents=14 lamps=14 water=-860"
 NUO = "JC_NUO body=SM_NuoBody mask=SM_NuoMask link=SM_NuoLink votive=SM_NuoVotive"
 REGALIA = "JC_REGALIA ready=1 meshes=8 radius=205 source=/Game/Lotus/"
+
+
+def inspect_tarn(name, text, *, water="M_TarnWater", levels=False):
+    carved = water == "M_TarnWater"
+    flags = "original=0 piers=20 screens=16 supports=51 wet=5" if carved else "original=1 piers=0 screens=0 supports=0 wet=0"
+    marker = f"JC_TARN {flags} water={water}"
+    rooms = set(re.findall(r"\bJC_TARN original=[^\r\n]+", text))
+    require(rooms == {marker}, f"{name} 听水潭构件、湿痕或水面不符 {sorted(rooms)}")
+    if levels:
+        seen = set(re.findall(r"\bJC_TARN_LINE level=(-?\d+)\b", text))
+        require(seen == {"240","110","-30"}, f"{name} 听水潭未覆盖三档水位 {sorted(seen)}")
 
 
 def inspect_newt(name, text, model="SK_Deep"):

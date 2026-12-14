@@ -56,6 +56,12 @@ private:
     void BuildShrine();
     void BuildGallery();
     void BuildCistern();
+    void DressCistern();
+    void ShareTide(Mesh* Part);
+    bool CoverStone=false;
+    int CoveredSupports=0;
+    float LastWaterline=-1000.f;
+    TMap<UMaterialInterface*,class UMaterialInstanceDynamic*> TidalSurfaces;
     // Non-owning references to registered components. All geometry is owned by this actor.
     void RegisterPart(USceneComponent* Part);
     TArray<USceneComponent*> Chambers[2];

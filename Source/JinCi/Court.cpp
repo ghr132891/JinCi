@@ -293,7 +293,9 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiDeepReel")) ? 170 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiTarnStudy")) ? 170 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiTarnReel")) ? 170 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiDeepReel")) ? 170 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiAbyssReel")) ? 170 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiSwimReel")) ? 170 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiHeronReel")) ? 190 :
@@ -954,7 +956,20 @@ void ACourtRunner::UpdatePieces()
 #if !UE_BUILD_SHIPPING
     // Optional 30 Hz reel captures the live GPU skin and the real drain
     // curve. Only the test copy of the encounter is staged for the camera.
-    if (PalaceVisible && Capturing && Stage==171 && TestInput>0)
+    if (PalaceVisible && Capturing && Stage==370 && TestInput>0)
+    {
+        const int Take=FMath::Min(4,(TestInput-1)/41);
+        auto Study=Below;
+        Study.Level=Take<=2 ? Take : Take-2;
+        Study.Drain=0;
+        auto& Animal=Study.Foes[5];
+        Animal.Mist=300;
+        Animal.X=Animal.Y=Animal.Warning=Animal.Duration=Animal.Recover=0;
+        Animal.Yaw=-35;
+        PalaceActor->Refresh(3,true,false,Puzzle,Study,0.f,GalleryFlow,0);
+        if (TestInput%41==1) UE_LOG(LogTemp,Display,TEXT("JC_TARN_VIEW shot=%d water=%d"),Take,int32(Study.Height()));
+    }
+    else if (PalaceVisible && Capturing && Stage==171 && TestInput>0)
     {
         const int Frame=TestInput-1;
         const int Shot=Frame/114;
@@ -2137,8 +2152,36 @@ void ACourtRunner::TakeProof(float Dt)
         ++TestInput;
         return;
     }
+    if (Stage==370)
+    {
+        const int Take=TestInput/41;
+        const int Frame=TestInput%41;
+        if (Take==5)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_TARN_END shots=5"));
+            Stage=371;
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        const auto O=Palace::Third;
+        if (!Frame)
+        {
+            if (Take<3) ArtCamera(O+FVector(247,935,484),O+FVector(917,413,175),72);
+            else if (Take==3) ArtCamera(O+FVector(1300,-535,257),O+FVector(1700,-756,236),57);
+            else ArtCamera(O+FVector(-321,62,267),O+FVector(13,548,247),70);
+        }
+        else if (Frame==40)
+        {
+            const TCHAR* Names[]={TEXT("High"),TEXT("Ebb"),TEXT("Silt"),TEXT("Pier"),TEXT("Stair")};
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                FString::Printf(TEXT("JinCi_Tarn%s.png"),Names[Take]),false,false);
+        }
+        ++TestInput;
+        return;
+    }
     if (Stage==171)
     {
+        static const bool TarnReel=FParse::Param(FCommandLine::Get(),TEXT("JinCiTarnReel"));
         static const bool DeepReel=FParse::Param(FCommandLine::Get(),TEXT("JinCiDeepReel"));
         static const bool Abyss=FParse::Param(FCommandLine::Get(),TEXT("JinCiAbyssReel"));
         // Warm each cut for 24 frames before collecting its 90-frame take.
@@ -2146,7 +2189,7 @@ void ACourtRunner::TakeProof(float Dt)
         const int Offset=TestInput%114-24;
         if (Take==4)
         {
-            UE_LOG(LogTemp,Display,TEXT("JC_%s_REEL frames=360 fps=30"),DeepReel ? TEXT("DEEP") : Abyss ? TEXT("ABYSS") : TEXT("MIRE"));
+            UE_LOG(LogTemp,Display,TEXT("JC_%s_REEL frames=360 fps=30"),TarnReel ? TEXT("TARN") : DeepReel ? TEXT("DEEP") : Abyss ? TEXT("ABYSS") : TEXT("MIRE"));
             Stage=172;
             FPlatformMisc::RequestExit(false);
             return;
@@ -2164,7 +2207,7 @@ void ACourtRunner::TakeProof(float Dt)
         }
         if (Offset>=0)
             FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
-                FString::Printf(TEXT("%s_%04d.png"),DeepReel ? TEXT("Deep/reel/Deep") :
+                FString::Printf(TEXT("%s_%04d.png"),TarnReel ? TEXT("Tarn/reel/Tarn") : DeepReel ? TEXT("Deep/reel/Deep") :
                     Abyss ? TEXT("Abyss/reel/Abyss") : TEXT("Mire/reel/Mire"),Take*90+Offset),false,false);
         ++TestInput;
         return;
@@ -2395,6 +2438,7 @@ void ACourtRunner::TakeProof(float Dt)
         Below.Level=2;
         Below.Foes[5].Recover=60;
         Place(Palace::Third+FVector(0,1140,364),-90,-5);
+        if (FParse::Param(FCommandLine::Get(),TEXT("JinCiTarnStudy"))) Stage=370;
         break;
     case 81:
         if (FParse::Param(FCommandLine::Get(),TEXT("JinCiColumnsStudy")))

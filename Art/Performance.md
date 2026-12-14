@@ -434,11 +434,37 @@ python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/JiyueNew[12].c
 
 ```bash
 bash Tools/benchmark.sh DeepOld1 oldabyss
-bash Tools/benchmark.sh DeepNew1 cistern
-bash Tools/benchmark.sh DeepNew2 cistern
+bash Tools/benchmark.sh DeepNew1 oldtarn
+bash Tools/benchmark.sh DeepNew2 oldtarn
 bash Tools/benchmark.sh DeepOld2 oldabyss
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/DeepOld[12].csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/DeepNew[12].csv
 ```
 
 需要重看 1.21 与 1.20 的整体变化时用 `oldabyss` 和 `oldmire`。后者也会改变灯光、潭水与悬环高度。
+
+## 1.31 听水潭 · 石岸水影
+
+2026 年 12 月 15 日，Apple M4、24 GB，UE 5.9 Mac Development，Metal，1920 × 1080。中水位 110 厘米，视点（352，−4712，−3657），向下看巨鲵追声。使用同一只蚀鼎版巨鲵和同一套动作。依旧、新、新、旧顺序独立启动。每次取 520 帧，去掉前 120 帧。同一版本两轮合并原始帧后计算第 95 百分位。
+
+| 版本与轮次 | 帧数 | 平均帧时 ms | 帧 / 秒 | 第 95 百分位 ms | GPU ms | 游戏线程 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| TarnOld1 | 400 | 12.56 | 79.60 | 13.68 | 11.98 | 1.35 |
+| TarnOld2 | 400 | 12.33 | 81.10 | 13.32 | 11.81 | 1.35 |
+| 1.30 合并 | 800 | 12.45 | 80.35 | 13.61 | 11.90 | 1.35 |
+| TarnNew1 | 400 | 13.41 | 74.56 | 14.65 | 12.88 | 1.43 |
+| TarnNew2 | 400 | 13.21 | 75.72 | 14.41 | 12.74 | 1.41 |
+| 1.31 合并 | 800 | 13.31 | 75.14 | 14.55 | 12.81 | 1.42 |
+
+场景实例均值从 766 降至 705。平均帧时增加 0.86 毫秒，GPU 增加 0.91 毫秒，游戏线程增加 0.07 毫秒。新版两轮第 95 百分位帧时均低于 16.67 毫秒。测试一并切换了台阶、柱窗、池底、潭水和两处补光，未分离各项成本。结果仅代表中水位固定机位，不能推算满屏水面、角色移动或其他平台的帧率。
+
+复测时更换标签以保留原数据。
+
+```bash
+bash Tools/benchmark.sh TarnOld1 oldtarn
+bash Tools/benchmark.sh TarnNew1 cistern
+bash Tools/benchmark.sh TarnNew2 cistern
+bash Tools/benchmark.sh TarnOld2 oldtarn
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/TarnOld[12].csv
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/TarnNew[12].csv
+```

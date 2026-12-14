@@ -5,13 +5,16 @@
 #include "Resonance.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
 
 namespace
 {
-enum Piece { Cube, Drum, Halo, Tide, Seal, Shade, Chime, Mount, Arch, Lantern, Stele, Cup, Rotor, Count };
+enum Piece { Cube, Drum, Halo, Tide, Seal, Shade, Chime, Mount, Arch, Lantern, Stele, Cup, Rotor,
+             TarnSteps, TarnPier, TarnLight, Count };
 enum Finish { Stone, Limestone, Edge, Beam, Wood, Water, Gold, Jade, Red, Inlay, Deep, PoolWater, Basin, NumFinishes };
 // Only for fixed-camera comparisons with the previous edition.
 bool OldCistern()
@@ -32,6 +35,19 @@ const TCHAR* CisternCreaturePath()
         return TEXT("/Game/Abyss/SK_Abyss.SK_Abyss");
 #endif
     return TEXT("/Game/Deep/SK_Deep.SK_Deep");
+}
+bool CarvedCistern()
+{
+#if !UE_BUILD_SHIPPING
+    static const bool Prior=OldCistern() ||
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiOldTarn")) ||
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiOldAbyss")) ||
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiAbyssReel")) ||
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiDeepReel"));
+    return !Prior;
+#else
+    return true;
+#endif
 }
 constexpr FLinearColor Teal(.22,.82,1), Honey(1,.49,.15);
 }
@@ -73,13 +89,23 @@ AWaterPalace::AWaterPalace()
         ConstructorHelpers::FObjectFinder<UStaticMesh> Asset(Name);
         Shapes.Add(Asset.Object);
     }
+    if (CarvedCistern())
+    {
+        for (const TCHAR* Name : {TEXT("/Game/Tarn/SM_TarnSteps"),TEXT("/Game/Tarn/SM_TarnPier"),TEXT("/Game/Tarn/SM_TarnLight")})
+        {
+            ConstructorHelpers::FObjectFinder<UStaticMesh> Asset(Name);
+            Shapes.Add(Asset.Object);
+        }
+    }
     for (const TCHAR* Name : {TEXT("/Game/Detail/Materials/M_Bank"),TEXT("/Game/Detail/Materials/M_Plaster"),
         TEXT("/Game/Detail/Materials/M_Coping"),TEXT("/Game/Detail/Materials/M_Posts"),
         TEXT("/Game/Detail/Materials/M_Boards"),TEXT("/Game/Detail/Materials/M_Spring"),
         TEXT("/Game/Blockout/MI_Gold"),TEXT("/Game/Blockout/MI_Jade"),TEXT("/Game/Blockout/MI_Red"),
         TEXT("/Game/Blockout/MI_Wind"),TEXT("/Game/Blockout/MI_Ink"),
-        OldCistern() ? TEXT("/Game/Mire/M_MireWater") : TEXT("/Game/Abyss/M_AbyssWater"),
-        OldCistern() ? TEXT("/Game/Detail/Materials/M_Bank") : TEXT("/Game/Abyss/M_AbyssBed")})
+        CarvedCistern() ? TEXT("/Game/Tarn/M_TarnWater") :
+            OldCistern() ? TEXT("/Game/Mire/M_MireWater") : TEXT("/Game/Abyss/M_AbyssWater"),
+        CarvedCistern() ? TEXT("/Game/Tarn/M_TarnBed") :
+            OldCistern() ? TEXT("/Game/Detail/Materials/M_Bank") : TEXT("/Game/Abyss/M_AbyssBed")})
     {
         ConstructorHelpers::FObjectFinder<UMaterialInterface> Material(Name);
         Surfaces.Add(Material.Object);
@@ -88,7 +114,9 @@ AWaterPalace::AWaterPalace()
 
 bool AWaterPalace::Ready() const
 {
-    if (Shapes.Num()!=Count || Surfaces.Num()!=NumFinishes || Figures.Num()!=5 || !MireReady) return false;
+    if (Shapes.Num()!=(CarvedCistern() ? Count : TarnSteps) ||
+        Surfaces.Num()!=NumFinishes || Figures.Num()!=5 || !MireReady) return false;
+    if (CarvedCistern() && (CoveredSupports!=51 || TidalSurfaces.Num()!=5)) return false;
     for (auto S: Shapes) if (!S) return false;
     if (!IsValid(Mire) || !Mire->IsRegistered() || Mire->GetCollisionEnabled()!=ECollisionEnabled::NoCollision ||
         !Pool || Pool->GetMaterial(0)!=Surfaces[PoolWater]) return false;
@@ -124,8 +152,17 @@ UStaticMeshComponent* AWaterPalace::Make(int Kind,int Mat)
 
 void AWaterPalace::Box(FVector Place,FVector Size,int Mat,bool Solid,float Yaw)
 {
+    if (CoverStone && !Solid) return;
     auto* Part=Make(Cube,Mat);
     Part->SetWorldTransform(FTransform(FRotator(0,Yaw,0),Place,Size*.01));
+    if (Mat==Basin && CarvedCistern()) ShareTide(Part);
+    if (CoverStone)
+    {
+        // The original query shapes still carry the character and camera.
+        Part->SetVisibility(false);
+        Part->SetCastShadow(false);
+        ++CoveredSupports;
+    }
     if (Solid)
     {
         Part->SetCollisionResponseToAllChannels(ECR_Block);
@@ -198,10 +235,12 @@ void AWaterPalace::Room(int Floor,int HalfX,int HalfY)
         for (int K=-2;K<=2;K++)
         {
             const double A=K*.42;
+            CoverStone=Floor==3 && CarvedCistern();
             Box(O+FVector(SX-Sign*55,A*Y,H*.5),{95,100,H},Beam,true);
             Box(O+FVector(A*X,SY-Sign*55,H*.5),{100,95,H},Beam,true);
             Box(O+FVector(SX-Sign*65,A*Y,498),{175,172,48},Wood);
             Box(O+FVector(A*X,SY-Sign*65,498),{172,175,48},Wood);
+            CoverStone=false;
             if (Sign==1) Box(O+FVector(A*X,0,H-90),{84,2*Y,110},Wood);
         }
         for (double Offset : {-0.63,-0.21,0.21,0.63})
@@ -292,10 +331,59 @@ void AWaterPalace::BuildGallery()
     Flood=Make(Cube,Water);
 }
 
+void AWaterPalace::ShareTide(Mesh* Part)
+{
+    for (int I=0; I<Part->GetNumMaterials(); ++I)
+    {
+        auto* Source=Part->GetMaterial(I);
+        if (!Source || Source->GetFName()==TEXT("M_TarnSky")) continue;
+        auto*& Instance=TidalSurfaces.FindOrAdd(Source);
+        if (!Instance) Instance=UMaterialInstanceDynamic::Create(Source,this);
+        Part->SetMaterial(I,Instance);
+    }
+}
+
+void AWaterPalace::DressCistern()
+{
+    auto* Stair=Make(TarnSteps);
+    Stair->SetWorldLocation(Palace::Third);
+    ShareTide(Stair);
+    for (int Kind : {int(TarnPier),int(TarnLight)})
+    {
+        auto* Part=NewObject<UInstancedStaticMeshComponent>(this);
+        Part->SetupAttachment(RootComponent);
+        Part->SetMobility(EComponentMobility::Movable);
+        Part->SetStaticMesh(Shapes[Kind]);
+        Part->SetCanEverAffectNavigation(false);
+        Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Part->SetGenerateOverlapEvents(false);
+        ShareTide(Part);
+        TArray<FTransform> Spots;
+        for (int Side=0;Side<4;++Side)
+        {
+            const FRotator Turn(0,Side*90.,0);
+            const bool Pier=Kind==TarnPier;
+            for (int K=0;K<(Pier ? 5 : 4);++K)
+            {
+                const FVector Offset((K-(Pier ? 2. : 1.5))*756.,Pier ? 1745. : 1800.,0.);
+                Spots.Emplace(Turn,Palace::Third+Turn.RotateVector(Offset));
+            }
+        }
+        Part->AddInstances(Spots,false,true,false);
+        RegisterPart(Part);
+        if (Part->GetInstanceCount()!=Spots.Num() || Part->GetCollisionEnabled()!=ECollisionEnabled::NoCollision)
+            UE_LOG(LogTemp,Error,TEXT("JC_FAIL tarn supports"));
+    }
+    // A cool shaft off the landing axis, with warm bounce by the wheel.
+    Glow(Palace::Third+FVector(714,335,596),FLinearColor(.57,.79,1.),4380,962);
+    Glow(Palace::Third+FVector(-913,638,348),FLinearColor(.94,.49,.22),2120,746);
+}
+
 void AWaterPalace::BuildCistern()
 {
     const auto O=Palace::Third;
     Room(3,1800,1800);
+    CoverStone=CarvedCistern();
     Box(O+FVector(0,1230,135),{2980,680,270},Limestone,true);
     Box(O+FVector(0,915,271),{2920,9,3},Gold);
     // West machinery is above high water. The lower east dais appears at mid water.
@@ -323,6 +411,11 @@ void AWaterPalace::BuildCistern()
     }
     for (int I=0;I<4;I++) Box(O+FVector(-1240,865-50*I,235-30*I),{300,50,10},Stone,true);
     Balcony(O+FVector(0,140,270),200);
+    CoverStone=false;
+    if (CarvedCistern()) DressCistern();
+    UE_LOG(LogTemp,Display,TEXT("JC_TARN original=%d piers=%d screens=%d supports=%d wet=%d water=%s"),
+        int32(!CarvedCistern()),CarvedCistern() ? 20 : 0,CarvedCistern() ? 16 : 0,
+        CoveredSupports,TidalSurfaces.Num(),*GetNameSafe(Surfaces[PoolWater]));
     Decor(Arch,O+FVector(0,-1300,0),90,1.3);
     for (int K=0;K<4;K++) Decor(K%2 ? Tide : Halo,O+FVector(0,0,3+K*1.1),K*30,2.25+.68*K);
     for (int K=0;K<12;K++)
@@ -404,6 +497,16 @@ void AWaterPalace::Refresh(int Floor,bool Exposed,bool Collected,const JinCi::Sh
             Wheels[I]->SetWorldRotation(FRotator(0,90,720*Turns*(I ? -1 : 1)));
         }
         Pool->SetWorldTransform(FTransform(FRotator::ZeroRotator,Palace::Third+FVector(0,0,Surface-6),FVector(36,36,.12)));
+        if (CarvedCistern() && LastWaterline!=float(Surface))
+        {
+            LastWaterline=float(Surface);
+            for (const auto& Pair:TidalSurfaces)
+                Pair.Value->SetScalarParameterValue(TEXT("Waterline"),LastWaterline);
+#if !UE_BUILD_SHIPPING
+            if (Surface==240 || Surface==110 || Surface==-30)
+                UE_LOG(LogTemp,Display,TEXT("JC_TARN_LINE level=%d"),int32(Surface));
+#endif
+        }
     }
     else if (Chamber==2)
         Flood->SetWorldTransform(FTransform(FRotator::ZeroRotator,Palace::Second+FVector(0,0,6-35*Flow),FVector(16,16,.12)));
