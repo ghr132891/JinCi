@@ -20,6 +20,7 @@ INTERIOR = line(981, "JC_LIGHT region=original sun=6.78")
 WALK = line(1, "JC_GARDEN_ZONE zone=walk batches=40 triangles=291218 ready=1 build_ms=23.017")
 BEDS = line(824, "JC_GARDEN_ZONE zone=court batches=8 triangles=23132 ready=1 build_ms=2.256")
 CYPRESS = line(0, "JC_QINIAN ready=1 meshes=3 collision=0 original=0")
+COLUMNS = line(0, "JC_CHILONG meshes=8 collision=0 original=0 preserved=1")
 ROUTE = APPROACH + WALK + COURT + BEDS
 
 
@@ -34,10 +35,18 @@ class GardenTest(unittest.TestCase):
         check.DETAIL.touch()
         check.BINARY.touch()
 
-    def log(self, body, rig="JC_PILGRIM mesh=SK_ShenTingYun collision=0"):
+    def log(self, body, rig="JC_PILGRIM mesh=SK_ShenTingYun collision=0", columns=COLUMNS):
         path = check.PROOF / "route.txt"
-        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + body + "LogExit: Exiting.\n")
+        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + columns + body + "LogExit: Exiting.\n")
         return path
+
+    def test_column_display_and_collision(self):
+        for bad in ("", line(0, "JC_CHILONG baseline original=1"),
+                    COLUMNS.replace("meshes=8", "meshes=7"), COLUMNS.replace("collision=0", "collision=1"),
+                    COLUMNS.replace("original=0", "original=1"), COLUMNS.replace("preserved=1", "preserved=0")):
+            with self.subTest(columns=bad), self.assertRaisesRegex(ValueError, "盘龙柱"):
+                self.log(ROUTE, columns=bad)
+                check.inspect_log("route")
 
     def test_cypress_pair(self):
         baseline = line(0, "JC_QINIAN baseline original=1")

@@ -1,6 +1,6 @@
 # 沈汀与水宫异象 · 美术复核
 
-## 1.21 造型依据
+## 1.22 造型依据
 
 沈汀的造型依据是英俊、沉稳的古风青年男主。嵌玉莲冠、偏分碎发、飞鹭云肩和露指护手是本作的造型细化。重塑五官后补拍正侧脸，在檐下检查眼睑、发际、鼻梁和下颌，再以背面马尾、披巾与水纹扣核对游玩时的轮廓。建模、权重与复验步骤见[行泉使沈汀](PilgrimRig.md)。
 
@@ -24,8 +24,11 @@ bash Tools/jinci.sh proof
 
 近景使用 Metal 离屏渲染，画幅 1600 × 1000，固定步长每秒 30 帧，保留地图光源和实时姿态，隐藏 HUD。相机位置、目标点和水平视场角记在 `Saved/DetailProof/portraits.txt` 的 `JC_ART_CAMERA` 行中。游玩图为 1400 × 850。截图在 `Saved/DetailProof`，文件名以 `JinCi_` 开头。复拍会更新同名图片，比较时将上一版图和日志另存。本机的 1.7 近景留在 `Saved/ArtReview/1.7`。1.8 的 Face 目标上移 8 厘米，NewtProfile 的视场角从 45° 改为 49°，给发冠与口须留出边距。两组采图使用同步着色器编译，避免首次载入显示灰色占位材质。
 
-| 固定机位 | 同场景游玩图 | 1.21 复核要点 |
+| 固定机位 | 同场景游玩图 | 1.22 复核要点 |
 | --- | --- | --- |
+| ChiGate、ChiOuter | Start、Bridge | 在同一排柱上辨认中间的分叉角枝和外侧无角的卷鬣。隔水看柱列能否衬出门洞。 |
+| ChiHead、ChiFang | Shut、Ajar、Passage | 正面看眉眼、鼻孔和嘴角的木纹，侧面看长须、镂空的齿间和鬓须。门开合时不能带走龙柱。 |
+| ChiClaw、ChiReach | Sluice、Bridge | 看曲爪、指间和鳞边的遮挡。对比北侧第二根柱上分开的两指，以及另一侧向下回收的手臂。 |
 | Qinian、Furrow | Start、Bridge | 从殿前望向北侧，树干在两棵树之间留出空隙。近看木纹沿主干转折，树瘤下方没有树皮穿出。 |
 | Buttress、Needles | NorthGarden、SouthGarden | 周柏盘根与树梢分别检查苔土、短蕨、鳞叶和透光。两院另看步道与树脚的明暗分界，避开听音砖、杯台和石阶。 |
 | Reflection、Crossing | High、Low | 同机位检查殿前倒影、朱栏露出和桥下净空。满水时三组桥体隐藏，退水后浮叶应退尽。 |
@@ -93,6 +96,12 @@ ED="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Content
 脚本检测图像数量、分辨率、文件完整性、重复画面和生成时间。通过脚本后仍需目视检查轮廓、穿插和材质表现。
 
 1.16 的对照页在本机 `Saved/ArtReview/JinCi-1.16.html`。沿用 1.15 的四个木伶固定机位与三个游玩视角，额外记录长指扣梁、退掌和幡铃。用 `bash Tools/theatre_reel.sh` 以每秒 30 帧录制 12 秒演示。最后一段通过预设解索状态展示配重落下。
+
+### 1.22 圣母殿 · 八龙绕柱
+
+本机 `Saved/ArtReview/JinCi-1.22.html` 可逐幅叠看 15 组画面。柱列全景和五张近景用本版的 `-JinCiOldColumns` 重拍旧模型，另九组取自先前的 1.21 实拍。两版门洞用同机位切换闭门、守门与通行。影片 `Saved/ArtReview/JinCi-ChiLong-1.22.mp4` 以四段镜头从鱼沼移到龙首、探爪和北侧仰首的木龙，运行 `bash Tools/chilong_reel.sh` 可复拍。柱雕本身固定，镜头由预设轨迹控制。[实景与游戏改编](Detail.md)另列柱位、材质和分级。
+
+**本轮观察**　ChiHead 正面能看清鼻梁两侧的眼窝，ChiReach 能读出上仰的口鼻和分开的两指。Bridge 的守卫轮廓和 Sluice 的引流提示都可辨认。沈汀沿用云冠版。Profile 中耳前发际的边缘偏齐，下颌接入颈部的转折较硬。HeronRest 中双眼高光可见，眼睑和唇线粗细变化仍少。下轮同机位复核时，先看这几处，再用 Face 和 ThreeQuarter 检查从半身距离能否读出眼神。
 
 ### 1.21 溺泉守 · 盲渊巨鲵
 

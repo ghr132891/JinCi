@@ -83,6 +83,10 @@ const cypress = gallery([
   ['Buttress', '盘根　·　粗根下探，细根之间露出苔土和短草。'],
   ['Needles', '叶梢　·　朝阳的叶尖泛黄，背光的枝叶呈深绿。'],
 ]);
+const columns = gallery([
+  ['ChiHead', '殿门中柱　·　龙须绕过吻端，眉棱、角枝和下颌在檐下投出阴影。'],
+  ['ChiReach', '北侧第二柱　·　木龙仰头张口，一爪斜伸，另一爪曲向下方。'],
+]);
 const portico = gallery([
   ['Shut', '满水　·　铜铺首衔住门环，朱漆板门遮住殿内。'],
   ['Ajar', '退水　·　门扇隐去，巨型渊将一度挡住莲台。'],
@@ -217,7 +221,7 @@ const sections = files.map((file, index) => {
   if (index===2) html = html.replace(/(<h2[^>]*>3　机关、水位与三处高差<\/h2>)/,
     '$1<div class="closeups">'+pond+'</div>');
   if (index===2) html = html.replace(/(<h2[^>]*>4　第一条路　沿桥直入<\/h2>)/,
-    '$1<div class="closeups">'+cypress+'</div><div class="closeups">'+portico+'</div>');
+    '$1<div class="closeups">'+cypress+'</div><div class="closeups">'+columns+'</div><div class="closeups">'+portico+'</div>');
   if (index===2) html = html.replace(/(<h3[^>]*>5\.3　B2 双杯引泉<\/h3>)/,
     '$1'+scene(cups,'原型实机　·　第二次量水后，大杯余两格。双杯已移至 B2 回廊的量水台。'));
   if (index===3) html = html.replace(/(<h2[^>]*>3　先教会玩家钟楼，再允许绕开正门<\/h2>)/,
@@ -728,7 +732,7 @@ const ids = [...output.matchAll(/\sid="([\w-]+)"/g)].map(m=>m[1]);
 assert.equal(ids.length,new Set(ids).size,'Duplicate anchor');
 for (const [,target] of output.matchAll(/href="#([^"]+)"/g)) assert(ids.includes(target),'Unresolved #'+target);
 assert.equal((output.match(/<table\b/g)||[]).length,tableCount);
-assert.equal((output.match(/<img\b/g)||[]).length,57);
+assert.equal((output.match(/<img\b/g)||[]).length,59);
 assert(output.includes('id="wardens"') && output.includes('id="cups"'),'Missing gameplay figures');
 assert(!/src=["']https?:/i.test(output),'Remote media dependency');
 writeFileSync(book,output+'\n');

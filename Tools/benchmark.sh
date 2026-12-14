@@ -4,8 +4,8 @@ set -euo pipefail
 set -C  # Also refuse a competing writer that appears after the existence check.
 export LC_ALL=C
 cd "$(dirname "$0")/.."
-if [[ ( $# != 1 && $# != 2 ) || ( ${2:-court} != court && ${2:-court} != sanctuary && ${2:-court} != cypress && ${2:-court} != oldtree && ${2:-court} != cistern && ${2:-court} != oldmire ) || ! ${1:-} =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ]]; then
-    echo "Usage: bash Tools/benchmark.sh LABEL [court|sanctuary|cypress|oldtree|cistern|oldmire] (1-64 letters, digits, _ or -, start with a letter or digit)" >&2
+if [[ ( $# != 1 && $# != 2 ) || ( ${2:-court} != court && ${2:-court} != sanctuary && ${2:-court} != cypress && ${2:-court} != oldtree && ${2:-court} != cistern && ${2:-court} != oldmire && ${2:-court} != oldcourt && ${2:-court} != columns && ${2:-court} != oldcolumns ) || ! ${1:-} =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ]]; then
+    echo "Usage: bash Tools/benchmark.sh LABEL [court|sanctuary|cypress|oldtree|cistern|oldmire|oldcourt|columns|oldcolumns] (1-64 letters, digits, _ or -, start with a letter or digit)" >&2
     exit 2
 fi
 E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
@@ -27,6 +27,14 @@ expected='JC_BENCH point=court pitch=-10 yaw=0 input=0 save=0'
 if [[ $room == sanctuary ]]; then
     scene=(-JinCiSanctum -JinCiMask=2)
     expected='JC_BENCH point=sanctuary phase=2 water=60 side=110 input=0 save=0'
+elif [[ $room == oldcourt || $room == columns || $room == oldcolumns ]]; then
+    if [[ $room != columns ]]; then
+        scene+=(-JinCiOldColumns)
+    fi
+    if [[ $room != oldcourt ]]; then
+        scene+=(-JinCiColumnsBench)
+        expected='JC_BENCH point=portico input=0 save=0'
+    fi
 elif [[ $room == cistern || $room == oldmire ]]; then
     scene+=(-JinCiCisternBench)
     if [[ $room == oldmire ]]; then
@@ -76,6 +84,11 @@ elif sys.argv[2] in ("cistern","oldmire"):
     if ("JC_LIGHT region=cistern" in text)!=new:
         raise SystemExit(f"{log}: unexpected pool lighting")
 else:
+    columns="JC_CHILONG baseline original=1" if sys.argv[2] in ("oldcolumns","oldcourt") else "JC_CHILONG meshes=8 collision=0 original=0 preserved=1"
+    if columns not in text:
+        raise SystemExit(f"{log}: expected {columns}")
+    if sys.argv[2] in ("oldcolumns","columns") and "JC_ART_CAMERA eye=X=2540.000 Y=-476.000 Z=341.000" not in text:
+        raise SystemExit(f"{log}: unexpected column camera")
     inspect_garden(log.stem, text, ("court",), old_tree=sys.argv[2]=="oldtree")
     if sys.argv[2] in ("oldtree","cypress") and "JC_ART_CAMERA eye=X=2890.000 Y=3490.000 Z=433.000" not in text:
         raise SystemExit(f"{log}: expected cypress camera")

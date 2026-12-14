@@ -9,6 +9,48 @@ UE 5.9 直接打开 `/Game/Maps/L_JinCi_Detail`。建筑、美术材质和新增
 - [国家林草局的晋祠周柏记录](https://www.forestry.gov.cn/lyj/1/dfdt/20260225/660506.html)用于参考殿北古柏南倾、低枝平展的姿态。按游戏空间移动了树根和支撑树的位置，避开屋面跳跃路线。植被不参与碰撞。
 - 灯笼、檐角陶饰的样式和数量是游戏美术设计。建筑尺寸、庭院水位、可开合横桥及两翼高架通道为玩法做过调整。此版采用手工设定的几何和程序纹理，未做现场测绘或文物扫描。
 
+## 1.22 圣母殿 · 八龙绕柱
+
+[独立 Blender 模型](JinCi_ChiLong.blend)　·　[UE 分级网格与材质](../Content/ChiLong)　·　[盘绕和石础](../Tools/chilong.py)　·　[龙首](../Tools/chilong_head.py)　·　[攀柱姿态](../Tools/chilong_feet.py)　·　[几何检查](../Tools/chilong_check.py)　·　[导入](../Tools/chilong_import.py)
+
+**实景观察**　[厦门大学建筑与土木工程学院](https://arch.xmu.edu.cn/info/1161/19204.htm)介绍了殿前八条木龙与廊柱的关系。[北京日报所摄的木龙](https://xinwen.bjd.com.cn/content/s67a2ce23e4b08edd28f4a862.html)仰首张口，两臂一展一收，探出的爪上有两指分开。结合[另一组檐下照片](https://tw.trip.com/moments/detail/taiyuan-167-126864494/)看，浅色的旧木与褪色的朱柱仍能分辨，龙身绕到柱背后又从正面露出，转折处能从肢体和柱身之间看到暗处的梁枋。
+
+**游戏造型**　沿用原地图的七开间和四对柱位。两根中柱的龙首略向内转，角枝分叉，尾梢贴近石础上方。最外一对用卷鬣代替角枝。按从南向北的顺序，仰首分指的姿态安排在第七根柱，也就是从北侧数第二根。角枝、姿势与柱位的搭配、莲瓣石础、髯须长度和配色按游戏取景设计。没有逐柱测绘。殿前柱雕只用于辨认方向，梁廊配重和终战落柱另由玩法控制。
+
+**雕刻和表面**　龙身沿曲线收细，腹部靠近柱面，颈端伸出。每条龙身排 78 行鳞，单行 11 片，翻起的边缘朝尾部压住下一层。正面检查眼窝能否从收窄的鼻梁两侧露出，侧面检查长须与眉棱之间的负形。顶点色区分木材本色、沟底、齿尖与眼珠。引擎材质沿木纹叠加褪色、苔斑、细裂与磕痕。远处减弱细碎斑点。独立 Blender 文件预览顶点色，最终光照和纹理请看 UE 实拍。
+
+**装配**　八件独立网格共享原轴点 (3220, 0, 150) 厘米。柱轴沿 Y 排在 ±341、±805、±1280、±1770 厘米处，底面和柱顶的世界高度为 150 和 873 厘米。游戏开始时，八件全部就绪后才隐藏原 `SM_Wood_Dragons`，保留原组件及碰撞。新网格不参与碰撞、重叠事件或导航。未播放时编辑器保留原地图。整件模型的中柱横向包围范围相距 467.85 厘米，这是模型间距，实际通行还受门扇与机关影响。把木龙和相邻十件构件分别做三角面交叠检查，80 组均通过。检查排除了原本要穿入梁架的承重柱身。
+
+| 整排八柱 | 三角面合计 | 屏幕尺寸阈值 |
+| --- | ---: | ---: |
+| 原地图 | 218,128 | 原单件 |
+| 近景 LOD0 | 501,916 | 1.000 |
+| 中景 LOD1 | 210,806 | 0.480 |
+| 远景 LOD2 | 52,703 | 0.176 |
+
+每根柱按自身在屏幕上的大小独立选择层级。上表按八根柱都处于同一档合计，实际渲染时不同柱可能处于不同档位。[帧耗记录](Performance.md)另测献殿与檐下两个机位。
+
+盘龙柱和殿北古柏在开局时按资源路径加载。`Config/DefaultGame.ini` 将 `/Game/ChiLong` 和 `/Game/Qinian` 列入始终烘焙的目录。当前验收使用 UE 编辑器的独立游戏进程，发行包仍需在干净设备上单独复测。
+
+### 盘龙柱复验
+
+在工程根目录执行。第一行建模命令默认写入 `Saved/ChiLong/mesh`。只有第一次创建正式源模型时才加 `-- --publish`。第二行从正式源文件核对部件清单、颜色、UV 和邻接关系。UE 命令默认只读，在缺少全部新资源的开发副本中加 `-JinCiChiLongApply` 创建。三档简化参数只会写入新导入的网格，已有网格不改写。移除创建参数后再次启动，核对 `JC_CHILONG_OK apply=0` 与上表。
+
+```bash
+BL=/Applications/Blender.app/Contents/MacOS/Blender
+"$BL" -b --factory-startup --python-exit-code 1 -P Tools/chilong.py
+"$BL" -b --disable-autoexec Art/JinCi_ChiLong.blend --python-exit-code 1 -P Tools/chilong_check.py
+
+E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
+ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+"$ED" "$PWD/JinCi.uproject" -JinCiDetail -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -ModelContextProtocolPort=8611 \
+  '-ini:Engine:[ConsoleVariables]:Interchange.FeatureFlags.Import.FBX=False' \
+  -run=pythonscript -script="$PWD/Tools/chilong_import.py" -nullrhi -unattended \
+  -nop4 -nosound -NoSplash -NoShaderCompile -NoLiveCoding -stdout -FullStdOutLogOutput
+```
+
+开发版用 `-JinCiPortraits -JinCiColumnsStudy` 单拍六张，追加 `-JinCiOldColumns` 复拍原柱。正式游玩时按同一套画面检查水封、殿门、阵卫和交互，参见[美术复核](CharacterReview.md)。
+
 ## 1.19 殿北的周柏与撑天柏
 
 [可编辑模型](JinCi_Qinian.blend)　·　[UE 资产](../Content/Qinian)　·　[主干与根际](../Tools/qinian.py)　·　[侧柏枝梢](../Tools/qinian_fronds.py)　·　[检查空间](../Tools/qinian_check.py)　·　[材质与导入](../Tools/qinian_import.py)
@@ -42,7 +84,7 @@ ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 
 校验从原 `JinCi_Detail.blend` 只读载入圣母殿、北廊、北亭和步道。按各自轴点换算到同一坐标后，最靠近北檐的叶片与檐口沿南北轴相隔约 144.65 厘米，静态包围范围内的枝梢最低处距院坪约 5.88 米。另对三个网格和北廊、北亭、步道逐组检查三角面交叠，给风动留出 1.2 厘米余量。查找 `JC_QINIAN_GEOMETRY_OK 124340`、`JC_QINIAN_OK apply=0` 和游戏中的 `JC_QINIAN ready=1 meshes=3 collision=0 original=0`。
 
-用 `bash Tools/jinci.sh portraits` 复拍 55 张实机图。单看殿北时，取景命令中同时加 `-JinCiPortraits -JinCiQinianStudy`。对照旧树时再加 `-JinCiOldCypress`，保留本版日照。相机与演示片见[美术复核](CharacterReview.md)，性能见[固定机位采样](Performance.md)。
+用 `bash Tools/jinci.sh portraits` 复拍当前全部实机近景。单看殿北时，取景命令中同时加 `-JinCiPortraits -JinCiQinianStudy`。对照旧树时再加 `-JinCiOldCypress`，保留本版日照。相机与演示片见[美术复核](CharacterReview.md)，性能见[固定机位采样](Performance.md)。
 
 ## 1.15 圣母殿前廊与玉莲供台
 

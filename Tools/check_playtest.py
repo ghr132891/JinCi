@@ -59,6 +59,7 @@ def inspect_log(name, *markers, zones=("walk", "court")):
     for error in ("JC_FAIL", ": Error:", "Fatal error:", "missing usage flag", "Failed to compile Material",
                   "JC_GARDEN unavailable", "JC_GARDEN_LIFE"):
         require(error not in text, f"{name} 出现 {error}")
+    require("JC_CHILONG meshes=8 collision=0 original=0 preserved=1" in text, f"{name} 盘龙柱显示或碰撞异常")
     require("JC_PILGRIM mesh=SK_ShenTingYun collision=0" in text, f"{name} 沈汀模型或显示网格碰撞有误")
     inspect_garden(name, text, zones)
     return text
@@ -128,11 +129,13 @@ def portraits():
     fall = re.findall(r'JC_PORTRAIT_LOFT mask=7 fall=(\d+\.\d+)', log)
     require(len(fall) == 1 and abs(float(fall[0]) - .7) <= .04, "木伶近景未捕捉到第三索解开后的坠落阶段")
     command = (ROOT / "Tools/jinci.sh").read_text()
-    expected = ["JinCi_" + s for s in re.search(r"for portrait in (Reflection Reeds Qinian Furrow Buttress Needles Shut Mullions Crossing Lattice Corbel Ajar Treads Dais Votive Passage Glove Invocation Gaze Profile Face [^;]+); do", command)[1].split()]
+    expected = ["JinCi_" + s for s in re.search(r"for portrait in (Reflection Reeds Qinian Furrow Buttress Needles ChiGate ChiHead ChiFang ChiClaw ChiOuter ChiReach Shut Mullions Crossing Lattice Corbel Ajar Treads Dais Votive Passage Glove Invocation Gaze Profile Face [^;]+); do", command)[1].split()]
     shots = re.findall(r'Tracing Screenshot "(JinCi_\w+)"', log)
     require(shots == expected and log.count("JC_ART_CAMERA eye=") == len(shots), "特写机位或截图顺序不符")
     require(shots[2:6] == ["JinCi_" + x for x in ("Qinian","Furrow","Buttress","Needles")],
             "古柏全景、主干、根基与叶梢缺少机位")
+    require(shots[6:12] == ["JinCi_Chi" + x for x in ("Gate","Head","Fang","Claw","Outer","Reach")],
+            "圣母殿八龙机位不全")
     newt = shots.index("JinCi_NewtRelic")
     require(shots[newt:newt+6] == ["JinCi_Newt" + x for x in ("Relic","Palm","Flood","Hunt","Reach","Pull")],
             "巨鲵机位不全")

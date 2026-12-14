@@ -107,7 +107,7 @@ static UStaticMeshComponent* PondDisplay(UStaticMeshComponent* Base,UStaticMesh*
 void ACourtRunner::BeginPlay()
 {
     Super::BeginPlay();
-    UStaticMeshComponent *Frame=nullptr,*Doors=nullptr,*Orb=nullptr;
+    UStaticMeshComponent *Frame=nullptr,*Doors=nullptr,*Orb=nullptr,*Columns=nullptr;
     UStaticMeshComponent *Piers=nullptr,*Rails=nullptr,*Deck=nullptr,*Water=nullptr,*Zhou=nullptr;
     for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It)
     {
@@ -123,6 +123,7 @@ void ACourtRunner::BeginPlay()
         {
             const FString MeshName=Part->GetStaticMesh()->GetName();
             if (MeshName==TEXT("SM_ShengMu_Frame")) Frame=Part;
+            if (MeshName==TEXT("SM_Wood_Dragons") && Part->IsVisible()) Columns=Part;
             if (MeshName==TEXT("SM_Garden_Zhou") && Part->IsVisible()) Zhou=Part;
             if (MeshName==TEXT("SM_ShengMu_Doors") && It->ActorHasTag("Door")) Doors=Part;
             if (MeshName==TEXT("SM_YuZhao_StonePiers")) Piers=Part;
@@ -149,6 +150,41 @@ void ACourtRunner::BeginPlay()
         }
     }
     if (Frame && Doors && Orb) DressHall(Frame,Doors,Orb);
+    // The original map owns the column collision and pivot. Swap only the
+    // visible carving, keeping all eight in place if any new mesh is absent.
+#if !UE_BUILD_SHIPPING
+    if (Columns && FParse::Param(FCommandLine::Get(),TEXT("JinCiOldColumns")))
+    {
+        UE_LOG(LogTemp,Display,TEXT("JC_CHILONG baseline original=%d"),int(Columns->IsVisible()));
+        Columns=nullptr;
+    }
+#endif
+    if (Columns)
+    {
+        TArray<UStaticMesh*,TInlineAllocator<8>> Sections;
+        for (int32 I=1;I<=8;++I)
+        {
+            const FString Name=FString::Printf(TEXT("SM_ChiLong%02d"),I);
+            auto* Asset=LoadObject<UStaticMesh>(nullptr,*(TEXT("/Game/ChiLong/")+Name+TEXT(".")+Name));
+            if (Asset) Sections.Add(Asset);
+        }
+        if (Sections.Num()==8)
+        {
+            const auto Collision=Columns->GetCollisionEnabled();
+            CourtDecor.Remove(Columns);
+            Columns->SetVisibility(false);
+            int32 Solid=0;
+            for (auto* Mesh:Sections)
+            {
+                auto* Part=PondDisplay(Columns,Mesh);
+                Solid+=Part->GetCollisionEnabled()!=ECollisionEnabled::NoCollision;
+                CourtDecor.Add(Part);
+            }
+            UE_LOG(LogTemp,Display,TEXT("JC_CHILONG meshes=8 collision=%d original=%d preserved=%d"),
+                Solid,int(Columns->IsVisible()),int(Columns->GetCollisionEnabled()==Collision));
+        }
+        else UE_LOG(LogTemp,Warning,TEXT("JC_CHILONG fallback to original row"));
+    }
     // Preserve the old non-blocking tree in the authored level. Replace the
     // whole pair only after all three sections have resolved.
     if (Zhou && FParse::Param(FCommandLine::Get(),TEXT("JinCiOldCypress")))
@@ -264,6 +300,7 @@ void ACourtRunner::BeginPlay()
               FParse::Param(FCommandLine::Get(),TEXT("JinCiYunReel")) ? 190 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiPorticoReel")) ? 220 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiQinianReel")) ? 280 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiChiLongReel")) ? 280 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiTheatreStudy")) ? 230 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiTheatreReel")) ? 240 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiRegaliaStudy")) ? 250 :
@@ -291,6 +328,13 @@ void ACourtRunner::BeginPlay()
             ArtCamera(Palace::Third+FVector(352,318,543),Palace::Third+FVector(16,-12,109),52);
             UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=cistern depth=%d water=%d input=0 save=0"),
                 Depth(),int32(Below.Height()));
+        }
+        else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiColumnsBench")))
+        {
+            if (auto* PC=Cast<APlayerController>(Controller))
+                if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+            ArtCamera({2540,-476,341},{3168,-266,490},69);
+            UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=portico input=0 save=0"));
         }
         else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiCypressBench")))
         {
@@ -1822,11 +1866,12 @@ void ACourtRunner::TakeProof(float Dt)
     }
     if (Stage==280)
     {
+        static const bool Columns=FParse::Param(FCommandLine::Get(),TEXT("JinCiChiLongReel"));
         const int Take=TestInput/114,Offset=TestInput%114-24;
         auto* Director=CastChecked<APlayerController>(Controller);
         if (Take==4)
         {
-            UE_LOG(LogTemp,Display,TEXT("JC_QINIAN_REEL frames=360 fps=30"));
+            UE_LOG(LogTemp,Display,TEXT("JC_%s_REEL frames=360 fps=30"),Columns ? TEXT("CHILONG") : TEXT("QINIAN"));
             Stage=281;
             FPlatformMisc::RequestExit(false);
             return;
@@ -1840,7 +1885,13 @@ void ACourtRunner::TakeProof(float Dt)
             {{4040,4483,232},{4042,3643,408},{4611,4234,301},{4530,3790,533},63},
             {{3690,3410,577},{3470,2789,858},{4626,3405,753},{4546,3207,1136},70}
         };
-        const auto& Cut=Views[Take];
+        static const Path Row[]={
+            {{955,-722,226},{1175,-230,335},{3220,-165,592},{3220,0,552},81},
+            {{2740,-445,550},{2800,-175,606},{3112,-345,609},{3101,-327,608},53},
+            {{2870,380,323},{2845,440,437},{3161,357,375},{3144,355,470},37},
+            {{2620,1010,469},{2690,1352,553},{3136,1240,558},{3124,1251,590},55}
+        };
+        const auto& Cut=Columns ? Row[Take] : Views[Take];
         const double U=FMath::SmoothStep(0.,89.,double(Offset));
         const FVector Eye=FMath::Lerp(Cut.Begin,Cut.End,U),Subject=FMath::Lerp(Cut.From,Cut.To,U);
         if (Offset==-24) ArtCamera(Eye,Subject,Cut.Fov);
@@ -1848,7 +1899,7 @@ void ACourtRunner::TakeProof(float Dt)
             Camera->SetActorLocationAndRotation(Eye,(Subject-Eye).Rotation());
         if (Offset>=0)
             FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
-                FString::Printf(TEXT("QiNian/reel/Qinian_%04d.png"),Take*90+Offset),false,false);
+                FString::Printf(TEXT("%s_%04d.png"),Columns ? TEXT("ChiLong/reel/ChiLong") : TEXT("QiNian/reel/Qinian"),Take*90+Offset),false,false);
         ++TestInput;
         return;
     }
@@ -2203,6 +2254,13 @@ void ACourtRunner::TakeProof(float Dt)
         Place(Palace::Third+FVector(0,1140,364),-90,-5);
         break;
     case 81:
+        if (FParse::Param(FCommandLine::Get(),TEXT("JinCiColumnsStudy")))
+        {
+            Sync();
+            if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+            Stage=300;
+            break;
+        }
         if (FParse::Param(FCommandLine::Get(),TEXT("JinCiAbyssStudy")))
         {
             if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
@@ -2233,7 +2291,22 @@ void ACourtRunner::TakeProof(float Dt)
     case 276: ArtCamera({3350,3842,800},{4590,4153,1009},61); break;
     case 277:
         Shot(TEXT("JinCi_Needles"));
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiQinianStudy")) ? 278 : 201;
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiQinianStudy")) ? 278 : 300;
+        break;
+    case 300: ArtCamera({882,0,309},{3214,0,537},91); break;
+    case 301: Shot(TEXT("JinCi_ChiGate")); break;
+    case 302: ArtCamera({2743,-284,605},{3114,-331,606},51); break;
+    case 303: Shot(TEXT("JinCi_ChiHead")); break;
+    case 304: ArtCamera({2946,-545,564},{3110,-341,616},72); break;
+    case 305: Shot(TEXT("JinCi_ChiFang")); break;
+    case 306: ArtCamera({2845,435,422},{3140,365,460},31); break;
+    case 307: Shot(TEXT("JinCi_ChiClaw")); break;
+    case 308: ArtCamera({2734,1378,563},{3144,1742,588},47); break;
+    case 309: Shot(TEXT("JinCi_ChiOuter")); break;
+    case 310: ArtCamera({2670,1260,505},{3140,1264,587},54); break;
+    case 311:
+        Shot(TEXT("JinCi_ChiReach"));
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiColumnsStudy")) ? 312 : 201;
         break;
     // The same axial view records the plank doors before and after draining.
     case 201: ArtCamera({2410,-185,316},{3620,16,436},63); break;

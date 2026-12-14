@@ -212,3 +212,32 @@ bash Tools/benchmark.sh AbyssOld2 oldmire
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/AbyssOld[12].csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/Abyss[12].csv
 ```
+
+## 1.22 圣母殿盘龙柱
+
+苹果 M4，UE 5.9 开发模块，1920 × 1080，精细阴影，关闭垂直同步和帧率上限。关闭编辑器，用 `-JinCiOldColumns` 在同一个构建内切换原来的一整件雕柱和新的八件分级网格，两组沿用同一份日照、桥体、水面与植被。献殿远望沿用庭院基准。檐下机位放在 (2540, −476, 341) 厘米，朝向 (3168, −266, 490)，水平视场角 69°。测量后只调整了美术采图和演示片的取景，两个性能视角不变。
+
+| 固定视角 | 单轮帧时 ms | 合并帧时 ms | 帧 / 秒 | P95 ms | GPU ms | 游戏线程 ms |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 献殿 · 原柱 | 21.12 / 20.57 | 20.85 | 47.97 | 22.57 | 20.49 | 1.40 |
+| 献殿 · 八柱分级 | 20.23 / 20.42 | 20.32 | 49.20 | 21.97 | 19.96 | 1.41 |
+| 檐下 · 原柱 | 15.35 / 16.21 | 15.78 | 63.37 | 17.07 | 15.41 | 1.48 |
+| 檐下 · 八柱分级 | 16.12 / 16.08 | 16.10 | 62.10 | 17.44 | 15.69 | 1.56 |
+
+每次独立启动采 520 帧，去掉开头 120 帧。每行合并两轮共 800 帧。当前样本中，远望时平均帧耗降低 0.53 毫秒，走近后增加 0.32 毫秒。两次测量之间有波动，分件、材质、几何和远近简化同时变化，不能单独推断每项贡献。远望距离 60 帧预算还差 3.65 毫秒。近景平均超过 60 帧，第 95 百分位仍超过 16.67 毫秒。没有测量摄像机在不同细节级别之间切换时的最慢帧。
+
+下列为采样顺序，重新测量时请换用新标签。
+
+```bash
+bash Tools/benchmark.sh ChiOld1 oldcourt
+bash Tools/benchmark.sh ChiCourt1 court
+bash Tools/benchmark.sh ChiClose1 columns
+bash Tools/benchmark.sh ChiPortico1 oldcolumns
+bash Tools/benchmark.sh ChiPortico2 oldcolumns
+bash Tools/benchmark.sh ChiClose2 columns
+bash Tools/benchmark.sh ChiCourt2 court
+bash Tools/benchmark.sh ChiOld2 oldcourt
+for prefix in ChiOld ChiCourt ChiClose ChiPortico; do
+  python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/"$prefix"[12].csv
+done
+```

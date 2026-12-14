@@ -16,6 +16,8 @@ UE 5.9.0 C++ 第三人称动作解谜原型。新旅程从山门开始，经水�
 
 两条支线可分别完成。走水宫能取得铜楔与蓑衣，走高梁能布置盘龙柱。净化邑姜之影后，可回访庭院或在殿前按 E 独立重演。高梁侧廊和独立绕行窄道、完整结算和演出、按键重映射、单独删除旅程与发行包尚未完成。
 
+**1.22　圣母殿 · 八龙绕柱**　站在飞梁看殿门两边的八根木雕柱。走到檐下，沿中柱的鳞片往上看，龙首从柱身探出，长须从吻侧卷回。北侧第二条龙仰头，向外伸出两指。查看 [Blender 源模型](Art/JinCi_ChiLong.blend)、[UE 分级网格](Content/ChiLong)、[制作与实景依据](Art/Detail.md)和[第二章实机图](Design/晋水崇影-完整游戏策划案.html#chapter-02)。
+
 **1.21　溺泉守 · 盲渊巨鲵**　按 FigJam 第 23 区海报与三段水位配图重塑巨鲵。湿黑的颈褶托起开裂的青铜残鼎，褐色藻串垂在肩侧。第一次排水后从高台看前掌回划，第二次排水后等它收颌伏地，向背上的三道水纹落印。查看 [Blender 模型](Art/JinCi_Abyss.blend)、[UE 资产](Content/Abyss)、[建模和复拍方法](Art/Grotto.md)与[第三章实机图](Design/晋水崇影-完整游戏策划案.html#chapter-03)。
 
 **1.20　沈汀 · 云冠**　[沈汀](Art/PilgrimRig.md)的眉眼、鼻唇和下颌按正面与侧面重新雕刻。偏分的额发斜落在眉侧，金簪下加了卷云纹。飞鹭从云肩前后掠过，交领在颈下露出一道浅色。查看 [Blender 源模型](Art/JinCi_ShenTingYun.blend)、[UE 网格](Content/Yun/SK_ShenTingYun.uasset)或[第一章实机近景](Design/晋水崇影-完整游戏策划案.html#chapter-01)。在 Mac 运行 `bash Tools/yun_reel.sh` 可复拍 12 秒的眨眼、施印和回响。
@@ -194,7 +196,7 @@ python3 -B Tools/check_playtest.py
 - `bash Tools/jinci.sh archive` 使用两个独立游戏进程与一组唯一的临时槽位，在 UE 控制器层模拟选档、取消重开、手动保存和重启读取。日志在 `Saved/DetailProof/archive-Write.txt` 和 `Saved/DetailProof/archive-Resume.txt`。
 - `bash Tools/jinci.sh endings` 通过 4 个独立 UE 游戏进程验证四种入场准备、无准备战败再战、主动施放、侧台避潮、结局跳过、存档回读。记录在 `Saved/DetailProof/end-0.txt` 到 `end-3.txt`。
 - `bash Tools/jinci.sh pad` 模拟手柄与键盘切换，验证选档、缓行、转向、空中暂停、调节五项设置、长按恢复、手动读档、纸偶四课、手记、量水、终战双机关和撤离取消。另行跳过纸偶，在北钟楼用手柄锁定、施印并提前约 0.28 秒回响，验证辅助时间和学习记录。场景间使用测试定位。日志在 `Saved/DetailProof/controller.txt`。
-- `bash Tools/jinci.sh portraits` 采集 55 张 1600 × 1000 固定机位画面。用 `python3 -B Tools/check_playtest.py --portraits` 核对相机、落地和图像。
+- `bash Tools/jinci.sh portraits` 采集 61 张 1600 × 1000 固定机位画面。用 `python3 -B Tools/check_playtest.py --portraits` 核对相机、落地和图像。
 - `bash Tools/jinci.sh proof` 在图形模式采集并检查 41 张实机画面，输出到 `Saved/DetailProof/JinCi_*.png`。含手柄旅程册、暂歇、纸偶练习和北钟楼补充提示。旅程册截图使用示例数据。截图模式会为布景直接设置状态，和跑图测试分开。用 `bash Tools/jinci.sh studies` 另行采集 17 张建筑与庭院细节。
 - `bash Prep/UE59/test_offline.sh` 离线测试脚跟与前掌踏面、摇杆、相机漂移、两种回响时间、纸偶教学与六枚拓片的 720 种收集顺序、联调协议、水位、动作、谜题、地宫感知与双泵、梁廊三索与羽人、蓑衣和地表感知、终战规则。终战同时运行 C++ 规则与 Python 原型。
 - `node Tools/design_book.mjs --check` 重新生成并在本机浏览器验证离线策划案。依赖 marked、sharp、Playwright 和 Chromium，支持使用本机 Codex 依赖目录。
