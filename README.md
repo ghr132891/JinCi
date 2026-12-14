@@ -1,6 +1,8 @@
 # JinCi · 晋水崇影
 
-UE 5.9.0 C++ 第三人称白盒，当前可玩区域为 120 × 120 米的鱼沼祭宫。入口是 [JinCi.uproject](JinCi.uproject)，默认地图为 [L_FishPond](Content/Maps/L_FishPond.umap)。
+UE 5.9.0 C++ 第三人称建筑原型，当前可玩区域为 120 × 120 米的鱼沼祭宫。入口是 [JinCi.uproject](JinCi.uproject)，默认地图为 [L_JinCi](Content/Maps/L_JinCi.umap)。原始 [白盒地图](Content/Maps/L_FishPond.umap) 仍然保留。
+
+[建筑源文件](Art/JinCi.blend) 和 [建筑说明与三个单体模型](Art/README.md) 记录了现实参考、空间调整与维护方式。独立试玩、检查、路线测试、截图命令默认使用建筑版，命令末尾加 `whitebox` 可切换到原始灰盒。
 
 ## 试玩
 
@@ -26,18 +28,18 @@ bash Tools/jinci.sh editor
 3. 退水后可跳回北桥臂或按 R 回献殿。面朝圣母殿时，十字桥左侧下行到 B1，右侧风眼送往三层，直行穿过正门。在金色标记或殿内金球前按 E。
 4. B1 的铜楔和三层的龙柱互相独立。可原路返回，从高台落入池底后走白色台阶回桥，或按 R 返回。两件都不拿也能进殿。
 
-当前完成空间和机关验证。横向通行暂用可收回的木桥。B1、三层和正殿以交互标记占位。守卫、支线首领、地下深层、终战、美术、音效、跨会话存档和正式打包尚未实现。
+当前完成空间和机关验证。横向通行暂用可收回的木桥。B1、三层和正殿以交互标记占位。守卫、支线首领、地下深层、终战、最终材质美术、音效、跨会话存档和正式打包尚未实现。
 
 ## 联调与测试
 
 - 项目启用 Epic 原生 Unreal MCP。当前 Mac 的项目级 Codex 配置指向 `http://127.0.0.1:8599/mcp`，只连接本机。编辑器就绪后运行 `bash Tools/jinci.sh check` 核实进程、路径与地图。其他机器可参考 [配置样例](Prep/UE59/codex-unreal.toml.example)。
-- `bash Tools/jinci.sh test` 在独立 UE 游戏世界中用角色移动组件跑路线，成功日志含 `JC_PASS`。结果保存在 `Saved/run.txt`。它不验证真人键鼠手感。
-- `bash Tools/jinci.sh proof` 采集角色视角、同机位高低水对照和总览到 `Saved/JinCi_*.png`。截图模式直接触发水位状态，和跑图测试分开。
+- `bash Tools/jinci.sh test` 在独立 UE 游戏世界中用角色移动组件跑路线，成功日志含 `JC_PASS`。结果保存在 `Saved/Architecture/run.txt`。它不验证真人键鼠手感。
+- `bash Tools/jinci.sh proof` 采集角色视角、同机位高低水对照和总览到 `Saved/Architecture/JinCi_*.png`。截图模式直接触发水位状态，和跑图测试分开。
 - `bash Prep/UE59/test_offline.sh` 独立复测连接协议和水位规则。
 
 ## 关卡维护
 
-[生成脚本](Tools/build_court.py) 用于首次生成，已有地图时会拒绝覆盖。日常修改在 UE 编辑器中完成。地图使用厘米，+X 从献殿指向正殿，+Y 指向北钟楼。保持 Water、Door、Crosswalk、Vent 标记。移动机关点位时同步调整 [角色逻辑与测试路径](Source/JinCi/Court.cpp) 中的坐标。编辑器中的可动件为摆放姿态，点击播放后按进度决定显隐与碰撞。
+[白盒生成脚本](Tools/build_court.py) 用于首次生成，已有地图时会拒绝覆盖。日常修改在 UE 编辑器中完成。地图使用厘米，+X 从献殿指向正殿，+Y 指向北钟楼。保持 Water、Door、Crosswalk、Vent 标记。移动机关点位时同步调整 [角色逻辑与测试路径](Source/JinCi/Court.cpp) 中的坐标。编辑器中的可动件为摆放姿态，点击播放后按进度决定显隐与碰撞。
 
 [关卡解读与白盒方案](JinCi-UE5-关卡解读.md) 和 [开发前的 GitHub 案例研究](Prep/UE59/README.md) 记录设计依据。早期准备文档中的下载状态和默认端口以此页为准。
 
@@ -48,3 +50,7 @@ macOS Apple Silicon，UE 5.9.0 CL 61469031。JinCiEditor Development 编译通�
 独立游戏世界固定 60 Hz 模拟通过落水重生、上廊、缺口跳跃、双机关、退水、返回献殿、进入 B1 并折返、风眼登高、回桥和进入正殿。测试在退水后调用一次返回检查点，未覆盖钟楼直接跳下的所有落点。截图模式另行验证水位显示。
 
 编辑器启动日志在加载此地图前记录了 13 条 `LogAutomationTest: Error: Condition failed`，日志没有列出用例名。原因尚未定位。该次编辑器已完成加载，地图检查、MCP 和独立跑图均可正常完成。
+
+## 2026-12-14 建筑版验证
+
+UE 5.9 编辑器通过本机 MCP 回读到 18 个不同的建筑与庭院网格。地图检查为 0 错误、0 警告。独立进程加载 /Game/Maps/L_JinCi，通过原有的全程角色移动测试。采图覆盖献殿出生点、同机位退水对照与院落全景。美术造型、尺度改动和未完成项见 [建筑说明](Art/README.md)。
