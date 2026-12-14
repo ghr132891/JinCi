@@ -1,5 +1,6 @@
 #include "LotusStage.h"
 #include "YiJiangPose.h"
+#include "AltarView.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -10,7 +11,7 @@
 namespace Lotus
 {
     enum Model { Figure, Base, Leaf, Clasp, Pool, Visage, GraceL, GraceR, EddyL, EddyR, DropLamp,
-                 GoldRing, GreenRing, Dragon, PlaneBox, Wedge, ModelCount };
+                 GoldRing, GreenRing, Dragon, PlaneBox, Wedge, Spill, ModelCount };
     enum Finish { CleanWater, SiltWater, Glint, MaterialCount };
 }
 
@@ -27,13 +28,15 @@ ALotusStage::ALotusStage()
         TEXT("/Game/Lotus/SM_YiVisage"),TEXT("/Game/Lotus/SM_YiGraceL"),TEXT("/Game/Lotus/SM_YiGraceR"),
         TEXT("/Game/Lotus/SM_YiEddyL"),TEXT("/Game/Lotus/SM_YiEddyR"),TEXT("/Game/Lotus/SM_YiSpring"),
         TEXT("/Game/Pilgrim/SM_Halo"),TEXT("/Game/Pilgrim/SM_Tide"),TEXT("/Game/Loom/SM_MulingWeight"),
-        TEXT("/Engine/BasicShapes/Cube"),TEXT("/Game/Pilgrim/SM_SealPlinth")})
+        TEXT("/Engine/BasicShapes/Cube"),TEXT("/Game/Pilgrim/SM_SealPlinth"),TEXT("/Game/Altar/SM_AltarSpill")})
     {
         const FString Path=OriginalGold ? FString(Name).Replace(TEXT("/Game/Lotus/"),TEXT("/Game/Regalia/")) : FString(Name);
         ConstructorHelpers::FObjectFinder<UStaticMesh> Asset(*Path);
         Shapes.Add(Asset.Object);
     }
-    for (const TCHAR* Name : {TEXT("/Game/Sanctum/M_ClearTide"),TEXT("/Game/Regalia/M_InkCrest"),
+    const bool Old=AltarView::Original();
+    for (const TCHAR* Name : {Old ? TEXT("/Game/Sanctum/M_ClearTide") : TEXT("/Game/Altar/M_ClearPool"),
+        Old ? TEXT("/Game/Regalia/M_InkCrest") : TEXT("/Game/Altar/M_InkPool"),
         TEXT("/Game/Blockout/MI_Wind")})
     {
         ConstructorHelpers::FObjectFinder<UMaterialInterface> Asset(Name);
@@ -95,6 +98,15 @@ bool ALotusStage::Build()
     UE_LOG(LogTemp,Display,TEXT("JC_REGALIA ready=1 meshes=8 radius=%.0f source=%s"),CoreBlock->GetUnscaledCapsuleRadius(),*RootPath);
     for (auto& P:Petals) P=Create(Leaf);
     for (auto& P:Flood) P=Create(PlaneBox,SiltWater);
+    if (!AltarView::Original())
+    {
+        for (auto& P:Falls)
+        {
+            P=Create(Spill);
+            if (P->GetCollisionEnabled()!=ECollisionEnabled::NoCollision || P->GetGenerateOverlapEvents()) return false;
+        }
+        UE_LOG(LogTemp,Display,TEXT("JC_SILL spill=2 collision=0 tide=%s"),*Surfaces[SiltWater]->GetPathName());
+    }
     for (auto& P:Pads) P=Create(GreenRing);
     for (auto& P:Foam) P=Create(PlaneBox,Glint);
     Edge=Create(GoldRing);
@@ -217,8 +229,16 @@ void ALotusStage::Refresh(const JinCi::Sanctum& B,float Clock,float Dt)
         Place(Flood[I*2],High>80,{0,850.*Side,High-70},{0,0,0},{31,8,1.4});
         const bool Safe=B.Fighting() && (!B.SafeSide() || B.SafeSide()==Side);
         Circle(Pads[I],Safe,{-360,Side*640.,87},144+9*FMath::Sin(3*T),Side*33*T);
-        Place(Foam[I],B.Fighting() && B.Time>=6 && B.Time<10,{0,Side*446.,FMath::Max(80.,High)+4},
-            {0,0,0},{29,.07,.045});
+        // The full-width crest rolls over the upper stone lip at y=450.
+        // Scale only the visual nappe, never the supporting steps or the wet test.
+        if (Falls[I])
+        {
+            const double FlowRate=FMath::Clamp((High-80.)/30.,0.,1.);
+            Place(Falls[I],High>80,{0,Side*450.,H},{0,I ? 0. : 180.,0},
+                  {1.,.15+.85*FMath::Sqrt(FlowRate),FMath::Max(.01,(High-H)/50.)});
+        }
+        Place(Foam[I],B.Fighting() && B.Time>=6 && B.Time<10 && (!Falls[I] || High<=80),
+              {0,Side*446.,FMath::Max(80.,High)+4},{0,0,0},{29,.07,.045});
     }
     const bool Warn=B.Fighting() && B.Time<2;
     // Stay above the 80 cm treads and clear of the opened 241 cm petals.

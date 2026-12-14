@@ -362,3 +362,29 @@ bash Tools/benchmark.sh Regalia127b oldregalia
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/Regalia127[ab].csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/Lotus127[ab].csv
 ```
+
+## 1.28 圣母殿 · 帷影听潮
+
+2026 年 12 月 15 日。苹果 M4、24 GB、Metal、UE 5.9 Mac Development，1920 × 1080，精细地图，独立运行。保留 1.27 版邑姜与 1.26 版沈汀，开发开关 `-JinCiOldAltar` 恢复上一版内殿。第二潮中央 60 厘米、淹水侧 110 厘米，落柱计时 2.000 秒。相机位于 (14158, 391, 7187)，朝向 (0.9023, −0.4190, 0.1018)，水平视场角 55°。采样顺序为旧、新、新、旧。每次只开一个游戏进程，各采 520 帧，去掉前 120 帧。相机位置、前向和上向保持一致。
+
+| 内殿 | 样本 | 平均帧时 ms | 折合帧 / 秒 | P95 ms | GPU ms | 游戏线程 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| AltarOld1 | 400 | 20.91 | 47.83 | 22.69 | 20.47 | 1.70 |
+| AltarOld2 | 400 | 21.34 | 46.86 | 23.36 | 20.88 | 1.65 |
+| 1.27 合并 | 800 | 21.12 | 47.34 | 23.06 | 20.67 | 1.67 |
+| AltarNew1 | 400 | 19.54 | 51.18 | 20.88 | 19.06 | 1.68 |
+| AltarNew2 | 400 | 19.60 | 51.01 | 20.86 | 19.09 | 1.68 |
+| 1.28 合并 | 800 | 19.57 | 51.10 | 20.87 | 19.07 | 1.68 |
+
+用整组木构替换小块拼装后，殿内静态构件由 2,975 件降至 965 件，网格与材质组合由 25 组降至 23 组，支撑碰撞仍为 24 件。GPU 场景实例计数由 3,338 降至 1,328。平均帧时减少 1.55 毫秒，约 7.3%。同时调整了材质、溢流和光照，不能从这组数据单独推断某个改动的收益。仍未达到 60 帧目标。切换场景、跟随角色转身和发行版本需要另测。
+
+```bash
+bash Tools/benchmark.sh AltarOld1 oldaltar
+bash Tools/benchmark.sh AltarNew1 sanctuary
+bash Tools/benchmark.sh AltarNew2 sanctuary
+bash Tools/benchmark.sh AltarOld2 oldaltar
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/AltarOld[12].csv
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/AltarNew[12].csv
+```
+
+复测时要改用未占用的标签。若要复现 1.27 记录中的金身对比，使用 `oldregalia` 和 `oldaltar`，两边均恢复旧内殿。

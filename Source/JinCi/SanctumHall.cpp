@@ -1,4 +1,5 @@
 #include "SanctumHall.h"
+#include "AltarView.h"
 #include "Components/BoxComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -16,7 +17,7 @@ namespace Sanctuary
     constexpr float Elevation[]={14,28,42,56,80};
     constexpr int Steps=UE_ARRAY_COUNT(Elevation);
     constexpr double UpperEdge=LowEdge+(Steps-1)*Tread;
-    enum Form { BlockMesh, ColumnMesh, PetalMesh, Carvings, Doors, Lanterns, Eaves, Lamp, Tablet, FormCount };
+    enum Form { BlockMesh, ColumnMesh, PetalMesh, Carvings, Doors, Lanterns, Eaves, Lamp, Tablet, Shrine, Crown, Lattice, FormCount };
     enum Tint { Flagstone, Marble, Tile, Redwood, Timber, Malachite, Copper, Indigo, Painted, Paper, Native, TintCount };
     constexpr int BatchCount=int(FormCount)*int(TintCount);
 }
@@ -45,7 +46,8 @@ ASanctumHall::ASanctumHall()
         TEXT("/Engine/BasicShapes/Sphere"),TEXT("/Game/Detail/Geometry/SM_Wood_Dragons"),
         TEXT("/Game/Detail/Geometry/SM_ShengMu_Doors"),TEXT("/Game/Detail/Geometry/SM_Shades"),
         TEXT("/Game/Detail/Geometry/SM_ShengMu_Eaves"),TEXT("/Game/Grotto/SM_Lamp"),
-        TEXT("/Game/Grotto/SM_Stele")})
+        TEXT("/Game/Grotto/SM_Stele"),TEXT("/Game/Altar/SM_AltarShrine"),
+        TEXT("/Game/Altar/SM_AltarBent"),TEXT("/Game/Altar/SM_AltarLattice")})
     {
         ConstructorHelpers::FObjectFinder<UStaticMesh> Shape(Path);
         Shapes.Add(Shape.Object);
@@ -56,7 +58,8 @@ ASanctumHall::ASanctumHall()
         TEXT("/Game/Blockout/MI_Gold"),TEXT("/Game/Blockout/MI_Ink"),
         TEXT("/Game/Detail/Materials/M_Scroll"),TEXT("/Game/Regalia/M_AltarSilk")})
     {
-        ConstructorHelpers::FObjectFinder<UMaterialInterface> Surface(Path);
+        ConstructorHelpers::FObjectFinder<UMaterialInterface> Surface(!AltarView::Original() && Surfaces.IsEmpty()
+            ? TEXT("/Game/Altar/M_Paving") : Path);
         Surfaces.Add(Surface.Object);
     }
 }
@@ -83,6 +86,7 @@ void ASanctumHall::Build()
 
     // Render each mesh/material combination as a batch. The stone and wood
     // shaders use world-space grain so adjoining pieces keep the same scale.
+    const bool Old=AltarView::Original();
     TArray<FTransform> Batches[BatchCount];
     auto Instance=[&](Form Type,Tint Color,FVector At,FVector Scale,FQuat Q=FQuat::Identity)
     {
@@ -222,16 +226,16 @@ void ASanctumHall::Build()
         for (double Z : {159.,367.,617.})
             Box({-1490,S*823,Z},{30,795,28},Timber);
     }
-    // From the entry, the real hall's eight carved wooden dragon columns
-    // are seen in front of the deep red shrine wall. Light is concentrated
-    // at its edges, keeping the central actor silhouetted against the niche.
-    Instance(Carvings,Native,{1462,0,0},{.77,.635,1.09});
+    // Leave the dragons at the portico. A dark timber niche takes the place
+    // of the bright discs behind the moving hands and the high curl.
+    if (Old) Instance(Carvings,Native,{1462,0,0},{.77,.635,1.09});
+    else Instance(Shrine,Native,FVector::ZeroVector,FVector::OneVector);
     Box({1509,0,397},{44,2378,801},Redwood);
     for (double Z : {130.,160.,682.,742.})
         Box({1469,0,Z},{50,2480,24},Timber);
     for (double S : {-1.,1.})
     {
-        for (double Y : {363.,659.,968.})
+        if (Old) for (double Y : {363.,659.,968.})
         {
             Instance(Tablet,Native,{1461,S*Y,182},{.77,.65,1.05},ZTurn(180));
             Box({1478,Y*S,643},{43,247,31},Painted);
@@ -270,12 +274,17 @@ void ASanctumHall::Build()
         for (int I=0;I<9;++I)
             Instance(PetalMesh,Copper,At(ZTurn(40*I).RotateVector({.151,0,.246})),FVector(Radius*.00048));
     };
-    Lotus({1465,0,478},179,FQuat::FindBetweenNormals(Up,-FVector::ForwardVector));
+    if (Old) Lotus({1465,0,478},179,FQuat::FindBetweenNormals(Up,-FVector::ForwardVector));
 
     // Interlocked bracket sets. Each successive pair of arms steps inward
     // under the rafters. The painted tie beam rests on the last cap.
     auto Brackets=[&](FVector Seat,FQuat Frame)
     {
+        if (!Old)
+        {
+            Instance(Crown,Native,Seat,FVector::OneVector,Frame);
+            return;
+        }
         auto P=[&](double X,double Y,double Z){ return Seat+Frame.RotateVector({X,Y,Z}); };
         Box(Seat,{74,70,32},Redwood,Frame);
         Box(P(0,0,15),{83,79,10},Copper,Frame);
@@ -320,6 +329,11 @@ void ASanctumHall::Build()
             Brackets(Base+Up*610,ZTurn(S>0 ? 180. : 0.));
             if (I==4) continue;
             const double Mid=X+170;
+            if (!Old)
+            {
+                Instance(Lattice,Native,{Mid,1210*S,486},FVector::OneVector,ZTurn(S>0 ? 180. : 0.));
+                continue;
+            }
             Box({Mid,1231*S,486},{303,20,246},Marble);
             for (double Z : {382.,522.,594.})
                 Box({Mid,1197*S,Z},{302,26,13},Redwood);
@@ -341,8 +355,8 @@ void ASanctumHall::Build()
             Box({0,S*(1127-A),Z},{3040,7,32},Painted);
             Box({0,S*(1121-A),Z-17},{3040,7,4},Copper);
             Box({S*(1432-A),0,Z},{68,2320,56},Redwood);
-            Box({S*(1395-A),0,Z},{8,2308,35},Painted);
-            Box({S*(1392-A),0,Z-23},{13,2310,5},Copper);
+            Box({S*(1395-A),0,Z},{8,2308,35},Old || S<0 ? Painted : Timber);
+            if (Old || S<0) Box({S*(1392-A),0,Z-23},{13,2310,5},Copper);
         }
         for (int I=-3;I<=3;++I)
             Brackets({S*1452,I*334.,610},ZTurn(S*90));
@@ -362,7 +376,8 @@ void ASanctumHall::Build()
             Rod({.80*U,S*1056,666},{.80*U,S*1034,742},8,Copper);
         }
         for (double X : {-821.,821.})
-            Light({X,S*879,429},Amber,840,581);
+            if (Old) Light({X,S*879,429},Amber,840,581);
+            else Light({X,S*1058,474},FLinearColor(.65,.79,1.),S>0 ? 3600 : 2150,792);
         Light({-1275,S*361,408},Amber,1540,605);
     }
     // The two hollow eaves rings reuse the carved tile ends from Shengmu.
@@ -407,11 +422,11 @@ void ASanctumHall::Build()
             const FQuat Q=ZTurn(45*I);
             Box(A-Up*8,{114,84,70},Redwood,ZTurn(45*I-22.5));
             Beam(A,A-Q.RotateVector({96,-39,-67}),26,26,Redwood);
-            if (!Tier) Lotus((A+B)*.5-Up*31,44,Q*FQuat(FVector::ForwardVector,UE_DOUBLE_PI));
+            if (!Tier && Old) Lotus((A+B)*.5-Up*31,44,Q*FQuat(FVector::ForwardVector,UE_DOUBLE_PI));
         }
     }
-    Light({-292,-223,643},FLinearColor(1,.724,.457),7100,811);
-    Light({121,241,483},Moon,7640,705);
+    Light({-292,-223,643},FLinearColor(1,.724,.457),Old ? 7100 : 6450,811);
+    Light({121,241,483},Moon,Old ? 7640 : 8950,705);
 
     int32 Count=0;
     for (int I=0;I<BatchCount;++I)
@@ -424,6 +439,7 @@ void ASanctumHall::Build()
         Piece->SetStaticMesh(Shapes[I/TintCount]);
         if (I%TintCount!=Native) Piece->SetMaterial(0,Surfaces[I%TintCount]);
         if (I/TintCount==Lanterns) Piece->SetMaterial(2,Surfaces[Paper]);
+        if (!Old && I/TintCount==Lattice) Piece->SetCastShadow(false);
         Piece->SetCanEverAffectNavigation(false);
         Piece->SetGenerateOverlapEvents(false);
         Piece->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -432,6 +448,9 @@ void ASanctumHall::Build()
         Sections.Add(Piece);
         Count+=Group.Num();
     }
+    UE_LOG(LogTemp,Display,TEXT("JC_ALTAR original=%d niche=%d corbels=%d grilles=%d"),
+           Old,Batches[int(Shrine)*int(TintCount)+int(Native)].Num(),Batches[int(Crown)*int(TintCount)+int(Native)].Num(),
+           Batches[int(Lattice)*int(TintCount)+int(Native)].Num());
     UE_LOG(LogTemp,Display,TEXT("JC_SANCTUM_HALL pieces=%d batches=%d supports=%d ready=%d"),
            Count,Sections.Num(),Supports.Num(),Ready());
 }

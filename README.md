@@ -16,6 +16,8 @@ UE 5.9.0 C++ 第三人称动作解谜原型。新旅程从山门开始，经水�
 
 两条支线可分别完成。走水宫能取得铜楔与蓑衣，走高梁能布置盘龙柱。净化邑姜之影后，可回访庭院或在殿前按 E 独立重演。高梁侧廊和独立绕行窄道、完整结算和演出、按键重映射、单独删除旅程与发行包尚未完成。
 
+**1.28　圣母殿 · 帷影听潮**　从朱柱间看进去，暗红的帷幔衬着邑姜的金冠，悬灯下的窗格映在水面上。按 G 破甲，第二潮会从一侧石台漫下来。找青环辨认安全侧。[可编辑模型](Art/JinCi_Altar.blend)　·　[UE 网格与材质](Content/Altar)　·　[实景依据与拍摄方法](Art/Sanctum.md)。运行 `bash Tools/jinci.sh sanctum detail 3` 可直接进入终战。
+
 **1.27　邑姜之影 · 浊水金身**　对照 FigJam 第 23 区的金身与第 26 区的阶段设定，重塑火焰冠、闭目金面、垂掌披帛与腰下回卷的黑水。[Blender 源模型](Art/JinCi_YiJiangLotus.blend)　·　[UE 资产](Content/Lotus)　·　[净空与复拍](Art/Sanctum.md)。运行 `bash Tools/jinci.sh sanctum detail 3`，确认交锋后先按 G 观察落柱，再按 Q 看黑水从膝前退尽。
 
 **1.26　沈汀 · 佩珩**　转到沈汀脸前看眉眼、鼻梁和唇颏，绕过鬓角能看到耳廓和簪坠。交领旁的一只飞鹭朝着盘扣，腰带下悬着弧形佩玉。查看 [Blender 源模型](Art/JinCi_ShenTingHeng.blend)、[UE 蒙皮网格](Content/Heng/SK_ShenTingHeng.uasset)、[动作与眼睑复验](Art/PilgrimRig.md)和[第一章实机图](Design/晋水崇影-完整游戏策划案.html#chapter-01)。在开发版启动参数中加入 `-JinCiOldLan` 可加载上一版。

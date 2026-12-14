@@ -30,6 +30,7 @@ private:
     Piece *Idol=nullptr,*Throne=nullptr,*Lock=nullptr,*Stain=nullptr;
     Piece *Head=nullptr,*Arms[2]={},*Eddies[2]={},*Spring=nullptr;
     Piece *Petals[8]={},*Flood[3]={},*Pads[2]={},*Foam[2]={};
+    Piece *Falls[2]={};
     Piece *Edge=nullptr,*Ring=nullptr,*Halo=nullptr,*Afterglow=nullptr,*Impact=nullptr;
     Piece *Pillar=nullptr,*Bronze=nullptr,*Heart=nullptr;
     class UPointLightComponent* Glow=nullptr;

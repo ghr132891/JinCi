@@ -62,6 +62,8 @@ def inspect_log(name, *markers, zones=("walk", "court")):
     require("JC_CHILONG meshes=8 collision=0 original=0 preserved=1" in text, f"{name} 盘龙柱显示或碰撞异常")
     require("JC_PILGRIM mesh=SK_ShenTingHeng collision=0" in text, f"{name} 沈汀模型或显示网格碰撞有误")
     inspect_garden(name, text, zones)
+    if REGALIA in markers:
+        inspect_altar(name, text)
     return text
 
 
@@ -92,6 +94,26 @@ MIRE = "JC_MIRE mesh=SK_Abyss bones=25 limbs=4 collision=0 faces=309158"
 WELL = "JC_WELL original=0 ready=1 bents=14 lamps=14 water=-860"
 NUO = "JC_NUO body=SM_NuoBody mask=SM_NuoMask link=SM_NuoLink votive=SM_NuoVotive"
 REGALIA = "JC_REGALIA ready=1 meshes=8 radius=205 source=/Game/Lotus/"
+
+
+def inspect_altar(name, text, *, old_altar=False, old_regalia=False):
+    # Retries rebuild the hall. Match each set in order, including the absence
+    # of spill meshes in the original hall, even if lighting stays active.
+    events = re.findall(r"\bJC_(?:ALTAR|SANCTUM_HALL|REGALIA|SILL) [^\r\n]*", text)
+    altar = ("JC_ALTAR original=1 niche=0 corbels=0 grilles=0" if old_altar else
+             "JC_ALTAR original=0 niche=1 corbels=32 grilles=16")
+    idol = REGALIA.replace("/Lotus/", "/Regalia/") if old_regalia else REGALIA
+    sill = "JC_SILL spill=2 collision=0 tide=/Game/Altar/M_InkPool.M_InkPool"
+    step = 3 if old_altar else 4
+    require(events and len(events) % step == 0, f"{name} 内殿装配记录不完整")
+    for i in range(0, len(events), step):
+        require(events[i] == altar, f"{name} 神龛、斗拱或窗格数量异常 {events[i]}")
+        require(re.fullmatch(r"JC_SANCTUM_HALL pieces=[1-9]\d* batches=[1-9]\d* supports=24 ready=1", events[i+1]),
+                f"{name} 内殿构件或碰撞支撑异常 {events[i+1]}")
+        require(events[i+2] == idol, f"{name} 邑姜模型或碰撞半径异常 {events[i+2]}")
+        if not old_altar:
+            require(events[i+3] == sill, f"{name} 水帘、碰撞或池水材质异常 {events[i+3]}")
+    require("JC_LIGHT region=sanctuary" in text, f"{name} 缺少内殿光照")
 
 
 def inspect_pond(log):
@@ -208,7 +230,7 @@ def main():
                           f"JC_PASS sanctum traversal mask={mask}", zones=("court",))
         if mask == 0:
             require("JC_SANCTUM_RETRY" in log, "未验证无准备重试")
-    pad = inspect_log("controller", "JC_PAD move=", "JC_PAD_PASS journal=1 sticks=2 lesson=15",
+    pad = inspect_log("controller", REGALIA, "JC_PAD move=", "JC_PAD_PASS journal=1 sticks=2 lesson=15",
                       "jump=1 pause=1 cups=1 hall=3 keys=1 settings=5 hold=1 resume=1 exit=1 tower=7", "JC_LIGHT region=approach",
                       "JC_LIGHT region=original", "JC_PAD_DISCONNECTED fight=1 keyboard=1",
                       "JC_PAD_FOCUS airborne=1 inactive=1 explicit=1",

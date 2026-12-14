@@ -231,6 +231,39 @@ void TestTide()
     assert(E.Wave && E.Damage==30 && !E.WetDamage);
 }
 
+// LotusStage uses the 80 cm upper tread as the overflow threshold. Sample
+// both rise and retreat, including the exact instants the lip is level.
+void TestOverflow(int Hz)
+{
+    for (bool Clean : {false,true})
+    {
+        Trial T(3);
+        for (int Frame=0; Frame<=14*Hz; ++Frame)
+        {
+            T.B.Time=double(Frame)/Hz;
+            assert(T.B.WaterHeight(-1)<=60 && T.B.WaterHeight(1)<=60);
+        }
+        T.B.Time=0;
+        T.Cast(Clean,true);
+        T.Resume();
+        for (int Cycle=0; Cycle<2; ++Cycle)
+        {
+            T.B.Cycle=Cycle;
+            const int Dry=Cycle ? 1 : -1;
+            for (int Frame=0; Frame<=12*Hz; ++Frame)
+            {
+                T.B.Time=double(Frame)/Hz;
+                const double Low=T.B.WaterHeight(0), High=T.B.WaterHeight(-Dry);
+                assert(T.B.SafeSide()==Dry && T.B.WaterHeight(Dry)==Low && Low<=60);
+                assert((High>80)==(Frame*2>15*Hz && Frame*2<21*Hz));
+                const double Gap=High-Low;
+                assert(Gap>=0 && Gap<=50);
+                if (High>80) assert(Low>42.5 && Gap>37.5);
+            }
+        }
+    }
+}
+
 void TestPriorityAndRetry()
 {
     // Simulate a valid last seal, lethal wave and full second of black water
@@ -461,6 +494,6 @@ int main()
     TestPriorityAndRetry();
     TestEnding();
     TestRecoil();
-    for (int Hz:{30,60,120,144}) { TestRate(Hz); TestApparition(Hz); }
+    for (int Hz:{30,60,120,144}) { TestRate(Hz); TestApparition(Hz); TestOverflow(Hz); }
     std::puts("PASS sanctum: apparition and purification, 1000 pillar thresholds, echo/armor, tide, priority, retry, endings, isolated replay and dry routes 28/20/6/5 at 30/60/120/144 Hz");
 }

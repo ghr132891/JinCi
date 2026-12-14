@@ -2,6 +2,50 @@
 
 [Blender 源文件](JinCi_Sanctum.blend)　·　[UE 资产](../Content/Sanctum)　·　[建模与导出](../Tools/sanctum.py)　·　[UE 导入与回读](../Tools/sanctum_import.py)
 
+## 1.28　圣母殿 · 帷影听潮
+
+[Blender 源文件](JinCi_Altar.blend)　·　[UE 资产](../Content/Altar)　·　[内殿装配](../Source/JinCi/SanctumHall.cpp)　·　[潮水与莲座](../Source/JinCi/LotusStage.cpp)　·　[九种材质](../Tools/altar_import.py)　·　[性能记录](Performance.md)
+
+### 从实景到终战
+
+[人民网的晋祠介绍](https://culture.people.com.cn/n1/2020/0718/c1013-31788263.html)和[厦门大学建筑与土木工程学院的记录](https://arch.xmu.edu.cn/info/1161/19204.htm)帮助确定殿中央开敞、抬头能看清梁架、后方有神龛这三层空间关系。[山西画报的殿内图文](https://sxhbw.com.cn/web/c/a/content_314.shtml)可对照龛旁塑像与周边陈设。游戏保留通向莲座的空地，左右以朱柱、木格和灯笼引导视线。后龛中央留暗，让一高一低的黑水和金冠都落在帷幔前。
+
+[晋祠圣母殿相关研究](https://icomoschina.org.cn/Upload/File/202108/20210804181048_6645.pdf#page=60)中的外檐出挑给了柱顶做法的参考。内殿的彩绘斗拱按游戏柱距重新排布。束起的帷幔、窗光、莲座、配重与台阶溢流均是本作演绎。没有按测绘比例重建古建，也没有把真实塑像置入战斗。金身和腰下水祟沿用 1.27 对 [FigJam](https://www.figma.com/board/PNWXKxLCyifCOk1F9SKIZC/JinCi?node-id=0-1) 第 23 和 26 区的解读。
+
+### 四件源模型
+
+| 模型 | 单件三角面 | 布置数 | 在殿内的作用 |
+| --- | ---: | ---: | --- |
+| [后龛](../Tools/altar_shrine.py) | 63,968 | 1 | 八扇木格围合暗红帷幔，束带、帷顶和绦穗保留立体轮廓 |
+| [柱顶斗拱](../Tools/altar_bent.py) | 9,016 | 32 | 两侧各九组，两端各七组，柱头标高 610 厘米 |
+| [槛窗](../Tools/altar.py) | 3,436 | 16 | 上部菱花与铜钉，下部直棂与冷色窗纸 |
+| [溢流水帘](../Tools/altar.py) | 46,034 | 2 | 左右各备一件，第二潮仅淹水侧显示，视觉网格不参与碰撞 |
+
+Blender 重新打开源文件后，四件合计 122,454 个三角面，按 51 个对象全部展开为 499,524 个三角面。源文件同时摆出两侧水帘，便于逐侧检查。四件原型分成 1,294 个闭合实体，检查各实体有向体积、同一实体内不相邻三角面的相交、材质槽、顶点色、位置和方向。构件搭接允许在转角、龛顶及墙后水线处相交。检查范围不含角色运动。
+
+中央水面宽 900 厘米。高台面为 80 厘米，第二潮淹水侧最高 110 厘米，低处最高 60 厘米。用 621 个横向采样点检查水帘的上下缘，初涨时下缘先被台阶挡住，满潮时沉入中央水面。单独测试左右两侧和五种水位。帷幔为静态布面，窗光是石板材质上的斜向投影，灯笼、柱子和金身采用简化的反射计算。水面不追踪移动的沈汀，也不模拟流体碰撞。
+
+### 生成与验收
+
+在仓库根目录执行。已有源文件时先用只读检查。生成脚本的 `--draft` 只把草稿、FBX 与清单输出到 `Saved/Altar/mesh`。仅在没有正式文件时使用 `--publish`。导入脚本默认只读，另加 `-JinCiAltarApply` 才会补建缺失资产，保留已有同名资源。
+
+```bash
+BLENDER=/Applications/Blender.app/Contents/MacOS/Blender
+"$BLENDER" -b --disable-autoexec Art/JinCi_Altar.blend --python-exit-code 1 -P Tools/altar_check.py -- --strict
+"$BLENDER" -b --factory-startup --python-exit-code 1 -P Tools/altar.py -- --draft
+E="/Users/Shared/Epic Games/UE_5.9/Engine"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+  -ModelContextProtocolPort=8611 -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiImportRafters -JinCiAltar \
+  '-ini:Engine:[ConsoleVariables]:Interchange.FeatureFlags.Import.FBX=False' \
+  -run=pythonscript -script="$PWD/Tools/altar_import.py" -nullrhi -unattended -nop4 -nosound \
+  -NoSplash -NoShaderCompile -NoLiveCoding -stdout -FullStdOutLogOutput
+bash Tools/altar_study.sh old
+bash Tools/altar_study.sh new
+bash Tools/altar_reel.sh
+```
+
+两轮以同一版金身、同一台相机和相同水位拍摄。开发参数 `-JinCiOldAltar` 切回 1.27 的内殿、灯光、水面与提示位置。新旧静帧分别写入 `Saved/ArtReview/1.28` 及其 `before` 子目录。四段连续移动镜头输出到 `Saved/ArtReview/JinCi-Altar-1.28.mp4`。实机对照再看 Hall、Lotus、Bloom、Tide 和 Clear，确认提示不会遮住冠尖与面部。
+
 ## 1.27　邑姜之影 · 浊水金身
 
 [可编辑源文件](JinCi_YiJiangLotus.blend)　·　[UE 资产](../Content/Lotus)　·　[金身与冠饰](../Tools/lotus_head.py)　·　[衣袍与手部](../Tools/lotus_robe.py)　·　[黑水](../Tools/lotus_silt.py)　·　[表面材质](../Tools/lotus_materials.py)

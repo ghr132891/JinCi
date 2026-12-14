@@ -3,6 +3,7 @@
 #include "Engine/Engine.h"
 #include "LotusStage.h"
 #include "SanctumHall.h"
+#include "AltarView.h"
 
 using namespace JinCi;
 
@@ -82,16 +83,19 @@ void ACourtHUD::DrawEncounter(const ACourtRunner& R,float S,float W,float H)
         Gauge(92,104,155,P.Breath/100.f,Jade);
         Text(FString::FromInt(P.Life),277,66,Paper);
         Text(FString::FromInt(int(P.Breath)),277,94,Paper);
-        Box(Mid-244,24,488,109,Ink);
-        Text(FString::Printf(TEXT("邑 姜 之 影      /      第 %s 潮      %d"),B.Phase==1 ? TEXT("一") : TEXT("二"),B.Mist),Mid,33,Gold,1.31f);
-        Gauge(Mid-214,66,428,B.Mist/1000.f,B.Open() ? Jade : Red);
+        // Keep the crown and eyes below a shallower status strip. Spare
+        // text goes beside the action, clear of the hands and the centre.
+        const bool Tall=AltarView::Original();
+        Box(Mid-244,Tall ? 24 : 10,488,Tall ? 109 : 69,Ink);
+        Text(FString::Printf(TEXT("邑 姜 之 影      /      第 %s 潮      %d"),B.Phase==1 ? TEXT("一") : TEXT("二"),B.Mist),Mid,Tall ? 33 : 13,Gold,Tall ? 1.31f : 1.10f);
+        Gauge(Mid-214,Tall ? 66 : 38,428,B.Mist/1000.f,B.Open() ? Jade : Red);
         const bool Warn=B.Time<2 || (B.Time>=6 && B.Time<8);
         const FString Tide=B.Time<2 ? FString::Printf(TEXT("双环    %.1f 秒"),2-B.Time) :
             B.Time<6 ? (B.Open() ? TEXT("莲座已开") : TEXT("莲瓣合拢")) :
             B.Time<8 ? FString::Printf(TEXT("浪至    %.1f 秒"),8-B.Time) : B.Time<10 ? TEXT("潮顶") : TEXT("退潮");
         const FString Shell=B.Broken ? TEXT("已破甲") : B.Window>0 ?
             FString::Printf(TEXT("开甲  %.1f 秒"),B.Window) : FString::Printf(TEXT("自开  %d / 2"),B.Missed);
-        Text(Tide+TEXT("      ·      ")+Shell+(R.Locked==13 ? TEXT("    /    已锁定") : TEXT("")),Mid,89,Warn ? Gold : Paper,1.14f);
+        Text(Tide+TEXT("      ·      ")+Shell+(R.Locked==13 ? TEXT("    /    已锁定") : TEXT("")),Mid,Tall ? 89 : 49,Warn ? Gold : Paper,Tall ? 1.14f : 1.04f);
         Box(W-313,24,289,108,Ink);
         Box(W-27,24,3,108,Jade);
         Text(B.Clean ? TEXT("Q   铜楔已用   ·   清水") : Wedge ? TEXT("Q   镇水铜楔   ·   净水") : TEXT("Q   铜楔未取得"),W-168,36,Wedge ? Jade : Faint);
@@ -110,8 +114,9 @@ void ACourtHUD::DrawEncounter(const ACourtRunner& R,float S,float W,float H)
         Text(TEXT("左键  施印      右键  回响      Shift  闪避      F  锁定      1  饮泉      R  暂停或撤离"),Mid,H-55,Faint,1.10f);
         if (R.MessageFor>0)
         {
-            Box(Mid-220,146,440,36,Ink);
-            Text(R.Notice,Mid,153,Gold,1.13f);
+            const float Top=Tall ? 146.f : H-167.f;
+            Box(Mid-220,Top,440,36,Ink);
+            Text(R.Notice,Mid,Top+7,Gold,1.13f);
         }
     }
     if (R.Passage>0) Box(0,0,W,H,FLinearColor(.008,.033,.042,R.Passage*1.94f));

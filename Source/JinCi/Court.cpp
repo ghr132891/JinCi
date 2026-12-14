@@ -303,6 +303,8 @@ void ACourtRunner::BeginPlay()
               FParse::Param(FCommandLine::Get(),TEXT("JinCiPorticoReel")) ? 220 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiQinianReel")) ? 280 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiChiLongReel")) ? 280 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiAltarStudy")) ? 350 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiAltarReel")) ? 351 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiWellStudy")) ? 330 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiWellReel")) ? 331 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiTheatreStudy")) ? 230 :
@@ -1766,7 +1768,7 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
 #if !UE_BUILD_SHIPPING
-    if (Stage==250 || (Stage==251 && TestInput==0))
+    if (Stage==250 || ((Stage==251 || Stage==350 || Stage==351) && TestInput==0))
     {
         if (auto* HUD=CastChecked<APlayerController>(Controller)->GetHUD()) HUD->bShowHUD=false;
         Apply(Progress,PondAction::SouthMechanism);
@@ -1787,6 +1789,59 @@ void ACourtRunner::TakeProof(float Dt)
             }
             SetActorLocation(Lotus::Center+FVector(-935,-707,175),false,nullptr,ETeleportType::TeleportPhysics);
         }
+    }
+    if (Stage==350 || Stage==351)
+    {
+        const bool Movie=Stage==351;
+        const int Count=Movie ? 90 : 1;
+        const int Take=TestInput/(Count+30), Offset=TestInput%(Count+30)-30;
+        if (Take==4)
+        {
+            if (!Boss.Broken || Boss.Clean || Boss.Phase!=2 || Boss.WaterHeight(1)!=110 ||
+                Boss.WaterHeight(0)!=60 || !Hall || !Hall->Ready())
+                UE_LOG(LogTemp,Error,TEXT("JC_FAIL altar crest"));
+            UE_LOG(LogTemp,Display,TEXT("JC_ALTAR_END shots=%d phase=%d tide=%.1f side=%.1f"),
+                   Count*4,Boss.Phase,Boss.WaterHeight(0),Boss.WaterHeight(1));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        struct Detail { const TCHAR* Name; FVector A,B,Target; float Fov; };
+        static const Detail Views[]={
+            {TEXT("Niche"),{539,-491,241},{709,301,339},{1440,0,358},79},
+            {TEXT("Corbels"),{-499,545,468},{234,648,492},{0,1132,686},65},
+            {TEXT("Shutters"),{-852,-372,259},{-221,-581,273},{-599,-1188,433},72},
+            {TEXT("Spill"),{-796,43,219},{-482,137,164},{-40,413,114},72}
+        };
+        const auto& V=Views[Take];
+        if (Take==3 && Offset==-30)
+        {
+            SanctumInput Keys;
+            Keys.G=true;
+            if (!Boss.Begin(Spirit)) UE_LOG(LogTemp,Error,TEXT("JC_FAIL altar begin"));
+            Boss.Step(0.,Keys,Spirit);
+            Keys.G=false;
+            Keys.Skip=true;
+            Boss.Step(0.,Keys,Spirit);
+            Boss.Time=Movie ? 5.04 : 7.26;
+            // The free camera remains independent of the player on the dry bank.
+            SetActorLocation(Lotus::Center+FVector(-1025,-737,176),false,nullptr,ETeleportType::TeleportPhysics);
+            LotusActor->Refresh(Boss,Time,2.f);
+        }
+        const double Mix=Movie ? FMath::SmoothStep(0.,89.,double(Offset)) : .5;
+        const FVector Eye=Lotus::Center+FMath::Lerp(V.A,V.B,Mix);
+        const FVector Focus=Lotus::Center+V.Target;
+        if (Offset==-30) ArtCamera(Eye,Focus,V.Fov);
+        else if (Movie)
+            if (auto* Camera=Cast<ACameraActor>(CastChecked<APlayerController>(Controller)->GetViewTarget()))
+                Camera->SetActorLocationAndRotation(Eye,(Focus-Eye).Rotation());
+        if (Offset>=0)
+        {
+            const FString Name=Movie ? FString::Printf(TEXT("Altar/reel/Altar_%04d.png"),Take*90+Offset)
+                                     : FString::Printf(TEXT("JinCi_%s.png"),V.Name);
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/Name,false,false);
+        }
+        ++TestInput;
+        return;
     }
     if (Stage==251)
     {

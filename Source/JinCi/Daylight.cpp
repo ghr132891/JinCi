@@ -1,4 +1,5 @@
 #include "Daylight.h"
+#include "AltarView.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/SkyLightComponent.h"
@@ -110,6 +111,14 @@ void FJinCiDaylight::Apply(UWorld* World,bool Enabled,bool Approach,bool Fast,bo
         V.AOPower=2.13f;
         V.Vignette=.36f;
         V.ShadowGain=FVector4(.92,.962,1.03,1.);
+        if (!AltarView::Original())
+        {
+            V.SkyPower*=1.14f;
+            V.BouncePower*=1.31f;
+            V.AORadius=62.f;
+            V.AOPower=2.35f;
+            V.Vignette=.273f;
+        }
     }
     else if (Next==ELook::Loft)
     {
