@@ -4,8 +4,8 @@ set -euo pipefail
 set -C  # Also refuse a competing writer that appears after the existence check.
 export LC_ALL=C
 cd "$(dirname "$0")/.."
-if [[ ( $# != 1 && $# != 2 ) || ( ${2:-court} != court && ${2:-court} != oldyun && ${2:-court} != oldlan && ${2:-court} != sanctuary && ${2:-court} != cypress && ${2:-court} != oldtree && ${2:-court} != cistern && ${2:-court} != oldmire && ${2:-court} != oldcourt && ${2:-court} != columns && ${2:-court} != oldcolumns && ${2:-court} != theatre && ${2:-court} != oldtheatre && ${2:-court} != well && ${2:-court} != oldwell && ${2:-court} != gallery ) || ! ${1:-} =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ]]; then
-    echo "Usage: bash Tools/benchmark.sh LABEL [court|oldlan|oldyun|sanctuary|cypress|oldtree|cistern|oldmire|oldcourt|columns|oldcolumns|theatre|oldtheatre|well|oldwell|gallery] (1-64 letters, digits, _ or -, start with a letter or digit)" >&2
+if [[ ( $# != 1 && $# != 2 ) || ( ${2:-court} != court && ${2:-court} != oldyun && ${2:-court} != oldlan && ${2:-court} != sanctuary && ${2:-court} != oldregalia && ${2:-court} != cypress && ${2:-court} != oldtree && ${2:-court} != cistern && ${2:-court} != oldmire && ${2:-court} != oldcourt && ${2:-court} != columns && ${2:-court} != oldcolumns && ${2:-court} != theatre && ${2:-court} != oldtheatre && ${2:-court} != well && ${2:-court} != oldwell && ${2:-court} != gallery ) || ! ${1:-} =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ]]; then
+    echo "Usage: bash Tools/benchmark.sh LABEL [court|oldlan|oldyun|sanctuary|oldregalia|cypress|oldtree|cistern|oldmire|oldcourt|columns|oldcolumns|theatre|oldtheatre|well|oldwell|gallery] (1-64 letters, digits, _ or -, start with a letter or digit)" >&2
     exit 2
 fi
 E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
@@ -40,8 +40,9 @@ elif [[ $room == theatre || $room == oldtheatre || $room == well || $room == old
         scene+=(-JinCiOldTheatre)
     fi
     expected='JC_BENCH point=rafters ready=1 input=0 save=0'
-elif [[ $room == sanctuary ]]; then
+elif [[ $room == sanctuary || $room == oldregalia ]]; then
     scene=(-JinCiSanctum -JinCiMask=2)
+    if [[ $room == oldregalia ]]; then scene+=(-JinCiOldRegalia); fi
     expected='JC_BENCH point=sanctuary phase=2 water=60 side=110 input=0 save=0'
 elif [[ $room == oldcourt || $room == columns || $room == oldcolumns ]]; then
     if [[ $room != columns ]]; then
@@ -87,8 +88,9 @@ from Tools.check_playtest import inspect_garden
 
 log = Path(sys.argv[1])
 text = log.read_text(errors="replace")
-if sys.argv[2]=="sanctuary":
-    if not all(marker in text for marker in ("JC_LIGHT region=sanctuary", "JC_REGALIA ready=1 meshes=8 radius=205",
+if sys.argv[2] in ("sanctuary","oldregalia"):
+    source="Regalia" if sys.argv[2]=="oldregalia" else "Lotus"
+    if not all(marker in text for marker in ("JC_LIGHT region=sanctuary", f"JC_REGALIA ready=1 meshes=8 radius=205 source=/Game/{source}/",
                                             "JC_SANCTUM_HALL pieces=", "JC_ART_CAMERA eye=")):
         raise SystemExit(f"{log}: missing altar, fixed camera or hall lighting")
 elif sys.argv[2] in ("theatre","oldtheatre","well","oldwell","gallery"):

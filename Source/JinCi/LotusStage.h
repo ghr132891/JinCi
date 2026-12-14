@@ -35,5 +35,5 @@ private:
     class UPointLightComponent* Glow=nullptr;
     UPointLightComponent* SpringLight=nullptr;
     float LotusAngle=0,ImpactTime=-1,PurifyTime=-1;
-    bool WasClean=false,WasBroken=false;
+    bool WasClean=false,WasBroken=false,OriginalGold=false;
 };

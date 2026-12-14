@@ -11,8 +11,9 @@ import json
 import numpy as np
 
 root=Path(__file__).resolve().parents[1]
-current=Path(bpy.data.filepath).stem in ('Regalia','JinCi_YiJiangRegalia')
-src=root/('Saved/Regalia/mesh' if current else 'Saved/Veil')
+lotus=Path(bpy.data.filepath).stem in ('Lotus','JinCi_YiJiangLotus')
+current=lotus or Path(bpy.data.filepath).stem in ('Regalia','JinCi_YiJiangRegalia')
+src=root/('Saved/Lotus/mesh' if lotus else 'Saved/Regalia/mesh' if current else 'Saved/Veil')
 meta=json.loads((src/'parts.json').read_text())
 expected={'SM_Yi'+k for k in ('Vesture','GraceL','GraceR','Visage','Spate','EddyL','EddyR','Spring')}
 scene=bpy.context.scene
@@ -145,4 +146,63 @@ if current:
         peak=points[:,2].max()*(1. if part=='Spate' else 1.099)-sink*.999
         assert peak<0 and radius<205., (part,radius,peak)
         print('JC_REGALIA_SINK',part,'max_at_hide=%.3f radius=%.3f'%(peak,radius))
+    if lotus:
+        # Check the actual hand surfaces, including nails and rings. Sweep
+        # the full range of motion even when the hall is paused mid-spell.
+        # The shoulder turns by pitch/roll/yaw, the whole assembly by yaw.
+        # Bounds use roll samples padded by the extreme rotation arc; the
+        # falling water is swept vertically all the way to the floor.
+        for name in ('SM_YiGraceL','SM_YiGraceR'):
+            hand=scene_objects[name]
+            hand=hand[(hand[:,:,0].max(1)>50*.86)&(hand[:,:,2].min(1)<326*.86)]
+            assert len(hand)>3000
+            side=1 if name.endswith('L') else -1
+            pivot=np.array([0.,55.*side,436.])*.86
+            x,y,z=np.moveaxis(hand-pivot,2,0)
+            radius=np.hypot(y,z)
+            # UE roll about +X is clockwise. Roll is -side * gesture.
+            # Bound pitch and both yaw terms by horizontal and axial travel.
+            drift=radius*np.radians(.5)
+            pitch,yaw,face=np.radians([1.5,1.2,1.4])
+            # Group adjacent triangles in narrow depth bands. One large box
+            # would fill the void beneath an open palm with the wrist.
+            bands=np.floor(hand.mean(1)/6)
+            index=np.lexsort(bands.T)
+            edges=np.r_[0,np.where((np.diff(bands[index],axis=0)!=0).any(1))[0]+1]
+            def reduce(arr,op):
+                return op.reduceat(op.reduce(arr,axis=1)[index],edges,axis=0)
+            limits=[]
+            for angle in np.arange(-5.,11.)*side:
+                r=np.radians(angle)
+                u,v=y*np.cos(r)-z*np.sin(r),y*np.sin(r)+z*np.cos(r)
+                rotated=np.stack([x,u,v],axis=2)
+                # For each axis |sin(a)| <= |a| and 1-cos(a) <= a*a/2.
+                dx=(abs(v)+drift)*pitch+abs(x)*pitch*pitch*.5
+                dz=drift+abs(x)*pitch+(abs(v)+drift)*pitch*pitch*.5
+                dy=drift+(abs(x)+dx)*yaw+(abs(u)+drift)*yaw*yaw*.5
+                dx+=(abs(u)+drift)*yaw+(abs(x)+dx)*yaw*yaw*.5
+                du=(abs(x)+dx)*face+(abs(u+pivot[1])+dy)*face*face*.5
+                dx+=(abs(u+pivot[1])+dy)*face+(abs(x)+dx)*face*face*.5
+                delta=np.stack([dx,dy+du,dz],axis=2)
+                lo=reduce(rotated-delta,np.minimum)+pivot-[0.,0.,1.5]
+                hi=reduce(rotated+delta,np.maximum)+pivot+[0.,0.,2.6]
+                limits.append((lo,hi))
+            lo,hi=map(np.vstack,zip(*limits))
+            for part in ('Spate','EddyL','EddyR'):
+                pts=scene_objects['SM_Yi'+part]
+                travel=np.linalg.norm(pts[:,:,:2],axis=-1).max(1)*np.radians(1.7 if part=='Spate' else 4.)
+                expansion=np.column_stack([travel,travel,np.zeros(len(pts))])
+                low,high=pts.min(1)-expansion,pts.max(1)+expansion
+                low[:,2]=0.
+                if part!='Spate':high[:,2]*=1.099
+                # Spatial pruning. Treat a gap beyond the 12 cm band as 12.
+                ids=np.maximum(low-hi.max(0),lo.min(0)-high).max(1)<12.
+                dist=12.
+                for a0,b0 in zip(low[ids],high[ids]):
+                    near=np.maximum(a0-hi,lo-b0).max(1)
+                    if near.min()<dist:
+                        dist=near.min()
+                        worst=(lo[near.argmin()],hi[near.argmin()],a0,b0)
+                print('JC_LOTUS_HAND',name,part,'tris',len(hand),'gap',round(float(dist),3))
+                assert dist>1.,(name,part,dist,np.array(worst).round(1))
 print('JC_READBACK_YI_OK',gap)

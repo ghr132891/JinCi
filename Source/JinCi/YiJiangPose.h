@@ -19,6 +19,11 @@ struct YiJiangPose
         const double Fall=std::clamp(Impact/.45,0.,1.);
         return 548.+517.*(1.-Fall*Fall)+540.*Ease((Impact-.54)/.74);
     }
+    static double Recoil(double Impact,int Side)
+    {
+        const double Start=.45+.16*Side;
+        return (.145-.035*Side)*Ease((Impact-Start)/.21)*(1.-Ease((Impact-Start-.21)/.71));
+    }
     static YiJiangPose Sample(const Sanctum& B,double Impact,double Purify)
     {
         const double Tide=std::clamp((B.WaterHeight(0)+10.)/70.,0.,1.);

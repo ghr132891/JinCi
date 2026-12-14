@@ -369,6 +369,30 @@ int DryRoute(int Mask,bool UseTools,int Hz)
     return 0;
 }
 
+void TestRecoil()
+{
+    assert(YiJiangPose::Recoil(-1,0)==0 && YiJiangPose::Recoil(.45,0)==0);
+    assert(YiJiangPose::Recoil(.57,0)>.08 && YiJiangPose::Recoil(.57,1)==0);
+    assert(YiJiangPose::Recoil(.82,1)>.109 && YiJiangPose::Recoil(1.54,1)==0);
+    for (int Side : {0,1})
+        for (int Rate : {24,30,60,120,144})
+        {
+            const double PeakTime=.66+.16*Side;
+            double MaxDip=0.;
+            int PeakFrame=0;
+            for (int Frame=0;Frame<=Rate*2;++Frame)
+            {
+                const double Time=double(Frame)/Rate;
+                const double Dip=YiJiangPose::Recoil(Time,Side);
+                assert(Dip>=0 && Dip<=.145);
+                if (Time<PeakTime-.21 || Time>PeakTime+.71) assert(Dip<1.e-12);
+                if (Dip>MaxDip) { MaxDip=Dip; PeakFrame=Frame; }
+            }
+            assert(std::abs(PeakFrame-Rate*PeakTime)<1.);
+            assert(std::abs(MaxDip-(.145-.035*Side))<.002);
+        }
+}
+
 void TestApparition(int Hz)
 {
     Sanctum B;
@@ -436,6 +460,7 @@ int main()
     TestTide();
     TestPriorityAndRetry();
     TestEnding();
+    TestRecoil();
     for (int Hz:{30,60,120,144}) { TestRate(Hz); TestApparition(Hz); }
     std::puts("PASS sanctum: apparition and purification, 1000 pillar thresholds, echo/armor, tide, priority, retry, endings, isolated replay and dry routes 28/20/6/5 at 30/60/120/144 Hz");
 }

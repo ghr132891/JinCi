@@ -19,14 +19,18 @@ ALotusStage::ALotusStage()
     PrimaryActorTick.bCanEverTick=false;
     SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("LotusCore")));
     if (IsRunningCommandlet() && FParse::Param(FCommandLine::Get(),TEXT("JinCiImportSanctum"))) return;
-    for (const TCHAR* Name : {TEXT("/Game/Regalia/SM_YiVesture"),TEXT("/Game/Sanctum/SM_Throne"),
-        TEXT("/Game/Sanctum/SM_Petal"),TEXT("/Game/Sanctum/SM_Lock"),TEXT("/Game/Regalia/SM_YiSpate"),
-        TEXT("/Game/Regalia/SM_YiVisage"),TEXT("/Game/Regalia/SM_YiGraceL"),TEXT("/Game/Regalia/SM_YiGraceR"),
-        TEXT("/Game/Regalia/SM_YiEddyL"),TEXT("/Game/Regalia/SM_YiEddyR"),TEXT("/Game/Regalia/SM_YiSpring"),
+#if !UE_BUILD_SHIPPING
+    OriginalGold=FParse::Param(FCommandLine::Get(),TEXT("JinCiOldRegalia"));
+#endif
+    for (const TCHAR* Name : {TEXT("/Game/Lotus/SM_YiVesture"),TEXT("/Game/Sanctum/SM_Throne"),
+        TEXT("/Game/Sanctum/SM_Petal"),TEXT("/Game/Sanctum/SM_Lock"),TEXT("/Game/Lotus/SM_YiSpate"),
+        TEXT("/Game/Lotus/SM_YiVisage"),TEXT("/Game/Lotus/SM_YiGraceL"),TEXT("/Game/Lotus/SM_YiGraceR"),
+        TEXT("/Game/Lotus/SM_YiEddyL"),TEXT("/Game/Lotus/SM_YiEddyR"),TEXT("/Game/Lotus/SM_YiSpring"),
         TEXT("/Game/Pilgrim/SM_Halo"),TEXT("/Game/Pilgrim/SM_Tide"),TEXT("/Game/Loom/SM_MulingWeight"),
         TEXT("/Engine/BasicShapes/Cube"),TEXT("/Game/Pilgrim/SM_SealPlinth")})
     {
-        ConstructorHelpers::FObjectFinder<UStaticMesh> Asset(Name);
+        const FString Path=OriginalGold ? FString(Name).Replace(TEXT("/Game/Lotus/"),TEXT("/Game/Regalia/")) : FString(Name);
+        ConstructorHelpers::FObjectFinder<UStaticMesh> Asset(*Path);
         Shapes.Add(Asset.Object);
     }
     for (const TCHAR* Name : {TEXT("/Game/Sanctum/M_ClearTide"),TEXT("/Game/Regalia/M_InkCrest"),
@@ -85,7 +89,10 @@ bool ALotusStage::Build()
     for (const auto* Part : {Idol,Head,Spring,Arms[0],Arms[1],Stain,Eddies[0],Eddies[1]})
         if (!Part->IsRegistered() || Part->GetCollisionEnabled()!=ECollisionEnabled::NoCollision ||
             Part->GetGenerateOverlapEvents()) return false;
-    UE_LOG(LogTemp,Display,TEXT("JC_REGALIA ready=1 meshes=8 radius=%.0f"),CoreBlock->GetUnscaledCapsuleRadius());
+    const FString RootPath=OriginalGold ? TEXT("/Game/Regalia/") : TEXT("/Game/Lotus/");
+    for (const auto* Part : {Idol,Head,Spring,Arms[0],Arms[1],Stain,Eddies[0],Eddies[1]})
+        if (!Part->GetStaticMesh()->GetPathName().StartsWith(RootPath)) return false;
+    UE_LOG(LogTemp,Display,TEXT("JC_REGALIA ready=1 meshes=8 radius=%.0f source=%s"),CoreBlock->GetUnscaledCapsuleRadius(),*RootPath);
     for (auto& P:Petals) P=Create(Leaf);
     for (auto& P:Flood) P=Create(PlaneBox,SiltWater);
     for (auto& P:Pads) P=Create(GreenRing);
@@ -108,7 +115,7 @@ bool ALotusStage::Build()
     Glow->SetAttenuationRadius(557);
     Glow->SetSourceRadius(32);
     Glow->SetCastShadows(false);
-    Glow->SetIntensity(3650);
+    Glow->SetIntensity(OriginalGold ? 3650 : 3260);
     Glow->RegisterComponent();
     // Confine the cool light to the lamp and wet relief in front of it.
     SpringLight=NewObject<UPointLightComponent>(this);
@@ -189,7 +196,10 @@ void ALotusStage::Refresh(const JinCi::Sanctum& B,float Clock,float Dt)
         const double Wave=FMath::Sin(T*1.46+Side*.91);
         Pivot(Arms[I],{0,55*Side,436},{1.5*Wave,Side*1.2*FMath::Cos(T*.76+Side),
             -Side*(Pose.Gesture+.97*Wave)});
-        const double Reach=1.+.085*Pose.Current+.014*Wave;
+        // Pressure travels from the impact into the short curl, then the tall one.
+        // Only compress the waves. Their swept envelope remains inside the capsule.
+        const double Dip=OriginalGold ? 0. : JinCi::YiJiangPose::Recoil(ImpactTime,I);
+        const double Reach=1.+.085*Pose.Current+.014*Wave-Dip;
         Place(Eddies[I],Flow,{0,0,1.32*Sink},{0,180+Side*(2.7*Wave+1.1*Pose.Current),0},
               FVector(Size,Size,Size*Reach));
     }

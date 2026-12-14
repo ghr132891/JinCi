@@ -2,6 +2,47 @@
 
 [Blender 源文件](JinCi_Sanctum.blend)　·　[UE 资产](../Content/Sanctum)　·　[建模与导出](../Tools/sanctum.py)　·　[UE 导入与回读](../Tools/sanctum_import.py)
 
+## 1.27　邑姜之影 · 浊水金身
+
+[可编辑源文件](JinCi_YiJiangLotus.blend)　·　[UE 资产](../Content/Lotus)　·　[金身与冠饰](../Tools/lotus_head.py)　·　[衣袍与手部](../Tools/lotus_robe.py)　·　[黑水](../Tools/lotus_silt.py)　·　[表面材质](../Tools/lotus_materials.py)
+
+### 原画中的形态
+
+2026 年 12 月 15 日重新放大查看 [JinCi FigJam 第 23 区](https://www.figma.com/board/PNWXKxLCyifCOk1F9SKIZC/JinCi?node-id=0-1) 下方分镜，并核对第 26 区的正常和困难流程。图中的金身双眼闭合，额上有金饰，冠峰从两侧的细枝间升起，耳饰沿两颊垂下。肩头圆润，披帛沿上臂绕向肘后，前臂露出，手指松垂。腰下的水祟和淤泥几乎融为一体，画面右侧有一道高过手腕的内钩，左侧的弧线向水面铺开。
+
+这版把冠峰做成层叠火焰，耳下挂七瓣金坠，叠叶胸饰和腰带各嵌一枚莲纹扣。金箔按局部坐标错缝排列，浮雕凹处有铜锈，黑水中混入粗糙的褐色沉积物。两股水绕开膝头，在中央留出泉滴的位置。火焰、莲扣、暗裙、可动莲瓣和提示灯属于游戏细化。高钩下方是透空的，绕到一侧仍可能看到指尖与水流在画面中重合。
+
+### 机关与动作
+
+盘龙柱在触发后 0.45 秒降到最低。矮卷须先收，高卷须晚 0.16 秒跟上，各用 0.21 秒压低、0.71 秒回升。黑水是否退尽只由净水或胜利状态决定。回落曲线只改动竖向尺度，不增加判定。第 26 区写的常规顺序是先净水再落柱，游戏也允许先落柱观察护体黑水。短片采用后者，并在第四段切到第二潮附近。莲瓣张开才是普通施印的提示，金身的手势和水流都不改变命中窗口。双手和披帛随各自的肩轴转动，耳坠随头部转动，卷须按三组变换和材质流动表现。
+
+### 模型与净空
+
+八个 Blender 网格共 445,572 个三角面。UE LOD0 回读 445,435 个，面冠 132,115、衣身 115,568、双臂各 41,272、中央水流 62,956、左右卷须 19,756 和 26,844、泉滴 5,652。面冠和泉滴分别有 127、10 个微小三角面在导入时合并或剔除。新目录内有五种材质。泉滴发光沿用 Grotto，殿灯与墨潮水面沿用 Regalia。八件网格均关闭碰撞与重叠事件，半径 205 厘米的阻挡胶囊与殿内 24 处承托保持原位。
+
+- 低机位全身图中，初版冠尖贴着图像上缘。缩短冠带上方的枝叶后，静置冠顶高约 521.30 厘米。按颈轴任意转动并计入升降，保守上界 530.427 厘米，距离柱底至少 17.57 厘米。
+- 将腕、掌和指尖的 7,792 与 8,063 个三角面分区。滚转分段后按转角弧长扩大包围盒，同时计入肩轴俯仰、左右摆动和全身转动。再用三组黑水的最大偏转、潮高和全下沉行程核对。压低两膝外侧的水流并外移高钩后，左手区域保守间距约 6.71 厘米，右手约 2.02 厘米。这个检测不覆盖披帛与躯干的所有接触。
+- 泉滴含灯座按放大 8% 与上下浮动 1.1 厘米计算，正面投影重叠处沿前轴至少相隔 10.10 厘米。三组黑水半径最大 190.85 厘米。收水进度 99.9% 时，高钩最高点仍在基面以下 4.31 厘米。
+
+### 复建与复拍
+
+Blender 先输出临时文件到 `Saved/Lotus/mesh`。已发布的源文件保持只读。要从空目录创建该源文件时，给第一条 Blender 命令增加 `--publish`。UE 命令默认只回读，只有在缺少新版资产时才另加 `-JinCiLotusApply`。保留了旧版 Veil 和 Regalia。
+
+```bash
+BL=/Applications/Blender.app/Contents/MacOS/Blender
+"$BL" -b --factory-startup --python-exit-code 1 -P Tools/yijiang.py -- --lotus --preview
+"$BL" -b --factory-startup --disable-autoexec Art/JinCi_YiJiangLotus.blend --python-exit-code 1 -P Tools/yijiang_check.py
+E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
+ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+"$ED" "$PWD/JinCi.uproject" -ModelContextProtocolPort=8611 -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiLotus \
+  '-ini:Engine:[ConsoleVariables]:Interchange.FeatureFlags.Import.FBX=False' \
+  -run=pythonscript -script="$PWD/Tools/yijiang_import.py" -nullrhi -unattended \
+  -nop4 -nosound -NoSplash -NoShaderCompile -NoLiveCoding -stdout -FullStdOutLogOutput
+bash Tools/regalia_reel.sh --lotus Saved/ArtReview/Lotus-take2.mp4
+```
+
+用 `-JinCiPortraits -JinCiRegaliaStudy` 单独复拍八个机位，加 `-JinCiOldRegalia` 切回旧版造型、灯光和卷须动作。对照页与短片见[美术复核](CharacterReview.md)，第二潮采样见[性能记录](Performance.md)。
+
 ## 1.18　邑姜之影 · 落柱与净水
 
 [可编辑源文件](JinCi_YiJiangRegalia.blend)　·　[UE 资产](../Content/Regalia)　·　[面相与宝冠](../Tools/regalia_head.py)　·　[袍服与双手](../Tools/regalia_robe.py)　·　[黑水卷须](../Tools/regalia_silt.py)　·　[材质](../Tools/regalia_materials.py)

@@ -91,7 +91,7 @@ POND = "JC_YUZHAO meshes=5 water=M_YuZhaoWater leaves=12.00 scale=1.00"
 MIRE = "JC_MIRE mesh=SK_Abyss bones=25 limbs=4 collision=0 faces=309158"
 WELL = "JC_WELL original=0 ready=1 bents=14 lamps=14 water=-860"
 NUO = "JC_NUO body=SM_NuoBody mask=SM_NuoMask link=SM_NuoLink votive=SM_NuoVotive"
-REGALIA = "JC_REGALIA ready=1 meshes=8 radius=205"
+REGALIA = "JC_REGALIA ready=1 meshes=8 radius=205 source=/Game/Lotus/"
 
 
 def inspect_pond(log):

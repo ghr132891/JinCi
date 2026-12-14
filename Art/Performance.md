@@ -338,3 +338,27 @@ bash Tools/benchmark.sh HengOld2 oldlan
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/HengOld[12].csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/HengFirst[12].csv
 ```
+
+## 1.27 圣母殿 · 浊水金身
+
+2026 年 12 月 15 日，苹果 M4、24 GB 内存、Metal、UE 5.9 Mac Development，1920 × 1080 独立窗口。盘龙柱已落，护体黑水仍在，第二潮中央 60 厘米、侧台 110 厘米。相机位置 (14158, 391, 7187)，方向 (0.9023, −0.4190, 0.1018)。使用同一个二进制文件和同一版沈汀。旧版参数 `-JinCiOldRegalia` 恢复 1.26 使用的金身、前方补光强度与卷须动作。新旧各两轮，顺序为旧、新、新、旧，每轮采集 520 帧，去掉前 120 帧。仅在固定镜头下比较，没有同时运行编辑器或其他 UE 进程。
+
+| 模型 | 样本 | 平均帧时 ms | 折合帧 / 秒 | P95 ms | GPU ms | 游戏线程 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Regalia127a | 400 | 21.33 | 46.87 | 22.85 | 20.80 | 1.61 |
+| Regalia127b | 400 | 21.26 | 47.04 | 22.98 | 20.78 | 1.62 |
+| 旧版合并 | 800 | 21.30 | 46.96 | 22.92 | 20.79 | 1.62 |
+| Lotus127a | 400 | 21.35 | 46.83 | 23.08 | 20.86 | 1.66 |
+| Lotus127b | 400 | 21.41 | 46.70 | 23.04 | 20.90 | 1.66 |
+| 新版合并 | 800 | 21.38 | 46.77 | 23.08 | 20.88 | 1.66 |
+
+两版 GPU 场景实例数均为 3,338。邑姜八件模型增加 28,974 个三角面，合并样本的帧时增加约 0.08 毫秒。测试同时更换模型、材质、补光和动作，无法单独归因。当前仍未达到 60 帧目标。落柱和净水短片固定为 30 帧时间步长，未纳入性能统计。
+
+```bash
+bash Tools/benchmark.sh Regalia127a oldregalia
+bash Tools/benchmark.sh Lotus127a sanctuary
+bash Tools/benchmark.sh Lotus127b sanctuary
+bash Tools/benchmark.sh Regalia127b oldregalia
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/Regalia127[ab].csv
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/Lotus127[ab].csv
+```

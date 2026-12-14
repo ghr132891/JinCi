@@ -4,13 +4,22 @@ cd "$(dirname "$0")/.."
 E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
 ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 P="$PWD/JinCi.uproject"
-out="${1:-Saved/ArtReview/JinCi-Regalia-1.18.mp4}"
+version=Regalia
+opts=(-JinCiRegaliaReel -JinCiOldRegalia)
+if [[ ${1:-} == --lotus ]]; then
+    version=Lotus
+    opts=(-JinCiLotusReel)
+    shift
+    out="${1:-Saved/ArtReview/JinCi-Lotus-1.27.mp4}"
+else
+    out="${1:-Saved/ArtReview/JinCi-Regalia-1.18.mp4}"
+fi
 if [ -e "$out" ] || [ -L "$out" ]; then
     echo "Movie already exists. Specify a different output path as the first argument." >&2
     exit 2
 fi
-frames=Saved/Regalia/reel
-log=Saved/Regalia/reel.log
+frames=Saved/$version/reel
+log=Saved/$version/reel.log
 mkdir -p "$frames" "$(dirname "$out")"
 touch "$frames/started"
 "$ED" "$P" /Game/Maps/L_JinCi_Detail \
@@ -19,11 +28,11 @@ touch "$frames/started"
     '-ini:Engine:[DevOptions.Shaders]:bAllowAsynchronousShaderCompiling=False' \
     '-ini:Engine:[DevOptions.Shaders]:bAllowCompilingThroughWorkers=False' \
     -RenderOffscreen -windowed -ResX=1280 -ResY=800 \
-    -JinCiPortraits -JinCiRegaliaReel -benchmark -fps=30 -seconds=24 \
+    -JinCiPortraits "${opts[@]}" -benchmark -fps=30 -seconds=24 \
     >"$log" 2>&1
 if grep -E 'JC_FAIL|: Error:|Fatal error:|Failed to compile Material|missing usage flag' "$log"; then exit 1; fi
 grep -F 'JC_REGALIA_REEL frames=360 fps=30 phase=2 used=3' "$log"
-grep -Fq 'JC_REGALIA ready=1 meshes=8 radius=205' "$log"
+grep -Fq "JC_REGALIA ready=1 meshes=8 radius=205 source=/Game/$version/" "$log"
 grep -Fq 'LogExit: Exiting.' "$log"
 # Reject both stale frames from a previous take and gaps masked by stray files.
 for ((i=0; i<360; ++i)); do
@@ -34,5 +43,5 @@ for ((i=0; i<360; ++i)); do
     fi
 done
 test "$(find "$frames" -name 'Regalia_*.png' -newer "$frames/started" |wc -l | tr -d ' ')" = 360
-xcrun swiftc -O Tools/mire_reel.swift -o Saved/Regalia/encode
-Saved/Regalia/encode "$frames" "$out" Regalia
+xcrun swiftc -O Tools/mire_reel.swift -o Saved/$version/encode
+Saved/$version/encode "$frames" "$out" Regalia
