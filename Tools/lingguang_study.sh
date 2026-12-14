@@ -9,7 +9,7 @@ dir="${1:-Saved/Lingguang/study}"
 opts=()
 marker='JC_LINGGUANG original=0 ready=1 bays=22 bents=22 rails=2 friezes=22 solid=40 camera=42'
 case "${2:-new}" in
-    new) ;;
+    new) opts=(-JinCiOldQiansi) ;;
     old) opts=(-JinCiOldLoft); marker='JC_LINGGUANG original=1 solid=40 camera=42' ;;
     *) echo "Use bash Tools/lingguang_study.sh NEW_DIRECTORY [old|new]" >&2; exit 2;;
 esac

@@ -2,6 +2,67 @@
 
 [Blender 源文件](JinCi_Rafters.blend)　·　[UE 资源目录](../Content/Rafters)　·　[造型与导出脚本](../Tools/rafters.py)　·　[导入和回读](../Tools/rafters_import.py)
 
+## 1.42　千手木伶 · 弦音
+
+[Blender 装配](JinCi_Xianyin.blend) · [UE 资产](../Content/Xianyin) · [面具](../Tools/xianyin_mask.py) · [臂掌](../Tools/xianyin_limb.py) · [木背与长幡](../Tools/xianyin_thorax.py) · [幡铃](../Tools/xianyin_votive.py) · [材质与回读](../Tools/xianyin_import.py)
+
+### 对照原画
+
+2026 年 12 月 15 日重新放大 [JinCi 白板](https://www.figma.com/board/PNWXKxLCyifCOk1F9SKIZC/JinCi?node-id=0-1)第 23 区木伶海报、面具、手臂、铃的局部小图和三索阶段图。结合第 25 区设定，在倒悬全身和扣梁近景之间往返核对。
+
+| 原图可辨特征 | 在游戏中如何塑造 | 复核画面 |
+| --- | --- | --- |
+| 铜冠紧贴头部，眉眼斜挑，笑面残破 | 冠顶从局部高度 87 厘米降到 71 厘米。眼睑上翻，口角一高一低，缺粉处露出褐色木底。冠缘卷叶、玉饰、斜裂和眼下朱线另画 | Mask |
+| 木背沿悬索弓起，木臂细长，指尖绕梁 | 露出顺着脊背转向的榆木肋条，四道窄箍下留暗缝。双槽臂杆套入木轮，关节加铜轴和缠绳。五个指根仍在原抓握位置 | Suspended、Hook、Unhook |
+| 肘下有旧铃、圆坠和破幡，面下有一幅长幡 | 铃口做成高低起伏的喇叭形，悬方孔钱和青绿色水滴。长幡两面画眼纹、三枚掌印，断边偏向一侧。墨迹为自绘，未辨读原字 | Filigree、Mask、Puppet |
+| 梁下攀行，解索后配重倾倒 | 游戏中保留六对手，上两手交替承重，余臂抬起提示浊雨。配重和后续设柱任务分开。木伶仍只在井上方短程换手 | Tension、Impact、Rain |
+
+木纹沿臂杆的局部轴向延伸。近看有深色裂缝与细纤维，远看按像素覆盖范围削弱细纹。粉面叠加积灰与磨损，铜箍保留青锈和擦亮的窄边。赭黄幡布随褶皱变暗。四个材质共享模型局部坐标，只有幡布开启双面。沿用牵丝版灯位和照度。
+
+### 装配和验证
+
+| UE 首级网格 | 单件三角面 | 实例上限 |
+| --- | ---: | ---: |
+| XianyinBody | 61,642 | 1 |
+| XianyinMask | 77,992 | 1 |
+| XianyinLink | 4,484 | 24 |
+| XianyinHand、XianyinLeft | 2,544 | 各 6 |
+| XianyinPin | 276 | 126 |
+| XianyinNail | 364 | 60 |
+| XianyinSilk | 6,060 | 1 |
+| XianyinVotive | 7,766 | 6 |
+| XianyinDew | 92 | 12 |
+| 复用 MulingWeight | 51,240 | 1 |
+
+按 UE 回读的首级网格与全数水滴计，连配重由 455,572 减至 439,394 个三角面，减少 3.55%。面具在 Blender 源文件中为 78,000 面，UE 首级少 8 面。仍用原有的实例分组和[关节表](../Source/JinCi/TheatrePose.h)。装饰模型关闭碰撞，保留原 40 个实体碰撞盒和 42 个相机阻挡盒。
+
+[挂件检测](../Tools/nuo_clearance.py)用静止 1 个、活动 288 个和坠落 336 个姿势，均未检出相交。检测的是颈下长幡与肘下挂件在挂点下方的表面，逐姿势与面具、臂杆、掌指和其他挂件比较。没有检查配重与场景、挂点、完全包裹和两帧之间的穿插。幡布由网格褶皱与整体摆动表现，尚无逐点布料模拟。
+
+另用开发参数 `-JinCiPortraits -JinCiTheatreStudy -JinCiQiansiReach` 复查第 6.333 秒的极限抓点。侧倾 11.916°，左手承重系数 1.00，两腕误差均为 0.000000 厘米。这个开关会固定姿势，正式对照截图只使用常规拍摄模式。
+
+**指尖和攀梁**　手腕到位时，首稿的第三指尖仍进入攀梁的外包圆柱 0.67 毫米。把末节末端中心的局部横坐标从 1.36 改到 1.26，保留指根、腕骨和换手时序。[掌指净空检查](../Tools/xianyin_grip.py)将手掌与全部指节的三角面投影到垂直于攀梁的平面，与半径 12 厘米的圆比较。每秒取 60 个样本，6 秒周期含起止点共 361 个时刻，两手最近处均距圆柱 1.66 毫米。只检查未坠落时无缠绳的梁中段，未模拟指面受力。
+
+### 复拍与重建
+
+开发构建默认进入弦音版。加 `-JinCiOldQiansi` 可单独复原牵丝版木伶，井室、上层木构和光照保持一致。用 `bash Tools/jinci.sh rafters` 进高梁，`bash Tools/xianyin_reel.sh` 录四段实机短片，已有同名文件时传入新的输出路径。对照页与性能数据见[美术复核](CharacterReview.md)和[帧时记录](Performance.md)。
+
+以下命令导出临时装配、做动态抽检并只读核对 UE 库内已有的十件网格和四种材质。仅在首次补齐缺失资源时加 `-JinCiXianyinApply`。不要用导出结果覆盖已有手工修改。
+
+```bash
+B=/Applications/Blender.app/Contents/MacOS/Blender
+"$B" -b --factory-startup --python-exit-code 1 -P Tools/xianyin.py -- --draft
+"$B" -b Saved/Xianyin/mesh/Xianyin.blend --python-exit-code 1 -P Tools/nuo_clearance.py -- --xianyin
+"$B" -b Saved/Xianyin/mesh/Xianyin.blend --python-exit-code 1 -P Tools/xianyin_grip.py -- --xianyin
+E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
+ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+"$ED" "$PWD/JinCi.uproject" -ModelContextProtocolPort=8611 -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportRafters -JinCiImportSanctum \
+  '-ini:Engine:[ConsoleVariables]:Interchange.FeatureFlags.Import.FBX=False' \
+  -run=pythonscript -script="$PWD/Tools/xianyin_import.py" -unattended -nullrhi \
+  -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding -stdout -FullStdOutLogOutput
+```
+
+回读成功会输出 `JC_XIANYIN_OK apply=0`。
+
 ## 1.34　高梁戏台 · 棂下天光
 
 [Blender 装配](JinCi_Lingguang.blend) · [UE 模型与材质](../Content/Lingguang) · [拼装和导出](../Tools/lingguang.py) · [材质图与回读](../Tools/lingguang_import.py) · [关卡装配](../Source/JinCi/RafterGallery.cpp)

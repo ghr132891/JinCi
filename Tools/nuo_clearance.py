@@ -2,7 +2,7 @@
 
 Blender -b Saved/Nuo/mesh/Nuo.blend --python-exit-code 1 -P Tools/nuo_clearance.py
 
-For the new model supply Art/JinCi_Qiansi.blend and append -- --qiansi.
+For the new model supply Art/JinCi_Qiansi.blend and append -- --qiansi. For Xianyin use -- --xianyin.
 Tests the authored assembly and samples the UE fan, grips, nod and swing
 in body space (the .blend mirrors UE Y). The Arm and Digit tables come from
 the game. Keep the analytic motion below in sync with MulingPose.h,
@@ -37,8 +37,8 @@ def table(filename, declaration):
 ARMS = table('MulingPose.h', 'constexpr Arm Arms[]=')
 DIGITS = table('TheatrePose.h', 'constexpr Digit Digits[]=')
 assert len(ARMS) == 6 and len(DIGITS) == 5
-NEW = '--qiansi' in sys.argv
-PREFIX = 'SM_Qiansi' if NEW else 'SM_Nuo'
+NEW = '--qiansi' in sys.argv or '--xianyin' in sys.argv
+PREFIX = 'SM_Xianyin' if '--xianyin' in sys.argv else 'SM_Qiansi' if NEW else 'SM_Nuo'
 WIDTHS = (1.05, 1., 1.09, 1., .86, .89)
 FAN = table('TheatrePose.h','constexpr double NuoFan[]=')
 SCALES = table('TheatrePose.h','constexpr double NuoScale[]=')

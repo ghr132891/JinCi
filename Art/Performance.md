@@ -514,8 +514,8 @@ python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/LangyuNew[12].
 
 ```bash
 bash Tools/benchmark.sh QiansiOld1 oldnuo
-bash Tools/benchmark.sh QiansiRim1 gallery
-bash Tools/benchmark.sh QiansiRim2 gallery
+bash Tools/benchmark.sh QiansiRim1 oldloft
+bash Tools/benchmark.sh QiansiRim2 oldloft
 bash Tools/benchmark.sh QiansiOld2 oldnuo
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/QiansiOld[12].csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/QiansiRim[12].csv
@@ -534,14 +534,14 @@ python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/QiansiRim[12].
 | LingguangNew2 | 400 | 19.19 | 52.12 | 20.60 | 18.81 | 1.62 |
 | 棂下天光合并 | 800 | 19.19 | 52.11 | 20.60 | 18.82 | 1.62 |
 
-实测顺序为 Old1、New1、New2、Old2。旧廊和新廊分别使用 `oldloft` 和 `gallery`。只切换上层木构、攀梁、灯罩材质和灯位。GPU 场景实例从 5,956 减至 4,052，减少 1,904 个。新廊平均帧时增加 0.33 毫秒，GPU 时间增加 0.36 毫秒，游戏线程增加 0.05 毫秒。两次新廊都比两次旧廊慢，距离每帧 16.67 毫秒仍有差距。这里记录的是单机固定视角，不能推导整条关卡的帧率，尚未把材质、几何和灯光的开销拆开测量。
+实测顺序为 Old1、New1、New2、Old2。1.42 起复拍旧廊和新廊分别使用 `oldloft` 和 `oldqiansi`，两侧均使用牵丝。只切换上层木构、攀梁、灯罩材质和灯位。GPU 场景实例从 5,956 减至 4,052，减少 1,904 个。新廊平均帧时增加 0.33 毫秒，GPU 时间增加 0.36 毫秒，游戏线程增加 0.05 毫秒。两次新廊都比两次旧廊慢，距离每帧 16.67 毫秒仍有差距。这里记录的是单机固定视角，不能推导整条关卡的帧率，尚未把材质、几何和灯光的开销拆开测量。
 
 换用未占用的标签复测。早期木伶对照需要沿用旧廊，`oldnuo` 应和 `oldloft` 配对。
 
 ```bash
 bash Tools/benchmark.sh LingguangOld1 oldloft
-bash Tools/benchmark.sh LingguangNew1 gallery
-bash Tools/benchmark.sh LingguangNew2 gallery
+bash Tools/benchmark.sh LingguangNew1 oldqiansi
+bash Tools/benchmark.sh LingguangNew2 oldqiansi
 bash Tools/benchmark.sh LingguangOld2 oldloft
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/LingguangOld[12].csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/LingguangNew[12].csv
@@ -731,4 +731,30 @@ bash Tools/benchmark.sh QinghengNew2 court
 bash Tools/benchmark.sh QinghengOld2 oldlingxiao
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/QinghengOld[12].csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/QinghengNew[12].csv
+```
+
+## 1.42 千手木伶 · 弦音
+
+2026 年 12 月 15 日，Apple M4、24 GB，UE 5.9 Mac Development，Metal，1920 × 1080。高梁戏台固定视点（1860，3840，4620），朝向（2900，3950，4800），水平视场角 54°。保留清衡版沈汀、棂下天光、井室与原有灯位。指尖净空修正后，按牵丝、弦音、弦音、牵丝的顺序启动独立进程，每轮 520 帧，跳过前 120 帧。分位数用同一版本的两轮原始样本合并计算。
+
+| 版本与轮次 | 帧数 | 平均帧时 ms | 帧 / 秒 | 第 95 百分位 ms | GPU ms | 游戏线程 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| XianyinGripOld1 | 400 | 19.34 | 51.72 | 20.67 | 18.92 | 1.63 |
+| XianyinGripOld2 | 400 | 19.41 | 51.51 | 20.70 | 19.01 | 1.65 |
+| 牵丝合并 | 800 | 19.37 | 51.62 | 20.69 | 18.96 | 1.64 |
+| XianyinGripNew1 | 400 | 19.45 | 51.41 | 21.20 | 19.00 | 1.64 |
+| XianyinGripNew2 | 400 | 19.39 | 51.58 | 20.72 | 18.97 | 1.65 |
+| 弦音合并 | 800 | 19.42 | 51.49 | 20.99 | 18.98 | 1.64 |
+
+新版连配重与十二枚水滴的三角面上限从 455,572 降至 439,394，少 16,178 面。场景实例数都是 4,052。平均帧时差 0.05 毫秒，牵丝两轮相差 0.07 毫秒，弦音两轮相差 0.06 毫秒。仅测一台机器，不能凭少量重复采样断言模型改动会带来稳定的帧率差异。这个视角两版均未达到每秒 60 帧。没有测量不同硬件和整个交战过程。
+
+复测时换用新标签，保留已有数据。
+
+```bash
+bash Tools/benchmark.sh XianyinGripOld1 oldqiansi
+bash Tools/benchmark.sh XianyinGripNew1 gallery
+bash Tools/benchmark.sh XianyinGripNew2 gallery
+bash Tools/benchmark.sh XianyinGripOld2 oldqiansi
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/XianyinGripOld[12].csv
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/XianyinGripNew[12].csv
 ```

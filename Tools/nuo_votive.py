@@ -22,9 +22,10 @@ def _link(x, y, z, angle, width=2.85, height=4.45, gauge=.88, tint=cast):
     tube(path, gauge, tint, METAL, 4, True)
 
 
-def _pennant():
-    cuts = (23, 14, 19, 10, 2, 6, 20, 25, 38, 42, 48, 45, 41,
+def _pennant(*, flax, ochre, ink, cuts=None):
+    cuts = cuts or (23, 14, 19, 10, 2, 6, 20, 25, 38, 42, 48, 45, 41,
             37, 31, 25, 21, 10, 15, 6, 11, 25, 30)
+    assert len(cuts)==23 and max(cuts)<=49
     cols, rows = len(cuts)-1, 40
     rng = Random(124)
     # Warp the fabric before adding the brushwork. Ink follows the same
@@ -187,7 +188,7 @@ def build():
         tube([(0,3+s*19,-26),(0,3+s*22,-26),(0,3+s*23,-26)],
              [1.7,2.38,1.6],brass,METAL,8)
     tube([(0,-19,-26),(0,25,-26)],1.51,wood,'Carving',8)
-    _pennant()
+    _pennant(flax=flax, ochre=ochre, ink=ink)
     # Offset in depth to separate the upper bell's pendants from the lower
     # suspension, while keeping both within the same narrow elbow envelope.
     for x,y,count,tall in ((-15,-35,4,False),(15,-34,11,True)):

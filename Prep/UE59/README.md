@@ -95,3 +95,17 @@ python3 -B Prep/UE59/check_ue59.py --project "$PWD/JinCi.uproject" --port 8000
 | 读档与重试 | 两项支线准备分别恢复，地表与地下池状态互不覆盖 | 不会出生在封闭空间，重试时能再次操作平台 |
 
 接入成功的首个证据是正确工程中的可读写测试地图与可复查的运行结果。下载目录、服务端口或自动化脚本单独通过都不足以证明这一点。
+
+### 5.9 中文编辑器启动自检
+
+2026 年 12 月 15 日，Mac 版 5.9.0-61469031。打开精细地图前，编辑器日志有 13 条 `LogAutomationTest: Error: Condition failed`。在启动参数中临时加入 `"-LogCmds=LogAutomationTest Log"`，即可看到每组断言对应的测试名。用同版引擎和不含游戏模块、资产的空工程在 Metal 离屏模式下分别启动，语言、区域和文化参数一起切换。两次都正常退出。
+
+| 引擎启动自检 | 简体中文失败条数 | 英文失败条数 |
+| --- | ---: | ---: |
+| `FUnifiedErrorTest_CreateErrorMessage` | 7 | 0 |
+| `FUnifiedErrorTest_CreateErrorMessageWithContext` | 4 | 0 |
+| `FStructuredLogFormatTest` | 2 | 0 |
+
+`Engine/Source/Runtime/Core/Tests/Experimental/UnifiedError/UnifiedErrorTests.cpp` 的部分断言直接比较英文字符串。中文日志打印“空错误”，英文打印“Empty error”。结构化日志测试在同级的 `Logging/StructuredLogFormatTest.cpp` 中也有本地化文本和英文预期值的比较。对照记录在本机 `Saved/Xianyin/SmokeControl/metal-zh-Hans.log` 和 `metal-en.log`。首次尝试用 NullRHI 打开空编辑器时，初始化在会话统计处异常结束，表格只使用两次完整的 Metal 运行结果。
+
+本轮保留原语言设置和错误输出。JinCi 的地图检查、材质编译、挂件净空和试玩路线逐项验收。以后若报错数量或测试名变化，需另查新日志。

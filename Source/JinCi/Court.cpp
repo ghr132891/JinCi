@@ -322,6 +322,7 @@ void ACourtRunner::BeginPlay()
               FParse::Param(FCommandLine::Get(),TEXT("JinCiTheatreStudy")) ? 230 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiTheatreReel")) ? 240 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiNuoReel")) ? 240 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiXianyinReel")) ? 240 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiQiansiReel")) ? 240 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiRegaliaStudy")) ? 250 :
               (FParse::Param(FCommandLine::Get(),TEXT("JinCiRegaliaReel")) ||
@@ -1994,13 +1995,14 @@ void ACourtRunner::TakeProof(float Dt)
     }
     if (Stage==240)
     {
+        static const bool Xianyin=FParse::Param(FCommandLine::Get(),TEXT("JinCiXianyinReel"));
         static const bool Qiansi=FParse::Param(FCommandLine::Get(),TEXT("JinCiQiansiReel"));
         static const bool Nuo=FParse::Param(FCommandLine::Get(),TEXT("JinCiNuoReel"));
         const int Take=TestInput/114,Offset=TestInput%114-24;
         auto* Director=CastChecked<APlayerController>(Controller);
         if (Take==4)
         {
-            UE_LOG(LogTemp,Display,TEXT("JC_%s_REEL frames=360 fps=30"),Qiansi ? TEXT("QIANSI") : Nuo ? TEXT("NUO") : TEXT("THEATRE"));
+            UE_LOG(LogTemp,Display,TEXT("JC_%s_REEL frames=360 fps=30"),Xianyin ? TEXT("XIANYIN") : Qiansi ? TEXT("QIANSI") : Nuo ? TEXT("NUO") : TEXT("THEATRE"));
             Stage=241;
             FPlatformMisc::RequestExit(false);
             return;
@@ -2024,7 +2026,7 @@ void ACourtRunner::TakeProof(float Dt)
             Camera->SetActorLocationAndRotation(Eye,(Focus-Eye).Rotation());
         if (Offset>=0)
             FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
-                FString::Printf(TEXT("%s_%04d.png"),Qiansi ? TEXT("Qiansi/reel/Qiansi") : Nuo ? TEXT("Nuo/reel/Nuo") : TEXT("Theatre/reel/Theatre"),Take*90+Offset),false,false);
+                FString::Printf(TEXT("%s_%04d.png"),Xianyin ? TEXT("Xianyin/reel/Xianyin") : Qiansi ? TEXT("Qiansi/reel/Qiansi") : Nuo ? TEXT("Nuo/reel/Nuo") : TEXT("Theatre/reel/Theatre"),Take*90+Offset),false,false);
         ++TestInput;
         return;
     }

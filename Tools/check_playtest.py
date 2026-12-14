@@ -74,7 +74,7 @@ def inspect_log(name, *markers, zones=("walk", "court")):
         inspect_newt(name, text)
         inspect_tarn(name, text, levels=name in ("portraits","run","sneak"))
     if LINGGUANG in markers:
-        inspect_loft(name, text)
+        inspect_loft(name, text, puppet=XIANYIN)
     if REGALIA in markers:
         inspect_altar(name, text)
     return text
@@ -106,21 +106,28 @@ POND = "JC_YUZHAO meshes=5 water=M_YuZhaoWater leaves=12.00 scale=1.00"
 MIRE = "JC_MIRE mesh=SK_Chenyuan bones=25 limbs=4 collision=0 faces=324640"
 DEEP = "JC_MIRE mesh=SK_Deep bones=25 limbs=4 collision=0 faces=314108"
 WELL = "JC_WELL original=0 ready=1 bents=14 lamps=14 water=-860"
-QIANSI = "JC_QIANSI body=SM_QiansiBody mask=SM_QiansiMask link=SM_QiansiLink votive=SM_QiansiVotive"
+XIANYIN = "JC_XIANYIN body=SM_XianyinBody mask=SM_XianyinMask link=SM_XianyinLink votive=SM_XianyinVotive"
 LINGGUANG = "JC_LINGGUANG original=0 ready=1 bays=22 bents=22 rails=2 friezes=22 solid=40 camera=42"
 REGALIA = "JC_REGALIA ready=1 meshes=8 radius=205 source=/Game/Xuanbo/"
 
 
-def inspect_loft(name, text, *, old_loft=False, old_well=False):
+def inspect_loft(name, text, *, old_loft=False, old_well=False, puppet=None):
     # The gallery is rebuilt on resume. A correct first visit must not mask
-    # missing bays, extra collision boxes or a different shaft on a retry.
+    # wrong woodwork, a stale puppet or extra collision boxes on a retry.
     loft = "JC_LINGGUANG original=1 solid=40 camera=42" if old_loft else LINGGUANG
     well = "JC_WELL original=1" if old_well else WELL
-    events = re.findall(r"\bJC_(?:LINGGUANG |WELL original=|RAFTERS ready=)[^\r\n]*", text)
-    require(events and len(events) % 3 == 0, f"{name} 梁廊装配记录不完整")
-    for i in range(0, len(events), 3):
-        require(events[i:i+3] == [loft, well, "JC_RAFTERS ready=1"],
-                f"{name} 梁廊构件、碰撞、镜头阻挡或井台异常 {events[i:i+3]}")
+    # Earlier benchmark runs can select a historical cast explicitly.
+    expected = [loft, well, "JC_RAFTERS ready=1"]
+    marker = r"LINGGUANG |WELL original=|RAFTERS ready="
+    if puppet:
+        expected.insert(0, puppet)
+        marker += r"|[A-Z]+ body=SM_"
+    events = re.findall(rf"\bJC_(?:{marker})[^\r\n]*", text)
+    size = len(expected)
+    require(events and len(events) % size == 0, f"{name} 梁廊装配记录不完整")
+    for i in range(0, len(events), size):
+        require(events[i:i+size] == expected,
+                f"{name} 木伶、梁廊构件、碰撞、镜头阻挡或井台异常 {events[i:i+size]}")
 
 
 def inspect_tarn(name, text, *, water="M_HanguangWater", levels=False):
@@ -190,7 +197,7 @@ def inspect_portico(log, views):
 
 def portraits():
     log = inspect_log("portraits", POND, PORTICO, MIRE, "JC_PORTRAIT_STEP", "landed=1",
-                      "JC_RAFTERS ready=1", WELL, QIANSI, LINGGUANG, REGALIA, zones=("court",))
+                      "JC_RAFTERS ready=1", WELL, XIANYIN, LINGGUANG, REGALIA, zones=("court",))
     inspect_pond(log)
     require("JC_LIGHT region=cistern" in log, "听水潭光照未切换")
     require("JC_LIGHT region=sanctuary" in log, "正殿光照未切换")
@@ -251,7 +258,7 @@ def main():
     for name, walk, dive, order, used in (("run", "15 clues=1 pages=7", 0, "012", 3),
                                           ("sneak", "0 clues=2 pages=0", 1, "210", 2)):
         log = inspect_log(name, POND, PORTICO, "JC_OFFERING reachable=1", MIRE, "JC_WALK_COMPLETE lessons=" + walk,
-                          "JC_RAFTERS ready=1", WELL, QIANSI, LINGGUANG, REGALIA,
+                          "JC_RAFTERS ready=1", WELL, XIANYIN, LINGGUANG, REGALIA,
                           f"JC_PALACE_COMPLETE plunge={dive}", "JC_RAFTERS_COMPLETE order=" + order,
                           f"JC_ENDING_LOAD used={used} prepared=3", "JC_PRIOR_JOURNAL versions=1,2,3",
                           "JC_PASS full court traversal")
@@ -291,7 +298,7 @@ def main():
         require("JC_TOWER_LESSON " + stage in pad, "北钟楼补课未完成 " + stage)
     require(pad.count("JC_MOTION 3 aim=23") == 1, "持续扣扳机时施印次数异常")
     # TakeProof starts in the court and enters the mountain gate at stage 53.
-    proof = inspect_log("proof", WELL, QIANSI, LINGGUANG, REGALIA, "JC_LOCK_LOTUS id=13 pitch=2.", "JC_LIGHT region=approach", "JC_LIGHT region=court",
+    proof = inspect_log("proof", WELL, XIANYIN, LINGGUANG, REGALIA, "JC_LOCK_LOTUS id=13 pitch=2.", "JC_LIGHT region=approach", "JC_LIGHT region=court",
                         "JC_LIGHT region=original", "JC_LIGHT region=loft", "JC_LIGHT region=cistern", MIRE, zones=("court", "walk"))
     view = re.search(r"JC_LOFT_VIEW eye_x=([\d.]+) player_x=([\d.]+)", proof)
     require(view and 1496 < float(view[1]) < float(view[2])-100, "入场机位被高阁外墙遮挡或过于接近沈汀")

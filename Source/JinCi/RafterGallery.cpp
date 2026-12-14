@@ -58,6 +58,17 @@ namespace Rafter
 #endif
     }
 
+    // The previous comparison reels pin their original model as well as their light.
+    bool Xianyin()
+    {
+#if UE_BUILD_SHIPPING
+        return true;
+#else
+        static const bool Use=Lingguang() && Qiansi() && !FParse::Param(FCommandLine::Get(),TEXT("JinCiOldQiansi"));
+        return Use;
+#endif
+    }
+
     enum Form { BeamBox, Turning, RoundBead, StoneLamp, Effigy, Wing, Knot, BellWeight, Halo, Tide, Visage, Limb, RightHand, LeftHand, Votive, Pin, Nail, Droplet, LongSilk, Enclosure, Bent, Lantern, PoolSurface, ScreenBay, PillarSet, ClimbingRail, HeaderPanel, Forms };
     int32 ShapeCount() { return OpenShaft() ? Enclosure : Lingguang() ? Forms : ScreenBay; }
     enum Coat { OakBoard, Vermilion, AshlarStone, PaleStone, GreyTile, ScrollWork, OldBrass, Malachite, SilkRed, Charcoal, Azure, RedShade, NativeSurface, Coats };
@@ -71,21 +82,22 @@ ARafterGallery::ARafterGallery()
         || FParse::Param(FCommandLine::Get(),TEXT("JinCiImportRafters"))
         || FParse::Param(FCommandLine::Get(),TEXT("JinCiImportPilgrim")))) return;
     const bool Old=Rafter::Theatre();
+    const bool Current=Rafter::Xianyin();
     const bool New=Rafter::Qiansi();
     for (const TCHAR* Name : {TEXT("/Engine/BasicShapes/Cube"),TEXT("/Engine/BasicShapes/Cylinder"),
         TEXT("/Engine/BasicShapes/Sphere"),TEXT("/Game/Grotto/SM_Lamp"),
-        Old ? TEXT("/Game/Theatre/SM_TheatreBody") : New ? TEXT("/Game/Qiansi/SM_QiansiBody") : TEXT("/Game/Nuo/SM_NuoBody"),TEXT("/Game/Rafters/SM_Feather"),
+        Old ? TEXT("/Game/Theatre/SM_TheatreBody") : Current ? TEXT("/Game/Xianyin/SM_XianyinBody") : New ? TEXT("/Game/Qiansi/SM_QiansiBody") : TEXT("/Game/Nuo/SM_NuoBody"),TEXT("/Game/Rafters/SM_Feather"),
         TEXT("/Game/Rafters/SM_Tassel"),TEXT("/Game/Loom/SM_MulingWeight"),
         TEXT("/Game/Pilgrim/SM_Halo"),TEXT("/Game/Pilgrim/SM_Tide"),
-        Old ? TEXT("/Game/Theatre/SM_TheatreMask") : New ? TEXT("/Game/Qiansi/SM_QiansiMask") : TEXT("/Game/Nuo/SM_NuoMask"),
-        Old ? TEXT("/Game/Loom/SM_MulingLink") : New ? TEXT("/Game/Qiansi/SM_QiansiLink") : TEXT("/Game/Nuo/SM_NuoLink"),
-        Old ? TEXT("/Game/Theatre/SM_TheatreHand") : New ? TEXT("/Game/Qiansi/SM_QiansiHand") : TEXT("/Game/Nuo/SM_NuoHand"),
-        Old ? TEXT("/Game/Theatre/SM_TheatreLeft") : New ? TEXT("/Game/Qiansi/SM_QiansiLeft") : TEXT("/Game/Nuo/SM_NuoLeft"),
-        Old ? TEXT("/Game/Theatre/SM_TheatreVotive") : New ? TEXT("/Game/Qiansi/SM_QiansiVotive") : TEXT("/Game/Nuo/SM_NuoVotive"),
-        Old ? TEXT("/Game/Theatre/SM_TheatrePin") : New ? TEXT("/Game/Qiansi/SM_QiansiPin") : TEXT("/Game/Nuo/SM_NuoPin"),
-        Old ? TEXT("/Game/Theatre/SM_TheatreNail") : New ? TEXT("/Game/Qiansi/SM_QiansiNail") : TEXT("/Game/Nuo/SM_NuoNail"),
-        Old ? TEXT("/Engine/BasicShapes/Sphere") : New ? TEXT("/Game/Qiansi/SM_QiansiDew") : TEXT("/Game/Nuo/SM_NuoDew"),
-        New ? TEXT("/Game/Qiansi/SM_QiansiSilk") : TEXT("/Engine/BasicShapes/Sphere")})
+        Old ? TEXT("/Game/Theatre/SM_TheatreMask") : Current ? TEXT("/Game/Xianyin/SM_XianyinMask") : New ? TEXT("/Game/Qiansi/SM_QiansiMask") : TEXT("/Game/Nuo/SM_NuoMask"),
+        Old ? TEXT("/Game/Loom/SM_MulingLink") : Current ? TEXT("/Game/Xianyin/SM_XianyinLink") : New ? TEXT("/Game/Qiansi/SM_QiansiLink") : TEXT("/Game/Nuo/SM_NuoLink"),
+        Old ? TEXT("/Game/Theatre/SM_TheatreHand") : Current ? TEXT("/Game/Xianyin/SM_XianyinHand") : New ? TEXT("/Game/Qiansi/SM_QiansiHand") : TEXT("/Game/Nuo/SM_NuoHand"),
+        Old ? TEXT("/Game/Theatre/SM_TheatreLeft") : Current ? TEXT("/Game/Xianyin/SM_XianyinLeft") : New ? TEXT("/Game/Qiansi/SM_QiansiLeft") : TEXT("/Game/Nuo/SM_NuoLeft"),
+        Old ? TEXT("/Game/Theatre/SM_TheatreVotive") : Current ? TEXT("/Game/Xianyin/SM_XianyinVotive") : New ? TEXT("/Game/Qiansi/SM_QiansiVotive") : TEXT("/Game/Nuo/SM_NuoVotive"),
+        Old ? TEXT("/Game/Theatre/SM_TheatrePin") : Current ? TEXT("/Game/Xianyin/SM_XianyinPin") : New ? TEXT("/Game/Qiansi/SM_QiansiPin") : TEXT("/Game/Nuo/SM_NuoPin"),
+        Old ? TEXT("/Game/Theatre/SM_TheatreNail") : Current ? TEXT("/Game/Xianyin/SM_XianyinNail") : New ? TEXT("/Game/Qiansi/SM_QiansiNail") : TEXT("/Game/Nuo/SM_NuoNail"),
+        Old ? TEXT("/Engine/BasicShapes/Sphere") : Current ? TEXT("/Game/Xianyin/SM_XianyinDew") : New ? TEXT("/Game/Qiansi/SM_QiansiDew") : TEXT("/Game/Nuo/SM_NuoDew"),
+        Current ? TEXT("/Game/Xianyin/SM_XianyinSilk") : New ? TEXT("/Game/Qiansi/SM_QiansiSilk") : TEXT("/Engine/BasicShapes/Sphere")})
     {
         ConstructorHelpers::FObjectFinder<UStaticMesh> Found(Name);
         Shapes.Add(Found.Object);
@@ -659,7 +671,7 @@ void ARafterGallery::BuildEffects()
     WarningLamp->SetVisibility(false);
     WarningLamp->RegisterComponent();
     Scratch.Reserve(126);
-    UE_LOG(LogTemp,Display,TEXT("JC_%s body=%s mask=%s link=%s votive=%s"),Qiansi() ? TEXT("QIANSI") : TEXT("NUO"),
+    UE_LOG(LogTemp,Display,TEXT("JC_%s body=%s mask=%s link=%s votive=%s"),Xianyin() ? TEXT("XIANYIN") : Qiansi() ? TEXT("QIANSI") : TEXT("NUO"),
            *Doll->GetStaticMesh()->GetName(),*MaskFace->GetStaticMesh()->GetName(),
            *Links->GetStaticMesh()->GetName(),*Votives->GetStaticMesh()->GetName());
 }

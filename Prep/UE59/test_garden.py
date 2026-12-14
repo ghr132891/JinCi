@@ -24,6 +24,20 @@ COLUMNS = line(0, "JC_CHILONG meshes=8 collision=0 original=0 preserved=1")
 ROUTE = APPROACH + WALK + COURT + BEDS
 
 
+class LoftTest(unittest.TestCase):
+    def test_each_visit_loads_the_expected_puppet(self):
+        old=check.XIANYIN.replace("XIANYIN", "QIANSI").replace("Xianyin", "Qiansi")
+        for model in (old, check.XIANYIN):
+            with self.subTest(puppet=model):
+                good="".join(line(1,msg) for msg in
+                             (model, check.LINGGUANG, check.WELL, "JC_RAFTERS ready=1"))
+                check.inspect_loft("resume", good*2, puppet=model)
+                wrong=old if model==check.XIANYIN else check.XIANYIN
+                for bad in (good.replace(model, wrong), good.replace(model, ""),
+                            good.replace("Mask", "Pin"), good.replace("camera=42", "camera=41")):
+                    with self.assertRaises(ValueError):
+                        check.inspect_loft("resume", good+bad, puppet=model)
+
 class AltarTest(unittest.TestCase):
     def hall(self, edition, old=False, previous=False):
         msg = ["JC_ALTAR original=1 niche=0 corbels=0 grilles=0" if old else

@@ -18,6 +18,8 @@ UE 5.9.0 C++ 第三人称动作解谜原型。新旅程从山门开始，经水�
 
 两条支线可分别完成。走水宫能取得铜楔与蓑衣，走高梁能布置盘龙柱。净化邑姜之影后，可回访庭院或在殿前按 E 独立重演。高梁侧廊和独立绕行窄道、完整结算和演出、按键重映射、单独删除旅程与发行包尚未完成。
 
+**1.42　千手木伶 · 弦音**　从戏台外廊看，青玉额坠压在黑色眼窝上方，残幡从歪笑的面具下垂入井口。青铜束带之间露出拱起的木背。长指搭住圆梁时能看见木榫和缠绳。用 `bash Tools/jinci.sh rafters` 进入戏台，开发版加 `-JinCiOldQiansi` 可换回牵丝版。查看[Blender 装配](Art/JinCi_Xianyin.blend)、[UE 模型与材质](Content/Xianyin)、[原画和动作复核](Art/Rafters.md)及[实机对照说明](Art/CharacterReview.md)。
+
 **1.41　沈汀 · 清衡**　剑眉下的眼睛随施印收紧，鼻梁、唇峰和下巴在侧光下各有转折。额发从莲冠下挑起，长鬓顺着脸颊垂下。衣领沿肩头向后收，胸前露出一道青瓷色交领。查看[可编辑源模型](Art/JinCi_ShenTingQingheng.blend)、[UE 角色与材质](Content/Qingheng)、[绑定与动作](Art/PilgrimRig.md)及[实机复核](Art/CharacterReview.md)。
 
 **1.40　听水潭 · 涵光**　沿西台的铜边石阶往下看，水面先映出格窗和纱灯，水退后露出石缝和柱脚。高台下的四根八角石柱承托朱漆横梁。石阶包角、莲瓣、垂蕨和窗下灯架都有独立几何。原有巨鲵、机关判定与高台路线不变。查看[源场景](Art/JinCi_Hanguang.blend)、[UE 资产](Content/Hanguang)、[材质与复拍](Art/Grotto.md)及[实机对照](Art/CharacterReview.md)。
