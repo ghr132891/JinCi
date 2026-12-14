@@ -58,6 +58,16 @@ class GardenTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "古柏"):
             check.inspect_garden("oldtree",CYPRESS+COURT+BEDS,("court",),old_tree=True)
 
+    def test_cistern_creature(self):
+        deep = line(5, check.MIRE)
+        old = line(15, "JC_MIRE mesh=SK_Abyss bones=25 limbs=4 collision=0 faces=309158")
+        check.inspect_newt("cistern", deep+deep)
+        check.inspect_newt("oldabyss", old, "SK_Abyss")
+        for invalid in ("", old, deep+old, deep.replace("limbs=4", "limbs=3"),
+                        deep.replace("collision=0","collision=1"), deep.replace("314108","3141080")):
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "巨鲵"):
+                check.inspect_newt("cistern", invalid)
+
     def test_drained_bridge_and_refill(self):
         high = line(5, "JC_POND tide=125.00 submerged=3 lilies=1")
         low = line(10, "JC_POND tide=-830.00 submerged=0 lilies=0")

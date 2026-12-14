@@ -9,6 +9,18 @@ namespace JinCi
 struct NewtPose
 {
     double Height, JawPitch, TailYaw;
+    // High water hides the muzzle until the telegraph. Sink only the
+    // display mesh, never the impact plane or the gameplay marker.
+    double DiveHeight(double Surface) const
+    {
+        auto Ease=[](double T) {
+            const double U=std::clamp(T,0.,1.);
+            return U*U*(3.-2.*U);
+        };
+        const double Flood=Ease((Surface-110.)/130.);
+        const double Rise=Ease((-JawPitch-1.7)/3.3);
+        return Height-Flood*(38.-17.*Rise);
+    }
     static NewtPose Sample(double Time,double Surface,double Remaining,double Duration,double Recover)
     {
         auto Smooth=[](double T)

@@ -1,7 +1,7 @@
 """Sculpt the blind cavern giant, its bronze spring seal and articulated parts.
 
 Blender -b --factory-startup --python-exit-code 1 -P Tools/newt_detail.py -- --preview
-Use -- --abyss for 1.21 or -- --mire for the 1.13 skeletal mesh.
+Use -- --deep for 1.30, -- --abyss for 1.21 or -- --mire for the 1.13 skeletal mesh.
 Append --publish once to save the editable master. The FBXs retain common actor space.
 """
 from pathlib import Path
@@ -15,21 +15,27 @@ root=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(root/'Tools'))
 from pilgrim_shapes import (scene, slots, colour, value, gilt, copper, cream, joint,
                            add, solid, ell, band, tube, braid, smooth, parts)
-abyss='--abyss' in sys.argv
-assert not (abyss and '--mire' in sys.argv)
+assert sum(flag in sys.argv for flag in ('--deep','--abyss','--mire'))<=1
+sunken='--deep' in sys.argv
+abyss=sunken or '--abyss' in sys.argv
 articulated=abyss or '--mire' in sys.argv
 if articulated:
     import mire_rig as rig
     if abyss:
-        import abyss_body
-        import abyss_face as mire_face
         import abyss_limbs as mire_limbs
-        import abyss_relic
+        if sunken:
+            import deep_body as abyss_body
+            import deep_face as mire_face
+            import deep_relic as abyss_relic
+        else:
+            import abyss_body
+            import abyss_face as mire_face
+            import abyss_relic
     else:
         import mire_face
         import mire_limbs
     module=sys.modules[__name__]
-out=root/('Saved/Abyss' if abyss else 'Saved/Mire' if articulated else 'Saved/Atelier')
+out=root/('Saved/Deep' if sunken else 'Saved/Abyss' if abyss else 'Saved/Mire' if articulated else 'Saved/Atelier')
 study=out/'newt'
 study.mkdir(parents=True,exist_ok=True)
 rng=Random(1942)
@@ -55,6 +61,8 @@ wet='Lacquer'
 slots[wet].node_tree.nodes.get('Principled BSDF').inputs['Roughness'].default_value=.285
 deep,reef,kelp,jade,fog,honey,turquoise,ice,umber,red,lip,black,clay,verdigris=map(colour,
     '252329 413837 4D4D45 706453 918275 926B42 43D8CA B1FFF2 38222B 703739 64524C 120F16 673C2B 31564F'.split())
+if sunken:
+    deep,reef,kelp,jade,fog,honey=map(colour,'201F22 352E2D 433D35 534F40 776451 694836'.split())
 def sat(t):return max(0.,min(1.,t))
 def ease(x,a,b):
     t=sat((x-a)/(b-a))
@@ -163,6 +171,7 @@ def position(row,a,kind='body'):
     grain+=roof*(.8*sin(phase)-1.1*(.5+.5*cos(phase))**4)
     if abyss and kind=='body':
         grain+=abyss_body.folds(x,t,sy)*weight
+        if sunken: grain*=1.-.63*ease(x,117.,183.)
     rr=1+.009*sin(3*a+x*.084)+.006*sin(7*a+x*.15)
     rr=1+(rr-1)*(1-head*.78)
     liproll=2.15*exp(-((t-(-.12 if jaw else .11))/.095)**2)*head*weight
@@ -223,11 +232,12 @@ def flecks(keys,kind,start,stop,count,side):
 begin('NewtDetail')
 paint_body(trunk,'body',144,8)
 for s in (-1,1):
-    sideline(trunk,'body',2.7,14.45,s)
-    flecks(trunk,'body',2.9,19.8,112 if abyss else 197,s)
+    if not sunken: sideline(trunk,'body',2.7,14.45,s)
+    flecks(trunk,'body',2.9,14.38 if sunken else 19.8,50 if sunken else 112 if abyss else 197,s)
     start_feelers=len(points)
     # Broken sensory barbels follow the upper lip, keeping the jaw hinge free.
-    if abyss: abyss_body.barbels(module,s)
+    if sunken: mire_face.barbels(module,s)
+    elif abyss: abyss_body.barbels(module,s)
     for i in range(0 if abyss else 14):
         q=14.3+(i+rng.uniform(.08,.92))*.4
         a=rng.uniform(.08,.19)

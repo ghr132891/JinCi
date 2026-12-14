@@ -70,6 +70,8 @@ def inspect_log(name, *markers, zones=("walk", "court")):
     require("JC_CHILONG meshes=8 collision=0 original=0 preserved=1" in text, f"{name} 盘龙柱显示或碰撞异常")
     inspect_hero(name, text)
     inspect_garden(name, text, zones)
+    if MIRE in markers:
+        inspect_newt(name, text)
     if REGALIA in markers:
         inspect_altar(name, text)
     return text
@@ -98,10 +100,16 @@ def inspect_frame(name, started, size=(1400, 850)):
 
 
 POND = "JC_YUZHAO meshes=5 water=M_YuZhaoWater leaves=12.00 scale=1.00"
-MIRE = "JC_MIRE mesh=SK_Abyss bones=25 limbs=4 collision=0 faces=309158"
+MIRE = "JC_MIRE mesh=SK_Deep bones=25 limbs=4 collision=0 faces=314108"
 WELL = "JC_WELL original=0 ready=1 bents=14 lamps=14 water=-860"
 NUO = "JC_NUO body=SM_NuoBody mask=SM_NuoMask link=SM_NuoLink votive=SM_NuoVotive"
 REGALIA = "JC_REGALIA ready=1 meshes=8 radius=205 source=/Game/Lotus/"
+
+
+def inspect_newt(name, text, model="SK_Deep"):
+    expected = {"SK_Deep": MIRE, "SK_Abyss": "JC_MIRE mesh=SK_Abyss bones=25 limbs=4 collision=0 faces=309158"}
+    rigs = set(re.findall(r"\bJC_MIRE mesh=[^\r\n]+", text))
+    require(rigs == {expected[model]}, f"{name} 巨鲵模型、骨骼、碰撞或面数不符 {sorted(rigs)}")
 
 
 def inspect_altar(name, text, *, old_altar=False, old_regalia=False):

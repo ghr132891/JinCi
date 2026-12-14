@@ -1,4 +1,4 @@
-"""Build /Game/Mire (or /Game/Abyss with -JinCiAbyss) once, then rerun in a fresh commandlet for readback.
+"""Build /Game/Mire, /Game/Abyss (-JinCiAbyss) or /Game/Deep (-JinCiDeep) once, then verify in a fresh process.
 Requires classic FBX + -JinCiImportGrotto. Add -JinCiMireApply for creation.
 """
 import json
@@ -13,7 +13,9 @@ root=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))
 sys.path.insert(0,str(root/'Tools'))
 import surface_materials as graph
 abyss='-jinciabyss' in flags
-edition='Abyss' if abyss else 'Mire'
+deep='-jincideep' in flags
+assert not (deep and abyss)
+edition='Deep' if deep else 'Abyss' if abyss else 'Mire'
 key='SK_'+edition
 folder=graph.M='/Game/'+edition
 src=root/'Saved'/edition
@@ -44,11 +46,11 @@ def finish(label):
         pool(mat)
     else:
         dye=node('VertexColor',-1630,-370)
-        if label in ('SealTrace','AbyssTrace'):
+        if label in ('SealTrace','AbyssTrace','DeepTrace'):
             props(mat,shading_model=u.MaterialShadingModel.MSM_UNLIT)
             output(code('Cistern inlay','return Dye.rgb*2.38;',-420,-240,Dye=dye),'EMISSIVE_COLOR')
         else:
-            surface(dye,label in ('DrownedBronze','AbyssBronze'))
+            surface(dye,label in ('DrownedBronze','AbyssBronze','DeepBronze'))
     graph.finish()
     return mat
 
@@ -72,6 +74,9 @@ float veins=.334*dot(sin(v+v.yzx),cos(v.zxy*1.13+v.yzx));
 float flecks=.334*dot(sin(q.yzx*6.21),cos(q.zxy*4.7+q));
 return float3(islands*1.41,(smoothstep(.264,.622,veins)-.12)*AA,flecks*AA);
 """,-1230,38,P=position)
+    if deep:
+        from deep_materials import enamel
+        return enamel(dye,grain,n,eye,bronze,position)
     if abyss:
         from abyss_materials import enamel
         return enamel(dye,grain,n,eye,bronze)
@@ -147,9 +152,9 @@ def load():
     if fresh:
         assert apply and info and (src/(key+'.fbx')).is_file()
         assert not lib.does_asset_exist(path+'_Skeleton')
-    labels=('AbyssHide','AbyssBronze','AbyssTrace') if abyss else ('MireHide','DrownedBronze','SealTrace')
+    labels=tuple(edition+s for s in ('Hide','Bronze','Trace')) if (abyss or deep) else ('MireHide','DrownedBronze','SealTrace')
     mats=dict(zip(('Lacquer','Carving','Radiance'),map(finish,labels)))
-    water=finish(edition+'Water')
+    water=lib.load_asset('/Game/Abyss/M_AbyssWater') if deep else finish(edition+'Water')
     if abyss:
         finish('AbyssBed')
     assert water.get_editor_property('blend_mode')==u.BlendMode.BLEND_TRANSLUCENT

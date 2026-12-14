@@ -16,6 +16,8 @@ UE 5.9.0 C++ 第三人称动作解谜原型。新旅程从山门开始，经水�
 
 两条支线可分别完成。走水宫能取得铜楔与蓑衣，走高梁能布置盘龙柱。净化邑姜之影后，可回访庭院或在殿前按 E 独立重演。高梁侧廊和独立绕行窄道、完整结算和演出、按键重映射、单独删除旅程与发行包尚未完成。
 
+**1.30　溺泉守 · 蚀鼎**　听水潭水满时，盲渊巨鲵的宽吻沉在水下，残鼎和颈背露在水面上。第一台水机转动后，潭面退到侧腹，巨鲵循声抬头。第二台水机抽干池水，伏地的巨鲵张开下颌，露出短齿和两排细须。[Blender 蒙皮源模型](Art/JinCi_Deep.blend) · [UE 巨鲵](Content/Deep/SK_Deep.uasset) · [原画与实机取舍](Art/Grotto.md) · [验收说明](Art/CharacterReview.md)。
+
 **1.29　沈汀 · 霁月**　额前的一绺细发从分缝折向眉梢。沿着耳前的长鬓看过去，能看到耳轮、挺直的鼻梁和略向内收的下颌。交领在喉下叠了两层，朱红的细边露在象牙色内襟上方。查看 [Blender 蒙皮源文件](Art/JinCi_ShenTingJiyue.blend)、[UE 角色](Content/Jiyue/SK_ShenTingJiyue.uasset)、[表情与动作验收](Art/PilgrimRig.md)和[第一章近景](Design/晋水崇影-完整游戏策划案.html#chapter-01)。在开发版加 `-JinCiOldHeng` 可看上一版。
 
 **1.28　圣母殿 · 帷影听潮**　从朱柱间看进去，暗红的帷幔衬着邑姜的金冠，悬灯下的窗格映在水面上。按 G 破甲，第二潮会从一侧石台漫下来。找青环辨认安全侧。[可编辑模型](Art/JinCi_Altar.blend)　·　[UE 网格与材质](Content/Altar)　·　[实景依据与拍摄方法](Art/Sanctum.md)。运行 `bash Tools/jinci.sh sanctum detail 3` 可直接进入终战。

@@ -23,6 +23,16 @@ bool OldCistern()
     return false;
 #endif
 }
+const TCHAR* CisternCreaturePath()
+{
+#if !UE_BUILD_SHIPPING
+    if (OldCistern()) return TEXT("/Game/Mire/SK_Mire.SK_Mire");
+    if (FParse::Param(FCommandLine::Get(),TEXT("JinCiOldAbyss")) ||
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiAbyssReel")))
+        return TEXT("/Game/Abyss/SK_Abyss.SK_Abyss");
+#endif
+    return TEXT("/Game/Deep/SK_Deep.SK_Deep");
+}
 constexpr FLinearColor Teal(.22,.82,1), Honey(1,.49,.15);
 }
 
@@ -52,8 +62,7 @@ AWaterPalace::AWaterPalace()
     Mire->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Mire->SetBoundsScale(1.31f);
     if (Import) return;
-    static ConstructorHelpers::FObjectFinder<USkeletalMesh> Rig(OldCistern() ?
-        TEXT("/Game/Mire/SK_Mire.SK_Mire") : TEXT("/Game/Abyss/SK_Abyss.SK_Abyss"));
+    static ConstructorHelpers::FObjectFinder<USkeletalMesh> Rig(CisternCreaturePath());
     Mire->SetSkinnedAssetAndUpdate(Rig.Object);
     for (const TCHAR* Name : {TEXT("/Engine/BasicShapes/Cube"),TEXT("/Engine/BasicShapes/Cylinder"),
         TEXT("/Game/Pilgrim/SM_Halo"),TEXT("/Game/Pilgrim/SM_Tide"),TEXT("/Game/Pilgrim/SM_SealPlinth"),

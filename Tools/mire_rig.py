@@ -1,5 +1,5 @@
 """Continuous skin and corroded vessel for the FigJam cave newt.
-Invoked by Blender through newt_detail.py -- (--abyss | --mire) [--publish].
+Invoked by Blender through newt_detail.py -- (--deep | --abyss | --mire) [--publish].
 """
 import bpy as b
 from math import cos, sin, pi, tau
@@ -144,7 +144,8 @@ def export(g):
     root=g.root
     out=g.out
     assert len(limbs)==4 and len(feelers)==2
-    master='Art/JinCi_Abyss.blend' if g.abyss else 'Art/JinCi_Mire.blend'
+    edition='Deep' if g.sunken else 'Abyss' if g.abyss else 'Mire'
+    master='Art/JinCi_'+edition+'.blend'
     dest=root/master if '--publish' in sys.argv else out/'draft.blend'
     if '--publish' in sys.argv and dest.exists():
         raise FileExistsError(dest)
@@ -166,7 +167,7 @@ def export(g):
         for f,(c,m) in zip(polygons,paint):
             faces.append(tuple(base+i for i in reversed(f)))
             shades.append((g.tones[name],base,c,m))
-    key='SK_Abyss' if g.abyss else 'SK_Mire'
+    key='SK_'+edition
     data=b.data.meshes.new(key)
     data.from_pydata(verts,[],faces)
     data.update()

@@ -154,6 +154,7 @@ void TestNewtMotion(int Hz)
             assert(std::abs(Idle.TailYaw)<=Limit);
             if (Grounded) assert(Idle.Height==0);
             else assert(Idle.Height>=Surface-57 && Idle.Height<=Surface-43);
+            assert(Idle.DiveHeight(Surface)==Idle.Height-(Surface==240 ? 38. : 0.));
             Low=std::min(Low,Idle.Height);
             High=std::max(High,Idle.Height);
             Left=std::min(Left,Idle.TailYaw);
@@ -165,6 +166,8 @@ void TestNewtMotion(int Hz)
 
         // Hold the breathing phase constant to isolate the warning envelope.
         const auto Rest=NewtPose::Sample(1.,Surface,0,Duration,0);
+        const auto Calling=NewtPose::Sample(1.,Surface,Duration*.45,Duration,0);
+        assert(std::abs(Calling.DiveHeight(Surface)-Rest.DiveHeight(Surface)-(Surface==240 ? 17. : 0.))<1e-6);
         Prev=NewtPose::Sample(1.,Surface,Duration,Duration,0);
         assert(Prev.JawPitch==Rest.JawPitch);
         for (int N=1; N<=std::ceil(Duration*Hz); ++N)
@@ -172,6 +175,9 @@ void TestNewtMotion(int Hz)
             const double Remaining=std::max(0.,Duration-N*Dt);
             const auto P=NewtPose::Sample(1.,Surface,Remaining,Duration,0);
             assert(P.Height==Rest.Height && P.JawPitch>=-5.000001 && P.JawPitch<=Rest.JawPitch);
+            assert(P.DiveHeight(Surface)>=Rest.DiveHeight(Surface)-1.e-6);
+            assert(P.DiveHeight(Surface)<=Calling.DiveHeight(Surface)+1.e-6);
+            assert(std::abs(P.DiveHeight(Surface)-Prev.DiveHeight(Surface))<260.*Dt);
             assert(std::abs(P.JawPitch-Prev.JawPitch)<=32*Dt);
             assert(std::abs(P.TailYaw)<=std::abs(Rest.TailYaw));
             if (Remaining>=.23) assert(P.JawPitch<=Prev.JawPitch);
@@ -230,6 +236,7 @@ void Pump(Undercurrent& U, UnderInput I, int Index, int Hz)
     float Last=U.Height();
     const auto& Boss=U.Foes[5];
     auto Pose=NewtPose::Sample(0,Last,Boss.Warning,Boss.Duration,Boss.Recover);
+    double DisplayZ=Pose.DiveHeight(Last);
     for (int N=0; N<3*Hz; ++N)
     {
         assert(!U.Air(5) && !U.Clean(5,300));
@@ -240,6 +247,10 @@ void Pump(Undercurrent& U, UnderInput I, int Index, int Hz)
         // The actual three-second drain must settle the body without clipping
         // the floor or snapping a joint when the encounter resets its clocks.
         assert(Next.Height>=0 && std::abs(Next.Height-Pose.Height)<=140*Dt);
+        const double Z=Next.DiveHeight(Last);
+        assert(Z>=0 && Z<=Next.Height && std::abs(Z-DisplayZ)<=310*Dt);
+        if (Last<=110) assert(Z==Next.Height);
+        DisplayZ=Z;
         if (Last<=58) assert(Next.Height==0);
         assert(std::abs(Next.TailYaw-Pose.TailYaw)<=85*Dt);
         assert(std::abs(Next.JawPitch-Pose.JawPitch)<=35*Dt);
@@ -325,6 +336,39 @@ void TestPoolSound()
     assert(Contacts==1 && !U.Open() && U.Foes[5].Mist==300);
 }
 
+void TestFloodDive(int Hz)
+{
+    Undercurrent U;
+    UnderInput I{3,600,-200,240};
+    const float Dt=1.f/Hz;
+    const auto& Boss=U.Foes[5];
+    // The initial 4.4 second recovery window outlasts a single sound cue.
+    for (int N=0;N<Hz*5;++N) U.Step(Dt,I);
+    assert(!Boss.Warning && !Boss.Recover);
+    I.Moving=I.Water=I.Strong=true;
+    bool raised=false, hit=false;
+    for (int N=0;N<Hz*4;++N)
+    {
+        const auto Wave=U.Step(Dt,I);
+        I.Strong=false;
+        const auto Pose=NewtPose::Sample(N*Dt,U.Height(),Boss.Warning,Boss.Duration,Boss.Recover);
+        const double Sink=Pose.Height-Pose.DiveHeight(U.Height());
+        assert(U.Height()==240 && !U.Open() && !U.Air(5));
+        if (Boss.Warning>0)
+        {
+            assert(Boss.Fan && Sink>=21.-1.e-5 && Sink<=38.+1.e-5);
+            if (Sink<21.001) raised=true;
+        }
+        else assert(std::abs(Sink-38.)<1.e-5);
+        if (Wave.Damage)
+        {
+            assert(raised && !hit && Wave.Source==5 && Boss.Warning==0);
+            hit=true;
+        }
+    }
+    assert(raised && hit);
+}
+
 void TestVictory(int Hz)
 {
     Undercurrent U;
@@ -390,6 +434,7 @@ int main()
     for (int Hz : {30,60,120,144})
     {
         TestNewtMotion(Hz);
+        TestFloodDive(Hz);
         TestVictory(Hz);
     }
     std::puts("PASS newt motion: buoyancy, landing, jaw warnings, tail limits, continuity and zero duration at 30/60/120/144 Hz");

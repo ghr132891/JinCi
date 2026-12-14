@@ -12,6 +12,28 @@
 
 盲渊巨鲵的脚掌底面在模型局部 Z=0。池底同样位于第三层原点的 Z=0。原先退水后仍有 1 至 15 厘米的上下漂动。1.7 中，水位离模型起浮高度不足 36 厘米时逐渐收小浮动，退水后脚掌落地。中水位和高水位沿用原有高度，背印的位置、净化判定和回响时机不变。1.7 的整件网格保留作对照。用[固定近景](CharacterReview.md)中的 NewtProfile 对照足底，以 NewtHead 检查面部细节。
 
+## 1.30 溺泉守 · 蚀鼎
+
+[Blender 蒙皮源文件](JinCi_Deep.blend) · [UE 资产](../Content/Deep) · [吻端与下颌](../Tools/deep_face.py) · [体侧](../Tools/deep_body.py) · [残鼎](../Tools/deep_relic.py) · [湿皮与铜锈](../Tools/deep_materials.py)
+
+**对照图板**　2026 年 12 月 15 日再次打开 [JinCi FigJam](https://www.figma.com/board/PNWXKxLCyifCOk1F9SKIZC/JinCi?node-id=0-1) 第 23 区。海报里的背部高起，湿黑的颈背向宽吻连续倾斜。小眼窝深陷，细须垂到水面。倾斜的青铜断足、回纹和缠绕物与肩部连成一片。三档水位配图里的俯视鼎口呈圆形。项目保留方形铸壁上的圆口，以三道水纹和悬环标明落印位置。
+
+**本作细化**　压低眉额，扩宽上下唇。用表面投射把残留眼膜嵌入颊侧，须根由上唇长出，两侧各六根，须尾下垂并向外弯。口角齿尖有长短差。两半鼎壁下沉错位，背上长出须根、锈片和腐败藻束。腹侧皮褶在前后肢之间交错起伏。细孔和斑驳颜色在绑定坐标采样，随蒙皮运动。用表面梯度打散模拟的洞顶亮带，这部分高光没有捕获实际屋顶。吻须每侧共用一根骨骼，藻束跟随蒙皮，尚无独立流体模拟。
+
+**水位与姿态**　在 [NewtMotion.h](../Source/JinCi/NewtMotion.h) 单独计算显示高度。满水 240 厘米时平游下潜 38 厘米，开口预警时从该位置抬升最多 17 厘米。随水位平滑减弱，到 110 厘米完全消失。低水四足承重、受击判定和高台落印窗口保持原逻辑。旧模型仍走原高度。在 30、60、120、144 Hz 下用水声触发预警，跟踪上浮、波纹命中和两次排水。实机短片首镜为高水巡游，张口预警在退水后展示。高水预警上浮量来自离线动作测试。
+
+**蒙皮复核**　160,240 个顶点，55,383 个双权重点，25 根骨骼。蒙皮、铜器、印纹各 293,062、20,520、526 个三角面。开颌、伸掌、回划中，源和 FBX 最大逐顶点差为 0.0000512 厘米。开颌时下颌最低离地 6.17 厘米。17 档收颌测试中，须尖最低离地 10.87 厘米。断足最高点 206.42 厘米，距悬环下边 17.48 厘米。背印 275 个顶点坐标与旧版相同。以 1.21 的 526 个印面三角形中心为采样点，旧版能看见的 523 个点全部保留。FBX 会改变四边形的剖分，对比时固定原印面三角形，只更换周围的遮挡几何。
+
+在工程根目录用 Blender 5.2.2 复验。草稿放在 `Saved/Deep`，检查脚本读取已发布的源和导出的 FBX，并使用 `Art/JinCi_Abyss.blend` 作为印纹基准。
+
+```bash
+BLENDER=/Applications/Blender.app/Contents/MacOS/Blender
+"$BLENDER" -b --factory-startup --python-exit-code 1 -P Tools/newt_detail.py -- --deep
+"$BLENDER" -b --factory-startup --python-exit-code 1 -P Tools/abyss_check.py -- --deep
+```
+
+**UE 回读与复拍**　下方 1.13 的 UE 回读命令加 `-JinCiDeep` 检查新模型。需要在缺少该套资产的开发副本中创建时另加 `-JinCiMireApply`，保留 `/Game/Abyss` 的潭水和池底。开发版使用 `-JinCiPortraits -JinCiAbyssStudy` 单拍九张。加 `-JinCiOldAbyss` 复拍 1.29 的巨鲵和游姿。`bash Tools/deep_reel.sh` 录制四段镜头并逐帧解码验证，文件在 `Saved/ArtReview/JinCi-Deep-1.30.mp4`。详见[美术验收](CharacterReview.md)和[性能记录](Performance.md)。
+
 ## 1.21 溺泉守 · 盲渊巨鲵
 
 [可编辑模型](JinCi_Abyss.blend)　·　[UE 资产](../Content/Abyss)　·　[面部](../Tools/abyss_face.py)　·　[肩背](../Tools/abyss_body.py)　·　[四肢](../Tools/abyss_limbs.py)　·　[残鼎](../Tools/abyss_relic.py)　·　[材质](../Tools/abyss_materials.py)
@@ -32,7 +54,7 @@ BLENDER=/Applications/Blender.app/Contents/MacOS/Blender
 "$BLENDER" -b --factory-startup --python-exit-code 1 -P Tools/abyss_check.py
 ```
 
-**复拍**　精细地图的开发版使用 `-JinCiPortraits -JinCiAbyssStudy` 单拍九张。用 `bash Tools/abyss_reel.sh` 录制高水巡游、中水追声、第二次排水与伏地预警四段，动作与水面随游戏更新，路径与时刻预设。用 `-JinCiOldMire` 可切回 1.20 的巨鲵、照明、悬环、池底和水面。两版资产分目录保存。
+**复拍**　精细地图的开发版使用 `-JinCiPortraits -JinCiAbyssStudy -JinCiOldAbyss` 单拍九张。用 `bash Tools/abyss_reel.sh` 录制高水巡游、中水追声、第二次排水与伏地预警四段，动作与水面随游戏更新，路径与时刻预设。用 `-JinCiOldMire` 可切回 1.20 的巨鲵、照明、悬环、池底和水面。两版资产分目录保存。
 
 ## 1.13 盲渊巨鲵 · 溺泉守
 

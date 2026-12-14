@@ -293,7 +293,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiAbyssReel")) ? 170 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiDeepReel")) ? 170 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiAbyssReel")) ? 170 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiSwimReel")) ? 170 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiHeronReel")) ? 190 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiJadeReel")) ? 190 :
@@ -2138,13 +2139,14 @@ void ACourtRunner::TakeProof(float Dt)
     }
     if (Stage==171)
     {
+        static const bool DeepReel=FParse::Param(FCommandLine::Get(),TEXT("JinCiDeepReel"));
         static const bool Abyss=FParse::Param(FCommandLine::Get(),TEXT("JinCiAbyssReel"));
         // Warm each cut for 24 frames before collecting its 90-frame take.
         const int Take=TestInput/114;
         const int Offset=TestInput%114-24;
         if (Take==4)
         {
-            UE_LOG(LogTemp,Display,TEXT("JC_%s_REEL frames=360 fps=30"),Abyss ? TEXT("ABYSS") : TEXT("MIRE"));
+            UE_LOG(LogTemp,Display,TEXT("JC_%s_REEL frames=360 fps=30"),DeepReel ? TEXT("DEEP") : Abyss ? TEXT("ABYSS") : TEXT("MIRE"));
             Stage=172;
             FPlatformMisc::RequestExit(false);
             return;
@@ -2162,7 +2164,8 @@ void ACourtRunner::TakeProof(float Dt)
         }
         if (Offset>=0)
             FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
-                FString::Printf(TEXT("%s_%04d.png"),Abyss ? TEXT("Abyss/reel/Abyss") : TEXT("Mire/reel/Mire"),Take*90+Offset),false,false);
+                FString::Printf(TEXT("%s_%04d.png"),DeepReel ? TEXT("Deep/reel/Deep") :
+                    Abyss ? TEXT("Abyss/reel/Abyss") : TEXT("Mire/reel/Mire"),Take*90+Offset),false,false);
         ++TestInput;
         return;
     }

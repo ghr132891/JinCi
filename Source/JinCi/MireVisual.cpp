@@ -11,6 +11,7 @@ bool FMireVisual::Bind(UPoseableMeshComponent* Mesh)
     if (!Mesh || !Mesh->IsRegistered() || !Mesh->GetSkinnedAsset() ||
         Mesh->BoneSpaceTransforms.Num()!=25 || Mesh->GetCollisionEnabled()!=ECollisionEnabled::NoCollision)
         return false;
+    bDeepSwim=Mesh->GetSkinnedAsset()->GetFName()==TEXT("SK_Deep");
     const auto& Rig=Mesh->GetSkinnedAsset()->GetRefSkeleton();
     if (Rig.GetNum()!=25 || Rig.GetBoneName(0)!=TEXT("Root")) return false;
     auto Find=[&](Joint& Link,FName Name,int32 Parent=0)
@@ -46,7 +47,8 @@ void FMireVisual::Animate(UPoseableMeshComponent* Mesh,const JinCi::UnderFoe& F,
                           FVector Origin,double Time,double Surface) const
 {
     const auto Pose=JinCi::NewtPose::Sample(Time,Surface,F.Warning,F.Duration,F.Recover);
-    Mesh->SetWorldTransform(FTransform(FRotator(0,F.Yaw,0),Origin+FVector(F.X,F.Y,Pose.Height)));
+    const double DisplayZ=bDeepSwim ? Pose.DiveHeight(Surface) : Pose.Height;
+    Mesh->SetWorldTransform(FTransform(FRotator(0,F.Yaw,0),Origin+FVector(F.X,F.Y,DisplayZ)));
     auto& Local=Mesh->BoneSpaceTransforms;
     const auto& Ref=Mesh->GetSkinnedAsset()->GetRefSkeleton().GetRefBonePose();
     // Convert anatomical rotations to the imported local bind axes. Start from

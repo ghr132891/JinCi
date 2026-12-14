@@ -101,8 +101,8 @@ const portico = gallery([
   ['Dais', '供台　·　青玉莲瓣托起泉滴，呼应后续净泉仪式。'],
 ]);
 const mire = gallery([
-  ['NewtHunt', '中水追声　·　从高台俯看水下的四肢与背部残鼎。'],
-  ['NewtRelic', '退水伏地　·　前肢撑住湿石，褐色水藻沿开裂的鼎壁垂到肩背。'],
+  ['NewtHunt', '中水追声　·　潮面落到肩侧，圆形鼎口内露出三道发光水纹。'],
+  ['NewtRelic', '退水伏地　·　前肢撑住湿石，根须从两半错开的鼎壁垂入颈褶。'],
 ]);
 const suspension = gallery([
   ['Suspended', '倒悬　·　沿着露出浅色木胎的棱边看，六对木臂从拱背两侧展开。'],

@@ -206,8 +206,8 @@ python3 -B Tools/frame_report.py --fixed-view --pool Art/Frames/Portico[12].csv
 
 ```bash
 bash Tools/benchmark.sh AbyssOld1 oldmire
-bash Tools/benchmark.sh Abyss1 cistern
-bash Tools/benchmark.sh Abyss2 cistern
+bash Tools/benchmark.sh Abyss1 oldabyss
+bash Tools/benchmark.sh Abyss2 oldabyss
 bash Tools/benchmark.sh AbyssOld2 oldmire
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/AbyssOld[12].csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/Abyss[12].csv
@@ -414,3 +414,31 @@ bash Tools/benchmark.sh JiyueOld2 oldheng
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/JiyueOld[12].csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/JiyueNew[12].csv
 ```
+
+## 1.30 盲渊巨鲵 · 中水追声
+
+2026 年 12 月 15 日，Apple M4、24 GB，UE 5.9 Mac Development，Metal，1920 × 1080。听水潭第一次排水后，水位 110 厘米，相机在（352，−4712，−3657）。四轮位置和朝向相同，场景实例均值均为 766。旧、新、新、旧顺序独立启动，保留原池底、水面、灯光、镜头与沈汀。每轮 520 帧，跳过前 120 帧。两轮原始帧合并后计算第 95 百分位。
+
+| 版本与轮次 | 帧数 | 平均帧时 ms | 帧 / 秒 | 第 95 百分位 ms | GPU ms | 游戏线程 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| DeepOld1 | 400 | 12.45 | 80.35 | 13.69 | 11.87 | 1.34 |
+| DeepOld2 | 400 | 12.19 | 82.07 | 13.06 | 11.70 | 1.32 |
+| 1.29 合并 | 800 | 12.32 | 81.20 | 13.45 | 11.79 | 1.33 |
+| DeepNew1 | 400 | 12.38 | 80.76 | 13.71 | 11.87 | 1.34 |
+| DeepNew2 | 400 | 12.35 | 81.00 | 13.56 | 11.85 | 1.35 |
+| 1.30 合并 | 800 | 12.36 | 80.88 | 13.60 | 11.86 | 1.35 |
+
+新增 4,950 个三角面，更新皮肤和古铜材质，仍使用一张骨骼网格和三个槽。平均帧时增加 0.04 毫秒，低于旧版两轮的差值 0.26 毫秒。该机位只代表中水位的游动。贴脸、转身、两次排水和其他平台的开销需另测。
+
+复测请换用未占用的标签。
+
+```bash
+bash Tools/benchmark.sh DeepOld1 oldabyss
+bash Tools/benchmark.sh DeepNew1 cistern
+bash Tools/benchmark.sh DeepNew2 cistern
+bash Tools/benchmark.sh DeepOld2 oldabyss
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/DeepOld[12].csv
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/DeepNew[12].csv
+```
+
+需要重看 1.21 与 1.20 的整体变化时用 `oldabyss` 和 `oldmire`。后者也会改变灯光、潭水与悬环高度。

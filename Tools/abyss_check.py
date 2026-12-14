@@ -1,6 +1,7 @@
 """Read-only source/FBX comparison. Run after newt_detail.py -- --abyss.
 
 blender -b --factory-startup --python-exit-code 1 -P Tools/abyss_check.py
+Append -- --deep to compare the new seal with the 1.21 master as well.
 """
 import json
 from math import radians
@@ -16,13 +17,14 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(root / 'Tools'))
 from shenting_check import read, unique
 
-out = root / 'Saved/Abyss'
+edition = 'Deep' if '--deep' in sys.argv else 'Abyss'
+out = root / 'Saved' / edition
 info = json.loads((out / 'rig.json').read_text())
 bind = info['bones']
 limbs = ('FrontL', 'FrontR', 'RearL', 'RearR')
 
 
-def pose(mesh, rig, phase):
+def pose(mesh, rig, phase, closing=None):
     """Stress the bind in memory. The FBX contains no baked clips."""
     # Convert the anatomical axes used by MireVisual into Blender's
     # mirrored Y space and conjugate by the actual imported bind rotation.
@@ -38,6 +40,16 @@ def pose(mesh, rig, phase):
     rotate('Head', 4.67, -1.8*phase)
     for i, side in enumerate(('L', 'R')):
         rotate('Feel'+side, -5.9, (1-2*i)*2.95*phase)
+    if closing is not None:
+        # Grounded return through MireVisual's lift curve. Stress the low
+        # feeler limit with no upward offset from inhaling or swimming.
+        jaw = 5. - 4.76*closing
+        t = max(0., (jaw-1.35)/3.65)
+        lift = t*t*(3.-2.*t)
+        rotate('Jaw', -jaw)
+        rotate('Head', 4.05*lift)
+        for side in ('L','R'):
+            rotate('Feel'+side, -1.7-4.2*lift)
     for name, gain in zip(('TailA', 'TailB', 'TailC'), (1, 1.38, 1.57)):
         rotate(name, 1.32*phase, 8.9*gain*phase)
     for i, limb in enumerate(limbs):
@@ -52,10 +64,33 @@ def pose(mesh, rig, phase):
     return read(posed.data.vertices, 'co', 3)
 
 
+def seal(data, reference=None):
+    """Trace the same vertical rays in both editions, regardless of FBX triangulation."""
+    from mathutils.bvhtree import BVHTree
+    xyz = read(data.vertices, 'co', 3)
+    tri = read(data.loop_triangles, 'vertices', 3, np.int32)
+    ink = read(data.loop_triangles, 'material_index', 1, np.int32).ravel() == data.materials.keys().index('Radiance')
+    marks = xyz[np.unique(tri[ink])]
+    # Keep the original tube diagonals for the ray targets. FBX splits
+    # some quads the other way, moving a silhouette ray even with identical
+    # vertex positions. Only the surrounding occluders should change here.
+    target = xyz[tri[ink]] if reference is None else reference
+    samples = target.mean(axis=1)[:,:2]
+    high = (~ink) & (xyz[tri,2].max(axis=1) > marks[:,2].min()-1.)
+    obstacles = xyz[tri[high]]
+    tris = np.concatenate((target, obstacles))
+    tree = BVHTree.FromPolygons(tris.reshape(-1,3).tolist(),
+                               np.arange(tris.size//3).reshape(-1,3).tolist(), all_triangles=True)
+    hits = [tree.ray_cast((float(x),float(y),235.), (0.,0.,-1.))[2] for x,y in samples]
+    visible = np.array([i is not None and i < len(target) for i in hits])
+    assert visible.any()
+    return marks, target, visible
+
+
 def inspect(label):
     mesh, rig = unique('MESH'), unique('ARMATURE')
     data = mesh.data
-    assert mesh.name == 'SK_Abyss' and mesh.find_armature() == rig and not b.data.actions
+    assert mesh.name == 'SK_'+edition and mesh.find_armature() == rig and not b.data.actions
     for ob in (mesh, rig):
         np.testing.assert_allclose(ob.matrix_world, np.eye(4), atol=1e-5)
     bones = rig.data.bones
@@ -101,6 +136,18 @@ def inspect(label):
         assert np.max(abs(reach[tip]-pull[tip])) > 10
     assert abs(call[:,2].min()) < .001 and abs(call[:,2].max()-xyz[fixed,2].max()) < .001
     jaw = call[weights[:, index['Jaw']] > .99,2].min()
+    if edition == 'Deep':
+        old, samples, seen = original
+        marks, _, visible = seal(data, samples)
+        np.testing.assert_allclose(marks, old, atol=.0001, rtol=0)
+        assert visible[seen].all(), 'Previously exposed seal now occluded'
+        feel = (weights[:,index['FeelL']] + weights[:,index['FeelR']]) > 0
+        grounded = [xyz[feel,2].min(), call[feel,2].min()]
+        closing = [pose(mesh, rig, 0, i/16.)[feel,2].min() for i in range(17)]
+        assert min(*grounded, *closing) > 0, 'Barbel below floor'
+        print('JC_DEEP_CLEAR', label, 'rest %.3f open %.3f closing_min %.3f cm steps=17' %
+              (*grounded, min(closing)), 'seal_vertices', len(old), 'visible', seen.sum(),
+              'retained', visible[seen].sum(), 'rays', len(samples), flush=True)
     # During Open() the body and feet are grounded and the tail only yaws.
     # Bound all moving vertices by their highest rest Z plus chest travel
     # and the pitch arc lengths, including the two-joint feeler chains.
@@ -122,7 +169,10 @@ def inspect(label):
     return rest, xyz, weights, counts, lo, hi, call, reach, pull
 
 
-source = root / 'Art/JinCi_Abyss.blend'
+if edition == 'Deep':
+    b.ops.wm.open_mainfile(filepath=str(root/'Art/JinCi_Abyss.blend'), load_ui=False, use_scripts=False)
+    original = seal(unique('MESH').data)
+source = root / 'Art' / ('JinCi_'+edition+'.blend')
 if not source.is_file():
     source = out / 'draft.blend'
 b.ops.wm.open_mainfile(filepath=str(source), load_ui=False, use_scripts=False)
@@ -130,7 +180,7 @@ assert abs(b.context.scene.unit_settings.scale_length - .01) < 1e-6
 expected = inspect(source.name)
 b.ops.wm.read_factory_settings(use_empty=True)
 b.context.scene.unit_settings.scale_length = .01
-b.ops.import_scene.fbx(filepath=str(out/'SK_Abyss.fbx'), colors_type='LINEAR')
+b.ops.import_scene.fbx(filepath=str(out/('SK_'+edition+'.fbx')), colors_type='LINEAR')
 actual = inspect('FBX')
 for old, new in zip(expected, actual):
     np.testing.assert_allclose(old, new, atol=.0001, rtol=0)
