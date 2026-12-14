@@ -16,17 +16,19 @@ UE 5.9.0 C++ 第三人称动作解谜原型。新旅程从山门开始，经水�
 
 两条支线可分别完成。走水宫能取得铜楔与蓑衣，走高梁能布置盘龙柱。净化邑姜之影后，可回访庭院或在殿前按 E 独立重演。高梁侧廊和独立绕行窄道、完整结算和演出、按键重映射、单独删除旅程与发行包尚未完成。
 
+**1.20　沈汀 · 云冠**　[沈汀](Art/PilgrimRig.md)的眉眼、鼻唇和下颌按正面与侧面重新雕刻。偏分的额发斜落在眉侧，金簪下加了卷云纹。飞鹭从云肩前后掠过，交领在颈下露出一道浅色。查看 [Blender 源模型](Art/JinCi_ShenTingYun.blend)、[UE 网格](Content/Yun/SK_ShenTingYun.uasset)或[第一章实机近景](Design/晋水崇影-完整游戏策划案.html#chapter-01)。在 Mac 运行 `bash Tools/yun_reel.sh` 可复拍 12 秒的眨眼、施印和回响。
+
 **1.19　殿北周柏与两院树影**　仰看圣母殿北侧，斜卧的周柏靠在撑天柏上，日光从梢间落到灰墙与铺石。山门至两院补种树下短蕨、野花和草丛。运行 `bash Tools/jinci.sh court` 进入鱼沼，退水后过飞梁向右看。查看[独立源模型](Art/JinCi_Qinian.blend)、[建模和复拍方法](Art/Detail.md)与[日光参数](Art/Daylight.md)。
 
 **1.18　浊水圣母 · 邑姜之影**　按 FigJam 第 23 区分镜和第 26 区设定精修[金身与黑水](Art/Sanctum.md)。主冠高出两侧缠枝，双掌垂在卷须上方。盘龙柱落下时金身俯首，使用铜楔后才露出膝前的衣褶。可打开 [Blender 源模型](Art/JinCi_YiJiangRegalia.blend)，运行 `bash Tools/jinci.sh sanctum` 进入终战练习，或用 `bash Tools/regalia_reel.sh` 复拍四个运镜。
 
-**1.17　行泉使 · 沈汀**　[沈汀](Art/PilgrimRig.md)重新雕刻了眉骨、眼睑、鼻唇和下颌。青玉莲冠束起偏分长发，双层护肩露出交领，柳纹沿衣缘落到腰间。可打开 [Blender 源模型](Art/JinCi_ShenTingJade.blend) 或看[策划案第一章实机特写](Design/晋水崇影-完整游戏策划案.html#chapter-01)。在 Mac 运行 `bash Tools/jade_reel.sh` 可复拍眨眼、施印和回响。
+**1.17　行泉使 · 沈汀**　[沈汀](Art/PilgrimRig.md)重新雕刻了眉骨、眼睑、鼻唇和下颌。青玉莲冠束起偏分长发，双层护肩露出交领，柳纹沿衣缘落到腰间。可打开 [Blender 源模型](Art/JinCi_ShenTingJade.blend) 或看[策划案第一章实机特写](Design/晋水崇影-完整游戏策划案.html#chapter-01)。本版脚本 `Tools/jade_reel.sh` 需搭配相应版本的角色驱动。
 
 **1.16　悬梁影 · 千手木伶**　对照 FigJam 第 23 区海报和第 25 区设定，重塑木伶的弓背、贴额铜冠、裂面和幡铃。两只上手交替攀梁，浊雨前其余十只手抬起探向井沿。查看[可编辑模型](Art/JinCi_Theatre.blend)与[动作说明](Art/Rafters.md)，运行 `bash Tools/jinci.sh rafters` 进入梁廊，或用 `bash Tools/theatre_reel.sh` 录制实机演示。
 
 **1.15　圣母殿 · 从飞梁到玉莲**　退水前可看见兽面铺首与板门，入殿后能沿地上的十六瓣莲纹走到供台。用 [Blender 源模型](Art/JinCi_Portico.blend) 查看各部件，或在精细地图按播放，退水后从飞梁进入。见[建筑依据与游戏改编](Art/Detail.md)。
 
-**1.14　行泉使 · 沈汀**　[青年沈汀](Art/PilgrimRig.md)重塑下颌、眉眼和发际，用簪束起高马尾。肩甲收窄，朱巾下露出浅色交领。待机会眨眼，施印和回响时收眉，负伤时短促闭眼。查看[可编辑模型](Art/JinCi_ShenTingHeron.blend)或[第一章实机近景](Design/晋水崇影-完整游戏策划案.html#chapter-01)。在 Mac 运行 `bash Tools/heron_reel.sh` 可录制 12 秒实机展示。
+**1.14　行泉使 · 沈汀**　[青年沈汀](Art/PilgrimRig.md)重塑下颌、眉眼和发际，用簪束起高马尾。肩甲收窄，朱巾下露出浅色交领。待机会眨眼，施印和回响时收眉，负伤时短促闭眼。查看[可编辑模型](Art/JinCi_ShenTingHeron.blend)或[第一章实机近景](Design/晋水崇影-完整游戏策划案.html#chapter-01)。本版脚本 `Tools/heron_reel.sh` 需搭配相应版本的角色驱动。
 
 **1.13　溺泉守 · 盲渊巨鲵**　[听水潭](Art/Grotto.md)按 JinCi 图板重塑巨鲵的眼褶、垂须、前掌与背部残鼎。水下四肢交替回划，退水后屈肘伏地，预警时抬头张口。见[骨骼与源模型](Art/JinCi_Mire.blend)和[机位对照](Art/CharacterReview.md)。运行 `bash Tools/mire_reel.sh` 可在 macOS 录制 12 秒的定机位演示。
 

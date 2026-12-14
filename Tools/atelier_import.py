@@ -19,9 +19,10 @@ rig='/Game/PilgrimRig/'
 heron='-jinciheron' in flags
 willow='-jinciwillow' in flags
 jade='-jincijade' in flags
-assert sum((jade,heron,willow))<=1
-expressive=heron or jade
-hero='SK_ShenTingJade' if jade else 'SK_ShenTingHeron' if heron else 'SK_ShenTingWillow' if willow else 'SK_ShenTingHero'
+yun='-jinciyun' in flags
+assert sum((yun,jade,heron,willow))<=1
+expressive=heron or jade or yun
+hero='SK_ShenTingYun' if yun else 'SK_ShenTingJade' if jade else 'SK_ShenTingHeron' if heron else 'SK_ShenTingWillow' if willow else 'SK_ShenTingHero'
 creature=('SM_NewtDetail','SM_NewtJaw','SM_NewtTail')
 
 
@@ -91,10 +92,13 @@ def character():
     assert skel==old.get_editor_property('skeleton')
     before=read_skeleton(skel)
     reference=bone_list(old)
-    destination='/Game/Jade' if jade else '/Game/Heron' if heron else '/Game/Willow' if willow else folder
+    destination='/Game/Yun' if yun else '/Game/Jade' if jade else '/Game/Heron' if heron else '/Game/Willow' if willow else folder
     materials={k:surfaces.make(v,apply) for k,v in surfaces.HERO.items()
                if not expressive and (not willow or k not in surfaces.WILLOW)}
-    if jade:
+    if yun:
+        import yun_materials
+        materials=yun_materials.costume(destination,apply)
+    elif jade:
         import jade_materials
         materials=jade_materials.costume(destination,apply)
     elif heron:
@@ -107,7 +111,7 @@ def character():
     target=destination+'/'+hero
     fresh=not lib.does_asset_exist(target)
     if fresh:
-        f=(root/'Saved/Jade/mesh' if jade else root/'Saved/Heron/mesh' if heron else root/'Saved/Willow/mesh' if willow else src)/(hero+'.fbx')
+        f=(root/'Saved/Yun/mesh' if yun else root/'Saved/Jade/mesh' if jade else root/'Saved/Heron/mesh' if heron else root/'Saved/Willow/mesh' if willow else src)/(hero+'.fbx')
         assert apply and f.is_file(),target
         ui=props(u.FbxImportUI(),import_mesh=True,import_as_skeletal=True,import_materials=False,
                  import_textures=False,import_animations=False,create_physics_asset=False,skeleton=skel,

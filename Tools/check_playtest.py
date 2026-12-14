@@ -59,7 +59,7 @@ def inspect_log(name, *markers, zones=("walk", "court")):
     for error in ("JC_FAIL", ": Error:", "Fatal error:", "missing usage flag", "Failed to compile Material",
                   "JC_GARDEN unavailable", "JC_GARDEN_LIFE"):
         require(error not in text, f"{name} 出现 {error}")
-    require("JC_PILGRIM mesh=SK_ShenTingJade collision=0" in text, f"{name} 沈汀模型或显示网格碰撞有误")
+    require("JC_PILGRIM mesh=SK_ShenTingYun collision=0" in text, f"{name} 沈汀模型或显示网格碰撞有误")
     inspect_garden(name, text, zones)
     return text
 

@@ -35,7 +35,7 @@ void FPilgrimVisual::Create(ACharacter* Owner)
     if (IsRunningCommandlet() && FParse::Param(FCommandLine::Get(),TEXT("JinCiImportPilgrim"))) return;
 
     static ConstructorHelpers::FObjectFinder<USkeletalMesh> Rig(
-        TEXT("/Game/Jade/SK_ShenTingJade.SK_ShenTingJade"));
+        TEXT("/Game/Yun/SK_ShenTingYun.SK_ShenTingYun"));
     Body->SetSkinnedAssetAndUpdate(Rig.Object);
 #if !UE_BUILD_SHIPPING
     UE_LOG(LogTemp,Display,TEXT("JC_PILGRIM mesh=%s collision=%d"),*GetNameSafe(Rig.Object),

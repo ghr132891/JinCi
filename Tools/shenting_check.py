@@ -140,6 +140,48 @@ def sculpts(mesh):
     return targets
 
 
+def iris_visibility(mesh, xyz, targets):
+    """Cast frontal rays through each iris as both shape keys vary.
+
+    Yun uses the Lacquer slot for the iris, Skin for both lids and glints.
+    Restrict the cast to the central eye so no fringe or ear is in view.
+    """
+    from mathutils.bvhtree import BVHTree
+
+    data = mesh.data
+    triangles = data.loop_triangles
+    indices = read(triangles, 'vertices', 3, np.int32)
+    slots = read(triangles, 'material_index', 1, np.int32).ravel()
+    x, y, z = xyz.T
+    local = (x > 5) & (np.abs(y) < 4.5) & (z > 66.8) & (z < 71.4)
+    keep = local[indices].any(axis=1)
+    vertices, remap = np.unique(indices[keep].ravel(), return_inverse=True)
+    faces = remap.reshape(-1, 3).tolist()
+    iris = slots[keep] == data.materials.find('Lacquer')
+    for resolve in (.08, 1.):
+        base = xyz[vertices] + resolve * targets['Resolve'][vertices]
+        blink = targets['Blink'][vertices]
+        counts = [[], []]
+        for step in range(9):
+            eye = BVHTree.FromPolygons((base + blink * (step / 8)).tolist(),
+                                       faces, all_triangles=True)
+            for side, row in zip((-1, 1), counts):
+                visible = 0
+                for i in range(35):
+                    for j in range(53):
+                        origin = (10.4, side * (2.534 + .025 * i), 67.8 + .025 * j)
+                        _, _, hit, _ = eye.ray_cast(origin, (-1., 0., 0.), 5.)
+                        assert hit is not None, (origin, step, resolve)
+                        visible += int(iris[hit])
+                row.append(visible)
+        print('JC_ST_IRIS', resolve, counts, flush=True)
+        for row in counts:
+            assert row[0] > 600 and row[4] > 0 and row[-1] == 0, row
+            # At full concentration the narrower aperture closes earlier.
+            # A covered iris must stay covered for the rest of the blink.
+            assert all(a > b or a == b == 0 for a, b in zip(row, row[1:])), row
+
+
 def check(source, fbx, manifest):
     bind = json.loads(manifest.read_text())
     b.ops.wm.open_mainfile(filepath=str(REFERENCE), load_ui=False, use_scripts=False)
@@ -156,7 +198,8 @@ def check(source, fbx, manifest):
     assert not rig.data.bones['Waist'].use_connect
     expected = diagnose(mesh, rig, bind, 'SOURCE')
     faces=sculpts(mesh)
-    if 'Heron' in fbx.name or 'Jade' in fbx.name: assert faces
+    if any(model in fbx.name for model in ('Heron', 'Jade', 'Yun')):
+        assert faces
     samples = {}
     for key, bones, points in poses(rig, bind, mesh):
         np.testing.assert_allclose(bones, moves[key], atol=1e-4, err_msg=str(key))
@@ -177,6 +220,8 @@ def check(source, fbx, manifest):
     actual = diagnose(mesh, rig, bind, 'FBX')
     reopened=sculpts(mesh)
     assert faces.keys()==reopened.keys()
+    if 'Yun' in fbx.name:
+        iris_visibility(mesh, actual[0], reopened)
     for name,coords in faces.items():
         np.testing.assert_allclose(coords,reopened[name],atol=.0001)
     for old, new in zip(expected, actual):

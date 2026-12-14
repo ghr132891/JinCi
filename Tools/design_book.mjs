@@ -58,7 +58,7 @@ async function embed(source) {
 }
 
 const temple = image('temple','DetailProof/JinCi_Reflection.png','鱼沼水面映出圣母殿重檐，八根盘龙柱分列殿前');
-const traveler = image('pilgrim','DetailProof/JinCi_Costume.png','行泉使沈汀，青玉莲冠、双层肩甲与绣水草的交领袍');
+const traveler = image('pilgrim','DetailProof/JinCi_Costume.png','行泉使沈汀，青玉莲冠、飞鹭云肩与绣水草的交领袍');
 const journeys = image('journeys','DetailProof/JinCi_Journeys.png','山门前打开的旅程册，显示三段旅程与独立手动记录');
 const pause = image('pause-screen','DetailProof/JinCi_Pause.png','山门暂停菜单，可调整镜头、音效与日光阴影，画面下方提示手柄操作');
 const lesson = image('pad-lesson','DetailProof/JinCi_ControllerLesson.png','水镜台的纸偶练习，屏幕随当前输入显示手柄按键');
@@ -130,7 +130,7 @@ const gesture = gallery([
   ['Invocation', '施印　·　动作第 0.20 秒，右手抬起，左手在胸前接应。'],
 ]);
 const closeups = gallery([
-  ['Face', '行泉使沈汀　·　偏分束发、镂空横簪与两层莲叶肩甲。'],
+  ['Face', '行泉使沈汀　·　偏分束发、卷云横簪与飞鹭云肩。'],
   ['Step', '圣母殿台阶　·　左右靴底各自贴合踏面，相差 24 厘米。'],
   ['Bronze', '铜铃阵卫　·　面具、铜环与流苏在树荫下的层次。'],
   ['NewtProfile', '盲渊巨鲵　·　四足伏地，背部残鼎高出脊背。'],
