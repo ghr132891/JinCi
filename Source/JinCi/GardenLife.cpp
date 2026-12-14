@@ -252,7 +252,101 @@ namespace JinCiGarden
             }
         }
 
-        void Island(FVector P,double Scale,bool Flowers=false)
+        // Short flowering stalks wind up between the sedges. The flowers
+        // sit just above the leaves, well below the lanterns and inscriptions.
+        void Fleurette(FVector P,double H,double A)
+        {
+            const FVector Tip=P+(Up+Rad(A)*.26)*H;
+            Stem(P-Up,Tip,.58,.22,Dye(0x657039),Ground,3);
+            for (int32 I=0;I<5;++I)
+                Leaf(Tip,(Rad(A+Turn*I/5.)+Up*.28)*3.4,1.49,.68,Dye(I%2 ? 0xEAC77A : 0xF0DEA6));
+        }
+
+        // A broken moss skirt replaces the abrupt transition from exposed
+        // buttresses to paving. Its outer ring sinks below the stone plane.
+        void RootBed(FVector P,double R,double A)
+        {
+            // Keep the original planting stream intact, including the form
+            // and position of every later tree in the same bed.
+            const FRandomStream SavedSeed=Seed;
+            Seed.Initialize(int32(P.X)*151+int32(P.Y)*31);
+            constexpr int32 Sectors=24;
+            FBatch& Soil=Layer[Grove];
+            const auto Moss=Dye(0x647239), Earth=Dye(0x544734);
+            const int32 Hub=Soil.Vertex(P+Up*8.,Up,Earth*.42f);
+            for (int32 I=0;I<Sectors;++I)
+            {
+                const double T=I*Turn/Sectors;
+                const FVector D=Rad(A+T);
+                const double Radius=R*(.91+.09*FMath::Cos(3.*T)+.07*FMath::Sin(5.*T)+Pick(-.08,.08));
+                const auto Tint=FMath::Sin(T*3.)>-.54 ? Moss : Earth;
+                Soil.Vertex(P+D*(Radius*.44)+Up*Pick(6.,11.),Up,Tint*float(Pick(.39,.75)));
+                Soil.Vertex(P+D*(Radius*.79)+Up*Pick(2.,6.),(Up+D*.25).GetSafeNormal(),
+                            Tint*float(Pick(.72,1.34)));
+                Soil.Vertex(P+D*Radius-Up*2.,(Up+D*.47).GetSafeNormal(),Earth*.64f);
+            }
+            for (int32 I=0;I<Sectors;++I)
+            {
+                const int32 J=Hub+1+3*I,K=Hub+1+3*((I+1)%Sectors);
+                Soil.Tri(Hub,J,K);
+                Soil.Quad(J,J+1,K+1,K);
+                Soil.Quad(J+1,J+2,K+2,K+1);
+            }
+            // Golden-green blades catch transmitted light around the denser,
+            // cooler fronds. Plant in broken fans rather than a circular hedge.
+            for (int32 I=0;I<10;++I)
+            {
+                const double T=A+(I<6 ? I*.34 : 3.4+(I-6)*.41)+Pick(-.12,.12);
+                const FVector Along=Rad(T);
+                const FVector Base=P+Along*(R*Pick(.62,.91))-Up*2.;
+                const double H=R*Pick(.20,.44);
+                const auto Tint=Dye(I%3==0 ? 0x9CAA54 : I%3==1 ? 0x50753E : 0x759548);
+                for (int32 J=0;J<7;++J)
+                {
+                    const FVector D=Rad(T+(J-3)*.56+Pick(-.2,.2));
+                    const double Reach=Pick(.33,.93);
+                    Leaf(Base+D*5.,(D*Reach+Up*(1.12-Reach*.91))*H,H*Pick(.045,.084),
+                         H*(.12+.3*Reach),Tint*float(Pick(.64,1.18)));
+                }
+            }
+            Fern(P+Rad(A+2.26)*(R*.79),R*Pick(.44,.61));
+            for (int32 I=0;I<2;++I)
+                Fleurette(P+Rad(A+3.35+I*.19)*(R*.85),R*Pick(.34,.48),A+I);
+            // Loose curled litter lies on the paving beyond the moss.
+            for (int32 I=0;I<8;++I)
+            {
+                const FVector Q=P+Rad(A+Pick(1.9,3.6))*(R*Pick(1.06,1.31))+Up*.37;
+                Leaf(Q,Rad(A+I*.83)*Pick(8,17)+Up*.63,Pick(2.7,4.6),1.23,
+                     Dye(I%3==0 ? 0xC59C47 : 0x906337));
+            }
+            Seed=SavedSeed;
+        }
+
+        // Run each inset parallel to a wall or pool lip. The lane-side
+        // clusters are shallower so the stone thresholds stay readable.
+        void Verge(FVector P,FVector Axis,double Span,double H)
+        {
+            const FVector Across=Side(Axis);
+            for (int32 I=0;I<3;++I)
+            {
+                const FVector Foot=P+Axis*((I-1)*Span*.31)+Across*Pick(-8,8);
+                Stone(Foot,Span*Pick(.14,.19),.83,Pick(5.,11.),true);
+                for (int32 J=0;J<3;++J)
+                {
+                    const FVector Q=Foot+Axis*((J-1)*Span*.093)+Across*Pick(-19,19);
+                    Tuft(Q,H*Pick(.51,1.22));
+                }
+                if (I!=1) Fern(Foot+Across*21.,H*Pick(.99,1.45));
+                Fleurette(Foot-Across*24.,H*Pick(.8,1.07),I*2.3);
+            }
+            for (int32 I=0;I<11;++I)
+            {
+                const FVector Q=P+Axis*(Span*Pick(-.65,.57))+Across*Pick(38.,94.)+Up*.42;
+                Leaf(Q,Rad(I*1.04)*Pick(9.,17.)+Up*.48,Pick(2.4,4.2),1.06,Dye(I%4 ? 0x99672B : 0xC19D53));
+            }
+        }
+
+        void Island(FVector P,double Scale,bool Flowers=false,bool Trunk=false)
         {
             Stone(P,126*Scale,.77,13*Scale,true);
             const double A=Pick(0,Turn);
@@ -260,12 +354,15 @@ namespace JinCiGarden
             {
                 const double R=Scale*Pick(21,49);
                 const FVector Q=P+Rad(A+I*1.26)*(Pick(58,94)*Scale);
-                Stone(Q,R,Pick(.65,.87),R*Pick(.39,.9));
+                Stone(Q,R,Pick(.65,.87),R*Pick(.39,.9)*(Trunk ? .51 : 1.));
                 Tuft(Q+Rad(A+I*1.26+.6)*R,Scale*Pick(19,47));
             }
-            Shrub(P,Scale*Pick(72,109),Flowers);
-            Fern(P+Rad(A+1.)*(77*Scale),Scale*52);
-            Fern(P+Rad(A-1.8)*(75*Scale),Scale*41);
+            // Move understory out of the trunk without perturbing the seed.
+            const double Skirt=Trunk ? 1.54 : 1.;
+            Shrub(Trunk ? P+Rad(A+.6)*(139*Scale) : P,Scale*Pick(72,109),Flowers);
+            Fern(P+Rad(A+1.)*(77*Scale*Skirt),Scale*52);
+            Fern(P+Rad(A-1.8)*(75*Scale*Skirt),Scale*41);
+            if (Trunk) RootBed(P,154*Scale,A);
         }
 
         // Junipers form low, off-centre shelves. A few golden trees frame the courtyard turns.
@@ -332,7 +429,7 @@ namespace JinCiGarden
                          Dye(I%3 ? 0xBC7129 : 0xD9A838));
                 }
             }
-            Island(P,.94);
+            Island(P,.94,false,true);
         }
 
         void Pads(FVector P)
@@ -502,8 +599,8 @@ void JinCiGarden::PlantWalk(FFinish Finish)
 {
     // Capacity hints for the largest bed per layer. The sections live for this zone build only.
     FLayers Scratch;
-    Scratch[Ground].Reserve(24000,58000);
-    Scratch[Grove].Reserve(20000,54000);
+    Scratch[Ground].Reserve(30600,73600);
+    Scratch[Grove].Reserve(20600,55920);
     Scratch[Sprays].Reserve(5040,10080);
     Scratch[Bark].Reserve(3672,9018);
 
@@ -515,21 +612,25 @@ void JinCiGarden::PlantWalk(FFinish Finish)
         Gate.Tree({-30870,S*1530,0},S>0 ? 635 : 394,S<0);
         Gate.Tree({-27234,S*1490,0},S>0 ? 406 : 660,S>0);
         Gate.Island({-29990,S*1420,0},1.19,true);
-        Gate.Island({-28730+S*91,S*1710,0},1.22);
+        // The paired root beds here and below follow ARiverNotes::Build.
+        // Offset one skirt away from the second cut and its sloping lip.
+        Gate.Island({-28730+S*91,S*1710,0},1.22,false,true);
         Gate.Island({-28340,S*1030,0},.81);
-        Gate.Island({-26124+S*91,S*1855,0},1.32);
+        Gate.Island({S>0 ? -26033. : -26067.,S*1855,0},S>0 ? 1.25 : .89,false,true);
         Gate.Island({-25330,S*1370,0},.97,true);
         Gate.Seam({-30970,511*S,0},{-29860,511*S,0},7,17);
         Gate.Seam({-29000,511*S,0},{-28450,511*S,0},5,16);
         for (double X:{-27900.,-26400.,-24900.})
             for (double D:{-1.,1.})
                 Gate.Seam({X+148*D,S*922,0},{X+148*D,S*2020,0},8,21);
+        Gate.Verge({-29515,S*797,0},{0,1,0},356,S>0 ? 46 : 59);
+        Gate.Verge({-29644,S*960,0},{0,1,0},183,S>0 ? 39 : 33);
         Finish(Gate,3600);
 
         FBed Stage(Scratch,S>0 ? 3171 : 3172);
         Stage.Pond(-22600,S*1020,2780,610);
-        Stage.Island({-23530+S*91,S*1587,0},1.3);
-        Stage.Island({-21495+S*91,S*1792,0},1.18,true);
+        Stage.Island({-23530+S*91,S*1628,0},1.18,false,true);
+        Stage.Island({-21495+S*91,S*1792,0},1.18,true,true);
         Stage.Island({-24452,S*1220,0},1.26);
         Stage.Tree({-20410,S*1570,0},S>0 ? 666 : 476,S<0);
         Stage.Island({-19950,S*1287,0},.92,true);
@@ -539,12 +640,15 @@ void JinCiGarden::PlantWalk(FFinish Finish)
         Stage.Seam({-20116,546*S,0},{-19684,546*S,0},5,17);
         Stage.Seam({-24030,S*676,0},{-21172,S*676,0},14,18);
         Stage.Seam({-24050,S*1367,0},{-21150,S*1367,0},18,24);
+        // Behind the reversed characters and away from the lectern at Y=550.
+        Stage.Verge({-19026,S*1065,0},{0,1,0},538,S>0 ? 62 : 51);
+        Stage.Verge({-19325,S*1304,0},{0,1,0},220,S>0 ? 46 : 64);
         Finish(Stage,3600);
 
         FBed Lane(Scratch,S>0 ? 8233 : 8234);
         Lane.Pond(-12650,S*1110,4410,845);
-        Lane.Island({-14660+91*S,1920*S,0},1.15,true);
-        Lane.Island({-11030+91*S,1835*S,0},1.12);
+        Lane.Island({-14660+91*S,1920*S,0},1.15,true,true);
+        Lane.Island({-11030+91*S,1835*S,0},1.12,false,true);
         Lane.Tree({-12790,2010*S,0},379,true);
         Lane.Island({-9890,S*1020,0},.96);
         Lane.Island({-15090,S*960,0},.92);
@@ -563,8 +667,8 @@ void JinCiGarden::PlantWalk(FFinish Finish)
         FBed Yard(Scratch,S>0 ? 4793 : 4812);
         const bool North=S>0;
         Yard.Pond(-12650,S*(North ? 3970 : 4000),North ? 3610 : 3810,North ? 1570 : 1460);
-        Yard.Island({-15160+S*91,S*3700,0},1.36,true);
-        Yard.Island({-10210+S*91,S*3700,0},1.22);
+        Yard.Island({-15160+S*91,S*3700,0},1.36,true,true);
+        Yard.Island({-10210+S*91,S*3700,0},1.22,false,true);
         Yard.Tree({-15058,S*4740,0},North ? 706 : 405,!North);
         Yard.Tree({-9945,S*4650,0},North ? 402 : 640,North);
         Yard.Island({-14500,S*4990,0},.92,true);
@@ -588,8 +692,8 @@ void JinCiGarden::PlantWalk(FFinish Finish)
     Lookout.Tree({-16834,7250,0},642,false);
     Lookout.Tree({-8470,7200,0},510,true);
     Lookout.Tree({-11390,8050,0},358,true);
-    Lookout.Island({-15009,6865,0},1.32,true);
-    Lookout.Island({-10109,6832,0},1.21);
+    Lookout.Island({-15086,6865,0},1.04,true,true);
+    Lookout.Island({-10109,6832,0},1.21,false,true);
     Lookout.Island({-15649,6680,0},1.13);
     Lookout.Island({-9600,7260,0},1.35,true);
     Lookout.Island({-14360,7900,0},1.56);
@@ -607,6 +711,8 @@ void JinCiGarden::PlantWalk(FFinish Finish)
         Lookout.Shrub({X,6046,0},56.+18.*FMath::Sin(X),false);
         Lookout.Fern({X+68.,6008,0},49.);
     }
+    Lookout.Verge({-14540,6103,0},{-1,0,0},412,46);
+    Lookout.Verge({-11430,6045,0},{-1,0,0},318,38);
     Finish(Lookout,3600);
 
     FBed Springs(Scratch,1327);
@@ -620,8 +726,10 @@ void JinCiGarden::PlantWalk(FFinish Finish)
     }
     Springs.Tree({-16692,-7250,0},405,true);
     Springs.Tree({-8520,-7120,0},650,false);
-    Springs.Island({-15191,-6865,0},1.26);
-    Springs.Island({-10144,-6832,0},.93,true);
+    // Bias the planting away from the pool edges, especially the last
+    // cypress whose roots are less than a metre from the water.
+    Springs.Island({-15219,-6865,0},1.14,false,true);
+    Springs.Island({-10144,-6832,0},.89,true,true);
     Springs.Island({-9580,-7130,0},1.41);
     Springs.Island({-15690,-6550,0},.96,true);
     Springs.Island({-16501,-6420,0},.9);
@@ -644,6 +752,8 @@ void JinCiGarden::PlantWalk(FFinish Finish)
     Springs.Shrub({-15362,-6990,0},137,true);
     Springs.Shrub({-15458,-6790,0},95,false);
     Springs.Fern({-15254,-6774,0},84);
+    Springs.Verge({-15158,-6100,0},{1,0,0},264,55);
+    Springs.Verge({-12942,-5963,0},{1,0,0},297,37);
     Finish(Springs,3600);
 }
 

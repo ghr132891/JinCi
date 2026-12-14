@@ -112,15 +112,14 @@ void FJinCiDaylight::Apply(UWorld* World,bool Enabled,bool Approach,bool Fast,bo
     }
     else if (Next!=ELook::Original)
     {
-        // More oblique light across the front elevation and through the
-        // colonnade. Match horizontal irradiance to the original pavement:
-        // 7.60 * sin(24 deg) ~= 6.78 * sin(27 deg). Keep one sun direction.
-        V.Direction=FRotator(-24,43,0);
-        V.KeyPower=7.60f;
-        V.KeyColor=FLinearColor(1,.865f,.725f).ToFColor(true);
-        V.BouncePower=Approach ? .64f : .72f;
-        V.BounceColor=FLinearColor(.98f,.92f,.84f).ToFColor(true);
-        V.SkyPower=Approach ? 2.04f : 2.21f;
+        // A low warm key picks out the bark, panels and worn stone edges.
+        // Keep horizontal illumination near 3.1 as the shadows lengthen.
+        V.Direction=FRotator(-20,34,0);
+        V.KeyPower=9.05f;
+        V.KeyColor=FLinearColor(1,.807f,.609f).ToFColor(true);
+        V.BouncePower=Approach ? .68f : .76f;
+        V.BounceColor=FLinearColor(.94f,.88f,.75f).ToFColor(true);
+        V.SkyPower=Approach ? 1.72f : 1.91f;
 
         // The authored four cascades are restored for interiors.
         V.Cascades=FMath::Min(Original.Cascades,Fast ? 2 : 3);
@@ -131,17 +130,17 @@ void FJinCiDaylight::Apply(UWorld* World,bool Enabled,bool Approach,bool Fast,bo
 
         // The avenue stands 36 m above the pond. Keep the stonework clear,
         // letting the distant court recede beyond the stage.
-        V.FogDensity=Approach ? .034f : .026f;
-        V.FogStart=Approach ? 2750.f : 3680.f;
-        V.FogColor=FLinearColor(.253f,.319f,.386f);
+        V.FogDensity=Approach ? .043f : .032f;
+        V.FogStart=Approach ? 2480.f : 3290.f;
+        V.FogColor=FLinearColor(.278f,.352f,.415f);
 
         // Stay below the 70/75 quality cutoffs of UE's desktop SSAO path.
         // No extra light, screen pass, bloom or exposure override.
         V.AOQuality=FMath::Min(Original.AOQuality,68.f);
-        V.AORadius=64.f;
-        V.AOPower=1.94f;
-        V.ShadowGain=FVector4(.997,1.006,1.018,1.018);
-        V.Vignette=.215f;
+        V.AORadius=58.f;
+        V.AOPower=2.16f;
+        V.ShadowGain=FVector4(.974,1.004,1.058,1.022);
+        V.Vignette=.252f;
     }
     Install(V);
     UE_LOG(LogTemp,Display,TEXT("JC_LIGHT region=%s sun=%.2f yaw=%.1f csm=%.0f ao=%.0f"),

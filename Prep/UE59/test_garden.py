@@ -14,11 +14,12 @@ def line(frame, body):
     return f"[2026.12.14-09.29.38:760][{frame:3d}]LogTemp: Display: {body}\n"
 
 
-APPROACH = line(1, "JC_LIGHT region=approach sun=7.60")
-COURT = line(824, "JC_LIGHT region=court sun=7.60")
+APPROACH = line(1, "JC_LIGHT region=approach sun=9.05")
+COURT = line(824, "JC_LIGHT region=court sun=9.05")
 INTERIOR = line(981, "JC_LIGHT region=original sun=6.78")
-WALK = line(1, "JC_GARDEN_ZONE zone=walk batches=40 triangles=249658 ready=1 build_ms=23.017")
+WALK = line(1, "JC_GARDEN_ZONE zone=walk batches=40 triangles=291218 ready=1 build_ms=23.017")
 BEDS = line(824, "JC_GARDEN_ZONE zone=court batches=8 triangles=23132 ready=1 build_ms=2.256")
+CYPRESS = line(0, "JC_QINIAN ready=1 meshes=3 collision=0 original=0")
 ROUTE = APPROACH + WALK + COURT + BEDS
 
 
@@ -35,8 +36,18 @@ class GardenTest(unittest.TestCase):
 
     def log(self, body, rig="JC_PILGRIM mesh=SK_ShenTingJade collision=0"):
         path = check.PROOF / "route.txt"
-        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + body + "LogExit: Exiting.\n")
+        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + body + "LogExit: Exiting.\n")
         return path
+
+    def test_cypress_pair(self):
+        baseline = line(0, "JC_QINIAN baseline original=1")
+        for bad in ("", baseline, CYPRESS.replace("collision=0","collision=1"),
+                    CYPRESS.replace("original=0","original=1"), CYPRESS.replace("meshes=3","meshes=2")):
+            with self.subTest(tree=bad), self.assertRaisesRegex(ValueError, "古柏"):
+                check.inspect_garden("route", bad+ROUTE, ("walk","court"))
+        check.inspect_garden("oldtree",baseline+COURT+BEDS,("court",),old_tree=True)
+        with self.assertRaisesRegex(ValueError, "古柏"):
+            check.inspect_garden("oldtree",CYPRESS+COURT+BEDS,("court",),old_tree=True)
 
     def test_drained_bridge_and_refill(self):
         high = line(5, "JC_POND tide=125.00 submerged=3 lilies=1")

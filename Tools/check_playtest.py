@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PROOF = ROOT / "Saved" / "DetailProof"
 BINARY = ROOT / "Binaries" / "Mac" / "libUnrealEditor-JinCi.dylib"
 DETAIL = ROOT / "Content" / "Maps" / "L_JinCi_Detail.umap"
-GARDEN = {"walk": (40, 249658), "court": (8, 23132)}
+GARDEN = {"walk": (40, 291218), "court": (8, 23132)}
 
 
 def require(ok, message):
@@ -18,8 +18,10 @@ def require(ok, message):
         raise ValueError(message)
 
 
-def inspect_garden(name, text, expected):
+def inspect_garden(name, text, expected, *, old_tree=False):
     # Pose applies the matching daylight immediately before requesting the visible beds.
+    pair = "JC_QINIAN baseline original=1" if old_tree else "JC_QINIAN ready=1 meshes=3 collision=0 original=0"
+    require(pair in text, f"{name} 古柏加载或碰撞状态异常")
     first, built = {}, []
     for line in text.splitlines():
         if "JC_GARDEN_ZONE" not in line and "JC_LIGHT region=" not in line:
@@ -125,9 +127,11 @@ def portraits():
     fall = re.findall(r'JC_PORTRAIT_LOFT mask=7 fall=(\d+\.\d+)', log)
     require(len(fall) == 1 and abs(float(fall[0]) - .7) <= .04, "木伶近景未捕捉到第三索解开后的坠落阶段")
     command = (ROOT / "Tools/jinci.sh").read_text()
-    expected = ["JinCi_" + s for s in re.search(r"for portrait in (Reflection Reeds Shut Mullions Crossing Lattice Corbel Ajar Treads Dais Votive Passage Glove Invocation Gaze Profile Face [^;]+); do", command)[1].split()]
+    expected = ["JinCi_" + s for s in re.search(r"for portrait in (Reflection Reeds Qinian Furrow Buttress Needles Shut Mullions Crossing Lattice Corbel Ajar Treads Dais Votive Passage Glove Invocation Gaze Profile Face [^;]+); do", command)[1].split()]
     shots = re.findall(r'Tracing Screenshot "(JinCi_\w+)"', log)
     require(shots == expected and log.count("JC_ART_CAMERA eye=") == len(shots), "特写机位或截图顺序不符")
+    require(shots[2:6] == ["JinCi_" + x for x in ("Qinian","Furrow","Buttress","Needles")],
+            "古柏全景、主干、根基与叶梢缺少机位")
     newt = shots.index("JinCi_NewtRelic")
     require(shots[newt:newt+6] == ["JinCi_Newt" + x for x in ("Relic","Palm","Flood","Hunt","Reach","Pull")],
             "巨鲵机位不全")

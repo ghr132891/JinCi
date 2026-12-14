@@ -121,7 +121,7 @@ def plaque(x,y,z,r,sign):
     tube([point(.05,.24,.155*r),point(.046,.31,.147*r),point(.026,.39,.115*r)],.025*r,cream,'Lacquer',5)
 
 
-def export_meshes(prefix,out,*,sharp_angle=1.11):
+def export_meshes(prefix,out,*,sharp_angle=1.11,corner_uv=None):
     manifest={}
     objects={}
     for part,(origin,parent,vs,fs,paint) in parts.items():
@@ -144,13 +144,14 @@ def export_meshes(prefix,out,*,sharp_angle=1.11):
             index.append(names.index(m))
             k=max(range(3),key=lambda idx:abs(poly.normal[idx]))
             a,d=((1,2),(0,2),(0,1))[k]
-            for vi in reversed(f):
+            coords=corner_uv(part,poly.index) if corner_uv else None
+            for corner,vi in enumerate(reversed(f)):
                 x,y,z=vs[vi]
                 gain=1
                 if m=='Silk':
                     gain+=.073*sin(z*.64+.35*y)+.051*cos(x*.43-.15*z)
                 pigments.extend((*value(c(x,y,z) if callable(c) else c,gain),1))
-                uv.extend((vs[vi][a]/38.,vs[vi][d]/38.))
+                uv.extend(coords[-1-corner] if coords else (vs[vi][a]/38.,vs[vi][d]/38.))
         for m in names:data.materials.append(slots[m])
         data.polygons.foreach_set('material_index',index)
         attr.data.foreach_set('color',pigments)

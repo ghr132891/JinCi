@@ -4,8 +4,8 @@ set -euo pipefail
 set -C  # Also refuse a competing writer that appears after the existence check.
 export LC_ALL=C
 cd "$(dirname "$0")/.."
-if [[ ( $# != 1 && $# != 2 ) || ( ${2:-court} != court && ${2:-court} != sanctuary ) || ! ${1:-} =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ]]; then
-    echo "Usage: bash Tools/benchmark.sh LABEL [court|sanctuary] (1-64 letters, digits, _ or -, start with a letter or digit)" >&2
+if [[ ( $# != 1 && $# != 2 ) || ( ${2:-court} != court && ${2:-court} != sanctuary && ${2:-court} != cypress && ${2:-court} != oldtree ) || ! ${1:-} =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ]]; then
+    echo "Usage: bash Tools/benchmark.sh LABEL [court|sanctuary|cypress|oldtree] (1-64 letters, digits, _ or -, start with a letter or digit)" >&2
     exit 2
 fi
 E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
@@ -27,6 +27,14 @@ expected='JC_BENCH point=court pitch=-10 yaw=0 input=0 save=0'
 if [[ $room == sanctuary ]]; then
     scene=(-JinCiSanctum -JinCiMask=2)
     expected='JC_BENCH point=sanctuary phase=2 water=60 side=110 input=0 save=0'
+elif [[ $room == cypress || $room == oldtree ]]; then
+    scene=(-JinCiCourt -JinCiCypressBench)
+    crown=1
+    if [[ $room == oldtree ]]; then
+        crown=0
+        scene+=(-JinCiOldCypress)
+    fi
+    expected="JC_BENCH point=cypress crown=$crown input=0 save=0"
 fi
 echo "Capturing 520 frames at 1920x1080. Log: $log"
 "$ED" "$P" /Game/Maps/L_JinCi_Detail -game "${scene[@]}" -JinCiBench -windowed -ResX=1920 -ResY=1080 \
@@ -54,8 +62,10 @@ if sys.argv[2]=="sanctuary":
                                             "JC_SANCTUM_HALL pieces=", "JC_ART_CAMERA eye=")):
         raise SystemExit(f"{log}: missing altar, fixed camera or hall lighting")
 else:
-    inspect_garden(log.stem, text, ("court",))
-    if "JC_LIGHT region=court sun=7.60 yaw=43.0 csm=13800 ao=68" not in text:
+    inspect_garden(log.stem, text, ("court",), old_tree=sys.argv[2]=="oldtree")
+    if sys.argv[2] in ("oldtree","cypress") and "JC_ART_CAMERA eye=X=2890.000 Y=3490.000 Z=433.000" not in text:
+        raise SystemExit(f"{log}: expected cypress camera")
+    if "JC_LIGHT region=court sun=9.05 yaw=34.0 csm=13800 ao=68" not in text:
         raise SystemExit(f"{log}: expected detailed courtyard sunlight and shadows")
 PYTHON
 

@@ -9,6 +9,41 @@ UE 5.9 直接打开 `/Game/Maps/L_JinCi_Detail`。建筑、美术材质和新增
 - [国家林草局的晋祠周柏记录](https://www.forestry.gov.cn/lyj/1/dfdt/20260225/660506.html)用于参考殿北古柏南倾、低枝平展的姿态。按游戏空间移动了树根和支撑树的位置，避开屋面跳跃路线。植被不参与碰撞。
 - 灯笼、檐角陶饰的样式和数量是游戏美术设计。建筑尺寸、庭院水位、可开合横桥及两翼高架通道为玩法做过调整。此版采用手工设定的几何和程序纹理，未做现场测绘或文物扫描。
 
+## 1.19 殿北的周柏与撑天柏
+
+[可编辑模型](JinCi_Qinian.blend)　·　[UE 资产](../Content/Qinian)　·　[主干与根际](../Tools/qinian.py)　·　[侧柏枝梢](../Tools/qinian_fronds.py)　·　[检查空间](../Tools/qinian_check.py)　·　[材质与导入](../Tools/qinian_import.py)
+
+从鱼沼朝西看，圣母殿在正前方，周柏在右手的北廊旁。[国家林草局的现场记录](https://www.forestry.gov.cn/lyj/1/dzwzbh/20260225/660583.html)描写了它从殿北斜向南生长的姿态，树枝伸向飞檐。游戏取古柏的低弯、横向展开的老枝和相邻直柏形成的支点。主干曲线、断枝、树瘤和树根都为游戏手工布置。树枝与屋檐之间留出空隙，便于辨认北廊和回程，树身不能攀爬。
+
+| 静态网格 | UE LOD0 三角面 | 制作与检查 |
+| --- | ---: | --- |
+| SM_QinianBole | 50,642 | 两棵树共用一组沿树干弯曲的截面。主干从根部向上收细，沟纹宽窄有别。树瘤沿树皮采点，断枝露出浅色木质。树皮色、法线和第二层较细的沟纹沿枝干的 UV 延伸。 |
+| SM_QinianSprays | 54,630 | 158 处枝端各自分出小枝与扇状叶片。折弯的叶片使用已有的 T_Spray 纹理裁出鳞叶边缘。两面受光，偏黄的嫩梢和暗绿的内层在同一阵微风下摆动，顶点偏移上界约 1.2 厘米。 |
+| SM_QinianEarth | 19,068 | 在树根间铺设低矮的土坡，边缘收进铺石。沿坡面向下采样放置短蕨、细草和散石。土坡和地被不投射动态阴影。 |
+
+独立 Blender 文件已内嵌树皮颜色、法线和柏叶贴图，带一台观察全树的相机。材质预览使用顶点色与原纹理，风动和远近色差以 UE 实机为准。三个网格共 124,340 个三角面，四个独立材质和共用的 M_Leaf。运行时保留旧地图中 `SM_Garden_Zhou` 的原点，等三件都载入才隐藏旧树。新树与庭院布景一起显隐，关闭碰撞、重叠事件和导航影响。流畅档保留树干投影，关闭枝梢投影。旧版 191 棵分区柏林另计。编辑器没有进入播放时仍能看见旧树。
+
+### 复建与验收
+
+首次创建工程源模型时才给第一行 Blender 命令追加 `-- --publish`。以下命令默认写到 `Saved/QiNian/mesh`，再只读检查已发布模型和 UE 资产。若在新目录首次导入，先备好原有的 `/Game/Detail` 材质与贴图，给 UE 命令追加 `-JinCiQinianApply`。只创建缺少的资源。
+
+```bash
+BL=/Applications/Blender.app/Contents/MacOS/Blender
+"$BL" -b --factory-startup --python-exit-code 1 -P Tools/qinian.py
+"$BL" -b --factory-startup --disable-autoexec Art/JinCi_Qinian.blend --python-exit-code 1 -P Tools/qinian_check.py
+
+E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
+ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+"$ED" "$PWD/JinCi.uproject" -JinCiDetail -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -ModelContextProtocolPort=8611 \
+  '-ini:Engine:[ConsoleVariables]:Interchange.FeatureFlags.Import.FBX=False' \
+  -run=pythonscript -script="$PWD/Tools/qinian_import.py" -nullrhi -unattended \
+  -nop4 -nosound -NoSplash -NoShaderCompile -NoLiveCoding -stdout -FullStdOutLogOutput
+```
+
+校验从原 `JinCi_Detail.blend` 只读载入圣母殿、北廊、北亭和步道。按各自轴点换算到同一坐标后，最靠近北檐的叶片与檐口沿南北轴相隔约 144.65 厘米，静态包围范围内的枝梢最低处距院坪约 5.88 米。另对三个网格和北廊、北亭、步道逐组检查三角面交叠，给风动留出 1.2 厘米余量。查找 `JC_QINIAN_GEOMETRY_OK 124340`、`JC_QINIAN_OK apply=0` 和游戏中的 `JC_QINIAN ready=1 meshes=3 collision=0 original=0`。
+
+用 `bash Tools/jinci.sh portraits` 复拍 55 张实机图。单看殿北时，取景命令中同时加 `-JinCiPortraits -JinCiQinianStudy`。对照旧树时再加 `-JinCiOldCypress`，保留本版日照。相机与演示片见[美术复核](CharacterReview.md)，性能见[固定机位采样](Performance.md)。
+
 ## 1.15 圣母殿前廊与玉莲供台
 
 [晋祠建筑介绍](https://shanxi.weather.com.cn/sxsy/tygjmls/09/1970043.shtml)记载了当心间的板门、两梢间的直棂窗及前廊木雕盘龙。[圣母殿立面图](https://icomoschina.org.cn/Upload/File/202108/20210804181048_6645.pdf#page=60)用于核对中轴与廊柱的关系。游戏保留旧版两侧共六间直棂，引导玩家从中间进殿。兽面铺首、团花卷草、十六瓣石莲、帷幔、供豆和莲心泉滴均为游戏创作。玉莲供台承担进入终战的提示，未复原实地殿内的塑像陈列。

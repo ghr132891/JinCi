@@ -108,7 +108,7 @@ void ACourtRunner::BeginPlay()
 {
     Super::BeginPlay();
     UStaticMeshComponent *Frame=nullptr,*Doors=nullptr,*Orb=nullptr;
-    UStaticMeshComponent *Piers=nullptr,*Rails=nullptr,*Deck=nullptr,*Water=nullptr;
+    UStaticMeshComponent *Piers=nullptr,*Rails=nullptr,*Deck=nullptr,*Water=nullptr,*Zhou=nullptr;
     for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It)
     {
         if (It->ActorHasTag("Water") || It->ActorHasTag("Door") || It->ActorHasTag("Crosswalk") || It->ActorHasTag("Vent"))
@@ -123,6 +123,7 @@ void ACourtRunner::BeginPlay()
         {
             const FString MeshName=Part->GetStaticMesh()->GetName();
             if (MeshName==TEXT("SM_ShengMu_Frame")) Frame=Part;
+            if (MeshName==TEXT("SM_Garden_Zhou") && Part->IsVisible()) Zhou=Part;
             if (MeshName==TEXT("SM_ShengMu_Doors") && It->ActorHasTag("Door")) Doors=Part;
             if (MeshName==TEXT("SM_YuZhao_StonePiers")) Piers=Part;
             if (MeshName==TEXT("SM_YuZhao_Parapets")) Rails=Part;
@@ -148,6 +149,39 @@ void ACourtRunner::BeginPlay()
         }
     }
     if (Frame && Doors && Orb) DressHall(Frame,Doors,Orb);
+    // Preserve the old non-blocking tree in the authored level. Replace the
+    // whole pair only after all three sections have resolved.
+    if (Zhou && FParse::Param(FCommandLine::Get(),TEXT("JinCiOldCypress")))
+    {
+        UE_LOG(LogTemp,Display,TEXT("JC_QINIAN baseline original=%d"),int(Zhou->IsVisible()));
+    }
+    else if (Zhou)
+    {
+        auto* Bole=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Qinian/SM_QinianBole.SM_QinianBole"));
+        auto* CrownMesh=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Qinian/SM_QinianSprays.SM_QinianSprays"));
+        auto* Earth=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Qinian/SM_QinianEarth.SM_QinianEarth"));
+        if (Bole && CrownMesh && Earth)
+        {
+            CourtDecor.Remove(Zhou);
+            Zhou->SetVisibility(false);
+            int32 Solid=0;
+            for (auto* Section:{Bole,CrownMesh,Earth})
+            {
+                auto* Part=PondDisplay(Zhou,Section);
+                Part->SetCastShadow(Section!=Earth);
+                if (Section==CrownMesh)
+                {
+                    Part->SetBoundsScale(1.006f);
+                    CypressTips=Part;
+                }
+                Solid+=Part->GetCollisionEnabled()!=ECollisionEnabled::NoCollision;
+                CourtDecor.Add(Part);
+            }
+            UE_LOG(LogTemp,Display,TEXT("JC_QINIAN ready=1 meshes=3 collision=%d original=%d"),
+                Solid,int(Zhou->IsVisible()));
+        }
+        else UE_LOG(LogTemp,Warning,TEXT("JC_QINIAN fallback to old pair"));
+    }
     if (Piers && Rails && Deck && Water)
     {
         auto* Support=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Yuzhao/SM_YuZhaoPiers.SM_YuZhaoPiers"));
@@ -227,6 +261,7 @@ void ACourtRunner::BeginPlay()
               FParse::Param(FCommandLine::Get(),TEXT("JinCiHeronReel")) ? 190 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiJadeReel")) ? 190 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiPorticoReel")) ? 220 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiQinianReel")) ? 280 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiTheatreStudy")) ? 230 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiTheatreReel")) ? 240 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiRegaliaStudy")) ? 250 :
@@ -237,7 +272,14 @@ void ACourtRunner::BeginPlay()
     FixedView=(FastStart || FinalOnly) && !Testing && !Capturing && FParse::Param(FCommandLine::Get(),TEXT("JinCiBench"));
     if (FixedView && !FinalOnly)
     {
-        UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=court pitch=-10 yaw=0 input=0 save=0"));
+        if (FParse::Param(FCommandLine::Get(),TEXT("JinCiCypressBench")))
+        {
+            if (auto* PC=Cast<APlayerController>(Controller))
+                if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+            ArtCamera({2890,3490,433},{4600,3620,815},85);
+            UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=cypress crown=%d input=0 save=0"),int(CypressTips.IsValid()));
+        }
+        else UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=court pitch=-10 yaw=0 input=0 save=0"));
     }
     GamepadTest=Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPad"));
     FString Token;
@@ -1325,6 +1367,8 @@ void ACourtRunner::Pose(float Dt)
     Daylight.Apply(GetWorld(),NewLight && (Exterior || Gallery || InSanctuary),WalkIn!=nullptr,
                    PerformanceMode,Gallery!=nullptr,InSanctuary);
     if (Garden) Garden->Refresh(WalkIn!=nullptr,Exterior,PerformanceMode);
+    if (auto* Tips=CypressTips.Get(); Tips && bool(Tips->CastShadow)==PerformanceMode)
+        Tips->SetCastShadow(!PerformanceMode);
     Visual.SetCloak(Cloak && Equipped);
     Visual.Animate(Dt,GetVelocity().Size2D(),GetCharacterMovement()->IsFalling(),
         Spirit.Phase(MoveKind::Dodge),Spirit.Phase(MoveKind::Seal),Spirit.Phase(MoveKind::Echo),
@@ -1747,6 +1791,38 @@ void ACourtRunner::TakeProof(float Dt)
         ++TestInput;
         return;
     }
+    if (Stage==280)
+    {
+        const int Take=TestInput/114,Offset=TestInput%114-24;
+        auto* Director=CastChecked<APlayerController>(Controller);
+        if (Take==4)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_QINIAN_REEL frames=360 fps=30"));
+            Stage=281;
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        if (!TestInput)
+            if (auto* HUD=Director->GetHUD()) HUD->bShowHUD=false;
+        struct Path { FVector Begin,End,From,To; float Fov; };
+        static const Path Views[]={
+            {{-1730,-1390,235},{-1280,-665,281},{3370,60,533},{3390,390,588},73},
+            {{2880,3270,499},{3080,3530,408},{4580,3612,858},{4560,3670,749},80},
+            {{4040,4483,232},{4042,3643,408},{4611,4234,301},{4530,3790,533},63},
+            {{3690,3410,577},{3470,2789,858},{4626,3405,753},{4546,3207,1136},70}
+        };
+        const auto& Cut=Views[Take];
+        const double U=FMath::SmoothStep(0.,89.,double(Offset));
+        const FVector Eye=FMath::Lerp(Cut.Begin,Cut.End,U),Subject=FMath::Lerp(Cut.From,Cut.To,U);
+        if (Offset==-24) ArtCamera(Eye,Subject,Cut.Fov);
+        else if (auto* Camera=Cast<ACameraActor>(Director->GetViewTarget()))
+            Camera->SetActorLocationAndRotation(Eye,(Subject-Eye).Rotation());
+        if (Offset>=0)
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                FString::Printf(TEXT("QiNian/reel/Qinian_%04d.png"),Take*90+Offset),false,false);
+        ++TestInput;
+        return;
+    }
     if (Stage==220)
     {
         const int Take=TestInput/114,Offset=TestInput%114-24;
@@ -2108,7 +2184,18 @@ void ACourtRunner::TakeProof(float Dt)
         break;
     case 82: Shot(TEXT("JinCi_Reflection")); break;
     case 83: ArtCamera({-2500,-2240,232},{-2060,-2933,162},65); break;
-    case 84: Shot(TEXT("JinCi_Reeds")); Stage=201; break;
+    case 84: Shot(TEXT("JinCi_Reeds")); Stage=270; break;
+    case 270: ArtCamera({2890,3490,433},{4600,3620,815},85); break;
+    case 271: Shot(TEXT("JinCi_Qinian")); break;
+    case 272: ArtCamera({4055,3648,473},{4558,3915,515},60); break;
+    case 273: Shot(TEXT("JinCi_Furrow")); break;
+    case 274: ArtCamera({4099,4481,277},{4635,4260,228},67); break;
+    case 275: Shot(TEXT("JinCi_Buttress")); break;
+    case 276: ArtCamera({3350,3842,800},{4590,4153,1009},61); break;
+    case 277:
+        Shot(TEXT("JinCi_Needles"));
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiQinianStudy")) ? 278 : 201;
+        break;
     // The same axial view records the plank doors before and after draining.
     case 201: ArtCamera({2410,-185,316},{3620,16,436},63); break;
     case 202: case 206:

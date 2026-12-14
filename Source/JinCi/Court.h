@@ -81,7 +81,7 @@ private:
     bool CourtVisible=true,MovementFrozen=false;
     TArray<TWeakObjectPtr<UStaticMeshComponent>> CourtDecor;
     TArray<TWeakObjectPtr<UStaticMeshComponent>> Floodable;
-    TWeakObjectPtr<UStaticMeshComponent> WaterLilies;
+    TWeakObjectPtr<UStaticMeshComponent> WaterLilies,CypressTips;
     void DressHall(UStaticMeshComponent* Frame,UStaticMeshComponent* Doors,UStaticMeshComponent* Orb);
     void ShowOffering(bool Open);
     TWeakObjectPtr<UStaticMeshComponent> Votive,Backcloth,Knockers;

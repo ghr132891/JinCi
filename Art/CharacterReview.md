@@ -1,6 +1,6 @@
 # 沈汀与水宫异象 · 美术复核
 
-## 1.18 造型依据
+## 1.19 造型依据
 
 沈汀的造型依据是英俊、沉稳的古风青年男主。嵌玉莲冠、偏分碎发、两层莲叶肩甲和露指护手是本作的造型细化。重塑五官后补拍正侧脸，在檐下检查眼睑、发际、鼻梁和下颌，再以背面马尾、披巾与水纹扣核对游玩时的轮廓。建模、权重与复验步骤见[行泉使沈汀](PilgrimRig.md)。
 
@@ -24,8 +24,10 @@ bash Tools/jinci.sh proof
 
 近景使用 Metal 离屏渲染，画幅 1600 × 1000，固定步长每秒 30 帧，保留地图光源和实时姿态，隐藏 HUD。相机位置、目标点和水平视场角记在 `Saved/DetailProof/portraits.txt` 的 `JC_ART_CAMERA` 行中。游玩图为 1400 × 850。截图在 `Saved/DetailProof`，文件名以 `JinCi_` 开头。复拍会更新同名图片，比较时将上一版图和日志另存。本机的 1.7 近景留在 `Saved/ArtReview/1.7`。1.8 的 Face 目标上移 8 厘米，NewtProfile 的视场角从 45° 改为 49°，给发冠与口须留出边距。两组采图使用同步着色器编译，避免首次载入显示灰色占位材质。
 
-| 固定机位 | 同场景游玩图 | 1.18 复核要点 |
+| 固定机位 | 同场景游玩图 | 1.19 复核要点 |
 | --- | --- | --- |
+| Qinian、Furrow | Start、Bridge | 从殿前望向北侧，树干在两棵树之间留出空隙。近看木纹沿主干转折，树瘤下方没有树皮穿出。 |
+| Buttress、Needles | NorthGarden、SouthGarden | 周柏盘根与树梢分别检查苔土、短蕨、鳞叶和透光。两院另看步道与树脚的明暗分界，避开听音砖、杯台和石阶。 |
 | Reflection、Crossing | High、Low | 同机位检查殿前倒影、朱栏露出和桥下净空。满水时三组桥体隐藏，退水后浮叶应退尽。 |
 | Reeds、Lattice、Corbel | Bridge、Cloak | 对照岸边叠石、水草、栏杆和柱础。检查行走视角的阵卫轮廓和角色肩颈是否与朱栏混在一起。 |
 | Shut、Ajar、Passage | Gate | 对照板门、水封解除和渊将已净化三种状态。镜头位置、目标和视场角保持一致。 |
@@ -91,6 +93,10 @@ ED="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Content
 脚本检测图像数量、分辨率、文件完整性、重复画面和生成时间。通过脚本后仍需目视检查轮廓、穿插和材质表现。
 
 1.16 的对照页在本机 `Saved/ArtReview/JinCi-1.16.html`。沿用 1.15 的四个木伶固定机位与三个游玩视角，额外记录长指扣梁、退掌和幡铃。用 `bash Tools/theatre_reel.sh` 以每秒 30 帧录制 12 秒演示。最后一段通过预设解索状态展示配重落下。
+
+### 1.19 周柏 · 殿北树影
+
+本机 `Saved/ArtReview/JinCi-1.19.html` 提供 16 组对照。四个古柏镜头均用 1.19 的光照复拍，旧树加 `-JinCiOldCypress`。其余十二组跨版本对比包括日照、地被和树木的共同变化。用 `-JinCiPortraits -JinCiQinianStudy` 只拍满水鱼沼、南廊和殿北四张特写。完整复拍含 55 个美术机位、41 张游玩图。用 `bash Tools/qinian_reel.sh Saved/ArtReview/Qinian-take2.mp4` 录制四段独立运镜，指定未用过的输出路径。
 
 ### 1.18 邑姜之影 · 金身与黑水
 
