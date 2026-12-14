@@ -462,8 +462,8 @@ python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/DeepNew[12].cs
 
 ```bash
 bash Tools/benchmark.sh TarnOld1 oldtarn
-bash Tools/benchmark.sh TarnNew1 cistern
-bash Tools/benchmark.sh TarnNew2 cistern
+bash Tools/benchmark.sh TarnNew1 olddeep
+bash Tools/benchmark.sh TarnNew2 olddeep
 bash Tools/benchmark.sh TarnOld2 oldtarn
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/TarnOld[12].csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/TarnNew[12].csv
@@ -653,4 +653,30 @@ bash Tools/benchmark.sh LingxiaoNew2 court
 bash Tools/benchmark.sh LingxiaoOld2 oldhuaijin
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/LingxiaoOld[12].csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/LingxiaoNew[12].csv
+```
+
+## 1.39 盲渊巨鲵 · 沉渊
+
+2026 年 12 月 15 日，Apple M4、24 GB，UE 5.9 Mac Development，Metal，1920 × 1080。听水潭中水位 110 厘米，视点（352，−4712，−3657），目标（16，−5042，−4091）。保留石岸、灯影、水面、沈汀和划水动作。两版均有 20 根石柱、16 扇窗、51 个支撑盒和 5 个湿痕材质实例，水面使用 M_TarnWater。依次启动蚀鼎、沉渊、沉渊、蚀鼎。同一构建，每轮 520 帧，去掉前 120 帧。合并同版两轮的逐帧记录后计算分位数。
+
+| 版本与轮次 | 帧数 | 平均帧时 ms | 帧 / 秒 | 第 95 百分位 ms | GPU ms | 游戏线程 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| ChenyuanOld1 | 400 | 13.53 | 73.91 | 14.81 | 13.02 | 1.43 |
+| ChenyuanOld2 | 400 | 13.64 | 73.29 | 14.82 | 13.12 | 1.45 |
+| 蚀鼎合并 | 800 | 13.59 | 73.60 | 14.82 | 13.07 | 1.44 |
+| ChenyuanNew1 | 400 | 13.46 | 74.32 | 14.51 | 12.92 | 1.44 |
+| ChenyuanNew2 | 400 | 13.49 | 74.15 | 14.63 | 12.97 | 1.49 |
+| 沉渊合并 | 800 | 13.47 | 74.24 | 14.56 | 12.95 | 1.47 |
+
+两版的 GPU 场景实例均值均为 705。沉渊增加 10,532 个三角面，平均帧时少 0.12 毫秒，蚀鼎两轮自身相差 0.11 毫秒。差值接近轮间波动，无法据此断言新版更快。镜头保持在高台上，只衡量中水位的原地划水，排水、追逐、交战和头部特写还需另测。
+
+复测时使用新标签，保留旧的 CSV。
+
+```bash
+bash Tools/benchmark.sh ChenyuanOld1 olddeep
+bash Tools/benchmark.sh ChenyuanNew1 cistern
+bash Tools/benchmark.sh ChenyuanNew2 cistern
+bash Tools/benchmark.sh ChenyuanOld2 olddeep
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/ChenyuanOld[12].csv
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/ChenyuanNew[12].csv
 ```

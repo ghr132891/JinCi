@@ -103,7 +103,8 @@ def inspect_frame(name, started, size=(1400, 850)):
 
 
 POND = "JC_YUZHAO meshes=5 water=M_YuZhaoWater leaves=12.00 scale=1.00"
-MIRE = "JC_MIRE mesh=SK_Deep bones=25 limbs=4 collision=0 faces=314108"
+MIRE = "JC_MIRE mesh=SK_Chenyuan bones=25 limbs=4 collision=0 faces=324640"
+DEEP = "JC_MIRE mesh=SK_Deep bones=25 limbs=4 collision=0 faces=314108"
 WELL = "JC_WELL original=0 ready=1 bents=14 lamps=14 water=-860"
 QIANSI = "JC_QIANSI body=SM_QiansiBody mask=SM_QiansiMask link=SM_QiansiLink votive=SM_QiansiVotive"
 LINGGUANG = "JC_LINGGUANG original=0 ready=1 bays=22 bents=22 rails=2 friezes=22 solid=40 camera=42"
@@ -133,8 +134,8 @@ def inspect_tarn(name, text, *, water="M_TarnWater", levels=False):
         require(seen == {"240","110","-30"}, f"{name} 听水潭未覆盖三档水位 {sorted(seen)}")
 
 
-def inspect_newt(name, text, model="SK_Deep"):
-    expected = {"SK_Deep": MIRE, "SK_Abyss": "JC_MIRE mesh=SK_Abyss bones=25 limbs=4 collision=0 faces=309158"}
+def inspect_newt(name, text, model="SK_Chenyuan"):
+    expected = {"SK_Chenyuan": MIRE, "SK_Deep": DEEP, "SK_Abyss": "JC_MIRE mesh=SK_Abyss bones=25 limbs=4 collision=0 faces=309158"}
     rigs = set(re.findall(r"\bJC_MIRE mesh=[^\r\n]+", text))
     require(rigs == {expected[model]}, f"{name} 巨鲵模型、骨骼、碰撞或面数不符 {sorted(rigs)}")
 

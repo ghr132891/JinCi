@@ -1,10 +1,10 @@
 """Read-only source/FBX comparison. Run after newt_detail.py -- --abyss.
 
 blender -b --factory-startup --python-exit-code 1 -P Tools/abyss_check.py
-Append -- --deep to compare the new seal with the 1.21 master as well.
+Append -- --chenyuan or -- --deep to compare the new seal with the 1.21 master as well.
 """
 import json
-from math import radians
+from math import radians, sin, cos
 from pathlib import Path
 import sys
 
@@ -17,7 +17,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(root / 'Tools'))
 from shenting_check import read, unique
 
-edition = 'Deep' if '--deep' in sys.argv else 'Abyss'
+edition = 'Chenyuan' if '--chenyuan' in sys.argv else 'Deep' if '--deep' in sys.argv else 'Abyss'
 out = root / 'Saved' / edition
 info = json.loads((out / 'rig.json').read_text())
 bind = info['bones']
@@ -64,13 +64,16 @@ def pose(mesh, rig, phase, closing=None):
     return read(posed.data.vertices, 'co', 3)
 
 
-def seal(data, reference=None):
-    """Trace the same vertical rays in both editions, regardless of FBX triangulation."""
+def seal(data, reference=None, *, cameras=False):
+    """Use common seal triangles for overhead and oblique visibility tests."""
     from mathutils.bvhtree import BVHTree
     xyz = read(data.vertices, 'co', 3)
     tri = read(data.loop_triangles, 'vertices', 3, np.int32)
     ink = read(data.loop_triangles, 'material_index', 1, np.int32).ravel() == data.materials.keys().index('Radiance')
     marks = xyz[np.unique(tri[ink])]
+    if edition == 'Chenyuan' and cameras:
+        # The casting and all high occluders follow the root throughout a stroke.
+        assert len(marks) == 275
     # Keep the original tube diagonals for the ray targets. FBX splits
     # some quads the other way, moving a silhouette ray even with identical
     # vertex positions. Only the surrounding occluders should change here.
@@ -84,6 +87,19 @@ def seal(data, reference=None):
     hits = [tree.ray_cast((float(x),float(y),235.), (0.,0.,-1.))[2] for x,y in samples]
     visible = np.array([i is not None and i < len(target) for i in hits])
     assert visible.any()
+    if cameras:
+        # Court.cpp, views 2 and 3. At t=0 there is no windup and the
+        # creature faces -35 degrees. Undo the yaw and Blender Y mirror.
+        # Compare only occlusion by the creature, excluding the water shader.
+        a = radians(35.)
+        views = []
+        for x, y, z, depth in ((507,332,632,240), (352,318,543,110)):
+            lift = depth - 58 + 8 + 7*sin(5.) - (38 if depth == 240 else 0)
+            eye = Vector((cos(a)*x-sin(a)*y, -sin(a)*x-cos(a)*y, z-lift))
+            hits = [tree.ray_cast(eye, (Vector(p)-eye).normalized())[2]
+                    for p in target.mean(axis=1)]
+            views.append(np.array([i is not None and i < len(target) for i in hits]))
+        return np.array(views)
     return marks, target, visible
 
 
@@ -136,10 +152,17 @@ def inspect(label):
         assert np.max(abs(reach[tip]-pull[tip])) > 10
     assert abs(call[:,2].min()) < .001 and abs(call[:,2].max()-xyz[fixed,2].max()) < .001
     jaw = call[weights[:, index['Jaw']] > .99,2].min()
-    if edition == 'Deep':
+    if edition in ('Chenyuan', 'Deep'):
         old, samples, seen = original
         marks, _, visible = seal(data, samples)
         np.testing.assert_allclose(marks, old, atol=.0001, rtol=0)
+        if edition == 'Chenyuan':
+            assert (len(old), len(samples), seen.sum()) == (275, 526, 523)
+            views = seal(data, samples, cameras=True)
+            for name, previous, view in zip(('flood','hunt'), previous_views, views):
+                print('JC_SEAL_VIEW', label, name, 'old', previous.sum(), 'new', view.sum(),
+                      'retained', view[previous].sum(), 'rays', len(view), flush=True)
+                assert previous.any() and view[previous].all(), name+' view lost a seal sample'
         assert visible[seen].all(), 'Previously exposed seal now occluded'
         feel = (weights[:,index['FeelL']] + weights[:,index['FeelR']]) > 0
         grounded = [xyz[feel,2].min(), call[feel,2].min()]
@@ -169,9 +192,12 @@ def inspect(label):
     return rest, xyz, weights, counts, lo, hi, call, reach, pull
 
 
-if edition == 'Deep':
+if edition in ('Chenyuan', 'Deep'):
     b.ops.wm.open_mainfile(filepath=str(root/'Art/JinCi_Abyss.blend'), load_ui=False, use_scripts=False)
     original = seal(unique('MESH').data)
+    if edition == 'Chenyuan':
+        b.ops.wm.open_mainfile(filepath=str(root/'Art/JinCi_Deep.blend'), load_ui=False, use_scripts=False)
+        previous_views = seal(unique('MESH').data, original[1], cameras=True)
 source = root / 'Art' / ('JinCi_'+edition+'.blend')
 if not source.is_file():
     source = out / 'draft.blend'

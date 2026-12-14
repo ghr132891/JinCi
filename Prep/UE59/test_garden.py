@@ -118,12 +118,14 @@ class GardenTest(unittest.TestCase):
             check.inspect_tarn("portraits", room+levels.replace("-30","30"), levels=True)
 
     def test_cistern_creature(self):
-        deep = line(5, check.MIRE)
+        current = line(5, check.MIRE)
+        deep = line(10, check.DEEP)
         old = line(15, "JC_MIRE mesh=SK_Abyss bones=25 limbs=4 collision=0 faces=309158")
-        check.inspect_newt("cistern", deep+deep)
+        check.inspect_newt("cistern", current+current)
+        check.inspect_newt("olddeep", deep, "SK_Deep")
         check.inspect_newt("oldabyss", old, "SK_Abyss")
-        for invalid in ("", old, deep+old, deep.replace("limbs=4", "limbs=3"),
-                        deep.replace("collision=0","collision=1"), deep.replace("314108","3141080")):
+        for invalid in ("", deep, old, current+old, current+deep, current.replace("limbs=4", "limbs=3"),
+                        current.replace("collision=0","collision=1"), current.replace("324640","3246400")):
             with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "巨鲵"):
                 check.inspect_newt("cistern", invalid)
 

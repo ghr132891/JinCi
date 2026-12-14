@@ -7,7 +7,8 @@ ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 dir="${2:-Saved/ArtReview/1.31}"
 opts=(-JinCiPortraits -JinCiTarnStudy)
 case "${1:-new}" in
-    new) marker='JC_TARN original=0 piers=20 screens=16 supports=51 wet=5 water=M_TarnWater' ;;
+    new) opts+=(-JinCiOldDeep)
+         marker='JC_TARN original=0 piers=20 screens=16 supports=51 wet=5 water=M_TarnWater' ;;
     old) dir="$dir/before"
          opts+=(-JinCiOldTarn)
          marker='JC_TARN original=1 piers=0 screens=0 supports=0 wet=0 water=M_AbyssWater' ;;
@@ -27,6 +28,7 @@ touch "$take/started"
     "${opts[@]}" -benchmark -fps=30 -seconds=30 >"$log" 2>&1
 if grep -E 'JC_FAIL|: Error:|Fatal error:|Failed to compile Material|missing usage flag' "$log"; then exit 1; fi
 grep -F "$marker" "$log"
+grep -Fq 'JC_MIRE mesh=SK_Deep bones=25 limbs=4 collision=0 faces=314108' "$log"
 grep -F 'JC_TARN_END shots=5' "$log"
 grep -Fq 'LogExit: Exiting.' "$log"
 test "$(grep -c 'JC_ART_CAMERA eye=' "$log")" = 5

@@ -1,5 +1,5 @@
 """Continuous skin and corroded vessel for the FigJam cave newt.
-Invoked by Blender through newt_detail.py -- (--deep | --abyss | --mire) [--publish].
+Invoked by Blender through newt_detail.py -- (--chenyuan | --deep | --abyss | --mire) [--publish].
 """
 import bpy as b
 from math import cos, sin, pi, tau
@@ -144,7 +144,7 @@ def export(g):
     root=g.root
     out=g.out
     assert len(limbs)==4 and len(feelers)==2
-    edition='Deep' if g.sunken else 'Abyss' if g.abyss else 'Mire'
+    edition='Chenyuan' if g.chenyuan else 'Deep' if g.sunken else 'Abyss' if g.abyss else 'Mire'
     master='Art/JinCi_'+edition+'.blend'
     dest=root/master if '--publish' in sys.argv else out/'draft.blend'
     if '--publish' in sys.argv and dest.exists():

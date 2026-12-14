@@ -295,6 +295,7 @@ void ACourtRunner::BeginPlay()
         Capturing=true;
         Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiTarnStudy")) ? 170 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiTarnReel")) ? 170 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiChenyuanReel")) ? 170 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiDeepReel")) ? 170 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiAbyssReel")) ? 170 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiSwimReel")) ? 170 :
@@ -2208,6 +2209,7 @@ void ACourtRunner::TakeProof(float Dt)
     if (Stage==171)
     {
         static const bool TarnReel=FParse::Param(FCommandLine::Get(),TEXT("JinCiTarnReel"));
+        static const bool ChenyuanReel=FParse::Param(FCommandLine::Get(),TEXT("JinCiChenyuanReel"));
         static const bool DeepReel=FParse::Param(FCommandLine::Get(),TEXT("JinCiDeepReel"));
         static const bool Abyss=FParse::Param(FCommandLine::Get(),TEXT("JinCiAbyssReel"));
         // Warm each cut for 24 frames before collecting its 90-frame take.
@@ -2215,7 +2217,8 @@ void ACourtRunner::TakeProof(float Dt)
         const int Offset=TestInput%114-24;
         if (Take==4)
         {
-            UE_LOG(LogTemp,Display,TEXT("JC_%s_REEL frames=360 fps=30"),TarnReel ? TEXT("TARN") : DeepReel ? TEXT("DEEP") : Abyss ? TEXT("ABYSS") : TEXT("MIRE"));
+            UE_LOG(LogTemp,Display,TEXT("JC_%s_REEL frames=360 fps=30"),
+                ChenyuanReel ? TEXT("CHENYUAN") : TarnReel ? TEXT("TARN") : DeepReel ? TEXT("DEEP") : Abyss ? TEXT("ABYSS") : TEXT("MIRE"));
             Stage=172;
             FPlatformMisc::RequestExit(false);
             return;
@@ -2233,7 +2236,8 @@ void ACourtRunner::TakeProof(float Dt)
         }
         if (Offset>=0)
             FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
-                FString::Printf(TEXT("%s_%04d.png"),TarnReel ? TEXT("Tarn/reel/Tarn") : DeepReel ? TEXT("Deep/reel/Deep") :
+                FString::Printf(TEXT("%s_%04d.png"),
+                    ChenyuanReel ? TEXT("Chenyuan/reel/Chenyuan") : TarnReel ? TEXT("Tarn/reel/Tarn") : DeepReel ? TEXT("Deep/reel/Deep") :
                     Abyss ? TEXT("Abyss/reel/Abyss") : TEXT("Mire/reel/Mire"),Take*90+Offset),false,false);
         ++TestInput;
         return;

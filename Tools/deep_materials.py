@@ -6,7 +6,7 @@ for the orientation of the reflected bands. Reuse the B3 pool and floor.
 from surface_materials import node, code, scalar, output
 
 
-def enamel(dye,grain,n,eye,bronze,position):
+def enamel(dye,grain,n,eye,bronze,position,*,chenyuan=False):
     # Fracture the smooth highlight at two scales. The anisotropy follows
     # the animal's spine. Blend out the finest marks at play distance.
     film=code('Eroded mineral edge' if bronze else 'Mucous channels',"""
@@ -20,7 +20,30 @@ float pits=saturate(.71*M.y+.57*spots+.29*capillary)*aa;
 float relief=.116*M.x+.077*M.z+.091*cells*aa-.135*pits-.039*capillary*aa;
 return float3(relief,pits,capillary*aa);
 """,-925,370,P=position,M=grain)
-    if bronze:
+    if chenyuan and bronze:
+        # Thin warm metal on clean relief. Blue-green salt is concentrated
+        # inside chipped scrolls rather than uniformly tinting the casting.
+        body="""
+float wear=smoothstep(.055,.72,-M.x+.35*M.z-.42*F.y);
+float oxide=smoothstep(.13,.76,.72*M.x+.43*F.z+.63*F.y);
+float3 c=Dye.rgb*(1.04+.26*M.x-.63*F.y+.28*M.z);
+float rim=smoothstep(.014,.115,Dye.r+.3*Dye.g);
+c=lerp(c,float3(.027,.117,.097),.58*oxide);
+return lerp(c,float3(.34,.157,.063),.63*wear*rim);
+"""
+        rough='return clamp(.39+.19*M.x-.12*M.z+.24*F.y+.08*F.z,.24,.79);'
+    elif chenyuan:
+        # Irregular ochre tide marks fade into graphite on the flanks.
+        # Drive the colour and gloss from the same pre-skinning field.
+        body="""
+float mask=smoothstep(.003,.022,Dye.g)*(1.-smoothstep(.14,.38,Dye.r));
+float stain=smoothstep(.21,.86,M.x+.39*M.z+.29*F.z);
+float3 c=Dye.rgb*float3(1.04,.956,.913)*(.92+.263*M.x-.51*F.y+.29*M.z);
+c=lerp(c,float3(.093,.046,.027),.46*mask*stain);
+return c*(1.+.15*F.z-.18*F.y);
+"""
+        rough='return clamp(.196+.075*M.x+.21*F.y+.041*M.z-.043*F.z,.118,.432);'
+    elif bronze:
         body="""
 float salt=smoothstep(.16,.74,M.x-.44*M.z+.34*F.z);
 float polish=smoothstep(.49,.94,-M.x+.39*M.z-.52*F.y);
@@ -47,6 +70,8 @@ return base*(1.+.18*F.z-.14*F.y);
     # continuous UV seam. Only the simulated aperture reflection uses this
     # perturbed normal. UE still lights the actual deformed geometry.
     world=node('WorldPosition',-1220,1130)
+    fill=('.39' if bronze else '.78') if chenyuan else ('.24' if bronze else '.54')
+    sheen=('.57' if bronze else '1.03') if chenyuan else ('.48' if bronze else '1.12')
     light=code('Cistern skylight and return from the wet floor',"""
 float3 dx=ddx(W.xyz), dy=ddy(W.xyz);
 float3 tx=cross(dy,N), ty=cross(N,dx);
@@ -66,7 +91,7 @@ float wrap=pow(saturate(.52+.48*N.z),3.)*smoothstep(.003,.038,C.g);
 float3 shine=float3(.22,.274,.326)*vault+float3(.32,.294,.237)*bar+
              float3(.45,.46,.427)*spark+float3(.053,.076,.093)*edge;
 return C*(AMBIENT+fill*FILL)+flicker*(shine*SHEEN+float3(.012,.018,.025)*wrap);
-""".replace('AMBIENT','.275' if bronze else '.383').replace('FILL','.24' if bronze else '.54')
-        .replace('SHEEN','.48' if bronze else '1.12'),
+""".replace('AMBIENT','.275' if bronze else '.383').replace('FILL',fill)
+        .replace('SHEEN',sheen),
         -400,765,M=grain,N=n,Eye=eye,C=rgb,F=film,W=world)
     output(light,'EMISSIVE_COLOR')

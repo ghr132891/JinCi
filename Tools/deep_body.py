@@ -68,30 +68,34 @@ def shoals(g):
                     row.reverse(); dye.reverse()
                 rows.append(row); tones.append(dye)
             g.flesh(rows,tones)
-        # Trailing detritus collects against the front of the casting.
-        # Ends separate in groups, leaving areas of unobstructed skin.
-        for i in range(16):
-            q0=rng.uniform(4.1,10.6)
-            a0=rng.uniform(.84,1.49)
-            drop=rng.uniform(.48,1.03)
-            phase=rng.uniform(0.,6.)
-            size=rng.uniform(.48,1.78)
-            drift=rng.uniform(-.53,.62)
-            c=g.mix(tar,loam,rng.uniform(.08,1.))
-            def root(t):
-                q=q0+drift*t+.086*sin(13*t+phase)
-                a=a0-drop*t+.039*cos(17*t+.34*phase)
-                return at(q,a,1.5+1.64*sin(t*6+phase))
-            cord=[root(j/23) for j in range(24)]
-            g.sweep(cord,[.18+size*sin(pi*j/23)**.67 for j in range(24)],c,g.wet,6)
-            for part in (.35,.68):
-                start=root(part)
-                d=rng.uniform(8.,24.)
-                w=rng.uniform(-6.,7.)
-                path=[start,start+V((1.6,side*3.,-2.4)),start+V((w,side*6.,-d*.76)),
-                      start+V((w-.84,side*5.,-d))]
-                g.ridge(path,[.51,size*.79,size*.45,.046],reed if i%3==2 else c,g.wet,5,3)
-            for j in (5,9,12,17):
-                h=rng.uniform(.5,2.27)
-                g.oval(cord[j],(.08,side*.78,.57),(h,h*1.4,h*.83),
-                       g.mix(c,clay,rng.uniform(.04,.68)),g.wet,7,4)
+        debris(g,rng,side,at,loam,tar,clay,reed)
+
+
+def debris(g,rng,side,at,loam,tar,clay,reed):
+    # Trailing detritus collects against the front of the casting.
+    # Ends separate in groups, leaving areas of unobstructed skin.
+    for i in range(16):
+        q0=rng.uniform(4.1,10.6)
+        a0=rng.uniform(.84,1.49)
+        drop=rng.uniform(.48,1.03)
+        phase=rng.uniform(0.,6.)
+        size=rng.uniform(.48,1.78)
+        drift=rng.uniform(-.53,.62)
+        c=g.mix(tar,loam,rng.uniform(.08,1.))
+        def root(t):
+            q=q0+drift*t+.086*sin(13*t+phase)
+            a=a0-drop*t+.039*cos(17*t+.34*phase)
+            return at(q,a,1.5+1.64*sin(t*6+phase))
+        cord=[root(j/23) for j in range(24)]
+        g.sweep(cord,[.18+size*sin(pi*j/23)**.67 for j in range(24)],c,g.wet,6)
+        for part in (.35,.68):
+            start=root(part)
+            d=rng.uniform(8.,24.)
+            w=rng.uniform(-6.,7.)
+            path=[start,start+V((1.6,side*3.,-2.4)),start+V((w,side*6.,-d*.76)),
+                  start+V((w-.84,side*5.,-d))]
+            g.ridge(path,[.51,size*.79,size*.45,.046],reed if i%3==2 else c,g.wet,5,3)
+        for j in (5,9,12,17):
+            h=rng.uniform(.5,2.27)
+            g.oval(cord[j],(.08,side*.78,.57),(h,h*1.4,h*.83),
+                   g.mix(c,clay,rng.uniform(.04,.68)),g.wet,7,4)

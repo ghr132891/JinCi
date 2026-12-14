@@ -27,7 +27,7 @@ import sys
 from Tools.check_playtest import inspect_newt, inspect_tarn
 
 text = Path(sys.argv[1]).read_text(errors="replace")
-inspect_newt("短片", text)
+inspect_newt("短片", text, "SK_Deep")
 inspect_tarn("短片", text)
 assert re.findall(r"JC_ART_CAMERA eye=.*?fov=([\d.]+)", text) == ["58.0", "59.0", "50.0", "49.0"]
 shots = re.findall(r'Tracing Screenshot "Tarn_(\d+)" taken with size: 1280 x 800',text)

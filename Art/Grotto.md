@@ -12,6 +12,28 @@
 
 盲渊巨鲵的脚掌底面在模型局部 Z=0。池底同样位于第三层原点的 Z=0。原先退水后仍有 1 至 15 厘米的上下漂动。1.7 中，水位离模型起浮高度不足 36 厘米时逐渐收小浮动，退水后脚掌落地。中水位和高水位沿用原有高度，背印的位置、净化判定和回响时机不变。1.7 的整件网格保留作对照。用[固定近景](CharacterReview.md)中的 NewtProfile 对照足底，以 NewtHead 检查面部细节。
 
+## 1.39 溺泉守 · 沉渊
+
+[可编辑模型](JinCi_Chenyuan.blend)　·　[UE 资产](../Content/Chenyuan)　·　[宽吻与退化眼](../Tools/chenyuan_face.py)　·　[肩背与侧腹](../Tools/chenyuan_body.py)　·　[残鼎](../Tools/chenyuan_relic.py)　·　[湿皮和铜锈](../Tools/deep_materials.py)
+
+**从海报到实机**　[原板第 23 区](https://www.figma.com/board/PNWXKxLCyifCOk1F9SKIZC/JinCi?node-id=0-1)海报里，吻尖与水面很近，湿黑的头颈连成一道缓坡。眼睛藏在小疣和皱褶之间。背上是斜出的青铜祭器，残缺的方足、铸壁上的回纹、绕过肩侧的缠结物在远处也看得见。三幅阶段图用水面遮住躯干的比例和张开的前掌区分水位。详细观察笔记见[美术复核](CharacterReview.md)。
+
+**建模取舍**　眼膜用投射到颊面的不对称曲面收进眼眶，眉脊断成几段，眼窝周围长出细疣。上唇和下颌一起展宽，在吻端下压，头顶经肩峰向残鼎过渡。侧腹褶皱从肘后错开，上层向颈根分岔，腹侧向下垂。四截鼎足向外撇，残口接着原来的内外壁长出。两侧的锈蚀与断棱错位，根瘤从裂口垂进褶皱。具体眼膜颜色、十二根须的分布、细齿和破损形状由本作设计。皮肤和铜器共用绑定空间的颗粒场，温褐色斑驳、湿皮暗沟和铜绿在变形时随表面运动。三道水纹、圆口和悬环沿用现有落印提示。
+
+**实机装配**　UE 默认载入 `SK_Chenyuan`。使用专属骨架、三种材质和原有的 25 骨骼游姿。高水潜低，中水伸掌，低水收尾伏地。模型没有物理资产，关闭网格碰撞，沿用水宫逻辑判定。听水潭继续用 `M_TarnWater`。UE 首级共 324,640 个三角面，皮肤 301,754，铜器 22,360，印纹 526。源文件 165,784 个顶点，其中 55,210 个为双权重。
+
+**离地与遮挡**　正式源模型与 FBX 在开颌、伸掌和回划时，逐顶点最大偏差 0.0000512 厘米。张口时下颌距地 6.17 厘米，17 档收颌中须尖最低距地 10.34 厘米。断足最高点 204.26 厘米，与悬环下缘相隔 19.64 厘米。用 1.21 的 275 个印纹顶点和 526 个三角形中心对齐两版。俯视原有的 523 个可见点全部保留。再把 NewtFlood 与 NewtHunt 的相机位置换算到模型局部空间，扣除潜深和初始朝向。由高水和中水镜头各投 526 条射线，蚀鼎版的 498 和 508 个可见点也都保留。此项只比较模型遮挡，水波、光照和提示叠加需看实机图。
+
+**复验**　在工程根目录运行。第一行命令指定 Blender，后两行在 `Saved/Chenyuan` 生成草稿和 FBX，再用正式源文件复核。保留手工编辑时先从正式源文件导出。
+
+```bash
+B=/Applications/Blender.app/Contents/MacOS/Blender
+"$B" -b --factory-startup --python-exit-code 1 -P Tools/newt_detail.py -- --chenyuan
+"$B" -b --factory-startup --python-exit-code 1 -P Tools/abyss_check.py -- --chenyuan
+```
+
+UE 回读沿用下方 1.13 命令，加 `-JinCiChenyuan`。缺少这套资产时，保留原件并在开发副本中另加 `-JinCiMireApply` 创建。开发版用 `-JinCiPortraits -JinCiAbyssStudy` 复拍九张，加 `-JinCiOldDeep` 在相同石岸和水面下切回蚀鼎。用 `bash Tools/chenyuan_reel.sh` 录制和解码 360 帧动作。另见[帧耗记录](Performance.md)。
+
 ## 1.31 听水潭 · 石岸水影
 
 [Blender 源场景](JinCi_Tarn.blend) · [UE 模型和材质](../Content/Tarn) · [台阶](../Tools/tarn_steps.py) · [柱础](../Tools/tarn_pier.py) · [水面](../Tools/tarn_water.py) · [运行时装配](../Source/JinCi/WaterPalace.cpp)
@@ -44,7 +66,7 @@ bash Tools/tarn_study.sh new
 bash Tools/tarn_reel.sh
 ```
 
-两次取景各生成五张 1600 × 1000 实机画面，保存在本机 `Saved/ArtReview/1.31/before` 和 `Saved/ArtReview/1.31`。用 `-JinCiOldTarn` 单独对照 1.30 场景。巨鲵模型与游姿保持一致。详见[同机位复核](CharacterReview.md)和[性能记录](Performance.md)。
+两次取景各生成五张 1600 × 1000 实机画面，保存在本机 `Saved/ArtReview/1.31/before` 和 `Saved/ArtReview/1.31`。用 `-JinCiOldTarn` 对照 1.30 场景，用 `-JinCiOldDeep` 复拍 1.31 场景。两者都保留蚀鼎模型与游姿。详见[同机位复核](CharacterReview.md)和[性能记录](Performance.md)。
 
 ## 1.30 溺泉守 · 蚀鼎
 

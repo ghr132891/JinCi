@@ -1,7 +1,7 @@
 """Sculpt the blind cavern giant, its bronze spring seal and articulated parts.
 
 Blender -b --factory-startup --python-exit-code 1 -P Tools/newt_detail.py -- --preview
-Use -- --deep for 1.30, -- --abyss for 1.21 or -- --mire for the 1.13 skeletal mesh.
+Use -- --chenyuan for 1.39, -- --deep for 1.30, -- --abyss for 1.21 or -- --mire for the 1.13 skeletal mesh.
 Append --publish once to save the editable master. The FBXs retain common actor space.
 """
 from pathlib import Path
@@ -15,15 +15,20 @@ root=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(root/'Tools'))
 from pilgrim_shapes import (scene, slots, colour, value, gilt, copper, cream, joint,
                            add, solid, ell, band, tube, braid, smooth, parts)
-assert sum(flag in sys.argv for flag in ('--deep','--abyss','--mire'))<=1
-sunken='--deep' in sys.argv
+assert sum(flag in sys.argv for flag in ('--chenyuan','--deep','--abyss','--mire'))<=1
+chenyuan='--chenyuan' in sys.argv
+sunken=chenyuan or '--deep' in sys.argv
 abyss=sunken or '--abyss' in sys.argv
 articulated=abyss or '--mire' in sys.argv
 if articulated:
     import mire_rig as rig
     if abyss:
         import abyss_limbs as mire_limbs
-        if sunken:
+        if chenyuan:
+            import chenyuan_body as abyss_body
+            import chenyuan_face as mire_face
+            import chenyuan_relic as abyss_relic
+        elif sunken:
             import deep_body as abyss_body
             import deep_face as mire_face
             import deep_relic as abyss_relic
@@ -35,7 +40,7 @@ if articulated:
         import mire_face
         import mire_limbs
     module=sys.modules[__name__]
-out=root/('Saved/Deep' if sunken else 'Saved/Abyss' if abyss else 'Saved/Mire' if articulated else 'Saved/Atelier')
+out=root/('Saved/Chenyuan' if chenyuan else 'Saved/Deep' if sunken else 'Saved/Abyss' if abyss else 'Saved/Mire' if articulated else 'Saved/Atelier')
 study=out/'newt'
 study.mkdir(parents=True,exist_ok=True)
 rng=Random(1942)
@@ -170,6 +175,9 @@ def position(row,a,kind='body'):
     grain=(.76+roof*1.6)*fbm(x,sy*w,z+t*up,.17)*weight
     grain+=roof*(.8*sin(phase)-1.1*(.5+.5*cos(phase))**4)
     if abyss and kind=='body':
+        if chenyuan:
+            # Interrupt the mirror-symmetric waist rolls underneath the hanging skin.
+            crease*=1.-.75*ease(x,-125.,-72.)*ease(x,134.,68.)
         grain+=abyss_body.folds(x,t,sy)*weight
         if sunken: grain*=1.-.63*ease(x,117.,183.)
     rr=1+.009*sin(3*a+x*.084)+.006*sin(7*a+x*.15)
