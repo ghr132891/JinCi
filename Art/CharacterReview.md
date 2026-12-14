@@ -1,6 +1,6 @@
 # 沈汀与水宫异象 · 美术复核
 
-## 1.40 造型依据
+## 1.41 造型依据
 
 沈汀的造型依据是英俊、沉稳的古风青年男主。嵌玉莲冠、偏分碎发、飞鹭云肩和露指护手是本作的造型细化。重塑五官后补拍正侧脸，在檐下检查眼睑、发际、鼻梁和下颌，再以背面马尾、披巾与水纹扣核对游玩时的轮廓。建模、权重与复验步骤见[行泉使沈汀](PilgrimRig.md)。
 
@@ -24,7 +24,7 @@ bash Tools/jinci.sh proof
 
 近景使用 Metal 离屏渲染，画幅 1600 × 1000，固定步长每秒 30 帧，保留地图光源和实时姿态，隐藏 HUD。相机位置、目标点和水平视场角记在 `Saved/DetailProof/portraits.txt` 的 `JC_ART_CAMERA` 行中。游玩图为 1400 × 850。截图在 `Saved/DetailProof`，文件名以 `JinCi_` 开头。复拍会更新同名图片，比较时将上一版图和日志另存。本机的 1.7 近景留在 `Saved/ArtReview/1.7`。1.8 的 Face 目标上移 8 厘米，NewtProfile 的视场角从 45° 改为 49°，给发冠与口须留出边距。两组采图使用同步着色器编译，避免首次载入显示灰色占位材质。
 
-| 固定机位 | 同场景游玩图 | 1.40 复核要点 |
+| 固定机位 | 同场景游玩图 | 1.41 复核要点 |
 | --- | --- | --- |
 | ChiGate、ChiOuter | Start、Bridge | 在同一排柱上辨认中间的分叉角枝和外侧无角的卷鬣。隔水看柱列能否衬出门洞。 |
 | ChiHead、ChiFang | Shut、Ajar、Passage | 正面看眉眼、鼻孔和嘴角的木纹，侧面看长须、镂空的齿间和鬓须。门开合时不能带走龙柱。 |
@@ -39,7 +39,7 @@ bash Tools/jinci.sh proof
 | Glove、Invocation | Seal、ControllerLesson | 查看手背的水纹、拇指与四指间距和抬臂时的护肩。第二张在施印第 0.20 秒，动作进度 0.4762。 |
 | Gaze、Profile | Start | 镜头与角色中心轴的水平距离均为 183 厘米，目标点高于胶囊中心 70 厘米，水平视场角 17°。对照上睑、鼻背、唇峰与颏下的转折。 |
 | HeronRest、HeronBlink、HeronFocus | Invocation | 固定同一视角看自然、合眼和凝神。上睑覆盖虹膜，睫毛跟随眼皮，收眉时眉头低于眉尾。 |
-| HeronSilk | Cloak、Bridge | 查看朱巾、浅色内领、水草绣、盘扣与云肩金边。披挂蓑衣后复核背扣与马尾。 |
+| HeronSilk | Cloak、Bridge | 查看朱巾、青瓷色内领、芦叶绣、盘扣与云肩金边。披挂蓑衣后复核背扣与马尾。 |
 | Face、Costume | Start、Seal | 检查发冠上缘、剑眉、鼻唇和下颌。全身检查交领、腰环、云肩、护臂与靴子比例。 |
 | ThreeQuarter、Ponytail | Start、Cloak | 侧前方检查眼睑包覆与鼻梁，背面检查马尾、朱巾和水纹扣。转向和施印时检查肩部穿插。 |
 | Step | Hall、Tide | 圣母殿最后两级相差 24 厘米，两只靴子分别落在低阶与平台。观察脚跟、靴边和膝盖弯曲，另在移动中复核承重切换。 |
@@ -77,17 +77,17 @@ bash Tools/jinci.sh proof
 
 ## 导入与回读
 
-[可执行的 UE 导入脚本](../Tools/atelier_import.py)与[材质生成器](../Tools/atelier_materials.py)保留 `/Game/Atelier` 的原男主与巨鲵。当前[巨鲵](Grotto.md)在 `/Game/Deep`，水面和潭底在 `/Game/Tarn`，上一套水面、潭底和旧版巨鲵在 `/Game/Abyss`，更早一版保留在 `/Game/Mire`。当前男主存于 `/Game/Lingxiao`，面部、青丝、金饰和织锦使用[独立材质](../Tools/lingxiao_materials.py)。现有工程可直接运行。在工程根目录用以下命令只读复核。
+[可执行的 UE 导入脚本](../Tools/atelier_import.py)与[材质生成器](../Tools/atelier_materials.py)保留 `/Game/Atelier` 的原男主与巨鲵。当前[巨鲵](Grotto.md)在 `/Game/Chenyuan`，水面和潭底在 `/Game/Hanguang`。上一套巨鲵与场景分别保留于 `/Game/Deep` 和 `/Game/Tarn`。当前男主存于 `/Game/Qingheng`，面部、青丝、金饰和织锦使用[独立材质](../Tools/qingheng_materials.py)。现有工程可直接运行。在工程根目录用以下命令只读复核。
 
 ```bash
 ED="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 "$ED" "$PWD/JinCi.uproject" '-ini:Engine:[ConsoleVariables]:Interchange.FeatureFlags.Import.FBX=False' \
-  -ModelContextProtocolPort=8611 -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiLingxiao -JinCiHeroOnly \
+  -ModelContextProtocolPort=8611 -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiQingheng -JinCiHeroOnly \
   -run=pythonscript -script="$PWD/Tools/atelier_import.py" -unattended -nullrhi \
   -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding -stdout -FullStdOutLogOutput
 ```
 
-仅在缺失精修资源的开发副本中，按[沈汀源模型](PilgrimRig.md)和[旧版巨鲵分件](Grotto.md)生成 FBX。新男主网格来自 `Saved/Lingxiao/mesh/SK_ShenTingLingxiao.fbx`。把 `-JinCiLingxiao` 换成 `-JinCiHuaijin` 可回读 1.35 至 1.37 的男主，换成 `-JinCiLangyu` 可回读 1.32 至 1.34 的男主，换成 `-JinCiJiyue` 可回读 1.29 至 1.31 的男主，换成 `-JinCiHeng` 可回读 1.26 至 1.28 的男主，换成 `-JinCiLan` 可回读 1.23 至 1.25 的男主，换成 `-JinCiYun` 可回读 1.20 至 1.22 的男主，换成 `-JinCiJade` 可回读 1.17 至 1.19 的男主，换成 `-JinCiHeron` 可回读 1.14 至 1.16 的男主，换成 `-JinCiWillow` 可回读 1.11 至 1.13 的男主。不指定版本时回读 1.8 的男主。去掉 `-JinCiHeroOnly` 可一并检查旧版巨鲵。在上述命令中加 `-JinCiAtelierApply` 只补缺失资产，再移除开关重新打开进程读回。已有资源只核验，避免覆盖美术手动编辑。核对 `JC_HERON_IMPORT`、`JC_ATELIER_RIG` 和 `JC_ATELIER_OK`。没有本地 FBX 清单时，回读仍核验网格、骨骼、动作和材质，跳过与生成清单的面数和尺寸比较。
+仅在缺失精修资源的开发副本中，按[沈汀源模型](PilgrimRig.md)和[旧版巨鲵分件](Grotto.md)生成 FBX。新男主网格来自 `Saved/Qingheng/mesh/SK_ShenTingQingheng.fbx`。把 `-JinCiQingheng` 换成 `-JinCiLingxiao` 可回读 1.38 至 1.40 的男主，换成 `-JinCiHuaijin` 可回读 1.35 至 1.37 的男主，换成 `-JinCiLangyu` 可回读 1.32 至 1.34 的男主，换成 `-JinCiJiyue` 可回读 1.29 至 1.31 的男主，换成 `-JinCiHeng` 可回读 1.26 至 1.28 的男主，换成 `-JinCiLan` 可回读 1.23 至 1.25 的男主，换成 `-JinCiYun` 可回读 1.20 至 1.22 的男主，换成 `-JinCiJade` 可回读 1.17 至 1.19 的男主，换成 `-JinCiHeron` 可回读 1.14 至 1.16 的男主，换成 `-JinCiWillow` 可回读 1.11 至 1.13 的男主。不指定版本时回读 1.8 的男主。去掉 `-JinCiHeroOnly` 可一并检查旧版巨鲵。在上述命令中加 `-JinCiAtelierApply` 只补缺失资产，再移除开关重新打开进程读回。已有资源只核验，避免覆盖美术手动编辑。核对 `JC_HERON_IMPORT`、`JC_ATELIER_RIG` 和 `JC_ATELIER_OK`。没有本地 FBX 清单时，回读仍核验网格、骨骼、动作和材质，跳过与生成清单的面数和尺寸比较。
 
 ## 接回工程时检查
 
@@ -98,6 +98,16 @@ ED="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Content
 脚本检测图像数量、分辨率、文件完整性、重复画面和生成时间。通过脚本后仍需目视检查轮廓、穿插和材质表现。
 
 1.16 的对照页在本机 `Saved/ArtReview/JinCi-1.16.html`。沿用 1.15 的四个木伶固定机位与三个游玩视角，额外记录长指扣梁、退掌和幡铃。用 `bash Tools/theatre_reel.sh` 以每秒 30 帧录制 12 秒演示。最后一段通过预设解索状态展示配重落下。
+
+### 1.41 沈汀 · 清衡
+
+本机打开 `Saved/ArtReview/JinCi-1.41.html`。左侧为凌霄，右侧为清衡，放大后按住 B 或触屏上的比对键切换。两侧各有 13 张横幅近景、3 张方形肖像和 3 张游玩画面。旧版横幅与游玩画面取自 1.40，方形肖像取自 1.38 首次接入凌霄时的实机。新旧角色的拍摄位置、目标和视场角相同。方形肖像的背景是庭院，版本间的地下听水潭改动在镜头外。
+
+1. **正脸与侧颜**　HeroBrow 能看清碎发是否压住剑眉。Gaze 看两侧眼角和瞳孔，Profile 看鼻梁、鼻尖和唇峰分界，HeroTurn 补看颊侧的两绺长鬓。切到 HeronBlink 和 HeronFocus，看闭眼与凝神时眉弓下的明暗变化。
+2. **肩颈与衣襟**　HeroCoat 看肩头白边的位置。HeronSilk 看青色内领如何掖进外襟，再从 Invocation 看施印时的抬手、护腕和领口。回到跟随镜头比较 Start、Seal、Cloak 里的马尾与朱巾。
+3. **动态**　`Saved/ArtReview/JinCi-Qingheng-1.41.mp4` 记录四段连续运镜。定格图用于观察眼睑、手势和发冠，采样范围、网格数据见[蒙皮与形态复验](PilgrimRig.md)。模型的额发、发冠和服装属于沈汀的原创造型，怪物对照仍以 FigJam 第 23 区为准。
+
+**木伶下一轮近景**　对照本轮 Suspended、Mask、Hook、Filigree 与玩家看到的 Puppet。贴近攀梁处时，抓握的指节有部分被横梁遮住，指根与暗色的木掌很难分开。退到外廊，肘旁的铜环、亮边和半透窗格叠在一起，面具的眼尾容易隐在眉冠的阴影里。下一轮先放大 FigJam 第 23 区木伶海报和肢体小图，再决定攀梁掌指、斜裂和幡铃的改动。六对手臂和幡文的具体排列属于玩法演绎。
 
 ### 1.40 听水潭 · 涵光
 
@@ -112,7 +122,7 @@ ED="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Content
 
 **实机验收**　2026 年 12 月 15 日，覆盖 61 张常规固定画面、41 张游玩画面和五张专用池岸图。另以 1280 × 800、每秒 30 帧逐帧解码短片。两条路线都按顺序启动水机，地面施印清空浊气和高台落印后均能领取铜楔与蓑衣。模拟手柄、存档迁移与隔离、四种终战组合通过。重开编辑器后，精细版地图检查 0 错误、0 警告。新旧启动日志中仍各有 13 条 `LogAutomationTest: Error: Condition failed`，尚未定位测试名。
 
-**沈汀下一轮近景**　凌霄版正脸的眉形已有力度，眼白与上睑交界在近景中过直，虹膜高光和视线还可以更集中。侧脸从鼻根到鼻尖近乎一条直线，唇峰、嘴角和下巴的明暗偏硬。额发在正面形成两大片相近的弧线，侧鬓几束长发显得孤立。下轮先对照 Gaze、Profile、ThreeQuarter 和 HeronFocus，处理眼睑弧线、眉弓和鼻唇转折，再看莲冠下的发际、马尾分束与肩颈的轮廓。用 HeronBlink 和 Invocation 复核闭眼与抬臂。
+**1.40 留下的沈汀近景问题**　凌霄版正脸的眉形已有力度，眼白与上睑交界在近景中过直，虹膜高光和视线还可以更集中。侧脸从鼻根到鼻尖近乎一条直线，唇峰、嘴角和下巴的明暗偏硬。额发在正面形成两大片相近的弧线，侧鬓几束长发显得孤立。下轮先对照 Gaze、Profile、ThreeQuarter 和 HeronFocus，处理眼睑弧线、眉弓和鼻唇转折，再看莲冠下的发际、马尾分束与肩颈的轮廓。用 HeronBlink 和 Invocation 复核闭眼与抬臂。
 
 ### 1.39 盲渊巨鲵 · 沉渊
 

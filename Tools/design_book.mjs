@@ -249,14 +249,14 @@ const apparition = gallery([
   ['Absolution', '同一水位　·　再用铜楔，卷须退尽。看莲座两侧的水色与窗光。'],
 ]);
 const study = gallery([
-  ['Gaze', '正面　·　偏分的额发在眉峰上方散开，眉梢向鬓角舒展。'],
+  ['Gaze', '正面　·　额前碎发落在眉峰上方，眉梢向鬓角舒展。'],
   ['Profile', '侧面　·　顺着鼻梁看向鼻尖和唇峰。下颌从耳下向前，转到下巴时收圆。'],
 ]);
 const expressions = gallery([
   ['HeronRest', '自然　·　褐色虹膜上方映出天光，下缘有一小弧暖色。'],
   ['HeronBlink', '合眼　·　眼睑沿眼球下落，睫毛覆盖眼白。'],
   ['HeronFocus', '凝神　·　眉头下压，眉尾仍然舒展。'],
-  ['HeronSilk', '交领　·　青瓷色内领在喉下向右交叠。顺着朱边向外看，云肩垂向上臂。'],
+  ['HeronSilk', '交领　·　青瓷色衣领在喉下交叠，窄白边沿着斜襟向下延伸。'],
 ]);
 const gesture = gallery([
   ['Glove', '露指护手　·　铜线包边，手背缀两道水纹。'],
