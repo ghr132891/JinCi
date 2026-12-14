@@ -54,7 +54,7 @@ ASanctumHall::ASanctumHall()
         TEXT("/Game/Detail/Materials/M_Coping"),TEXT("/Game/Detail/Materials/M_Posts"),
         TEXT("/Game/Detail/Materials/M_Boards"),TEXT("/Game/Blockout/MI_Jade"),
         TEXT("/Game/Blockout/MI_Gold"),TEXT("/Game/Blockout/MI_Ink"),
-        TEXT("/Game/Detail/Materials/M_Scroll"),TEXT("/Game/Grotto/M_Grotto_Radiance")})
+        TEXT("/Game/Detail/Materials/M_Scroll"),TEXT("/Game/Regalia/M_AltarSilk")})
     {
         ConstructorHelpers::FObjectFinder<UMaterialInterface> Surface(Path);
         Surfaces.Add(Surface.Object);
@@ -240,7 +240,7 @@ void ASanctumHall::Build()
         for (double Y : {357.,965.})
         {
             Instance(Lamp,Native,{1365,S*Y,Y<450 ? 57. : 80.},FVector(1.04));
-            Light({1232,S*Y,235},Amber,1440,652);
+            Light({1232,S*Y,235},Amber,583,497);
         }
     }
     Box({1480,0,115},{124,527,230},Tile);
@@ -362,7 +362,7 @@ void ASanctumHall::Build()
             Rod({.80*U,S*1056,666},{.80*U,S*1034,742},8,Copper);
         }
         for (double X : {-821.,821.})
-            Light({X,S*879,429},Amber,1690,670);
+            Light({X,S*879,429},Amber,840,581);
         Light({-1275,S*361,408},Amber,1540,605);
     }
     // The two hollow eaves rings reuse the carved tile ends from Shengmu.
@@ -410,8 +410,8 @@ void ASanctumHall::Build()
             if (!Tier) Lotus((A+B)*.5-Up*31,44,Q*FQuat(FVector::ForwardVector,UE_DOUBLE_PI));
         }
     }
-    Light({-421,-231,709},FLinearColor(1,.77,.51),4100,1510);
-    Light({264,435,749},Moon,3750,1540);
+    Light({-292,-223,643},FLinearColor(1,.724,.457),7100,811);
+    Light({121,241,483},Moon,7640,705);
 
     int32 Count=0;
     for (int I=0;I<BatchCount;++I)

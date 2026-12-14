@@ -24,5 +24,5 @@ ED="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Content
 ```
 
 - 对照 Mountain、WaterStage、NorthGarden 的匾额、灯笼高光、纸偶面部和柏叶投影，再看 Start、High、Low 中屋檐暗部、柱脚和远处圣母殿的清晰度。
-- 新版在区域变化时打印 `JC_LIGHT region=approach`、`court` 或 `original`。进入地下水宫、独立梁廊或正殿战斗时应恢复进入游戏时读取的参数。若场景光源不齐，保留原布光并输出缺项。
+- 区域变化时，`JC_LIGHT` 记录山门 `approach`、鱼沼 `court`、梁廊 `loft`、正殿 `sanctuary` 或地图原光 `original`。水宫使用地图原光。1.18 的正殿压低日照与天空光，让金身、泉灯和墨潮边缘保留明暗层次。结局回望庭院和退出正殿时恢复室外档。若场景光源不齐，保留原布光并输出缺项。
 - 每个游戏世界首次启用时查找已有组件，切换区域或阴影档位时写入，不新增投影灯、实时天空捕获或全屏效果。性能对照应另在相同画质和机位预热后测 GPU 帧时间，取景截图与固定步长跑图无法衡量性能收益。

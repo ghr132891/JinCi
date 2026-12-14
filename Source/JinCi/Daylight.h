@@ -11,11 +11,11 @@ class APostProcessVolume;
 // One owner per game world. No actor, tick, recapture or world setting of its own.
 struct FJinCiDaylight
 {
-    void Apply(UWorld* World,bool Enabled,bool Approach,bool Fast,bool Theatre);
+    void Apply(UWorld* World,bool Enabled,bool Approach,bool Fast,bool Theatre,bool Sanctuary);
     void Reset();
 
 private:
-    enum class ELook : uint8 { Original, Avenue, Court, Loft };
+    enum class ELook : uint8 { Original, Avenue, Court, Loft, Sanctuary };
     ELook Look=ELook::Original;
     TWeakObjectPtr<UWorld> Scene;
     TWeakObjectPtr<UDirectionalLightComponent> Sun, Bounce;

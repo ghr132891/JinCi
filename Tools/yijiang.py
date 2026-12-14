@@ -1,7 +1,7 @@
 """Build the gilded apparition of section 26, in cm, facing local +X.
 
 Blender -b --factory-startup --python-exit-code 1 -P Tools/yijiang.py -- --preview
-Add --publish once when creating a new artist file. Does not modify Sanctum.
+Add --regalia for the 1.18 apparition and --publish once for a new file. Does not modify Sanctum.
 """
 from pathlib import Path
 import sys
@@ -13,11 +13,15 @@ root=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(root/'Tools'))
 from pilgrim_shapes import (slots,parts,scene,colour,value,joint,add,loom,ell,
                             tube,smooth,circ,solid,braid,export_meshes)
-import yijiang_head,yijiang_robe,yijiang_silt
+regalia='--regalia' in sys.argv
+if regalia:
+    import regalia_head as yijiang_head, regalia_robe as yijiang_robe, regalia_silt as yijiang_silt
+else:
+    import yijiang_head,yijiang_robe,yijiang_silt
 
-out=root/'Saved/Veil'
+out=root/('Saved/Regalia/mesh' if regalia else 'Saved/Veil')
 out.mkdir(parents=True,exist_ok=True)
-artist=root/'Art/JinCi_YiJiang.blend'
+artist=root/('Art/JinCi_YiJiangRegalia.blend' if regalia else 'Art/JinCi_YiJiang.blend')
 publish='--publish' in sys.argv
 if publish:
     assert not artist.exists(), 'Keep the original artist file'
@@ -117,6 +121,8 @@ for screen in b.data.screens:
             view.region_3d.view_rotation=cam.rotation_euler.to_quaternion()
 if publish:
     b.ops.wm.save_as_mainfile(filepath=str(artist),compress=True)
+elif regalia:
+    b.ops.wm.save_as_mainfile(filepath=str(out/'Regalia.blend'),compress=True)
 if '--preview' in sys.argv:
     scene.render.filepath=str(out/'Gilded.png')
     b.ops.render.render(write_still=True)

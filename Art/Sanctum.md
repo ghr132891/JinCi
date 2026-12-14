@@ -2,6 +2,43 @@
 
 [Blender 源文件](JinCi_Sanctum.blend)　·　[UE 资产](../Content/Sanctum)　·　[建模与导出](../Tools/sanctum.py)　·　[UE 导入与回读](../Tools/sanctum_import.py)
 
+## 1.18　邑姜之影 · 落柱与净水
+
+[可编辑源文件](JinCi_YiJiangRegalia.blend)　·　[UE 资产](../Content/Regalia)　·　[面相与宝冠](../Tools/regalia_head.py)　·　[袍服与双手](../Tools/regalia_robe.py)　·　[黑水卷须](../Tools/regalia_silt.py)　·　[材质](../Tools/regalia_materials.py)
+
+### 从原画到交锋
+
+放大查看 [JinCi 白板](https://www.figma.com/board/PNWXKxLCyifCOk1F9SKIZC/JinCi?node-id=0-1) 第 23 区下方的邑姜图板，对照第 26 区的阶段说明。画面中，金身闭目端坐，镂空高冠的中央突出，两耳悬着长坠。胸前有层叠的叶形金饰，肩帛退到手臂后方，指尖松开向下。腰以下黑泥缠绕，画面右侧的大弧越过手腕，左侧的回钩贴近莲座。建模先拉开左右的高度，再沿膝前留出负空间，让掌指与水流分开。
+
+五峰冠的枝叶、红色额珠、两道珠串、胸前青玉扣和袖缘刺绣是本作的细化。膝前的 S 形水流为悬空泉滴避让。莲座、锁环、能张开的莲瓣和净水后露出的暗色裙褶用于区分交互状态。金箔有局部磨损，织锦与珐琅对光的响应不同。黑水带滑动的细亮纹，水面沿用近似投影的倒影。殿内压低天光与灯笼亮度，泉滴另加一盏小范围的冷色补光。
+
+盘龙柱使用梁廊已有的浮雕配重。按 G 后柱底加速落到莲座上方 548 厘米，0.45 至 0.54 秒短暂停留，1.28 秒回升到顶。落柱特写中金身俯首约 8.4°，双臂回摆，莲瓣张开。黑水仍能维持回复，按 Q 使用铜楔后才在 1.04 秒内退去。两件道具分别生效，按不同顺序使用和缺少道具的路线仍可通关。镜头与实机演示见[美术复核](CharacterReview.md)。
+
+### 模型与净空
+
+Blender 八件合计 416,578 个三角面，UE LOD0 回读 416,461 个。金面连冠 138,607 个，衣身 108,296 个，两臂各 37,078 个，中央黑水 49,164 个，左右卷须各 19,644 和 20,942 个，泉滴连灯座 5,652 个。面冠和灯座导入后分别少 107 和 10 个三角面。七种材质含殿内灯罩与墨潮水面。配重、莲座、锁环和莲瓣另计。八件造型网格均不参与阻挡，保留半径 205 厘米的胶囊与 24 处承托。
+
+- 静止冠顶约高 530.03 厘米。以颈部为轴包住整顶金冠并计入升降，冠顶上界 538.804 厘米，距离柱底至少 9.19 厘米。
+- 按黑水偏转 ±4°、放大 10% 和下沉行程检查泉滴。计入灯座 8% 放大和 1.1 厘米浮动后，正面投影重叠处沿前轴至少相隔 10.10 厘米。此数值不代表任意观察方向都无遮挡。左右臂摆动范围与灯座至少相隔 24.42 和 22.45 厘米。
+- 三组黑水半径最大 188 厘米。退潮进度达到 99.9% 时，三件最高点均在基面以下，最接近基面的一件仍低 5.93 厘米。
+
+### 复建与回读
+
+保留 1.10 的源模型和 UE 包。以下命令重新生成 `Saved/Regalia/mesh` 中的导出文件，读取现有 Blender 源文件并检查 UE 资产。首次生成新源文件时才加 `--publish`。UE 默认只读，新建缺失资产时才同时指定 `-JinCiRegalia` 和 `-JinCiRegaliaApply`。查找 `JC_READBACK_YI_OK` 与 `JC_REGALIA_OK apply=0` 确认可复核。
+
+```bash
+BL=/Applications/Blender.app/Contents/MacOS/Blender
+"$BL" -b --factory-startup --python-exit-code 1 -P Tools/yijiang.py -- --regalia --preview
+"$BL" -b --factory-startup --disable-autoexec Art/JinCi_YiJiangRegalia.blend --python-exit-code 1 -P Tools/yijiang_check.py
+
+E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
+ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+"$ED" "$PWD/JinCi.uproject" -ModelContextProtocolPort=8611 -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiRegalia \
+  '-ini:Engine:[ConsoleVariables]:Interchange.FeatureFlags.Import.FBX=False' \
+  -run=pythonscript -script="$PWD/Tools/yijiang_import.py" -nullrhi -unattended \
+  -nop4 -nosound -NoSplash -NoShaderCompile -NoLiveCoding -stdout -FullStdOutLogOutput
+```
+
 ## 1.10　浊水圣母 · 邑姜之影
 
 [新版源文件](JinCi_YiJiang.blend)　·　[UE 资产](../Content/Veil)　·　[组合与导出](../Tools/yijiang.py)　·　[材质与回读](../Tools/yijiang_import.py)　·　[动作曲线](../Source/JinCi/YiJiangPose.h)

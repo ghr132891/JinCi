@@ -101,7 +101,11 @@ const suspension = gallery([
 ]);
 const apparition = gallery([
   ['Apparition', '邑姜之影　·　垂掌端坐，黑水自腰下翻卷。'],
-  ['Diadem', '鎏金冠饰　·　冠叶镂空，耳坠垂至肩前。'],
+  ['Diadem', '鎏金冠饰　·　主峰高出两侧的卷叶，耳坠垂至肩前。'],
+  ['Stillness', '闭目　·　上睑沿眼窝弯下，额心留一颗赤珠。'],
+  ['Brocade', '肩帛　·　金线勾出叶片和垂珠，双掌向两侧低垂。'],
+  ['Undercurl', '腰下黑水　·　两股暗流绕过膝前，中央留出泉滴。'],
+  ['Descent', '盘龙柱　·　配重降至冠顶上方，金身俯首，锁环解除。'],
   ['Undertow', '第二潮　·　单用盘龙柱，莲瓣打开，卷须仍在。'],
   ['Absolution', '同一水位　·　再用铜楔，卷须退尽，清水仍会涨落。'],
 ]);
@@ -718,7 +722,7 @@ const ids = [...output.matchAll(/\sid="([\w-]+)"/g)].map(m=>m[1]);
 assert.equal(ids.length,new Set(ids).size,'Duplicate anchor');
 for (const [,target] of output.matchAll(/href="#([^"]+)"/g)) assert(ids.includes(target),'Unresolved #'+target);
 assert.equal((output.match(/<table\b/g)||[]).length,tableCount);
-assert.equal((output.match(/<img\b/g)||[]).length,49);
+assert.equal((output.match(/<img\b/g)||[]).length,53);
 assert(output.includes('id="wardens"') && output.includes('id="cups"'),'Missing gameplay figures');
 assert(!/src=["']https?:/i.test(output),'Remote media dependency');
 writeFileSync(book,output+'\n');

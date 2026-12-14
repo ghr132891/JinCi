@@ -373,6 +373,16 @@ void TestApparition(int Hz)
 {
     Sanctum B;
     B.State=SanctumState::Combat;
+    double Last=YiJiangPose::DrumBase(0);
+    assert(Last>1000 && YiJiangPose::DrumBase(.45)==548. && YiJiangPose::DrumBase(.54)==548.);
+    for (int K=1;K<=2*Hz;++K)
+    {
+        const double T=double(K)/Hz;
+        const double Base=YiJiangPose::DrumBase(T);
+        assert(Base>=548 && (T<.45 ? Base<=Last : (T<=.54 || Base>=Last)));
+        Last=Base;
+    }
+    assert(Last>1000);
     const auto Rest=YiJiangPose::Sample(B,-1,-1);
     assert(Rest.Current==0 && Rest.Gesture==0 && Rest.Veil==1);
     B.Time=2;

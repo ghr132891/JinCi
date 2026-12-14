@@ -16,6 +16,8 @@ UE 5.9.0 C++ 第三人称动作解谜原型。新旅程从山门开始，经水�
 
 两条支线可分别完成。走水宫能取得铜楔与蓑衣，走高梁能布置盘龙柱。净化邑姜之影后，可回访庭院或在殿前按 E 独立重演。高梁侧廊和独立绕行窄道、完整结算和演出、按键重映射、单独删除旅程与发行包尚未完成。
 
+**1.18　浊水圣母 · 邑姜之影**　按 FigJam 第 23 区分镜和第 26 区设定精修[金身与黑水](Art/Sanctum.md)。主冠高出两侧缠枝，双掌垂在卷须上方。盘龙柱落下时金身俯首，使用铜楔后才露出膝前的衣褶。可打开 [Blender 源模型](Art/JinCi_YiJiangRegalia.blend)，运行 `bash Tools/jinci.sh sanctum` 进入终战练习，或用 `bash Tools/regalia_reel.sh` 复拍四个运镜。
+
 **1.17　行泉使 · 沈汀**　[沈汀](Art/PilgrimRig.md)重新雕刻了眉骨、眼睑、鼻唇和下颌。青玉莲冠束起偏分长发，双层护肩露出交领，柳纹沿衣缘落到腰间。可打开 [Blender 源模型](Art/JinCi_ShenTingJade.blend) 或看[策划案第一章实机特写](Design/晋水崇影-完整游戏策划案.html#chapter-01)。在 Mac 运行 `bash Tools/jade_reel.sh` 可复拍眨眼、施印和回响。
 
 **1.16　悬梁影 · 千手木伶**　对照 FigJam 第 23 区海报和第 25 区设定，重塑木伶的弓背、贴额铜冠、裂面和幡铃。两只上手交替攀梁，浊雨前其余十只手抬起探向井沿。查看[可编辑模型](Art/JinCi_Theatre.blend)与[动作说明](Art/Rafters.md)，运行 `bash Tools/jinci.sh rafters` 进入梁廊，或用 `bash Tools/theatre_reel.sh` 录制实机演示。
@@ -186,7 +188,7 @@ python3 -B Tools/check_playtest.py
 - `bash Tools/jinci.sh archive` 使用两个独立游戏进程与一组唯一的临时槽位，在 UE 控制器层模拟选档、取消重开、手动保存和重启读取。日志在 `Saved/DetailProof/archive-Write.txt` 和 `Saved/DetailProof/archive-Resume.txt`。
 - `bash Tools/jinci.sh endings` 通过 4 个独立 UE 游戏进程验证四种入场准备、无准备战败再战、主动施放、侧台避潮、结局跳过、存档回读。记录在 `Saved/DetailProof/end-0.txt` 到 `end-3.txt`。
 - `bash Tools/jinci.sh pad` 模拟手柄与键盘切换，验证选档、缓行、转向、空中暂停、调节五项设置、长按恢复、手动读档、纸偶四课、手记、量水、终战双机关和撤离取消。另行跳过纸偶，在北钟楼用手柄锁定、施印并提前约 0.28 秒回响，验证辅助时间和学习记录。场景间使用测试定位。日志在 `Saved/DetailProof/controller.txt`。
-- `bash Tools/jinci.sh portraits` 采集 47 张 1600 × 1000 固定机位画面。用 `python3 -B Tools/check_playtest.py --portraits` 核对相机、落地和图像。
+- `bash Tools/jinci.sh portraits` 采集 51 张 1600 × 1000 固定机位画面。用 `python3 -B Tools/check_playtest.py --portraits` 核对相机、落地和图像。
 - `bash Tools/jinci.sh proof` 在图形模式采集并检查 41 张实机画面，输出到 `Saved/DetailProof/JinCi_*.png`。含手柄旅程册、暂歇、纸偶练习和北钟楼补充提示。旅程册截图使用示例数据。截图模式会为布景直接设置状态，和跑图测试分开。用 `bash Tools/jinci.sh studies` 另行采集 17 张建筑与庭院细节。
 - `bash Prep/UE59/test_offline.sh` 离线测试脚跟与前掌踏面、摇杆、相机漂移、两种回响时间、纸偶教学与六枚拓片的 720 种收集顺序、联调协议、水位、动作、谜题、地宫感知与双泵、梁廊三索与羽人、蓑衣和地表感知、终战规则。终战同时运行 C++ 规则与 Python 原型。
 - `node Tools/design_book.mjs --check` 重新生成并在本机浏览器验证离线策划案。依赖 marked、sharp、Playwright 和 Chromium，支持使用本机 Codex 依赖目录。

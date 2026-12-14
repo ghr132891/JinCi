@@ -10,8 +10,8 @@
 namespace Lotus
 {
     enum Model { Figure, Base, Leaf, Clasp, Pool, Visage, GraceL, GraceR, EddyL, EddyR, DropLamp,
-                 GoldRing, GreenRing, Disc, PlaneBox, Wedge, ModelCount };
-    enum Finish { CleanWater, SiltWater, Wood, Brass, Lapis, Glint, Copper, MaterialCount };
+                 GoldRing, GreenRing, Dragon, PlaneBox, Wedge, ModelCount };
+    enum Finish { CleanWater, SiltWater, Glint, MaterialCount };
 }
 
 ALotusStage::ALotusStage()
@@ -19,19 +19,18 @@ ALotusStage::ALotusStage()
     PrimaryActorTick.bCanEverTick=false;
     SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("LotusCore")));
     if (IsRunningCommandlet() && FParse::Param(FCommandLine::Get(),TEXT("JinCiImportSanctum"))) return;
-    for (const TCHAR* Name : {TEXT("/Game/Veil/SM_YiVesture"),TEXT("/Game/Sanctum/SM_Throne"),
-        TEXT("/Game/Sanctum/SM_Petal"),TEXT("/Game/Sanctum/SM_Lock"),TEXT("/Game/Veil/SM_YiSpate"),
-        TEXT("/Game/Veil/SM_YiVisage"),TEXT("/Game/Veil/SM_YiGraceL"),TEXT("/Game/Veil/SM_YiGraceR"),
-        TEXT("/Game/Veil/SM_YiEddyL"),TEXT("/Game/Veil/SM_YiEddyR"),TEXT("/Game/Veil/SM_YiSpring"),
-        TEXT("/Game/Pilgrim/SM_Halo"),TEXT("/Game/Pilgrim/SM_Tide"),TEXT("/Engine/BasicShapes/Cylinder"),
+    for (const TCHAR* Name : {TEXT("/Game/Regalia/SM_YiVesture"),TEXT("/Game/Sanctum/SM_Throne"),
+        TEXT("/Game/Sanctum/SM_Petal"),TEXT("/Game/Sanctum/SM_Lock"),TEXT("/Game/Regalia/SM_YiSpate"),
+        TEXT("/Game/Regalia/SM_YiVisage"),TEXT("/Game/Regalia/SM_YiGraceL"),TEXT("/Game/Regalia/SM_YiGraceR"),
+        TEXT("/Game/Regalia/SM_YiEddyL"),TEXT("/Game/Regalia/SM_YiEddyR"),TEXT("/Game/Regalia/SM_YiSpring"),
+        TEXT("/Game/Pilgrim/SM_Halo"),TEXT("/Game/Pilgrim/SM_Tide"),TEXT("/Game/Loom/SM_MulingWeight"),
         TEXT("/Engine/BasicShapes/Cube"),TEXT("/Game/Pilgrim/SM_SealPlinth")})
     {
         ConstructorHelpers::FObjectFinder<UStaticMesh> Asset(Name);
         Shapes.Add(Asset.Object);
     }
-    for (const TCHAR* Name : {TEXT("/Game/Sanctum/M_ClearTide"),TEXT("/Game/Veil/M_InkCrest"),
-        TEXT("/Game/Detail/Materials/M_Posts"),TEXT("/Game/Detail/Materials/M_Gilt"),
-        TEXT("/Game/Blockout/MI_Jade"),TEXT("/Game/Blockout/MI_Wind"),TEXT("/Game/Blockout/MI_Gold")})
+    for (const TCHAR* Name : {TEXT("/Game/Sanctum/M_ClearTide"),TEXT("/Game/Regalia/M_InkCrest"),
+        TEXT("/Game/Blockout/MI_Wind")})
     {
         ConstructorHelpers::FObjectFinder<UMaterialInterface> Asset(Name);
         Surfaces.Add(Asset.Object);
@@ -86,7 +85,7 @@ bool ALotusStage::Build()
     for (const auto* Part : {Idol,Head,Spring,Arms[0],Arms[1],Stain,Eddies[0],Eddies[1]})
         if (!Part->IsRegistered() || Part->GetCollisionEnabled()!=ECollisionEnabled::NoCollision ||
             Part->GetGenerateOverlapEvents()) return false;
-    UE_LOG(LogTemp,Display,TEXT("JC_VEIL ready=1 meshes=8 radius=%.0f"),CoreBlock->GetUnscaledCapsuleRadius());
+    UE_LOG(LogTemp,Display,TEXT("JC_REGALIA ready=1 meshes=8 radius=%.0f"),CoreBlock->GetUnscaledCapsuleRadius());
     for (auto& P:Petals) P=Create(Leaf);
     for (auto& P:Flood) P=Create(PlaneBox,SiltWater);
     for (auto& P:Pads) P=Create(GreenRing);
@@ -96,19 +95,32 @@ bool ALotusStage::Build()
     Halo=Create(GreenRing);
     Afterglow=Create(GoldRing);
     Impact=Create(GreenRing);
-    Pillar=Create(Disc,Wood);
-    for (int I=0;I<7;I++) Bands[I]=Create(Disc,I%3 ? Brass : Lapis);
+    Pillar=Create(Dragon);
+    if (Pillar->GetCollisionEnabled()!=ECollisionEnabled::NoCollision ||
+        Pillar->GetGenerateOverlapEvents()) return false;
     Bronze=Create(Wedge);
     Heart=Create(GreenRing);
     Glow=NewObject<UPointLightComponent>(this);
     Glow->SetupAttachment(RootComponent);
-    Glow->SetRelativeLocation(Center+FVector(-369,136,390));
+    Glow->SetRelativeLocation(Center+FVector(-267,139,330));
     Glow->SetMobility(EComponentMobility::Movable);
     Glow->SetLightColor(FLinearColor(1,.75,.43));
-    Glow->SetAttenuationRadius(810);
+    Glow->SetAttenuationRadius(557);
+    Glow->SetSourceRadius(32);
     Glow->SetCastShadows(false);
     Glow->SetIntensity(3650);
     Glow->RegisterComponent();
+    // Confine the cool light to the lamp and wet relief in front of it.
+    SpringLight=NewObject<UPointLightComponent>(this);
+    SpringLight->SetupAttachment(RootComponent);
+    SpringLight->SetRelativeLocation(Center+FVector(-191,-39,226));
+    SpringLight->SetMobility(EComponentMobility::Movable);
+    SpringLight->SetLightColor(FLinearColor(.48,.82,1));
+    SpringLight->SetSourceRadius(21);
+    SpringLight->SetAttenuationRadius(283);
+    SpringLight->SetCastShadows(false);
+    SpringLight->SetIntensity(395);
+    SpringLight->RegisterComponent();
     return true;
 }
 
@@ -163,6 +175,11 @@ void ALotusStage::Refresh(const JinCi::Sanctum& B,float Clock,float Dt)
     // Fixed seal axis. The old hand-held flame is now suspended above the
     // front petal, clear of the fingers even while the mantle is lifting.
     Place(Spring,true,{-120,0,210+1.1*FMath::Sin(1.7*T)},{0,180,0},FVector(1.+.08*Bloom));
+#if !UE_BUILD_SHIPPING
+    if (ImpactTime>=.45 && ImpactTime-Dt<.45)
+        UE_LOG(LogTemp,Display,TEXT("JC_REGALIA_STRIKE t=%.3f z=%.2f bow=%.2f"),
+            ImpactTime,JinCi::YiJiangPose::DrumBase(ImpactTime),Pose.Bow);
+#endif
     const bool Flow=Pose.Veil>.001;
     const double Sink=-(1.-Pose.Veil)*290.;
     Place(Stain,Flow,{0,0,Sink},{0,180+1.7*FMath::Sin(.84*T),0},FVector(Size));
@@ -202,11 +219,12 @@ void ALotusStage::Refresh(const JinCi::Sanctum& B,float Clock,float Dt)
     Place(Heart,Open,{-132,0,210},{90,0,0},FVector(.365+.018*FMath::Sin(5*T)));
     Place(Bronze,B.Clean && Clear,{-266,-186,6},{0,210,0},FVector(.64));
     const bool Drop=ImpactTime>=0 && ImpactTime<1.28f;
-    const double Z=384+829*(1-FMath::SmoothStep(0.f,.45f,ImpactTime))+1070*FMath::SmoothStep(.54f,1.28f,ImpactTime);
-    Place(Pillar,Drop,{0,0,Z},{0,0,0},{1.73,1.73,5.92});
-    for (int I=0;I<7;I++)
-        Place(Bands[I],Drop,{0,0,Z-289+I*34},{0,16*T,0},{1.83,1.83,I==0 ? .18 : .068});
+    // The relief drum has its origin at the base. Arrest it at the shell
+    // above the crown. A ceiling-height cylinder used to swallow the face.
+    const double Z=JinCi::YiJiangPose::DrumBase(ImpactTime);
+    Place(Pillar,Drop,{0,0,Z},{0,175.+13.*ImpactTime,0},FVector(.91,.91,1.27));
     Circle(Impact,ImpactTime>=.42f && ImpactTime<=1.5f,{0,0,84},153+667*(ImpactTime-.42),100*T);
-    Glow->SetLightColor(Clear ? FLinearColor(.45,.94,1) : FLinearColor(1,.75,.43));
-    Glow->SetIntensity(3450+1460*Bloom+(Drop ? 3290*FMath::Max(0.,1.-FMath::Abs(ImpactTime-.45)*4) : 0.));
+    Glow->SetLightColor(Clear ? FLinearColor(.47,.88,1) : FLinearColor(1,.635,.326));
+    SpringLight->SetIntensity(365+148*Bloom+190*(1.-Pose.Veil));
+    Glow->SetIntensity(3150+1440*Bloom+(Drop ? 4610*FMath::Max(0.,1.-FMath::Abs(ImpactTime-.45)*4) : 0.));
 }

@@ -228,15 +228,17 @@ void ACourtRunner::BeginPlay()
               FParse::Param(FCommandLine::Get(),TEXT("JinCiJadeReel")) ? 190 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiPorticoReel")) ? 220 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiTheatreStudy")) ? 230 :
-              FParse::Param(FCommandLine::Get(),TEXT("JinCiTheatreReel")) ? 240 : 81;
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiTheatreReel")) ? 240 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiRegaliaStudy")) ? 250 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiRegaliaReel")) ? 251 : 81;
     }
     FastStart=FParse::Param(FCommandLine::Get(),TEXT("JinCiCourt"));
-    FixedView=FastStart && !Testing && !Capturing && FParse::Param(FCommandLine::Get(),TEXT("JinCiBench"));
-    if (FixedView)
+    FinalOnly=!Capturing && FParse::Param(FCommandLine::Get(),TEXT("JinCiSanctum"));
+    FixedView=(FastStart || FinalOnly) && !Testing && !Capturing && FParse::Param(FCommandLine::Get(),TEXT("JinCiBench"));
+    if (FixedView && !FinalOnly)
     {
         UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=court pitch=-10 yaw=0 input=0 save=0"));
     }
-    FinalOnly=!Capturing && FParse::Param(FCommandLine::Get(),TEXT("JinCiSanctum"));
     GamepadTest=Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPad"));
     FString Token;
     if (Testing && FParse::Value(FCommandLine::Get(),TEXT("JinCiArchive="),Token))
@@ -280,6 +282,34 @@ void ACourtRunner::BeginPlay()
         Sync();
         ConfirmHall();
         Stage=26;
+        if (FixedView)
+        {
+            // Fixed, repeatable second tide. Exercise the actual unlock,
+            // then settle the impact and hold the peak for the CSV capture.
+            SanctumInput Keys;
+            Keys.G=true;
+            if (Hall && LotusActor && Boss.Begin(Spirit))
+            {
+                Boss.Step(0.,Keys,Spirit);
+                Keys.G=false;
+                Keys.Skip=true;
+                Boss.Step(0.,Keys,Spirit);
+            }
+            if (!Hall || !LotusActor || !Boss.Fighting() || Boss.Phase!=2 || Boss.UsedMask()!=2)
+            {
+                UE_LOG(LogTemp,Error,TEXT("JC_FAIL regalia benchmark setup"));
+                FPlatformMisc::RequestExit(false);
+                return;
+            }
+            Boss.Time=8.2;
+            Passage=0;
+            LotusActor->Refresh(Boss,Time,2.f);
+            if (auto* PC=Cast<APlayerController>(Controller))
+                if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+            ArtCamera(Lotus::Center+FVector(-842,391,187),Lotus::Center+FVector(0,0,282),55);
+            UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=sanctuary phase=%d water=%.0f side=%.0f input=0 save=0"),
+                Boss.Phase,Boss.WaterHeight(0),Boss.WaterHeight(1));
+        }
     }
     else if (!Capturing && !Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiRafters")))
     {
@@ -1041,6 +1071,11 @@ void ACourtRunner::Advance(float Dt)
     const bool Impact=Spirit.Step(Dt) && CanSee(Spirit.Aim,460);
     if (Hall)
     {
+        if (FixedView && FinalOnly)
+        {
+            LotusActor->Refresh(Boss,Time,Dt);
+            return;
+        }
         BattleStep(Dt,Impact && Spirit.Aim==13);
         if (Locked>=0 && !CanSee(Locked,1600)) Locked=-1;
         return;
@@ -1286,7 +1321,9 @@ void ACourtRunner::Pose(float Dt)
         for (auto& Ref:CourtDecor) if (UStaticMeshComponent* Mesh=Ref.Get()) Mesh->SetVisibility(Visible);
     }
     ShowOffering(Visible && Routes(Progress).MainGate);
-    Daylight.Apply(GetWorld(),NewLight && (Exterior || Gallery),WalkIn!=nullptr,PerformanceMode,Gallery!=nullptr);
+    const bool InSanctuary=Hall && !HomeShot;
+    Daylight.Apply(GetWorld(),NewLight && (Exterior || Gallery || InSanctuary),WalkIn!=nullptr,
+                   PerformanceMode,Gallery!=nullptr,InSanctuary);
     if (Garden) Garden->Refresh(WalkIn!=nullptr,Exterior,PerformanceMode);
     Visual.SetCloak(Cloak && Equipped);
     Visual.Animate(Dt,GetVelocity().Size2D(),GetCharacterMovement()->IsFalling(),
@@ -1593,6 +1630,66 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
 #if !UE_BUILD_SHIPPING
+    if (Stage==250 || (Stage==251 && TestInput==0))
+    {
+        if (auto* HUD=CastChecked<APlayerController>(Controller)->GetHUD()) HUD->bShowHUD=false;
+        Apply(Progress,PondAction::SouthMechanism);
+        Apply(Progress,PondAction::NorthWinch);
+        Apply(Progress,PondAction::FinishDrain);
+        Drain=Court::Duration;
+        Progress.HasWedge=Progress.PillarReady=true;
+        Sync();
+        if (Stage==250) Stage=129;
+        else
+        {
+            ConfirmHall();
+            if (!Hall || !LotusActor)
+            {
+                UE_LOG(LogTemp,Error,TEXT("JC_FAIL regalia hall"));
+                FPlatformMisc::RequestExit(false);
+                return;
+            }
+            SetActorLocation(Lotus::Center+FVector(-935,-707,175),false,nullptr,ETeleportType::TeleportPhysics);
+        }
+    }
+    if (Stage==251)
+    {
+        // Each view has 24 lead-in frames. Exercise the actual pillar and
+        // wedge commands. Only the approach and time to the next tide skip.
+        const int Take=TestInput/114, Offset=TestInput%114-24;
+        if (Take==4)
+        {
+            if (!Boss.Clean || !Boss.Broken || Boss.Phase!=2)
+                UE_LOG(LogTemp,Error,TEXT("JC_FAIL regalia progression"));
+            UE_LOG(LogTemp,Display,TEXT("JC_REGALIA_REEL frames=360 fps=30 phase=%d used=%d"),Boss.Phase,Boss.UsedMask());
+            Stage=252;
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        if (Take==2 && Offset==-24) StartBattle();
+        if (Take==2 && Offset==24) PillarKey=true;
+        if (Take==3 && Offset==-24) Boss.Time=6.27;
+        if (Take==3 && Offset==30) WedgeKey=true;
+        struct Cut { FVector Start,End,Target; float Fov; };
+        static const Cut Shots[]={
+            {{-1112,-209,159},{-935,165,261},{0,0,271},54},
+            {{-225,165,413},{-261,-50,435},{-12,0,448},52},
+            {{-1154,-267,260},{-1053,-166,275},{0,0,409},65},
+            {{-756,442,145},{-815,279,243},{0,0,239},57}
+        };
+        const auto& View=Shots[Take];
+        const double Ease=FMath::SmoothStep(0.,89.,double(Offset));
+        const FVector Eye=Lotus::Center+FMath::Lerp(View.Start,View.End,Ease);
+        const FVector Focus=Lotus::Center+View.Target;
+        if (Offset==-24) ArtCamera(Eye,Focus,View.Fov);
+        else if (auto* Camera=Cast<ACameraActor>(CastChecked<APlayerController>(Controller)->GetViewTarget()))
+            Camera->SetActorLocationAndRotation(Eye,(Focus-Eye).Rotation());
+        if (Offset>=0)
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                FString::Printf(TEXT("Regalia/reel/Regalia_%04d.png"),Take*90+Offset),false,false);
+        ++TestInput;
+        return;
+    }
     if (Stage==230 || (Stage==240 && !TestInput))
     {
         if (auto* HUD=CastChecked<APlayerController>(Controller)->GetHUD()) HUD->bShowHUD=false;
@@ -1774,7 +1871,7 @@ void ACourtRunner::TakeProof(float Dt)
     StageTime+=Dt;
     // Include the cast within one idle slot. Two full breathing periods
     // elapse before the original eye-level portraits.
-    const float Wait=Stage==94 ? 1.32f : Stage==95 ? .19f : Stage==128 ? .68f : Stage==120 ? .9f : Stage==0 ? 6.f : Stage==5 ? 2.6f : Stage==31 ? .33f : Stage==32 ? 1.f : Stage==9 ? .93f : (Stage==10 || Stage==26) ? .19f : 1.5f;
+    const float Wait=Stage==134 ? .45f : Stage==94 ? 1.32f : Stage==95 ? .19f : Stage==128 ? .68f : Stage==120 ? .9f : Stage==0 ? 6.f : Stage==5 ? 2.6f : Stage==31 ? .33f : Stage==32 ? 1.f : Stage==9 ? .93f : (Stage==10 || Stage==26) ? .19f : 1.5f;
     if (StageTime<Wait) return;
     StageTime=0;
     auto Shot=[](FString Name) {
@@ -2262,9 +2359,30 @@ void ACourtRunner::TakeProof(float Dt)
     case 131:
         ArtCamera(Lotus::Center+FVector(-283,104,404),Lotus::Center+FVector(-4,0,456),57);
         break;
-    case 132: Shot(TEXT("JinCi_Diadem")); break;
-    case 133: StartBattle(); PillarKey=true; break;
-    case 134: SkipFilm=true; break;
+    case 132: Shot(TEXT("JinCi_Diadem")); Stage=260; break;
+    case 260:
+        ArtCamera(Lotus::Center+FVector(-202,-56,425),Lotus::Center+FVector(-8,0,429),40);
+        break;
+    case 261: Shot(TEXT("JinCi_Stillness")); break;
+    case 262:
+        ArtCamera(Lotus::Center+FVector(-492,214,339),Lotus::Center+FVector(-23,11,322),47);
+        break;
+    case 263: Shot(TEXT("JinCi_Brocade")); break;
+    case 264:
+        ArtCamera(Lotus::Center+FVector(-562,-226,238),Lotus::Center+FVector(-19,-14,199),54);
+        break;
+    case 265: Shot(TEXT("JinCi_Undercurl")); Stage=133; break;
+    case 133:
+        ArtCamera(Lotus::Center+FVector(-1083,-162,277),Lotus::Center+FVector(0,0,464),61);
+        StartBattle();
+        PillarKey=true;
+        break;
+    case 134:
+        if (!Boss.Broken || Boss.Phase!=2)
+            UE_LOG(LogTemp,Error,TEXT("JC_FAIL regalia impact"));
+        Shot(TEXT("JinCi_Descent"));
+        SkipFilm=true;
+        break;
     case 135:
         // Align the crest and both renders to the same tidal instant.
         Boss.Time=6.7;

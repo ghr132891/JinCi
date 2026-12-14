@@ -2,15 +2,18 @@
 
 Range bounds include the maximum swell, yaw and sinking travel of the three
 water parts, plus bloom and bob of the spring. Hands and the head are
-inspected in rest pose. This checks the front camera axis, not lateral views.
+also checked in motion for the Regalia assembly. This checks the front axis,
+not visibility from every lateral view.
 """
 from pathlib import Path
 import bpy
 import json
 import numpy as np
 
-root=Path(bpy.data.filepath).parents[1]
-meta=json.loads((root/'Saved/Veil/parts.json').read_text())
+root=Path(__file__).resolve().parents[1]
+current=Path(bpy.data.filepath).stem in ('Regalia','JinCi_YiJiangRegalia')
+src=root/('Saved/Regalia/mesh' if current else 'Saved/Veil')
+meta=json.loads((src/'parts.json').read_text())
 expected={'SM_Yi'+k for k in ('Vesture','GraceL','GraceR','Visage','Spate','EddyL','EddyR','Spring')}
 scene=bpy.context.scene
 meshes=[o for o in scene.objects if o.type=='MESH']
@@ -115,4 +118,31 @@ for name,pts in scene_objects.items():
     print(name,'triangle clearance %.3f cm (capped at 12); back plane %.3f cm'%test)
     gap=min(gap,test[0])
 assert gap>1.
+if current:
+    # An angular arc length bounds the motion of each arm vertex even
+    # when warning, tide and posture offsets land on the same frame.
+    for side,name in [(1,'SM_YiGraceL'),(-1,'SM_YiGraceR')]:
+        pts=scene_objects[name]
+        socket=np.array([0.,55.*side,436.])*.86
+        radius=np.linalg.norm(pts-socket,axis=-1)
+        roll=4.9+2.75+1.7+.97
+        drift=radius*np.radians(roll+1.5+1.2+1.4)+np.linalg.norm(socket[:2])*np.radians(1.4)+2.6
+        lo=(pts-drift[:,:,None]).min(axis=1)
+        hi=(pts+drift[:,:,None]).max(axis=1)
+        dist=np.max(np.maximum(lo-b,a-hi),axis=-1).min()
+        print('JC_REGALIA_ARM',name,'min_gap=%.3f'%dist)
+        assert dist>1.
+    # Bound the highest crown point under any pivot rotation.
+    neck=465*.86
+    head=scene_objects['SM_YiVisage'].reshape(-1,3)
+    max_head=neck+np.linalg.norm(head-[0,0,neck],axis=1).max()+2.6
+    assert max_head<548., max_head
+    print('JC_REGALIA_CROWN ceiling=548 max_cm=%.3f min_gap=%.3f'%(max_head,548.-max_head))
+    for part in ('Spate','EddyL','EddyR'):
+        points=scene_objects['SM_Yi'+part].reshape(-1,3)
+        radius=np.linalg.norm(points[:,:2],axis=1).max()
+        sink=290. if part=='Spate' else 290.*1.32
+        peak=points[:,2].max()*(1. if part=='Spate' else 1.099)-sink*.999
+        assert peak<0 and radius<205., (part,radius,peak)
+        print('JC_REGALIA_SINK',part,'max_at_hide=%.3f radius=%.3f'%(peak,radius))
 print('JC_READBACK_YI_OK',gap)

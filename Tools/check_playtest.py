@@ -86,7 +86,7 @@ def inspect_frame(name, started, size=(1400, 850)):
 
 POND = "JC_YUZHAO meshes=5 water=M_YuZhaoWater leaves=12.00 scale=1.00"
 MIRE = "JC_MIRE mesh=SK_Mire bones=25 limbs=4 collision=0 faces=306096"
-VEIL = "JC_VEIL ready=1 meshes=8 radius=205"
+REGALIA = "JC_REGALIA ready=1 meshes=8 radius=205"
 
 
 def inspect_pond(log):
@@ -115,8 +115,9 @@ def inspect_portico(log, views):
 
 def portraits():
     log = inspect_log("portraits", POND, PORTICO, MIRE, "JC_PORTRAIT_STEP", "landed=1",
-                      "JC_RAFTERS ready=1", VEIL, zones=("court",))
+                      "JC_RAFTERS ready=1", REGALIA, zones=("court",))
     inspect_pond(log)
+    require("JC_LIGHT region=sanctuary" in log, "正殿光照未切换")
     require("JC_LIGHT region=loft" in log, "高阁灯光没有切换")
     require("JC_HERON morphs=2 bones=21 collision=0" in log, "沈汀表情绑定失败")
     require(re.findall(r"JC_HERON_VIEW blink=([\d.]+) resolve=([\d.]+)", log)==
@@ -137,8 +138,12 @@ def portraits():
     require(shots[theatre:theatre+7] == ["JinCi_"+s for s in
             ("Suspended","Mask","Hook","Unhook","Filigree","Tension","Impact")],
             "缺少木伶倒悬、面具、偏斜或坠落画面")
-    require(shots[-4:] == ["JinCi_Apparition", "JinCi_Diadem", "JinCi_Undertow", "JinCi_Absolution"],
-            "缺少邑姜之影或高水阶段对照")
+    require(shots[-8:] == ["JinCi_"+s for s in
+            ("Apparition","Diadem","Stillness","Brocade","Undercurl","Descent","Undertow","Absolution")],
+            "缺少邑姜之影的闭目、金衣、墨潮、落柱或净水对照")
+    strike=re.findall(r"JC_REGALIA_STRIKE t=([.\d]+) z=([.\d]+) bow=([.\d]+)", log)
+    require(len(strike)==1 and .45<=float(strike[0][0])<.5 and float(strike[0][1])==548 and
+            float(strike[0][2])>7., "盘龙柱接触与俯首时机不符")
     cast = re.findall(r"JC_ART_CAST phase=(-?[\d.]+)", log)
     require(len(cast) == 1 and abs(float(cast[0]) - .20 / .42) < .002, "没有拍到抬手施印的第 0.20 秒")
     phases = re.findall(r"JC_PORTRAIT_VEIL phase=(\d+) used=(\d+) tide=([\d.]+) side=([\d.]+)", log)
@@ -159,13 +164,13 @@ def portraits():
     started = (ROOT / "Saved/portraits.started").stat().st_mtime_ns
     hashes = {inspect_frame(frame, started, (1600, 1000)) for frame in shots}
     require(len(hashes) == len(shots), "角色和怪物特写有重复画面")
-    print(f"通过    {len(shots)} 张鱼沼、圣母殿、角色与怪物固定机位、沈汀正侧脸、闭眼、凝神与施印手势、跨阶着地、巨鲵三水位与划水、第三索解开后 {fall[0]} 秒的木伶坠落、邑姜第二潮同机位净水对照")
+    print(f"通过    {len(shots)} 张鱼沼、圣母殿、角色与怪物固定机位、沈汀正侧脸、闭眼、凝神与施印手势、跨阶着地、巨鲵三水位与划水、第三索解开后 {fall[0]} 秒的木伶坠落、邑姜闭目、披帛、落柱及第二潮同机位净水对照")
 
 
 def main():
     for name, walk, dive, order, used in (("run", "15 clues=1 pages=7", 0, "012", 3),
                                           ("sneak", "0 clues=2 pages=0", 1, "210", 2)):
-        log = inspect_log(name, POND, PORTICO, "JC_OFFERING reachable=1", MIRE, "JC_WALK_COMPLETE lessons=" + walk, "JC_RAFTERS ready=1", VEIL,
+        log = inspect_log(name, POND, PORTICO, "JC_OFFERING reachable=1", MIRE, "JC_WALK_COMPLETE lessons=" + walk, "JC_RAFTERS ready=1", REGALIA,
                           f"JC_PALACE_COMPLETE plunge={dive}", "JC_RAFTERS_COMPLETE order=" + order,
                           f"JC_ENDING_LOAD used={used} prepared=3", "JC_PRIOR_JOURNAL versions=1,2,3",
                           "JC_PASS full court traversal")
@@ -178,7 +183,7 @@ def main():
     inspect_log("archive-Resume", "JC_ARCHIVE Resume keyboard=1 migrated=1,2,3",
                 "manual=1 auto=2 isolated=1 f9_after_manual=1")
     for mask in range(4):
-        log = inspect_log(f"end-{mask}", VEIL, f"JC_SANCTUM_PASS mask={mask} used={mask}",
+        log = inspect_log(f"end-{mask}", REGALIA, f"JC_SANCTUM_PASS mask={mask} used={mask}",
                           f"JC_ENDING_LOAD used={mask} prepared={mask}", "JC_REPLAY_RETURN",
                           f"JC_PASS sanctum traversal mask={mask}", zones=("court",))
         if mask == 0:
@@ -195,12 +200,12 @@ def main():
         require("JC_TOWER_LESSON " + stage in pad, "北钟楼补课未完成 " + stage)
     require(pad.count("JC_MOTION 3 aim=23") == 1, "持续扣扳机时施印次数异常")
     # TakeProof starts in the court and enters the mountain gate at stage 53.
-    proof = inspect_log("proof", VEIL, "JC_LOCK_LOTUS id=13 pitch=2.", "JC_LIGHT region=approach", "JC_LIGHT region=court",
+    proof = inspect_log("proof", REGALIA, "JC_LOCK_LOTUS id=13 pitch=2.", "JC_LIGHT region=approach", "JC_LIGHT region=court",
                         "JC_LIGHT region=original", "JC_LIGHT region=loft", zones=("court", "walk"))
     view = re.search(r"JC_LOFT_VIEW eye_x=([\d.]+) player_x=([\d.]+)", proof)
     require(view and 1496 < float(view[1]) < float(view[2])-100, "入场机位被高阁外墙遮挡或过于接近沈汀")
     require(proof.index("JC_LIGHT region=loft") < view.start() <
-            proof.find("JC_LIGHT region=original",view.end()), "退出梁廊后未恢复内殿光照")
+            proof.find("JC_LIGHT region=sanctuary",view.end()), "退出梁廊后未恢复内殿光照")
     shots = re.findall(r'Tracing Screenshot "(JinCi_\w+)"', proof)
     command = (ROOT / "Tools/jinci.sh").read_text()
     expected = ["JinCi_" + s for s in re.search(r"for image in (Start [^;]+); do", command)[1].split()]

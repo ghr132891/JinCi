@@ -31,8 +31,9 @@ private:
     Piece *Head=nullptr,*Arms[2]={},*Eddies[2]={},*Spring=nullptr;
     Piece *Petals[8]={},*Flood[3]={},*Pads[2]={},*Foam[2]={};
     Piece *Edge=nullptr,*Ring=nullptr,*Halo=nullptr,*Afterglow=nullptr,*Impact=nullptr;
-    Piece *Pillar=nullptr,*Bands[7]={},*Bronze=nullptr,*Heart=nullptr;
+    Piece *Pillar=nullptr,*Bronze=nullptr,*Heart=nullptr;
     class UPointLightComponent* Glow=nullptr;
+    UPointLightComponent* SpringLight=nullptr;
     float LotusAngle=0,ImpactTime=-1,PurifyTime=-1;
     bool WasClean=false,WasBroken=false;
 };

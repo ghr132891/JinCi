@@ -13,6 +13,12 @@ struct YiJiangPose
         X=std::clamp(X,0.,1.);
         return X*X*(3.-2.*X);
     }
+    static double DrumBase(double Impact)
+    {
+        // Accelerate towards contact, dwell briefly, ease back under the rafters.
+        const double Fall=std::clamp(Impact/.45,0.,1.);
+        return 548.+517.*(1.-Fall*Fall)+540.*Ease((Impact-.54)/.74);
+    }
     static YiJiangPose Sample(const Sanctum& B,double Impact,double Purify)
     {
         const double Tide=std::clamp((B.WaterHeight(0)+10.)/70.,0.,1.);
@@ -20,8 +26,11 @@ struct YiJiangPose
         const double Ring=B.Fighting() ? Ease(B.Time/1.85)*(1.-Ease((B.Time-2.)/.65)) : 0.;
         const double Strike=Impact<0 ? 0. : Ease((Impact-.26)/.21)*(1.-Ease((Impact-.56)/.88));
         const double Clean=Purify<0 ? 0. : Ease(Purify/1.04);
-        return {1.5+3.8*Strike+1.8*Ring-1.3*Clean,
-                3.7*Ring+2.7*Tide-2.9*Strike,Tide*(B.Phase==2 ? 1. : .56),1.-Clean};
+        // A heavy nod followed by a small recovery. Both hands yield as
+        // the core opens. Gate the curves with the battle clock, not FPS.
+        const double Recover=Impact<0 ? 0. : Ease((Impact-.68)/.5)*(1.-Ease((Impact-1.18)/.64));
+        return {2.3+6.1*Strike+1.93*Ring-1.78*Clean-1.26*Recover,
+                4.9*Ring+2.75*Tide-4.35*Strike+1.7*Recover,Tide*(B.Phase==2 ? 1. : .56),1.-Clean};
     }
 };
 }

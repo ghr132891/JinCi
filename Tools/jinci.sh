@@ -58,7 +58,7 @@ case "${1:-help}" in
     grep -q 'LogExit: Exiting.' "$log"
     grep -q 'JC_PORTRAIT_STEP .*landed=1' "$log"
     if grep -E 'JC_FAIL|missing usage flag|Failed to compile Material|: Error:' "$log"; then exit 1; fi
-    for portrait in Reflection Reeds Shut Mullions Crossing Lattice Corbel Ajar Treads Dais Votive Passage Glove Invocation Gaze Profile Face Costume ThreeQuarter Ponytail HeronRest HeronBlink HeronFocus HeronSilk Bronze NewtProfile NewtHead Step LotusDetail NewtCall NewtRelic NewtPalm NewtFlood NewtHunt NewtReach NewtPull Suspended Mask Hook Unhook Filigree Tension Impact Apparition Diadem Undertow Absolution; do
+    for portrait in Reflection Reeds Shut Mullions Crossing Lattice Corbel Ajar Treads Dais Votive Passage Glove Invocation Gaze Profile Face Costume ThreeQuarter Ponytail HeronRest HeronBlink HeronFocus HeronSilk Bronze NewtProfile NewtHead Step LotusDetail NewtCall NewtRelic NewtPalm NewtFlood NewtHunt NewtReach NewtPull Suspended Mask Hook Unhook Filigree Tension Impact Apparition Diadem Stillness Brocade Undercurl Descent Undertow Absolution; do
       test "Saved/JinCi_$portrait.png" -nt Saved/portraits.started
       cp "Saved/JinCi_$portrait.png" "$output/JinCi_$portrait.png"
       echo "$PWD/$output/JinCi_$portrait.png"

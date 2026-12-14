@@ -4,8 +4,8 @@ set -euo pipefail
 set -C  # Also refuse a competing writer that appears after the existence check.
 export LC_ALL=C
 cd "$(dirname "$0")/.."
-if [[ $# != 1 || ! ${1:-} =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ]]; then
-    echo "Usage: bash Tools/benchmark.sh LABEL (1-64 letters, digits, _ or -, start with a letter or digit)" >&2
+if [[ ( $# != 1 && $# != 2 ) || ( ${2:-court} != court && ${2:-court} != sanctuary ) || ! ${1:-} =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ]]; then
+    echo "Usage: bash Tools/benchmark.sh LABEL [court|sanctuary] (1-64 letters, digits, _ or -, start with a letter or digit)" >&2
     exit 2
 fi
 E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
@@ -21,13 +21,20 @@ for result in "$log" "$csv"; do
 done
 [[ -x "$ED" && -f "$P" ]] || { echo "Check UE_ENGINE and JinCi.uproject" >&2; exit 1; }
 mkdir -p Saved/Refine
+room=${2:-court}
+scene=(-JinCiCourt)
+expected='JC_BENCH point=court pitch=-10 yaw=0 input=0 save=0'
+if [[ $room == sanctuary ]]; then
+    scene=(-JinCiSanctum -JinCiMask=2)
+    expected='JC_BENCH point=sanctuary phase=2 water=60 side=110 input=0 save=0'
+fi
 echo "Capturing 520 frames at 1920x1080. Log: $log"
-"$ED" "$P" /Game/Maps/L_JinCi_Detail -game -JinCiCourt -JinCiBench -windowed -ResX=1920 -ResY=1080 \
+"$ED" "$P" /Game/Maps/L_JinCi_Detail -game "${scene[@]}" -JinCiBench -windowed -ResX=1920 -ResY=1080 \
     -novsync "-ExecCmds=t.MaxFPS 0" -nosound -unattended -NoSplash -NoLiveCoding \
     -NoScreenMessages -stdout -FullStdOutLogOutput -ModelContextProtocolPort=8609 \
     -csvCaptureFrames=520 -csvCompression=0 -ExitAfterCsvProfiling >"$log" 2>&1
 
-if ! grep -q 'JC_BENCH point=court pitch=-10 yaw=0 input=0 save=0' "$log" ||
+if ! grep -q "$expected" "$log" ||
    ! grep -q 'LogExit: Exiting.' "$log" || grep -Eq 'JC_FAIL|: Error:|Fatal error:' "$log"; then
     echo "Fixed-view benchmark did not complete. See $log" >&2
     exit 1
@@ -35,16 +42,21 @@ fi
 
 # A frame sample with missing plants or a different sun/shadow preset
 # cannot be compared with the documented court measurements.
-python3 -B - "$log" <<'PYTHON'
+python3 -B - "$log" "$room" <<'PYTHON'
 from pathlib import Path
 import sys
 from Tools.check_playtest import inspect_garden
 
 log = Path(sys.argv[1])
 text = log.read_text(errors="replace")
-inspect_garden(log.stem, text, ("court",))
-if "JC_LIGHT region=court sun=7.60 yaw=43.0 csm=13800 ao=68" not in text:
-    raise SystemExit(f"{log}: expected detailed courtyard sunlight and shadows")
+if sys.argv[2]=="sanctuary":
+    if not all(marker in text for marker in ("JC_LIGHT region=sanctuary", "JC_REGALIA ready=1 meshes=8 radius=205",
+                                            "JC_SANCTUM_HALL pieces=", "JC_ART_CAMERA eye=")):
+        raise SystemExit(f"{log}: missing altar, fixed camera or hall lighting")
+else:
+    inspect_garden(log.stem, text, ("court",))
+    if "JC_LIGHT region=court sun=7.60 yaw=43.0 csm=13800 ao=68" not in text:
+        raise SystemExit(f"{log}: expected detailed courtyard sunlight and shadows")
 PYTHON
 
 # UE logs a relative engine path. Use only the basename of this run's capture.

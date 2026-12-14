@@ -71,9 +71,9 @@ bool FJinCiDaylight::Bind(UWorld* World)
     return true;
 }
 
-void FJinCiDaylight::Apply(UWorld* World,bool Enabled,bool Approach,bool Fast,bool Theatre)
+void FJinCiDaylight::Apply(UWorld* World,bool Enabled,bool Approach,bool Fast,bool Theatre,bool Sanctuary)
 {
-    const ELook Next=!Enabled || !World ? ELook::Original : Theatre ? ELook::Loft : Approach ? ELook::Avenue : ELook::Court;
+    const ELook Next=!Enabled || !World ? ELook::Original : Sanctuary ? ELook::Sanctuary : Theatre ? ELook::Loft : Approach ? ELook::Avenue : ELook::Court;
     if (Next==ELook::Original && Look==ELook::Original) return;
     if (Scene.Get()!=World)
     {
@@ -86,7 +86,20 @@ void FJinCiDaylight::Apply(UWorld* World,bool Enabled,bool Approach,bool Fast,bo
     FastLook=Fast;
     Look=Next;
     FValues V=Original;
-    if (Next==ELook::Loft)
+    if (Next==ELook::Sanctuary)
+    {
+        // Leave the altar to the two local lights. Suppress exterior sky
+        // on the painted rear wall without dimming the UI or action rings.
+        V.SkyPower*=.236f;
+        V.KeyPower*=.245f;
+        V.BouncePower*=.285f;
+        V.BounceColor=FLinearColor(.58,.77,.93).ToFColor(true);
+        V.AORadius=49.f;
+        V.AOPower=2.13f;
+        V.Vignette=.36f;
+        V.ShadowGain=FVector4(.92,.962,1.03,1.);
+    }
+    else if (Next==ELook::Loft)
     {
         // The upper room has shutters and a ceiling. Keep some cool sky
         // seepage for the outer rail. Local lamps model the figure.
@@ -132,7 +145,7 @@ void FJinCiDaylight::Apply(UWorld* World,bool Enabled,bool Approach,bool Fast,bo
     }
     Install(V);
     UE_LOG(LogTemp,Display,TEXT("JC_LIGHT region=%s sun=%.2f yaw=%.1f csm=%.0f ao=%.0f"),
-        Next==ELook::Original ? TEXT("original") : Next==ELook::Loft ? TEXT("loft") : Approach ? TEXT("approach") : TEXT("court"),
+        Next==ELook::Original ? TEXT("original") : Next==ELook::Sanctuary ? TEXT("sanctuary") : Next==ELook::Loft ? TEXT("loft") : Approach ? TEXT("approach") : TEXT("court"),
         V.KeyPower,V.Direction.Yaw,V.ShadowRange,V.AOQuality);
 }
 
