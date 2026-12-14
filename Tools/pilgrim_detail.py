@@ -1,6 +1,6 @@
 """Independent high-detail Shen Ting mesh for the original Spring Envoy clips.
 Blender -b --factory-startup --python-exit-code 1 -P Tools/pilgrim_detail.py -- --preview
-Use --heron for the expressive Shen Ting revision. Use --publish to publish a new .blend and the sole final character FBX.
+Use --jade for the current model, --heron for the first expressive Shen Ting. Use --publish to publish a new .blend and the sole final character FBX.
 """
 import sys
 from contextlib import contextmanager, nullcontext
@@ -16,8 +16,16 @@ from pilgrim_shapes import (scene, rng, deep, indigo, denim, dusk, teal, jade, c
 from mathutils import Matrix,Vector
 import json
 from shenting_hand import hand
-heron='--heron' in sys.argv
-if heron:
+jade_hero='--jade' in sys.argv
+assert not (jade_hero and '--heron' in sys.argv)
+heron='--heron' in sys.argv or jade_hero
+if jade_hero:
+    import jade_mantle as mantle
+    from jade_hair import hairstyle
+    from jade_face import portrait, track_vertices, expressions, proportions
+    out=root/'Saved/Jade/mesh'
+    target=root/'Art/JinCi_ShenTingJade.blend'
+elif heron:
     import heron_mantle as mantle
     from heron_hair import hairstyle
     from heron_face import portrait, track_vertices, expressions
@@ -72,7 +80,7 @@ for sign in (-1,1):
     def flap(t,u):
         x=sign*(12.4+4.91*t-.55*u*u+.47*cos(t*3.5+5*u))
         y=(8.32+2.12*t)*u
-        z=5.4-t*((30 if sign<0 else 25)-4.73*abs(u))
+        z=5.4-t*((30 if sign<0 else 25)+(4 if jade_hero else 0)-4.73*abs(u))
         return x,y,z
     cuts=[0,.25,.48,.72,.76,.8,.922,.953,1]
     swatches=[indigo,indigo,indigo,denim,jade,teal,gilt,deep]
@@ -84,6 +92,7 @@ for sign in (-1,1):
         tube([flap(j/15,w) for j in range(16)],.375,copper,'Bronze',6)
         smooth([flap(t,w*u) for t,u in [(.43,0),(.58,.267),(.63,.23),(.685,0)]],.32,celadon)
     tube([flap(.863+.023*cos(i*.75),i/10) for i in range(-10,11)],.22,cream,n=5)
+    if jade_hero: mantle.flap(sign,flap)
 from math import exp
 
 def bell(x,width):
@@ -196,6 +205,7 @@ streamer(1)
 joint('Head',(0,0,62),'Chest')
 portrait(section,cloth_panel)
 hairstyle()
+if jade_hero: proportions()
 
 for s,suffix in ((-1,'L'),(1,'R')):
     y=s*10
@@ -206,7 +216,7 @@ for s,suffix in ((-1,'L'),(1,'R')):
         a=s*(-1.51+q*4.57)
         w=1+.031*sin(10*a+.074*t)
         x=(11.63+3.52*t)*cos(a)*w-1.6*t
-        z=5.4-(23+11*q+6*sin(pi*q)+3*sin(2*pi*q))*t
+        z=5.4-((26.5 if jade_hero else 23)+11*q+6*sin(pi*q)+3*sin(2*pi*q))*t
         return (x,y+(.9*t+1.4)*s+(9.78+2.95*t)*sin(a)*w,z)
     cuts=[0,.23,.51,.72,.8,.82,.91,.944,.972,1]
     lines=[indigo,indigo,indigo,denim,cream,teal,deep,gilt,dusk]
@@ -218,6 +228,7 @@ for s,suffix in ((-1,'L'),(1,'R')):
         tube([cloth(i/10,q) for i in range(11)],.41,gilt,'Bronze',6)
     for i in range(8):
         tube([cloth(.865+.033*sin(tau*(i+q/8)),.013+.973*(i+q/8)/8) for q in range(9)],.172,celadon,n=5)
+    if jade_hero: mantle.skirt(s,cloth)
     ell((0,y,-41.5),(6.81,6.97,6.65),deep,n=16)
     joint('Shin'+suffix,(0,y,-42),'Thigh'+suffix)
     loom([(-81,4.92,4.84,0,y),(-74,5.26,5.33,0,y),(-70,5.41,5.52,0,y),(-59,6.37,6.44,-.56,y),
@@ -423,7 +434,7 @@ if heron: track_vertices(parts['Head'].data)
 b.context.view_layer.objects.active = parts['Waist']
 b.ops.object.join()
 mesh = b.context.object
-mesh.name = 'SK_ShenTingHeron' if heron else 'SK_ShenTingWillow'
+mesh.name = 'SK_ShenTingJade' if jade_hero else 'SK_ShenTingHeron' if heron else 'SK_ShenTingWillow'
 if heron: expressions(mesh)
 mesh.data.name = mesh.name
 modifier = mesh.modifiers.new('SpringEnvoy','ARMATURE')

@@ -144,14 +144,15 @@ def portrait(section, panel):
 sculpts={'Blink':{}, 'Resolve':{}}
 
 
-def _sculpt(*args):
+def _sculpt(*args,artist=None):
+    shape=artist or _eye
     base=len(geo.verts)
     first=len(geo.faces)
-    _eye(*args,0.,0.)
+    shape(*args,0.,0.)
     end=len(geo.verts)
     for name,target in sculpts.items():
         f=len(geo.faces)
-        _eye(*args,float(name=='Blink'),float(name=='Resolve'))
+        shape(*args,float(name=='Blink'),float(name=='Resolve'))
         assert len(geo.verts)-end==end-base
         assert len(geo.faces)==2*f-first
         assert all(tuple(v+end-base for v in a)==b for a,b in

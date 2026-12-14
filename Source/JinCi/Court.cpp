@@ -225,6 +225,7 @@ void ACourtRunner::BeginPlay()
         Capturing=true;
         Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiSwimReel")) ? 170 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiHeronReel")) ? 190 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiJadeReel")) ? 190 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiPorticoReel")) ? 220 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiTheatreStudy")) ? 230 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiTheatreReel")) ? 240 : 81;
@@ -1692,6 +1693,7 @@ void ACourtRunner::TakeProof(float Dt)
     }
     if (Stage==190)
     {
+        static const bool JadeReel=FParse::Param(FCommandLine::Get(),TEXT("JinCiJadeReel"));
         // Camera-only orbit. The normal simulation supplies idle breathing,
         // involuntary blinks, hand gestures and their facial responses.
         const int Take=TestInput/114;
@@ -1699,7 +1701,7 @@ void ACourtRunner::TakeProof(float Dt)
         auto* Director=CastChecked<APlayerController>(Controller);
         if (Take==4)
         {
-            UE_LOG(LogTemp,Display,TEXT("JC_HERON_REEL frames=360 fps=30"));
+            UE_LOG(LogTemp,Display,TEXT("JC_%s_REEL frames=360 fps=30"),JadeReel ? TEXT("JADE") : TEXT("HERON"));
             Stage=191;
             FPlatformMisc::RequestExit(false);
             return;
@@ -1719,7 +1721,13 @@ void ACourtRunner::TakeProof(float Dt)
             {48.,22.,46.,49.,216.,47.,8.,20.},
             {-52.,-11.,58.,65.,196.,34.,-4.,0.}
         };
-        const Cut& Lens=Study[Take];
+        static constexpr Cut Portrait[]={
+            {-25.,12.,69.4,69.2,181.,16.1,1.,0.},
+            {99.,39.,71.,70.,189.,29.,4.,0.},
+            {46.,21.,44.,47.,216.,48.,9.,19.},
+            {-55.,-9.,53.,60.,202.,37.,-4.,0.}
+        };
+        const Cut& Lens=JadeReel ? Portrait[Take] : Study[Take];
         const FVector Focus=GetActorLocation()+FVector(0,0,FMath::Lerp(Lens.StartZ,Lens.EndZ,Alpha))+
             GetActorForwardVector()*Lens.Along;
         const FVector Eye=Focus+FVector(0,0,Lens.Raise)+GetActorForwardVector().RotateAngleAxis(
@@ -1729,7 +1737,7 @@ void ACourtRunner::TakeProof(float Dt)
             LensActor->SetActorLocationAndRotation(Eye,(Focus-Eye).Rotation());
         if (Offset>=0)
             FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
-                FString::Printf(TEXT("Heron/reel/Heron_%04d.png"),Take*90+Offset),false,false);
+                FString::Printf(TEXT("%s_%04d.png"),JadeReel ? TEXT("Jade/reel/Jade") : TEXT("Heron/reel/Heron"),Take*90+Offset),false,false);
         ++TestInput;
         return;
     }
@@ -1990,6 +1998,13 @@ void ACourtRunner::TakeProof(float Dt)
         Place(Palace::Third+FVector(0,1140,364),-90,-5);
         break;
     case 81:
+        if (FParse::Param(FCommandLine::Get(),TEXT("JinCiJadeStudy")))
+        {
+            if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+            SetActorRotation(FRotator(0,-160,0));
+            Stage=92;
+            break;
+        }
         Sync();
         if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
         ArtCamera({-2280,-1120,443},{3440,0,666},72);
@@ -2111,6 +2126,11 @@ void ACourtRunner::TakeProof(float Dt)
     }
     case 188: Shot(TEXT("JinCi_HeronSilk")); Stage=109; break;
     case 109:
+        if (FParse::Param(FCommandLine::Get(),TEXT("JinCiJadeStudy")))
+        {
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
         Apply(Progress,PondAction::SouthMechanism);
         Sync();
         ArtCamera(Court::Guardian[0]+FVector(117,-400,141),Court::Guardian[0]+FVector(0,0,119),45);

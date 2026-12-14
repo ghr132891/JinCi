@@ -18,8 +18,10 @@ lib=u.EditorAssetLibrary
 rig='/Game/PilgrimRig/'
 heron='-jinciheron' in flags
 willow='-jinciwillow' in flags
-assert not (heron and willow)
-hero='SK_ShenTingHeron' if heron else 'SK_ShenTingWillow' if willow else 'SK_ShenTingHero'
+jade='-jincijade' in flags
+assert sum((jade,heron,willow))<=1
+expressive=heron or jade
+hero='SK_ShenTingJade' if jade else 'SK_ShenTingHeron' if heron else 'SK_ShenTingWillow' if willow else 'SK_ShenTingHero'
 creature=('SM_NewtDetail','SM_NewtJaw','SM_NewtTail')
 
 
@@ -89,10 +91,13 @@ def character():
     assert skel==old.get_editor_property('skeleton')
     before=read_skeleton(skel)
     reference=bone_list(old)
-    destination='/Game/Heron' if heron else '/Game/Willow' if willow else folder
+    destination='/Game/Jade' if jade else '/Game/Heron' if heron else '/Game/Willow' if willow else folder
     materials={k:surfaces.make(v,apply) for k,v in surfaces.HERO.items()
-               if not heron and (not willow or k not in surfaces.WILLOW)}
-    if heron:
+               if not expressive and (not willow or k not in surfaces.WILLOW)}
+    if jade:
+        import jade_materials
+        materials=jade_materials.costume(destination,apply)
+    elif heron:
         import heron_materials
         materials=heron_materials.costume(destination,apply)
     elif willow:
@@ -102,13 +107,13 @@ def character():
     target=destination+'/'+hero
     fresh=not lib.does_asset_exist(target)
     if fresh:
-        f=(root/'Saved/Heron/mesh' if heron else root/'Saved/Willow/mesh' if willow else src)/(hero+'.fbx')
+        f=(root/'Saved/Jade/mesh' if jade else root/'Saved/Heron/mesh' if heron else root/'Saved/Willow/mesh' if willow else src)/(hero+'.fbx')
         assert apply and f.is_file(),target
         ui=props(u.FbxImportUI(),import_mesh=True,import_as_skeletal=True,import_materials=False,
                  import_textures=False,import_animations=False,create_physics_asset=False,skeleton=skel,
                  automated_import_should_detect_type=False,mesh_type_to_import=u.FBXImportType.FBXIT_SKELETAL_MESH)
         props(ui.skeletal_mesh_import_data,update_skeleton_reference_pose=False,use_t0_as_ref_pose=False,
-              import_morph_targets=heron,vertex_color_import_option=u.VertexColorImportOption.REPLACE,
+              import_morph_targets=expressive,vertex_color_import_option=u.VertexColorImportOption.REPLACE,
               normal_import_method=u.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
         task=props(u.AssetImportTask(),filename=str(f),destination_path=destination,destination_name=hero,
                    options=ui,automated=True,replace_existing=False,save=False)
@@ -131,7 +136,7 @@ def character():
     for slot in mesh.get_editor_property('materials'):
         assert slot.material_interface==materials[str(slot.material_slot_name)]
         assert slot.material_interface.get_editor_property('used_with_skeletal_mesh')
-    if heron:
+    if expressive:
         assert not mesh.get_editor_property('physics_asset')
         names=[m.get_name() for m in mesh.get_editor_property('morph_targets')]
         assert len(names)==2 and all(any(n.endswith(t) for n in names) for t in ('Blink','Resolve')), names

@@ -33,7 +33,7 @@ class GardenTest(unittest.TestCase):
         check.DETAIL.touch()
         check.BINARY.touch()
 
-    def log(self, body, rig="JC_PILGRIM mesh=SK_ShenTingHeron collision=0"):
+    def log(self, body, rig="JC_PILGRIM mesh=SK_ShenTingJade collision=0"):
         path = check.PROOF / "route.txt"
         path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + body + "LogExit: Exiting.\n")
         return path
@@ -71,7 +71,8 @@ class GardenTest(unittest.TestCase):
     def test_hero_mesh_and_collision(self):
         for invalid in ("", "JC_PILGRIM mesh=SK_ShenTingHero collision=0",
                         "JC_PILGRIM mesh=SK_ShenTingWillow collision=0",
-                        "JC_PILGRIM mesh=SK_ShenTingHeron collision=1"):
+                        "JC_PILGRIM mesh=SK_ShenTingHeron collision=0",
+                        "JC_PILGRIM mesh=SK_ShenTingJade collision=1"):
             self.log(ROUTE, invalid)
             with self.subTest(rig=invalid), self.assertRaisesRegex(ValueError, "沈汀"):
                 check.inspect_log("route")

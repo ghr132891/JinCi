@@ -58,7 +58,7 @@ async function embed(source) {
 }
 
 const temple = image('temple','DetailProof/JinCi_Reflection.png','鱼沼水面映出圣母殿重檐，八根盘龙柱分列殿前');
-const traveler = image('pilgrim','DetailProof/JinCi_Costume.png','行泉使沈汀，束发金冠、墨青肩甲与深靛交领短袍');
+const traveler = image('pilgrim','DetailProof/JinCi_Costume.png','行泉使沈汀，青玉莲冠、双层肩甲与绣水草的交领袍');
 const journeys = image('journeys','DetailProof/JinCi_Journeys.png','山门前打开的旅程册，显示三段旅程与独立手动记录');
 const pause = image('pause-screen','DetailProof/JinCi_Pause.png','山门暂停菜单，可调整镜头、音效与日光阴影，画面下方提示手柄操作');
 const lesson = image('pad-lesson','DetailProof/JinCi_ControllerLesson.png','水镜台的纸偶练习，屏幕随当前输入显示手柄按键');
@@ -106,21 +106,21 @@ const apparition = gallery([
   ['Absolution', '同一水位　·　再用铜楔，卷须退尽，清水仍会涨落。'],
 ]);
 const study = gallery([
-  ['Gaze', '正面　·　眉尾微扬，额发偏向一侧，露出眼睛。'],
+  ['Gaze', '正面　·　细看剑眉的走向、眼尾的弧度与微微上扬的唇角。'],
   ['Profile', '侧面　·　看鼻梁到鼻尖的起伏和耳下收紧的下颌线。'],
 ]);
 const expressions = gallery([
   ['HeronRest', '自然　·　眼角略提，深褐虹膜上保留一点高光。'],
   ['HeronBlink', '合眼　·　眼睑沿眼球下落，睫毛覆盖眼白。'],
   ['HeronFocus', '凝神　·　眉头下压，眉尾仍然舒展。'],
-  ['HeronSilk', '交领　·　低束朱巾下露出浅色衬领与墨青镶边。'],
+  ['HeronSilk', '交领　·　象牙色内襟交于上方，墨青外袍沿柳纹收向腰带。'],
 ]);
 const gesture = gallery([
   ['Glove', '露指护手　·　铜线包边，手背缀两道水纹。'],
   ['Invocation', '施印　·　动作第 0.20 秒，右手抬起，左手在胸前接应。'],
 ]);
 const closeups = gallery([
-  ['Face', '行泉使沈汀　·　嵌玉莲冠、低束朱巾和三层水纹肩甲。'],
+  ['Face', '行泉使沈汀　·　偏分束发、镂空横簪与两层莲叶肩甲。'],
   ['Step', '圣母殿台阶　·　左右靴底各自贴合踏面，相差 24 厘米。'],
   ['Bronze', '铜铃阵卫　·　面具、铜环与流苏在树荫下的层次。'],
   ['NewtProfile', '盲渊巨鲵　·　四足伏地，背部残鼎高出脊背。'],

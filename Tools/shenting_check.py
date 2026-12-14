@@ -156,7 +156,7 @@ def check(source, fbx, manifest):
     assert not rig.data.bones['Waist'].use_connect
     expected = diagnose(mesh, rig, bind, 'SOURCE')
     faces=sculpts(mesh)
-    if 'Heron' in fbx.name: assert faces
+    if 'Heron' in fbx.name or 'Jade' in fbx.name: assert faces
     samples = {}
     for key, bones, points in poses(rig, bind, mesh):
         np.testing.assert_allclose(bones, moves[key], atol=1e-4, err_msg=str(key))
