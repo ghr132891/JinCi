@@ -16,7 +16,7 @@ touch Saved/Mire/reel/started
     '-ini:Engine:[DevOptions.Shaders]:bAllowAsynchronousShaderCompiling=False' \
     '-ini:Engine:[DevOptions.Shaders]:bAllowCompilingThroughWorkers=False' \
     -RenderOffscreen -windowed -ResX=1280 -ResY=800 \
-    -JinCiPortraits -JinCiSwimReel -benchmark -fps=30 -seconds=24 \
+    -JinCiPortraits -JinCiSwimReel -JinCiOldMire -benchmark -fps=30 -seconds=24 \
     >Saved/Mire/reel.log 2>&1
 grep 'JC_MIRE_REEL' Saved/Mire/reel.log
 grep -q 'LogExit: Exiting.' Saved/Mire/reel.log

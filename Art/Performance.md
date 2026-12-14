@@ -190,3 +190,25 @@ python3 -B Tools/frame_report.py --fixed-view --pool Art/Frames/Portico[12].csv
 ```
 
 **验收边界**　这个固定机位的精细阴影测试仍未达到平均 60 帧。还需在檐上转身、退水、地宫战、终战与回访段分别采集 60 秒，并对照打包版。运行主线测试时使用的固定步长及截图过程都不能代替实时性能测量。
+
+## 1.21 听水潭中水位
+
+在同一版 UE 5.9 开发模块下，使用苹果 M4、1920 × 1080，关闭垂直同步和帧率上限。相机在 (352, −4712, −3657) 厘米，水平视场角 52°，沿用 NewtHunt 的高台视角。保持水深 110 厘米，冻结遭遇推进并关闭操作与存档，巨鲵仍然划水。当轮计时前关闭编辑器，独立启动游戏，每次采 520 帧，去掉开头 120 帧。四轮的视点、方向和上向量相同，场景实例均值均为 766。
+
+| 版本 | 单轮帧时 ms | 合并帧时 ms | 帧 / 秒 | P95 ms | GPU ms | 游戏线程 ms |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 1.20 巨鲵与旧布光 | 12.81 / 12.49 | 12.65 | 79.06 | 14.10 | 12.14 | 1.34 |
+| 1.21 巨鲵与新布光 | 12.16 / 12.23 | 12.20 | 82.00 | 13.11 | 11.69 | 1.32 |
+
+两版各合并 800 帧，平均相差约 0.45 毫秒。切换时同时改变网格、材质、地面、水面和环境光遮蔽。仅两轮样本，不能把差异归因于单个改动。固定角度未覆盖两次排水、追逐和操作中的负载变化，也不能代表庭院表现。影片以固定时间步长录制，未纳入计时。
+
+按以下顺序复测。已有日志会受到保护，复测时请换用未占用的标签。
+
+```bash
+bash Tools/benchmark.sh AbyssOld1 oldmire
+bash Tools/benchmark.sh Abyss1 cistern
+bash Tools/benchmark.sh Abyss2 cistern
+bash Tools/benchmark.sh AbyssOld2 oldmire
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/AbyssOld[12].csv
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/Abyss[12].csv
+```

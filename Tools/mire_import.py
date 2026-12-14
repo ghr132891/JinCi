@@ -1,4 +1,4 @@
-"""Build /Game/Mire once, then rerun in a fresh commandlet for readback.
+"""Build /Game/Mire (or /Game/Abyss with -JinCiAbyss) once, then rerun in a fresh commandlet for readback.
 Requires classic FBX + -JinCiImportGrotto. Add -JinCiMireApply for creation.
 """
 import json
@@ -12,8 +12,11 @@ apply='-jincimireapply' in flags
 root=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))
 sys.path.insert(0,str(root/'Tools'))
 import surface_materials as graph
-folder=graph.M='/Game/Mire'
-src=root/'Saved/Mire'
+abyss='-jinciabyss' in flags
+edition='Abyss' if abyss else 'Mire'
+key='SK_'+edition
+folder=graph.M='/Game/'+edition
+src=root/'Saved'/edition
 lib=u.EditorAssetLibrary
 node,code,output=graph.node,graph.code,graph.output
 
@@ -26,22 +29,26 @@ def props(obj,**values):
 
 def finish(label):
     path=folder+'/M_'+label
+    skinned=label not in ('MireWater','AbyssWater','AbyssBed')
     if lib.does_asset_exist(path):
         mat=lib.load_asset(path)
-        assert mat.get_editor_property('used_with_skeletal_mesh')==(label!='MireWater')
+        assert mat.get_editor_property('used_with_skeletal_mesh')==skinned
         return mat
     assert apply,path
     graph.start(label)
-    mat=props(graph.mat,two_sided=False,used_with_skeletal_mesh=label!='MireWater')
-    if label=='MireWater':
+    mat=props(graph.mat,two_sided=False,used_with_skeletal_mesh=skinned)
+    if label=='AbyssBed':
+        from abyss_materials import bed
+        bed()
+    elif label in ('MireWater','AbyssWater'):
         pool(mat)
     else:
         dye=node('VertexColor',-1630,-370)
-        if label=='SealTrace':
+        if label in ('SealTrace','AbyssTrace'):
             props(mat,shading_model=u.MaterialShadingModel.MSM_UNLIT)
             output(code('Cistern inlay','return Dye.rgb*2.38;',-420,-240,Dye=dye),'EMISSIVE_COLOR')
         else:
-            surface(dye,label=='DrownedBronze')
+            surface(dye,label in ('DrownedBronze','AbyssBronze'))
     graph.finish()
     return mat
 
@@ -65,6 +72,9 @@ float veins=.334*dot(sin(v+v.yzx),cos(v.zxy*1.13+v.yzx));
 float flecks=.334*dot(sin(q.yzx*6.21),cos(q.zxy*4.7+q));
 return float3(islands*1.41,(smoothstep(.264,.622,veins)-.12)*AA,flecks*AA);
 """,-1230,38,P=position)
+    if abyss:
+        from abyss_materials import enamel
+        return enamel(dye,grain,n,eye,bronze)
     if bronze:
         source="""
 float verdigris=smoothstep(.38,.91,M.x+.35*M.z);
@@ -111,6 +121,9 @@ def pool(mat):
     b=code('Counter-current','return P.yx/351.+T*float2(-.024,.031);',-1660,497,2,P=p,T=time)
     wave=code('Capillary ripples','return normalize(float3(.52*A.xy+.27*B.yx,1.));',-916,236,
               A=graph.sample('Spring_N',-1290,148,a),B=graph.sample('Spring_N',-1290,529,b))
+    if abyss:
+        from abyss_materials import current
+        return current(wave,depth,eye)
     glow=code('Cavern glints',"""
 float3 R=reflect(-Eye,W);
 float rim=pow(1.-saturate(dot(Eye,W)),3.);
@@ -129,14 +142,16 @@ return saturate(.095+.87*smoothstep(.13,.9,D)+.27*crest+.31*(1.-smoothstep(0.,.0
 
 def load():
     info=json.loads((src/'rig.json').read_text()) if (src/'rig.json').exists() else None
-    path=folder+'/SK_Mire'
+    path=folder+'/'+key
     fresh=not lib.does_asset_exist(path)
     if fresh:
-        assert apply and info and (src/'SK_Mire.fbx').is_file()
+        assert apply and info and (src/(key+'.fbx')).is_file()
         assert not lib.does_asset_exist(path+'_Skeleton')
-    mats={slot:finish(label) for slot,label in [('Lacquer','MireHide'),('Carving','DrownedBronze'),
-                                                ('Radiance','SealTrace')]}
-    water=finish('MireWater')
+    labels=('AbyssHide','AbyssBronze','AbyssTrace') if abyss else ('MireHide','DrownedBronze','SealTrace')
+    mats=dict(zip(('Lacquer','Carving','Radiance'),map(finish,labels)))
+    water=finish(edition+'Water')
+    if abyss:
+        finish('AbyssBed')
     assert water.get_editor_property('blend_mode')==u.BlendMode.BLEND_TRANSLUCENT
     if fresh:
         ui=props(u.FbxImportUI(),import_mesh=True,import_as_skeletal=True,import_materials=False,
@@ -145,15 +160,15 @@ def load():
         props(ui.skeletal_mesh_import_data,import_morph_targets=False,
               vertex_color_import_option=u.VertexColorImportOption.REPLACE,
               normal_import_method=u.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
-        task=props(u.AssetImportTask(),filename=str(src/'SK_Mire.fbx'),destination_path=folder,
+        task=props(u.AssetImportTask(),filename=str(src/(key+'.fbx')),destination_path=folder,
                    options=ui,automated=True,replace_existing=False,save=False)
         u.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
         mesh=next(a for a in task.get_objects() if isinstance(a,u.SkeletalMesh))
     else:
         mesh=lib.load_asset(path)
-    assert mesh.get_path_name()==path+'.SK_Mire'
+    assert mesh.get_path_name()==path+'.'+key
     skel=mesh.get_editor_property('skeleton')
-    assert skel.get_path_name()==path+'_Skeleton.SK_Mire_Skeleton'
+    assert skel.get_path_name()==path+'_Skeleton.'+key+'_Skeleton'
     assert not mesh.get_editor_property('physics_asset')
     slots=list(mesh.get_editor_property('materials'))
     assert len(slots)==3 and {str(x.material_slot_name) for x in slots}==set(mats)

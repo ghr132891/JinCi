@@ -95,7 +95,7 @@ const portico = gallery([
 ]);
 const mire = gallery([
   ['NewtHunt', '中水追声　·　从高台俯看水下的四肢与背部残鼎。'],
-  ['NewtRelic', '退水伏地　·　前肢撑住池底，残鼎嵌进隆起的颈背。'],
+  ['NewtRelic', '退水伏地　·　前肢撑住湿石，褐色水藻沿开裂的鼎壁垂到肩背。'],
 ]);
 const suspension = gallery([
   ['Suspended', '倒悬　·　六对木臂从背脊两侧展开，残幡与风铃垂在肘下。'],
@@ -134,7 +134,7 @@ const closeups = gallery([
   ['Step', '圣母殿台阶　·　左右靴底各自贴合踏面，相差 24 厘米。'],
   ['Bronze', '铜铃阵卫　·　面具、铜环与流苏在树荫下的层次。'],
   ['NewtProfile', '盲渊巨鲵　·　四足伏地，背部残鼎高出脊背。'],
-  ['NewtHead', '盲渊巨鲵　·　退化眼睑、口缘垂须和斑驳的湿皮。'],
+  ['NewtHead', '盲渊巨鲵　·　退化的眼膜陷在湿褶里，唇间露出细齿，口须沿两侧垂落。'],
   ['NewtCall', '同一机位　·　预警时下颌张开，水波发出前合拢。'],
 ]);
 const waves = `<svg viewBox="0 0 108 34" fill="none" stroke="currentColor" aria-hidden="true">

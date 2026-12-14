@@ -257,7 +257,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiSwimReel")) ? 170 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiAbyssReel")) ? 170 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiSwimReel")) ? 170 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiHeronReel")) ? 190 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiJadeReel")) ? 190 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiYunReel")) ? 190 :
@@ -273,7 +274,25 @@ void ACourtRunner::BeginPlay()
     FixedView=(FastStart || FinalOnly) && !Testing && !Capturing && FParse::Param(FCommandLine::Get(),TEXT("JinCiBench"));
     if (FixedView && !FinalOnly)
     {
-        if (FParse::Param(FCommandLine::Get(),TEXT("JinCiCypressBench")))
+        if (FParse::Param(FCommandLine::Get(),TEXT("JinCiCisternBench")))
+        {
+            Progress.Phase=PondPhase::Exposed;
+            Bells[0].Clean(100); Bells[1].Clean(100);
+            Drain=Court::Duration;
+            Sync();
+            Below.Level=1;
+            auto& Animal=Below.Foes[5];
+            Animal.Mist=300;
+            Animal.X=Animal.Y=Animal.Warning=Animal.Duration=Animal.Recover=0;
+            Animal.Yaw=-35;
+            SetActorLocation(Palace::Third+FVector(0,1140,364),false,nullptr,ETeleportType::TeleportPhysics);
+            if (auto* PC=Cast<APlayerController>(Controller))
+                if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+            ArtCamera(Palace::Third+FVector(352,318,543),Palace::Third+FVector(16,-12,109),52);
+            UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=cistern depth=%d water=%d input=0 save=0"),
+                Depth(),int32(Below.Height()));
+        }
+        else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiCypressBench")))
         {
             if (auto* PC=Cast<APlayerController>(Controller))
                 if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
@@ -1064,6 +1083,10 @@ void ACourtRunner::BeginMotion(MoveKind K,FVector Heading)
 void ACourtRunner::Advance(float Dt)
 {
     Time+=Dt;
+#if !UE_BUILD_SHIPPING
+    // Hold the encounter at mid water but let the swimming cycle run.
+    if (FixedView && Depth()==3) return;
+#endif
     auto Reduce=[Dt](float& Clock){ Clock=FMath::Max(0.f,Clock-Dt); };
     Reduce(FlashFor); Reduce(Turning); Reduce(WaveGap);
     if (Hall && (!Boss.Fighting() || AskExit || Passage>0))
@@ -1365,8 +1388,13 @@ void ACourtRunner::Pose(float Dt)
     }
     ShowOffering(Visible && Routes(Progress).MainGate);
     const bool InSanctuary=Hall && !HomeShot;
-    Daylight.Apply(GetWorld(),NewLight && (Exterior || Gallery || InSanctuary),WalkIn!=nullptr,
-                   PerformanceMode,Gallery!=nullptr,InSanctuary);
+    bool Cistern=Depth()==3 && !Gallery && !Hall;
+#if !UE_BUILD_SHIPPING
+    static const bool OriginalCistern=FParse::Param(FCommandLine::Get(),TEXT("JinCiOldMire"));
+    Cistern=Cistern && !OriginalCistern;
+#endif
+    Daylight.Apply(GetWorld(),NewLight && (Exterior || Gallery || InSanctuary || Cistern),WalkIn!=nullptr,
+                   PerformanceMode,Gallery!=nullptr,InSanctuary,Cistern);
     if (Garden) Garden->Refresh(WalkIn!=nullptr,Exterior,PerformanceMode);
     if (auto* Tips=CypressTips.Get(); Tips && bool(Tips->CastShadow)==PerformanceMode)
         Tips->SetCastShadow(!PerformanceMode);
@@ -1919,12 +1947,13 @@ void ACourtRunner::TakeProof(float Dt)
     }
     if (Stage==171)
     {
+        static const bool Abyss=FParse::Param(FCommandLine::Get(),TEXT("JinCiAbyssReel"));
         // Warm each cut for 24 frames before collecting its 90-frame take.
         const int Take=TestInput/114;
         const int Offset=TestInput%114-24;
         if (Take==4)
         {
-            UE_LOG(LogTemp,Display,TEXT("JC_MIRE_REEL frames=360 fps=30"));
+            UE_LOG(LogTemp,Display,TEXT("JC_%s_REEL frames=360 fps=30"),Abyss ? TEXT("ABYSS") : TEXT("MIRE"));
             Stage=172;
             FPlatformMisc::RequestExit(false);
             return;
@@ -1942,7 +1971,7 @@ void ACourtRunner::TakeProof(float Dt)
         }
         if (Offset>=0)
             FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
-                FString::Printf(TEXT("Mire/reel/Mire_%04d.png"),Take*90+Offset),false,false);
+                FString::Printf(TEXT("%s_%04d.png"),Abyss ? TEXT("Abyss/reel/Abyss") : TEXT("Mire/reel/Mire"),Take*90+Offset),false,false);
         ++TestInput;
         return;
     }
@@ -2174,6 +2203,13 @@ void ACourtRunner::TakeProof(float Dt)
         Place(Palace::Third+FVector(0,1140,364),-90,-5);
         break;
     case 81:
+        if (FParse::Param(FCommandLine::Get(),TEXT("JinCiAbyssStudy")))
+        {
+            if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+            Apply(Progress,PondAction::SouthMechanism);
+            Stage=111;
+            break;
+        }
         if (FParse::Param(FCommandLine::Get(),TEXT("JinCiJadeStudy")))
         {
             if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
@@ -2339,7 +2375,10 @@ void ACourtRunner::TakeProof(float Dt)
     case 113:
         ArtCamera(Palace::Third+FVector(405,18,94),Palace::Third+FVector(138,-82,57),46);
         break;
-    case 114: Shot(TEXT("JinCi_NewtHead")); break;
+    case 114:
+        Shot(TEXT("JinCi_NewtHead"));
+        if (FParse::Param(FCommandLine::Get(),TEXT("JinCiAbyssStudy"))) Stage=119;
+        break;
     case 115:
         ConfirmHall();
         if (!Hall) { UE_LOG(LogTemp,Error,TEXT("JC_FAIL portrait hall")); FPlatformMisc::RequestExit(false); break; }
@@ -2385,7 +2424,11 @@ void ACourtRunner::TakeProof(float Dt)
     case 148: Shot(TEXT("JinCi_NewtHunt")); break;
     case 150: Shot(TEXT("JinCi_NewtReach")); break;
     case 152: Shot(TEXT("JinCi_NewtPull")); break;
-    case 153: PalaceActor->ShowStudyWater(true); Stage=121; break;
+    case 153:
+        PalaceActor->ShowStudyWater(true);
+        if (FParse::Param(FCommandLine::Get(),TEXT("JinCiAbyssStudy"))) FPlatformMisc::RequestExit(false);
+        Stage=121;
+        break;
     case 121:
         Below.Foes[5].Mist=0;
         Progress.HasWedge=true;

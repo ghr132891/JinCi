@@ -12,7 +12,17 @@
 namespace
 {
 enum Piece { Cube, Drum, Halo, Tide, Seal, Shade, Chime, Mount, Arch, Lantern, Stele, Cup, Rotor, Count };
-enum Finish { Stone, Limestone, Edge, Beam, Wood, Water, Gold, Jade, Red, Inlay, Deep, PoolWater, NumFinishes };
+enum Finish { Stone, Limestone, Edge, Beam, Wood, Water, Gold, Jade, Red, Inlay, Deep, PoolWater, Basin, NumFinishes };
+// Only for fixed-camera comparisons with the previous edition.
+bool OldCistern()
+{
+#if !UE_BUILD_SHIPPING
+    static const bool Old=FParse::Param(FCommandLine::Get(),TEXT("JinCiOldMire"));
+    return Old;
+#else
+    return false;
+#endif
+}
 constexpr FLinearColor Teal(.22,.82,1), Honey(1,.49,.15);
 }
 
@@ -42,7 +52,8 @@ AWaterPalace::AWaterPalace()
     Mire->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Mire->SetBoundsScale(1.31f);
     if (Import) return;
-    static ConstructorHelpers::FObjectFinder<USkeletalMesh> Rig(TEXT("/Game/Mire/SK_Mire.SK_Mire"));
+    static ConstructorHelpers::FObjectFinder<USkeletalMesh> Rig(OldCistern() ?
+        TEXT("/Game/Mire/SK_Mire.SK_Mire") : TEXT("/Game/Abyss/SK_Abyss.SK_Abyss"));
     Mire->SetSkinnedAssetAndUpdate(Rig.Object);
     for (const TCHAR* Name : {TEXT("/Engine/BasicShapes/Cube"),TEXT("/Engine/BasicShapes/Cylinder"),
         TEXT("/Game/Pilgrim/SM_Halo"),TEXT("/Game/Pilgrim/SM_Tide"),TEXT("/Game/Pilgrim/SM_SealPlinth"),
@@ -58,7 +69,8 @@ AWaterPalace::AWaterPalace()
         TEXT("/Game/Detail/Materials/M_Boards"),TEXT("/Game/Detail/Materials/M_Spring"),
         TEXT("/Game/Blockout/MI_Gold"),TEXT("/Game/Blockout/MI_Jade"),TEXT("/Game/Blockout/MI_Red"),
         TEXT("/Game/Blockout/MI_Wind"),TEXT("/Game/Blockout/MI_Ink"),
-        TEXT("/Game/Mire/M_MireWater")})
+        OldCistern() ? TEXT("/Game/Mire/M_MireWater") : TEXT("/Game/Abyss/M_AbyssWater"),
+        OldCistern() ? TEXT("/Game/Detail/Materials/M_Bank") : TEXT("/Game/Abyss/M_AbyssBed")})
     {
         ConstructorHelpers::FObjectFinder<UMaterialInterface> Material(Name);
         Surfaces.Add(Material.Object);
@@ -160,7 +172,7 @@ void AWaterPalace::Room(int Floor,int HalfX,int HalfY)
     const auto O=Palace::Origin(Floor);
     const double H=Floor==3 ? 1110 : 970;
     const double X=HalfX,Y=HalfY;
-    Box(O-FVector(0,0,46),{2*X,2*Y,92},Stone,true);
+    Box(O-FVector(0,0,46),{2*X,2*Y,92},Floor==3 ? Basin : Stone,true);
     Box(O+FVector(0,0,H+40),{2*X+100,2*Y+100,80},Wood,true);
     for (int Sign : {-1,1})
     {
@@ -315,7 +327,10 @@ void AWaterPalace::BuildCistern()
     Pool=Make(Cube,PoolWater);
     Reward=Make(Cup);
     LightColumn=Make(Tide);
-    Glow(O+FVector(0,200,390),Honey,1930,845);
+    // Light the wet shoulder from the side. Leave the two wheels and
+    // the path between their platforms to the existing amber lamps.
+    if (OldCistern()) Glow(O+FVector(0,200,390),Honey,1930,845);
+    else Glow(O+FVector(-188,246,512),FLinearColor(.78,.88,1.),3710,952);
     Glow(O+FVector(0,-1130,295),Teal,2440,956);
 }
 
@@ -444,5 +459,5 @@ void AWaterPalace::Refresh(int Floor,bool Exposed,bool Collected,const JinCi::Sh
     Marker(9,Exposed && Sounds.Won(),Palace::Landing);
     Marker(10,Floor==3 && !Collected && Sounds.Won(),Palace::Third+Palace::Reward,.77);
     Draw(Reward,Floor==3 && Sounds.Won() && !Collected,Palace::Third+Palace::Reward+FVector(0,0,36+6*FMath::Sin(3*Now)),Now*50,1.05);
-    Draw(LightColumn,Floor==3 && Sounds.Open(),Palace::Third+FVector(0,0,186),Now*40,1.08);
+    Draw(LightColumn,Floor==3 && Sounds.Open(),Palace::Third+FVector(0,0,OldCistern() ? 186 : 225),Now*40,1.08);
 }

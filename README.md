@@ -16,6 +16,8 @@ UE 5.9.0 C++ 第三人称动作解谜原型。新旅程从山门开始，经水�
 
 两条支线可分别完成。走水宫能取得铜楔与蓑衣，走高梁能布置盘龙柱。净化邑姜之影后，可回访庭院或在殿前按 E 独立重演。高梁侧廊和独立绕行窄道、完整结算和演出、按键重映射、单独删除旅程与发行包尚未完成。
 
+**1.21　溺泉守 · 盲渊巨鲵**　按 FigJam 第 23 区海报与三段水位配图重塑巨鲵。湿黑的颈褶托起开裂的青铜残鼎，褐色藻串垂在肩侧。第一次排水后从高台看前掌回划，第二次排水后等它收颌伏地，向背上的三道水纹落印。查看 [Blender 模型](Art/JinCi_Abyss.blend)、[UE 资产](Content/Abyss)、[建模和复拍方法](Art/Grotto.md)与[第三章实机图](Design/晋水崇影-完整游戏策划案.html#chapter-03)。
+
 **1.20　沈汀 · 云冠**　[沈汀](Art/PilgrimRig.md)的眉眼、鼻唇和下颌按正面与侧面重新雕刻。偏分的额发斜落在眉侧，金簪下加了卷云纹。飞鹭从云肩前后掠过，交领在颈下露出一道浅色。查看 [Blender 源模型](Art/JinCi_ShenTingYun.blend)、[UE 网格](Content/Yun/SK_ShenTingYun.uasset)或[第一章实机近景](Design/晋水崇影-完整游戏策划案.html#chapter-01)。在 Mac 运行 `bash Tools/yun_reel.sh` 可复拍 12 秒的眨眼、施印和回响。
 
 **1.19　殿北周柏与两院树影**　仰看圣母殿北侧，斜卧的周柏靠在撑天柏上，日光从梢间落到灰墙与铺石。山门至两院补种树下短蕨、野花和草丛。运行 `bash Tools/jinci.sh court` 进入鱼沼，退水后过飞梁向右看。查看[独立源模型](Art/JinCi_Qinian.blend)、[建模和复拍方法](Art/Detail.md)与[日光参数](Art/Daylight.md)。

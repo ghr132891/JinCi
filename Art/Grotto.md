@@ -12,6 +12,28 @@
 
 盲渊巨鲵的脚掌底面在模型局部 Z=0。池底同样位于第三层原点的 Z=0。原先退水后仍有 1 至 15 厘米的上下漂动。1.7 中，水位离模型起浮高度不足 36 厘米时逐渐收小浮动，退水后脚掌落地。中水位和高水位沿用原有高度，背印的位置、净化判定和回响时机不变。1.7 的整件网格保留作对照。用[固定近景](CharacterReview.md)中的 NewtProfile 对照足底，以 NewtHead 检查面部细节。
 
+## 1.21 溺泉守 · 盲渊巨鲵
+
+[可编辑模型](JinCi_Abyss.blend)　·　[UE 资产](../Content/Abyss)　·　[面部](../Tools/abyss_face.py)　·　[肩背](../Tools/abyss_body.py)　·　[四肢](../Tools/abyss_limbs.py)　·　[残鼎](../Tools/abyss_relic.py)　·　[材质](../Tools/abyss_materials.py)
+
+**从原画到游玩镜头**　重新对照 [JinCi 原板](https://www.figma.com/board/PNWXKxLCyifCOk1F9SKIZC/JinCi?node-id=0-1)第 23 区的大幅海报、三段水位配图和第 24 区设定。侧面最显眼的一条线从低伏的吻端经湿黑横褶连续升至背鼎。眼窝内的皮膜闭合，细齿从唇间露出，口须疏落在两侧。粗壮前肢向外撑，藻串贴着肩背垂下。方鼎朝上的残足高低不同，侧壁的回纹被裂口截断。
+
+**游戏取舍**　阶段图俯视时器口呈圆形，保留海报的方身，用缺口铜箍围住圆口。四对须、具体褶皱、前四后五趾、趾蹼短甲、青色三道水纹和悬环都由本作细化。断足最高处 201.464 厘米。提示环中心从 186 升到 225 厘米，扣除环管半径后净距约 22.43 厘米。只抬高提示，不移动落印判定。背鼎和内印随根骨运动，沿用 25 根骨骼，模型不参与碰撞。
+
+**表面和水位**　先看 240 厘米高水露出的鼎足，再看 110 厘米中水的掌趾，最后看退水后四足承重。第一轮冷色侧光在眼窝和趾间丢失细节，复拍时按表面朝向补了柔光。皮肤和铜锈在绑定坐标取样。两层法线叠加出短波，深度渐隐区分浅水与池心。屋顶亮带、波面高光和近水反光用材质模拟。错缝湿石和偏冷照明只在第三层生效。见[布光](Daylight.md)和[帧耗记录](Performance.md)。
+
+**模型复验**　源模型 157,957 个顶点中 56,413 个受两根骨骼影响，三槽依次为皮肤 293,392、铜器 15,240、印纹 526 个三角面，UE 首级网格合计 309,158。用[检查脚本](../Tools/abyss_check.py)比较源文件和 FBX 的骨架、权重、顶点色、UV 与三组姿态。最大顶点偏差约 0.00005 厘米。开颌测试下颌最低点距池底 6.17 厘米。这是 Blender 的姿态检查，游戏内划水与收颌另看实拍。
+
+在工程根目录生成独立草稿并核对。已有正式源文件时优先与它比较，生成器会保留已有正式文件。下方 1.13 的 UE 回读命令加 `-JinCiAbyss` 即检查本版。仅在缺少对应资产的开发副本中另加 `-JinCiMireApply` 创建，随后移除创建参数，独立启动复核。
+
+```bash
+BLENDER=/Applications/Blender.app/Contents/MacOS/Blender
+"$BLENDER" -b --factory-startup --python-exit-code 1 -P Tools/newt_detail.py -- --abyss
+"$BLENDER" -b --factory-startup --python-exit-code 1 -P Tools/abyss_check.py
+```
+
+**复拍**　精细地图的开发版使用 `-JinCiPortraits -JinCiAbyssStudy` 单拍九张。用 `bash Tools/abyss_reel.sh` 录制高水巡游、中水追声、第二次排水与伏地预警四段，动作与水面随游戏更新，路径与时刻预设。用 `-JinCiOldMire` 可切回 1.20 的巨鲵、照明、悬环、池底和水面。两版资产分目录保存。
+
 ## 1.13 盲渊巨鲵 · 溺泉守
 
 [可编辑模型](JinCi_Mire.blend)　·　[UE 资产](../Content/Mire)　·　[头部](../Tools/mire_face.py)　·　[四肢](../Tools/mire_limbs.py)　·　[残鼎与骨架](../Tools/mire_rig.py)

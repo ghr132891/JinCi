@@ -87,7 +87,7 @@ def inspect_frame(name, started, size=(1400, 850)):
 
 
 POND = "JC_YUZHAO meshes=5 water=M_YuZhaoWater leaves=12.00 scale=1.00"
-MIRE = "JC_MIRE mesh=SK_Mire bones=25 limbs=4 collision=0 faces=306096"
+MIRE = "JC_MIRE mesh=SK_Abyss bones=25 limbs=4 collision=0 faces=309158"
 REGALIA = "JC_REGALIA ready=1 meshes=8 radius=205"
 
 
@@ -119,6 +119,7 @@ def portraits():
     log = inspect_log("portraits", POND, PORTICO, MIRE, "JC_PORTRAIT_STEP", "landed=1",
                       "JC_RAFTERS ready=1", REGALIA, zones=("court",))
     inspect_pond(log)
+    require("JC_LIGHT region=cistern" in log, "听水潭光照未切换")
     require("JC_LIGHT region=sanctuary" in log, "正殿光照未切换")
     require("JC_LIGHT region=loft" in log, "高阁灯光没有切换")
     require("JC_HERON morphs=2 bones=21 collision=0" in log, "沈汀表情绑定失败")
@@ -178,6 +179,12 @@ def main():
                           f"JC_PALACE_COMPLETE plunge={dive}", "JC_RAFTERS_COMPLETE order=" + order,
                           f"JC_ENDING_LOAD used={used} prepared=3", "JC_PRIOR_JOURNAL versions=1,2,3",
                           "JC_PASS full court traversal")
+        pool = log.find("JC_LIGHT region=cistern sun=2.03 yaw=28.0 csm=17100 ao=68")
+        reward = log.find("JC_REWARD wedge and cloak", pool)
+        back = log.find("JC_LIGHT region=court", pool)
+        require(0 <= pool < reward < back < log.index("JC_PALACE_COMPLETE"),
+                f"{name} 听水潭灯光、遗物拾取或返庭顺序不符")
+        require(log[pool:reward].count("JC_PLUNGE foe=5") == dive, f"{name} 巨鲵落印次数不符")
         if name == "run":
             for check in ("JC_PRACTICE_RESET entries=3 launch_preserves=1 future_guard=1",
                           "JC_BOOKS slots=3 manual_fallback=1 overwrite=guarded empty_path=1",
@@ -205,7 +212,7 @@ def main():
     require(pad.count("JC_MOTION 3 aim=23") == 1, "持续扣扳机时施印次数异常")
     # TakeProof starts in the court and enters the mountain gate at stage 53.
     proof = inspect_log("proof", REGALIA, "JC_LOCK_LOTUS id=13 pitch=2.", "JC_LIGHT region=approach", "JC_LIGHT region=court",
-                        "JC_LIGHT region=original", "JC_LIGHT region=loft", zones=("court", "walk"))
+                        "JC_LIGHT region=original", "JC_LIGHT region=loft", "JC_LIGHT region=cistern", MIRE, zones=("court", "walk"))
     view = re.search(r"JC_LOFT_VIEW eye_x=([\d.]+) player_x=([\d.]+)", proof)
     require(view and 1496 < float(view[1]) < float(view[2])-100, "入场机位被高阁外墙遮挡或过于接近沈汀")
     require(proof.index("JC_LIGHT region=loft") < view.start() <

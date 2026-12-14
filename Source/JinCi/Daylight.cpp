@@ -71,9 +71,9 @@ bool FJinCiDaylight::Bind(UWorld* World)
     return true;
 }
 
-void FJinCiDaylight::Apply(UWorld* World,bool Enabled,bool Approach,bool Fast,bool Theatre,bool Sanctuary)
+void FJinCiDaylight::Apply(UWorld* World,bool Enabled,bool Approach,bool Fast,bool Theatre,bool Sanctuary,bool Cistern)
 {
-    const ELook Next=!Enabled || !World ? ELook::Original : Sanctuary ? ELook::Sanctuary : Theatre ? ELook::Loft : Approach ? ELook::Avenue : ELook::Court;
+    const ELook Next=!Enabled || !World ? ELook::Original : Cistern ? ELook::Cistern : Sanctuary ? ELook::Sanctuary : Theatre ? ELook::Loft : Approach ? ELook::Avenue : ELook::Court;
     if (Next==ELook::Original && Look==ELook::Original) return;
     if (Scene.Get()!=World)
     {
@@ -86,7 +86,19 @@ void FJinCiDaylight::Apply(UWorld* World,bool Enabled,bool Approach,bool Fast,bo
     FastLook=Fast;
     Look=Next;
     FValues V=Original;
-    if (Next==ELook::Sanctuary)
+    if (Next==ELook::Cistern)
+    {
+        V.SkyPower*=.284f;
+        V.BouncePower*=.36f;
+        V.BounceColor=FLinearColor(.50,.77,1.).ToFColor(true);
+        V.KeyPower*=.30f;
+        V.AOQuality=FMath::Min(Original.AOQuality,68.f);
+        V.AORadius=64.f;
+        V.AOPower=2.16f;
+        V.ShadowGain=FVector4(.865,.96,1.085,1.);
+        V.Vignette=.32f;
+    }
+    else if (Next==ELook::Sanctuary)
     {
         // Leave the altar to the two local lights. Suppress exterior sky
         // on the painted rear wall without dimming the UI or action rings.
@@ -144,7 +156,7 @@ void FJinCiDaylight::Apply(UWorld* World,bool Enabled,bool Approach,bool Fast,bo
     }
     Install(V);
     UE_LOG(LogTemp,Display,TEXT("JC_LIGHT region=%s sun=%.2f yaw=%.1f csm=%.0f ao=%.0f"),
-        Next==ELook::Original ? TEXT("original") : Next==ELook::Sanctuary ? TEXT("sanctuary") : Next==ELook::Loft ? TEXT("loft") : Approach ? TEXT("approach") : TEXT("court"),
+        Next==ELook::Cistern ? TEXT("cistern") : Next==ELook::Original ? TEXT("original") : Next==ELook::Sanctuary ? TEXT("sanctuary") : Next==ELook::Loft ? TEXT("loft") : Approach ? TEXT("approach") : TEXT("court"),
         V.KeyPower,V.Direction.Yaw,V.ShadowRange,V.AOQuality);
 }
 

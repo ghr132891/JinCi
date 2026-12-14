@@ -1,5 +1,5 @@
 """Continuous skin and corroded vessel for the FigJam cave newt.
-Invoked by Blender through newt_detail.py -- --mire [--publish].
+Invoked by Blender through newt_detail.py -- (--abyss | --mire) [--publish].
 """
 import bpy as b
 from math import cos, sin, pi, tau
@@ -144,26 +144,29 @@ def export(g):
     root=g.root
     out=g.out
     assert len(limbs)==4 and len(feelers)==2
-    dest=root/'Art/JinCi_Mire.blend' if '--publish' in sys.argv else out/'draft.blend'
+    master='Art/JinCi_Abyss.blend' if g.abyss else 'Art/JinCi_Mire.blend'
+    dest=root/master if '--publish' in sys.argv else out/'draft.blend'
     if '--publish' in sys.argv and dest.exists():
         raise FileExistsError(dest)
     verts=[]; faces=[]; shades=[]; skin=[]
     for name,(_,_,points,polygons,paint) in g.parts.items():
         base=len(verts)
         for i,(x,y,z) in enumerate(points):
-            if name=='NewtDetail' and i<bronze_start and not any(a<=i<e for a,e in limbs.values()):
+            if g.abyss:
+                x,y,z=g.abyss_body.profile(g,name,i,x,y,z)
+            elif name=='NewtDetail' and i<bronze_start and not any(a<=i<e for a,e in limbs.values()):
                 # A heavy nape rising to the vessel, drawn in across the muzzle.
                 back=g.ease(x,-129,-66)*g.ease(x,162,64)
                 z+=g.ease(z,46,91)*back*13.8
                 y*=1+.087*back
-            if name!='NewtTail':
+            if not g.abyss and name!='NewtTail':
                 y*=1.-.089*g.ease(x,124,217)
             skin.append(weights(g,name,i,(x,y,z)))
             verts.append((x,-y,z))
         for f,(c,m) in zip(polygons,paint):
             faces.append(tuple(base+i for i in reversed(f)))
             shades.append((g.tones[name],base,c,m))
-    key='SK_Mire'
+    key='SK_Abyss' if g.abyss else 'SK_Mire'
     data=b.data.meshes.new(key)
     data.from_pydata(verts,[],faces)
     data.update()

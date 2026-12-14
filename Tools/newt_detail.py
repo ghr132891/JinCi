@@ -1,7 +1,7 @@
 """Sculpt the blind cavern giant, its bronze spring seal and articulated parts.
 
 Blender -b --factory-startup --python-exit-code 1 -P Tools/newt_detail.py -- --preview
-Use -- --mire instead of -- --preview for the 1.13 skeletal mesh.
+Use -- --abyss for 1.21 or -- --mire for the 1.13 skeletal mesh.
 Append --publish once to save the editable master. The FBXs retain common actor space.
 """
 from pathlib import Path
@@ -15,13 +15,21 @@ root=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(root/'Tools'))
 from pilgrim_shapes import (scene, slots, colour, value, gilt, copper, cream, joint,
                            add, solid, ell, band, tube, braid, smooth, parts)
-articulated='--mire' in sys.argv
+abyss='--abyss' in sys.argv
+assert not (abyss and '--mire' in sys.argv)
+articulated=abyss or '--mire' in sys.argv
 if articulated:
     import mire_rig as rig
-    import mire_face
-    import mire_limbs
+    if abyss:
+        import abyss_body
+        import abyss_face as mire_face
+        import abyss_limbs as mire_limbs
+        import abyss_relic
+    else:
+        import mire_face
+        import mire_limbs
     module=sys.modules[__name__]
-out=root/('Saved/Mire' if articulated else 'Saved/Atelier')
+out=root/('Saved/Abyss' if abyss else 'Saved/Mire' if articulated else 'Saved/Atelier')
 study=out/'newt'
 study.mkdir(parents=True,exist_ok=True)
 rng=Random(1942)
@@ -153,6 +161,8 @@ def position(row,a,kind='body'):
     phase=.53*x+1.45*sin(3.*sy+side*.23)+1.1*fbm(x,sy*w,z,.065)
     grain=(.76+roof*1.6)*fbm(x,sy*w,z+t*up,.17)*weight
     grain+=roof*(.8*sin(phase)-1.1*(.5+.5*cos(phase))**4)
+    if abyss and kind=='body':
+        grain+=abyss_body.folds(x,t,sy)*weight
     rr=1+.009*sin(3*a+x*.084)+.006*sin(7*a+x*.15)
     rr=1+(rr-1)*(1-head*.78)
     liproll=2.15*exp(-((t-(-.12 if jaw else .11))/.095)**2)*head*weight
@@ -214,10 +224,11 @@ begin('NewtDetail')
 paint_body(trunk,'body',144,8)
 for s in (-1,1):
     sideline(trunk,'body',2.7,14.45,s)
-    flecks(trunk,'body',2.9,19.8,197,s)
+    flecks(trunk,'body',2.9,19.8,112 if abyss else 197,s)
     start_feelers=len(points)
     # Broken sensory barbels follow the upper lip, keeping the jaw hinge free.
-    for i in range(14):
+    if abyss: abyss_body.barbels(module,s)
+    for i in range(0 if abyss else 14):
         q=14.3+(i+rng.uniform(.08,.92))*.4
         a=rng.uniform(.08,.19)
         base=V(position(curve(trunk,q),a if s>0 else pi-a))
@@ -231,7 +242,7 @@ for s in (-1,1):
         oval(base,outward,(1.6,2.,1.17),kelp,wet,8,4,axis=(0,0,1))
     if articulated: rig.feelers[s]=(start_feelers,len(points))
     # Short conical points interleave under the lip. They turn inward at the tips.
-    for i in range(22):
+    for i in range(0 if abyss else 22):
         q=15.7+(i+rng.random()*.55)*.194
         row=curve(trunk,q)
         origin=V(position(row,.025 if s>0 else pi-.025))
@@ -262,28 +273,29 @@ for s in (-1,1):
         sweep(path,taper(len(path),r),col,wet,9)
     ridge([(132,s*68.5,43),(143,s*72,40),(150,s*72.6,38.7),(159,s*73.2,38.8)],
           [.16,1.3,1.4,.18],umber)
-    # FigJam section 24. The lid has fused into a sunken, puckered scar.
-    n=V((.24,s*.62,.75)).normalized()
-    center=V((184,s*52.7,62.3))
-    start=len(points)
-    scar=oval(center-2.6*n,n,(14.2,9.8,4.84),reef,wet,30,12)
-    washed(start,lambda p:mix(skin(p,.5),umber,.32))
-    for arch,h,r,shade in [(0,4.74,.59,black),(1.73,4.37,1.74,reef),
-                             (-1.64,4.38,1.25,kelp),(4.2,3.1,1.,umber),(-4.1,3.24,.66,reef)]:
-        pts=[]; widths=[]
-        for j in range(27):
-            u=j/13-1
-            f=(1-u*u)**.84
-            pts.append(scar(12.2*u,-s*(arch*f-1.58*u+.4*sin(4.*u)),h*f+.4))
-            widths.append(.14+r*f)
-        sweep(pts,widths,shade,wet,8)
-    # Nostrils nested in raised oval rims with rear folds.
-    normal=V((.42,s*.29,.86)).normalized()
-    p=V((219,s*25.5,60.05))
-    nose=oval(p,normal,(7.5,4.95,2.25),reef,wet,24,11)
-    oval(nose(.16,0,1.90),normal,(4.51,2.65,.64),black,wet,24,10)
-    pts=[nose(4.83*cos(j*tau/36),3.05*sin(j*tau/36),2.17-.64*cos(j*tau/36)) for j in range(37)]
-    sweep(pts,[1.24-.62*cos(j*tau/36) for j in range(37)],kelp,wet,9)
+    if not abyss:
+        # FigJam section 24. The lid has fused into a sunken, puckered scar.
+        n=V((.24,s*.62,.75)).normalized()
+        center=V((184,s*52.7,62.3))
+        start=len(points)
+        scar=oval(center-2.6*n,n,(14.2,9.8,4.84),reef,wet,30,12)
+        washed(start,lambda p:mix(skin(p,.5),umber,.32))
+        for arch,h,r,shade in [(0,4.74,.59,black),(1.73,4.37,1.74,reef),
+                                 (-1.64,4.38,1.25,kelp),(4.2,3.1,1.,umber),(-4.1,3.24,.66,reef)]:
+            pts=[]; widths=[]
+            for j in range(27):
+                u=j/13-1
+                f=(1-u*u)**.84
+                pts.append(scar(12.2*u,-s*(arch*f-1.58*u+.4*sin(4.*u)),h*f+.4))
+                widths.append(.14+r*f)
+            sweep(pts,widths,shade,wet,8)
+        # Nostrils nested in raised oval rims with rear folds.
+        normal=V((.42,s*.29,.86)).normalized()
+        p=V((219,s*25.5,60.05))
+        nose=oval(p,normal,(7.5,4.95,2.25),reef,wet,24,11)
+        oval(nose(.16,0,1.90),normal,(4.51,2.65,.64),black,wet,24,10)
+        pts=[nose(4.83*cos(j*tau/36),3.05*sin(j*tau/36),2.17-.64*cos(j*tau/36)) for j in range(37)]
+        sweep(pts,[1.24-.62*cos(j*tau/36) for j in range(37)],kelp,wet,9)
     if articulated:
         for front in (False,True):
             start=len(points)
@@ -505,11 +517,14 @@ def parasitic_vessel():
         ell((x0,side*43,94),(4.5,3.6,4.75),oxide,casting,12,7)
 if articulated:
     mire_face.upper(module)
-    rig.infection(module)
+    if abyss: abyss_body.shoals(module)
+    else: rig.infection(module)
     rig.bronze_start=len(points)
-parasitic_vessel()
-if articulated:
-    rig.crown(module)
+if abyss:
+    abyss_relic.build(module)
+else:
+    parasitic_vessel()
+    if articulated: rig.crown(module)
 
 begin('NewtJaw')
 paint_body(mandible,'jaw',80,6)
