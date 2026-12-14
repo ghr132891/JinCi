@@ -23,7 +23,12 @@ namespace Expedition
         if (Data.Num()!=Entries+8 || Data[0]!='J' || Data[1]!='C' || Data[2]!=1 ||
             Read(Data,Entries+4)!=FCrc::MemCrc32(Data.GetData(),Entries+4)) return false;
         if (Data[3]>3 || Data[3]==2 || Data[4]>3 || Data[5]>1 || Data[6]>1 || Data[7]>3 ||
-            Data[12]>5 || Data[13]>3 || Data[14]>63 || Data[15]>1 || Data[16]>3 || Data[17]>1) return false;
+            Data[12]>5 || Data[13]>3 || Data[14]>63 || Data[15]>1 || Data[16]>3 || Data[17]>1 || Data[18]>16) return false;
+        if (Data[18])
+        {
+            const int Value=Data[18]-1,Actual=Value&3,Prepared=Value>>2;
+            if (!Data[15] || (Actual&Prepared)!=Actual || (Prepared&(Data[5]+2*Data[6]))!=Prepared) return false;
+        }
         Shrine Puzzle;
         for (int I=0;I<4;I++)
         {
@@ -70,7 +75,9 @@ void ACourtRunner::Remember(bool Force)
     TArray<uint8> Data={'J','C',1,uint8(Stable.Phase),uint8(Bells[0].Cleared()+2*Bells[1].Cleared()),
         uint8(Stable.HasWedge),uint8(Stable.PillarReady),uint8(Station)};
     for (int V:Puzzle.Faces) Data.Add(uint8(V));
-    Data.Append({uint8(Puzzle.Large),uint8(Puzzle.Small),Mask,uint8(Won),uint8(Crown.BirdMask()),uint8(Crown.Won()),0});
+    // One plus the two masks distinguishes a direct clear from a legacy arrival.
+    const int Ending=Record.Won() ? 1+Record.Outcome+(Record.Available<<2) : 0;
+    Data.Append({uint8(Puzzle.Large),uint8(Puzzle.Small),Mask,uint8(Won),uint8(Crown.BirdMask()),uint8(Crown.Won()),uint8(Ending)});
     const uint32 Mark=FCrc::MemCrc32(Data.GetData(),Data.Num());
     if (!Force && Mark==LastMark) return;
 
@@ -82,6 +89,7 @@ void ACourtRunner::Remember(bool Force)
     TArray<uint8> Verify;
     const bool OK=Valid(Data) && UGameplayStatics::SaveDataToSlot(Data,Slot,0) &&
         UGameplayStatics::LoadDataFromSlot(Verify,Slot,0) && Verify==Data;
+    SaveFailed=!OK;
     if (!OK)
     {
         Flash(TEXT("保存失败  ·  三秒后重试"));
@@ -114,7 +122,9 @@ void ACourtRunner::Recover()
     GalleryFlow=Puzzle.Solved() ? 1 : 0;
     for (int I=0;I<6;I++) if (D[14]&(1<<I)) Below.Foes[I].Mist=0;
     if (Below.Won()) Below.Level=2;
-    Won=D[15]!=0;
+    // Earlier prototypes recorded only "reached main hall". Keep those saves playable.
+    Won=D[18] && Record.RestoreEnding((D[18]-1)&3,(D[18]-1)>>2);
+    Boss=Record;
     Drain=Routes(Progress).MainGate ? 3.5f : 0;
     Sync();
     LastMark=FCrc::MemCrc32(D.GetData(),Expedition::Entries);

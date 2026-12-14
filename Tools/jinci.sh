@@ -37,11 +37,26 @@ case "${1:-help}" in
     done ;;
   check)
     python3 -B Prep/UE59/check_ue59.py --project "$P" --port 8599 --level "$level" ;;
-  play|palace|rafters)
+  play|palace|rafters|sanctum)
     entry=''
+    if [ "$1" = sanctum ]; then
+      case "${3:-3}" in 0|1|2|3) ;; *) echo "Expected preparation 0..3"; exit 2 ;; esac
+      "$ED" "$P" "$level" -game -JinCiSanctum "-JinCiMask=${3:-3}" -windowed -ResX=1400 -ResY=850 -NoSplash -NoLiveCoding -ModelContextProtocolPort=8600
+      exit 0
+    fi
     if [ "$1" = rafters ]; then entry=-JinCiRafters; fi
     if [ "$1" = palace ]; then entry=-JinCiPalace; fi
     "$ED" "$P" "$level" -game ${entry:+"$entry"} -windowed -ResX=1400 -ResY=850 -NoSplash -NoLiveCoding -ModelContextProtocolPort=8600 ;;
+  endings)
+    for mask in 0 1 2 3; do
+      log="$output/end-$mask.txt"
+      "$ED" "$P" "$level" -game -nosound -unattended -NoSplash -NoLiveCoding -NoScreenMessages -stdout -FullStdOutLogOutput -ModelContextProtocolPort=8603 -nullrhi -JinCiTest -JinCiSanctum "-JinCiMask=$mask" -benchmark -fps=60 -seconds=520 >"$log" 2>&1
+      grep "JC_SANCTUM_PASS mask=$mask used=$mask" "$log"
+      grep -q "JC_REPLAY_RETURN" "$log"
+      grep "JC_ENDING_LOAD used=$mask prepared=$mask" "$log"
+      grep "JC_PASS sanctum traversal mask=$mask" "$log"
+      if [ "$mask" = 0 ]; then grep "JC_SANCTUM_RETRY" "$log"; fi
+    done ;;
   test|sneak|proof)
     port=8601
     if [ "$1" = proof ]; then port=8602; fi
@@ -50,7 +65,7 @@ case "${1:-help}" in
       log="$output/run.txt"
       variant=''
       if [ "$1" = sneak ]; then log="$output/sneak.txt"; variant=-JinCiSneak; fi
-      "$ED" "$P" "${common[@]}" -nullrhi -JinCiTest ${variant:+"$variant"} -benchmark -fps=60 -seconds=210 >"$log" 2>&1
+      "$ED" "$P" "${common[@]}" -nullrhi -JinCiTest ${variant:+"$variant"} -benchmark -fps=60 -seconds=650 >"$log" 2>&1
       grep -q "LoadMap($level)" "$log"
       grep 'JC_' "$log"
       if [ "$1" = sneak ]; then
@@ -65,6 +80,9 @@ case "${1:-help}" in
       grep -q JC_PALACE_COMPLETE "$log"
       grep -q JC_RAFTERS_COMPLETE "$log"
       test "$(grep -c JC_KNOT "$log")" -eq 3
+      grep -q "JC_SANCTUM_PASS mask=3" "$log"
+      grep -q "JC_ENDING_LOAD" "$log"
+      grep -q "JC_REPLAY_RETURN" "$log"
       grep -q "JC_PASS full court" "$log"
       if [ "$1" = sneak ]; then
         grep -q "JC_PLUNGE foe=4" "$log"
@@ -76,11 +94,12 @@ case "${1:-help}" in
       touch Saved/proof.started
       "$ED" "$P" "${common[@]}" -windowed -ResX=1400 -ResY=850 -JinCiProof >"$output/proof.txt" 2>&1
       grep -q "LoadMap($level)" "$output/proof.txt"
-      for image in Start High Low Overview Wardens Seal Shrine Cups Bridge Gallery Cistern Wheel Newt Spell Reward Rafters Rain Puppet; do
+      if grep -E 'missing usage flag InstancedStaticMeshes|Failed to compile Material|: Error:' "$output/proof.txt"; then exit 1; fi
+      for image in Start High Low Overview Wardens Seal Shrine Cups Bridge Gallery Cistern Wheel Newt Spell Reward Rafters Rain Puppet Hall Lotus Bloom Tide Clear; do
         test "Saved/JinCi_$image.png" -nt Saved/proof.started
         cp "Saved/JinCi_$image.png" "$output/JinCi_$image.png"
         echo "$PWD/$output/JinCi_$image.png"
       done
     fi ;;
-  *) echo "bash Tools/jinci.sh {build|editor|check|play|palace|rafters|test|sneak|proof|studies} [detail|surface|art|whitebox]" ;;
+  *) echo "bash Tools/jinci.sh {build|editor|check|play|palace|rafters|sanctum|test|sneak|endings|proof|studies} [detail|surface|art|whitebox]" ;;
 esac

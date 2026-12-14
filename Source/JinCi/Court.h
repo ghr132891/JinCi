@@ -8,6 +8,7 @@
 #include "Resonance.h"
 #include "Undercurrent.h"
 #include "Canopy.h"
+#include "Sanctum.h"
 #include "Court.generated.h"
 
 UCLASS()
@@ -24,6 +25,7 @@ class ACourtHUD : public AHUD
     GENERATED_BODY()
 public:
     virtual void DrawHUD() override;
+    void DrawEncounter(const class ACourtRunner& Player,float Scale,float W,float H);
 };
 
 UCLASS()
@@ -77,6 +79,26 @@ private:
     void Remember(bool Force=false);
     void Recover();
     void JumpFromStone();
+    void StartBattle();
+    void LeaveBattle();
+    void CloseHall();
+    void FinalTest(float Dt);
+    bool BattleControls(APlayerController& PC);
+    void BattleStep(float Dt,bool Hit);
+    void FrameEnding();
+    void ConfirmHall();
+    UPROPERTY()
+    TObjectPtr<class ASanctumHall> Hall;
+    UPROPERTY()
+    TObjectPtr<class ALotusStage> LotusActor;
+    UPROPERTY()
+    TObjectPtr<class ACameraActor> FinaleCamera;
+    JinCi::Sanctum Boss,Record;
+    JinCi::Resonance BeforeReplay;
+    bool AskExit=false,WedgeKey=false,PillarKey=false,SkipFilm=false;
+    bool FinalOnly=false;
+    int FinalMask=3,FilmStep=0;
+    float FilmTimer=0;
     JinCi::CanopyInput LoftInput() const;
     void OpenLoft();
     void CloseLoft();
@@ -108,6 +130,7 @@ private:
     void Sound(Cue Which,FVector At, float Gain=1.f);
     FVector DrySpot=FVector::ZeroVector;
     uint32 LastMark=0;
+    bool SaveFailed=false;
     JinCi::PondProgress Progress;
     JinCi::Resonance Spirit;
     JinCi::Bell Bells[2];

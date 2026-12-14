@@ -12,5 +12,7 @@ xcrun --sdk macosx clang++ -std=c++17 -Wall -Wextra -Werror -pedantic test_under
 "$work/pond"
 xcrun --sdk macosx clang++ -std=c++17 -Wall -Wextra -Werror -pedantic test_canopy.cpp -o "$work/pond"
 "$work/pond"
+xcrun --sdk macosx clang++ -std=c++17 -Wall -Wextra -Werror -pedantic test_sanctum.cpp -o "$work/pond"
+"$work/pond"
 python3 -B test_shrine_puzzles.py -v
 python3 -B test_finale.py -v

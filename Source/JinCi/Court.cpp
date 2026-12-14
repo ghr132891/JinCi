@@ -1,6 +1,7 @@
 #include "Court.h"
 #include "WaterPalace.h"
 #include "RafterGallery.h"
+#include "LotusStage.h"
 #include "Sound/SoundWave.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/CameraActor.h"
@@ -12,6 +13,7 @@
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Kismet/GameplayStatics.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
@@ -128,7 +130,27 @@ void ACourtRunner::BeginPlay()
     Testing = FParse::Param(FCommandLine::Get(), TEXT("JinCiTest"));
     SneakTest = Testing && FParse::Param(FCommandLine::Get(), TEXT("JinCiSneak"));
     Capturing = FParse::Param(FCommandLine::Get(), TEXT("JinCiProof"));
-    if (!Capturing && !Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiRafters")))
+    FinalOnly=!Capturing && FParse::Param(FCommandLine::Get(),TEXT("JinCiSanctum"));
+    if (FinalOnly)
+    {
+        FParse::Value(FCommandLine::Get(),TEXT("JinCiMask="),FinalMask);
+        FinalMask=FMath::Clamp(FinalMask,0,3);
+        Journal=FString::Printf(TEXT("JinCi_SanctumPractice_%d"),FinalMask);
+        Progress.Phase=PondPhase::Exposed;
+        Bells[0].Clean(100); Bells[1].Clean(100);
+        Drain=Duration;
+        if (FinalMask&1)
+        {
+            Progress.HasWedge=Cloak=true;
+            Puzzle.Faces={0,2,3,1}; Puzzle.Large=4; Puzzle.Small=3; GalleryFlow=1;
+            Below.Level=2; Below.Foes[5].Mist=0;
+        }
+        if (FinalMask&2) { Crown.Restore(0,true); Progress.PillarReady=true; }
+        Sync();
+        ConfirmHall();
+        Stage=26;
+    }
+    else if (!Capturing && !Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiRafters")))
     {
         Journal=TEXT("JinCi_RaftersPractice_v1");
         Progress.Phase=PondPhase::Exposed;
@@ -153,6 +175,7 @@ void ACourtRunner::BeginPlay()
 
 void ACourtRunner::EndPlay(const EEndPlayReason::Type Reason)
 {
+    CloseHall();
     CloseLoft();
     if (IsValid(PalaceActor)) PalaceActor->Destroy();
     for (auto Post : CollisionPosts) if (Post.IsValid()) Post->Destroy();
@@ -183,10 +206,12 @@ void ACourtRunner::Sync()
 
 void ACourtRunner::ReturnToStart(bool Reset)
 {
+    CloseHall();
     CloseLoft();
     if (Reset)
     {
         Crown=Canopy{};
+        Boss=Record=Sanctum{};
         Progress = {};
         Bells[0]={};
         Bells[1]={};
@@ -194,7 +219,7 @@ void ACourtRunner::ReturnToStart(bool Reset)
         Below=Undercurrent{};
         Cloak=false;
         GalleryFlow=0;
-        LastMark=0;
+        LastMark=0; SaveFailed=false; NextSave=0;
         Turning=0;
         HoldCrossing=false;
         Drain = 0;
@@ -224,7 +249,7 @@ void ACourtRunner::ReturnToStart(bool Reset)
 
 ACourtRunner::Action ACourtRunner::Nearby() const
 {
-    if (Riding || InGust || !Spirit.Ready() || Reading || Measuring || Passage>0) return Action::None;
+    if (Hall || Riding || InGust || !Spirit.Ready() || Reading || Measuring || Passage>0) return Action::None;
     if (Gallery)
     {
         const auto I=LoftInput();
@@ -252,7 +277,7 @@ ACourtRunner::Action ACourtRunner::Nearby() const
         if (Near(Vent)) return Action::Up;
         if (!Puzzle.Aligned() && NearHead()>=0 && Turning<=0) return Action::Rotate;
         if (Near(Pillar) && !Progress.PillarReady) return Crown.Won() ? Action::Pillar : Action::Gallery;
-        if (Near(Altar) && !Won) return Action::Enter;
+        if (Near(Altar)) return Action::Enter;
     }
     return Action::None;
 }
@@ -351,7 +376,7 @@ void ACourtRunner::Use()
     }
     case Action::Unknot: return; // Advancing the hold uses the continuously sampled key.
     case Action::Pillar: Apply(Progress,PondAction::ArmPillar); Flash(TEXT("主柱就绪  ·  回桥入殿")); break;
-    case Action::Enter: Won=true; break;
+    case Action::Enter: ConfirmHall(); return;
     default: if (!DeepUse(Act)) return;
     }
     Sync();
@@ -390,7 +415,7 @@ FString ACourtRunner::Prompt() const
     case Action::QuietBird: return TEXT("E    解开羽人背结");
     case Action::Unknot: return TEXT("站定长按 E    解开悬索");
     case Action::Pillar: return TEXT("E    布置盘龙柱");
-    case Action::Enter: return TEXT("E    确认抵达正殿");
+    case Action::Enter: return Won ? TEXT("E    回望莲座  ·  独立重演") : TEXT("E    进入圣母殿");
     default: return {};
     }
 }
@@ -412,7 +437,6 @@ FString ACourtRunner::Objective() const
         if (Crown.Won()) return WeightTime<1.2f ? TEXT("外配重落下") : TEXT("回东侧青环，另行布柱");
         return TEXT("沿回廊解开三索，顺序不限");
     }
-    if (Won) return TEXT("抵达正殿   /   核心段完成");
     switch (Progress.Phase)
     {
     case PondPhase::Flooded:
@@ -437,6 +461,7 @@ FString ACourtRunner::Objective() const
         default: break;
         }
         if (GetActorLocation().Z>1390) return Progress.PillarReady ? TEXT("从平台返回桥面") : Crown.Won() ? TEXT("在平台尽头布置盘龙柱") : TEXT("由平台尽头进入梁廊");
+        if (Won) return TEXT("晋水归清    /    可入殿重演");
         return TEXT("过桥入殿   /   左下水宫   /   右乘风");
     }
 }
@@ -550,6 +575,7 @@ void ACourtRunner::Flash(const FString& Message,float Seconds)
 
 FVector ACourtRunner::FocusPoint(int Id) const
 {
+    if (Id==13) return Lotus::Core;
     if (Id>=10 && Id<=12) return FVector(Canopy::KnotX(Id-10),Canopy::KnotY(Id-10),4785);
     if (Id==8 || Id==9) return FVector(Crown.Birds[Id-8].X,Crown.Birds[Id-8].Y,4760);
     if (Id>=2 && Id<8)
@@ -563,6 +589,12 @@ FVector ACourtRunner::FocusPoint(int Id) const
 
 bool ACourtRunner::CanSee(int Id,float Range,float Height) const
 {
+    if (Id==13)
+    {
+        if (!Hall || !Boss.Fighting() || FVector::Dist2D(GetActorLocation(),Lotus::Center)>Range) return false;
+        return !GetWorld()->LineTraceTestByChannel(GetActorLocation()+FVector(0,0,36),Lotus::Core,ECC_Visibility,
+            FCollisionQueryParams(NAME_None,false,this));
+    }
     if (Id>=8 && Id<=12)
     {
         if (!Gallery || (Id>=10 ? (!Crown.CanDelay() || Id-10!=Crown.Active) : !Crown.Birds[Id-8].Mist)) return false;
@@ -593,7 +625,7 @@ int ACourtRunner::ChooseBell(float Range) const
     const auto Forward=GetControlRotation().Vector().GetSafeNormal2D();
     double Best=-1;
     int Id=-1;
-    for (int I=0;I<13;++I)
+    for (int I=0;I<14;++I)
     {
         if (!CanSee(I,Range)) continue;
         const auto Delta=FocusPoint(I)-GetActorLocation();
@@ -653,6 +685,12 @@ void ACourtRunner::Advance(float Dt)
     Time+=Dt;
     auto Reduce=[Dt](float& Clock){ Clock=FMath::Max(0.f,Clock-Dt); };
     Reduce(FlashFor); Reduce(Turning); Reduce(WaveGap);
+    if (Hall && (!Boss.Fighting() || AskExit || Passage>0))
+    {
+        Reduce(Passage);
+        BattleStep(Dt,false);
+        return;
+    }
     const auto Pos=GetActorLocation();
     const bool InPond=FMath::Abs(Pos.X)<3000 && FMath::Abs(Pos.Y)<3000;
     Wet=InPond && Pos.Z<210 && !Routes(Progress).MainGate ? Wet+Dt : 0;
@@ -686,12 +724,19 @@ void ACourtRunner::Advance(float Dt)
     auto* Move=GetCharacterMovement();
     const bool Sliding=Spirit.Motion==MoveKind::Dodge && Move->IsMovingOnGround();
     Move->MaxWalkSpeed=Sliding ? 890 : (Wet>0 || Quiet) ? 240 : (InPond && Pos.Z<-550 ? 420 : 600);
+    if (Hall) Move->MaxWalkSpeed*=Boss.SpeedScale();
     if (Sliding)
     {
         Move->Velocity=DodgeDirection*890;
         AddMovementInput(DodgeDirection);
     }
     const bool Impact=Spirit.Step(Dt) && CanSee(Spirit.Aim,460);
+    if (Hall)
+    {
+        BattleStep(Dt,Impact && Spirit.Aim==13);
+        if (Locked>=0 && !CanSee(Locked,1600)) Locked=-1;
+        return;
+    }
     if (Impact && Spirit.Aim>=8) LoftHit(Spirit.Aim);
     else if (Impact && Spirit.Aim>=2) DeepHit(Spirit.Aim-2,25);
     else if (Impact)
@@ -746,7 +791,7 @@ void ACourtRunner::Advance(float Dt)
 
 void ACourtRunner::Controls(APlayerController& PC,float Dt)
 {
-    if (Riding) return;
+    if (Riding || (Hall && BattleControls(PC))) return;
     auto Tap=[&](FKey K){ return PC.WasInputKeyJustPressed(K); };
     if (Measuring)
     {
@@ -758,29 +803,29 @@ void ACourtRunner::Controls(APlayerController& PC,float Dt)
         for (int I=0;I<7;++I) if (Tap(Keys[I])) { if (I) CupSelection=I; Pour(I); break; }
         return;
     }
-    if (Tap(EKeys::Tab) && !InGust && GetCharacterMovement()->IsMovingOnGround() && !Wet)
+    if (!Hall && Tap(EKeys::Tab) && !InGust && GetCharacterMovement()->IsMovingOnGround() && !Wet)
     {
         Reading=!Reading;
         GetCharacterMovement()->StopMovementImmediately();
         return;
     }
     if (Reading || Passage>0) return;
-    if (Tap(EKeys::F9)) { Recover(); return; }
-    if (Tap(EKeys::F5)) { Remember(true); return; }
-    if (Tap(EKeys::P)) { ReturnToStart(true); return; }
-    if (Tap(EKeys::R)) { ReturnToStart(false); return; }
+    if (!Hall && Tap(EKeys::F9)) { Recover(); return; }
+    if (!Hall && Tap(EKeys::F5)) { Remember(true); return; }
+    if (!Hall && Tap(EKeys::P)) { ReturnToStart(true); return; }
+    if (!Hall && Tap(EKeys::R)) { ReturnToStart(false); return; }
     if (InGust || PendingDrop>=0) return;
     LeverHeld=PC.IsInputKeyDown(EKeys::E);
     Quiet=PC.IsInputKeyDown(EKeys::LeftControl) || PC.IsInputKeyDown(EKeys::RightControl);
     if (Tap(EKeys::F))
     {
-        Locked=Locked>=0 ? -1 : ChooseBell(850);
+        Locked=Locked>=0 ? -1 : Hall && CanSee(13,1450) ? 13 : ChooseBell(850);
         if (Locked<0) Flash(TEXT("自由视角"),.65f);
     }
     if (Locked>=0 && (Tap(EKeys::MouseScrollUp) || Tap(EKeys::MouseScrollDown)))
-        for (int Offset=1;Offset<13;Offset++)
+        for (int Offset=1;Offset<14;Offset++)
         {
-            const int Next=(Locked+Offset*(Tap(EKeys::MouseScrollUp) ? 1 : 12))%13;
+            const int Next=(Locked+Offset*(Tap(EKeys::MouseScrollUp) ? 1 : 13))%14;
             if (CanSee(Next,850)) { Locked=Next; break; }
         }
     float X,Y;
@@ -830,7 +875,7 @@ void ACourtRunner::Tick(float Dt)
     if (!Reading && !Measuring) Advance(Dt);
     if (Testing) Drive(Dt);
     else if (Capturing) TakeProof(Dt);
-    if (!Testing && !Capturing) Remember();
+    if (!Testing && !Capturing && !Hall) Remember();
     Pose(Reading || Measuring ? 0 : Dt);
 }
 
@@ -860,7 +905,7 @@ void ACourtRunner::Drive(float Dt)
                Stage,TestInput,*Loc.ToString(),Spirit.Life,Remaining(),int(Nearby()));
         FPlatformMisc::RequestExit(false);
     };
-    if ((Stage>13 && Loc.X<-4000) || StageTime>((Stage==16 || Stage==20) ? 90 : 18)) { Fail(); return; }
+    if ((Stage>13 && Stage<26 && Loc.X<-4000) || StageTime>(Stage>=26 ? 500 : (Stage==16 || Stage==20) ? 90 : 18)) { Fail(); return; }
     switch (Stage)
     {
     case 0:
@@ -976,10 +1021,27 @@ void ACourtRunner::Drive(float Dt)
     case 23: Walk(1450,0); break;
     case 24: Walk(4610,0); break;
     case 25: Activate(Action::Enter); break;
-    case 26:
-        if (Won && Progress.PillarReady && Progress.HasWedge && !Remaining() && Puzzle.Solved())
+    case 26: FinalTest(Dt); break;
+    case 27:
+        if (Won && Boss.Won() && (FinalOnly || (Progress.PillarReady && Progress.HasWedge && !Remaining() && Puzzle.Solved())))
         {
-            UE_LOG(LogTemp,Display,TEXT("JC_PASS full court traversal"));
+            const int Used=Boss.Outcome,Available=Boss.Available;
+            if (!Record.Won() || Record.Outcome!=Used || Record.Available!=Available) { Fail(); return; }
+            Journal=FString(TEXT("JinCi_EndTest_"))+FGuid::NewGuid().ToString();
+            Remember(true);
+            ReturnToStart(true);
+            Recover();
+            UGameplayStatics::DeleteGameInSlot(Journal+TEXT("_A"),0);
+            if (!Won || Boss.Outcome!=Used || Boss.Available!=Available || Boss.State!=SanctumState::Cleared) { Fail(); return; }
+            UE_LOG(LogTemp,Display,TEXT("JC_ENDING_LOAD used=%d prepared=%d"),Used,Available);
+            ConfirmHall();
+            if (!Hall || !Boss.ReplayOnly || Boss.Available!=Available) { Fail(); return; }
+            StartBattle();
+            LeaveBattle();
+            if (Hall || Boss.Outcome!=Used || !Won || Boss.ReplayOnly || IsHidden()) { Fail(); return; }
+            UE_LOG(LogTemp,Display,TEXT("JC_REPLAY_RETURN retained=%d"),Used);
+            if (FinalOnly) { UE_LOG(LogTemp,Display,TEXT("JC_PASS sanctum traversal mask=%d"),FinalMask); }
+            else { UE_LOG(LogTemp,Display,TEXT("JC_PASS full court traversal")); }
             FPlatformMisc::RequestExit(false);
         }
         break;
@@ -1082,6 +1144,32 @@ void ACourtRunner::TakeProof(float Dt)
     case 32: Shot(TEXT("JinCi_Rain")); break;
     case 33: Place({2060,3950,4695},0,2); break;
     case 34: Shot(TEXT("JinCi_Puppet")); break;
+    case 35:
+        CloseLoft();
+        Progress.HasWedge=Progress.PillarReady=true;
+        ConfirmHall();
+        break;
+    case 36: Shot(TEXT("JinCi_Hall")); break;
+    case 37:
+        StartBattle();
+        Place(Lotus::Center+FVector(-398,0,95),0,-4);
+        break;
+    case 38: Shot(TEXT("JinCi_Lotus")); break;
+    case 39: PillarKey=true; break;
+    case 40: SkipFilm=true; break;
+    case 41:
+        Place(Lotus::Center+FVector(-374,-205,95),24,-4);
+        break;
+    case 42: Shot(TEXT("JinCi_Bloom")); break;
+    case 43:
+        Place(Lotus::Center+FVector(-455,-573,175),48,-16);
+        break;
+    case 44:
+        if (Boss.Time<8.1) { Stage--; break; }
+        Shot(TEXT("JinCi_Tide"));
+        break;
+    case 45: WedgeKey=true; break;
+    case 46: Shot(TEXT("JinCi_Clear")); break;
     default: FPlatformMisc::RequestExit(false);
     }
 }
@@ -1110,6 +1198,11 @@ void ACourtHUD::DrawHUD()
         Box(X,Y,Width,5,Track);
         Box(X,Y,Width*FMath::Clamp(Percent,0.f,1.f),5,C);
     };
+    if (R->Hall)
+    {
+        DrawEncounter(*R,S,W,H);
+        return;
+    }
     const auto& P=R->Spirit;
     const auto& Puzzle=R->Puzzle;
     const auto At=R->GetActorLocation();
@@ -1273,7 +1366,8 @@ void ACourtHUD::DrawHUD()
     }
     Box(26,H-64,930,39,Ink);
     Text(TEXT("WASD  移动     空格  跳跃     E  交互     左键  施印     右键  回响     Shift  闪避     F  锁定     1  饮泉     Tab  手记     Ctrl  缓行     R  返回     P  重开"),43,H-54,Paper,1.06f);
-    if (R->Cloak || R->LastMark)
+    if (R->SaveFailed) Text(TEXT("保存失败，正在重试"),W-160,H-54,Red,1.12f,true);
+    else if (R->Cloak || R->LastMark)
     {
         Box(W-295,H-64,269,39,Ink);
         Text(R->Cloak ? TEXT("黑鳞蓑衣  已取得   ·   F9  载入") : TEXT("F5  保存旅程    ·    F9  载入"),W-160,H-54,Jade,1.06f,true);
@@ -1283,7 +1377,7 @@ void ACourtHUD::DrawHUD()
         const float Fade=R->Riding>0 ? R->RideTime : 1.45f-R->RideTime;
         Box(0,0,W,H,FLinearColor(.008,.033,.042,FMath::SmoothStep(.85f,1.45f,Fade)));
     }
-    if (!R->LastMark && !R->Reading && !R->Measuring && !Low)
+    if (!R->SaveFailed && !R->LastMark && !R->Reading && !R->Measuring && !Low)
         Text(TEXT("F9   载入旅程"),W-140,H-52,Paper,1.1f,true);
     if (R->Passage>0) Box(0,0,W,H,FLinearColor(.008,.033,.042,R->Passage*1.94f));
     if (R->Reading || R->Measuring)
