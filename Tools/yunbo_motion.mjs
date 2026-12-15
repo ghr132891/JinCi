@@ -9,12 +9,14 @@ import { join } from 'node:path';
 const require = createRequire(import.meta.url);
 const runtime = join(homedir(), '.cache/codex-runtimes/codex-primary-runtime/dependencies/node');
 const sharp = require(require.resolve('sharp',{paths:[process.cwd(),runtime]}));
-const edition=process.argv.includes('--yanbo')?'Yanbo':'Yunbo';
-const [top,bottom]=edition==='Yanbo'?[490,650]:[580,744];
-const names=edition==='Yanbo'?['OfferingPool','StagePool','PorchPool','SidePool','ReturnPool']:['RippleRange','LongSky','EastWater','NorthWater','VeilPool'];
+const autumn=process.argv.includes('--qiuying');
+const edition=autumn?'Qiuying':process.argv.includes('--yanbo')?'Yanbo':'Yunbo';
+const [top,bottom]=autumn?[490,645]:edition==='Yanbo'?[490,650]:[580,744];
+const names=autumn?['GoldPool','SouthGold','StageGold','GateGold','FanWater']:edition==='Yanbo'?['OfferingPool','StagePool','PorchPool','SidePool','ReturnPool']:['RippleRange','LongSky','EastWater','NorthWater','VeilPool'];
 function delta(a,b,top,bottom) {
   let sum=0, count=0;
-  for (let y=top; y<bottom; y+=3) for(let x=224; x<1056; x+=3) {
+  const left=autumn?472:224;
+  for (let y=top; y<bottom; y+=3) for(let x=left; x<1280-left; x+=3) {
     const i=y*1280+x;
     sum+=Math.abs(a[i]-b[i]);
     count++;
@@ -33,7 +35,9 @@ for(const [index,name] of names.entries()) {
     if(j===0) first=data;
     else {
       surface.push(delta(previous,data,top,bottom));
-      background.push(delta(previous,data,50,170));
+      // Compare with the far bank and lower trunk, outside the moving canopy.
+      const bank=autumn ? (name==='FanWater' ? [22,90] : [286,351]) : [50,170];
+      background.push(delta(previous,data,...bank));
     }
     previous=data;
   }
@@ -43,5 +47,5 @@ for(const [index,name] of names.entries()) {
     'peak='+peak.toFixed(3),'drift='+drift.toFixed(3));
   assert(Math.min(...surface)>.02 && drift>.6,name+' 水面停滞');
   assert(peak<Math.max(1.5,water*4),name+' 邻帧亮度突变');
-  if(index<4) assert(water>upper,name+' 请检查天空或相机抖动');
+  if(autumn || index<4) assert(water>upper,name+' 请检查天空或相机抖动');
 }

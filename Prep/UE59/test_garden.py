@@ -239,7 +239,7 @@ class GardenTest(unittest.TestCase):
         path = check.PROOF / "route.txt"
         body = body.replace("1173524", "1453256")
         reeds = GRASS.replace("M_QiyeLeaf", "M_PuyingLeaf") + line(1, "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=165")
-        reflection = SHOAL.replace("M_XiliWater", "M_YanboWater") + line(1, "JC_YANBO pools=9 profile=1281x3 material=M_YanboWater")
+        reflection = SHOAL.replace("M_XiliWater", "M_QiuyingWater") + line(1, "JC_QIUYING pools=9 profile=1281x3 material=M_QiuyingWater")
         path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (reflection + PAVING + STREAMS + ROOTS + reeds + APRON + ROOFS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
         return path
 
@@ -296,6 +296,15 @@ class GardenTest(unittest.TestCase):
             check.inspect_garden("trees", fixture, ("walk", "court"), puying=True, qiuzhi=current)
             with self.assertRaises(ValueError):
                 check.inspect_garden("trees", fixture, ("walk", "court"), puying=True, qiuzhi=not current)
+
+    def test_reflected_autumn_trees(self):
+        pools = SHOAL.replace("M_XiliWater", "M_QiuyingWater") + PAVING
+        table = line(1, "JC_QIUYING pools=9 profile=1281x3 material=M_QiuyingWater")
+        check.inspect_springs("trees", pools+table, edition="Qiuying")
+        for bad in (pools, pools + table.replace("QIUYING", "YANBO"), pools + table*2,
+                    pools.replace("M_QiuyingWater", "M_YanboWater") + table):
+            with self.assertRaises(ValueError):
+                check.inspect_springs("mixed", bad, edition="Qiuying")
 
     def test_reflected_gates(self):
         pools = SHOAL.replace("M_XiliWater", "M_YanboWater") + PAVING

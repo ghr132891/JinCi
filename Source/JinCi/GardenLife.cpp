@@ -4,6 +4,10 @@
 #include "CypressSites.h"
 #include "Tasks/Task.h"
 #include "HAL/PlatformTime.h"
+#if !UE_BUILD_SHIPPING
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#endif
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
 #include "UObject/ConstructorHelpers.h"
@@ -1800,10 +1804,51 @@ namespace JinCiGarden
             }
         }
 
+#if !UE_BUILD_SHIPPING
+        // Capture one real, uncentred autumn crown before the next plant appends
+        // to these buffers. The serial study is the only writer of this cache.
+        void SaveAutumnTree(FVector P,double Height,const int32* From) const
+        {
+            TArray<float> Data={float(P.X),float(P.Y),float(Height)};
+            for (const ELayer Id:{Bark,Grove,Sprays})
+            {
+                const auto& Mesh=Layer[Id].Section;
+                const int32 Count=Mesh.ProcIndexBuffer.Num()-From[Id];
+                Data.Add(float(Count));
+                Data.Reserve(Data.Num()+Count*8);
+                for (int32 K=From[Id];K<Mesh.ProcIndexBuffer.Num();++K)
+                {
+                    const auto& V=Mesh.ProcVertexBuffer[Mesh.ProcIndexBuffer[K]];
+                    const FVector Local=(V.Position-P)/Height;
+                    Data.Append({float(Local.X),float(Local.Y),float(Local.Z),float(V.UV0.X),float(V.UV0.Y),
+                        float(V.Color.R),float(V.Color.G),float(V.Color.B)});
+                }
+            }
+            const FString File=FPaths::ProjectSavedDir()/TEXT("Qiuying/trees")/
+                FString::Printf(TEXT("tree_%d.bin"),int32(P.X));
+            const TArrayView<const uint8> Bytes(reinterpret_cast<const uint8*>(Data.GetData()),Data.Num()*sizeof(float));
+            if (!FFileHelper::SaveArrayToFile(Bytes,*File))
+            {
+                UE_LOG(LogTemp,Error,TEXT("JC_QIUYING_EXPORT failed %s"),*File);
+            }
+            else
+            {
+                UE_LOG(LogTemp,Display,TEXT("JC_QIUYING_EXPORT x=%d floats=%d"),int32(P.X),Data.Num());
+            }
+        }
+#endif
+
         // Junipers form low, off-centre shelves. A few golden trees frame the courtyard turns.
         void Tree(FVector P,double H,bool Pine)
         {
             const bool Autumn=Qiuzhi && !Pine;
+#if !UE_BUILD_SHIPPING
+            const bool ExportTree=Autumn && !Variant().Parallel &&
+                FParse::Param(FCommandLine::Get(),TEXT("JinCiQiuyingBake"));
+            int32 From[LayerCount]={};
+            if (ExportTree)
+                for (const ELayer Id:{Bark,Grove,Sprays}) From[Id]=Layer[Id].Section.ProcIndexBuffer.Num();
+#endif
             const bool Curved=Autumn || (Pine && Shuying);
             const double Phase=Pick(0,Turn);
             const FVector Drift=Rad(Phase)*H*(Pine ? .21 : .1);
@@ -1970,6 +2015,9 @@ namespace JinCiGarden
                     }
                 }
             }
+#if !UE_BUILD_SHIPPING
+            if (ExportTree) SaveAutumnTree(P,H,From);
+#endif
             if (!Pine)
             {
                 for (int32 I=0;I<41;++I)

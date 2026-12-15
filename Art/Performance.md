@@ -1799,3 +1799,30 @@ bash Tools/benchmark.sh QiuzhiOld2 oldqiuzhi
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/QiuzhiOld{1,2}.csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/QiuzhiNew{1,2}.csv
 ```
+
+## 1.79 秋影 · 北池贴水近景
+
+UE 5.9.0 Mac Development，Apple M4、24 GB、Metal，1920 × 1080。关闭垂直同步、帧率上限与输入。用 `-JinCiQiuyingBench` 从 (−12390, 4290, 3777) 厘米看向 (−15058, 4740, 3150)，水平视野 47°。与「水中枝杈」同机位，倒影覆盖画面中央，右侧能见部分青柏倒影。旧版另加 `-JinCiOldQiuying`。两版都使用秋枝树冠和檐波的建筑投影。
+
+按旧、新、新、旧的顺序分别启动游戏。每轮采集 520 帧，去掉前 120 帧预热后每版合并 800 帧。帧时和 GPU 时间单位为毫秒。
+
+| 版本 | 平均帧时 | 平均帧率 | 帧时 P95 | GPU 时间 |
+| --- | ---: | ---: | ---: | ---: |
+| 秋枝 1.78 | 14.41 | 69.38 | 15.94 | 13.83 |
+| 秋影 1.79 | 14.30 | 69.92 | 15.70 | 13.72 |
+
+旧版两轮平均帧时为 14.52 和 14.31 毫秒，新版为 14.27 和 14.33 毫秒。合并后平均差值 0.11 毫秒，小于旧版两轮的差值 0.21 毫秒。在这个贴近水面的固定机位没有测到明显回退。树影覆盖率随池岸、视角与波纹而变，结果不能推及全部水域或移动中的峰值。
+
+旧版第二轮第 225 帧的 GPU 场景实例计数为 0，帧时 13.95 毫秒，GPU 时间 14.06 毫秒。保留该帧。其余 1,599 帧的场景实例计数均为 4,886。新增纹理和材质资源包在磁盘上合计 2,829,633 字节，显存占用需另测。没有新增实时反射捕获相机。
+
+[建模与同机位对照](Surfaces.md) · 复测时请使用未占用的采集名。
+
+```bash
+set -e
+bash Tools/benchmark.sh QiuyingOld1 oldqiuying
+bash Tools/benchmark.sh QiuyingNew1 qiuying
+bash Tools/benchmark.sh QiuyingNew2 qiuying
+bash Tools/benchmark.sh QiuyingOld2 oldqiuying
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/QiuyingOld{1,2}.csv
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/QiuyingNew{1,2}.csv
+```

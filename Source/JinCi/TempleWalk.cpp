@@ -330,7 +330,8 @@ void ATempleWalk::Build()
     int32 Reflections=0;
     if (BedWater && Style.Yunbo)
     {
-        auto* Reflection=LoadObject<UMaterialInterface>(nullptr,Style.Yanbo ?
+        auto* Reflection=LoadObject<UMaterialInterface>(nullptr,Style.Qiuying ?
+            TEXT("/Game/Qiuying/M_QiuyingWater.M_QiuyingWater") : Style.Yanbo ?
             TEXT("/Game/Yanbo/M_YanboWater.M_YanboWater") : TEXT("/Game/Yunbo/M_YunboWater.M_YunboWater"));
         if (Reflection) Profile=JinCi::CreateRangeProfile();
         if (Profile) BedWater=Reflection;
@@ -1008,7 +1009,7 @@ void ATempleWalk::Build()
     Pool({-12650,-4000,0},3810,1460);
     if (Style.Yunbo)
         UE_LOG(LogTemp,Display,TEXT("%s pools=%d profile=%dx%d material=%s"),
-            Style.Yanbo ? TEXT("JC_YANBO") : TEXT("JC_YUNBO"),Reflections,
+            Style.Qiuying ? TEXT("JC_QIUYING") : Style.Yanbo ? TEXT("JC_YANBO") : TEXT("JC_YUNBO"),Reflections,
             Profile ? Profile->GetSizeX() : 0,Profile ? Profile->GetSizeY() : 0,*GetNameSafe(PoolSurface));
     if (Style.Xili)
         UE_LOG(LogTemp,Display,TEXT("JC_XILI pools=%d stones=%d triangles=%d bank=%s"),

@@ -4,8 +4,8 @@ set -euo pipefail
 set -C  # Also refuse a competing writer that appears after the existence check.
 export LC_ALL=C
 cd "$(dirname "$0")/.."
-if [[ ( $# != 1 && $# != 2 ) || ( ${2:-court} != court && ${2:-court} != qiuzhi && ${2:-court} != oldqiuzhi && ${2:-court} != yanbo && ${2:-court} != oldyanbo && ${2:-court} != yunbo && ${2:-court} != oldyunbo && ${2:-court} != lanxiu && ${2:-court} != oldlanxiu && ${2:-court} != puying && ${2:-court} != oldpuying && ${2:-court} != xili && ${2:-court} != oldxili && ${2:-court} != yuyuan && ${2:-court} != oldyuyuan && ${2:-court} != oldyihe && ${2:-court} != oldchengting && ${2:-court} != oldtaiting && ${2:-court} != margin && ${2:-court} != oldmargin && ${2:-court} != baigu && ${2:-court} != oldbaigu && ${2:-court} != cuiyu && ${2:-court} != oldcuiyu && ${2:-court} != shuying && ${2:-court} != oldshuying && ${2:-court} != jianbo && ${2:-court} != oldjianbo && ${2:-court} != qiye && ${2:-court} != oldqiye && ${2:-court} != qinglu && ${2:-court} != oldqinglu && ${2:-court} != taigen && ${2:-court} != oldtaigen && ${2:-court} != suhen && ${2:-court} != oldsuhen && ${2:-court} != qingjie && ${2:-court} != hanfang && ${2:-court} != linting && ${2:-court} != baiyin && ${2:-court} != springs && ${2:-court} != oldsprings && ${2:-court} != oldqingbo && ${2:-court} != oldtingying && ${2:-court} != oldyun && ${2:-court} != oldlan && ${2:-court} != oldyanqing && ${2:-court} != oldzhaolin && ${2:-court} != oldqingheng && ${2:-court} != oldlingxiao && ${2:-court} != oldhuaijin && ${2:-court} != oldlangyu && ${2:-court} != oldjiyue && ${2:-court} != oldheng && ${2:-court} != sanctuary && ${2:-court} != oldqiguang && ${2:-court} != oldxuanbo && ${2:-court} != oldzhaoying && ${2:-court} != oldlotus && ${2:-court} != oldaltar && ${2:-court} != oldregalia && ${2:-court} != cypress && ${2:-court} != oldtree && ${2:-court} != cistern && ${2:-court} != oldmire && ${2:-court} != oldchenyuan && ${2:-court} != oldhanguang && ${2:-court} != olddeep && ${2:-court} != oldabyss && ${2:-court} != oldtarn && ${2:-court} != oldcourt && ${2:-court} != columns && ${2:-court} != oldcolumns && ${2:-court} != theatre && ${2:-court} != oldtheatre && ${2:-court} != well && ${2:-court} != oldwell && ${2:-court} != gallery && ${2:-court} != oldlangying && ${2:-court} != oldqiansi && ${2:-court} != oldloft && ${2:-court} != oldnuo ) || ! ${1:-} =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ]]; then
-    echo "Usage: bash Tools/benchmark.sh LABEL [court|qiuzhi|oldqiuzhi|yanbo|oldyanbo|yunbo|oldyunbo|lanxiu|oldlanxiu|puying|oldpuying|xili|oldxili|yuyuan|oldyuyuan|margin|oldmargin|oldtaiting|oldchengting|oldyihe|baigu|oldbaigu|cuiyu|oldcuiyu|shuying|oldshuying|jianbo|oldjianbo|qiye|oldqiye|qinglu|oldqinglu|taigen|oldtaigen|suhen|oldsuhen|qingjie|hanfang|linting|baiyin|springs|oldsprings|oldqingbo|oldtingying|oldyanqing|oldzhaolin|oldqingheng|oldlingxiao|oldhuaijin|oldlangyu|oldjiyue|oldheng|oldlan|oldyun|sanctuary|oldqiguang|oldxuanbo|oldzhaoying|oldlotus|oldaltar|oldregalia|cypress|oldtree|cistern|oldchenyuan|oldmire|oldhanguang|olddeep|oldabyss|oldtarn|oldcourt|columns|oldcolumns|theatre|oldtheatre|well|oldwell|gallery|oldlangying|oldqiansi|oldloft|oldnuo] (1-64 letters, digits, _ or -, start with a letter or digit)" >&2
+if [[ ( $# != 1 && $# != 2 ) || ( ${2:-court} != court && ${2:-court} != qiuying && ${2:-court} != oldqiuying && ${2:-court} != qiuzhi && ${2:-court} != oldqiuzhi && ${2:-court} != yanbo && ${2:-court} != oldyanbo && ${2:-court} != yunbo && ${2:-court} != oldyunbo && ${2:-court} != lanxiu && ${2:-court} != oldlanxiu && ${2:-court} != puying && ${2:-court} != oldpuying && ${2:-court} != xili && ${2:-court} != oldxili && ${2:-court} != yuyuan && ${2:-court} != oldyuyuan && ${2:-court} != oldyihe && ${2:-court} != oldchengting && ${2:-court} != oldtaiting && ${2:-court} != margin && ${2:-court} != oldmargin && ${2:-court} != baigu && ${2:-court} != oldbaigu && ${2:-court} != cuiyu && ${2:-court} != oldcuiyu && ${2:-court} != shuying && ${2:-court} != oldshuying && ${2:-court} != jianbo && ${2:-court} != oldjianbo && ${2:-court} != qiye && ${2:-court} != oldqiye && ${2:-court} != qinglu && ${2:-court} != oldqinglu && ${2:-court} != taigen && ${2:-court} != oldtaigen && ${2:-court} != suhen && ${2:-court} != oldsuhen && ${2:-court} != qingjie && ${2:-court} != hanfang && ${2:-court} != linting && ${2:-court} != baiyin && ${2:-court} != springs && ${2:-court} != oldsprings && ${2:-court} != oldqingbo && ${2:-court} != oldtingying && ${2:-court} != oldyun && ${2:-court} != oldlan && ${2:-court} != oldyanqing && ${2:-court} != oldzhaolin && ${2:-court} != oldqingheng && ${2:-court} != oldlingxiao && ${2:-court} != oldhuaijin && ${2:-court} != oldlangyu && ${2:-court} != oldjiyue && ${2:-court} != oldheng && ${2:-court} != sanctuary && ${2:-court} != oldqiguang && ${2:-court} != oldxuanbo && ${2:-court} != oldzhaoying && ${2:-court} != oldlotus && ${2:-court} != oldaltar && ${2:-court} != oldregalia && ${2:-court} != cypress && ${2:-court} != oldtree && ${2:-court} != cistern && ${2:-court} != oldmire && ${2:-court} != oldchenyuan && ${2:-court} != oldhanguang && ${2:-court} != olddeep && ${2:-court} != oldabyss && ${2:-court} != oldtarn && ${2:-court} != oldcourt && ${2:-court} != columns && ${2:-court} != oldcolumns && ${2:-court} != theatre && ${2:-court} != oldtheatre && ${2:-court} != well && ${2:-court} != oldwell && ${2:-court} != gallery && ${2:-court} != oldlangying && ${2:-court} != oldqiansi && ${2:-court} != oldloft && ${2:-court} != oldnuo ) || ! ${1:-} =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ]]; then
+    echo "Usage: bash Tools/benchmark.sh LABEL [court|qiuying|oldqiuying|qiuzhi|oldqiuzhi|yanbo|oldyanbo|yunbo|oldyunbo|lanxiu|oldlanxiu|puying|oldpuying|xili|oldxili|yuyuan|oldyuyuan|margin|oldmargin|oldtaiting|oldchengting|oldyihe|baigu|oldbaigu|cuiyu|oldcuiyu|shuying|oldshuying|jianbo|oldjianbo|qiye|oldqiye|qinglu|oldqinglu|taigen|oldtaigen|suhen|oldsuhen|qingjie|hanfang|linting|baiyin|springs|oldsprings|oldqingbo|oldtingying|oldyanqing|oldzhaolin|oldqingheng|oldlingxiao|oldhuaijin|oldlangyu|oldjiyue|oldheng|oldlan|oldyun|sanctuary|oldqiguang|oldxuanbo|oldzhaoying|oldlotus|oldaltar|oldregalia|cypress|oldtree|cistern|oldchenyuan|oldmire|oldhanguang|olddeep|oldabyss|oldtarn|oldcourt|columns|oldcolumns|theatre|oldtheatre|well|oldwell|gallery|oldlangying|oldqiansi|oldloft|oldnuo] (1-64 letters, digits, _ or -, start with a letter or digit)" >&2
     exit 2
 fi
 E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
@@ -24,8 +24,10 @@ mkdir -p Saved/Refine
 room=${2:-court}
 scene=(-JinCiCourt)
 expected='JC_BENCH point=court pitch=-10 yaw=0 input=0 save=0'
-if [[ $room == qiuzhi || $room == oldqiuzhi || $room == yanbo || $room == oldyanbo || $room == yunbo || $room == oldyunbo || $room == lanxiu || $room == oldlanxiu || $room == puying || $room == oldpuying || $room == xili || $room == oldxili || $room == yuyuan || $room == oldyuyuan ]]; then
+if [[ $room == qiuying || $room == oldqiuying || $room == qiuzhi || $room == oldqiuzhi || $room == yanbo || $room == oldyanbo || $room == yunbo || $room == oldyunbo || $room == lanxiu || $room == oldlanxiu || $room == puying || $room == oldpuying || $room == xili || $room == oldxili || $room == yuyuan || $room == oldyuyuan ]]; then
     scene+=(-JinCiQuantingBench)
+    if [[ $room == qiuying || $room == oldqiuying ]]; then scene+=(-JinCiQiuyingBench); fi
+    if [[ $room == oldqiuying || $room == qiuzhi ]]; then scene+=(-JinCiOldQiuying); fi
     if [[ $room == qiuzhi || $room == oldqiuzhi ]]; then scene+=(-JinCiQiuzhiBench); fi
     if [[ $room == oldqiuzhi || $room == yanbo ]]; then scene+=(-JinCiOldQiuzhi); fi
     if [[ $room == oldyanbo || $room == yunbo ]]; then scene+=(-JinCiOldYanbo); fi
@@ -178,9 +180,12 @@ from Tools.check_playtest import inspect_altar, inspect_garden, inspect_hero, in
 
 log = Path(sys.argv[1])
 text = log.read_text(errors="replace")
-if sys.argv[2] in ("qiuzhi","oldqiuzhi","yanbo","oldyanbo","yunbo","oldyunbo","lanxiu","oldlanxiu","puying","oldpuying","xili","oldxili","yuyuan","oldyuyuan"):
+if sys.argv[2] in ("qiuying","oldqiuying","qiuzhi","oldqiuzhi","yanbo","oldyanbo","yunbo","oldyunbo","lanxiu","oldlanxiu","puying","oldpuying","xili","oldxili","yuyuan","oldyuyuan"):
     from Tools.check_playtest import inspect_apron, inspect_paving, inspect_roofs, inspect_walls
-    if sys.argv[2] in ("qiuzhi","oldqiuzhi"):
+    if sys.argv[2] in ("qiuying","oldqiuying"):
+        assert ("JC_ART_CAMERA eye=X=-12390.000 Y=4290.000 Z=3777.000 "
+                "target=X=-15058.000 Y=4740.000 Z=3150.000 fov=47.0") in text
+    elif sys.argv[2] in ("qiuzhi","oldqiuzhi"):
         assert ("JC_ART_CAMERA eye=X=-15759.000 Y=5510.000 Z=3841.000 "
                 "target=X=-15058.000 Y=4740.000 Z=4047.000 fov=60.0") in text
     else:
@@ -190,14 +195,16 @@ if sys.argv[2] in ("qiuzhi","oldqiuzhi","yanbo","oldyanbo","yunbo","oldyunbo","l
     assert "JC_LIANJING trim=1" in text and "JC_LIANJING trim=0" not in text
     assert "JC_YUANCUI enabled=1" in text and "JC_YUANCUI enabled=0" not in text
     from Tools.check_playtest import inspect_grass, inspect_range
-    inspect_range(log.stem, text, active=sys.argv[2] in ("qiuzhi","oldqiuzhi","yanbo","oldyanbo","yunbo","oldyunbo","lanxiu"))
-    reeds = sys.argv[2] in ("qiuzhi","oldqiuzhi","yanbo","oldyanbo","yunbo","oldyunbo","lanxiu","oldlanxiu","puying")
-    inspect_garden(log.stem, text, ("walk",), puying=reeds, qiuzhi=sys.argv[2]=="qiuzhi")
+    inspect_range(log.stem, text, active=sys.argv[2] in ("qiuying","oldqiuying","qiuzhi","oldqiuzhi","yanbo","oldyanbo","yunbo","oldyunbo","lanxiu"))
+    reeds = sys.argv[2] in ("qiuying","oldqiuying","qiuzhi","oldqiuzhi","yanbo","oldyanbo","yunbo","oldyunbo","lanxiu","oldlanxiu","puying")
+    inspect_garden(log.stem, text, ("walk",), puying=reeds, qiuzhi=sys.argv[2] in ("qiuying","oldqiuying","qiuzhi"))
     inspect_grass(log.stem, text, puying=reeds)
     edition = "Xili" if reeds or sys.argv[2] in ("oldpuying","xili") else "Baigu"
     if sys.argv[2] in ("oldyanbo","yunbo"):
         edition = "Yunbo"
-    elif sys.argv[2] in ("qiuzhi","oldqiuzhi","yanbo"):
+    elif sys.argv[2]=="qiuying":
+        edition = "Qiuying"
+    elif sys.argv[2] in ("oldqiuying","qiuzhi","oldqiuzhi","yanbo"):
         edition = "Yanbo"
     inspect_springs(log.stem, text, edition=edition)
     inspect_apron(log.stem, text)

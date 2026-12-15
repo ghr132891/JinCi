@@ -123,6 +123,53 @@ E="/Users/Shared/Epic Games/UE_5.9/Engine"
     -run=pythonscript -script="$PWD/Tools/suhen_water.py" -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
 ```
 
+## 1.79 秋影 · 金叶树落在水中的轮廓
+
+走到北院池边向东看，岸上金叶树和青柏的倒影可以分别追溯到各自的树干。再从南池回望石拱门，或在水镜台与山门间沿浅池走动，看波纹如何切开金叶、朱柱和灯笼。九座浅池共用[秋影水面](../Content/Qiuying/M_QiuyingWater.uasset)，各自只取方向和位置合适的树。教学池与退水鱼沼保持原有表现。
+
+### 从实机网格到倒影
+
+1. [步道生成逻辑](../Source/JinCi/GardenLife.cpp)沿用[秋枝的实景参考和树形](GardenLife.md)。开发版串行生成时可以逐株导出树皮、独立扇叶和叶簇在本次生长中追加的三角面。导出发生在地面落叶生成之前，保留真实方位、尺寸、顶点色与遮罩坐标。正常游玩不写这些缓存，发行版不编入导出代码。
+2. [图集生成器](../Tools/qiuying_bake.mjs)按树高归一化，沿八个方位分别进行深度测试并用林汀的扇叶遮罩去掉枝间空隙。每个方向在 512 × 512 格内采样，缩小后每格 256 × 256。八株树共用一张 [2048 × 2048 图集](../Content/Qiuying/T_QiuyingTrees.uasset)。八行依次对应山门两株、水镜台、北亭侧后方、北池、南池、南院三池尽头和献殿前的金叶树。全部 64 格均检查了叶缘到边界的留空。
+3. [水面材质](../Tools/qiuying_import.py)根据池心选出两至三株候选树。以相机到树干的方位在相邻两格间插值，再用波面法线计算反射线与树干所在平面的交点。树梢叠加轻微摆动，树根保持固定。反射线没有落入树冠范围时跳过图集采样。山门和水镜台遮住后方的部分枝叶，近处柏影、池岸和睡莲仍按原有顺序叠加。
+
+这是静态网格的多角度近似。每格使用相同的仰角，贴岸仰视、两株树冠重叠或从建筑侧面斜看时，叶片位置和遮挡可能与实景有差异。风动没有逐片复制岸上的实时变形。更改树位、树高或分枝算法后需重做图集并复核材质中的树位表。
+
+### 复核
+
+开发版加 `-JinCiOldQiuying` 回看 1.78。离线页 `Saved/ArtReview/JinCi-Qiuying-1.79.html` 包含 22 组 1600 × 1000 同机位实拍。八株树的实际网格、步道地被和远景树冠校验值在两版中保持一致。北池、南院、水镜台、山门和贴水近景的像素变化分别为 4.88%、3.96%、3.50%、2.62% 和 10.44%。按任一颜色通道差值大于 8 统计，新版串行与并行复拍在五个机位的最大差异为 0.00019%。[北池贴水性能记录](Performance.md)单独测量水面占据大部分画面时的开销。
+
+短片 `Saved/ArtReview/JinCi-Qiuying-1.79.mp4` 包含上述五个机位，每段 90 帧，共 15 秒。[动态检查](../Tools/yunbo_motion.mjs)在 1280 × 800 原帧的中央水面与对岸分开抽样。水面邻帧平均绝对亮度差的中位数为 0.754 至 0.866，五个镜头都高于对应的岸上区域。没有检出水面停滞或邻帧亮度突跳。另通过了主线与潜行路线、键盘跨进程存读档、四种终战及 41 张实机截图检查。
+
+### 复现
+
+从工程根目录执行。使用已提交的 UE 资源时只需运行下面的检查。拍摄前关闭其他 UE 游戏实例。图集与画面检查使用 sharp，页面检查另需 Playwright。
+
+```bash
+set -e
+bash Tools/jinci.sh build
+python3 -B -m unittest discover -s Prep/UE59
+E="/Users/Shared/Epic Games/UE_5.9/Engine"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+    -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail \
+    -run=pythonscript -script="$PWD/Tools/qiuying_import.py" -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+for side in before after serial; do
+    bash Tools/quanting_study.sh "$side" --qiuying
+done
+node Tools/qingbo_compare.mjs --qiuying --check
+bash Tools/qingbo_reel.sh --qiuying
+node Tools/yunbo_motion.mjs --qiuying
+```
+
+在缺少秋影资源的工程副本中，编译后先运行以下三步，再给上面的 UE 材质命令追加 `-JinCiQiuyingApply`。现有图集不会被脚本覆盖。若只更新材质图，可在副本中同时传入 `-JinCiQiuyingApply -JinCiQiuyingRebuild`。
+
+```bash
+python3 -B Tools/linting_fan.py
+JINCI_BAKE_TREES=1 bash Tools/quanting_study.sh before --qiuying
+node Tools/qiuying_bake.mjs
+node Tools/qiuying_bake.mjs --check
+```
+
 ## 1.77 檐波 · 长池、院门与北亭
 
 沿中轴走到长池，先顺着水面看献殿两侧的红柱和格扇，再回头看水镜台。北院可以对照亭前的两排柱子和六盏灯。山门背面只映出深色门板和中间的通道。九座浅池使用同一个[檐波材质](../Content/Yanbo/M_YanboWater.uasset)，具体能看到哪些构件取决于视线、池岸与水波。水镜台教学池和会退水的鱼沼继续使用各自的材质。

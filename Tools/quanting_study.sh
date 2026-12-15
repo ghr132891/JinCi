@@ -12,10 +12,22 @@ tree=SM_QingboCypress
 grove=M_Spray
 workers=1
 case "${2:-}:$side" in
+    --qiuying:before|--qiuying:after|--qiuying:serial)
+        edition=Qiuying; version=1.79
+        tree=SM_BaiyinCypress; grove=M_LintingGrove; water=M_QiuyingWater
+        opts+=(-JinCiQiuyingStudy)
+        if [[ $side == before ]]; then
+            opts+=(-JinCiOldQiuying); water=M_YanboWater
+            if [[ ${JINCI_BAKE_TREES:-0} == 1 ]]; then
+                mkdir -p Saved/Qiuying/trees
+                opts+=(-JinCiQiuyingBake -JinCiSerialBeds); workers=0
+            fi
+        fi
+        if [[ $side == serial ]]; then opts+=(-JinCiSerialBeds); workers=0; fi ;;
     --qiuzhi:before|--qiuzhi:after|--qiuzhi:serial)
         edition=Qiuzhi; version=1.78
         tree=SM_BaiyinCypress; grove=M_LintingGrove; water=M_YanboWater
-        opts+=(-JinCiQiuzhiStudy)
+        opts+=(-JinCiOldQiuying -JinCiQiuzhiStudy)
         if [[ $side == before ]]; then opts+=(-JinCiOldQiuzhi); fi
         if [[ $side == serial ]]; then opts+=(-JinCiSerialBeds); workers=0; fi ;;
     --yanbo:before|--yanbo:after|--yanbo:serial)
@@ -163,9 +175,10 @@ case "${2:-}:$side" in
         elif [[ $side == serial ]]; then
             opts+=(-JinCiSerialBeds); workers=0
         fi ;;
-    *) echo "Usage: bash Tools/quanting_study.sh [before|after|serial] [--qiuzhi|--yanbo|--yunbo|--lanxiu|--puying|--baiyin|--linting|--hanfang|--qingjie|--suhen|--taigen|--qinglu|--qiye|--jianbo|--lianjing|--shuying|--cuiyu|--yuancui|--baigu|--yingling|--yanying|--yuyuan|--xili]"; exit 2 ;;
+    *) echo "Usage: bash Tools/quanting_study.sh [before|after|serial] [--qiuying|--qiuzhi|--yanbo|--yunbo|--lanxiu|--puying|--baiyin|--linting|--hanfang|--qingjie|--suhen|--taigen|--qinglu|--qiye|--jianbo|--lianjing|--shuying|--cuiyu|--yuancui|--baigu|--yingling|--yanying|--yuyuan|--xili]"; exit 2 ;;
 esac
 out="Saved/ArtReview/$version/$side"
+if [[ $edition == Qiuying && $side == before && $workers == 0 ]]; then out=Saved/Qiuying/bake; fi
 mkdir -p "Saved/$edition/study" "$out"
 take=$(mktemp -d "Saved/$edition/study-XXXXXX")
 log="$take/scene.txt"
@@ -181,13 +194,16 @@ touch "$take/started"
 if grep -E 'JC_FAIL|: Error:|Fatal error:|Failed to compile Material|missing usage flag' "$log"; then exit 1; fi
 # Since Lanxiu the same Puying beds are used on both sides.
 capture=$edition
+if [[ $water == M_QiuyingWater ]]; then
+    grep -F 'JC_QIUYING pools=9 profile=1281x3 material=M_QiuyingWater' "$log"
+fi
 if [[ $water == M_YanboWater ]]; then
     grep -F 'JC_YANBO pools=9 profile=1281x3 material=M_YanboWater' "$log"
 elif grep -F 'JC_YANBO ' "$log"; then exit 1; fi
 if [[ $water == M_YunboWater ]]; then
     grep -F 'JC_YUNBO pools=9 profile=1281x3 material=M_YunboWater' "$log"
 elif grep -F 'JC_YUNBO ' "$log"; then exit 1; fi
-if [[ $capture == Lanxiu || $capture == Yunbo || $capture == Yanbo || $capture == Qiuzhi ]]; then
+if [[ $capture == Lanxiu || $capture == Yunbo || $capture == Yanbo || $capture == Qiuzhi || $capture == Qiuying ]]; then
     if [[ $capture == Lanxiu && $side == before ]]; then
         if grep -F 'JC_LANXIU ' "$log"; then exit 1; fi
     else
@@ -243,7 +259,7 @@ if [[ $edition == Taigen || $edition == Qinglu || $edition == Qiye || $edition =
                 if [[ $edition == Puying || $edition == Xili || $edition == Yuyuan || $edition == Yanying || $edition == Yingling || $edition == Baigu || $edition == Yuancui || ( $edition == Cuiyu && $side != before ) ]]; then walk=1153244; fi
                 branches=111960
                 if [[ $edition == Puying || $edition == Xili || $edition == Yuyuan || $edition == Yanying || $edition == Yingling || ( $edition == Baigu && $side != before ) ]]; then walk=1173524; branches=132240; fi
-                if [[ $capture == Qiuzhi && $side != before ]]; then
+                if [[ $capture == Qiuying || ( $capture == Qiuzhi && $side != before ) ]]; then
                     branches=168672
                     grep -E 'JC_YUANCUI_CHECK beds=10 verts=127680 far=85120 near=170240 bytes=[0-9]+ hash=[a-f0-9]+ invalid=0' "$log"
                 fi
@@ -254,7 +270,7 @@ if [[ $edition == Taigen || $edition == Qinglu || $edition == Qiye || $edition =
             if [[ $edition == Puying && ( $capture != Puying || $side != before ) ]]; then
                 grass=M_PuyingLeaf
                 moving=581355; walk=1359704
-                if [[ $capture == Qiuzhi && $side != before ]]; then walk=1453256; fi
+                if [[ $capture == Qiuying || ( $capture == Qiuzhi && $side != before ) ]]; then walk=1453256; fi
                 grep -F "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=165" "$log"
             elif grep -F "JC_PUYING tufts=" "$log"; then exit 1; fi
             grep -F "JC_QIYE leaves=1148 seams=36" "$log"
@@ -271,7 +287,7 @@ if [[ $edition == Taigen || $edition == Qinglu || $edition == Qiye || $edition =
     fi
     grep -F "JC_GARDEN_ZONE zone=walk batches=40 triangles=$walk ready=1" "$log"
     foliage=207264
-    if [[ $capture == Qiuzhi && $side != before ]]; then foliage=237504; fi
+    if [[ $capture == Qiuying || ( $capture == Qiuzhi && $side != before ) ]]; then foliage=237504; fi
     grep -F "JC_HANFANG_CHECK zone=walk floral=83248 foliage=$foliage invalid=0" "$log"
     grep -F 'JC_SUHEN channels=3 traces=16 material=M_SuhenWater' "$log"
     grep -F "JC_QINGJIE strips=10 slabs=1834 triangles=73360" "$log"
@@ -315,6 +331,10 @@ log=file.read_text(errors='replace')
 if sys.argv[3] in ('Baigu','Yuancui','Cuiyu','Shuying'):
     views='Pine Needle Crook Canopy ShadeTree Rim Trunk Gold StageMirror Echo North South'.split()
     source=Path('Saved/Shuying/study')
+    zones=[('walk',40)]
+elif sys.argv[3]=='Qiuying':
+    views='GoldPool SouthGold StageGold GateGold FanWater OfferingPool StagePool PorchPool SidePool ReturnPool AutumnBank Gold Fan LongSky RippleRange NorthWater EastWater VeilPool Springs Slate North South'.split()
+    source=Path('Saved/Qiuying/study')
     zones=[('walk',40)]
 elif sys.argv[3]=='Qiuzhi':
     views='Gold Fan AmberBole AutumnBank SouthFan GateFan OfferingPool StagePool PorchPool SidePool ReturnPool SouthRange Pine Needle North South Springs'.split()
