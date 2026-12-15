@@ -123,6 +123,42 @@ E="/Users/Shared/Epic Games/UE_5.9/Engine"
     -run=pythonscript -script="$PWD/Tools/suhen_water.py" -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
 ```
 
+## 1.70 映伶 · 水镜台的纸偶倒影
+
+玩家从山门走来，先看到裙边倒映在金环内侧。绕到戏台下回望山门，水中能看到背面的蓝色衣褶。从侧面经过时，剪影随视线变窄。未改变水深、锁定点、通行碰撞、教学提示环或原有的双重趟水波纹。水镜台前的教学浅池是游戏设计的一部分。
+
+[原始纸偶模型](JinCi_Prelude.blend) 高 195 厘米、厚约 8.84 厘米。[烘焙脚本](../Tools/yingling_bake.py) 用 Blender 的正交相机从模型两侧分别渲染一张 512 × 512 的透明纹理，覆盖 208 厘米见方的范围，保留袖口、头饰与裙摆的间隙。两张图与[反射材质](../Content/Yingling/M_YinglingWater.uasset) 已接入 UE 工程。
+
+[纸偶组件](../Source/JinCi/RiverNotes.cpp) 完成动画后，[水镜台](../Source/JinCi/TempleWalk.cpp) 将脚下原点和两个局部轴传给动态材质。每个水面像素按扰动后的法线计算反射射线，求它与纸偶中心平面的交点，在纸偶局部坐标里取得服饰颜色和透明度。射线方向决定显示哪一面。接近侧视时渐隐，避免两面在狭小区域反复切换。波纹、视角、角色趟水和纸偶升降都会影响倒影。戏台与院墙继续复用鉴波环境图。
+
+这套做法适合薄片式纸偶。极斜视角下无法还原各层衣片之间的视差。纸偶纹理的照明来自烘焙，玩家、教学环和其他移动物体仍未加入这块水面的反射。开发版加 `-JinCiOldYingling` 回看柏骨。
+
+### 复拍与检查
+
+```bash
+set -e
+for side in before after serial; do
+    bash Tools/quanting_study.sh "$side" --yingling
+done
+node Tools/qingbo_compare.mjs --yingling --check
+bash Tools/qingbo_reel.sh --yingling
+node Tools/suhen_motion.mjs --yingling
+```
+
+在 `Saved/ArtReview` 打开 `JinCi-Yingling-1.70.html` 或 `JinCi-Yingling-1.70.mp4`。12 组实机对照采用相同的镜头参数。旧版、新版与串行复拍的 40 组步道网格保持一致。按任一 RGB 通道差值大于 8 计，「纸偶脚下」1600 × 1000 图像的下半部有 91,740 个变化像素，上半部仅有 1 个。「回望山门」下方 400 行有 35,312 个变化像素，其余部分为 2 个。南北两院、隔水看柏与蒲草机位均未检出超过该阈值的变化。固定与行走镜头的对照见[性能记录](Performance.md)。
+
+### 材质重建
+
+已有 UE 资产时只需运行第二条命令检查材质。缺少资产的工程副本可先执行烘焙，再在 `-JinCiDetail` 后追加 `-JinCiYinglingApply` 创建缺失的纹理与材质。脚本保留已有 UE 资产和 Blender 源文件。鉴波的环境贴图、淤泥贴图和水波法线必须已存在。
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender --background Art/JinCi_Prelude.blend --python-exit-code 1 --python Tools/yingling_bake.py
+E="/Users/Shared/Epic Games/UE_5.9/Engine"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+    -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail \
+    -run=pythonscript -script="$PWD/Tools/yingling_water.py" -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+```
+
 ## 1.64 鉴波 · 水镜台前的浅池
 
 沿山门中轴走到戏台，先在池外观察两侧的柱影，再走向纸偶，斜看金环外侧的水纹和池底石缝。走到右侧拓印架前，水面能映出红柱和灯窗。从台下回望山门时，能看到来路和天光。水镜台前的可涉水浅池属于游戏的纸偶教学空间，尺寸和水深服务于玩法。

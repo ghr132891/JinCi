@@ -1556,3 +1556,31 @@ python3 -B Tools/frame_report.py --fixed-view Saved/Refine/Bark{Old,New}{1..4}.c
 python3 -B Tools/frame_report.py --pool --fixed-view Saved/Refine/BarkOld{1..4}.csv
 python3 -B Tools/frame_report.py --pool --fixed-view Saved/Refine/BarkNew{1..4}.csv
 ```
+
+## 1.70 映伶 · 纸偶反射的水面开销
+
+UE 5.9.0 Mac Development，Apple M4、24 GB、Metal。使用水镜台纸偶近景和沿中轴行走的两条对照，分辨率 1920 × 1080，垂直同步和帧率上限关闭。固定镜头对准金环前的水面，移动镜头每帧沿中轴前进 8 厘米。两组均保留柏骨枝干、远翠叶冠切换、敛景投影和相同的趟水波纹。
+
+同进程中交替绑定鉴波与映伶两种材质，逐段核对材质和相机。每次预热 120 帧，再按 ABBA、BAAB 顺序采集八段，每段 100 帧，保留第 24 至 95 帧。每个镜头重复两次，每种材质合计 576 帧。P95 按合并后的原始帧耗计算。若某个 GPU 分项缺少时间戳，同一相位的八段一起排除，全帧时间保留。
+
+| 镜头 | 水面材质 | 平均帧时 | P95 | GPU | 基础着色 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 纸偶前固定 | 鉴波 | 31.819 | 34.705 | 31.262 | 6.341 |
+| 纸偶前固定 | 映伶 | 31.510 | 34.307 | 30.974 | 6.304 |
+| 沿中轴行走 | 鉴波 | 36.904 | 40.087 | 36.195 | 9.513 |
+| 沿中轴行走 | 映伶 | 36.859 | 39.937 | 36.174 | 9.491 |
+
+固定机位两次平均帧时分别减少 0.524 和 0.093 毫秒。行走两次分别减少 0.010 和 0.079 毫秒，合并约为每秒 27.13 帧。两轮行走的阴影深度耗时均接近 10 毫秒。新增反射没有测到明显的稳态帧耗回退，差异也不足以说明带来了稳定提速。
+
+本表时间单位为毫秒。两个模式都加载两种材质，并持续更新纸偶变换。结果主要比较切换水面着色的影响，没有单独测出材质参数更新和纹理常驻的成本。新视图来自两张 512 × 512 纹理，运行时没有新增场景捕捉相机。
+
+复测时使用未占用的采集名。
+
+```bash
+set -e
+bash Tools/water_pair.sh Focus paper
+bash Tools/water_pair.sh Walk crossing
+bash Tools/water_pair.sh Walk2 crossing
+bash Tools/water_pair.sh Focus2 paper
+python3 -B Tools/water_pair.py Saved/Yingling/{Focus,Walk,Walk2,Focus2}.csv
+```

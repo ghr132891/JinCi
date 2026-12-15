@@ -88,10 +88,10 @@ return env*float3(.93,1.03,1.06)*fres*shade + float3(.82,.96,.89)*(.021*contact+
 """
 
 
-def build(tex):
-    g.M='/Game/Jianbo'
+def build(tex, *, folder='/Game/Jianbo', label='JianboWater', reflection=None):
+    g.M=folder
     g.folder='/Game/Courtyard'
-    g.start('JianboWater')
+    g.start(label)
     g.mat.set_editor_property('two_sided',False)
     g.mat.set_editor_property('tangent_space_normal',False)
     p=g.node('WorldPosition',-3700,-330)
@@ -119,7 +119,12 @@ return P.xy+(.5+11.*smoothstep(0.,88.,min(gap.x,gap.y)))*(dir.xy/max(.52,-dir.z)
     g.output(g.code('Submerged flagstones',BED,-829,92,P=p,Box=box,Eye=eye,Wave=wave,BedXY=xy,
                     Silt=silt,Dust=(silt,'A')),'BASE_COLOR')
     dome=g.node('TextureObject',-1890,-745,texture=tex,sampler_type=u.MaterialSamplerType.SAMPLERTYPE_COLOR)
-    g.output(g.code('Theatre and courtyard',DOME,-914,-651,P=p,Box=box,Eye=eye,Wave=wave,Dome=dome),'EMISSIVE_COLOR')
+    if reflection:
+        source, extra = reflection(param)
+    else:
+        source, extra = DOME, {}
+    g.output(g.code('Theatre and courtyard',source,-914,-651,P=p,Box=box,Eye=eye,Wave=wave,
+                    Dome=dome,**extra),'EMISSIVE_COLOR')
     g.output(g.code('Ripple roughness','return .192+.062*smoothstep(.75,6.,Wave.w);',-550,559,1,Wave=wave),'ROUGHNESS')
     g.scalar(.047,'SPECULAR',739)
     g.finish()

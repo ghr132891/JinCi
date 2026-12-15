@@ -53,6 +53,22 @@ class PairedCaptureTests(unittest.TestCase):
             with self.assertRaises(AssertionError):
                 pair.verify_switches(log.replace(old, new, 1))
 
+    def test_paper_reflection_blocks(self):
+        log = ('LogInit: Command Line: -JinCiPaperPair -JinCiTrackPair -ResX=1920 '
+               '-ResY=1080 -novsync -csvGpuStats -ExecCmds="t.MaxFPS 0"\n'
+               'JC_TRACK paper frames=100\nJC_LIANJING trim=1 casts=19 total=40 changed=21 reset=1\n'
+               'JC_YUANCUI enabled=1 far=8 beds=9 saved=53760 changed=8 reset=1\n'
+               'JC_YINGLING x=-19800.0 y=0.0 z=3611.47 nx=-1.0000 ny=-0.0045 roll=-0.0027\n'
+               'JC_YINGLING x=-19800.0 y=0.0 z=3614.97 nx=-0.9962 ny=-0.0871 roll=-0.0231\n')
+        for i, mode in enumerate(pair.ORDER):
+            mat = 'Yingling' if mode else 'Jianbo'
+            log += f'JC_WATER_PAIR block={i} mode={mode} bound=1 material=MID_M_{mat}Water_0\n'
+        self.assertTrue(pair.verify_switches(log))
+        for old, new in [('M_YinglingWater', 'M_JianboWater'), ('enabled=1', 'enabled=0'),
+                         ('M_JianboWater', 'M_Spring'), ('trim=1', 'trim=0')]:
+            with self.assertRaises(AssertionError):
+                pair.verify_switches(log.replace(old, new, 1))
+
     def test_canopy_blocks(self):
         log = ('LogInit: Command Line: -JinCiCanopyPair -JinCiTrackPair -ResX=1920 '
                '-ResY=1080 -novsync -csvGpuStats -ExecCmds="t.MaxFPS 0"\n'

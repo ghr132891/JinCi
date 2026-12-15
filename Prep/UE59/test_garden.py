@@ -29,7 +29,7 @@ PREPARED = (line(1, "JC_LINTING_BARK material=M_BaiguBark")
 SPRINGS = (TREES + PREPARED + line(1, "JC_QUANTING_POOLS count=9 material=M_HanfangWater")
            + line(1, "JC_QUANTING_LILIES count=45 mesh=SM_QuantingLily collision=0")
            + line(1, "JC_QUANTING_ZONE zone=walk workers=1 material=M_QuantingLeaf"))
-APRON = line(1, "JC_JIANBO material=M_JianboWater size=796x1008 collision=0")
+APRON = line(1, "JC_JIANBO material=M_YinglingWater size=796x1008 collision=0")
 LITTER = line(1, "JC_QIYE leaves=1148 seams=36")
 GRASS = LITTER + line(1, 'JC_QINGLU beds=41 blades=2870 batches=10 material=M_QiyeLeaf')
 ROOTS = line(1, "JC_TAIGEN trees=20 faces=29760 invalid=0") + line(1,"JC_TAIGEN_ANCHORS materials=3")
@@ -276,12 +276,25 @@ class GardenTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             check.inspect_crossing("sneak",note+start+end)
 
+    def test_paper_motion(self):
+        poses = (line(1, "JC_YINGLING x=-19800.0 y=0.0 z=3611.47 nx=-1.0000 ny=-0.0045 roll=-0.0027")
+                 + line(31, "JC_YINGLING x=-19800.0 y=0.0 z=3614.97 nx=-0.9962 ny=-0.0871 roll=-0.0231"))
+        check.inspect_paper_motion("moving", poses)
+        for old, new in (("-19800.0","-19850.0"), ("-0.9962","0.9962"), ("3614.97","3620"),
+                         ("-0.0231","0.0231"), ("-0.0045","-0.0871")):
+            with self.assertRaises(ValueError):
+                check.inspect_paper_motion("bad", poses.replace(old,new))
+        old = PAVING + APRON.replace("M_YinglingWater","M_JianboWater")
+        check.inspect_apron("legacy", old, legacy=True)
+        with self.assertRaises(ValueError):
+            check.inspect_apron("wrong", old)
+
     def test_apron(self):
         first = line(2, "JC_JIANBO_STEP slot=0 x=-388.1 y=-48.1")
         second = line(3, "JC_JIANBO_STEP slot=1 x=-293.4 y=-48.1")
         check.inspect_apron("still", PAVING + APRON)
         check.inspect_apron("play", PAVING + APRON + first + second, crossing=True)
-        for bad in ("", APRON*2, APRON.replace("collision=0","collision=1"), APRON.replace("M_JianboWater","M_Spring")):
+        for bad in ("", APRON*2, APRON.replace("collision=0","collision=1"), APRON.replace("M_YinglingWater","M_Spring")):
             with self.assertRaises(ValueError):
                 check.inspect_apron("still", PAVING + bad)
         for bad in ("", first, second + first, first + first, first + second.replace("-48.1", "501.2")):

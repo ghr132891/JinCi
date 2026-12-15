@@ -28,6 +28,7 @@ class ARiverNotes : public AActor
 public:
     ARiverNotes();
     bool Build();
+    FTransform PaperPose() const;
     void Refresh(const JinCi::Prologue& Pages,bool Approach,bool Low,float Clock);
 private:
     UPROPERTY()

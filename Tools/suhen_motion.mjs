@@ -1,5 +1,5 @@
 // Inspect a still-camera shot before video compression.
-// Run after Tools/qingbo_reel.sh with the same --suhen, --qinglu, --qiye or --jianbo flag.
+// Run after Tools/qingbo_reel.sh with the same --suhen, --qinglu, --qiye --jianbo or --yingling flag.
 import {createRequire} from 'node:module';
 import {homedir} from 'node:os';
 import {join} from 'node:path';
@@ -22,11 +22,11 @@ function region(a,b,x,y,w,h) {
   }
   return delta/(w*h);
 }
-const leaves=[], tips=[], paving=[], water=[];
+const leaves=[], tips=[], paving=[], water=[], costume=[], stone=[];
 const steps=[], spans=[], window=[];
 const edition = process.argv[2] ?? '--suhen';
-assert(['--suhen','--qinglu','--qiye','--jianbo'].includes(edition));
-const [name, start] = edition === '--jianbo' ? ['Jianbo',90] : edition === '--qiye' ? ['Qiye',90] : edition === '--qinglu' ? ['Qinglu',90] : ['Suhen',180];
+assert(['--suhen','--qinglu','--qiye','--jianbo','--yingling'].includes(edition));
+const [name, start] = edition === '--yingling' ? ['Yingling',90] : edition === '--jianbo' ? ['Jianbo',90] : edition === '--qiye' ? ['Qiye',90] : edition === '--qinglu' ? ['Qinglu',90] : ['Suhen',180];
 for (let frame=start;frame<start+90;frame++) {
   const file='Saved/'+name+'/reel/'+name+'_'+String(frame).padStart(4,'0')+'.png';
   const {data,info}=await sharp(file).greyscale().raw().toBuffer({resolveWithObject:true});
@@ -37,7 +37,13 @@ for (let frame=start;frame<start+90;frame++) {
   if(window.length===30) {
     const prev=window.shift();
     spans.push(difference(data,prev));
-    if(name==='Jianbo') water.push(region(data,prev,800,583,410,175));
+    if(name==='Yingling') {
+      // Reflected sleeve and waist, below the rotating lesson ring. The dry
+      // stone path above the pool is a control for whole-frame camera drift.
+      costume.push(region(data,prev,490,567,207,176));
+      stone.push(region(data,prev,65,119,142,31));
+    }
+    if(name==='Jianbo'||name==='Yingling') water.push(region(data,prev,800,583,410,175));
     // Same Fibres camera in both editions. Use nearby stone as the noise floor.
     if(name==='Qiye'||name==='Qinglu') {
       leaves.push(region(data,prev,305,625,231,150));
@@ -63,4 +69,10 @@ if(leaves.length) {
 if(water.length) {
   console.log('ECHO pairs=%d water=%s',water.length,mean(water).toFixed(3));
   assert(mean(water)>.25,'水镜台池面缺少波动');
+}
+
+if(costume.length) {
+  console.log('PAPER pairs=%d costume=%s stone=%s', costume.length,
+              mean(costume).toFixed(3), mean(stone).toFixed(3));
+  assert(mean(costume) > mean(stone)+.25,'请复查水中纸偶的运动与机位稳定性');
 }

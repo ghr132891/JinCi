@@ -71,6 +71,11 @@ bool ARiverNotes::Build()
     return Clear==UE_ARRAY_COUNT(Trees);
 }
 
+FTransform ARiverNotes::PaperPose() const
+{
+    return Puppet ? Puppet->GetComponentTransform() : FTransform::Identity;
+}
+
 void ARiverNotes::Refresh(const JinCi::Prologue& Progress,bool Approach,bool Low,float Clock)
 {
     if (!Puppet) return;

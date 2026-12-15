@@ -25,7 +25,7 @@ room=${2:-court}
 scene=(-JinCiCourt)
 expected='JC_BENCH point=court pitch=-10 yaw=0 input=0 save=0'
 if [[ $room == baigu || $room == oldbaigu ]]; then
-    scene+=(-JinCiQuantingBench -JinCiShuyingBench)
+    scene+=(-JinCiOldYingling -JinCiQuantingBench -JinCiShuyingBench)
     if [[ $room == oldbaigu ]]; then scene+=(-JinCiOldBaigu); fi
     expected='JC_BENCH point=springs input=0 save=0'
 elif [[ $room == cuiyu || $room == oldcuiyu || $room == shuying || $room == oldshuying ]]; then
@@ -178,7 +178,7 @@ if sys.argv[2] in ("baigu","oldbaigu","cuiyu","oldcuiyu","shuying","oldshuying")
     if sys.argv[2] in ("baigu","oldbaigu"):
         assert "JC_YUANCUI enabled=1" in text and "JC_YUANCUI enabled=0" not in text
     inspect_springs(log.stem, text, edition="Baigu" if sys.argv[2]=="baigu" else "Hanfang")
-    inspect_apron(log.stem, text)
+    inspect_apron(log.stem, text, legacy=True)
 elif sys.argv[2] in ("jianbo","oldjianbo","qiye","oldqiye","qinglu","oldqinglu","taigen","oldtaigen","suhen","oldsuhen","qingjie","hanfang","linting","baiyin","springs","oldsprings"):
     camera = ("JC_ART_CAMERA eye=X=-15420.000 Y=-5870.000 Z=3802.000 "
               "target=X=-12500.000 Y=-7300.000 Z=3660.000 fov=68.0")
@@ -217,7 +217,7 @@ elif sys.argv[2] in ("jianbo","oldjianbo","qiye","oldqiye","qinglu","oldqinglu",
                   "target=X=-19785.000 Y=15.000 Z=3613.000 fov=65.0")
         if sys.argv[2]=="jianbo":
             from Tools.check_playtest import inspect_apron
-            inspect_apron(log.stem, text)
+            inspect_apron(log.stem, text, legacy=True)
         else:
             assert "JC_JIANBO " not in text
     if camera not in text or "JC_LIGHT region=approach sun=9.05 yaw=34.0 csm=14600 ao=68" not in text:

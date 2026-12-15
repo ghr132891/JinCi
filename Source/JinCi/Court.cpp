@@ -373,6 +373,8 @@ void ACourtRunner::BeginPlay()
         Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiTarnStudy")) ? 170 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiCuiyuReel")) ? 423 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiShuyingStudy")) ? 422 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiYinglingStudy")) ? 418 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiYinglingReel")) ? 419 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiJianboStudy")) ? 418 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiJianboReel")) ? 419 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiJianboProbe")) ? 420 :
@@ -507,7 +509,8 @@ void ACourtRunner::BeginPlay()
             WaterPair=FParse::Param(FCommandLine::Get(),TEXT("JinCiWaterPair"));
             ShadowPair=FParse::Param(FCommandLine::Get(),TEXT("JinCiShadowPair"));
             CanopyPair=FParse::Param(FCommandLine::Get(),TEXT("JinCiCanopyPair"));
-            TrackPair=(ShadowPair || CanopyPair) && FParse::Param(FCommandLine::Get(),TEXT("JinCiTrackPair"));
+            PaperPair=FParse::Param(FCommandLine::Get(),TEXT("JinCiPaperPair"));
+            TrackPair=(ShadowPair || CanopyPair || PaperPair) && FParse::Param(FCommandLine::Get(),TEXT("JinCiTrackPair"));
             if (TrackPair)
             {
                 UE_LOG(LogTemp,Display,TEXT("JC_TRACK paper frames=100"));
@@ -1715,7 +1718,11 @@ void ACourtRunner::Pose(float Dt)
     if (Gallery) Gallery->Refresh(Crown,Time,WeightTime);
     Surface->Refresh(Watch,Time,Routes(Progress).MainGate && !Gallery && !Hall && !WalkIn,Sluice);
     if (WalkIn) WalkIn->UpdateApron(GetActorLocation(),GetCharacterMovement()->IsMovingOnGround(),Dt);
-    if (NotesActor) NotesActor->Refresh(Intro,WalkIn!=nullptr,Routes(Progress).MainGate,Time);
+    if (NotesActor)
+    {
+        NotesActor->Refresh(Intro,WalkIn!=nullptr,Routes(Progress).MainGate,Time);
+        if (WalkIn && JinCiGarden::Variant().Yingling) WalkIn->ReflectPaper(NotesActor->PaperPose());
+    }
 }
 
 void ACourtRunner::Tick(float Dt)
@@ -1728,7 +1735,7 @@ void ACourtRunner::Tick(float Dt)
     if (FixedView) PC->SetControlRotation(FRotator(-10,0,0));
     else if ((!Testing || ArchiveTest || GamepadTest) && !Capturing) Controls(*PC,Dt);
 #if !UE_BUILD_SHIPPING
-    if (FixedView && WalkIn && (WaterPair || ShadowPair || CanopyPair))
+    if (FixedView && WalkIn && (WaterPair || ShadowPair || CanopyPair || PaperPair))
     {
         if (TrackPair)
         {
@@ -2259,13 +2266,18 @@ void ACourtRunner::TakeProof(float Dt)
                 }
             }
             else if (Boughs) Name=FString::Printf(TEXT("Shuying/study/JinCi_%s.png"),V.Label);
-            else if (Theatre && !Movie) Name=FString::Printf(TEXT("Jianbo/study/JinCi_%s.png"),V.Label);
+            else if (Theatre && !Movie)
+                Name=FParse::Param(FCommandLine::Get(),TEXT("JinCiYinglingStudy")) ?
+                    FString::Printf(TEXT("Yingling/study/JinCi_%s.png"),V.Label) :
+                    FString::Printf(TEXT("Jianbo/study/JinCi_%s.png"),V.Label);
             else if (Litter && !Movie) Name=FString::Printf(TEXT("Qiye/study/JinCi_%s.png"),V.Label);
             else if (Blades && !Movie) Name=FString::Printf(TEXT("Qinglu/study/JinCi_%s.png"),V.Label);
             else if (Roots && !Movie) Name=FString::Printf(TEXT("Taigen/study/JinCi_%s.png"),V.Label);
             else if (Roots || Blades || Litter || Theatre)
             {
-                Name=Theatre ? FString::Printf(TEXT("Jianbo/reel/Jianbo_%04d.png"),Take*Count+Offset)
+                Name=Theatre && JinCiGarden::Variant().Yingling ?
+                    FString::Printf(TEXT("Yingling/reel/Yingling_%04d.png"),Take*Count+Offset)
+                            : Theatre ? FString::Printf(TEXT("Jianbo/reel/Jianbo_%04d.png"),Take*Count+Offset)
                             : Litter ? FString::Printf(TEXT("Qiye/reel/Qiye_%04d.png"),Take*Count+Offset)
                             : Blades ? FString::Printf(TEXT("Qinglu/reel/Qinglu_%04d.png"),Take*Count+Offset)
                             : FString::Printf(TEXT("Taigen/reel/Taigen_%04d.png"),Take*Count+Offset);

@@ -247,7 +247,7 @@ private:
     UPROPERTY()
     TArray<TObjectPtr<class UStaticMeshComponent>> Pieces;
 #if !UE_BUILD_SHIPPING
-    bool WaterPair=false,ShadowPair=false,CanopyPair=false,TrackPair=false,ProfileTrim=false;
+    bool WaterPair=false,ShadowPair=false,CanopyPair=false,PaperPair=false,TrackPair=false,ProfileTrim=false;
 #endif
     int32 Stage=0, TestInput=0;
     float StageTime=0;

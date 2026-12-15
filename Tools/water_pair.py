@@ -19,8 +19,9 @@ def verify_switches(text):
     shadows = '-JinCiShadowPair' in command
     track = '-JinCiTrackPair' in command
     canopy = '-JinCiCanopyPair' in command
-    assert sum((shadows, canopy, '-JinCiWaterPair' in command)) == 1
-    assert track == ('JC_TRACK paper frames=100' in text) and (not track or shadows or canopy)
+    paper = '-JinCiPaperPair' in command
+    assert sum((shadows, canopy, paper, '-JinCiWaterPair' in command)) == 1
+    assert track == ('JC_TRACK paper frames=100' in text) and (not track or shadows or canopy or paper)
     assert all(k in command for k in ('-ResX=1920','-ResY=1080','-novsync','-csvGpuStats'))
     assert 't.MaxFPS 0' in text
     if not track:
@@ -29,7 +30,9 @@ def verify_switches(text):
     switches = re.findall(r'JC_WATER_PAIR block=(\d+) mode=(\d+) bound=1 material=(\S+)',text)
     assert [(int(i),int(m)) for i,m,_ in switches] == list(enumerate(ORDER))
     for _,mode,name in switches:
-        if shadows or canopy or int(mode):
+        if paper:
+            assert name.startswith('MID_M_YinglingWater_' if int(mode) else 'MID_M_JianboWater_')
+        elif shadows or canopy or int(mode):
             assert name.startswith('MID_M_JianboWater_')
         else:
             assert name=='M_Spring'
@@ -37,7 +40,12 @@ def verify_switches(text):
     changes = re.findall(r'JC_LIANJING trim=(\d+) casts=(\d+) total=40 changed=\d+ reset=(\d+)',text)
     for trimmed, count, _ in changes:
         assert (0 < int(count) < 40) if trimmed == '1' else (int(count) == 40)
-    if canopy:
+    if paper:
+        assert changes and all(t == '1' for t, _, _ in changes)
+        assert 'JC_YUANCUI enabled=1' in text and 'JC_YUANCUI enabled=0' not in text
+        from check_playtest import inspect_paper_motion
+        inspect_paper_motion('paired', text)
+    elif canopy:
         assert changes and all(t == '1' for t, _, _ in changes)
         blocks = text.split('JC_WATER_PAIR ')[1:]
         assert len(blocks) == len(ORDER)
@@ -72,7 +80,8 @@ def verify_switches(text):
 def load(path):
     text = path.with_suffix('.log').read_text(errors='replace')
     assert 'JC_BENCH point=springs input=0 save=0' in text
-    assert 'JC_JIANBO material=M_JianboWater size=796x1008 collision=0' in text
+    mat = "M_YinglingWater" if "-JinCiPaperPair" in text else "M_JianboWater"
+    assert f'JC_JIANBO material={mat} size=796x1008 collision=0' in text
     assert 'JC_LIGHT region=approach sun=9.05 yaw=34.0 csm=14600 ao=68' in text
     assert 'LogExit: Exiting.' in text and not re.search(r'JC_FAIL|: Error:|Failed to compile Material',text)
     track = verify_switches(text)

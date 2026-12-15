@@ -18,6 +18,7 @@ public:
     ATempleWalk();
     void Build();
     bool Ready() const;
+    void ReflectPaper(const FTransform& Pose);
     void UpdateApron(FVector Position,bool Grounded,float Dt);
 #if !UE_BUILD_SHIPPING
     bool ProfileApron(int32 Frame,bool Shadows);
@@ -30,7 +31,10 @@ private:
     TArray<TObjectPtr<UMaterialInterface>> Surfaces;
     UPROPERTY(Transient)
     TObjectPtr<class UMaterialInstanceDynamic> ApronWater;
+    UPROPERTY(Transient)
+    TObjectPtr<class UMaterialInstanceDynamic> ApronControl;
 #if !UE_BUILD_SHIPPING
+    int32 PaperFrames=0;
     class UStaticMeshComponent* ApronSheet=nullptr;
 #endif
     FVector2D ApronCentre=FVector2D::ZeroVector;

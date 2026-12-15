@@ -80,10 +80,23 @@ def inspect_roots(name, text, *, old_litter=False):
     require(rows == [f"JC_TAIGEN trees=20 faces={faces} invalid=0"], f"{name} 古柏根系、苔垫或几何验证异常")
 
 
-def inspect_apron(name, text, *, crossing=False):
+def inspect_paper_motion(name, text):
+    poses = re.findall(r"JC_YINGLING x=([-\d.]+) y=([-\d.]+) z=([-\d.]+) nx=([-\d.]+) ny=([-\d.]+) roll=([-\d.]+)", text)
+    require(len(poses) >= 2 and len(poses) == text.count("JC_YINGLING "), f"{name} 纸偶反射姿态缺失")
+    for row in poses:
+        x, y, z, nx, ny, roll = map(float, row)
+        require(x == -19800 and y == 0 and 3605 <= z <= 3617, f"{name} 纸偶反射位置异常")
+        require(nx < -.995 and abs(nx*nx + ny*ny - 1) < .0003 and
+                abs(roll + (z-3611)*.00581776) < .0002, f"{name} 反射朝向与纸偶动作不符")
+    require(len({p[2] for p in poses}) > 1 and len({p[4] for p in poses}) > 1,
+            f"{name} 纸偶倒影没有升降或转向")
+
+
+def inspect_apron(name, text, *, crossing=False, legacy=False):
     count = text.count("JC_TEMPLE_WALK pieces=")
     rows = re.findall(r"JC_JIANBO [^\r\n]+", text)
-    require(count and rows == ["JC_JIANBO material=M_JianboWater size=796x1008 collision=0"] * count,
+    mat = "M_JianboWater" if legacy else "M_YinglingWater"
+    require(count and rows == [f"JC_JIANBO material={mat} size=796x1008 collision=0"] * count,
             f"{name} 水镜台浅水材质、大小或碰撞异常")
     if crossing:
         steps = re.findall(r"JC_JIANBO_STEP slot=(\d+) x=([-\d.]+) y=([-\d.]+)", text)
@@ -224,6 +237,8 @@ def inspect_log(name, *markers, zones=("walk", "court")):
         inspect_paving(name, text)
         inspect_channels(name, text)
         inspect_apron(name, text, crossing=name in ("run","sneak"))
+        if name in ("run","sneak"):
+            inspect_paper_motion(name, text)
         inspect_roots(name, text)
         inspect_grass(name, text)
         inspect_springs(name, text)
