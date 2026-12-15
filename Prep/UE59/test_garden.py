@@ -29,6 +29,8 @@ PREPARED = (line(1, "JC_LINTING_BARK material=M_LintingBark")
 SPRINGS = (TREES + PREPARED + line(1, "JC_QUANTING_POOLS count=9 material=M_HanfangWater")
            + line(1, "JC_QUANTING_LILIES count=45 mesh=SM_QuantingLily collision=0")
            + line(1, "JC_QUANTING_ZONE zone=walk workers=1 material=M_QuantingLeaf"))
+PAVING = (line(1, "JC_QINGJIE strips=10 slabs=1834 triangles=73360")
+          + line(1, "JC_TEMPLE_WALK pieces=3791 supports=136 ready=1"))
 ROUTE = APPROACH + WALK + COURT + BEDS
 
 
@@ -226,7 +228,7 @@ class GardenTest(unittest.TestCase):
 
     def log(self, body, rig="JC_PILGRIM mesh=SK_ShenTingMingche collision=0", columns=COLUMNS):
         path = check.PROOF / "route.txt"
-        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + columns + (SPRINGS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
+        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + columns + (SPRINGS + PAVING if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
         return path
 
     def test_walk_preparation(self):
@@ -235,6 +237,15 @@ class GardenTest(unittest.TestCase):
                     SPRINGS.replace("entry=7", "entry=11"), SPRINGS.replace("50.912", "5.91")):
             with self.subTest(log=bad), self.assertRaises(ValueError):
                 check.inspect_springs("walk", bad)
+
+    def test_paving(self):
+        check.inspect_paving("walk", PAVING)
+        for field in ("strips=10", "slabs=1834", "triangles=73360", "supports=136", "ready=1"):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                check.inspect_paving("walk", PAVING.replace(field, "missing"))
+        for missing in ("", *PAVING.splitlines()):
+            with self.assertRaises(ValueError):
+                check.inspect_paving("walk", missing)
 
     def test_springs(self):
         check.inspect_springs("walk", SPRINGS)

@@ -50,6 +50,15 @@ def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, ol
     require(tuple(built) == expected, f"{name} 植被创建顺序应为 {expected}，实际为 {built}")
 
 
+def inspect_paving(name, text):
+    strips = re.findall(r"JC_QINGJIE [^\r\n]+", text)
+    ground = re.findall(r"JC_TEMPLE_WALK [^\r\n]+", text)
+    require(strips and strips == ["JC_QINGJIE strips=10 slabs=1834 triangles=73360"] * len(ground),
+            f"{name} 青阶石道缺失、回退或面数异常")
+    require(all(re.fullmatch(r"JC_TEMPLE_WALK pieces=\d+ supports=136 ready=1", line) for line in ground),
+            f"{name} 步道支撑或组件注册异常")
+
+
 def inspect_springs(name, text, *, edition="Hanfang"):
     water = {"Qingbo": "M_Spring", "Quanting": "M_QuantingWater", "Baiyin": "M_BaiyinWater",
              "Linting": "M_LintingWater", "Hanfang": "M_HanfangWater"}[edition]
@@ -111,6 +120,7 @@ def inspect_log(name, *markers, zones=("walk", "court")):
     inspect_hero(name, text)
     inspect_garden(name, text, zones)
     if "walk" in zones:
+        inspect_paving(name, text)
         inspect_springs(name, text)
     if MIRE in markers:
         inspect_newt(name, text)

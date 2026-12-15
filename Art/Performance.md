@@ -1184,3 +1184,32 @@ for version in Old New; do
     python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/Hanfang${version}[1234].csv
 done
 ```
+
+## 1.59 青阶 · 南院三池
+
+2026 年 12 月 15 日，Apple M4、24 GB、UE 5.9.0 Mac Development、Metal。相机位于 (−15420, −5870, 3802) 厘米，朝向 (−12500, −7300, 3660)，水平视野 68°。以 1920 × 1080 窗口运行，关闭垂直同步、帧率上限、音频、输入和存档。两批独立启动，先后次序互换。每轮 520 帧，去掉前 120 帧。每个版本共 1,600 个有效样本。
+
+| 批次 | 版本 | 帧时间 ms | 帧/秒 | P95 ms | GPU ms |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 第一批 | 含芳 | 10.56 | 94.69 | 11.19 | 10.23 |
+| 第一批 | 青阶 | 11.42 | 87.58 | 13.05 | 11.06 |
+| 第二批 | 含芳 | 11.03 | 90.69 | 11.61 | 10.66 |
+| 第二批 | 青阶 | 11.03 | 90.63 | 11.65 | 10.68 |
+| 合并 | 含芳 | 10.79 | 92.65 | 11.51 | 10.45 |
+| 合并 | 青阶 | 11.23 | 89.08 | 12.70 | 10.87 |
+
+合并后，青阶每帧多用 0.44 毫秒，P95 增加 1.19 毫秒。第一批青阶的首轮为 12.13 毫秒，次轮为 10.70 毫秒，两轮均保留。第二批平均帧时间基本一致。GPU 场景实例均值从 5,315 降至 4,195，GPU 时间仍增加 0.42 毫秒。尚未单独测量院落着色和石板几何各自的开销。
+
+石板路新增 10 段无碰撞网格，替换原有路砖实例。前后保留 136 处支撑、40 组山门和两院植被，以及相同的浅池材质。这个测试只反映南院三池固定视角，未测量长距离移动时的帧率或内存峰值。
+
+复测时更换标签前缀。`hanfang` 使用原铺地，`qingjie` 使用青阶石板和院落材质。
+
+```sh
+for run in Old1 New1 New2 Old2 New3 Old3 Old4 New4; do
+    case "$run" in Old*) mode=hanfang;; New*) mode=qingjie;; esac
+    bash Tools/benchmark.sh "Qingjie$run" "$mode"
+done
+for version in Old New; do
+    python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/Qingjie${version}[1234].csv
+done
+```

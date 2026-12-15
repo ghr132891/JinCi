@@ -371,6 +371,8 @@ void ACourtRunner::BeginPlay()
     {
         Capturing=true;
         Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiTarnStudy")) ? 170 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiQingjieStudy")) ? 408 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiQingjieReel")) ? 409 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiHanfangStudy")) ? 406 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiHanfangReel")) ? 407 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiTaitingStudy")) ? 404 :
@@ -1943,7 +1945,7 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
 #if !UE_BUILD_SHIPPING
-    if (Stage>=392 && Stage<=407)
+    if (Stage>=392 && Stage<=409)
     {
         // Stay on the playable map. All cameras use the same animated foliage
         // and tide as play. The approach is loaded once after the last pond shot.
@@ -1999,7 +2001,15 @@ void ACourtRunner::TakeProof(float Dt)
             {TEXT("Petals"),{-3640,1168,222},{-3770,1250,206},34},
             {TEXT("Anthers"),{-14408,5941,3646},{-14441.4,6014.2,3628.5},22},
             {TEXT("Border"),{-14380,5710,3759},{-14443,6034,3645},56},
-            {TEXT("Ripple"),{-12568,-6788,3676},{-12646,-6947,3604},50}
+            {TEXT("Ripple"),{-12568,-6788,3676},{-12646,-6947,3604},50},
+            {TEXT("GateRoad"),{-30480,110,3770},{-29010,60,3680},75},
+            {TEXT("Sill"),{-29500,150,3670},{-29300,260,3601},62},
+            {TEXT("LampFoot"),{-30400,428,3675},{-30300,590,3605},55},
+            {TEXT("Gauge"),{-28400,-160,3750},{-28066,-500,3624},67},
+            {TEXT("Channel"),{-28535,280,3780},{-27680,15,3628},73},
+            {TEXT("Porch"),{-19698,300,3760},{-18700,180,3630},72},
+            {TEXT("Junction"),{-16080,4050,3800},{-16080,5530,3600},72},
+            {TEXT("Crossway"),{-15400,-5430,3745},{-13600,-5720,3640},70}
         };
         constexpr int32 QingboCount=15;
         constexpr int32 Reel[]={1,3,5,8,12};
@@ -2025,7 +2035,11 @@ void ACourtRunner::TakeProof(float Dt)
         TConstArrayView<int32> Order;
         const bool Margin=Stage==404 || Stage==405;
         const bool Flowers=Stage==406 || Stage==407;
-        if (Flowers) Order=Movie ? MakeConstArrayView(HanfangReel) : MakeConstArrayView(HanfangViews);
+        constexpr int32 QingjieViews[]={51,52,53,54,55,56,57,58,13,14,18,30,32,33};
+        constexpr int32 QingjieReel[]={51,52,55,57,58};
+        const bool Stones=Stage==408 || Stage==409;
+        if (Stones) Order=Movie ? MakeConstArrayView(QingjieReel) : MakeConstArrayView(QingjieViews);
+        else if (Flowers) Order=Movie ? MakeConstArrayView(HanfangReel) : MakeConstArrayView(HanfangViews);
         else if (Margin) Order=Movie ? MakeConstArrayView(TaitingReel) : MakeConstArrayView(TaitingViews);
         else if (Stage==402 || Stage==403) Order=Movie ? MakeConstArrayView(ChengtingReel) : MakeConstArrayView(ChengtingViews);
         else if (Yihe) Order=Movie ? MakeConstArrayView(YiheReel) : MakeConstArrayView(YiheViews);
@@ -2046,7 +2060,7 @@ void ACourtRunner::TakeProof(float Dt)
         const auto& V=Views[At];
         if (Offset==-32)
         {
-            if (At==8 || ((Trees || Bankside) && Take==0)) { ReturnToStart(true); OpenApproach(false); }
+            if (At==8 || ((Trees || Bankside || Stones) && Take==0)) { ReturnToStart(true); OpenApproach(false); }
             auto* PC=CastChecked<APlayerController>(Controller);
             if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
             ArtCamera(V.Eye,V.Target,V.Fov);
@@ -2063,7 +2077,16 @@ void ACourtRunner::TakeProof(float Dt)
                 UE_LOG(LogTemp,Display,TEXT("JC_QINGBO_VIEW %s frame=%d tide=%.2f"),V.Label,
                     Offset,WaterLilies.IsValid() ? WaterLilies->GetComponentLocation().Z : -999.);
             FString Name;
-            if (Flowers && !Movie) Name=FString::Printf(TEXT("Hanfang/study/JinCi_%s.png"),V.Label);
+            if (Stones && !Movie) Name=FString::Printf(TEXT("Qingjie/study/JinCi_%s.png"),V.Label);
+            else if (Stones)
+            {
+                Name=FString::Printf(TEXT("Qingjie/reel/Qingjie_%04d.png"),Take*Count+Offset);
+                auto* PC=CastChecked<APlayerController>(Controller);
+                auto* Dolly=CastChecked<ACameraActor>(PC->GetViewTarget());
+                const double Distance=(At==52 ? 82. : 315.)*FMath::SmoothStep(0.,89.,double(Offset));
+                Dolly->SetActorLocation(V.Eye+(At==57 ? FVector::RightVector : FVector::ForwardVector)*Distance);
+            }
+            else if (Flowers && !Movie) Name=FString::Printf(TEXT("Hanfang/study/JinCi_%s.png"),V.Label);
             else if (Flowers) Name=FString::Printf(TEXT("Hanfang/reel/Hanfang_%04d.png"),Take*Count+Offset);
             else if (Stage==403 || Stage==405)
             {

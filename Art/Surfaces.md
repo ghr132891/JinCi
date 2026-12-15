@@ -43,3 +43,38 @@ bash Tools/jinci.sh test surface
 ```bash
 "$ED" "$PWD/JinCi.uproject" -ModelContextProtocolPort=8611 -run=pythonscript -script="$PWD/Tools/surface_studies.py" -unattended -AllowCommandletRendering -nosound -nop4 -NoSplash -NoLiveCoding
 ```
+
+## 1.59 青阶 · 山门至南北两院
+
+沿山门中轴观察门洞里外的明暗，再到南院横道看两侧水池。原先两处都使用墙面灰泥，侧道每排横跨整条路。现在中轴铺七列，南北两院的四条入口和两条横道各铺五列。中轴在三道水渠处断开，保留原坡道、水面和压边。石板尺寸和磨损按游玩视距调整，未按文物实测复原。
+
+[TempleWalk.cpp](../Source/JinCi/TempleWalk.cpp) 以厘米生成 10 段、1,834 块石板，合计 73,360 个三角面。每块由三圈八边形和中心点构成。板长约 166 厘米，隔列错开半块，接缝沿铺设方向小幅错动，四角单独切去 1.4 至 5.6 厘米。每段合为一个组件。表面最高约 1.42 厘米，沿用下方平整碰撞。铺石不单独投射动态阴影，不参与导航与碰撞。
+
+两院大面积地坪用 90 × 52 厘米的材质分缝。两种材质都复用 Courtyard 的石灰岩颜色、粗糙度和法线。第一轮 137 厘米正交铺纹在侧院形成重复的深斑。复拍版将 161 厘米细纹旋转并轻微扰动，叠加 617 厘米的矿物色差。相机贴地时按像素覆盖范围淡出细缝。
+
+[地面遮罩](../Tools/qingjie_mask.py) 按关卡世界坐标生成 2,048 × 2,048 的线性纹理。红通道控制柱脚、灯座、树根和墙根的暗部，绿通道控制九座浅池与三道水渠的湿色和粗糙度，蓝通道表示门楼与树冠的遮蔽。遮罩固定，不能追随移动物件或动态水位。改动布置后需同步脚本、重新生成并显式更新资产。鱼沼退水和庭院外地坪沿用既有实现。
+
+### 浅渠近景复核
+
+`Rubbing` 和 `Channel` 画面中的黑色椭圆来自 [TempleWalk.cpp](../Source/JinCi/TempleWalk.cpp) 在三道渠面摆放的扁平 `Bead`，按顺序分别有 2、5、9 枚，使用 `Ink` 材质。这些标记与渠尺拓印台是分开的物件。浅渠仍使用 `M_Spring`，没有接入九座浅池的材质。后续调整应对照 [山门渠尺笔记](../Source/JinCi/RiverNotes.h) 和终局文字，保留墨迹的辨识度，核查第一道渠的拓印和三条坡道的通行。
+
+### 复拍与重建
+
+开发版附加 `-JinCiOldQingjie` 可回到 1.58。运行以下命令会分别保存 14 组 1600 × 1000 的前后对照和五段运镜。对照页检查机位、40 组植被网格、板数和地面支撑。视频以每秒 30 帧合成，不能用来判断实时帧率。
+
+```bash
+bash Tools/quanting_study.sh before --qingjie
+bash Tools/quanting_study.sh after --qingjie
+node Tools/qingbo_compare.mjs --qingjie --check
+bash Tools/qingbo_reel.sh --qingjie
+```
+
+项目已包含 [UE 材质和遮罩](../Content/Qingjie)。从缺少该目录的工作副本重建时，先确保 Courtyard 石灰岩贴图可用。导入脚本只创建缺失资产，第二轮去掉 `-JinCiQingjieApply` 可只读检查。编辑器与工程路径按本机调整。
+
+```bash
+python3 -B Tools/qingjie_mask.py
+E="/Users/Shared/Epic Games/UE_5.9/Engine"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+    -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail -JinCiQingjieApply \
+    -run=pythonscript -script="$PWD/Tools/qingjie_import.py" -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+```

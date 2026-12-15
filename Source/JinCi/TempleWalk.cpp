@@ -1,5 +1,6 @@
 #include "TempleWalk.h"
 #include "GardenEdition.h"
+#include "ProceduralMeshComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -10,9 +11,93 @@
 
 namespace WalkGarden
 {
+    // Ordered convex rings keep the joints open down to the continuous walkable base.
+    struct FPaver
+    {
+        FProcMeshSection Mesh;
+        FRandomStream Stream;
+        int32 Count=0;
+
+        explicit FPaver(int32 Seed) : Stream(Seed) { Mesh.bEnableCollision=false; }
+        void Triangle(int32 A,int32 B,int32 C)
+        {
+            Mesh.ProcIndexBuffer.Append({A,C,B});
+        }
+
+        void Lay(FVector Centre,FVector U,FVector V,double HalfRun,double HalfWidth)
+        {
+            const double X=HalfRun-Stream.FRandRange(.63f,1.f);
+            const double Y=HalfWidth-Stream.FRandRange(.65f,.91f);
+            const double Seed=Stream.FRand();
+            const double Tilt=Stream.FRandRange(-.11f,.11f);
+            const double Top=1.12+.19*Seed;
+            double Chips[4];
+            for (double& Cut : Chips) Cut=Stream.FRandRange(1.4f,5.6f);
+            const int Start=Mesh.ProcVertexBuffer.Num();
+            auto Vertex=[&](double A,double B,double Z,FVector N,double Edge)
+            {
+                auto& Pt=Mesh.ProcVertexBuffer.AddDefaulted_GetRef();
+                Pt.Position=Centre+A*U+B*V+FVector::UpVector*(Z+Tilt*A/X);
+                Pt.Normal=N.GetSafeNormal();
+                Pt.Tangent.TangentX=FVector::VectorPlaneProject(FVector::ForwardVector,Pt.Normal).GetSafeNormal();
+                Pt.UV0=FVector2D(Edge,Seed);
+                Pt.Color=FColor::White;
+                Mesh.SectionLocalBox+=Pt.Position;
+            };
+            for (int Ring=0;Ring<3;++Ring)
+            {
+                const double Inset=Ring==0 ? 0. : Ring==1 ? .92 : 3.1;
+                const double H=Ring==0 ? -.17 : Ring==1 ? Top-.22 : Top;
+                const double Slope=Ring==0 ? 1.72 : Ring==1 ? .32 : 0.;
+                for (int I=0;I<8;++I)
+                {
+                    const int Corner=I/2;
+                    const int A=(Corner==0 || Corner==3) ? -1 : 1;
+                    const int B=Corner<2 ? -1 : 1;
+                    const bool OnU=I%4==1 || I%4==2;
+                    const double Cut=Chips[Corner];
+                    const FVector Out=OnU ? B*V+.21*A*U : A*U+.21*B*V;
+                    Vertex(A*(X-Inset-(OnU ? Cut : 0.)),B*(Y-Inset-(OnU ? 0. : Cut)),H,
+                           FVector::UpVector+Slope*Out,Inset);
+                }
+            }
+            Vertex(0,0,Top+.09,FVector::UpVector,FMath::Min(X,Y));
+            for (int I=0;I<8;++I)
+            {
+                const int A=Start+I, B=Start+(I+1)%8;
+                for (int Offset : {0,8})
+                {
+                    Triangle(A+Offset,B+Offset,B+Offset+8);
+                    Triangle(A+Offset,B+Offset+8,A+Offset+8);
+                }
+                Triangle(Start+24,A+16,B+16);
+            }
+            ++Count;
+        }
+
+        void Strip(double Length,double Width,int Lanes,bool Vertical)
+        {
+            const FVector U=Vertical ? FVector::RightVector : FVector::ForwardVector;
+            const FVector V=FVector::CrossProduct(FVector::UpVector,U);
+            const int N=FMath::Max(1,FMath::RoundToInt(Length/166.));
+            const double Unit=Length/N, Step=Width/Lanes;
+            for (int Lane=0;Lane<Lanes;++Lane)
+            {
+                const int Shift=Lane%2;
+                double A=0;
+                for (int I=1;I<=N+Shift;++I)
+                {
+                    const double B=I==N+Shift ? Length : (I-.5*Shift)*Unit+Stream.FRandRange(-13.f,13.f);
+                    Lay(U*((A+B-Length)*.5)+V*((Lane+.5)*Step-Width*.5),U,V,(B-A)*.5,Step*.5);
+                    A=B;
+                }
+            }
+        }
+    };
+
     enum Form { Block, RoundPost, Bead, Roof, Eaves, Shades, Colonnade, Pagoda, Pavilion,
                 Doors, Lamp, Vessel, Inscription, TunnelArch, ShapeCount };
-    enum Tint { Bank, Chalk, SlateTrim, Cedar, Planks, Scroll, Brass, InlaidJade, Ink, Flame, Spring, Native, TintCount };
+    enum Tint { Bank, Chalk, SlateTrim, Cedar, Planks, Scroll, Brass, InlaidJade, Ink, Flame, Spring, Native, CourtStone, TintCount };
     constexpr int WalkBatchCount=int(ShapeCount)*int(TintCount);
     const FVector Base(0,0,3600);
 }
@@ -188,15 +273,40 @@ void ATempleWalk::Build()
         }
     };
     const FLinearColor Warm(1,.45,.15), Cool(.32,.78,1);
+    auto Surface=[](const TCHAR* Path){ return LoadObject<UMaterialInterface>(nullptr,Path); };
+    auto* RoadMaterial=Style.Qingjie ? Surface(TEXT("/Game/Qingjie/M_QingjieRoad.M_QingjieRoad")) : nullptr;
+    auto* CourtMaterial=Style.Qingjie ? Surface(TEXT("/Game/Qingjie/M_QingjieCourt.M_QingjieCourt")) : nullptr;
+    const bool Paved=RoadMaterial && CourtMaterial;
+    int Slabs=0, Strips=0;
+    auto Pave=[&](FVector Centre,double Length,double Width,int Lanes,bool Vertical)
+    {
+        FPaver Tiles(15900+Strips);
+        Tiles.Strip(Length,Width,Lanes,Vertical);
+        auto* Patch=NewObject<UProceduralMeshComponent>(this);
+        Patch->SetupAttachment(RootComponent);
+        Patch->SetMobility(EComponentMobility::Movable);
+        Patch->SetRelativeTransform(FTransform(Base+Centre).GetRelativeTransform(Space));
+        Patch->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Patch->SetGenerateOverlapEvents(false);
+        Patch->SetCanEverAffectNavigation(false);
+        Patch->SetCastShadow(false);
+        Patch->SetProcMeshSection(0,Tiles.Mesh);
+        Patch->SetMaterial(0,RoadMaterial);
+        Patch->RegisterComponent();
+        Parts.Add(Patch);
+        Slabs+=Tiles.Count;
+        ++Strips;
+    };
     auto Road=[&](double X0,double X1)
     {
         const double Run=X1-X0, X=(X1+X0)*.5;
-        Box({X,0,-60},{Run,5060,120},Bank);
+        Box({X,0,-60},{Run,5060,120},Paved ? CourtStone : Bank);
         Solid({X,0,-60},{Run,5060,120});
         // Inlaid limestone paving. Vertical seams alternate along the avenue.
         const int N=FMath::Max(1,int(FMath::RoundToInt(Run/184)));
         const double Unit=Run/N;
-        for (int Lane=-3;Lane<=3;++Lane)
+        if (Paved) Pave({X,0,0},Run,924,7,false);
+        else for (int Lane=-3;Lane<=3;++Lane)
         {
             const bool Shift=Lane%2!=0;
             for (int I=0;I<N+int(Shift);++I)
@@ -240,7 +350,7 @@ void ATempleWalk::Build()
     Road(Previous,-6220);
     for (double S : {-1.,1.})
     {
-        Box({-12650,S*5515,-70},{10100,5970,140},Bank);
+        Box({-12650,S*5515,-70},{10100,5970,140},Paved ? CourtStone : Bank);
         Solid({-12650,S*5515,-70},{10100,5970,140});
     }
 
@@ -535,12 +645,14 @@ void ATempleWalk::Build()
             Solid({X,2500*S,504},{1480,533,148});
             Place(Roof,{X,2500*S-15,205},{.28,.724,.475},Turn(90));
             Place(Shades,{X,(2500-236)*S,344},{.61,.45,.66},Turn(90*S));
-            for (int J=0;J<22;++J)
+            if (Paved) Pave({X,S*3707,0},3204,613,5,true);
+            else for (int J=0;J<22;++J)
                 Box({X,S*(2180+J*152.),-.72},{613,149,4},Chalk);
             for (double Y : {3460.,4670.,6230.})
                 for (double K : {-1.,1.}) Place(Lamp,{X+K*446,Y*S,0},FVector(.83));
         }
-        for (int I=0;I<38;++I)
+        if (Paved) Pave({-12661.5,5600*S,0},6343,576,5,false);
+        else for (int I=0;I<38;++I)
         {
             const double X=-15751.+I*167.;
             Box({X,5600*S,-.67},{164,576,4},Chalk);
@@ -669,13 +781,15 @@ void ATempleWalk::Build()
         if (Type==Lamp || Type==Bead) Mesh->SetCullDistances(6900,9000);
         if (Type==Shades) Mesh->SetCullDistances(10500,14700);
         Mesh->SetStaticMesh(Shapes[Type]);
-        if (I%TintCount!=Native) Mesh->SetMaterial(0,Surfaces[I%TintCount]);
+        if (I%TintCount==CourtStone) Mesh->SetMaterial(0,CourtMaterial);
+        else if (I%TintCount!=Native) Mesh->SetMaterial(0,Surfaces[I%TintCount]);
         if (I/TintCount==Shades) Mesh->SetMaterial(2,Surfaces[Flame]);
         Mesh->AddInstances(Group,false,false,false);
         Mesh->RegisterComponent();
         Parts.Add(Mesh);
         Instances+=Group.Num();
     }
+    if (Paved) UE_LOG(LogTemp,Display,TEXT("JC_QINGJIE strips=%d slabs=%d triangles=%d"),Strips,Slabs,40*Slabs);
     Built=true;
     UE_LOG(LogTemp,Display,TEXT("JC_TEMPLE_WALK pieces=%d supports=%d ready=%d"),Instances,GroundCount,Ready());
 }
