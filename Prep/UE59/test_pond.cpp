@@ -1,4 +1,5 @@
 #include "FishPondRules.h"
+#include "../../Source/JinCi/BridgeGuide.h"
 #include "../../Source/JinCi/PondWake.h"
 #include <cstdio>
 using namespace JinCi;
@@ -9,6 +10,42 @@ using P = PondPhase;
 int main()
 {
     int checks = 0;
+    {
+        using namespace BridgeGuide;
+        for (const auto Phase : {P::Flooded,P::CrossingOpen,P::Draining})
+        {
+            PondProgress Hidden{Phase,true,true};
+            CHECK(!AtFork(Hidden,0,0,92));
+            CHECK(!Prepared(Hidden,Way::Hall));
+            CHECK(!Prepared(Hidden,Way::Palace) && !Prepared(Hidden,Way::Gallery));
+        }
+        for (int Mask=0;Mask<4;++Mask)
+        {
+            const PondProgress State=OnLoad({P::Exposed,bool(Mask&1),bool(Mask&2)});
+            CHECK(AtFork(State,0,0,92) && AtFork(State,620,0,92));
+            CHECK(!AtFork(State,-621,0,92) && !AtFork(State,0,0,-608) && !AtFork(State,0,0,960));
+            CHECK(Prepared(State,Way::Hall));
+            CHECK(Prepared(State,Way::Palace)==bool(Mask&1));
+            CHECK(Prepared(State,Way::Gallery)==bool(Mask&2));
+        }
+        CHECK(AtFork(OnLoad({P::Draining,false,false}),0,0,92));
+        CHECK(Needle(Way::Hall,0,0,0).Y<-.999);
+        CHECK(Needle(Way::Palace,0,0,0).X<-.999);
+        CHECK(Needle(Way::Gallery,0,0,0).X>.999);
+        CHECK(Needle(Way::Palace,0,0,180).X>.999);
+        CHECK(Needle(Way::Gallery,0,0,180).X<-.999);
+        CHECK(Needle(Way::Hall,0,0,180).Y>.999);
+        CHECK(Needle(Way::Palace,0,0,-90).Y<-.999);
+        CHECK(Needle(Way::Gallery,0,0,90).Y<-.999);
+        CHECK(Needle(Way::Hall,0,500,0).X<-.4);
+        for (auto Path : {Way::Hall,Way::Palace,Way::Gallery})
+        {
+            const auto L=Needle(Path,-286,218,-127.);
+            const auto R=Needle(Path,-286,218,233.);
+            CHECK(std::abs(L.X-R.X)<1e-9 && std::abs(L.Y-R.Y)<1e-9);
+            CHECK(std::abs(L.X*L.X+L.Y*L.Y-1.)<1e-9);
+        }
+    }
     FPondWake flow;
     CHECK(flow.Surface(0)==125 && flow.Surface(.5)==-352.5 && flow.Surface(1)==-830);
     auto step=[&](double x,double y,double z,double tide=125.,bool grounded=true,float dt=.05f)

@@ -2278,3 +2278,31 @@ for place in Court Descent; do
     done
 done
 ```
+
+## 1.96 指津 · 退水后的桥心
+
+苹果 M4、24 GB，UE 5.9 Mac Development，Metal，1920 × 1080 窗口。角色停在桥心，面朝正殿，保留任务栏和桥卫。两个版本使用相同的引灯、地被分区和低水位。旧版使用固定文字，新版加入桥面铜嵌和三支方向针。关闭输入、存档、垂直同步和帧率上限，按旧、新、新、旧顺序采集，每次 520 帧，舍去前 120 帧，每个版本合计 800 帧。
+
+| 桥心版本 | 平均帧时（毫秒） | FPS | P95（毫秒） | GPU（毫秒） | 超过 16.67 毫秒的帧数 | 最长帧（毫秒） |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1.95 原桥心 | 18.03 | 55.47 | 18.42 | 17.60 | 799 | 20.20 |
+| 1.96 指津 | 18.17 | 55.04 | 18.60 | 17.63 | 800 | 19.42 |
+
+旧版两轮平均帧时为 18.02 和 18.04 毫秒，新版为 18.16 和 18.18 毫秒。合并后平均帧时增加 0.14 毫秒，P95 增加 0.18 毫秒，游戏线程平均耗时由 1.39 增至 1.51 毫秒。该视角仍未稳定达到 60 FPS。
+
+固定机位直接从低水位启动，任务栏和模型须在最初两帧内就绪。常规路线仍检查绞盘先完成退水，再显示铜嵌。首次测试将两种流程按同一启动顺序检查，因而中止。修正检查条件后另取四次完整录制，表中只使用这四次结果。[旋转镜头的实机验证](Detail.md)另列。
+
+复测时使用未占用的采集名。
+
+```bash
+set -e
+export JINCI_BENCH_OFFSCREEN=0
+bash Tools/benchmark.sh ZhijinRepeatOld1 oldzhijin
+bash Tools/benchmark.sh ZhijinRepeatNew1 zhijin
+bash Tools/benchmark.sh ZhijinRepeatNew2 zhijin
+bash Tools/benchmark.sh ZhijinRepeatOld2 oldzhijin
+for variant in Old New; do
+    base="Saved/Refine/ZhijinRepeat$variant"
+    python3 -B Tools/frame_report.py --fixed-view --pool "${base}1.csv" "${base}2.csv"
+done
+```

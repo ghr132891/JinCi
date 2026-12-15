@@ -556,6 +556,26 @@ class GardenTest(unittest.TestCase):
             with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "巨鲵"):
                 check.inspect_newt("cistern", invalid)
 
+    def test_bridge_guide(self):
+        seals = line(0, "JC_ZHIJIN seals=3 triangles=2728 collision=0")
+        show = line(2, "JC_ZHIJIN_SHOW visible=1 open=1")
+        panel = line(3, "JC_ZHIJIN_HUD mask=0")
+        trip = seals + line(1, "JC_DRAINED") + show + panel + line(4, "JC_ZHIJIN_SHOW visible=0 open=1")
+        trip += line(5, "JC_ZHIJIN_SHOW visible=1 open=1") + line(6, "JC_ZHIJIN_HUD mask=1")
+        check.inspect_zhijin("new", trip, travel=True, hud=[0,1])
+        check.inspect_zhijin("old", "", enabled=False, hud=[])
+        bench = seals + line(0, "JC_BENCH point=fork open=1 input=0 save=0") + line(0, "JC_ZHIJIN_HUD mask=0")
+        check.inspect_zhijin("direct", bench + line(1, "JC_ZHIJIN_SHOW visible=1 open=1"), hud=[0])
+        with self.assertRaises(ValueError):
+            check.inspect_zhijin("late", bench + show, hud=[0])
+        with self.assertRaises(ValueError):
+            check.inspect_zhijin("early", seals + panel + show, hud=[0])
+        for bad in (trip.replace("collision=0","collision=1"), trip.replace("open=1","open=0",1),
+                    trip.replace(show,""), trip.replace(panel,""), trip.replace("mask=1","mask=2"),
+                    trip.replace("JC_DRAINED",""), trip+show):
+            with self.assertRaises(ValueError):
+                check.inspect_zhijin("bad", bad, travel=True, hud=[0,1])
+
     def test_court_bed_partition(self):
         ready = line(1, "JC_FENTING tiles=8 collision=0 originals=0")
         check.inspect_fenting("legacy", "", enabled=False)

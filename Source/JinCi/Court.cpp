@@ -6,6 +6,7 @@
 #include "RiverNotes.h"
 #include "GardenLife.h"
 #include "GardenEdition.h"
+#include "BridgeGuide.h"
 #include "DistantRange.h"
 #include "TempleWalk.h"
 #include "LotusStage.h"
@@ -266,6 +267,7 @@ void ACourtRunner::BeginPlay()
         }
     }
     if (Frame && Deck && JinCiGarden::Variant().Fengsui) InstallWindSigns(Court::Wind,Court::Vent);
+    if (Frame && Deck && JinCiGarden::Variant().Zhijin) InstallBridgeInlays();
     if (Hills && JinCiGarden::Variant().Lanxiu) InstallDistantRange(Hills);
     if (Frame && Doors && Orb) DressHall(Frame,Doors,Orb);
     // The original map owns the column collision and pivot. Swap only the
@@ -583,7 +585,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiFentingStudy")) ? 446 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiZhijinStudy")) ? 447 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiFentingStudy")) ? 446 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiYindengStudy")) ? 445 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiTaijingStudy")) ? 444 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiFengsuiStudy")) ? 443 :
@@ -729,6 +732,16 @@ void ACourtRunner::BeginPlay()
                 ArtCamera({2250,3630,4720},{3050,4010,4190},78);
             else ArtCamera({1860,3840,4620},{2900,3950,4800},54);
             UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=rafters ready=%d input=0 save=0"),int(Gallery && Gallery->Ready()));
+        }
+        else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiZhijinBench")))
+        {
+            Progress.Phase=PondPhase::Exposed;
+            Drain=Court::Duration;
+            Bells[0].Clean(100); Bells[1].Clean(100);
+            Sync();
+            SetActorLocationAndRotation({0,0,100},FRotator::ZeroRotator,false,nullptr,ETeleportType::TeleportPhysics);
+            GetCharacterMovement()->StopMovementImmediately();
+            UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=fork open=%d input=0 save=0"),int(Routes(Progress).MainGate));
         }
         else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiYindengBench")))
         {
@@ -1347,6 +1360,7 @@ FString ACourtRunner::Objective() const
         if (Sluice && Watch.Foes[2].Mist && GetActorLocation().X>1940 && GetActorLocation().X<3680)
             return TEXT("可在正门右侧水钮引流");
         if (Won) return TEXT("晋水归清    /    可入殿重演");
+        if (JinCiGarden::Variant().Zhijin) return TEXT("过桥入殿    /    桥心可选支路");
         return TEXT("过桥入殿   /   左下水宫   /   右乘风");
     }
 }
@@ -1411,6 +1425,15 @@ void ACourtRunner::UpdatePieces()
         Place(3*I+2,Visible && B.Warning>0, Base+FVector(0,0,24),0,.25+2.95*B.Warning/1.20);
     }
     const bool Low=Routes(Progress).MainGate;
+    if (auto* Marks=BridgeInlays.Get())
+    {
+        const bool Show=Low && !WalkIn && !Hall && !Gallery && !Depth();
+        if (Marks->IsVisible()!=Show)
+        {
+            Marks->SetVisibility(Show);
+            UE_LOG(LogTemp,Display,TEXT("JC_ZHIJIN_SHOW visible=%d open=%d"),int(Show),int(Low));
+        }
+    }
     for (int I=0;I<4;++I)
     {
         const float T=I==TurningIndex ? FMath::SmoothStep(0.f,.28f,Turning) : 0;
@@ -2464,6 +2487,45 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
 #if !UE_BUILD_SHIPPING
+    if (Stage==447)
+    {
+        const int Frame=TestInput++,Shot=Frame/120,TickInShot=Frame%120;
+        auto* PC=CastChecked<APlayerController>(Controller);
+        const bool Fitted=JinCiGarden::Variant().Zhijin;
+        if (Shot>=3)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_ZHIJIN_END frames=270"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        if (!TickInShot)
+        {
+            Progress.Phase=PondPhase::Exposed;
+            Drain=Court::Duration;
+            Progress.HasWedge=Shot>0;
+            Progress.PillarReady=Shot==2;
+            Sync();
+            SetActorLocationAndRotation(Shot==2 ? FVector(-870,0,100) : FVector(0,0,100),
+                FRotator::ZeroRotator,false,nullptr,ETeleportType::TeleportPhysics);
+            GetCharacterMovement()->StopMovementImmediately();
+            if (Shot==2)
+            {
+                if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+                ArtCamera({-582,-34,1450},{64,0,0},56);
+            }
+        }
+        const double T=FMath::SmoothStep(0.,89.,double(TickInShot-30));
+        if (!Shot) PC->SetControlRotation(FRotator(-9-20*T,0,0));
+        if (Shot==1) PC->SetControlRotation(FRotator(-25,-90.+180.*T,0));
+        if (TickInShot<30) return;
+        const int At=Shot*90+TickInShot-30;
+        UE_LOG(LogTemp,Display,TEXT("JC_ZHIJIN_VIEW frame=%d shot=%d mask=%d visible=%d yaw=%.2f"),
+            At,Shot,int(Progress.HasWedge)+2*int(Progress.PillarReady),
+            int(BridgeInlays.IsValid() && BridgeInlays->IsVisible()),PC->GetControlRotation().Yaw);
+        const FString Folder=FPaths::ProjectSavedDir()/(Fitted ? TEXT("Zhijin/after") : TEXT("Zhijin/before"));
+        FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("Zhijin_%04d.png"),At),false,false);
+        return;
+    }
     if (Stage==446)
     {
         const int Frame=TestInput++,Shot=Frame/120,TickInShot=Frame%120;
@@ -4621,17 +4683,58 @@ void ACourtHUD::DrawHUD()
     const FString Zone=R->WalkIn ? (At.X<-23000 ? TEXT("山门听水") :
         At.Y>2930 ? TEXT("北院听瓦") : At.Y<-2930 ? TEXT("南院量泉") : TEXT("水镜台")) : R->Gallery ? TEXT("悬梁影") : Depth==3 ? TEXT("B3   听水潭") : Depth==2 ? TEXT("B2   引泉回廊") :
         InHall ? TEXT("B1   镇水前殿") : OnTower ? TEXT("北钟楼") : TEXT("鱼沼飞梁");
-    Box(W-383,24,357,Low ? 110 : 80,Ink);
-    Box(W-29,24,3,Low ? 110 : 80,Low ? Jade : Gold);
+    const bool Fork=JinCiGarden::Variant().Zhijin && !R->WalkIn && !R->Gallery && !Depth && !R->Won &&
+        !R->InGust && R->Passage<=0 && PlayerOwner && PlayerOwner->PlayerCameraManager &&
+        BridgeGuide::AtFork(R->Progress,At.X,At.Y,At.Z);
+    const float PanelHeight=Fork ? 118 : Low ? 110 : 80;
+    Box(W-383,24,357,PanelHeight,Ink);
+    Box(W-29,24,3,PanelHeight,Low ? Jade : Gold);
     const TCHAR* Tide=R->WalkIn ? TEXT("循水入祠") : R->Gallery ? TEXT("三层梁廊") : Depth==3 ? (U.Level==0 ? TEXT("高水") : U.Level==1 ? TEXT("中水") : TEXT("低水")) :
         Depth==2 ? (R->GalleryFlow>=1 ? TEXT("渠水已退") : TEXT("浅水")) : Depth==1 ? TEXT("四首归流") :
         (Low ? TEXT("低水位") : TEXT("高水位"));
-    Text(Zone+TEXT("    /    ")+Tide,W-362,36,Low ? Jade : Gold);
-    Text(R->Objective(),W-362,64,Paper,1.22f);
-    if (Low)
+    if (Fork)
     {
-        Text(R->Progress.HasWedge ? TEXT("铜楔  已取得") : TEXT("铜楔  未取得"),W-362,99,R->Progress.HasWedge ? Jade : Faint);
-        Text(R->Progress.PillarReady ? TEXT("龙柱  已布置") : TEXT("龙柱  未布置"),W-194,99,R->Progress.PillarReady ? Gold : Faint);
+        using namespace BridgeGuide;
+        Text(TEXT("鱼沼飞梁    /    桥心三岔"),W-362,34,Jade);
+#if !UE_BUILD_SHIPPING
+        const int32 Mask=int(R->Progress.HasWedge)+2*int(R->Progress.PillarReady);
+        if (Mask!=LastBridgeMask && (R->Capturing || R->FixedView))
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_ZHIJIN_HUD mask=%d"),Mask);
+            LastBridgeMask=Mask;
+        }
+#endif
+        const double Yaw=PlayerOwner->PlayerCameraManager->GetCameraRotation().Yaw;
+        auto Row=[&](Way Path,float Y,const TCHAR* Label,const TCHAR* Note)
+        {
+            const auto D=Needle(Path,At.X,At.Y,Yaw);
+            const bool Done=Path!=Way::Hall && Prepared(R->Progress,Path);
+            const FLinearColor Hue=Done ? Jade : Gold;
+            const float X=W-352,Mid=Y+10;
+            auto Line=[&](double A,double B,double C,double E)
+            {
+                DrawLine((X+A*D.X-B*D.Y)*S,(Mid+A*D.Y+B*D.X)*S,
+                         (X+C*D.X-E*D.Y)*S,(Mid+C*D.Y+E*D.X)*S,Hue,2.35f*S);
+            };
+            Line(-8,0,9,0);
+            Line(1,-6,9,0);
+            Line(1,6,9,0);
+            Text(Label,W-327,Y,Paper,1.14f);
+            Text(Note,W-178,Y,Done ? Jade : Faint,1.07f);
+        };
+        Row(Way::Hall,62,TEXT("直入正殿"),TEXT("净泉"));
+        Row(Way::Palace,88,TEXT("下水宫"),Prepared(R->Progress,Way::Palace) ? TEXT("铜楔已取") : TEXT("止浊流"));
+        Row(Way::Gallery,114,TEXT("登高梁"),Prepared(R->Progress,Way::Gallery) ? TEXT("龙柱已布") : TEXT("备龙柱"));
+    }
+    else
+    {
+        Text(Zone+TEXT("    /    ")+Tide,W-362,36,Low ? Jade : Gold);
+        Text(R->Objective(),W-362,64,Paper,1.22f);
+        if (Low)
+        {
+            Text(R->Progress.HasWedge ? TEXT("铜楔  已取得") : TEXT("铜楔  未取得"),W-362,99,R->Progress.HasWedge ? Jade : Faint);
+            Text(R->Progress.PillarReady ? TEXT("龙柱  已布置") : TEXT("龙柱  未布置"),W-194,99,R->Progress.PillarReady ? Gold : Faint);
+        }
     }
     for (int I=0;I<2;++I)
     {
@@ -4939,13 +5042,13 @@ void ACourtHUD::DrawHUD()
                 {
                     Text(TEXT("补记    我又沿着来路量了一遍水。山门处，渠尺上的两条墨线只剩一条。"),X+36,Y+310,Gold,1.04f);
                     Text(TEXT("等我从水里收回手，那个「归」字也跟着散了。"),X+36,Y+334,Paper,1.04f);
-                    Text(TEXT("左入水宫，潭后乘台返回    /    右登高梁，东侧青环返回"),X+36,Y+358,Jade,1.01f);
+                    Text(TEXT("下水宫，潭后乘台返回    /    登高梁，东侧青环返回"),X+36,Y+358,Jade,1.01f);
                 }
                 else
                 {
                     const auto Channels=Book.Branches() ?
-                        FString(R->Progress.HasWedge ? TEXT("水宫已取楔") : TEXT("桥左下水宫"))+TEXT("    /    ")+
-                        (R->Progress.PillarReady ? TEXT("高梁已布柱") : TEXT("桥右登高梁")) : FString(TEXT("集齐两枚查看支路，四枚查看回程，六枚净泉后解锁补记"));
+                        FString(R->Progress.HasWedge ? TEXT("水宫已取楔") : TEXT("下水宫止浊流"))+TEXT("    /    ")+
+                        (R->Progress.PillarReady ? TEXT("高梁已布柱") : TEXT("登高梁备龙柱")) : FString(TEXT("集齐两枚查看支路，四枚查看回程，六枚净泉后解锁补记"));
                     Text(Channels,X+36,Y+310,Gold,1.10f);
                     if (Book.Returns()) Text(TEXT("听水潭后方乘回程台    /    梁廊东侧青环返回设柱台"),X+36,Y+340,Paper,1.05f);
                 }
@@ -4980,7 +5083,7 @@ void ACourtHUD::DrawHUD()
             Text(TEXT("浊 水 掩 古 桥"),X+42,Y+87,Jade,1.2f);
             Text(TEXT("循风上廊，助跑越过金边缺口。开南台，再过横桥到北钟楼。"),X+42,Y+124,Paper);
             Text(TEXT("阵卫双环将合时回响，或施印消浊。缓行可从背面解缚。"),X+42,Y+160,Paper);
-            Text(TEXT("退水后按 R 回献殿。桥左下水宫，桥右乘风，直行入殿。"),X+42,Y+196,Paper);
+            Text(TEXT("退水后按 R 回献殿。面朝正殿时，左下水宫，右乘风。"),X+42,Y+196,Paper);
             Text(TEXT("B1 转柱开祭坛    ·    B2 沿干渠量水    ·    B3 双轮退水"),X+42,Y+249,Jade);
             Text(TEXT("潭中先西后东。巨鲵伏地时施印，或跃下高台按 E 落印。"),X+42,Y+284,Paper);
             if (Book.Clues)

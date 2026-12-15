@@ -1,4 +1,5 @@
 #include "Court.h"
+#include "BridgeGuide.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/StaticMesh.h"
@@ -251,4 +252,99 @@ void ACourtRunner::InstallWindSigns(FVector SouthEye,FVector UpperEye)
     }
     for(auto* Part:Old) Part->SetVisibility(false);
     UE_LOG(LogTemp,Display,TEXT("JC_FENGSUI_REPLACED discs=%d arrows=%d path=%d"),Discs,Arrows,PathPieces);
+}
+
+// One static section for the three bronze seals beyond the lotus border.
+// The surrounding stone is at z=2.4 cm and the centre seam reaches 4.1 cm.
+void ACourtRunner::InstallBridgeInlays()
+{
+    using namespace JinCi::BridgeGuide;
+    using namespace WindEye;
+    auto* Finish=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Fengsui/M_Fengsui.M_Fengsui"));
+    if (!Finish) return;
+    FWeave G;
+    const FLinearColor Rim(.65,.36,.103),Dark(.025,.049,.042),Jade(.04,.25,.21),Gold(.92,.58,.18);
+    for (Way Path : {Way::Hall,Way::Palace,Way::Gallery})
+    {
+        const auto D=Axis(Path);
+        const FVector Along(D.X,D.Y,0),Across(-D.Y,D.X,0);
+        auto Point=[&](double X,double Y,double Z,FLinearColor Dye,uint8 Kind)
+        {
+            G.Put(Along*(524.+X)+Across*Y+Up*Z,Dye,Kind,{X/93.,Y/93.});
+        };
+        auto Ring=[&](double R0,double R1,double Z0,double Z1,FLinearColor Dye,uint8 Kind)
+        {
+            G.Grid(1,64,[&](double U,double V){
+                const double R=FMath::Lerp(R0,R1,U);
+                Point(R*FMath::Cos(Circle*V),R*FMath::Sin(Circle*V),FMath::Lerp(Z0,Z1,U),Dye,Kind);
+            });
+        };
+        Ring(62,66,4.8,1.4,Dark,0);
+        Ring(58,62,5.4,4.8,Rim,76);
+        Ring(49,58,5.4,5.4,Dark,0);
+        Ring(47,49,5.1,5.4,Gold,76);
+        Ring(.1,47,4.9,5.1,Jade,38);
+        // A crowned strip with shaded shoulders, also used for the raised glyphs.
+        auto Stroke=[&](double X,double Y,double X1,double Y1,double W,double H=5.9)
+        {
+            const double A=FMath::Atan2(Y1-Y,X1-X);
+            G.Grid(1,2,[&](double U,double V){
+                const double Q=2.*V-1.;
+                Point(FMath::Lerp(X,X1,U)-W*Q*FMath::Sin(A),FMath::Lerp(Y,Y1,U)+W*Q*FMath::Cos(A),
+                      H-.62*FMath::Abs(Q),Q==0 ? Gold : Rim,76);
+            });
+        };
+        for (double S : {-1.,1.})
+        {
+            Stroke(64,36*S,92,0,3.7,5.15);
+            Stroke(-64,26*S,-46,0,2.6);
+            for (int J=0;J<3;++J) Stroke(-8+J*9,52*S,-6+J*9,55*S,1.35,6.1);
+        }
+        if (Path==Way::Palace)
+        {
+            // Tapered bronze wedge over two lines of water.
+            for (double S : {-1.,1.}) Stroke(30,14*S,-13,2*S,3.8);
+            Stroke(29,-15,29,15,3.5);
+            Stroke(17,-12,17,12,2.4);
+            for (double X : {-20.,-30.})
+                for (int J=-6;J<6;++J)
+                    Stroke(X+3.*FMath::Sin(J*.92),J*4.,X+3.*FMath::Sin((J+1)*.92),(J+1)*4.,1.9);
+        }
+        else if (Path==Way::Gallery)
+        {
+            // Three rising curls echo the silks at the wind eye.
+            for (int I=-1;I<=1;++I)
+                G.Grid(16,2,[&](double U,double V){
+                    const double Q=2.*V-1.;
+                    Point(-27+U*54+I*5,I*17+7*FMath::Sin(Circle*U)+Q*(1.+3.*FMath::Sin(U*UE_DOUBLE_PI)),
+                          6.-.71*FMath::Abs(Q),Q==0 ? Gold : Rim,76);
+                });
+        }
+        else
+        {
+            for (int I=0;I<8;++I)
+                G.Grid(8,2,[&](double U,double V){
+                    const double A=I*Circle/8.,R=6.+30.*U;
+                    const double W=(2.*V-1.)*(.35+5.*FMath::Sin(U*UE_DOUBLE_PI));
+                    Point(R*FMath::Cos(A)-W*FMath::Sin(A),R*FMath::Sin(A)+W*FMath::Cos(A),
+                          6.3-.17*FMath::Abs(W),V==.5 ? Gold : Rim,76);
+                });
+            Ring(.1,5.8,6.9,5.5,Gold,76);
+        }
+    }
+    auto* Marks=NewObject<UProceduralMeshComponent>(this);
+    Marks->SetupAttachment(RootComponent);
+    Marks->SetAbsolute(true,true,true);
+    Marks->SetWorldLocation(FVector::ZeroVector);
+    Marks->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Marks->SetCanEverAffectNavigation(false);
+    Marks->SetGenerateOverlapEvents(false);
+    Marks->SetCastShadow(false);
+    Marks->SetVisibility(false);
+    Marks->SetMaterial(0,Finish);
+    Marks->SetProcMeshSection(0,G.S);
+    Marks->RegisterComponent();
+    BridgeInlays=Marks;
+    UE_LOG(LogTemp,Display,TEXT("JC_ZHIJIN seals=3 triangles=%d collision=%d"),
+        G.S.ProcIndexBuffer.Num()/3,int(Marks->GetCollisionEnabled()));
 }

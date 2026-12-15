@@ -490,6 +490,32 @@ def inspect_stairs(name,log, *, enabled=True):
     require(actual==(wanted if enabled else []),f"{name} 鱼沼踏步水面缺失、尺寸或碰撞异常")
 
 
+def inspect_zhijin(name, log, *, enabled=True, travel=False, hud=None):
+    signs = re.findall(r"\bJC_ZHIJIN [^\r\n]+", log)
+    expected = ["JC_ZHIJIN seals=3 triangles=2728 collision=0"] if enabled else []
+    require(signs == expected, f"{name} 桥心铜嵌缺失或碰撞异常")
+    states = re.findall(r"\bJC_ZHIJIN_SHOW [^\r\n]+", log)
+    for i, state in enumerate(states):
+        valid = ["visible=0 open=0","visible=0 open=1"] if i%2 else ["visible=1 open=1"]
+        require(enabled and state.partition(" ")[2] in valid, f"{name} 水位或桥面显示顺序异常")
+    if travel:
+        require(len(states)>=3 and 0<=log.find("JC_DRAINED")<log.find("JC_ZHIJIN_SHOW"),
+                f"{name} 退水和支线折返时铜嵌状态异常")
+    if hud is not None:
+        panels = re.findall(r"\bJC_ZHIJIN_HUD [^\r\n]+",log)
+        require(panels==[f"JC_ZHIJIN_HUD mask={i}" for i in hud],f"{name} 桥心任务栏状态异常")
+        if hud:
+            # A fixed camera starts in the drained state. Its frame-zero HUD
+            # can paint before the first UpdatePieces. Check both before warm-up.
+            if "JC_BENCH point=fork open=1 input=0 save=0" in log and not travel:
+                initial = re.findall(r"\[\s*([01])\]LogTemp: Display: JC_ZHIJIN_(?:HUD mask=0|SHOW visible=1 open=1)\b", log)
+                require(states==["JC_ZHIJIN_SHOW visible=1 open=1"] and len(initial)==2,
+                        f"{name} 桥心启动时未就绪")
+            else:
+                require(states and log.find("JC_ZHIJIN_SHOW")<log.find("JC_ZHIJIN_HUD"),
+                        f"{name} 任务栏提前显示")
+
+
 def inspect_fenting(name, log, *, enabled=True):
     rows = re.findall(r"\bJC_FENTING [^\r\n]+", log)
     expected = ["JC_FENTING tiles=8 collision=0 originals=0"] if enabled else []
@@ -669,6 +695,7 @@ def main(*, scene_only=False):
         inspect_fengsui(name,log,travel=True)
         inspect_yindeng(name,log)
         inspect_fenting(name,log)
+        inspect_zhijin(name,log,travel=True)
         inspect_stairs(name,log)
         arrivals = re.findall(r"JC_WELL splash=1 t=(\d+\.\d+)", log)
         require(len(arrivals) == 1 and 1.244 <= float(arrivals[0]) <= 1.28 and
@@ -711,6 +738,7 @@ def main(*, scene_only=False):
                         "JC_LIGHT region=original", "JC_LIGHT region=loft", "JC_LIGHT region=cistern", MIRE, zones=("court", "walk"))
     inspect_yindeng("proof",proof)
     inspect_fenting("proof",proof)
+    inspect_zhijin("proof",proof,hud=[0])
     inspect_court_shadows("proof",proof,travel=True)
     inspect_grove("proof",proof,travel=True)
     view = re.search(r"JC_LOFT_VIEW eye_x=([\d.]+) player_x=([\d.]+)", proof)

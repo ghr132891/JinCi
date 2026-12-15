@@ -40,6 +40,9 @@ class ACourtHUD : public AHUD
     GENERATED_BODY()
 public:
     virtual void DrawHUD() override;
+#if !UE_BUILD_SHIPPING
+    int32 LastBridgeMask=-1;
+#endif
     void DrawIntermission(const class ACourtRunner& Player,float Scale,float W,float H);
     void DrawJourneys(const class ACourtRunner& Player,float Scale,float W,float H);
     void DrawEncounter(const class ACourtRunner& Player,float Scale,float W,float H);
@@ -99,6 +102,8 @@ private:
     TObjectPtr<UMaterialInterface> DistantSteps;
     TArray<TWeakObjectPtr<UPrimitiveComponent>> WindSigns;
     void InstallWindSigns(FVector SouthEye,FVector UpperEye);
+    TWeakObjectPtr<UPrimitiveComponent> BridgeInlays;
+    void InstallBridgeInlays();
     void UpdateWaterContact(float Dt,bool Open);
     void RefreshPond(bool Visible);
     TWeakObjectPtr<class UMaterialInstanceDynamic> BankFinish;
