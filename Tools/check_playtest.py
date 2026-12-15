@@ -13,7 +13,8 @@ DETAIL = ROOT / "Content" / "Maps" / "L_JinCi_Detail.umap"
 LEGACY_GARDEN = {"walk": (40, 291218), "court": (8, 23132)}
 QINGBO_GARDEN = {"walk": (40, 822994), "court": (8, 62932)}
 SUHEN_GARDEN = {"walk": (40, 915378), "court": (8, 75156)}
-GARDEN = {"walk": (40, 1012130), "court": (8, 75156)}
+GARDEN = {"walk": (40, 1041522), "court": (8, 75156)}
+QINGLU_GARDEN = {"walk": (40, 1012130), "court": (8, 75156)}
 TAIGEN_GARDEN = {"walk": (40, 938658), "court": (8, 75156)}
 
 
@@ -22,8 +23,13 @@ def require(ok, message):
         raise ValueError(message)
 
 
-def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, old_shrubs=False, old_roots=False, old_grass=False):
-    geometry = LEGACY_GARDEN if old_garden else QINGBO_GARDEN if old_shrubs else SUHEN_GARDEN if old_roots else TAIGEN_GARDEN if old_grass else GARDEN
+def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, old_shrubs=False,
+                   old_roots=False, old_grass=False, old_litter=False):
+    # Replaying an earlier version disables all its successors too.
+    versions = ((old_garden, LEGACY_GARDEN), (old_shrubs, QINGBO_GARDEN),
+                (old_roots, SUHEN_GARDEN), (old_grass, TAIGEN_GARDEN),
+                (old_litter, QINGLU_GARDEN))
+    geometry = next((scene for enabled, scene in versions if enabled), GARDEN)
     # Pose applies the matching daylight immediately before requesting the visible beds.
     pair = "JC_QINIAN baseline original=1" if old_tree else "JC_QINIAN ready=1 meshes=3 collision=0 original=0"
     require(pair in text, f"{name} 古柏加载或碰撞状态异常")
@@ -52,17 +58,21 @@ def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, ol
     require(tuple(built) == expected, f"{name} 植被创建顺序应为 {expected}，实际为 {built}")
 
 
-def inspect_grass(name, text):
+def inspect_grass(name, text, *, old_litter=False):
+    litter = re.findall(r"JC_QIYE [^\r\n]+", text)
+    require(litter == ([] if old_litter else ["JC_QIYE leaves=1148 seams=36"]), f"{name} 铺石落叶或苔缘异常")
+    material = "M_QingluGrass" if old_litter else "M_QiyeLeaf"
     rows = re.findall(r"JC_QINGLU [^\r\n]+", text)
-    require(rows == ["JC_QINGLU beds=41 blades=2870 batches=10 material=M_QingluGrass"],
+    require(rows == [f"JC_QINGLU beds=41 blades=2870 batches=10 material={material}"],
             f"{name} 林下地被数量或草叶材质异常")
 
 
-def inspect_roots(name, text):
+def inspect_roots(name, text, *, old_litter=False):
+    faces = 23280 if old_litter else 29760
     rows = re.findall(r"JC_TAIGEN [^\r\n]+",text)
     require(text.count("JC_TAIGEN_ANCHORS materials=3")==text.count("JC_TEMPLE_WALK pieces=")>0,
             f"{name} 古柏树位与水面、地坪材质不匹配")
-    require(rows == ["JC_TAIGEN trees=20 faces=23280 invalid=0"], f"{name} 古柏根系、苔垫或几何验证异常")
+    require(rows == [f"JC_TAIGEN trees=20 faces={faces} invalid=0"], f"{name} 古柏根系、苔垫或几何验证异常")
 
 
 def inspect_channels(name, text):

@@ -1,5 +1,5 @@
 // Inspect a still-camera shot before video compression.
-// Run after Tools/qingbo_reel.sh with the same --suhen or --qinglu flag.
+// Run after Tools/qingbo_reel.sh with the same --suhen, --qinglu or --qiye flag.
 import {createRequire} from 'node:module';
 import {homedir} from 'node:os';
 import {join} from 'node:path';
@@ -14,10 +14,19 @@ function difference(a,b) {
   for(let i=0;i<a.length;i++) delta+=Math.abs(a[i]-b[i]);
   return delta/a.length;
 }
+function region(a,b,x,y,w,h) {
+  let delta=0;
+  for(let j=y;j<y+h;j++) {
+    const offset=j*1280+x;
+    for(let i=offset;i<offset+w;i++) delta+=Math.abs(a[i]-b[i]);
+  }
+  return delta/(w*h);
+}
+const leaves=[], tips=[], paving=[];
 const steps=[], spans=[], window=[];
 const edition = process.argv[2] ?? '--suhen';
-assert(['--suhen','--qinglu'].includes(edition));
-const [name, start] = edition === '--qinglu' ? ['Qinglu',90] : ['Suhen',180];
+assert(['--suhen','--qinglu','--qiye'].includes(edition));
+const [name, start] = edition === '--qiye' ? ['Qiye',90] : edition === '--qinglu' ? ['Qinglu',90] : ['Suhen',180];
 for (let frame=start;frame<start+90;frame++) {
   const file='Saved/'+name+'/reel/'+name+'_'+String(frame).padStart(4,'0')+'.png';
   const {data,info}=await sharp(file).greyscale().raw().toBuffer({resolveWithObject:true});
@@ -25,7 +34,16 @@ for (let frame=start;frame<start+90;frame++) {
   assert.equal(info.height,800);
   assert.equal(info.channels,1);
   if(window.length) steps.push(difference(data,window.at(-1)));
-  if(window.length===30) spans.push(difference(data,window.shift()));
+  if(window.length===30) {
+    const prev=window.shift();
+    spans.push(difference(data,prev));
+    // Same Fibres camera in both editions. Use nearby stone as the noise floor.
+    if(name!=='Suhen') {
+      leaves.push(region(data,prev,305,625,231,150));
+      tips.push(region(data,prev,548,348,140,112));
+      paving.push(region(data,prev,60,677,185,88));
+    }
+  }
   window.push(data);
 }
 const mean=x=>x.reduce((a,b)=>a+b,0)/x.length;
@@ -34,3 +52,9 @@ console.log(name.toUpperCase()+'_MOTION frames=90 meanStep=%s peakStep=%s meanSe
 // Catch a frozen animation or an unexpected cut in this uninterrupted shot.
 assert(Math.min(...steps)>0 && mean(spans)>mean(steps),'固定近景没有持续运动');
 assert(Math.max(...steps)<5*mean(steps),'固定近景出现突变，请复核画面');
+if(leaves.length) {
+  console.log('FIBRES pairs=%d leaves=%s tips=%s paving=%s',
+              leaves.length,mean(leaves).toFixed(3),mean(tips).toFixed(3),mean(paving).toFixed(3));
+  assert(mean(leaves)<2*mean(paving)+.1 && mean(tips)>2*mean(leaves),
+         '请检查铺石落叶是否随风滑动、草尖是否停止摆动');
+}

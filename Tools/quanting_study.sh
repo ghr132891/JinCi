@@ -12,10 +12,16 @@ tree=SM_QingboCypress
 grove=M_Spray
 workers=1
 case "${2:-}:$side" in
+    --qiye:before|--qiye:after|--qiye:serial)
+        edition=Qiye; version=1.63
+        tree=SM_BaiyinCypress; grove=M_LintingGrove; water=M_HanfangWater
+        opts+=(-JinCiQiyeStudy)
+        if [[ $side == before ]]; then opts+=(-JinCiOldQiye); fi
+        if [[ $side == serial ]]; then opts+=(-JinCiSerialBeds); workers=0; fi ;;
     --qinglu:before|--qinglu:after|--qinglu:serial)
         edition=Qinglu; version=1.62
         tree=SM_BaiyinCypress; grove=M_LintingGrove; water=M_HanfangWater
-        opts+=(-JinCiQingluStudy)
+        opts+=(-JinCiOldQiye -JinCiQingluStudy)
         if [[ $side == before ]]; then opts+=(-JinCiOldQinglu); fi
         if [[ $side == serial ]]; then opts+=(-JinCiSerialBeds); workers=0; fi ;;
     --taigen:before|--taigen:after|--taigen:serial)
@@ -67,7 +73,7 @@ case "${2:-}:$side" in
         elif [[ $side == serial ]]; then
             opts+=(-JinCiSerialBeds); workers=0
         fi ;;
-    *) echo "Usage: bash Tools/quanting_study.sh [before|after|serial] [--baiyin|--linting|--hanfang|--qingjie|--suhen|--taigen|--qinglu]"; exit 2 ;;
+    *) echo "Usage: bash Tools/quanting_study.sh [before|after|serial] [--baiyin|--linting|--hanfang|--qingjie|--suhen|--taigen|--qinglu|--qiye]"; exit 2 ;;
 esac
 out="Saved/ArtReview/$version/$side"
 mkdir -p "Saved/$edition/study" "$out"
@@ -94,19 +100,29 @@ if [[ $grove == M_LintingGrove ]]; then
 fi
 if [[ $water != M_Spring ]]; then grep -F "JC_QUANTING_LILIES count=45 mesh=SM_QuantingLily collision=0" "$log"; fi
 grep -F "JC_QUANTING_ZONE zone=walk workers=$workers material=$leaf" "$log"
-if [[ $edition == Taigen || $edition == Qinglu ]]; then
+if [[ $edition == Taigen || $edition == Qinglu || $edition == Qiye ]]; then
     walk=938658
-    if [[ $edition == Qinglu && $side != before ]]; then
+    roots=23280
+    moss=11808
+    grass=M_QingluGrass
+    if [[ $edition == Qiye || ( $edition == Qinglu && $side != before ) ]]; then
         walk=1012130
-        grep -F "JC_QINGLU beds=41 blades=2870 batches=10 material=M_QingluGrass" "$log"
-        grep -E 'JC_QINGLU_CHECK moving=[1-9][0-9]+ moss=11808 invalid=0' "$log"
+        if [[ $edition == Qiye && $side != before ]]; then
+            roots=29760
+            walk=1041522
+            moss=25668
+            grass=M_QiyeLeaf
+            grep -F "JC_QIYE leaves=1148 seams=36" "$log"
+        elif grep -F "JC_QIYE " "$log"; then exit 1; fi
+        grep -F "JC_QINGLU beds=41 blades=2870 batches=10 material=$grass" "$log"
+        grep -F "JC_QINGLU_CHECK moving=464730 moss=$moss invalid=0" "$log"
     elif grep -F "JC_QINGLU beds=" "$log"; then exit 1; fi
     if [[ $edition == Taigen && $side == before ]]; then
         walk=915378
         if grep -F 'JC_TAIGEN trees=' "$log"; then exit 1; fi
     else
         grep -F 'JC_TAIGEN_ANCHORS materials=3' "$log"
-        grep -F 'JC_TAIGEN trees=20 faces=23280 invalid=0' "$log"
+        grep -F "JC_TAIGEN trees=20 faces=$roots invalid=0" "$log"
     fi
     grep -F "JC_GARDEN_ZONE zone=walk batches=40 triangles=$walk ready=1" "$log"
     grep -F "JC_HANFANG_CHECK zone=walk floral=83248 foliage=207264 invalid=0" "$log"
@@ -149,7 +165,11 @@ from pathlib import Path
 import re,sys,shutil
 file=Path(sys.argv[1])
 log=file.read_text(errors='replace')
-if sys.argv[3]=='Qinglu':
+if sys.argv[3]=='Qiye':
+    views='Litter Fibres Buttress Moss VergeRoot Fork Creek Landing Lantern Trunk PoolEdge Verge Slate Twin North South'.split()
+    source=Path('Saved/Qiye/study')
+    zones=[('walk',40)]
+elif sys.argv[3]=='Qinglu':
     views='Fibres Buttress Moss VergeRoot Fork Creek Landing Lantern Trunk Verge Slate Twin North South'.split()
     source=Path('Saved/Qinglu/study')
     zones=[('walk',40)]

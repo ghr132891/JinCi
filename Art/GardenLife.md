@@ -7,6 +7,49 @@
 - **南院**　草穗和浅色花灌木集中于水岸，三座小池外围用山石收边。两杯、石拱门与三块刻度碑前保留操作空间。
 - **主庭院**　以既有古柏为主，只为献殿台脚、廊下与池沿补少量地被，避开桥面和退水区域。
 
+## 1.63 栖叶 · 石板落叶与池岸碎苔
+
+从山门柏根贴近地面看，青露版几片落叶的边线组成了明显的菱形。南院东池的花丛下也能看见小土丘的多边形底边。栖叶保留原有树位、花丛、机关、池沿和石道碰撞，只处理地被。
+
+- **落叶**　山门至水镜台和两院共 1,148 片。按原有位置与方向生成叶柄、五道叶身截面和微翘叶尖。叶脊和两侧卷边的高低随位置变化。每片共 22 个三角面，其中叶柄占两个。落叶不随风移动。
+- **叶脉与枯边**　[栖叶材质](../Content/Qiye/M_QiyeLeaf.uasset) 在青露版基础上为枯叶保留负值的 U 坐标段，沿叶片长度生成主脉和斜向分支。利用像素覆盖范围淡化远处细线，以原有的石料纹理为枯斑增加细微变化。活草保留原风场。
+- **土丘边缘**　沿 36 处小土丘外圈网格与铺石平面的交线布置 1,980 个大小不同的苔点和砂砾。每处使用独立随机种子，不挪动花朵、树冠或灌木。所有新增几何复用原有的 10 组地被，不参与碰撞和导航。
+
+山门和两院的程序化植被共 1,041,522 个三角面，较青露增加 29,392 个，仍为 40 组。庭院保持 8 组、75,156 个三角面。[同机位性能记录](Performance.md)
+
+### 实机复拍与风动检查
+
+开发版加 `-JinCiOldQiye` 回看青露。下列命令在项目根目录依次运行。
+
+```bash
+bash Tools/quanting_study.sh before --qiye
+bash Tools/quanting_study.sh after --qiye
+bash Tools/quanting_study.sh serial --qiye
+node Tools/qingbo_compare.mjs --qiye --check
+bash Tools/qingbo_reel.sh --qiye
+node Tools/suhen_motion.mjs --qiye
+python3 -B Prep/UE59/test_garden.py
+```
+
+在 `Saved/ArtReview` 打开 `JinCi-Qiye-1.63.html` 与 `JinCi-Qiye-1.63.mp4`。16 组同机位画面中，`Litter` 看向阳石板上的两片落叶，`PoolEdge` 看花丛下的碎苔，再用 `Verge` 和 `South` 复核池沿与水面。池边蕨叶近看仍有几处硬折，苔点之间也有短段土边露出。
+
+并行和串行生成的 40 组网格记录一致，新旧版只有地被的网格发生改变。短片的第 90 至 179 帧为固定的 `Fibres` 机位。按每秒 30 帧比较 60 对相隔一秒的无损帧，落叶、草尖、石板区域的平均灰度绝对差分别为 0.599、3.166、0.533（范围 0 至 255）。这项检查可提示落叶滑动和草尖停摆，也会受动态阴影与抗锯齿影响。
+
+### 游玩视角复核
+
+`Mountain`、`NorthGarden`、`SouthGarden` 的主路、听音砖和量泉机关仍清楚可见。`WaterStage` 的纸偶脚下有一块颜色均匀的浅水。检查 [TempleWalk.cpp](../Source/JinCi/TempleWalk.cpp) 后确认，中心在 (−19695, 0, 3.9) 的 796 × 1008 厘米浅池沿用基础泉水材质，没有三道浅渠的刻痕参数，也没有九座镶边池使用的水域参数。后续复拍可对照 `WaterStage` 和 `Paper` 两个机位，保留纸偶、金色提示圈、池边倒字及石道路面碰撞。
+
+### 材质重建
+
+[材质脚本](../Tools/qiye_leaf.py) 默认只读检查。若工程副本缺失栖叶材质，确认已存在青露版的 `/Game/Qinglu/M_QingluGrass` 后，在 `-JinCiDetail` 后加 `-JinCiQiyeApply` 创建材质。脚本保留已存在的资产。
+
+```bash
+E="/Users/Shared/Epic Games/UE_5.9/Engine"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+    -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail \
+    -run=pythonscript -script="$PWD/Tools/qiye_leaf.py" -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+```
+
 ## 1.62 青露 · 柏下长草与苔缘
 
 山门、北院和南院的 41 处树下种植带共有 2,870 片长叶。保留原来的叶根、叶尖和种植种子，每片长叶从两道中间截面增加到六道。叶脊略微隆起，叶片沿生长方向逐渐侧转，向外伸出的部分弯向石面。狭长的水边蒲草也调整了弧线和收尖方式，保留原来的分段数。
