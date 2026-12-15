@@ -109,10 +109,16 @@ void ATempleWalk::Build()
     const auto& Style=JinCiGarden::Variant();
     if (Style.Quanting)
     {
-        const TCHAR* WaterPath=Style.Linting ? TEXT("/Game/Linting/M_LintingWater.M_LintingWater") :
+        const TCHAR* WaterPath=Style.Hanfang ? TEXT("/Game/Hanfang/M_HanfangWater.M_HanfangWater") :
+            Style.Linting ? TEXT("/Game/Linting/M_LintingWater.M_LintingWater") :
             Style.Baiyin ? TEXT("/Game/Baiyin/M_BaiyinWater.M_BaiyinWater") :
             TEXT("/Game/Quanting/M_QuantingWater.M_QuantingWater");
         if (auto* M=LoadObject<UMaterialInterface>(nullptr,WaterPath)) PoolSurface=M;
+        else if (Style.Hanfang)
+        {
+            if (auto* Prior=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Linting/M_LintingWater.M_LintingWater")))
+                PoolSurface=Prior;
+        }
     }
     const bool Bare=FParse::Param(FCommandLine::Get(),TEXT("JinCiBare"));
     int32 Pools=0;

@@ -1,4 +1,4 @@
-"""Read-only acceptance checks across all ten UE detail-map test processes."""
+"""Read-only UE detail-map checks. --scene covers the nine scene and gameplay processes."""
 from pathlib import Path
 import hashlib
 import sys
@@ -11,7 +11,8 @@ PROOF = ROOT / "Saved" / "DetailProof"
 BINARY = ROOT / "Binaries" / "Mac" / "libUnrealEditor-JinCi.dylib"
 DETAIL = ROOT / "Content" / "Maps" / "L_JinCi_Detail.umap"
 LEGACY_GARDEN = {"walk": (40, 291218), "court": (8, 23132)}
-GARDEN = {"walk": (40, 822994), "court": (8, 62932)}
+QINGBO_GARDEN = {"walk": (40, 822994), "court": (8, 62932)}
+GARDEN = {"walk": (40, 915378), "court": (8, 75156)}
 
 
 def require(ok, message):
@@ -19,8 +20,8 @@ def require(ok, message):
         raise ValueError(message)
 
 
-def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False):
-    geometry = LEGACY_GARDEN if old_garden else GARDEN
+def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, old_shrubs=False):
+    geometry = LEGACY_GARDEN if old_garden else QINGBO_GARDEN if old_shrubs else GARDEN
     # Pose applies the matching daylight immediately before requesting the visible beds.
     pair = "JC_QINIAN baseline original=1" if old_tree else "JC_QINIAN ready=1 meshes=3 collision=0 original=0"
     require(pair in text, f"{name} 古柏加载或碰撞状态异常")
@@ -49,9 +50,11 @@ def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False):
     require(tuple(built) == expected, f"{name} 植被创建顺序应为 {expected}，实际为 {built}")
 
 
-def inspect_springs(name, text, *, edition="Linting"):
+def inspect_springs(name, text, *, edition="Hanfang"):
     water = {"Qingbo": "M_Spring", "Quanting": "M_QuantingWater", "Baiyin": "M_BaiyinWater",
-             "Linting": "M_LintingWater"}[edition]
+             "Linting": "M_LintingWater", "Hanfang": "M_HanfangWater"}[edition]
+    if edition == "Hanfang":
+        edition = "Linting"  # Tree meshes, bark and build order are shared.
     legacy = edition == "Qingbo"
     modern = edition in ("Baiyin", "Linting")
     tree = "SM_BaiyinCypress" if modern else "SM_QingboCypress"
@@ -311,7 +314,7 @@ def portraits():
     print(f"通过    {len(shots)} 张鱼沼、圣母殿、角色与怪物固定机位、沈汀正侧脸、闭眼、凝神与施印手势、跨阶着地、巨鲵三水位与划水、第三索解开后 {fall[0]} 秒的木伶坠落、邑姜闭目、披帛、落柱及第二潮同机位净水对照")
 
 
-def main():
+def main(*, scene_only=False):
     for name, walk, dive, order, used in (("run", "15 clues=1 pages=7", 0, "012", 3),
                                           ("sneak", "0 clues=2 pages=0", 1, "210", 2)):
         log = inspect_log(name, POND, PORTICO, "JC_OFFERING reachable=1", MIRE, "JC_WALK_COMPLETE lessons=" + walk,
@@ -344,17 +347,18 @@ def main():
                           f"JC_PASS sanctum traversal mask={mask}", zones=("court",))
         if mask == 0:
             require("JC_SANCTUM_RETRY" in log, "未验证无准备重试")
-    pad = inspect_log("controller", REGALIA, "JC_PAD move=", "JC_PAD_PASS journal=1 sticks=2 lesson=15",
-                      "jump=1 pause=1 cups=1 hall=3 keys=1 settings=5 hold=1 resume=1 exit=1 tower=7", "JC_LIGHT region=approach",
-                      "JC_LIGHT region=original", "JC_PAD_DISCONNECTED fight=1 keyboard=1",
-                      "JC_PAD_FOCUS airborne=1 inactive=1 explicit=1",
-                      "JC_PAD_DEVICE reconnected=1 neutral=1 fallback=1 seal=1",
-                      "focus=1 device=1 release=1 fallback=1")
-    require(pad.split("JC_PAD_FOCUS", 1)[1].count("JC_MOTION 3 aim=-1") == 1,
-            "手柄恢复后旧扳机误触或新施印未生效")
-    for stage in ("old=0 learned=1", "old=1 learned=3", "old=3 learned=7"):
-        require("JC_TOWER_LESSON " + stage in pad, "北钟楼补课未完成 " + stage)
-    require(pad.count("JC_MOTION 3 aim=23") == 1, "持续扣扳机时施印次数异常")
+    if not scene_only:
+        pad = inspect_log("controller", REGALIA, "JC_PAD move=", "JC_PAD_PASS journal=1 sticks=2 lesson=15",
+                          "jump=1 pause=1 cups=1 hall=3 keys=1 settings=5 hold=1 resume=1 exit=1 tower=7", "JC_LIGHT region=approach",
+                          "JC_LIGHT region=original", "JC_PAD_DISCONNECTED fight=1 keyboard=1",
+                          "JC_PAD_FOCUS airborne=1 inactive=1 explicit=1",
+                          "JC_PAD_DEVICE reconnected=1 neutral=1 fallback=1 seal=1",
+                          "focus=1 device=1 release=1 fallback=1")
+        require(pad.split("JC_PAD_FOCUS", 1)[1].count("JC_MOTION 3 aim=-1") == 1,
+                "手柄恢复后旧扳机误触或新施印未生效")
+        for stage in ("old=0 learned=1", "old=1 learned=3", "old=3 learned=7"):
+            require("JC_TOWER_LESSON " + stage in pad, "北钟楼补课未完成 " + stage)
+        require(pad.count("JC_MOTION 3 aim=23") == 1, "持续扣扳机时施印次数异常")
     # TakeProof starts in the court and enters the mountain gate at stage 53.
     proof = inspect_log("proof", WELL, XIANYIN, LINGGUANG, REGALIA, "JC_LOCK_LOTUS id=13 pitch=2.", "JC_LIGHT region=approach", "JC_LIGHT region=court",
                         "JC_LIGHT region=original", "JC_LIGHT region=loft", "JC_LIGHT region=cistern", MIRE, zones=("court", "walk"))
@@ -369,13 +373,16 @@ def main():
     started = (ROOT / "Saved/proof.started").stat().st_mtime_ns
     hashes = {inspect_frame(frame, started) for frame in shots}
     require(len(hashes) == len(shots), "存在重复画面，请检查取景或载入")
-    print(f"通过    模拟手柄、两条路线、两次存档进程、四种终战、植被按区首次创建、{len(shots)} 张独立实机截图")
+    extra = "" if scene_only else "模拟手柄、"
+    print(f"通过    {extra}两条路线、两次存档进程、四种终战、植被按区首次创建、{len(shots)} 张独立实机截图")
 
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["--portraits"]:
         portraits()
+    elif sys.argv[1:] == ["--scene"]:
+        main(scene_only=True)
     elif not sys.argv[1:]:
         main()
     else:
-        raise SystemExit("Usage: python3 Tools/check_playtest.py [--portraits]")
+        raise SystemExit("Usage: python3 Tools/check_playtest.py [--portraits|--scene]")

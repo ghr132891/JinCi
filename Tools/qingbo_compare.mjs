@@ -20,13 +20,14 @@ const args = process.argv.slice(2);
 const quanting = args.includes('--quanting');
 const baiyin = args.includes('--baiyin');
 const linting = args.includes('--linting');
+const hanfang = args.includes('--hanfang');
 const taiting = args.includes('--taiting');
 const chengting = taiting || args.includes('--chengting');
 const yihe = chengting || args.includes('--yihe');
-assert([quanting,baiyin,linting,taiting,args.includes('--chengting'),args.includes('--yihe')].filter(Boolean).length <= 1, '每次仅能指定一个对照版本');
-const pools = quanting || baiyin || linting;
+assert([quanting,baiyin,linting,hanfang,taiting,args.includes('--chengting'),args.includes('--yihe')].filter(Boolean).length <= 1, '每次仅能指定一个对照版本');
+const pools = hanfang || quanting || baiyin || linting;
 const verifyBeds = pools || yihe;
-const [edition, version, name] = taiting ? ['Taiting', '1.57', '苔汀']
+const [edition, version, name] = hanfang ? ['Hanfang', '1.58', '含芳'] : taiting ? ['Taiting', '1.57', '苔汀']
   : chengting ? ['Chengting', '1.56', '澄汀'] : yihe ? ['Yihe', '1.55', '漪荷']
   : linting ? ['Linting', '1.54', '林汀'] : baiyin ? ['Baiyin', '1.53', '柏荫']
   : quanting ? ['Quanting', '1.52', '泉汀'] : ['Qingbo', '1.51', '清波'];
@@ -50,7 +51,21 @@ const poolShots = [
   ['Mirror', '水镜台前', '水面', '沿着石岸看浅池中的树影，再对照浮叶四周的亮暗变化。'],
   ['Springs', '南院三池', '全景', '从蒲草旁望向远处的柏树，比较三座浅池的水色。'],
 ];
-const shots = (yihe ? [
+const shots = (hanfang ? [
+  ['CourtBed', '庭中花圃', '近景', '对照同一片庭院阴影下宽叶的折面和花冠朝向。'],
+  ['Petals', '花枝侧影', '近景', '看侧枝上稍稍合拢的花冠与主枝上的花朵。'],
+  ['Causeway', '献殿望水', '游玩', '核对门外飞梁通道与远处屋顶的视线。'],
+  ['Glint', '鱼沼波光', '水面', '主鱼沼保留苔汀水面，留意岸边的低矮灌木。'],
+  ['Flowers', '阶前花丛', '近景', '沿新叶的中脉观察两侧翻卷的轮廓。'],
+  ['Fern', '枝叶与花', '近景', '比较花心、花瓣边缘和叶背受光。'],
+  ['Anthers', '花蕊', '近景', '看花丝顶端的金黄色花药和花瓣根部的渐变。'],
+  ['Border', '北院花径', '中景', '检查花丛与亭台的相对位置和遮挡。'],
+  ['Pool', '蒲穗临水', '水面', '留意菖蒲背后的池面和对岸倒影。'],
+  ['Ripple', '浮叶涟漪', '水面', '对照从浮叶边缘展开的水纹与倒影。'],
+  ['Bloom', '浅池睡莲', '近景', '留意花影与弯曲叶缘的接水处。'],
+  ['Waterline', '浮叶与碑影', '水面', '比较水中刻度碑轮廓和贴水植物。'],
+  ...['Marker', 'Springs', 'North', 'South'].map(id => poolShots.find(s => s[0] === id)),
+] : yihe ? [
   ['Lily', '鱼沼睡莲', '近景', '从花瓣的轮廓看到浮叶边缘，留意花和叶在水面投下的影子。'],
   ['Heart', '睡莲花心', '近景', '比较花蕊的疏密，看看内外两层花瓣怎样交叠。'],
   ['Pad', '浮叶叶脉', '近景', '沿叶脉从叶心看到缺口，观察叶缘翘起处的水光。'],
@@ -122,15 +137,15 @@ const shots = (yihe ? [
 const ids = shots.map(s => s.id);
 const W = 1600, H = 1000;
 const options = {
-  start: taiting ? 'Ivy' : chengting ? 'Causeway' : linting ? 'Gold' : baiyin ? 'Avenue' : quanting ? 'Bloom' : ids[0],
-  focus: taiting ? ['Ivy', 'Veil', 'Coping', 'BankHalf', 'Masonry'] : chengting ? ['Causeway', 'Wide', 'Cross', 'Balcony', 'Lily'] : yihe ? ['Lily', 'Heart', 'Reed', 'Glint', 'BankFull']
+  start: hanfang ? 'Flowers' : taiting ? 'Ivy' : chengting ? 'Causeway' : linting ? 'Gold' : baiyin ? 'Avenue' : quanting ? 'Bloom' : ids[0],
+  focus: hanfang ? ['CourtBed', 'Flowers', 'Anthers', 'Ripple', 'Waterline'] : taiting ? ['Ivy', 'Veil', 'Coping', 'BankHalf', 'Masonry'] : chengting ? ['Causeway', 'Wide', 'Cross', 'Balcony', 'Lily'] : yihe ? ['Lily', 'Heart', 'Reed', 'Glint', 'BankFull']
     : linting ? ['Gold', 'Fan', 'Pine', 'Verge', 'Corner']
     : baiyin ? ['Avenue', 'Bough', 'Shade', 'Glade', 'Twin']
     : quanting ? ['Bloom', 'Fern', 'Pool', 'Marker', 'Waterline'] : ['Flowers', 'Cypress', 'Glint'],
   check: false,
 };
 for (const arg of args) {
-  if (arg === '--quanting' || arg === '--baiyin' || arg === '--linting' || arg === '--yihe' || arg === '--chengting' || arg === '--taiting') continue;
+  if (arg === '--quanting' || arg === '--baiyin' || arg === '--linting' || arg === '--yihe' || arg === '--chengting' || arg === '--taiting' || arg === '--hanfang') continue;
   if (arg === '--check') options.check = true;
   else if (arg.startsWith('--start=')) options.start = arg.slice(8);
   else if (arg.startsWith('--focus=')) options.focus = [...new Set(arg.slice(8).split(',').filter(Boolean))];
@@ -143,16 +158,16 @@ const source = (side, file) => join(review, version, side, file);
 function inspectPools(log, side, courtCount) {
   const old = quanting && side === 'before';
   const leaf = old ? 'M_QingboLeaf' : 'M_QuantingLeaf';
-  const current = linting && side !== 'before';
-  const water = current ? 'M_LintingWater' : old ? 'M_Spring'
+  const current = hanfang || linting && side !== 'before';
+  const water = hanfang && side !== 'before' ? 'M_HanfangWater' : current ? 'M_LintingWater' : old ? 'M_Spring'
     : linting || (baiyin && side === 'after') ? 'M_BaiyinWater' : 'M_QuantingWater';
-  if (linting) {
+  if (linting || hanfang) {
     const grove = current ? 'M_LintingGrove' : 'M_BaiyinGrove';
     assert(log.includes('JC_BAIYIN_GROVE material=' + grove), side + ' 树冠材质不符');
     assert(log.includes('JC_LINTING_BARK material=' + (current ? 'M_LintingBark' : 'M_Bark')), side + ' 树皮材质不符');
     assert(log.includes('JC_BAIYIN_TREES count=20 nonblocking=20'), side + ' 柏树数量或碰撞异常');
     if (current) assert(log.includes('JC_LINTING_CROWN evergreen=10920 gold=6720 invalid=0'), side + ' 叶簇检查失败');
-    assert.equal(log.includes('JC_LINTING_WALK jobs=10 '), side === 'after', side + ' 预生成标记不符');
+    assert.equal(log.includes('JC_LINTING_WALK jobs=10 '), hanfang ? side !== 'serial' : side === 'after', side + ' 预生成标记不符');
   }
   assert(log.includes('JC_QUANTING_POOLS count=9 material=' + water), side + ' 浅池材质不符');
   if (courtCount) assert(log.includes('JC_QUANTING_ZONE zone=court workers=0 material=' + leaf), side + ' 庭院材质不符');
@@ -180,13 +195,25 @@ function inspectBeds(log, side) {
     triangles += Number(bed[4]) / 3;
   }
   if (yihe) assert.equal(triangles, 62932, side + ' 庭院植被三角面总数不符');
+  if (hanfang) {
+    const old = side === 'before';
+    const [court, walk] = old ? [62932,822994] : [75156,915378];
+    assert.equal(triangles, court + walk, side + ' 分区植被面数不符');
+    assert.deepEqual(log.match(/JC_GARDEN_ZONE [^\r\n]*/g)?.map(line => line.split(' build_ms=')[0]),
+      ['JC_GARDEN_ZONE zone=court batches=8 triangles=' + court + ' ready=1',
+       'JC_GARDEN_ZONE zone=walk batches=40 triangles=' + walk + ' ready=1']);
+    assert.deepEqual(log.match(/JC_HANFANG_CHECK [^\r\n]*/g) || [], old ? [] : [
+      'JC_HANFANG_CHECK zone=court floral=11616 foliage=21056 invalid=0',
+      'JC_HANFANG_CHECK zone=walk floral=83248 foliage=207264 invalid=0']);
+    assert(log.includes('JC_TINGYING bank=SM_TaitingBank lilies=SM_YiheLilies wet=1'));
+  }
   return beds;
 }
 async function cameraLog(side) {
   const log = await readFile(source(side, 'scene.txt'), 'utf8');
   const original = !verifyBeds && side === 'before';
-  const tree = original ? 'SM_Cypress' : yihe || linting || (baiyin && side === 'after') ? 'SM_BaiyinCypress' : 'SM_QingboCypress';
-  const water = taiting ? (side === 'before' ? 'M_ChengtingWater' : 'M_TaitingWater')
+  const tree = original ? 'SM_Cypress' : hanfang || yihe || linting || (baiyin && side === 'after') ? 'SM_BaiyinCypress' : 'SM_QingboCypress';
+  const water = hanfang ? 'M_TaitingWater' : taiting ? (side === 'before' ? 'M_ChengtingWater' : 'M_TaitingWater')
     : chengting ? (side === 'before' ? 'M_YiheWater' : 'M_ChengtingWater') : original ? 'M_TingyingWater' : yihe && side === 'after' ? 'M_YiheWater' : 'M_QingboWater';
   assert(log.includes('JC_QINGBO_TREES model=' + tree) && log.includes('JC_YUZHAO meshes=5 water=' + water + ' '), side + ' 树木或水材质不符');
   if (yihe) {
@@ -208,7 +235,7 @@ async function cameraLog(side) {
     const marker = line.match(/JC_QINGBO_VIEW (\w+) frame=(\d+) tide=(-?[\d.]+)/);
     if (marker) {
       assert(camera && !view && marker[2] === '0', side + ' 的静帧记录异常 ' + marker[1]);
-      if (yihe || Object.hasOwn(tide, marker[1])) assert.equal(Number(marker[3]), tide[marker[1]] ?? 125, side + ' 水位不符 ' + marker[1]);
+      if (hanfang || yihe || Object.hasOwn(tide, marker[1])) assert.equal(Number(marker[3]), tide[marker[1]] ?? 125, side + ' 水位不符 ' + marker[1]);
       view = { id: marker[1], camera };
     }
     const snap = line.match(/Tracing Screenshot "JinCi_(\w+)" taken with size:\s*(\d+)\s*x\s*(\d+)/);
@@ -220,7 +247,7 @@ async function cameraLog(side) {
     camera = view = null;
   }
   assert.equal(map.size, ids.length, side + ' 的有效截图数量不足');
-  if (yihe) assert.deepEqual([...map.keys()], ids, side + ' 漪荷机位顺序不符');
+  if (hanfang || yihe) assert.deepEqual([...map.keys()], ids, side + ' ' + name + '机位顺序不符');
   assert.equal(log.match(/\bJC_QINGBO_END shots=(\d+)\b/)?.[1], String(ids.length), side + ' 缺少完整采集结束标记');
   const command = log.match(/LogInit: Command Line:\s*(.*)/i)?.[1];
   if (verifyBeds) {
@@ -228,11 +255,12 @@ async function cameraLog(side) {
     const key = edition.toLowerCase();
     assert(flags.includes('-jinci' + key + 'study'), side + ' 缺少' + name + '采集参数');
     assert.equal(flags.includes('-jinciold' + key), side === 'before', side + ' 的版本参数不符');
-    if (yihe) {
+    if (yihe || hanfang) {
       const legacy = flags.filter(f => f.startsWith('-jinciold'));
       // Early 1.55 captures predate the new range switch.
+      if (taiting && legacy[0] === '-jincioldhanfang') legacy.shift();
       if (chengting && !taiting && legacy[0] === '-jincioldtaiting') legacy.shift();
-      if (!chengting && legacy[0] === '-jincioldchengting') legacy.shift();
+      if (yihe && !chengting && legacy[0] === '-jincioldchengting') legacy.shift();
       assert.deepEqual(legacy, side === 'before' ? ['-jinciold' + key] : [], side + ' 额外的旧版本参数');
     }
     if (chengting) {
@@ -269,7 +297,19 @@ async function picture(side, id) {
 async function assemble() {
   const [{ cameras: before, beds: oldBeds }, { cameras: after, beds: newBeds }] =
     await Promise.all(['before', 'after'].map(cameraLog));
-  if (linting) {
+  if (hanfang) {
+    for (const [i, section] of newBeds.entries()) {
+      // Ground, canopy and bark keep the same buffers and transforms.
+      if (i < 8 ? i % 2 === 1 : i % 4 === 1)
+        assert.notEqual(section, oldBeds[i], '灌木网格未更新 ' + i);
+      else assert.equal(section, oldBeds[i], '非灌木层变化 ' + i);
+    }
+    if (options.check) {
+      const serial = await cameraLog('serial');
+      assert.deepEqual(serial.beds, newBeds, '并行与串行网格不同');
+      assert.deepEqual(serial.cameras, after, '并行与串行机位不同');
+    }
+  } else if (linting) {
     // The tree and grass geometry changes between editions. Check that each
     // planting bed keeps its triangle budget, and compare the new builder
     // with its independent serial path down to individual vertex attributes.
@@ -465,7 +505,7 @@ h2{font-size:18px}
   </div>
   <div class="viewer" id="viewer" tabindex="0" role="slider" aria-label="调整前画面所占宽度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" aria-describedby="tip" aria-busy="true">
     <div id="frames" class="frames"><div class="layer"></div></div>
-    <span class="label was">${taiting ? '澄汀 1.56' : chengting ? '漪荷 1.55' : yihe ? '林汀 1.54' : '调整前'}</span><span class="label now">${taiting ? '苔汀 1.57' : chengting ? '澄汀 1.56' : yihe ? '漪荷 1.55' : '调整后'}</span>
+    <span class="label was">${hanfang ? '苔汀 1.57' : taiting ? '澄汀 1.56' : chengting ? '漪荷 1.55' : yihe ? '林汀 1.54' : '调整前'}</span><span class="label now">${hanfang ? '含芳 1.58' : taiting ? '苔汀 1.57' : chengting ? '澄汀 1.56' : yihe ? '漪荷 1.55' : '调整后'}</span>
     <div class="divider"><span class="knob"><svg width="25" height="20" viewBox="0 0 25 20"><path d="M9 5l-5 5 5 5m7-10 5 5-5 5"/></svg></span></div>
     <div id="err" role="alert"></div>
   </div>

@@ -17,8 +17,8 @@ def line(frame, body):
 APPROACH = line(1, "JC_LIGHT region=approach sun=9.05")
 COURT = line(824, "JC_LIGHT region=court sun=9.05")
 INTERIOR = line(981, "JC_LIGHT region=original sun=6.78")
-WALK = line(1, "JC_GARDEN_ZONE zone=walk batches=40 triangles=822994 ready=1 build_ms=23.017")
-BEDS = line(824, "JC_GARDEN_ZONE zone=court batches=8 triangles=62932 ready=1 build_ms=2.256")
+WALK = line(1, "JC_GARDEN_ZONE zone=walk batches=40 triangles=915378 ready=1 build_ms=23.017")
+BEDS = line(824, "JC_GARDEN_ZONE zone=court batches=8 triangles=75156 ready=1 build_ms=2.256")
 CYPRESS = line(0, "JC_QINIAN ready=1 meshes=3 collision=0 original=0")
 COLUMNS = line(0, "JC_CHILONG meshes=8 collision=0 original=0 preserved=1")
 TREES = (line(0, "JC_QINGBO_TREES model=SM_BaiyinCypress")
@@ -26,7 +26,7 @@ TREES = (line(0, "JC_QINGBO_TREES model=SM_BaiyinCypress")
          + line(1, "JC_BAIYIN_GROVE material=M_LintingGrove"))
 PREPARED = (line(1, "JC_LINTING_BARK material=M_LintingBark")
             + line(1, "JC_LINTING_WALK jobs=10 ready_at_entry=7 lead_ms=17.441 workers_ms=23.191 wall_ms=50.912"))
-SPRINGS = (TREES + PREPARED + line(1, "JC_QUANTING_POOLS count=9 material=M_LintingWater")
+SPRINGS = (TREES + PREPARED + line(1, "JC_QUANTING_POOLS count=9 material=M_HanfangWater")
            + line(1, "JC_QUANTING_LILIES count=45 mesh=SM_QuantingLily collision=0")
            + line(1, "JC_QUANTING_ZONE zone=walk workers=1 material=M_QuantingLeaf"))
 ROUTE = APPROACH + WALK + COURT + BEDS
@@ -239,16 +239,20 @@ class GardenTest(unittest.TestCase):
     def test_springs(self):
         check.inspect_springs("walk", SPRINGS)
         for field in ("count=9", "count=45", "SM_QuantingLily", "collision=0", "workers=1",
-                      "M_LintingWater", "M_QuantingLeaf", "nonblocking=20", "count=20",
+                      "M_HanfangWater", "M_QuantingLeaf", "nonblocking=20", "count=20",
                       "SM_BaiyinCypress", "M_LintingGrove"):
             with self.subTest(field=field), self.assertRaises(ValueError):
                 check.inspect_springs("walk", SPRINGS.replace(field, "missing"))
-        baiyin = SPRINGS.replace(PREPARED, "").replace("M_Linting", "M_Baiyin")
+        linting = SPRINGS.replace("M_HanfangWater","M_LintingWater")
+        check.inspect_springs("linting", linting, edition="Linting")
+        with self.assertRaises(ValueError):
+            check.inspect_springs("unexpected fallback", linting)
+        baiyin = linting.replace(PREPARED, "").replace("M_Linting", "M_Baiyin")
         check.inspect_springs("baiyin", baiyin, edition="Baiyin")
         with self.assertRaises(ValueError):
             check.inspect_springs("wrong edition", baiyin)
         previous = TREES.replace("SM_BaiyinCypress", "SM_QingboCypress").replace("M_LintingGrove", "M_Spray")
-        quanting = SPRINGS.replace(TREES + PREPARED, previous).replace("M_LintingWater", "M_QuantingWater")
+        quanting = SPRINGS.replace(TREES + PREPARED, previous).replace("M_HanfangWater", "M_QuantingWater")
         check.inspect_springs("previous", quanting, edition="Quanting")
         with self.assertRaises(ValueError):
             check.inspect_springs("mixed", SPRINGS.replace(TREES, previous))
@@ -404,12 +408,19 @@ class GardenTest(unittest.TestCase):
 
     def test_qingbo_and_previous_garden_are_distinct(self):
         current = CYPRESS + ROUTE
-        previous = current.replace("822994", "291218").replace("62932", "23132")
+        previous = current.replace("915378", "291218").replace("75156", "23132")
         for old, good, bad in ((True, previous, current), (False, current, previous)):
             with self.subTest(old=old):
                 check.inspect_garden("study", good, ("walk", "court"), old_garden=old)
                 with self.assertRaisesRegex(ValueError, "三角面数"):
                     check.inspect_garden("study", bad, ("walk", "court"), old_garden=old)
+
+    def test_old_shrubs_require_an_explicit_baseline(self):
+        previous = (CYPRESS+ROUTE).replace("915378","822994").replace("75156","62932")
+        check.inspect_garden("old", previous, ("walk","court"), old_shrubs=True)
+        for baseline,body in ((False,previous),(True,CYPRESS+ROUTE)):
+            with self.assertRaisesRegex(ValueError, "三角面数"):
+                check.inspect_garden("mixed",body,("walk","court"),old_shrubs=baseline)
 
     def test_prebuilt_late_or_missing_beds(self):
         for body in (WALK + APPROACH + COURT + BEDS,
@@ -423,7 +434,7 @@ class GardenTest(unittest.TestCase):
     def test_duplicate_or_incorrect_metrics(self):
         for body, error in ((ROUTE + APPROACH + WALK, "重复创建"),
                             (ROUTE + BEDS, "重复创建"),
-                            (ROUTE.replace("62932", "62931"), "三角面数"),
+                            (ROUTE.replace("75156", "62931"), "三角面数"),
                             (ROUTE.replace("batches=40", "batches=39"), "批次"),
                             (ROUTE.replace("ready=1", "ready=0"), "未就绪"),
                             (ROUTE.replace("2.256", "nan"), "指标不全"),

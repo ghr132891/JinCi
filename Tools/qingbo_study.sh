@@ -21,7 +21,7 @@ case "${2:-}" in
         edition=Taiting
         shots=20
         dir=Saved/ArtReview/1.57/$mode
-        opts=(-JinCiPortraits -JinCiTaitingStudy -JinCiVerifyBeds)
+        opts=(-JinCiPortraits -JinCiTaitingStudy -JinCiVerifyBeds -JinCiOldHanfang)
         court=62932
         tree=SM_BaiyinCypress
         bank=Taiting

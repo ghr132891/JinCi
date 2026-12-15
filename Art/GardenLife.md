@@ -7,6 +7,43 @@
 - **南院**　草穗和浅色花灌木集中于水岸，三座小池外围用山石收边。两杯、石拱门与三块刻度碑前保留操作空间。
 - **主庭院**　以既有古柏为主，只为献殿台脚、廊下与池沿补少量地被，避开桥面和退水区域。
 
+## 1.58 含芳 · 院落花枝与浅池波纹
+
+[灌木网格](../Source/JinCi/GardenLife.cpp) · [浅池水面](../Tools/hanfang_water.py) · [游戏资产](../Content/Hanfang) · [性能记录](Performance.md)
+
+从山门经水镜台进入北院，沿台阶下缘看花丛。向阳面能看到花丝和花药，花瓣由靠近花心的浅红转向乳白。在献殿旁的阴影里，观察宽叶中脉两侧的弯曲和叶尖的摆动。走到南院三座刻度池旁，贴着浮叶看水面，再退到长廊下看树影。沿用之前参照晋祠古柏与庭院布置的种植带。花色、疏密与浅池位置服务于关卡，未对照现场做植物种类鉴定。
+
+### 网格与风动
+
+- 在原有 125 株灌木上重建 11,000 片宽叶。每片叶按在枝条上的高度分配三、四或六道截面，叶柄端固定，左右叶缘独立起伏。沿用泉汀双面叶材质与同一阵风，顶点沿叶脉的坐标控制叶尖位移。
+- 49 株开花灌木各有四对主枝花和侧枝花。392 朵花的花萼接到原花梗，五片花瓣向外张开，主枝花有十枚花药，侧枝花有六枚。花瓣与花丝固定在枝头，风动仅作用于叶片。林下小黄花沿用原模型。
+- 运行时直接在 [GardenLife.cpp](../Source/JinCi/GardenLife.cpp) 生成网格。旧版和新版仍是 40 个山门及两院批次、8 个主庭院批次，其中 14 个灌木批次发生变化。其余 34 个批次的几何、顶点颜色、中心和包围半径一致。串行与并行生成的 48 组网格摘要逐一相同。未新增碰撞、导航障碍和逐株组件。
+
+### 水面
+
+[九池水材质](../Tools/hanfang_water.py)沿用林汀的岸石倒影、浅滩底色和柏树方向图。45 簇睡莲分别根据朝向和缩放确定起波相位与周期。每簇的波纹在相邻簇的分界线前逐渐消失，避免切换最近花簇时出现横断。近处从四片浮叶、花心和花苞的接水范围求最近边缘，在水面平面上恢复边缘方向，叠加弯月面和短波。模型的实际叶缘有缺口，水面用近似圆形计算接触范围。
+
+远处一个像素覆盖较大水面时，先减弱贴叶碎波，再减小反射方向受细波影响的幅度。浅池使用材质近似反射，移动角色没有实时倒影。主鱼沼沿用苔汀，三条水渠和纸偶教学水面保持原样。
+
+### 复拍
+
+开发版加 `-JinCiOldHanfang` 回看苔汀。保留林汀、柏荫、泉汀和苔汀原有资产。UE 导入脚本默认只读，首次创建缺失的含芳材质时，在 `-JinCiDetail` 后加 `-JinCiHanfangApply`。以下命令从项目根目录执行，复拍会替换同名本地产物。
+
+```bash
+E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
+ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+"$ED" "$PWD/JinCi.uproject" -JinCiDetail -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum \
+  -ModelContextProtocolPort=8611 -run=pythonscript -script="$PWD/Tools/hanfang_water.py" \
+  -nullrhi -unattended -nop4 -nosound -NoSplash -NoShaderCompile -NoLiveCoding -stdout -FullStdOutLogOutput
+bash Tools/quanting_study.sh before --hanfang
+bash Tools/quanting_study.sh after --hanfang
+bash Tools/quanting_study.sh serial --hanfang
+node Tools/qingbo_compare.mjs --hanfang --check
+bash Tools/qingbo_reel.sh --hanfang
+```
+
+在 `Saved/ArtReview` 打开 `JinCi-Hanfang-1.58.html`，可对照 16 组实机画面。短片 `JinCi-Hanfang-1.58.mp4` 从主庭院转到北院，最后三秒记录南院的睡莲涟漪。
+
 ## 1.57 苔汀 · 鱼沼近岸的藤叶与石苔
 
 沿压顶石表面生成贴石苔层，蕨叶和藤叶各有独立的弯曲轮廓和风动幅度。远岸继续使用澄汀网格。[近岸建模与复拍](Detail.md) · [可编辑模型](JinCi_Taiting.blend)

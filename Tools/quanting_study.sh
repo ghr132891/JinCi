@@ -12,6 +12,13 @@ tree=SM_QingboCypress
 grove=M_Spray
 workers=1
 case "${2:-}:$side" in
+    --hanfang:before|--hanfang:after|--hanfang:serial)
+        edition=Hanfang; version=1.58
+        tree=SM_BaiyinCypress; grove=M_LintingGrove; water=M_LintingWater
+        opts+=(-JinCiHanfangStudy)
+        if [[ $side != before ]]; then water=M_HanfangWater; fi
+        if [[ $side == before ]]; then opts+=(-JinCiOldHanfang); fi
+        if [[ $side == serial ]]; then opts+=(-JinCiSerialBeds); workers=0; fi ;;
     --linting:before|--linting:after|--linting:serial)
         edition=Linting; version=1.54
         tree=SM_BaiyinCypress
@@ -38,7 +45,7 @@ case "${2:-}:$side" in
         elif [[ $side == serial ]]; then
             opts+=(-JinCiSerialBeds); workers=0
         fi ;;
-    *) echo "Usage: bash Tools/quanting_study.sh [before|after|serial] [--baiyin|--linting]"; exit 2 ;;
+    *) echo "Usage: bash Tools/quanting_study.sh [before|after|serial] [--baiyin|--linting|--hanfang]"; exit 2 ;;
 esac
 out="Saved/ArtReview/$version/$side"
 mkdir -p "Saved/$edition/study" "$out"
@@ -65,7 +72,19 @@ if [[ $grove == M_LintingGrove ]]; then
 fi
 if [[ $water != M_Spring ]]; then grep -F "JC_QUANTING_LILIES count=45 mesh=SM_QuantingLily collision=0" "$log"; fi
 grep -F "JC_QUANTING_ZONE zone=walk workers=$workers material=$leaf" "$log"
-grep -F "JC_GARDEN_ZONE zone=walk batches=40 triangles=822994 ready=1" "$log"
+if [[ $edition == Hanfang ]]; then
+    walk=915378; court=75156
+    if [[ $side == before ]]; then walk=822994; court=62932; fi
+    grep -F "JC_GARDEN_ZONE zone=walk batches=40 triangles=$walk ready=1" "$log"
+    grep -F "JC_GARDEN_ZONE zone=court batches=8 triangles=$court ready=1" "$log"
+    if [[ $side != before ]]; then
+        grep -F "JC_HANFANG_CHECK zone=walk floral=83248 foliage=207264 invalid=0" "$log"
+        grep -F "JC_HANFANG_CHECK zone=court floral=11616 foliage=21056 invalid=0" "$log"
+    fi
+    grep -F "JC_TINGYING bank=SM_TaitingBank lilies=SM_YiheLilies wet=1" "$log"
+else
+    grep -F "JC_GARDEN_ZONE zone=walk batches=40 triangles=822994 ready=1" "$log"
+fi
 if [[ $edition == Quanting ]]; then grep -F "JC_GARDEN_ZONE zone=court batches=8 triangles=62932 ready=1" "$log"; fi
 grep -Fq 'LogExit: Exiting.' "$log"
 python3 -B - "$log" "$out" "$edition" <<'PYTHON'
@@ -73,7 +92,11 @@ from pathlib import Path
 import re,sys,shutil
 file=Path(sys.argv[1])
 log=file.read_text(errors='replace')
-if sys.argv[3]=='Linting':
+if sys.argv[3]=='Hanfang':
+    views='CourtBed Petals Causeway Glint Flowers Fern Anthers Border Pool Ripple Bloom Waterline Marker Springs North South'.split()
+    source=Path('Saved/Hanfang/study')
+    zones=[('court',8),('walk',40)]
+elif sys.argv[3]=='Linting':
     views='Pine Needle Gold Fan Trunk Verge Corner Slate Arch Pool Cypress North South Twin'.split()
     source=Path('Saved/Linting/study')
     zones=[('walk',40)]

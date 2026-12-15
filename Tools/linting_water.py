@@ -74,14 +74,14 @@ contact*=1.-recess*(.46-.19*gravel);
 """
 
 
-def make_water(apply):
+def make_water(apply, *, edition='Linting', wakes=None, reflected_ray=None, pad_contact=None):
     import unreal as u
     sys.path.insert(0, str(Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))/'Tools'))
     import surface_materials as graph
     import quanting_water
     import baiyin_water
 
-    folder, name = '/Game/Linting', 'LintingWater'
+    folder, name = '/Game/'+edition, edition+'Water'
     path = folder+'/M_'+name
     atlas = u.load_asset('/Game/Baiyin/T_BaiyinCypress')
     stone = u.load_asset('/Game/Courtyard/Textures/T_Earthen_C')
@@ -100,7 +100,8 @@ def make_water(apply):
             shore = SimpleNamespace(ripples=_RIPPLES, coping=_COPING, bed=_BED, stone=trim)
             # Only this build uses the new inputs. Reuse the complete Baiyin
             # reflection graph without modifying either module's functions.
-            pools = SimpleNamespace(_pools=partial(quanting_water._pools, shore=shore))
+            pools = SimpleNamespace(_pools=partial(quanting_water._pools, shore=shore,
+                                                   wakes=wakes, reflected_ray=reflected_ray, pad_contact=pad_contact))
             baiyin_water._build(graph, pools, atlas)
             graph.finish()
         finally:
@@ -119,8 +120,11 @@ def make_water(apply):
     sources = [n.get_editor_property('code') for n in nodes if isinstance(n, u.MaterialExpressionCustom)]
     for marker in ('edgeDist','stoneUV','wetLine','clearWater'):
         assert any(marker in code for code in sources), marker
-    u.log('JC_LINTING_WATER apply=%d mat=%s atlas=%s coping=%s textures=%d' %
-          (apply, mat.get_path_name(), atlas.get_name(), stone.get_name(), len(textures)))
+    for expected in (wakes, reflected_ray, pad_contact):
+        if expected:
+            assert any(expected.strip() in code for code in sources)
+    u.log('JC_%s_WATER apply=%d mat=%s atlas=%s coping=%s textures=%d' %
+          (edition.upper(), apply, mat.get_path_name(), atlas.get_name(), stone.get_name(), len(textures)))
     return mat
 
 

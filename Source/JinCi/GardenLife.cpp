@@ -91,6 +91,7 @@ namespace JinCiGarden
         const bool Qingbo=Variant().Qingbo;
         const bool Quanting=Variant().Quanting;
         const bool Linting=Variant().Linting;
+        const bool Hanfang=Variant().Hanfang;
         FBed(FLayers& Scratch,int32 Key): Layer(Scratch),Seed(Key)
         {
             // Serial builds reuse storage. Concurrent beds each have their own layers.
@@ -673,6 +674,148 @@ namespace JinCiGarden
             }
         }
 
+        // Keep the planting stream intact. The woody axis supplies the root,
+        // tilt and exposure, while all variation here is local to one leaf.
+        void Ovate(FVector P,FVector D,double Length,FLinearColor C,double Exposure)
+        {
+            FBatch& Out=Layer[Grove];
+            const FVector S=Side(D).GetSafeNormal();
+            const double Phase=.18*P.X+.11*P.Z+.73*D.Y;
+            const double Twist=FMath::Sin(Phase);
+            const FVector Drift=(Up*(.14+.044*Twist)+S*(.08*FMath::Cos(Phase)))*Length;
+            const double Width=Length*(.174+.036*FMath::Cos(Phase*1.71));
+            const int32 Rows=Exposure>.8 ? 6 : Exposure>.47 ? 4 : 3;
+            const float Light=float(.63+.53*Exposure+.106*Twist);
+            const int32 Root=Out.Vertex(P,FVector::CrossProduct(D+Drift*4.,S).GetSafeNormal(),S,C*.35f,.5,1.);
+            for (int32 I=1;I<=Rows;++I)
+            {
+                const double T=double(I)/(Rows+1);
+                const FVector Mid=P+D*T+Drift*(4.*T*(1.-T));
+                const FVector Axis=(D+Drift*(4.-8.*T)).GetSafeNormal();
+                const FVector N=FVector::CrossProduct(Axis,S).GetSafeNormal();
+                const FVector X=(S+N*(.97*Twist*(T-.4))).GetSafeNormal();
+                const FVector Face=FVector::CrossProduct(Axis,X).GetSafeNormal();
+                const double W=Width*FMath::Sin(T*Turn*.5)*(.85+.36*T);
+                for (int32 J=-1;J<=1;++J)
+                {
+                    const double Ripple=FMath::Sin(18.*T+Phase+J);
+                    const double Spread=W*J*(1.+.084*Twist*J+.055*Ripple);
+                    const double Fold=J ? -.28+.12*Ripple : 0.;
+                    const FVector Q=Mid+X*Spread+Face*(Fold*W);
+                    const FVector Normal=(Face-X*(J*Fold*1.32)+Up*.15).GetSafeNormal();
+                    const FVector Tangent=FVector::CrossProduct(Normal,Axis).GetSafeNormal();
+                    const FLinearColor Pigment=C*(Light*float(.63+.51*T)*(J ? .91f+.087f*J : 1.13f));
+                    Out.Vertex(Q,Normal,Tangent,Pigment,.5+.5*J,1.-T);
+                }
+                const int32 K=Root+1+(I-1)*3;
+                for (int32 J=K;J<K+2;++J)
+                {
+                    if (I==1) Out.Tri(Root,J,J+1);
+                    else Out.Quad(J-3,J,J+1,J-2);
+                }
+            }
+            const FVector TipN=FVector::CrossProduct(D-Drift*4.,S).GetSafeNormal();
+            const int32 Tip=Out.Vertex(P+D,TipN,S,C*FLinearColor(1.26f,1.12f,.89f),.5,0.);
+            Out.Tri(Tip-3,Tip,Tip-2);
+            Out.Tri(Tip-2,Tip,Tip-1);
+        }
+
+        // Each flower sits on the existing pedicel. The lower lateral flowers
+        // open less than the terminal ones. The five sepals cover the join.
+        void Blossom(FVector P,double R,double A,bool Lateral)
+        {
+            FBatch& Out=Layer[Grove];
+            TGuardValue<double> FloralUV(Out.StillUV,-4.);
+            const double Phase=P.Z*.159+P.X*.12;
+            const double Open=Lateral ? .57+.22*FMath::Sin(Phase) : .9+.09*FMath::Cos(Phase);
+            const FVector N=(Up+Rad(A)*(.58+.27*FMath::Sin(Phase))).GetSafeNormal();
+            const FVector X=Side(Rad(A)),Y=FVector::CrossProduct(N,X);
+            auto Radial=[&](double T){return X*FMath::Cos(T)+Y*FMath::Sin(T);};
+            const auto Ivory=Dye(0xFFF3E1),Blush=Dye(0xE5A291),Calyx=Dye(0x718040);
+            const auto Honey=Dye(0xD07B28),Pollen=Dye(0xFFDC68);
+            const int32 Base=Out.Vertex(P-N*(.11*R),-N,Calyx*.54f);
+            const int32 Centre=Out.Vertex(P+N*(.19*R),N,Pollen);
+            for (int32 I=0;I<10;++I)
+            {
+                const FVector D=Radial(A+Turn*I/10.);
+                Out.Vertex(P+(D*.205+N*.045)*R,D,Calyx);
+                Out.Vertex(P+(D*.146+N*.151)*R,(N+D).GetSafeNormal(),Honey);
+            }
+            for (int32 I=0;I<10;++I)
+            {
+                const int32 K=Centre+1+I*2,J=Centre+1+((I+1)%10)*2;
+                Out.Tri(Base,J,K);
+                Out.Quad(K,J,J+1,K+1);
+                Out.Tri(Centre,K+1,J+1);
+            }
+            for (int32 I=0;I<5;++I)
+            {
+                const double T=A+Turn*I/5.;
+                const FVector D=Radial(T),S=Radial(T+Turn*.25);
+                const FVector Sepal=P+(Radial(T+Turn*.1)*(.34*Open+.13)+N*(.37-.35*Open))*R;
+                const int32 Leaf=Out.Vertex(Sepal,-N,Calyx*1.32f);
+                Out.Tri(Base,Leaf,Centre+1+I*4);
+                Out.Tri(Base,Centre+1+((I+1)%5)*4,Leaf);
+                const double L=R*(.93+.119*FMath::Sin(Phase+2.*T));
+                const double Rise=.89-.61*Open+.123*FMath::Sin(3.*T+Phase);
+                const double Roll=.12*FMath::Cos(2.*T+Phase);
+                // Sweep a cup with a blush at the throat and an uneven lip.
+                const int32 Throat=Out.Vertex(P+D*(.072*R),N,Blush*.62f);
+                constexpr double Stops[]={.15,.34,.57,.74,.87,.955,1.002};
+                constexpr double Spans[]={.161,.286,.394,.415,.362,.262,.143};
+                constexpr int32 BudRows[]={0,2,3,4,6};
+                for (int32 Row=0;Row<(Lateral ? 5 : 7);++Row)
+                {
+                    const int32 Stop=Lateral ? BudRows[Row] : Row;
+                    const double U=Stops[Stop];
+                    for (int32 J=-1;J<=1;++J)
+                    {
+                        const double V=J*Spans[Stop]*(.45+.55*Open)*(1.+.044*J*FMath::Cos(Phase+T+3.*U));
+                        const double Height=Rise*U*(1.57-.57*U)+V*(.68*V+Roll)+.048*U*V*FMath::Sin(7.*U+Phase);
+                        const FVector Q=P+(D*(.072+U*Open)+S*V+N*Height)*L;
+                        const FVector Face=(N*Open-S*(1.36*V+Roll)-D*(Rise*(1.57-1.14*U))).GetSafeNormal();
+                        const float Pink=float(.79*(1.-U)*(1.-U)+.067*J*J);
+                        Out.Vertex(Q,Face,(Ivory*(1.-Pink)+Blush*Pink)*float(.72+.22*U+.034*J+.043*FMath::Sin(Phase+T)));
+                    }
+                    const int32 K=Throat+1+Row*3;
+                    for (int32 J=K;J<K+2;++J)
+                    {
+                        if (!Row) Out.Tri(Throat,J,J+1);
+                        else Out.Quad(J-3,J,J+1,J-2);
+                    }
+                }
+                const int32 Tip=Out.Vertex(P+(D*(.072+1.03*Open)+S*Roll*.29+N*Rise)*L,
+                    (N-D*(.36*Rise)).GetSafeNormal(),Ivory);
+                Out.Tri(Tip-3,Tip,Tip-2);
+                Out.Tri(Tip-2,Tip,Tip-1);
+            }
+            // Fine tapering filaments with faceted amber anthers.
+            const int32 Count=Lateral ? 6 : 10;
+            for (int32 I=0;I<Count;++I)
+            {
+                const double T=A+Turn*(I+.43)/Count;
+                const FVector D=Radial(T),S=Radial(T+Turn*.25);
+                const FVector Start=P+(N*.087+D*.119)*R;
+                const FVector End=P+(N*(.324+.063*FMath::Sin(T*3.+Phase))+D*(.135+.117*Open))*R;
+                const int32 K=Out.Vertex(Start-S*(R*.018),D,Honey);
+                Out.Vertex(Start+S*(R*.018),D,Honey);
+                Out.Vertex(End-N*(R*.046),-N,Honey);
+                Out.Vertex(End+S*(R*.049),S,Pollen);
+                Out.Vertex(End-S*(R*.049),-S,Pollen);
+                Out.Vertex(End+D*(R*.041)+N*(R*.035),N,Pollen);
+                Out.Vertex(End-D*(R*.044)+N*(R*.02),N,Honey);
+                Out.Vertex(Start+D*(R*.022),D,Honey);
+                Out.Tri(K,K+1,K+2);
+                Out.Tri(K+1,K+7,K+2);
+                Out.Tri(K+7,K,K+2);
+                Out.Tri(K+2,K+3,K+5);
+                Out.Tri(K+2,K+5,K+4);
+                Out.Tri(K+2,K+4,K+6);
+                Out.Tri(K+2,K+6,K+3);
+                Out.Quad(K+6,K+4,K+5,K+3);
+            }
+        }
+
         void Shrub(FVector P,double H,bool Bloom)
         {
             const auto Wood=Dye(0x674A32);
@@ -715,7 +858,8 @@ namespace JinCiGarden
                         const double Length=Axis.Size();
                         const FVector Droop=Axis-Up*(Length*(.13+.19*FMath::Cos(Phase+J*2.3)));
                         const auto Green=Dye(J>=9 ? 0x869B54 : K%2 ? 0x487643 : 0x456A39);
-                        Arc(Site(U),Droop,Length*.216,Length*.178,Green*float(.53+.62*U),Grove,6);
+                        if (Hanfang) Ovate(Site(U),Droop,Length,Green,U);
+                        else Arc(Site(U),Droop,Length*.216,Length*.178,Green*float(.53+.62*U),Grove,6);
                     }
                     else Leaf(Site(U),Axis,H*.063,H*.042,Tint*float(.57+.6*U),Grove);
                 }
@@ -726,11 +870,13 @@ namespace JinCiGarden
                         const double A=Phase+K*Phyllotaxis;
                         const FVector Pedicel=Tip+(D*.062+Up*(.114+.045*FMath::Cos(A)))*H;
                         Stem(Tip,Pedicel,.39,.21,Wood,Grove,3);
-                        Flower(Pedicel,H*(.078+.012*FMath::Cos(A)),A,Grove,true);
+                        if (Hanfang) Blossom(Pedicel,H*(.078+.012*FMath::Cos(A)),A,false);
+                        else Flower(Pedicel,H*(.078+.012*FMath::Cos(A)),A,Grove,true);
                         const FVector Fork=Site(.68+.09*FMath::Sin(A));
                         const FVector Bud=Fork+(D*.103+Side(D)*.15+Up*.086)*H;
                         Stem(Fork,Bud,.46,.24,Wood,Grove,3);
-                        Flower(Bud,H*.057,A+.84,Grove,true);
+                        if (Hanfang) Blossom(Bud,H*.057,A+.84,true);
+                        else Flower(Bud,H*.057,A+.84,Grove,true);
                         continue;
                     }
                     for (int32 J=0;J<5;++J)
@@ -1336,6 +1482,39 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast)
             }
             UE_LOG(LogTemp,Display,TEXT("JC_LINTING_CROWN evergreen=%d gold=%d invalid=%d"),Evergreen,Golden,Invalid);
         }
+        if (Style.Hanfang)
+        {
+            // Inspect the installed meshes, including the serial fallback.
+            // Grove alternates with ground in the court. Walk beds also own trees.
+            int32 PetalFaces=0,LeafFaces=0,Invalid=0;
+            for (int32 I=Grove; I<Patches.Num(); I+=Approach ? LayerCount : 2)
+            {
+                const auto& Section=*Patches[I]->GetProcMeshSection(0);
+                const auto& V=Section.ProcVertexBuffer;
+                const auto& Faces=Section.ProcIndexBuffer;
+                for (int32 K=0;K<Faces.Num();K+=3)
+                {
+                    const auto& A=V[Faces[K]];
+                    const bool Flower=A.UV0.X==-4.;
+                    if (!Flower && A.UV0.X<0.) continue;
+                    if (Flower) ++PetalFaces;
+                    else ++LeafFaces;
+                    const FVector B=V[Faces[K+1]].Position,C=V[Faces[K+2]].Position;
+                    if (FVector::CrossProduct(B-A.Position,C-A.Position).SizeSquared()<1.e-12) ++Invalid;
+                    for (int32 J=0;J<3;++J)
+                    {
+                        const auto& Pt=V[Faces[K+J]];
+                        const auto UV=Pt.UV0;
+                        if (Pt.Position.ContainsNaN() || !Pt.Normal.IsNormalized() ||
+                            !Pt.Tangent.TangentX.IsNormalized() || UV.ContainsNaN() ||
+                            (Flower ? UV!=FVector2D(-4.,-4.) : UV.X<0. || UV.X>1. || UV.Y<0. || UV.Y>1.))
+                            ++Invalid;
+                    }
+                }
+            }
+            UE_LOG(LogTemp,Display,TEXT("JC_HANFANG_CHECK zone=%s floral=%d foliage=%d invalid=%d"),
+                ZoneName,PetalFaces,LeafFaces,Invalid);
+        }
         // Outside the timed section. Compare component-local geometry and
         // placement without hashing platform-specific struct padding.
         for (int32 I=0;I<Patches.Num();++I)
@@ -1580,7 +1759,8 @@ void AGardenLife::PrepareWalk()
             auto Bed=MakeUnique<FWalkResult>();
             auto& Layers=Bed->Layers;
             Layers[Ground].Reserve(Size.Blades,3*Size.Blades);
-            Layers[Grove].Reserve(Size.Shrubs,3*Size.Shrubs);
+            const int32 Shrubs=Variant().Hanfang ? Size.Shrubs*4/3 : Size.Shrubs;
+            Layers[Grove].Reserve(Shrubs,3*Shrubs);
             Layers[Sprays].Reserve(5040*Size.Trees,10080*Size.Trees);
             Layers[Bark].Reserve(3200*Size.Trees,9200*Size.Trees);
             PlantBed(Slot,Layers);
@@ -1595,7 +1775,7 @@ void JinCiGarden::PlantCourt(FFinish Finish)
 {
     FLayers Scratch;
     Scratch[Ground].Reserve(9300,28000);
-    Scratch[Grove].Reserve(5300,16700);
+    Scratch[Grove].Reserve(9800,34000);
 
     // The lower court already has mature cypresses. Only edge the raised aprons and
     // galleries. The combat bridge, flooded floor and all movable mechanisms stay bare.

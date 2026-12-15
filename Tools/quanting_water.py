@@ -34,7 +34,8 @@ def make_water(apply):
     return mat
 
 
-def _pools(*, reflect_trees=None, stele="", sky_colour="env*float3(.83,.95,1.09)", shore=None):
+def _pools(*, reflect_trees=None, stele="", sky_colour="env*float3(.83,.95,1.09)", shore=None,
+           wakes=None, reflected_ray=None, pad_contact=None):
     """Build the common shallow pool graph, with optional nearby reflected scenery."""
     node, code, output = graph.node, graph.code, graph.output
     pos = node('WorldPosition', -4080, -331)
@@ -97,6 +98,14 @@ return float2(P.x+P.y,P.x-P.y)/468.+Sec*float2(-.017,.023);
     ripples = shore.ripples if shore else """float shore=sin(.098*D.x-2.1*Sec+.041*dot(P.yx,flank));
 normalSlope+=.009*flank*shore*(1.-smoothstep(2.,173.,D.x));
 """
+    if wakes is None:
+        wakes = """float age=frac(Sec*.156+frac(Box.x*.0017)+.00081*Box.y);
+float delta=D.y-173.*age;
+float f=smoothstep(0.,.16,age)*(1.-smoothstep(.52,1.,age));
+float ring=sin(.246*delta)*f*(1.-smoothstep(7.,52.,abs(delta)));
+float2 offset=LilyFrame.xy;
+normalSlope+=.017*ring*offset/max(1.,length(offset));
+"""
     wave = code('Surface slope with quiet margins and scattering at stems', """
 float pixel=max(length(ddx(P.xy)),length(ddy(P.xy)));
 float detail=1.-smoothstep(.5,6.,pixel);
@@ -106,19 +115,13 @@ float2 flank=-sign(q)*step(toBank,toBank.yx);
 float2 drift=.16*(A.yx+float2(.21,-.21)*A.xy);
 drift+=(.022+.044*detail)*float2(B.x+B.y,B.x-B.y);
 float2 normalSlope=drift*(.76+.24*smoothstep(0.,145.,D.x));
-""" + ripples + """float age=frac(Sec*.156+frac(Box.x*.0017)+.00081*Box.y);
-float delta=D.y-173.*age;
-float f=smoothstep(0.,.16,age)*(1.-smoothstep(.52,1.,age));
-float ring=sin(.246*delta)*f*(1.-smoothstep(7.,52.,abs(delta)));
-float2 offset=LilyFrame.xy;
-normalSlope+=.017*ring*offset/max(1.,length(offset));
-float stir=sin(dot(P.xy,float2(.083,.176))-2.62*Sec);
+""" + ripples + wakes + """float stir=sin(dot(P.xy,float2(.083,.176))-2.62*Sec);
 normalSlope+=float2(.009,.008)*stir*max(D.z,D.w);
 return float4(normalize(float3(normalSlope,1.)),pixel);
 """, -2610, 74, 4, P=pos, Box=box, D=loc, LilyFrame=lily_frame, A=a, B=b, Sec=time)
     normal = code('World normal', 'return Wave.xyz;', -449, 700, Wave=wave)
     output(normal, 'NORMAL')
-    ray = code('Oblique reflected ray', """
+    ray = code('Oblique reflected ray', reflected_ray or """
 float3 r=reflect(-Eye,Wave.xyz);
 return float3(r.xy,max(.001,r.z));
 """, -2180, -330, Eye=eye, Wave=wave)
@@ -189,6 +192,7 @@ float rim=1.-smoothstep(17.,20.,z);
 float strip=(1.-smoothstep(1.5,3.1,abs(z-12.)))*step(span.y,span.x);
 """ + coping, -1092, -496, 4, P=pos, Box=box, R=ray, Wave=wave, Sky=back,
                       **({'Stone': shore.stone} if shore else {}))
+    occlusion = (pad_contact or '1.-smoothstep(-2.,14.,D.y)')
     light = code('Soft meniscus, wet stems and grazing light', """
 float ndv=saturate(dot(Eye,Wave.xyz));
 float v=1.-ndv;
@@ -197,7 +201,7 @@ float dapple=saturate(.42+Wave.x*6.-Wave.y*3.);
 float seal=1.-smoothstep(.6,3.3,abs(D.x-.92-12.*Wave.x));
 float rim=(1.-smoothstep(.2,2.8,abs(D.y-1.-18.*Wave.y)));
 float contact=max(D.z,D.w);
-float occlusion=1.-.61*max(contact,1.-smoothstep(-2.,14.,D.y));
+float occlusion=1.-.61*max(contact,""" + occlusion + """);
 float crease=pow(saturate(.4+Wave.x*7.-Wave.y*5.),5.);
 float scatter=(.011*seal+.019*rim+.009*contact*crease)*(.42+dapple);
 // Trace soft ellipsoids for the corolla and the smaller green bud. Restrict
@@ -230,6 +234,7 @@ return reflected*fres*occlusion*clamp(1.+1.69*Wave.x+.83*Wave.y,.8,1.15)
 return (P.xy+(26.+56.*smoothstep(0.,370.,D.x))*Wave.xy)/268.;
 """, -2053, 454, 2, P=pos, Wave=wave, D=loc)
     silt = graph.sample('Silt_C', -1627, 461, floor_uv)
+    shade = (pad_contact or '1.-smoothstep(-2.,19.,D.y)')
     colour = code('Mineral shallows, deep green and light through ripples', """
 float ndv=saturate(dot(Eye,Wave.xyz));
 float grain=dot(FloorRGB.rgb,float3(.33,.41,.26));
@@ -237,7 +242,7 @@ float low=sin(.012*P.y+.009*P.x)*cos(.014*P.x+2.*grain);
 float shallow=1.-smoothstep(50.,347.,D.x+67.*low-43.*grain);
 float3 water=lerp(float3(.006,.048,.052),float3(.044,.135,.081),shallow);
 float contact=.42+.58*smoothstep(0.,58.,D.x);
-contact*=1.-.58*max(max(D.z,D.w),1.-smoothstep(-2.,19.,D.y));
+contact*=1.-.58*max(max(D.z,D.w),""" + shade + """);
 float caustic=pow(saturate(1.-16.*abs(Wave.x-.38*Wave.y+.019)),3.);
 float diffuse=.56+.47*ndv+.093*low+.92*Wave.y;
 float bed=shallow*(.68*grain+.20*caustic)*ndv;

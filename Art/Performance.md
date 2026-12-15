@@ -1155,3 +1155,32 @@ for version in Old New; do
     python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/Taiting${version}[1234].csv
 done
 ```
+
+## 1.58 含芳 · 南院三池
+
+2026 年 12 月 15 日，Apple M4、24 GB、UE 5.9.0 Mac Development、Metal。相机位于 (−15420, −5870, 3802) 厘米，朝向 (−12500, −7300, 3660)，水平视野 68°。以 1920 × 1080 窗口运行，关闭垂直同步、帧率上限、音频、输入和存档。两批独立启动，先后次序互换。每轮 520 帧，去掉前 120 帧。每个版本共 1,600 个有效样本。
+
+| 批次 | 版本 | 帧时间 ms | 帧/秒 | P95 ms | GPU ms |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 第一批 | 苔汀 | 10.52 | 95.09 | 11.61 | 10.15 |
+| 第一批 | 含芳 | 10.31 | 97.04 | 11.28 | 9.97 |
+| 第二批 | 苔汀 | 10.83 | 92.31 | 12.41 | 10.43 |
+| 第二批 | 含芳 | 10.75 | 93.00 | 11.96 | 10.38 |
+| 合并 | 苔汀 | 10.67 | 93.68 | 11.89 | 10.29 |
+| 合并 | 含芳 | 10.53 | 94.98 | 11.80 | 10.18 |
+
+合并后的平均帧时间相差 0.14 毫秒，小于各版本两批之间的波动。两个版本的 GPU 场景实例均值都为 5,315。这个机位未观察到明显的持续性能下降。
+
+山门与两院的植被从 822,994 增至 915,378 个三角面，约增加 11.2%。主庭院从 62,932 增至 75,156 个三角面，约增加 19.4%。两区独立显示。测试只涵盖南院三池固定机位，包含新版灌木和浅池材质，未单独测量两者开销或移动中的帧率。
+
+复测时更换标签前缀。`linting` 沿用原南院基准的浅池与灌木，在这个机位对应苔汀版。脚本通过水面材质、植被批次、面数和相机姿态校验版本。
+
+```sh
+for run in Old1 New1 New2 Old2 New3 Old3 Old4 New4; do
+    case "$run" in Old*) mode=linting;; New*) mode=hanfang;; esac
+    bash Tools/benchmark.sh "Hanfang$run" "$mode"
+done
+for version in Old New; do
+    python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/Hanfang${version}[1234].csv
+done
+```

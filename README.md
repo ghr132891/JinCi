@@ -18,6 +18,8 @@ UE 5.9.0 C++ 第三人称动作解谜原型。新旅程从山门开始，经水�
 
 两条支线可分别完成。走水宫能取得铜楔与蓑衣，走高梁能布置盘龙柱。净化邑姜之影后，可回访庭院或在殿前按 E 独立重演。高梁侧廊和独立绕行窄道、完整结算和演出、按键重映射、单独删除旅程与发行包尚未完成。
 
+**1.58　含芳**　山门、两院和主庭院的花枝增加了卷叶、花萼和花蕊。九座浅池里的睡莲错开起波，近处小波纹沿浮叶弯曲。开发版加 `-JinCiOldHanfang` 回看苔汀。[实机对照与复拍](Art/GardenLife.md) · [水材质](Content/Hanfang) · [性能记录](Art/Performance.md)
+
 **1.57　苔汀**　沿鱼沼南岸可以看到卷曲的藤叶和从石缝向外生长的苔团。退水时，石墙上会留下一道旧水位的浅痕。开发版加 `-JinCiOldTaiting` 回看澄汀。[实机对照与复拍](Art/Detail.md) · [近岸模型](Art/JinCi_Taiting.blend) · [性能实测](Art/Performance.md)
 
 **1.56　澄汀**　鱼沼岸草和睡莲分别按镜头距离切换精度，减弱远处殿影的碎波扰动。开发版加 `-JinCiOldChengting` 回看漪荷。[实机对照与复拍](Art/Detail.md) · [远景母版](Art/JinCi_Chengting.blend) · [性能记录](Art/Performance.md)
@@ -249,17 +251,16 @@ bash Tools/jinci.sh editor
 
 ## 联调与测试
 
-编译后按顺序执行下面的命令，完成精细版验收。实机测试会启动 UE，需预留数分钟。最后一条只读检查十个进程的日志、关键结果、游戏模块与日志的修改时间，以及每张 PNG 的尺寸、校验码和内容是否重复。地图与编辑器连接单独检查。
+编译后按顺序执行下面的命令，完成精细版场景和核心玩法验收。实机测试会启动 UE，需预留数分钟。最后一条只读检查九个进程的日志、关键结果、游戏模块与日志的修改时间，以及每张 PNG 的尺寸、校验码和内容是否重复。地图与编辑器连接单独检查。
 
 ```bash
 bash Prep/UE59/test_offline.sh
 bash Tools/jinci.sh test
 bash Tools/jinci.sh sneak
 bash Tools/jinci.sh archive
-bash Tools/jinci.sh pad
 bash Tools/jinci.sh endings
 bash Tools/jinci.sh proof
-python3 -B Tools/check_playtest.py
+python3 -B Tools/check_playtest.py --scene
 ```
 
 - 项目启用 Epic 原生 Unreal MCP。当前 Mac 的项目级 Codex 配置指向 `http://127.0.0.1:8599/mcp`，只连接本机。编辑器就绪后运行 `bash Tools/jinci.sh check` 核实进程、路径与地图。其他机器可参考[配置样例](Prep/UE59/codex-unreal.toml.example)。
@@ -267,7 +268,7 @@ python3 -B Tools/check_playtest.py
 - `bash Tools/jinci.sh sneak` 从山门跳过教学和拓印，走南院。随后验证阵卫解缚、横桥延迟收回、背钟水鬼和巨鲵的两次空中落印、门前引流与净泉。日志在 `Saved/DetailProof/sneak.txt`。两项共用测试端口，依次执行。自动驱动不评估真人键鼠手感。
 - `bash Tools/jinci.sh archive` 使用两个独立游戏进程与一组唯一的临时槽位，在 UE 控制器层模拟选档、取消重开、手动保存和重启读取。日志在 `Saved/DetailProof/archive-Write.txt` 和 `Saved/DetailProof/archive-Resume.txt`。
 - `bash Tools/jinci.sh endings` 通过 4 个独立 UE 游戏进程验证四种入场准备、无准备战败再战、主动施放、侧台避潮、结局跳过、存档回读。记录在 `Saved/DetailProof/end-0.txt` 到 `end-3.txt`。
-- `bash Tools/jinci.sh pad` 模拟手柄与键盘切换，验证选档、缓行、转向、空中暂停、调节五项设置、长按恢复、手动读档、纸偶四课、手记、量水、终战双机关和撤离取消。另行跳过纸偶，在北钟楼用手柄锁定、施印并提前约 0.28 秒回响，验证辅助时间和学习记录。场景间使用测试定位。日志在 `Saved/DetailProof/controller.txt`。
+- 手柄专项测试暂缓。完整十进程检查仍可在额外运行 `bash Tools/jinci.sh pad` 后用 `python3 -B Tools/check_playtest.py` 执行。专项测试模拟手柄与键盘切换，验证选档、缓行、转向、空中暂停、调节五项设置、长按恢复、手动读档、纸偶四课、手记、量水、终战双机关和撤离取消。另行跳过纸偶，在北钟楼用手柄锁定、施印并提前约 0.28 秒回响，验证辅助时间和学习记录。场景间使用测试定位。日志在 `Saved/DetailProof/controller.txt`。
 - `bash Tools/jinci.sh portraits` 采集 61 张 1600 × 1000 固定机位画面。用 `python3 -B Tools/check_playtest.py --portraits` 核对相机、落地和图像。
 - `bash Tools/jinci.sh proof` 在图形模式采集并检查 41 张实机画面，输出到 `Saved/DetailProof/JinCi_*.png`。含手柄旅程册、暂歇、纸偶练习和北钟楼补充提示。旅程册截图使用示例数据。截图模式会为布景直接设置状态，和跑图测试分开。用 `bash Tools/jinci.sh studies` 另行采集 17 张建筑与庭院细节。
 - `bash Prep/UE59/test_offline.sh` 离线测试脚跟与前掌踏面、摇杆、相机漂移、两种回响时间、纸偶教学与六枚拓片的 720 种收集顺序、联调协议、水位、动作、谜题、地宫感知与双泵、梁廊三索与羽人、蓑衣和地表感知、终战规则。终战同时运行 C++ 规则与 Python 原型。

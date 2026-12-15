@@ -371,6 +371,8 @@ void ACourtRunner::BeginPlay()
     {
         Capturing=true;
         Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiTarnStudy")) ? 170 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiHanfangStudy")) ? 406 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiHanfangReel")) ? 407 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiTaitingStudy")) ? 404 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiTaitingReel")) ? 405 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiChengtingReel")) ? 403 :
@@ -1941,7 +1943,7 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
 #if !UE_BUILD_SHIPPING
-    if (Stage>=392 && Stage<=405)
+    if (Stage>=392 && Stage<=407)
     {
         // Stay on the playable map. All cameras use the same animated foliage
         // and tide as play. The approach is loaded once after the last pond shot.
@@ -1993,7 +1995,11 @@ void ACourtRunner::TakeProof(float Dt)
             {TEXT("Glide"),{-210,310,608},{-2380,-2545,133},72},
             {TEXT("Coping"),{-1936,-2840,169},{-1906,-2956,139},43},
             {TEXT("Ivy"),{-1820,-2823,152},{-1772,-2932,141},39},
-            {TEXT("Masonry"),{-1920,-2640,18},{-1630,-2957,-78},54}
+            {TEXT("Masonry"),{-1920,-2640,18},{-1630,-2957,-78},54},
+            {TEXT("Petals"),{-3640,1168,222},{-3770,1250,206},34},
+            {TEXT("Anthers"),{-14408,5941,3646},{-14441.4,6014.2,3628.5},22},
+            {TEXT("Border"),{-14380,5710,3759},{-14443,6034,3645},56},
+            {TEXT("Ripple"),{-12568,-6788,3676},{-12646,-6947,3604},50}
         };
         constexpr int32 QingboCount=15;
         constexpr int32 Reel[]={1,3,5,8,12};
@@ -2005,6 +2011,8 @@ void ACourtRunner::TakeProof(float Dt)
         constexpr int32 BanksReel[]={25,28,30,31,32};
         constexpr int32 YiheViews[]={1,34,35,36,2,37,38,39,3,4,0,5,6,7};
         constexpr int32 ChengtingViews[]={1,34,35,36,2,37,38,39,3,4,0,40,41,42,5,6,7};
+        constexpr int32 HanfangViews[]={0,47,40,3,8,9,48,49,10,50,20,19,15,18,13,14};
+        constexpr int32 HanfangReel[]={0,47,8,48,50};
         constexpr int32 TaitingViews[]={1,34,35,36,2,37,38,39,44,45,3,4,0,40,41,42,5,6,7,46};
         constexpr int32 TaitingReel[]={38,39,44,43,5};
         constexpr int32 ChengtingReel[]={40,4,43,1,5};
@@ -2016,7 +2024,9 @@ void ACourtRunner::TakeProof(float Dt)
         const bool Pools=Stage==394 || Stage==395;
         TConstArrayView<int32> Order;
         const bool Margin=Stage==404 || Stage==405;
-        if (Margin) Order=Movie ? MakeConstArrayView(TaitingReel) : MakeConstArrayView(TaitingViews);
+        const bool Flowers=Stage==406 || Stage==407;
+        if (Flowers) Order=Movie ? MakeConstArrayView(HanfangReel) : MakeConstArrayView(HanfangViews);
+        else if (Margin) Order=Movie ? MakeConstArrayView(TaitingReel) : MakeConstArrayView(TaitingViews);
         else if (Stage==402 || Stage==403) Order=Movie ? MakeConstArrayView(ChengtingReel) : MakeConstArrayView(ChengtingViews);
         else if (Yihe) Order=Movie ? MakeConstArrayView(YiheReel) : MakeConstArrayView(YiheViews);
         else if (Bankside) Order=Movie ? MakeConstArrayView(BanksReel) : MakeConstArrayView(Banks);
@@ -2053,7 +2063,9 @@ void ACourtRunner::TakeProof(float Dt)
                 UE_LOG(LogTemp,Display,TEXT("JC_QINGBO_VIEW %s frame=%d tide=%.2f"),V.Label,
                     Offset,WaterLilies.IsValid() ? WaterLilies->GetComponentLocation().Z : -999.);
             FString Name;
-            if (Stage==403 || Stage==405)
+            if (Flowers && !Movie) Name=FString::Printf(TEXT("Hanfang/study/JinCi_%s.png"),V.Label);
+            else if (Flowers) Name=FString::Printf(TEXT("Hanfang/reel/Hanfang_%04d.png"),Take*Count+Offset);
+            else if (Stage==403 || Stage==405)
             {
                 Name=Margin ? FString::Printf(TEXT("Taiting/reel/Taiting_%04d.png"),Take*Count+Offset)
                             : FString::Printf(TEXT("Chengting/reel/Chengting_%04d.png"),Take*Count+Offset);
