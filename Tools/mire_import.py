@@ -1,4 +1,4 @@
-"""Build /Game/Mire, /Game/Abyss (-JinCiAbyss), /Game/Deep (-JinCiDeep) or /Game/Chenyuan (-JinCiChenyuan) once, then verify in a fresh process.
+"""Build /Game/Mire, /Game/Abyss (-JinCiAbyss), /Game/Deep (-JinCiDeep), /Game/Futan (-JinCiFutan) or /Game/Chenyuan (-JinCiChenyuan) once, then verify in a fresh process.
 Requires classic FBX + -JinCiImportGrotto. Add -JinCiMireApply for creation.
 """
 import json
@@ -15,8 +15,9 @@ import surface_materials as graph
 abyss='-jinciabyss' in flags
 deep='-jincideep' in flags
 chenyuan='-jincichenyuan' in flags
-assert sum((deep,abyss,chenyuan))<=1
-edition='Chenyuan' if chenyuan else 'Deep' if deep else 'Abyss' if abyss else 'Mire'
+futan='-jincifutan' in flags
+assert sum((deep,abyss,chenyuan,futan))<=1
+edition='Futan' if futan else 'Chenyuan' if chenyuan else 'Deep' if deep else 'Abyss' if abyss else 'Mire'
 key='SK_'+edition
 folder=graph.M='/Game/'+edition
 src=root/'Saved'/edition
@@ -47,11 +48,11 @@ def finish(label):
         pool(mat)
     else:
         dye=node('VertexColor',-1630,-370)
-        if label in ('SealTrace','AbyssTrace','DeepTrace','ChenyuanTrace'):
+        if label in ('SealTrace','AbyssTrace','DeepTrace','ChenyuanTrace','FutanTrace'):
             props(mat,shading_model=u.MaterialShadingModel.MSM_UNLIT)
             output(code('Cistern inlay','return Dye.rgb*2.38;',-420,-240,Dye=dye),'EMISSIVE_COLOR')
         else:
-            surface(dye,label in ('DrownedBronze','AbyssBronze','DeepBronze','ChenyuanBronze'))
+            surface(dye,label in ('DrownedBronze','AbyssBronze','DeepBronze','ChenyuanBronze','FutanBronze'))
     graph.finish()
     return mat
 
@@ -75,6 +76,9 @@ float veins=.334*dot(sin(v+v.yzx),cos(v.zxy*1.13+v.yzx));
 float flecks=.334*dot(sin(q.yzx*6.21),cos(q.zxy*4.7+q));
 return float3(islands*1.41,(smoothstep(.264,.622,veins)-.12)*AA,flecks*AA);
 """,-1230,38,P=position)
+    if futan:
+        from futan_materials import enamel
+        return enamel(dye,grain,n,eye,bronze,position)
     if deep or chenyuan:
         from deep_materials import enamel
         return enamel(dye,grain,n,eye,bronze,position,chenyuan=chenyuan)
@@ -153,9 +157,9 @@ def load():
     if fresh:
         assert apply and info and (src/(key+'.fbx')).is_file()
         assert not lib.does_asset_exist(path+'_Skeleton')
-    labels=tuple(edition+s for s in ('Hide','Bronze','Trace')) if (abyss or deep or chenyuan) else ('MireHide','DrownedBronze','SealTrace')
+    labels=tuple(edition+s for s in ('Hide','Bronze','Trace')) if (abyss or deep or chenyuan or futan) else ('MireHide','DrownedBronze','SealTrace')
     mats=dict(zip(('Lacquer','Carving','Radiance'),map(finish,labels)))
-    if chenyuan:
+    if chenyuan or futan:
         water=lib.load_asset('/Game/Tarn/M_TarnWater' if '-jincioldhanguang' in flags
                              else '/Game/Hanguang/M_HanguangWater')
     else:

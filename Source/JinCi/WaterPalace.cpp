@@ -38,8 +38,13 @@ const TCHAR* CisternCreaturePath()
         FParse::Param(FCommandLine::Get(),TEXT("JinCiDeepReel")) ||
         FParse::Param(FCommandLine::Get(),TEXT("JinCiTarnReel")))
         return TEXT("/Game/Deep/SK_Deep.SK_Deep");
+    if (FParse::Param(FCommandLine::Get(),TEXT("JinCiOldChenyuan")) ||
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiOldHanguang")) ||
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiChenyuanReel")) ||
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiHanguangReel")))
+        return TEXT("/Game/Chenyuan/SK_Chenyuan.SK_Chenyuan");
 #endif
-    return TEXT("/Game/Chenyuan/SK_Chenyuan.SK_Chenyuan");
+    return TEXT("/Game/Futan/SK_Futan.SK_Futan");
 }
 bool CarvedCistern()
 {

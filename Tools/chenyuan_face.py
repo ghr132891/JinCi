@@ -58,6 +58,8 @@ def _orbit(g, skin, side):
     axis=(axis-normal*axis.dot(normal)).normalized()
     up=normal.cross(axis)*(-side)
     cloud=g.colour('9D8F70' if side<0 else '918774')
+    if g.futan:
+        cloud=g.colour('6F6959' if side<0 else '655F54')
     rim=g.colour('463734')
     blood=g.colour('281B20')
     def cast(u,v):
@@ -93,11 +95,16 @@ def _orbit(g, skin, side):
                 h=.51+2.64*tiny+(1.44+1.72*hood)*ledge-.27*pit
                 h+=cover*(.87*welt+.36*grain+.34*sin(18.*x+6.*v))
                 taper=sin(a)*sqrt(1.-.995*u*u)
+                if g.futan:
+                    # A smooth dark crescent buried under the sloping brow.
+                    # The remnant has a film, with no pupil or iris.
+                    h = h*.76+1.44*exp(-((x/.266)**2+(y/.19)**2))
+                    h += 1.17*hood*exp(-((r-.77)/.19)**2)
                 lift=taper*h-.98*(1.-taper)**2
                 color=g.mix(color,rim,.53*ledge)
                 color=g.mix(color,blood,.43*welt)
                 color=g.mix(color,g.black,.84*g.ease(r,.85,.31))
-                color=g.mix(color,cloud,tiny**.69)
+                color=g.mix(color,cloud,tiny**(.42 if g.futan else .69))
             else:
                 lift=-.98+1.46*sin(a)
             row.append(p+normal*lift)

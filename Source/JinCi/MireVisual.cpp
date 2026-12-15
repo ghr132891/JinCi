@@ -12,7 +12,7 @@ bool FMireVisual::Bind(UPoseableMeshComponent* Mesh)
         Mesh->BoneSpaceTransforms.Num()!=25 || Mesh->GetCollisionEnabled()!=ECollisionEnabled::NoCollision)
         return false;
     const FName Creature=Mesh->GetSkinnedAsset()->GetFName();
-    bDeepSwim=Creature==TEXT("SK_Deep") || Creature==TEXT("SK_Chenyuan");
+    bDeepSwim=Creature==TEXT("SK_Deep") || Creature==TEXT("SK_Chenyuan") || Creature==TEXT("SK_Futan");
     const auto& Rig=Mesh->GetSkinnedAsset()->GetRefSkeleton();
     if (Rig.GetNum()!=25 || Rig.GetBoneName(0)!=TEXT("Root")) return false;
     auto Find=[&](Joint& Link,FName Name,int32 Parent=0)

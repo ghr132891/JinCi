@@ -295,6 +295,7 @@ void ACourtRunner::BeginPlay()
         Capturing=true;
         Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiTarnStudy")) ? 170 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiTarnReel")) ? 170 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiFutanReel")) ? 170 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiHanguangReel")) ? 170 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiChenyuanReel")) ? 170 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiDeepReel")) ? 170 :
@@ -2244,6 +2245,7 @@ void ACourtRunner::TakeProof(float Dt)
     if (Stage==171)
     {
         static const bool TarnReel=FParse::Param(FCommandLine::Get(),TEXT("JinCiTarnReel"));
+        static const bool FutanReel=FParse::Param(FCommandLine::Get(),TEXT("JinCiFutanReel"));
         static const bool HanguangReel=FParse::Param(FCommandLine::Get(),TEXT("JinCiHanguangReel"));
         static const bool ChenyuanReel=FParse::Param(FCommandLine::Get(),TEXT("JinCiChenyuanReel"));
         static const bool DeepReel=FParse::Param(FCommandLine::Get(),TEXT("JinCiDeepReel"));
@@ -2254,6 +2256,7 @@ void ACourtRunner::TakeProof(float Dt)
         if (Take==4)
         {
             UE_LOG(LogTemp,Display,TEXT("JC_%s_REEL frames=360 fps=30"),
+                FutanReel ? TEXT("FUTAN") :
                 HanguangReel ? TEXT("HANGUANG") : ChenyuanReel ? TEXT("CHENYUAN") :
                 TarnReel ? TEXT("TARN") : DeepReel ? TEXT("DEEP") : Abyss ? TEXT("ABYSS") : TEXT("MIRE"));
             Stage=172;
@@ -2274,6 +2277,7 @@ void ACourtRunner::TakeProof(float Dt)
         if (Offset>=0)
             FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
                 FString::Printf(TEXT("%s_%04d.png"),
+                    FutanReel ? TEXT("Futan/reel/Futan") :
                     HanguangReel ? TEXT("Hanguang/reel/Hanguang") : ChenyuanReel ? TEXT("Chenyuan/reel/Chenyuan") :
                     TarnReel ? TEXT("Tarn/reel/Tarn") : DeepReel ? TEXT("Deep/reel/Deep") :
                     Abyss ? TEXT("Abyss/reel/Abyss") : TEXT("Mire/reel/Mire"),Take*90+Offset),false,false);

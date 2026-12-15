@@ -890,3 +890,29 @@ bash Tools/benchmark.sh YanqingOld2 oldzhaolin
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/YanqingOld[12].csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/YanqingNew[12].csv
 ```
+
+## 1.48 盲渊巨鲵 · 伏潭
+
+2026 年 12 月 15 日，Apple M4、24 GB，UE 5.9 Mac Development，Metal，1920 × 1080。听水潭水高 110 厘米，相机位置（352，−4712，−3657），目标（16，−5042，−4091）。沉渊和伏潭均使用砚青版沈汀和涵光听水潭，保留水波和划水动作。按旧、新、新、旧顺序启动四次，分别跳过最初 120 帧，合并同一版本的 800 个原始帧样本后计算分位数。
+
+| 模型和轮次 | 帧数 | 平均帧时 ms | 帧/秒 | 第 95 百分位 ms | GPU ms | 游戏线程 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| FutanOld1 | 400 | 13.81 | 72.43 | 14.99 | 13.24 | 1.44 |
+| FutanOld2 | 400 | 13.61 | 73.49 | 14.77 | 13.07 | 1.44 |
+| 沉渊合并 | 800 | 13.71 | 72.96 | 14.93 | 13.15 | 1.44 |
+| FutanNew1 | 400 | 13.95 | 71.70 | 15.39 | 13.43 | 1.48 |
+| FutanNew2 | 400 | 13.50 | 74.06 | 14.50 | 13.00 | 1.44 |
+| 伏潭合并 | 800 | 13.72 | 72.86 | 15.16 | 13.22 | 1.46 |
+
+GPU 场景实例均值均为 705。巨鲵减少 7,164 个三角面，皮肤增加了浅斑和水膜粗糙度变化。两版平均帧时相差 0.01 毫秒，伏潭两轮相差 0.45 毫秒。第 95 百分位增加 0.23 毫秒。此镜头未测全程追逐或退水过程。
+
+从工程根目录运行，标签已用过时整组换名。
+
+```sh
+bash Tools/benchmark.sh FutanOld1 oldchenyuan
+bash Tools/benchmark.sh FutanNew1 cistern
+bash Tools/benchmark.sh FutanNew2 cistern
+bash Tools/benchmark.sh FutanOld2 oldchenyuan
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/FutanOld[12].csv
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/FutanNew[12].csv
+```

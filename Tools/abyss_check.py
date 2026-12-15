@@ -1,7 +1,7 @@
 """Read-only source/FBX comparison. Run after newt_detail.py -- --abyss.
 
 blender -b --factory-startup --python-exit-code 1 -P Tools/abyss_check.py
-Append -- --chenyuan or -- --deep to compare the new seal with the 1.21 master as well.
+Append -- --futan, -- --chenyuan or -- --deep to compare the new seal with the 1.21 master as well.
 """
 import json
 from math import radians, sin, cos
@@ -17,7 +17,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(root / 'Tools'))
 from shenting_check import read, unique
 
-edition = 'Chenyuan' if '--chenyuan' in sys.argv else 'Deep' if '--deep' in sys.argv else 'Abyss'
+edition = 'Futan' if '--futan' in sys.argv else 'Chenyuan' if '--chenyuan' in sys.argv else 'Deep' if '--deep' in sys.argv else 'Abyss'
 out = root / 'Saved' / edition
 info = json.loads((out / 'rig.json').read_text())
 bind = info['bones']
@@ -71,7 +71,7 @@ def seal(data, reference=None, *, cameras=False):
     tri = read(data.loop_triangles, 'vertices', 3, np.int32)
     ink = read(data.loop_triangles, 'material_index', 1, np.int32).ravel() == data.materials.keys().index('Radiance')
     marks = xyz[np.unique(tri[ink])]
-    if edition == 'Chenyuan' and cameras:
+    if edition in ('Chenyuan','Futan') and cameras:
         # The casting and all high occluders follow the root throughout a stroke.
         assert len(marks) == 275
     # Keep the original tube diagonals for the ray targets. FBX splits
@@ -103,9 +103,74 @@ def seal(data, reference=None, *, cameras=False):
     return marks, target, visible
 
 
+def silhouette(data):
+    """Compare cm in bind space, without relying on vertex order or mesh density."""
+    from mathutils.bvhtree import BVHTree
+    xyz = read(data.vertices, 'co', 3)
+    tri = read(data.loop_triangles, 'vertices', 3, np.int32)
+    slots = read(data.loop_triangles, 'material_index', 1, np.int32).ravel()
+    skin = tri[slots == data.materials.keys().index('Lacquer')]
+    # These stations lie ahead of the casting. Sample from both sides
+    # for muzzle span and from above for the nape and the crown.
+    region = skin[xyz[skin,0].max(axis=1) > 90.]
+    tree = BVHTree.FromPolygons(xyz.tolist(), region.tolist(), all_triangles=True)
+    def hit(start, direction, axis):
+        p = tree.ray_cast(start, direction)[0]
+        assert p is not None, (start, direction)
+        return p[axis]
+    def top(x):
+        return np.median([hit((x,y,205.),(0,0,-1),2) for y in range(-12,13)])
+    spans = [hit((204.,160.,z),(0,-1,0),1)-hit((204.,-160.,z),(0,1,0),1)
+             for z in range(28,46)]
+    return np.array([top(103.),top(164.),np.median(spans),xyz[:,2].max()])
+
+
+def grounded_pads(label, data, xyz, call, reach, pull, weights, index):
+    """Count separate contact patches on each real foot, not proxy points.
+
+    Restrict adjacency to edges on the floor. A toe that just touches at a
+    single vertex, a lifted pad or a web lying flat between toes must fail.
+    """
+    edges = read(data.edges, 'vertices', 2, np.int32)
+    contact = np.abs(xyz[:,2]) < .001
+    edges = edges[contact[edges].all(axis=1)]
+    counts = []
+    for name in limbs:
+        foot = np.any(weights[:,[index[name+k] for k in ('B','C','D')]] > 0., axis=1)
+        floor = foot & contact & (np.abs(xyz[:,1]) > 98.)
+        np.testing.assert_allclose(call[floor], xyz[floor], rtol=0., atol=.001)
+        adjacency = {v:set() for v in np.flatnonzero(floor)}
+        for a,b in edges[floor[edges].all(axis=1)]:
+            adjacency[a].add(b)
+            adjacency[b].add(a)
+        toes = []
+        palms = []
+        while adjacency:
+            pending = {next(iter(adjacency))}
+            ids = set()
+            while pending:
+                vid = pending.pop()
+                ids.add(vid)
+                pending.update(adjacency.pop(vid) - ids)
+            group = list(ids)
+            distal = weights[group,index[name+'D']].max() > .5
+            (toes if distal else palms).append(len(group))
+            assert np.linalg.norm(reach[group]-pull[group],axis=1).mean() > 5., name
+        print('JC_FUTAN_PADS',label,name,'palm',palms,'toes',sorted(toes),flush=True)
+        assert len(palms)==1 and len(toes)==(4 if name.startswith('Front') else 5)
+        assert min(toes) >= 3
+        counts.append(len(toes))
+    assert sum(counts)==18
+
+
 def inspect(label):
     mesh, rig = unique('MESH'), unique('ARMATURE')
     data = mesh.data
+    if edition == 'Futan':
+        current = silhouette(data)
+        print('JC_FUTAN_FORM', label, 'nape head muzzle_width top_cm',
+              'old', prior_form.round(3).tolist(), 'new', current.round(3).tolist(), flush=True)
+        assert np.all(current[[0,1,3]] < prior_form[[0,1,3]]) and current[2] > prior_form[2]
     assert mesh.name == 'SK_'+edition and mesh.find_armature() == rig and not b.data.actions
     for ob in (mesh, rig):
         np.testing.assert_allclose(ob.matrix_world, np.eye(4), atol=1e-5)
@@ -146,17 +211,19 @@ def inspect(label):
     np.maximum.at(hi, corners, paint)
     assert np.isfinite(lo).all()
     call, reach, pull = (pose(mesh, rig, p) for p in (0, 1, -1))
+    if edition == 'Futan':
+        grounded_pads(label, data, xyz, call, reach, pull, weights, index)
     for limb in limbs:
         tip = weights[:, index[limb+'D']] > .99
         assert abs(call[tip,2].min()) < .001 and abs(xyz[tip,2].min()) < .001
         assert np.max(abs(reach[tip]-pull[tip])) > 10
     assert abs(call[:,2].min()) < .001 and abs(call[:,2].max()-xyz[fixed,2].max()) < .001
     jaw = call[weights[:, index['Jaw']] > .99,2].min()
-    if edition in ('Chenyuan', 'Deep'):
+    if edition in ('Futan', 'Chenyuan', 'Deep'):
         old, samples, seen = original
         marks, _, visible = seal(data, samples)
         np.testing.assert_allclose(marks, old, atol=.0001, rtol=0)
-        if edition == 'Chenyuan':
+        if edition in ('Chenyuan','Futan'):
             assert (len(old), len(samples), seen.sum()) == (275, 526, 523)
             views = seal(data, samples, cameras=True)
             for name, previous, view in zip(('flood','hunt'), previous_views, views):
@@ -192,12 +259,15 @@ def inspect(label):
     return rest, xyz, weights, counts, lo, hi, call, reach, pull
 
 
-if edition in ('Chenyuan', 'Deep'):
+if edition in ('Futan', 'Chenyuan', 'Deep'):
     b.ops.wm.open_mainfile(filepath=str(root/'Art/JinCi_Abyss.blend'), load_ui=False, use_scripts=False)
     original = seal(unique('MESH').data)
-    if edition == 'Chenyuan':
-        b.ops.wm.open_mainfile(filepath=str(root/'Art/JinCi_Deep.blend'), load_ui=False, use_scripts=False)
+    if edition in ('Chenyuan','Futan'):
+        prior = 'Chenyuan' if edition == 'Futan' else 'Deep'
+        b.ops.wm.open_mainfile(filepath=str(root/'Art'/('JinCi_'+prior+'.blend')), load_ui=False, use_scripts=False)
         previous_views = seal(unique('MESH').data, original[1], cameras=True)
+        if edition == 'Futan':
+            prior_form = silhouette(unique('MESH').data)
 source = root / 'Art' / ('JinCi_'+edition+'.blend')
 if not source.is_file():
     source = out / 'draft.blend'

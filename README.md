@@ -18,6 +18,8 @@ UE 5.9.0 C++ 第三人称动作解谜原型。新旅程从山门开始，经水�
 
 两条支线可分别完成。走水宫能取得铜楔与蓑衣，走高梁能布置盘龙柱。净化邑姜之影后，可回访庭院或在殿前按 E 独立重演。高梁侧廊和独立绕行窄道、完整结算和演出、按键重映射、单独删除旅程与发行包尚未完成。
 
+**1.48　盲渊巨鲵 · 伏潭**　照着 [FigJam 第 23 区](https://www.figma.com/board/PNWXKxLCyifCOk1F9SKIZC/JinCi?node-id=0-1) 的三幅水位图，压低颈背，展宽吻端，重做四足和背鼎。高水时从短断足之间找圆口，排水后看摊开的四趾与掌蹼。用 `bash Tools/jinci.sh palace` 从水宫起点试玩。开发版加 `-JinCiOldChenyuan` 切换至沉渊版。查看[源模型](Art/JinCi_Futan.blend)、[UE 资产](Content/Futan)、[装配与复验](Art/Grotto.md)和[对照说明](Art/CharacterReview.md)。
+
 **1.47　沈汀 · 砚青**　眉梢顺眼尾向上挑起，眼下的琥珀色随凝神收窄。侧面能看见颏尖、唇下浅凹和鬓角贴着面颊的两绺细发。青玉莲冠在额发上方收束。用 `bash Tools/jinci.sh play` 试玩，开发版启动参数加 `-JinCiOldZhaolin` 可回看照临。查看[可编辑角色](Art/JinCi_ShenTingYanqing.blend)、[UE 网格和材质](Content/Yanqing)、[建模与动画验证](Art/PilgrimRig.md)和[实机近景对照](Art/CharacterReview.md)。
 
 **1.46　圣母殿 · 砌光**　沿殿侧的朱柱看向高台，青石覆盆托住柱脚，窗格的光从台面折到石阶上。第二潮淹过下四级，仍露在水上的铜边标出退路。用 `bash Tools/jinci.sh sanctum` 直接进入圣母殿，开发版启动参数加 `-JinCiOldQiguang` 切回照影内殿，沈汀和邑姜之影保持一致。查看[可编辑模型](Art/JinCi_Qiguang.blend)、[UE 资产](Content/Qiguang)、[实景参考与重建](Art/Sanctum.md)和[近景复拍方法](Art/CharacterReview.md)。
