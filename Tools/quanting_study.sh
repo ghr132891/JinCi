@@ -12,10 +12,16 @@ tree=SM_QingboCypress
 grove=M_Spray
 workers=1
 case "${2:-}:$side" in
+    --qiuzhi:before|--qiuzhi:after|--qiuzhi:serial)
+        edition=Qiuzhi; version=1.78
+        tree=SM_BaiyinCypress; grove=M_LintingGrove; water=M_YanboWater
+        opts+=(-JinCiQiuzhiStudy)
+        if [[ $side == before ]]; then opts+=(-JinCiOldQiuzhi); fi
+        if [[ $side == serial ]]; then opts+=(-JinCiSerialBeds); workers=0; fi ;;
     --yanbo:before|--yanbo:after|--yanbo:serial)
         edition=Yanbo; version=1.77
         tree=SM_BaiyinCypress; grove=M_LintingGrove; water=M_YanboWater
-        opts+=(-JinCiYanboStudy)
+        opts+=(-JinCiOldQiuzhi -JinCiYanboStudy)
         if [[ $side == before ]]; then opts+=(-JinCiOldYanbo); water=M_YunboWater; fi
         if [[ $side == serial ]]; then opts+=(-JinCiSerialBeds); workers=0; fi ;;
     --yunbo:before|--yunbo:after|--yunbo:serial)
@@ -157,7 +163,7 @@ case "${2:-}:$side" in
         elif [[ $side == serial ]]; then
             opts+=(-JinCiSerialBeds); workers=0
         fi ;;
-    *) echo "Usage: bash Tools/quanting_study.sh [before|after|serial] [--yanbo|--yunbo|--lanxiu|--puying|--baiyin|--linting|--hanfang|--qingjie|--suhen|--taigen|--qinglu|--qiye|--jianbo|--lianjing|--shuying|--cuiyu|--yuancui|--baigu|--yingling|--yanying|--yuyuan|--xili]"; exit 2 ;;
+    *) echo "Usage: bash Tools/quanting_study.sh [before|after|serial] [--qiuzhi|--yanbo|--yunbo|--lanxiu|--puying|--baiyin|--linting|--hanfang|--qingjie|--suhen|--taigen|--qinglu|--qiye|--jianbo|--lianjing|--shuying|--cuiyu|--yuancui|--baigu|--yingling|--yanying|--yuyuan|--xili]"; exit 2 ;;
 esac
 out="Saved/ArtReview/$version/$side"
 mkdir -p "Saved/$edition/study" "$out"
@@ -181,7 +187,7 @@ elif grep -F 'JC_YANBO ' "$log"; then exit 1; fi
 if [[ $water == M_YunboWater ]]; then
     grep -F 'JC_YUNBO pools=9 profile=1281x3 material=M_YunboWater' "$log"
 elif grep -F 'JC_YUNBO ' "$log"; then exit 1; fi
-if [[ $capture == Lanxiu || $capture == Yunbo || $capture == Yanbo ]]; then
+if [[ $capture == Lanxiu || $capture == Yunbo || $capture == Yanbo || $capture == Qiuzhi ]]; then
     if [[ $capture == Lanxiu && $side == before ]]; then
         if grep -F 'JC_LANXIU ' "$log"; then exit 1; fi
     else
@@ -237,6 +243,10 @@ if [[ $edition == Taigen || $edition == Qinglu || $edition == Qiye || $edition =
                 if [[ $edition == Puying || $edition == Xili || $edition == Yuyuan || $edition == Yanying || $edition == Yingling || $edition == Baigu || $edition == Yuancui || ( $edition == Cuiyu && $side != before ) ]]; then walk=1153244; fi
                 branches=111960
                 if [[ $edition == Puying || $edition == Xili || $edition == Yuyuan || $edition == Yanying || $edition == Yingling || ( $edition == Baigu && $side != before ) ]]; then walk=1173524; branches=132240; fi
+                if [[ $capture == Qiuzhi && $side != before ]]; then
+                    branches=168672
+                    grep -E 'JC_YUANCUI_CHECK beds=10 verts=127680 far=85120 near=170240 bytes=[0-9]+ hash=[a-f0-9]+ invalid=0' "$log"
+                fi
                 grep -F "JC_SHUYING bark=$branches invalid=0" "$log"
             elif grep -F "JC_SHUYING bark=" "$log"; then exit 1; fi
             moss=25668
@@ -244,6 +254,7 @@ if [[ $edition == Taigen || $edition == Qinglu || $edition == Qiye || $edition =
             if [[ $edition == Puying && ( $capture != Puying || $side != before ) ]]; then
                 grass=M_PuyingLeaf
                 moving=581355; walk=1359704
+                if [[ $capture == Qiuzhi && $side != before ]]; then walk=1453256; fi
                 grep -F "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=165" "$log"
             elif grep -F "JC_PUYING tufts=" "$log"; then exit 1; fi
             grep -F "JC_QIYE leaves=1148 seams=36" "$log"
@@ -259,7 +270,9 @@ if [[ $edition == Taigen || $edition == Qinglu || $edition == Qiye || $edition =
         grep -F "JC_TAIGEN trees=20 faces=$roots invalid=0" "$log"
     fi
     grep -F "JC_GARDEN_ZONE zone=walk batches=40 triangles=$walk ready=1" "$log"
-    grep -F "JC_HANFANG_CHECK zone=walk floral=83248 foliage=207264 invalid=0" "$log"
+    foliage=207264
+    if [[ $capture == Qiuzhi && $side != before ]]; then foliage=237504; fi
+    grep -F "JC_HANFANG_CHECK zone=walk floral=83248 foliage=$foliage invalid=0" "$log"
     grep -F 'JC_SUHEN channels=3 traces=16 material=M_SuhenWater' "$log"
     grep -F "JC_QINGJIE strips=10 slabs=1834 triangles=73360" "$log"
     grep -F "supports=136 ready=1" "$log"
@@ -302,6 +315,10 @@ log=file.read_text(errors='replace')
 if sys.argv[3] in ('Baigu','Yuancui','Cuiyu','Shuying'):
     views='Pine Needle Crook Canopy ShadeTree Rim Trunk Gold StageMirror Echo North South'.split()
     source=Path('Saved/Shuying/study')
+    zones=[('walk',40)]
+elif sys.argv[3]=='Qiuzhi':
+    views='Gold Fan AmberBole AutumnBank SouthFan GateFan OfferingPool StagePool PorchPool SidePool ReturnPool SouthRange Pine Needle North South Springs'.split()
+    source=Path('Saved/Qiuzhi/study')
     zones=[('walk',40)]
 elif sys.argv[3]=='Yanbo':
     views='OfferingPool StagePool PorchPool SidePool ReturnPool LongSky RippleRange NorthWater EastWater VeilPool Springs SouthRange Twin Slate Marker Pavilion Mirror BackRush Gravel StageMirror North South'.split()

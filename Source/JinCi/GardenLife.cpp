@@ -72,7 +72,8 @@ namespace JinCiGarden
             if (!Variant().Yuancui) return;
             Distant.Reset();
             const auto& Source=Section.ProcVertexBuffer;
-            if (!Source.ContainsByPredicate([](const FProcMeshVertex& V){return V.Color.A==255;})) return;
+            const bool Autumn=Variant().Qiuzhi;
+            if (!Autumn && !Source.ContainsByPredicate([](const FProcMeshVertex& V){return V.Color.A==255;})) return;
             Distant.bEnableCollision=false;
             Distant.bSectionVisible=false;
             Distant.SectionLocalBox=Section.SectionLocalBox;
@@ -82,18 +83,18 @@ namespace JinCiGarden
             Indices.Reserve(Section.ProcIndexBuffer.Num()/2);
             for (int32 I=0;I<Source.Num();)
             {
-                const bool Pine=Source[I].Color.A==255;
-                const int32 Count=Pine ? 9 : 6;
+                const bool Folded=Autumn || Source[I].Color.A==255;
+                const int32 Count=Folded ? 9 : 6;
                 check(I+Count<=Source.Num());
                 const int32 Start=Vertices.Num();
                 // Retain all four sprays. Keep the centre root and tip pinned
-                // and approximate each folded wing by its chord. Golden fans
-                // in mixed beds already have two rows and pass through intact.
+                // and approximate each folded wing by its chord. Legacy gold
+                // sprays already have two rows and pass through intact.
                 for (int32 Row=0;Row<2;++Row)
                     for (int32 Col=0;Col<3;++Col)
                     {
                         FProcMeshVertex V=Source[I+Row*(Count-3)+Col];
-                        if (Pine && Col!=1)
+                        if (Folded && Col!=1)
                         {
                             const FVector Mid=Source[I+3+Col].Position;
                             const FVector Chord=(Source[I+Col].Position+Source[I+6+Col].Position)*.5;
@@ -140,11 +141,12 @@ namespace JinCiGarden
         const bool Quanting=Variant().Quanting;
         const bool Linting=Variant().Linting;
         const bool Hanfang=Variant().Hanfang;
-        const bool Qinglu,Qiye,Shuying,Cuiyu,Baigu,Puying;
+        const bool Qinglu,Qiye,Shuying,Cuiyu,Baigu,Puying,Qiuzhi;
         FBed(FLayers& Scratch,int32 Key,bool Approach=true):
             Layer(Scratch),Seed(Key),Qinglu(Approach && Variant().Qinglu),Qiye(Approach && Variant().Qiye),
             Shuying(Approach && Variant().Shuying),Cuiyu(Approach && Variant().Cuiyu),
-            Baigu(Approach && Variant().Baigu),Puying(Approach && Variant().Puying)
+            Baigu(Approach && Variant().Baigu),Puying(Approach && Variant().Puying),
+            Qiuzhi(Approach && Variant().Qiuzhi)
         {
             // Serial builds reuse storage. Concurrent beds each have their own layers.
             for (auto& Batch:Layer)
@@ -345,14 +347,16 @@ namespace JinCiGarden
         // Three rows along the woody midrib. V=1 is stationary in the grove
         // material, V=.5 receives a quarter of the displacement at the tip.
         void ScaleFan(FVector Root,FVector Step,FVector Across,double Width,
-                      FLinearColor Tint,double Curl,double Twist)
+                      FLinearColor Tint,double Curl,double Twist,bool Gold=false)
         {
             auto& Leaves=Layer[Sprays];
             const FVector Dir=Step.GetSafeNormal();
             FVector Wing=(Across-Dir*FVector::DotProduct(Across,Dir)).GetSafeNormal();
             if (Wing.IsNearlyZero()) Wing=TangentFor(Dir);
             const FVector Face=FVector::CrossProduct(Dir,Wing).GetSafeNormal();
-            const FVector Bow=(Face*(.11+.064*Curl)+Wing*(.074*Twist))*Step.Size();
+            // A golden spray opens out from its petiole and sags under the fan leaves.
+            const FVector Bow=Gold ? (Face*(.12+.044*Curl)+Wing*(.11*Twist)+Up*.087)*Step.Size() :
+                (Face*(.11+.064*Curl)+Wing*(.074*Twist))*Step.Size();
             const int32 First=Leaves.Section.ProcVertexBuffer.Num();
             for (int32 Row=0;Row<3;++Row)
             {
@@ -362,9 +366,11 @@ namespace JinCiGarden
                 const FVector Sweep=Wing+Face*((T-.35)*Twist*.86);
                 const FVector SideAxis=(Sweep-Along*FVector::DotProduct(Sweep,Along)).GetSafeNormal();
                 const FVector N=FVector::CrossProduct(Along,SideAxis);
-                const double Spread=Row==0 ? .31 : Row==1 ? .46 : .33;
+                const double Spread=Gold ? (Row==0 ? .22 : Row==1 ? .54 : .42) :
+                    (Row==0 ? .31 : Row==1 ? .46 : .33);
                 const double Fold=Row==0 ? .07 : Row==1 ? .17 : .105;
-                const double Retreat=Row==0 ? -.055 : Row==1 ? .04 : .11;
+                const double Retreat=Gold ? (Row==0 ? -.04 : Row==1 ? .08 : .17-.081*Twist) :
+                    (Row==0 ? -.055 : Row==1 ? .04 : .11);
                 for (int32 Col=-1;Col<=1;++Col)
                 {
                     const double Edge=FMath::Abs(Col);
@@ -374,7 +380,7 @@ namespace JinCiGarden
                     const FVector Normal=(N*.73-SideAxis*(Col*.35)+Up*.54+Along*(.26*T-.08)).GetSafeNormal();
                     const FVector Tangent=(SideAxis-Normal*FVector::DotProduct(SideAxis,Normal)).GetSafeNormal();
                     const FLinearColor Light=Tint*float(.46+.72*T+.09*Edge+.055*Col*Twist);
-                    Leaves.Vertex(Position,Normal,Tangent,Light,.5+.5*Col,1.-T,255);
+                    Leaves.Vertex(Position,Normal,Tangent,Light,.5+.5*Col,1.-T,Gold ? 0 : 255);
                 }
             }
             for (const int32 Index:{0,1,3,4})
@@ -441,6 +447,16 @@ namespace JinCiGarden
                 const FVector Face=FVector::CrossProduct(Dir,Span).GetSafeNormal();
                 const double Width=FMath::Min(.88*Length,W)*(Centre ? .73 : .63+.052*J);
                 const float Light=float((Centre ? 1.05 : .85+.1*Bias*J)*(1.+.13*Dir.Z));
+                if (Qiuzhi && !Pine)
+                {
+                    const double Windward=FMath::Sin(.076*P.X-.052*P.Z+J*2.31+Roll);
+                    const double Twist=.83*Windward+.42*Roll;
+                    const FVector Drift=Length*(Up*(.132*Windward-.054)+Span*(.092*Bias));
+                    const auto Season=FLinearColor(1.f,.89f+.18f*float(Windward),.72f);
+                    ScaleFan(Origin,Step+Drift,Span,Width*(.91+.09*Windward),
+                        Tint*Season*Light,Bias,Twist,true);
+                    continue;
+                }
                 if (Cuiyu && Pine)
                 {
                     const double Wave=FMath::Sin(.071*P.X-.18*P.Z+J*1.97+.13*P.Y);
@@ -1598,6 +1614,33 @@ namespace JinCiGarden
             const auto Ochre=C*FLinearColor(.98f,1.07f,.81f);
             const int32 K=Out.Vertex(P,N,B,Ochre*.47f,.5,1.);
             Out.Vertex(Mid,N,B,Ochre*.81f,.5,.73);
+            if (Qiuzhi)
+            {
+                // Two scalloped lobes meet at a deep, off-centre cleft. Alternating
+                // ribs keep the edge legible in silhouette without a second mask.
+                for (int32 I=-6;I<=6;++I)
+                {
+                    const double T=I/6.;
+                    const double Angle=T*(1.12+.09*Fold);
+                    const double Cleft=I==0 ? .34+.075*Fold : 0.;
+                    const double Rib=FMath::Cos(I*2.74+Fold);
+                    const double Radius=1.-Cleft+.048*Rib+.073*Fold*T;
+                    const double Sweep=FMath::Sin(Angle)*Radius;
+                    const double Rise=FMath::Cos(Angle)*Radius;
+                    const FVector Q=Mid+D*(.465*Rise)+
+                        Size*(B*(.79*Sweep)+N*(.21*T*T+.14*Fold*T+.036*Rib));
+                    const FVector Face=(N-B*(.53*T+.09*Rib)+Up*.13).GetSafeNormal();
+                    const FVector Tangent=(B-Face*FVector::DotProduct(B,Face)).GetSafeNormal();
+                    const auto Tint=Ochre*float(1.11+.097*Fold+.14*T+.075*Rib);
+                    const int32 V=Out.Vertex(Q,Face,Tangent,Tint,.5+.5*T,.19*T*T+Cleft);
+                    if (I>-6) Out.Tri(K+1,V-1,V);
+                }
+                Out.Vertex(Mid-B*(Size*.036),N,B,Ochre*.7f,.45,.73);
+                Out.Vertex(Mid+B*(Size*.036),N,B,Ochre*.7f,.55,.73);
+                Out.Tri(K,K+15,K+1);
+                Out.Tri(K,K+1,K+16);
+                return;
+            }
             for (int32 I=-3;I<=3;++I)
             {
                 const double T=I/3.;
@@ -1760,15 +1803,17 @@ namespace JinCiGarden
         // Junipers form low, off-centre shelves. A few golden trees frame the courtyard turns.
         void Tree(FVector P,double H,bool Pine)
         {
-            const bool Curved=Pine && Shuying;
+            const bool Autumn=Qiuzhi && !Pine;
+            const bool Curved=Autumn || (Pine && Shuying);
             const double Phase=Pick(0,Turn);
             const FVector Drift=Rad(Phase)*H*(Pine ? .21 : .1);
             auto Axis=[&](double T)
             {
-                return P+T*(Up*H+Drift)+Side(Drift)*(.22*FMath::Sin(9.*T));
+                const FVector Core=P+T*(Up*H+Drift)+Side(Drift)*(.22*FMath::Sin(9.*T));
+                return Autumn ? Core+Drift*(.355*FMath::Sin(6.7*T)*T) : Core;
             };
             const auto Wood=Dye(Pine ? 0x674939 : 0x705442);
-            if (Pine && Baigu) FlutedTrunk(Axis,H,Wood,Phase);
+            if (Autumn || (Pine && Baigu)) FlutedTrunk(Axis,H,Wood,Phase);
             else if (Linting)
             {
                 // Adjacent trunk sections share rings so the bark grain and
@@ -1846,10 +1891,17 @@ namespace JinCiGarden
                 auto Arch=[&](double U)
                 {
                     const double Belly=4.*U*(1.-U);
+                    if (Autumn)
+                    {
+                        // Reach out horizontally, then lift the last third of each bough.
+                        const double Lift=U*U*(.34+.09*FMath::Cos(A))+.27*U+
+                            Belly*(.071*FMath::Sin(A+4.*U)+.038);
+                        return Base+D*(Span*U)+Bow*(Belly*1.54)+Up*(Span*Lift);
+                    }
                     const double Sag=U*(.21+.087*FMath::Sin(Phase+A))-.065;
                     return Base+(End-Base)*U+Bow*Belly+Up*(Span*Belly*(.095-Sag));
                 };
-                if (Pine && Baigu) Bough<9,9>(Arch,H,Wood,A);
+                if (Autumn || (Pine && Baigu)) Bough<9,9>(Arch,H,Wood,A);
                 else if (Curved) Bough<8,7>(Arch,H,Wood,A);
                 else if (Linting) Limb(LimbPath,Side(D),H,Wood);
                 else
@@ -1862,7 +1914,9 @@ namespace JinCiGarden
                     const double B=Linting && J==4 ? A+.18 : A+(J-2)*.84;
                     const double TJoint=Pick(.23,.93);
                     FVector Joint=Bend+(End-Bend)*TJoint;
-                    if (Curved)
+                    if (Autumn)
+                        Joint=Arch(J==4 ? .945 : .27+.16*J+.135*TJoint);
+                    else if (Curved)
                         Joint=Arch(J==4 ? .945 : .34+.61*TJoint);
                     else if (Linting)
                     {
@@ -1871,18 +1925,16 @@ namespace JinCiGarden
                         Joint=FMath::Lerp(LimbPath[Index],LimbPath[Index+1],Fraction-Index);
                     }
                     const FVector Tip=Joint+(Rad(B)*Pick(.058,.144)+Up*Pick(.036,.108))*H;
-                    if (Curved)
+                    auto ShootPath=[&](double U)
                     {
                         const FVector Crook=(Side(Tip-Joint)*(.155*FMath::Sin(Phase+B))-Up*((Tip-Joint).Size()*.12));
                         // Embed the first ring in the parent. The terminal
                         // shoot first follows the grain and then turns up.
                         const FVector Start=Joint-(Tip-Joint).GetSafeNormal()*(H*.004);
                         const FVector Control=J==4 ? Arch(1.)+(Tip-Joint)*.16 : (Start+Tip)*.5+Crook*2.;
-                        Bough<3,4>([&](double U)
-                        {
-                            return Start*((1.-U)*(1.-U))+Control*(2.*U*(1.-U))+Tip*(U*U);
-                        },H,Wood,B);
-                    }
+                        return Start*((1.-U)*(1.-U))+Control*(2.*U*(1.-U))+Tip*(U*U);
+                    };
+                    if (Curved) Bough<3,4>(ShootPath,H,Wood,B);
                     else Stem(Joint,Tip,.008*H,.002*H,Wood,Bark,Linting ? 3 : 4);
                     for (int32 K=0;K<4;++K)
                     {
@@ -1900,9 +1952,21 @@ namespace JinCiGarden
                         const FVector D2=Rad(B+K*Phyllotaxis);
                         const FVector Q=Joint+(Tip-Joint)*Pick(.45,1.0);
                         const FVector Shoot=(D2*Pick(.031,.062)+Up*Pick(-.015,.04))*H;
-                        const auto Autumn=Dye(K%3 ? 0xC68228 : 0xE5B83F);
-                        if (Linting) FanLeaf(Q,Shoot,Autumn);
-                        else Leaf(Q,Shoot,H*.012,H*.007,Autumn,Grove);
+                        const auto Amber=Dye(K%3 ? 0xC68228 : 0xE5B83F);
+                        if (Qiuzhi)
+                        {
+                            // Three whorls share the curved twig. Consume the old draws
+                            // above so all later shrubs, paving edges and islands stay put.
+                            const double Ring=.45+.235*(K/3);
+                            const double U=Ring*3.;
+                            const int32 Segment=int32(U);
+                            const FVector Anchor=FMath::Lerp(ShootPath(Segment/3.),ShootPath((Segment+1)/3.),U-Segment);
+                            const FVector FanAxis=Rad(B+(K%3-1)*1.33+(K/3)*Phyllotaxis);
+                            const FVector Fan=FanAxis*(.9*Shoot.Size())+Up*(Shoot.Z+.011*H*(K%3-1));
+                            FanLeaf(Anchor,Fan,Amber);
+                        }
+                        else if (Linting) FanLeaf(Q,Shoot,Amber);
+                        else Leaf(Q,Shoot,H*.012,H*.007,Amber,Grove);
                     }
                 }
             }
@@ -2011,7 +2075,7 @@ namespace JinCiGarden
                 Patch->IsMeshSectionVisible(0)==Patch->IsMeshSectionVisible(1)) return false;
             ++Alternate;
         }
-        if (Alternate!=(Expected==WalkBatches && Variant().Yuancui ? 9 : 0)) return false;
+        if (Alternate!=(Expected==WalkBatches && Variant().Yuancui ? (Variant().Qiuzhi ? WalkBeds : 9) : 0)) return false;
         return true;
     }
 }
@@ -2260,7 +2324,7 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast)
                 for (int32 K=0;K<Vertices.Num();)
                 {
                     const uint8 Alpha=Vertices[K].Color.A;
-                    const bool Arched=Alpha==255 && Style.Cuiyu;
+                    const bool Arched=Style.Qiuzhi || (Alpha==255 && Style.Cuiyu);
                     const int32 Rows=Arched ? 3 : 2;
                     const int32 Count=3*Rows;
                     if (K+Count>Vertices.Num()) { ++Invalid; break; }
@@ -2373,7 +2437,7 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast)
                 int32 K=0;
                 for (int32 J=0;J+5<V.Num();J+=6)
                 {
-                    const int32 Count=V[J].Color.A==255 ? 9 : 6;
+                    const int32 Count=(Style.Qiuzhi || V[J].Color.A==255) ? 9 : 6;
                     if (K+Count>Near.ProcVertexBuffer.Num() ||
                         V[J+1].Position!=Near.ProcVertexBuffer[K+1].Position ||
                         V[J+4].Position!=Near.ProcVertexBuffer[K+Count-2].Position) ++Invalid;

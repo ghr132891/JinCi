@@ -377,6 +377,8 @@ void ACourtRunner::BeginPlay()
         Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiTarnStudy")) ? 170 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiCuiyuReel")) ? 423 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiShuyingStudy")) ? 422 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiQiuzhiStudy")) ? 418 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiQiuzhiReel")) ? 419 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiYanboStudy")) ? 418 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiYanboReel")) ? 419 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiYunboStudy")) ? 418 :
@@ -530,6 +532,8 @@ void ACourtRunner::BeginPlay()
             {
                 UE_LOG(LogTemp,Display,TEXT("JC_TRACK paper frames=100"));
             }
+            else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiQiuzhiBench")))
+                ArtCamera({-15759,5510,3841},{-15058,4740,4047},60);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiShuyingBench")))
                 ArtCamera({-15322,-4976,3788},{-15058,-4740,3810},43);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiJianboBench")))
@@ -2210,7 +2214,11 @@ void ACourtRunner::TakeProof(float Dt)
             {TEXT("StagePool"),{-23620,-1050,3700},{-18800,0,3540},76},
             {TEXT("PorchPool"),{-12750,3310,3730},{-12650,6800,3530},76},
             {TEXT("SidePool"),{-13680,-4200,3700},{-16100,-2500,3560},59},
-            {TEXT("ReturnPool"),{-21570,1020,3708},{-29300,0,3500},45}
+            {TEXT("ReturnPool"),{-21570,1020,3708},{-29300,0,3500},45},
+            {TEXT("AmberBole"),{-15372,5000,3720},{-15058,4740,3895},56},
+            {TEXT("AutumnBank"),{-13550,3860,3780},{-15058,4740,3960},54},
+            {TEXT("SouthFan"),{-10745,-5250,3805},{-9945,-4650,4010},58},
+            {TEXT("GateFan"),{-26460,-995,3765},{-27234,-1490,3980},64}
         };
         constexpr int32 QingboCount=15;
         constexpr int32 Reel[]={1,3,5,8,12};
@@ -2251,6 +2259,10 @@ void ACourtRunner::TakeProof(float Dt)
         constexpr int32 QiyeViews[]={77,68,67,71,69,70,73,75,76,29,78,30,32,24,13,14};
         constexpr int32 QiyeReel[]={67,68,77,78,30};
         const bool Litter=Stage==416 || Stage==417;
+        const bool AutumnStudy=(Stage==418 && FParse::Param(FCommandLine::Get(),TEXT("JinCiQiuzhiStudy"))) ||
+            (Stage==419 && FParse::Param(FCommandLine::Get(),TEXT("JinCiQiuzhiReel")));
+        constexpr int32 AutumnViews[]={27,28,127,128,129,130,122,123,124,125,126,113,25,26,13,14,18};
+        constexpr int32 AutumnReel[]={27,28,128,129,130};
         const bool GateWater=(Stage==418 && FParse::Param(FCommandLine::Get(),TEXT("JinCiYanboStudy"))) ||
             (Stage==419 && FParse::Param(FCommandLine::Get(),TEXT("JinCiYanboReel")));
         constexpr int32 GateViews[]={122,123,124,125,126,118,117,120,119,121,18,113,24,32,15,16,17,111,102,79,13,14};
@@ -2278,6 +2290,7 @@ void ACourtRunner::TakeProof(float Dt)
         constexpr int32 CuiyuReel[]={25,26,87,90,89};
         const bool Boughs=Stage==422 || Stage==423;
         if (Boughs) Order=Movie ? MakeConstArrayView(CuiyuReel) : MakeConstArrayView(ShuyingViews);
+        else if (AutumnStudy) Order=Movie ? MakeConstArrayView(AutumnReel) : MakeConstArrayView(AutumnViews);
         else if (GateWater) Order=Movie ? MakeConstArrayView(GateReel) : MakeConstArrayView(GateViews);
         else if (SkyWater) Order=Movie ? MakeConstArrayView(SkyReel) : MakeConstArrayView(SkyViews);
         else if (RangeStudy) Order=MakeConstArrayView(RangeViews);
@@ -2345,6 +2358,8 @@ void ACourtRunner::TakeProof(float Dt)
                 }
             }
             else if (Boughs) Name=FString::Printf(TEXT("Shuying/study/JinCi_%s.png"),V.Label);
+            else if (AutumnStudy && Movie) Name=FString::Printf(TEXT("Qiuzhi/reel/Qiuzhi_%04d.png"),Take*Count+Offset);
+            else if (AutumnStudy) Name=FString::Printf(TEXT("Qiuzhi/study/JinCi_%s.png"),V.Label);
             else if (GateWater && Movie) Name=FString::Printf(TEXT("Yanbo/reel/Yanbo_%04d.png"),Take*Count+Offset);
             else if (GateWater) Name=FString::Printf(TEXT("Yanbo/study/JinCi_%s.png"),V.Label);
             else if (SkyWater && Movie) Name=FString::Printf(TEXT("Yunbo/reel/Yunbo_%04d.png"),Take*Count+Offset);

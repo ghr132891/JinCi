@@ -28,15 +28,15 @@ def require(ok, message):
 
 def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, old_shrubs=False,
                    old_roots=False, old_grass=False, old_litter=False, old_boughs=False, old_fans=False,
-                   old_bark=False, puying=False):
+                   old_bark=False, puying=False, qiuzhi=False):
     # Replaying an earlier version disables all its successors too.
     versions = ((old_garden, LEGACY_GARDEN), (old_shrubs, QINGBO_GARDEN),
                 (old_roots, SUHEN_GARDEN), (old_grass, TAIGEN_GARDEN),
                 (old_litter, QINGLU_GARDEN), (old_boughs, LIANJING_GARDEN),
                 (old_fans, SHUYING_GARDEN), (old_bark, YUANCUI_GARDEN))
     geometry = next((scene for enabled, scene in versions if enabled), GARDEN)
-    if puying:
-        geometry = {**geometry, "walk": (40, 1359704)}
+    if puying or qiuzhi:
+        geometry = {**geometry, "walk": (40, 1453256 if qiuzhi else 1359704)}
     # Pose applies the matching daylight immediately before requesting the visible beds.
     pair = "JC_QINIAN baseline original=1" if old_tree else "JC_QINIAN ready=1 meshes=3 collision=0 original=0"
     require(pair in text, f"{name} 古柏加载或碰撞状态异常")
@@ -141,25 +141,34 @@ def inspect_channels(name, text):
             f"{name} 三道浅渠、墨迹数量或水面材质异常")
 
 
+def canopy_totals():
+    # One folded evergreen spray drops four faces, as does a folded gold spray.
+    # Each entry is a whole bed, in PlantBed order. Fewer than 2**10 subsets.
+    totals = {(0, 0)}
+    for pine, gold in ((1,1),(1,0),(1,1),(1,1),(0,1),(2,0),(2,1),(2,1),(2,1),(1,1)):
+        totals |= {(count+1, saved+pine*4480+gold*3360) for count, saved in totals}
+    return totals
+
+
 def inspect_canopies(name, text):
+    valid = canopy_totals()
     rows = re.findall(r"JC_YUANCUI enabled=(\d+) far=(\d+) beds=(\d+) saved=(\d+) changed=(\d+) reset=(\d+)", text)
-    require(rows and rows[0][-1] == '1', f"{name} 未初始化远景柏叶")
+    require(rows and rows[0][-1] == '1', f"{name} 未初始化远景树冠")
     previous = None
     closer = farther = False
     for row in rows:
         enabled, far, beds, saved, changed, reset = map(int, row)
-        require(enabled == 1 and beds == 9 and 0 <= far <= beds, f"{name} 柏叶分组异常")
-        require(saved % 4480 == 0 and far <= saved // 4480 <= 13 - (beds - far)
-                and (far > 0 or saved == 0), f"{name} 柏叶面数异常")
-        require(reset in (0, 1) and 0 <= changed <= beds, f"{name} 柏叶切换数异常")
+        require(enabled == 1 and beds == 10 and 0 <= far <= beds, f"{name} 树冠分组异常")
+        require((far, saved) in valid, f"{name} 柏叶和金叶远景面数异常")
+        require(reset in (0, 1) and 0 <= changed <= beds, f"{name} 树冠切换数异常")
         if not reset:
             delta = far - previous
             require(0 < changed and abs(delta) <= changed and (changed - delta) % 2 == 0,
-                    f"{name} 柏叶变化与实际切换不符")
+                    f"{name} 树冠变化与实际切换不符")
             closer |= delta < 0
             farther |= delta > 0
         previous = far
-    require(closer and farther, f"{name} 未覆盖柏叶远近双向切换")
+    require(closer and farther, f"{name} 未覆盖树冠远近双向切换")
 
 
 def inspect_walk_shadows(name, text):
@@ -278,7 +287,7 @@ def inspect_log(name, *markers, zones=("walk", "court")):
     require("JC_CHILONG meshes=8 collision=0 original=0 preserved=1" in text, f"{name} 盘龙柱显示或碰撞异常")
     inspect_hero(name, text)
     inspect_range(name, text)
-    inspect_garden(name, text, zones, puying=True)
+    inspect_garden(name, text, zones, puying=True, qiuzhi=True)
     if "walk" in zones:
         inspect_paving(name, text)
         inspect_channels(name, text)

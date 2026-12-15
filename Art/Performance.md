@@ -1772,3 +1772,30 @@ bash Tools/benchmark.sh YanboOld2 oldyanbo
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/YanboOld{1,2}.csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/YanboNew{1,2}.csv
 ```
+
+## 1.78 秋枝 · 北院树下的帧时
+
+UE 5.9.0 Mac Development，Apple M4、24 GB、Metal，1920 × 1080。关闭垂直同步、帧率上限与输入。用 `-JinCiQiuzhiBench` 从 (−15759, 5510, 3841) 厘米看向 (−15058, 4740, 4047)，水平视野 60°。与离线页「北院金叶」同机位，树冠占据画面上半部。旧版另加 `-JinCiOldQiuzhi`，两版都启用檐波水面。
+
+按旧、新、新、旧的顺序独立启动游戏。每轮采集 520 帧，去掉前 120 帧预热。每版合并 800 帧。帧时和 GPU 时间单位为毫秒。
+
+| 版本 | 平均帧时 | 平均帧率 | 帧时 P95 | GPU 时间 |
+| --- | ---: | ---: | ---: | ---: |
+| 檐波 1.77 | 19.98 | 50.05 | 21.59 | 19.38 |
+| 秋枝 1.78 | 19.78 | 50.55 | 21.49 | 19.19 |
+
+旧版两轮平均帧时为 19.92 和 20.04 毫秒，新版为 19.72 和 19.84 毫秒。四轮采集保留的 1,600 帧中，GPU 场景实例计数均为 4,886。两版在该视角都切换了六组远景叶簇，旧版少绘制 31,360 个三角面，新版少绘制 48,160 个。对照页复拍时远景顶点与索引缓冲的已分配容量从 23,137,884 字节降至 20,428,800 字节。该值只覆盖远景缓冲，不包含近景和驱动占用。
+
+此机位没有测到明显回退。树冠轮廓和遮罩覆盖面积同时改变，样本无法单独说明每项调整的成本。平均帧时仍高于 60 帧每秒对应的 16.67 毫秒，GPU 时间接近总帧时。后续可重点检查叶簇重叠和阴影开销。上一版测试位于南院，无法直接与此处的树下机位比较。
+
+[建模与同机位对照](GardenLife.md) · 复测时请使用未占用的采集名。
+
+```bash
+set -e
+bash Tools/benchmark.sh QiuzhiOld1 oldqiuzhi
+bash Tools/benchmark.sh QiuzhiNew1 qiuzhi
+bash Tools/benchmark.sh QiuzhiNew2 qiuzhi
+bash Tools/benchmark.sh QiuzhiOld2 oldqiuzhi
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/QiuzhiOld{1,2}.csv
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/QiuzhiNew{1,2}.csv
+```
