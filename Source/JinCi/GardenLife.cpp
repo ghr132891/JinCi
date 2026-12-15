@@ -1,5 +1,6 @@
 #include "GardenLife.h"
 #include "GardenEdition.h"
+#include "CanopyRange.h"
 #include "CypressSites.h"
 #include "Tasks/Task.h"
 #include "HAL/PlatformTime.h"
@@ -61,6 +62,49 @@ namespace JinCiGarden
         int32 Vertex(FVector P,FVector N,FLinearColor Color)
         {
             return Vertex(P,N,TangentFor(N),Color,StillUV,StillUV);
+        }
+
+        // Build once after centring the near mesh, using its exact local
+        // coordinates and bounds. A narrow crown seen edge-on must not vanish.
+        FProcMeshSection Distant;
+        void PrepareCanopy()
+        {
+            if (!Variant().Yuancui) return;
+            Distant.Reset();
+            const auto& Source=Section.ProcVertexBuffer;
+            if (!Source.ContainsByPredicate([](const FProcMeshVertex& V){return V.Color.A==255;})) return;
+            Distant.bEnableCollision=false;
+            Distant.bSectionVisible=false;
+            Distant.SectionLocalBox=Section.SectionLocalBox;
+            auto& Vertices=Distant.ProcVertexBuffer;
+            auto& Indices=Distant.ProcIndexBuffer;
+            Vertices.Reserve(Source.Num()*2/3);
+            Indices.Reserve(Section.ProcIndexBuffer.Num()/2);
+            for (int32 I=0;I<Source.Num();)
+            {
+                const bool Pine=Source[I].Color.A==255;
+                const int32 Count=Pine ? 9 : 6;
+                check(I+Count<=Source.Num());
+                const int32 Start=Vertices.Num();
+                // Retain all four sprays. Keep the centre root and tip pinned
+                // and approximate each folded wing by its chord. Golden fans
+                // in mixed beds already have two rows and pass through intact.
+                for (int32 Row=0;Row<2;++Row)
+                    for (int32 Col=0;Col<3;++Col)
+                    {
+                        FProcMeshVertex V=Source[I+Row*(Count-3)+Col];
+                        if (Pine && Col!=1)
+                        {
+                            const FVector Mid=Source[I+3+Col].Position;
+                            const FVector Chord=(Source[I+Col].Position+Source[I+6+Col].Position)*.5;
+                            V.Position+=(Mid-Chord)*.55;
+                            V.Position=Section.SectionLocalBox.GetClosestPointTo(V.Position);
+                        }
+                        Vertices.Add(V);
+                    }
+                for (const int32 Offset:{0,4,3,0,1,4,1,5,4,1,2,5}) Indices.Add(Start+Offset);
+                I+=Count;
+            }
         }
 
         void Centre()
@@ -1782,9 +1826,19 @@ namespace JinCiGarden
     bool Registered(const TArray<TObjectPtr<UProceduralMeshComponent>>& Group,int32 Expected)
     {
         if (Group.Num()!=Expected) return false;
-        for (const auto& Patch:Group)
-            if (!IsValid(Patch.Get()) || !Patch->IsRegistered() || Patch->GetNumSections()!=1 ||
-                !Patch->GetMaterial(0) || Patch->GetCollisionEnabled()!=ECollisionEnabled::NoCollision) return false;
+        int32 Alternate=0;
+        for (int32 I=0;I<Group.Num();++I)
+        {
+            const auto& Patch=Group[I];
+            if (!IsValid(Patch.Get()) || !Patch->IsRegistered() || !Patch->GetMaterial(0) ||
+                Patch->GetCollisionEnabled()!=ECollisionEnabled::NoCollision) return false;
+            if (Patch->GetNumSections()==1) continue;
+            if (Patch->GetNumSections()!=2 || Expected!=WalkBatches || I%LayerCount!=Sprays ||
+                Patch->GetMaterial(1)!=Patch->GetMaterial(0) ||
+                Patch->IsMeshSectionVisible(0)==Patch->IsMeshSectionVisible(1)) return false;
+            ++Alternate;
+        }
+        if (Alternate!=(Expected==WalkBatches && Variant().Yuancui ? 9 : 0)) return false;
         return true;
     }
 }
@@ -1856,7 +1910,11 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast)
         {
             FProcMeshSection& Section=Layers[I].Section;
             if (Section.ProcIndexBuffer.IsEmpty()) continue;
-            if (!MoveBuffers) Layers[I].Centre();
+            if (!MoveBuffers)
+            {
+                Layers[I].Centre();
+                if (Approach && I==Sprays) Layers[I].PrepareCanopy();
+            }
             const FVector Pivot=Layers[I].Pivot;
             auto* Patch=NewObject<UProceduralMeshComponent>(this);
             Patch->SetupAttachment(RootComponent);
@@ -1897,6 +1955,21 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast)
                 Dest->ProcIndexBuffer=MoveTemp(Section.ProcIndexBuffer);
             }
             else Patch->SetProcMeshSection(0,Section);
+            if (Approach && I==Sprays && !Layers[I].Distant.ProcIndexBuffer.IsEmpty())
+            {
+                auto& Distant=Layers[I].Distant;
+                Patch->SetMaterial(1,Pigments[1]);
+                FProcMeshSection Bounds;
+                Bounds.SectionLocalBox=Distant.SectionLocalBox;
+                Bounds.bEnableCollision=false;
+                Bounds.bSectionVisible=false;
+                Patch->SetProcMeshSection(1,Bounds);
+                auto* InstalledFar=Patch->GetProcMeshSection(1);
+                check(InstalledFar && !Patch->IsRegistered());
+                InstalledFar->ProcVertexBuffer=MoveTemp(Distant.ProcVertexBuffer);
+                InstalledFar->ProcIndexBuffer=MoveTemp(Distant.ProcIndexBuffer);
+                Canopies.Add(Patches.Num());
+            }
             Copy+=FPlatformTime::Seconds()-CopyStart;
             // Cull is measured to the batch centre. Keep a margin for the longer avenue beds.
             const double Radius=Section.SectionLocalBox.GetExtent().Size2D();
@@ -2097,6 +2170,51 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast)
             }
             UE_LOG(LogTemp,Display,TEXT("JC_HANFANG_CHECK zone=%s floral=%d foliage=%d invalid=%d"),
                 ZoneName,PetalFaces,LeafFaces,Invalid);
+        }
+        if (Approach && Style.Yuancui)
+        {
+            int32 Invalid=0,Vertices=0,Faces=0,Full=0;
+            uint32 Hash=0;
+            int64 Bytes=0;
+            for (const int32 I:Canopies)
+            {
+                const auto& Near=*Patches[I]->GetProcMeshSection(0);
+                const auto& Far=*Patches[I]->GetProcMeshSection(1);
+                const auto& V=Far.ProcVertexBuffer;
+                const auto& Id=Far.ProcIndexBuffer;
+                if (Far.bEnableCollision || Far.bSectionVisible || V.Num()%6 || Id.Num()!=2*V.Num()) ++Invalid;
+                Bytes+=V.GetAllocatedSize()+Id.GetAllocatedSize();
+                Vertices+=V.Num();
+                Faces+=Id.Num()/3;
+                Full+=Near.ProcIndexBuffer.Num()/3;
+                Hash=FCrc::MemCrc32(Id.GetData(),Id.Num()*sizeof(int32),Hash);
+                int32 K=0;
+                for (int32 J=0;J+5<V.Num();J+=6)
+                {
+                    const int32 Count=V[J].Color.A==255 ? 9 : 6;
+                    if (K+Count>Near.ProcVertexBuffer.Num() ||
+                        V[J+1].Position!=Near.ProcVertexBuffer[K+1].Position ||
+                        V[J+4].Position!=Near.ProcVertexBuffer[K+Count-2].Position) ++Invalid;
+                    K+=Count;
+                    for (int32 U=0;U<6;++U)
+                    {
+                        const auto& Pt=V[J+U];
+                        if (Pt.Position.ContainsNaN() || Pt.UV0!=FVector2D(.5*(U%3),U<3 ? 1. : 0.) ||
+                            !Pt.Normal.IsNormalized() || Pt.Color.A!=V[J].Color.A) ++Invalid;
+                        Hash=FCrc::MemCrc32(&Pt.Position,sizeof(Pt.Position),Hash);
+                    }
+                    for (int32 U=J*2;U<J*2+12 && U+2<Id.Num();U+=3)
+                    {
+                        const auto* T=Id.GetData()+U;
+                        if (T[0]<J || T[0]>=J+6 || T[1]<J || T[1]>=J+6 || T[2]<J || T[2]>=J+6 ||
+                            FVector::CrossProduct(V[T[1]].Position-V[T[0]].Position,
+                                                  V[T[2]].Position-V[T[0]].Position).SizeSquared()<1.e-12) ++Invalid;
+                    }
+                }
+                if (K!=Near.ProcVertexBuffer.Num()) ++Invalid;
+            }
+            UE_LOG(LogTemp,Display,TEXT("JC_YUANCUI_CHECK beds=%d verts=%d far=%d near=%d bytes=%lld hash=%08x invalid=%d"),
+                Canopies.Num(),Vertices,Faces,Full,Bytes,Hash,Invalid);
         }
         // Outside the timed section. Compare component-local geometry and
         // placement without hashing platform-specific struct padding.
@@ -2309,6 +2427,7 @@ namespace JinCiGarden
                 auto& Bed=Beds[Slot];
                 PlantBed(Slot,Bed);
                 for (auto& Batch:Bed) Batch.Centre();
+                Bed[Sprays].PrepareCanopy();
             });
         }
         for (int32 Slot=0;Slot<WalkBeds;++Slot)
@@ -2351,6 +2470,7 @@ void AGardenLife::PrepareWalk()
             Layers[Bark].Reserve(3200*Size.Trees,9200*Size.Trees);
             PlantBed(Slot,Layers);
             for (auto& Batch:Layers) Batch.Centre();
+            Layers[Sprays].PrepareCanopy();
             Bed->Completed=FPlatformTime::Seconds();
             return Bed;
         });
@@ -2401,6 +2521,7 @@ void AGardenLife::Refresh(bool Approach,bool Enabled,bool Fast)
         for (const auto& Patch:CourtPatches)
             if (IsValid(Patch.Get())) Patch->SetCastShadow(Active && Zone==2);
     ShadowReady=false;
+    CanopyReady=false;
     LastZone=Zone;
     auto Show=[](const TArray<TObjectPtr<UProceduralMeshComponent>>& Group,bool Visible)
     {
@@ -2459,5 +2580,52 @@ void AGardenLife::UpdateWalkShadows(FVector Eye,bool Trim)
     if (Audit && (Reset || Changed))
         UE_LOG(LogTemp,Display,TEXT("JC_LIANJING trim=%d casts=%d total=%d changed=%d reset=%d x=%.0f y=%.0f"),
             int(Trim),Active,WalkCasters.Num(),Changed,int(Reset),Eye.X,Eye.Y);
+#endif
+}
+
+// Switch only the visible section of an existing component. The renderer
+// reads the same selection for base pass and shadows, without a second caster.
+void AGardenLife::UpdateCanopies(FVector Eye,double Fov,bool Enabled)
+{
+    using namespace JinCiGarden;
+    if ((LastZone!=1 && LastZone!=3) || Canopies.IsEmpty()) return;
+    const double D2=FVector::DistSquared2D(Eye,CanopyEye);
+    const bool Reset=!CanopyReady || Enabled!=CanopyEnabled || D2>1200.*1200. ||
+        FMath::Abs(Fov-CanopyFov)>5.;
+    if (!Reset && D2<75.*75. && FMath::Abs(Fov-CanopyFov)<.2) return;
+    const double Scale=CanopyScale(Fov);
+    CanopyReady=true;
+    CanopyEnabled=Enabled;
+    CanopyEye=Eye;
+    CanopyFov=Fov;
+    int32 FarCount=0,SavedFaces=0,Changed=0;
+    for (const int32 Index:Canopies)
+    {
+        auto* Patch=WalkPatches[Index].Get();
+        const auto& Bounds=Patch->Bounds;
+        const FVector Delta=Eye-Bounds.Origin;
+        const bool WasFar=Patch->IsMeshSectionVisible(1);
+        const bool Far=Enabled && CanopyFar(Delta.X,Delta.Y,Bounds.BoxExtent.X,
+            Bounds.BoxExtent.Y,Scale,WasFar,Reset);
+        if (Far!=WasFar)
+        {
+            Patch->SetMeshSectionVisible(0,!Far);
+            Patch->SetMeshSectionVisible(1,Far);
+            ++Changed;
+        }
+        if (Far)
+        {
+            ++FarCount;
+            SavedFaces+=(Patch->GetProcMeshSection(0)->ProcIndexBuffer.Num()-
+                         Patch->GetProcMeshSection(1)->ProcIndexBuffer.Num())/3;
+        }
+        check(Patch->IsMeshSectionVisible(0)!=Patch->IsMeshSectionVisible(1));
+    }
+#if !UE_BUILD_SHIPPING
+    static const bool Audit=FParse::Param(FCommandLine::Get(),TEXT("JinCiVerifyBeds")) ||
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiBench")) || FParse::Param(FCommandLine::Get(),TEXT("JinCiTest"));
+    if (Audit && (Reset || Changed))
+        UE_LOG(LogTemp,Display,TEXT("JC_YUANCUI enabled=%d far=%d beds=%d saved=%d changed=%d reset=%d x=%.0f y=%.0f fov=%.1f"),
+            int(Enabled),FarCount,Canopies.Num(),SavedFaces,Changed,int(Reset),Eye.X,Eye.Y,Fov);
 #endif
 }

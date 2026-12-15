@@ -53,6 +53,30 @@ class PairedCaptureTests(unittest.TestCase):
             with self.assertRaises(AssertionError):
                 pair.verify_switches(log.replace(old, new, 1))
 
+    def test_canopy_blocks(self):
+        log = ('LogInit: Command Line: -JinCiCanopyPair -JinCiTrackPair -ResX=1920 '
+               '-ResY=1080 -novsync -csvGpuStats -ExecCmds="t.MaxFPS 0"\n'
+               'JC_TRACK paper frames=100\nJC_LIANJING trim=1 casts=19 total=40 changed=21 reset=1\n')
+        for i, mode in enumerate(pair.ORDER):
+            log += f'JC_WATER_PAIR block={i} mode={mode} bound=1 material=MID_M_JianboWater_0\n'
+            if not i or pair.ORDER[i-1] != mode:
+                log += f'JC_YUANCUI enabled={mode} far={8*mode} beds=9 saved={53760*mode} changed=8 reset=1\n'
+        self.assertTrue(pair.verify_switches(log))
+        for old, new in [('saved=53760', 'saved=0'), ('enabled=1', 'enabled=0'),
+                         ('far=0', 'far=1'), ('trim=1', 'trim=0'), ('beds=9', 'beds=8')]:
+            with self.assertRaises(AssertionError):
+                pair.verify_switches(log.replace(old, new, 1))
+
+    def test_canopy_route(self):
+        log = ('JC_YUANCUI enabled=1 far=8 beds=9 saved=53760 changed=8 reset=1\n'
+               'JC_YUANCUI enabled=1 far=9 beds=9 saved=58240 changed=1 reset=0\n'
+               'JC_YUANCUI enabled=1 far=8 beds=9 saved=49280 changed=1 reset=0\n')
+        check_playtest.inspect_canopies('run', log)
+        for old, new in [('saved=53760', 'saved=1'), ('changed=1', 'changed=2'),
+                         ('far=9', 'far=7'), ('enabled=1', 'enabled=0')]:
+            with self.assertRaises(ValueError):
+                check_playtest.inspect_canopies('run', log.replace(old, new, 1))
+
     def test_restore_and_frame_budget(self):
         log = ('JC_LIANJING trim=1 casts=8 total=40 changed=32 reset=1\n'
                'JC_LIANJING trim=1 casts=9 total=40 changed=1 reset=0\n')

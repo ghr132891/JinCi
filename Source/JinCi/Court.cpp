@@ -506,7 +506,8 @@ void ACourtRunner::BeginPlay()
                 if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
             WaterPair=FParse::Param(FCommandLine::Get(),TEXT("JinCiWaterPair"));
             ShadowPair=FParse::Param(FCommandLine::Get(),TEXT("JinCiShadowPair"));
-            TrackPair=ShadowPair && FParse::Param(FCommandLine::Get(),TEXT("JinCiTrackPair"));
+            CanopyPair=FParse::Param(FCommandLine::Get(),TEXT("JinCiCanopyPair"));
+            TrackPair=(ShadowPair || CanopyPair) && FParse::Param(FCommandLine::Get(),TEXT("JinCiTrackPair"));
             if (TrackPair)
             {
                 UE_LOG(LogTemp,Display,TEXT("JC_TRACK paper frames=100"));
@@ -1668,25 +1669,41 @@ void ACourtRunner::Pose(float Dt)
     Daylight.Apply(GetWorld(),NewLight && (Exterior || Gallery || InSanctuary || Cistern),WalkIn!=nullptr,
                    PerformanceMode,Gallery!=nullptr,InSanctuary,Cistern);
     if (Garden) Garden->Refresh(WalkIn!=nullptr,Exterior,PerformanceMode);
-    if (Garden && WalkIn && Exterior && !PerformanceMode)
+    if (Garden && WalkIn && Exterior && (!PerformanceMode || JinCiGarden::Variant().Yuancui))
     {
         bool Trim=NewLight && JinCiGarden::Variant().Lianjing;
+        bool Simplify=JinCiGarden::Variant().Yuancui;
+        double ViewFov=90.;
         FVector Eye=GetActorLocation();
         if (const auto* PC=Cast<APlayerController>(Controller))
         {
-            if (const auto* Dolly=Cast<ACameraActor>(PC->GetViewTarget())) Eye=Dolly->GetActorLocation();
+            if (const auto* Dolly=Cast<ACameraActor>(PC->GetViewTarget()))
+            {
+                Eye=Dolly->GetActorLocation();
+                ViewFov=Dolly->GetCameraComponent()->FieldOfView;
+            }
             else if (PC->PlayerCameraManager)
             {
                 // CameraManager still reports the previous area for one tick on
                 // restore. The 400 cm boom and 84 cm offset cannot reach 6 m.
                 const FVector Camera=PC->PlayerCameraManager->GetCameraLocation();
-                if (FVector::DistSquared2D(Camera,Eye)<=600.*600.) Eye=Camera;
+                if (FVector::DistSquared2D(Camera,Eye)<=600.*600.)
+                {
+                    Eye=Camera;
+                    ViewFov=PC->PlayerCameraManager->GetFOVAngle();
+                }
             }
         }
 #if !UE_BUILD_SHIPPING
-        if (WaterPair || ShadowPair) Trim=ShadowPair && ProfileTrim;
+        if (WaterPair || ShadowPair)
+        {
+            Trim=ShadowPair && ProfileTrim;
+            Simplify=false;
+        }
+        if (CanopyPair) Simplify=ProfileTrim;
 #endif
-        Garden->UpdateWalkShadows(Eye,Trim);
+        Garden->UpdateCanopies(Eye,ViewFov,Simplify);
+        if (!PerformanceMode) Garden->UpdateWalkShadows(Eye,Trim);
     }
     if (auto* Tips=CypressTips.Get(); Tips && bool(Tips->CastShadow)==PerformanceMode)
         Tips->SetCastShadow(!PerformanceMode);
@@ -1711,7 +1728,7 @@ void ACourtRunner::Tick(float Dt)
     if (FixedView) PC->SetControlRotation(FRotator(-10,0,0));
     else if ((!Testing || ArchiveTest || GamepadTest) && !Capturing) Controls(*PC,Dt);
 #if !UE_BUILD_SHIPPING
-    if (FixedView && WalkIn && (WaterPair || ShadowPair))
+    if (FixedView && WalkIn && (WaterPair || ShadowPair || CanopyPair))
     {
         if (TrackPair)
         {
@@ -1719,7 +1736,7 @@ void ACourtRunner::Tick(float Dt)
             const int32 Phase=TestInput<120 ? 0 : (TestInput-120)%100;
             SetActorLocation({-20450.+Phase*8.,-133.,3692.15},false,nullptr,ETeleportType::TeleportPhysics);
         }
-        ProfileTrim=WalkIn->ProfileApron(TestInput++,ShadowPair);
+        ProfileTrim=WalkIn->ProfileApron(TestInput++,ShadowPair || CanopyPair);
     }
 #endif
     // Keep the movement component and gameplay clocks in sync even when
@@ -3715,8 +3732,22 @@ void ACourtHUD::DrawHUD()
     }
     if (R->MessageFor>0)
     {
-        Box(W/2-231,138,462,38,Ink);
-        Text(R->Notice,W/2,146,Gold,1.14f,true);
+        if (R->WalkIn && JinCiGarden::Variant().Yuancui)
+        {
+            // Keep the gateway plaque clear and leave the lesson on the right.
+            const FString Caption=R->Pad.UsingPad ? R->Pad.Hint(R->Notice) : R->Notice;
+            float TW=0,TH=0;
+            GetTextSize(Caption,TW,TH,GEngine->GetMediumFont(),S*1.14f);
+            const float Width=FMath::Max(322.f,TW/S+36.f);
+            Box(26,139,Width,38,Ink);
+            Box(26,139,3,38,Gold);
+            Text(R->Notice,44,147,Gold,1.14f);
+        }
+        else
+        {
+            Box(W/2-231,138,462,38,Ink);
+            Text(R->Notice,W/2,146,Gold,1.14f,true);
+        }
     }
     const FString Prompt=R->Prompt();
     if (!Prompt.IsEmpty())

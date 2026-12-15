@@ -6,13 +6,15 @@ cd "$(dirname "$0")/.."
 [[ ${1:-} =~ ^[A-Za-z0-9][a-zA-Z0-9_-]{0,60}$ ]] || { echo 'Expected a new run name'; exit 2; }
 E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
 ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+out=Saved/Lianjing
 case "${2:-water}" in
     water) args=(-JinCiWaterPair) ;;
     shadows) args=(-JinCiShadowPair) ;;
     track) args=(-JinCiShadowPair -JinCiTrackPair) ;;
-    *) echo 'Use water, shadows or track'; exit 2 ;;
+    canopy) args=(-JinCiCanopyPair); out=Saved/Yuancui ;;
+    walk) args=(-JinCiCanopyPair -JinCiTrackPair); out=Saved/Yuancui ;;
+    *) echo 'Use water, shadows, track, canopy or walk'; exit 2 ;;
 esac
-out=Saved/Lianjing
 mkdir -p "$out"
 log="$out/$1.log"
 csv="$out/$1.csv"

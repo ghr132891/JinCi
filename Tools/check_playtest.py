@@ -98,6 +98,27 @@ def inspect_channels(name, text):
             f"{name} 三道浅渠、墨迹数量或水面材质异常")
 
 
+def inspect_canopies(name, text):
+    rows = re.findall(r"JC_YUANCUI enabled=(\d+) far=(\d+) beds=(\d+) saved=(\d+) changed=(\d+) reset=(\d+)", text)
+    require(rows and rows[0][-1] == '1', f"{name} 未初始化远景柏叶")
+    previous = None
+    closer = farther = False
+    for row in rows:
+        enabled, far, beds, saved, changed, reset = map(int, row)
+        require(enabled == 1 and beds == 9 and 0 <= far <= beds, f"{name} 柏叶分组异常")
+        require(saved % 4480 == 0 and far <= saved // 4480 <= 13 - (beds - far)
+                and (far > 0 or saved == 0), f"{name} 柏叶面数异常")
+        require(reset in (0, 1) and 0 <= changed <= beds, f"{name} 柏叶切换数异常")
+        if not reset:
+            delta = far - previous
+            require(0 < changed and abs(delta) <= changed and (changed - delta) % 2 == 0,
+                    f"{name} 柏叶变化与实际切换不符")
+            closer |= delta < 0
+            farther |= delta > 0
+        previous = far
+    require(closer and farther, f"{name} 未覆盖柏叶远近双向切换")
+
+
 def inspect_walk_shadows(name, text):
     rows = re.findall(r"JC_LIANJING trim=(\d+) casts=(\d+) total=(\d+) changed=(\d+) reset=(\d+)", text)
     require(rows and rows[0][-1] == '1', f"{name} 进场时未建立植被投影范围")
@@ -413,6 +434,7 @@ def main(*, scene_only=False):
                           "JC_PASS full court traversal")
         inspect_crossing(name, log)
         inspect_walk_shadows(name, log)
+        inspect_canopies(name, log)
         inspect_bank(log)
         arrivals = re.findall(r"JC_WELL splash=1 t=(\d+\.\d+)", log)
         require(len(arrivals) == 1 and 1.244 <= float(arrivals[0]) <= 1.28 and

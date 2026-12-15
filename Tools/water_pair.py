@@ -18,8 +18,9 @@ def verify_switches(text):
     command = match[1].split()
     shadows = '-JinCiShadowPair' in command
     track = '-JinCiTrackPair' in command
-    assert shadows != ('-JinCiWaterPair' in command)
-    assert track == ('JC_TRACK paper frames=100' in text) and (not track or shadows)
+    canopy = '-JinCiCanopyPair' in command
+    assert sum((shadows, canopy, '-JinCiWaterPair' in command)) == 1
+    assert track == ('JC_TRACK paper frames=100' in text) and (not track or shadows or canopy)
     assert all(k in command for k in ('-ResX=1920','-ResY=1080','-novsync','-csvGpuStats'))
     assert 't.MaxFPS 0' in text
     if not track:
@@ -28,7 +29,7 @@ def verify_switches(text):
     switches = re.findall(r'JC_WATER_PAIR block=(\d+) mode=(\d+) bound=1 material=(\S+)',text)
     assert [(int(i),int(m)) for i,m,_ in switches] == list(enumerate(ORDER))
     for _,mode,name in switches:
-        if shadows or int(mode):
+        if shadows or canopy or int(mode):
             assert name.startswith('MID_M_JianboWater_')
         else:
             assert name=='M_Spring'
@@ -36,7 +37,23 @@ def verify_switches(text):
     changes = re.findall(r'JC_LIANJING trim=(\d+) casts=(\d+) total=40 changed=\d+ reset=(\d+)',text)
     for trimmed, count, _ in changes:
         assert (0 < int(count) < 40) if trimmed == '1' else (int(count) == 40)
-    if shadows:
+    if canopy:
+        assert changes and all(t == '1' for t, _, _ in changes)
+        blocks = text.split('JC_WATER_PAIR ')[1:]
+        assert len(blocks) == len(ORDER)
+        active = None
+        for mode, block in zip(ORDER, blocks):
+            rows = re.findall(r'JC_YUANCUI enabled=(\d+) far=(\d+) beds=(\d+) saved=(\d+)', block)
+            for enabled, far, beds, saved in rows:
+                active = int(enabled)
+                assert active == mode and beds == '9'
+                if mode:
+                    assert 0 < int(far) <= 9 and int(saved) % 4480 == 0
+                    assert int(far) <= int(saved) // 4480 <= 13
+                else:
+                    assert far == saved == '0'
+            assert active == mode
+    elif shadows:
         assert changes and len(text.split("JC_WATER_PAIR ")) == len(ORDER) + 1
         # Check the state at the end of each block, including consecutive
         # blocks with no new toggle. Warm-up can reset more than once.

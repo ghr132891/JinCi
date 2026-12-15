@@ -22,6 +22,7 @@ public:
     void PrepareWalk();
     void DiscardPreparedWalk() { PendingWalk.Reset(); }
     void Refresh(bool Approach, bool Enabled, bool Fast);
+    void UpdateCanopies(FVector Eye,double Fov,bool Enabled);
     void UpdateWalkShadows(FVector Eye,bool Trim);
 
 private:
@@ -34,7 +35,10 @@ private:
     UPROPERTY(Transient)
     TArray<TObjectPtr<UProceduralMeshComponent>> CourtPatches;
     TSharedPtr<JinCiGarden::FPreparedWalk> PendingWalk;
-    TArray<int32> WalkCasters;
+    TArray<int32> WalkCasters,Canopies;
+    FVector CanopyEye=FVector::ZeroVector;
+    double CanopyFov=90.;
+    bool CanopyReady=false,CanopyEnabled=false;
     FVector ShadowEye=FVector::ZeroVector;
     bool ShadowReady=false,LastTrim=false,ShadowPending=false;
     int32 LastZone=INDEX_NONE;

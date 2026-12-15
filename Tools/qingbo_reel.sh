@@ -9,7 +9,7 @@ case "${1:-}" in
     --quanting) name=Quanting; version=1.52; args=(-JinCiOldBaiyin -JinCiQuantingReel); midpoint=405 ;;
     --baiyin) name=Baiyin; version=1.53; args=(-JinCiOldLinting -JinCiBaiyinReel); midpoint=45 ;;
     --linting) name=Linting; version=1.54; args=(-JinCiOldYihe -JinCiLintingReel); midpoint=135 ;;
-    --cuiyu) name=Cuiyu; version=1.67; args=(-JinCiCuiyuReel -JinCiVerifyBeds); midpoint=315 ;;
+    --cuiyu) name=Cuiyu; version=1.67; args=(-JinCiOldYuancui -JinCiCuiyuReel -JinCiVerifyBeds); midpoint=315 ;;
     --jianbo) name=Jianbo; version=1.64; args=(-JinCiOldLianjing -JinCiJianboReel); midpoint=135 ;;
     --qiye) name=Qiye; version=1.63; args=(-JinCiOldJianbo -JinCiQiyeReel); midpoint=135 ;;
     --qinglu) name=Qinglu; version=1.62; args=(-JinCiOldQiye -JinCiQingluReel); midpoint=135 ;;
