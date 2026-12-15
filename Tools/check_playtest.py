@@ -65,6 +65,12 @@ def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, ol
     require(tuple(built) == expected, f"{name} 植被创建顺序应为 {expected}，实际为 {built}")
 
 
+def inspect_range(name, text, *, active=True):
+    rows = re.findall(r"JC_LANXIU [^\r\n]+", text)
+    expected = ["JC_LANXIU ridges=3 triangles=53760 cloud=M_LanxiuVeil ready=1"] if active else []
+    require(rows == expected, f"{name} 远山网格、云层或碰撞状态异常")
+
+
 def inspect_grass(name, text, *, old_litter=False, puying=False):
     reeds = re.findall(r"JC_PUYING [^\r\n]+", text)
     require(reeds == (["JC_PUYING tufts=225 blades=2475 sheaths=900 heads=165"] if puying else []),
@@ -266,6 +272,7 @@ def inspect_log(name, *markers, zones=("walk", "court")):
         require(error not in text, f"{name} 出现 {error}")
     require("JC_CHILONG meshes=8 collision=0 original=0 preserved=1" in text, f"{name} 盘龙柱显示或碰撞异常")
     inspect_hero(name, text)
+    inspect_range(name, text)
     inspect_garden(name, text, zones, puying=True)
     if "walk" in zones:
         inspect_paving(name, text)

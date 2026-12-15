@@ -17,6 +17,7 @@ def line(frame, body):
 APPROACH = line(1, "JC_LIGHT region=approach sun=9.05")
 COURT = line(824, "JC_LIGHT region=court sun=9.05")
 INTERIOR = line(981, "JC_LIGHT region=original sun=6.78")
+RANGE = line(0, "JC_LANXIU ridges=3 triangles=53760 cloud=M_LanxiuVeil ready=1")
 WALK = line(1, "JC_GARDEN_ZONE zone=walk batches=40 triangles=1173524 ready=1 build_ms=23.017")
 BEDS = line(824, "JC_GARDEN_ZONE zone=court batches=8 triangles=75156 ready=1 build_ms=2.256")
 CYPRESS = line(0, "JC_QINIAN ready=1 meshes=3 collision=0 original=0")
@@ -238,7 +239,7 @@ class GardenTest(unittest.TestCase):
         path = check.PROOF / "route.txt"
         body = body.replace("1173524", "1359704")
         reeds = GRASS.replace("M_QiyeLeaf", "M_PuyingLeaf") + line(1, "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=165")
-        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + columns + (SHOAL + PAVING + STREAMS + ROOTS + reeds + APRON + ROOFS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
+        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (SHOAL + PAVING + STREAMS + ROOTS + reeds + APRON + ROOFS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
         return path
 
     def test_previous_trunk(self):
@@ -362,6 +363,15 @@ class GardenTest(unittest.TestCase):
         check.inspect_garden("old", previous, ("walk","court"), old_litter=True)
         with self.assertRaises(ValueError):
             check.inspect_garden("mixed", previous, ("walk","court"))
+
+    def test_distant_range(self):
+        check.inspect_range("current", RANGE)
+        check.inspect_range("old", "", active=False)
+        for bad in ("", RANGE*2, RANGE.replace("ready=1","ready=0"), RANGE.replace("53760", "0")):
+            with self.assertRaises(ValueError):
+                check.inspect_range("mixed", bad)
+        with self.assertRaises(ValueError):
+            check.inspect_range("old", RANGE, active=False)
 
     def test_wet_reeds(self):
         current = GRASS.replace("M_QiyeLeaf", "M_PuyingLeaf") + line(1, "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=165")

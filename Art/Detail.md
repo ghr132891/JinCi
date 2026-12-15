@@ -9,6 +9,32 @@ UE 5.9 直接打开 `/Game/Maps/L_JinCi_Detail`。建筑、美术材质和新增
 - [国家林草局的晋祠周柏记录](https://www.forestry.gov.cn/lyj/1/dfdt/20260225/660506.html)用于参考殿北古柏南倾、低枝平展的姿态。按游戏空间移动了树根和支撑树的位置，避开屋面跳跃路线。植被不参与碰撞。
 - 灯笼、檐角陶饰的样式和数量是游戏美术设计。建筑尺寸、庭院水位、可开合横桥及两翼高架通道为玩法做过调整。此版采用手工设定的几何和程序纹理，未做现场测绘或文物扫描。
 
+## 1.75 岚岫 · 从院内看西山
+
+[中国古迹遗址保护协会图录](https://icomoschina.org.cn/Upload/File/202108/20210804181048_6645.pdf#page=60)记载晋祠位于悬瓮山麓。[《山西太原晋祠园林艺术赏析》](https://article.xuexi.cn/articles/index.html?art_id=3407884347933194674&item_id=3407884347933194674&ptype=-1&share_to=copylink&showmenu=false&source=share&study_style_id=feeds_default&t=1593679561880)提供了坐西朝东的总平面参考。游戏从东向西沿正 X 轴行进。山门步道比鱼沼高 36 米，原有山脚大多隐在院墙后。现在沿中轴走向献殿时，远处山谷在屋脊上方展开。转身朝东，山势向两侧下降，保留日轮和门楼之间的天空。山势、比例与植被颜色按关卡视线设计，未使用实测高程。
+
+[远山生成](../Source/JinCi/DistantRange.cpp) 在精细地图进入游戏时找到原有 `SM_Hills`，给它的场景对象附加两个无碰撞、无投影的组件。旧山脚保持原位。近、中、远三层山体在不同半径上起伏，合计 53,760 个三角面。山脊角度与坡面高度共同控制纹理采样，避免侧坡被拉成斜条。近坡偏青绿，远坡偏蓝灰，沿用各区域的指数高度雾。山体用自发光颜色近似固定日照下的亮坡与阴坡，改变太阳方向时需要重调。
+
+[云场生成](../Tools/lanxiu_field.mjs) 输出可平铺的 1024 × 1024 线性数据，三个通道分别储存密度、迎光侧起伏和小尺度扰动。[材质脚本](../Tools/lanxiu_import.py) 将两组采样按不同速度平移，叠加到原有天空上。越接近地平线，薄云越淡。云层采用有深度测试的高空透明平面，不投射移动云影。九座浅池的远景反射仍使用原有环境全景，无法逐帧对应新增山形和云层。
+
+### 同机位验收
+
+开发版加 `-JinCiOldLanxiu` 可回看蒲影版。离线页 `Saved/ArtReview/JinCi-Lanxiu-1.75.html` 提供 15 组 1600 × 1000 的同机位画面。从「南院远山」看池岸到山顶的纵深，切换「中轴望山」检查屋顶轮廓，再从「回望东门」观察逆光。五个新增机位检查上部天空和下部通道，仰拍「岭上薄云」时只在底部 100 行检查墙体，避免把门洞后的远山当作近景。步道 40 个植被批次的网格校验值、位置和碰撞均与蒲影版一致。[南院性能记录](Performance.md)
+
+在工程根目录执行下列命令。材质脚本默认只读。工程副本缺少岚岫资产时，先执行 `node Tools/lanxiu_field.mjs`，再给下面的材质命令追加 `-JinCiLanxiuApply`。离线页面检查使用 sharp 和 Playwright。
+
+```bash
+set -e
+E="/Users/Shared/Epic Games/UE_5.9/Engine"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+    -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail \
+    -run=pythonscript -script="$PWD/Tools/lanxiu_import.py" -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+for side in before after serial; do
+    bash Tools/quanting_study.sh "$side" --lanxiu
+done
+node Tools/qingbo_compare.mjs --lanxiu --check
+```
+
 ## 1.58 含芳 · 花枝与浅池
 
 主庭院和山门至两院的灌木长出弯曲的宽叶，主枝与侧枝上的花冠开合各异。九座浅池的睡莲各自起波，主鱼沼沿用苔汀版。[网格、水面与实机复拍](GardenLife.md) · [性能实测](Performance.md)

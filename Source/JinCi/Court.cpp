@@ -5,6 +5,7 @@
 #include "RiverNotes.h"
 #include "GardenLife.h"
 #include "GardenEdition.h"
+#include "DistantRange.h"
 #include "TempleWalk.h"
 #include "LotusStage.h"
 #include "SanctumHall.h"
@@ -110,6 +111,7 @@ static UStaticMeshComponent* PondDisplay(UStaticMeshComponent* Base,UStaticMesh*
 void ACourtRunner::BeginPlay()
 {
     Super::BeginPlay();
+    AActor* Hills=nullptr;
     UStaticMeshComponent *Frame=nullptr,*Doors=nullptr,*Orb=nullptr,*Columns=nullptr;
     UStaticMeshComponent *Piers=nullptr,*Rails=nullptr,*Deck=nullptr,*Water=nullptr,*Zhou=nullptr;
     for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It)
@@ -132,7 +134,8 @@ void ACourtRunner::BeginPlay()
             if (MeshName==TEXT("SM_YuZhao_StonePiers")) Piers=Part;
             if (MeshName==TEXT("SM_YuZhao_Parapets")) Rails=Part;
             if (MeshName==TEXT("SM_YuZhao_Paving")) Deck=Part;
-            if (MeshName!=TEXT("SM_Hills") && Part->IsVisible()) CourtDecor.Add(Part);
+            if (MeshName==TEXT("SM_Hills")) Hills=*It;
+            else if (Part->IsVisible()) CourtDecor.Add(Part);
             if (MeshName==TEXT("SM_Garden_Layers") || MeshName==TEXT("SM_Undergrowth") ||
                 MeshName==TEXT("SM_Shades") || MeshName==TEXT("SM_Architrave"))
                 Part->SetCastShadow(false);
@@ -152,6 +155,7 @@ void ACourtRunner::BeginPlay()
             It->SetActorEnableCollision(false);
         }
     }
+    if (Hills && JinCiGarden::Variant().Lanxiu) InstallDistantRange(Hills);
     if (Frame && Doors && Orb) DressHall(Frame,Doors,Orb);
     // The original map owns the column collision and pivot. Swap only the
     // visible carving, keeping all eight in place if any new mesh is absent.
@@ -373,6 +377,7 @@ void ACourtRunner::BeginPlay()
         Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiTarnStudy")) ? 170 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiCuiyuReel")) ? 423 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiShuyingStudy")) ? 422 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiLanxiuStudy")) ? 418 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiPuyingStudy")) ? 418 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiPuyingReel")) ? 419 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiXiliStudy")) ? 418 :
@@ -2186,7 +2191,12 @@ void ACourtRunner::TakeProof(float Dt)
             {TEXT("Spikes"),{-12472,-6210,3733},{-12291,-6100,3704},44},
             {TEXT("FanRush"),{-12365,-6260,3667},{-12256,-6090,3642},49},
             {TEXT("Sheath"),{-12319,-6195,3636},{-12254,-6078,3616},46},
-            {TEXT("BackRush"),{-12243,-5850,3716},{-12284,-6107,3651},51}
+            {TEXT("BackRush"),{-12243,-5850,3716},{-12284,-6107,3651},51},
+            {TEXT("WestRange"),{-17150,-500,3780},{-12500,1100,4300},69},
+            {TEXT("SouthRange"),{-15600,-5540,3812},{-12100,-6950,4350},68},
+            {TEXT("NorthRange"),{-16306,4670,3833},{-12900,6680,4300},69},
+            {TEXT("EastPlain"),{-12740,150,3790},{-16840,-1550,4570},74},
+            {TEXT("WestCloud"),{-14920,-5640,3820},{-10400,-6550,5020},56}
         };
         constexpr int32 QingboCount=15;
         constexpr int32 Reel[]={1,3,5,8,12};
@@ -2227,6 +2237,8 @@ void ACourtRunner::TakeProof(float Dt)
         constexpr int32 QiyeViews[]={77,68,67,71,69,70,73,75,76,29,78,30,32,24,13,14};
         constexpr int32 QiyeReel[]={67,68,77,78,30};
         const bool Litter=Stage==416 || Stage==417;
+        const bool RangeStudy=Stage==418 && FParse::Param(FCommandLine::Get(),TEXT("JinCiLanxiuStudy"));
+        constexpr int32 RangeViews[]={112,113,114,115,116,18,13,14,79,15,16,17,24,32,111};
         const bool RushStudy=(Stage==418 && FParse::Param(FCommandLine::Get(),TEXT("JinCiPuyingStudy"))) ||
             (Stage==419 && FParse::Param(FCommandLine::Get(),TEXT("JinCiPuyingReel")));
         constexpr int32 RushViews[]={102,103,104,105,106,107,32,24,15,16,17,18,19,20,31,13,14,79,80,108,109,110,111};
@@ -2244,6 +2256,7 @@ void ACourtRunner::TakeProof(float Dt)
         constexpr int32 CuiyuReel[]={25,26,87,90,89};
         const bool Boughs=Stage==422 || Stage==423;
         if (Boughs) Order=Movie ? MakeConstArrayView(CuiyuReel) : MakeConstArrayView(ShuyingViews);
+        else if (RangeStudy) Order=MakeConstArrayView(RangeViews);
         else if (RushStudy) Order=Movie ? MakeConstArrayView(RushReel) : MakeConstArrayView(RushViews);
         else if (ShoalStudy) Order=MakeConstArrayView(ShoalViews);
         else if (WallStudy) Order=MakeConstArrayView(WallViews);
@@ -2308,6 +2321,7 @@ void ACourtRunner::TakeProof(float Dt)
                 }
             }
             else if (Boughs) Name=FString::Printf(TEXT("Shuying/study/JinCi_%s.png"),V.Label);
+            else if (RangeStudy) Name=FString::Printf(TEXT("Lanxiu/study/JinCi_%s.png"),V.Label);
             else if (RushStudy && Movie) Name=FString::Printf(TEXT("Puying/reel/Puying_%04d.png"),Take*Count+Offset);
             else if (RushStudy) Name=FString::Printf(TEXT("Puying/study/JinCi_%s.png"),V.Label);
             else if (ShoalStudy) Name=FString::Printf(TEXT("Xili/study/JinCi_%s.png"),V.Label);

@@ -1691,3 +1691,30 @@ bash Tools/benchmark.sh PuyingOld2 oldpuying
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/PuyingOld{1,2}.csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/PuyingNew{1,2}.csv
 ```
+
+## 1.75 岚岫 · 悬瓮山方向与云层
+
+UE 5.9.0 Mac Development，Apple M4、24 GB、Metal，1920 × 1080，关闭垂直同步与帧率上限。南院三池机位 (−15420, −5870, 3802) 厘米，看向 (−12500, −7300, 3660)，水平视野 68°。对照版加 `-JinCiOldLanxiu`。新旧两版均启用 6 批远景叶冠、12 批植被投影，步道植被保持 40 批。新增山体和云层各一个组件，不参与碰撞和阴影。
+
+按旧、新、新、旧分别启动游戏。每轮采集 520 帧，去掉前 120 帧预热后按版本合并 800 帧。时间单位为毫秒。
+
+| 版本 | 平均帧时 | 平均帧率 | 帧时 P95 | GPU 时间 |
+| --- | ---: | ---: | ---: | ---: |
+| 蒲影 1.74 | 11.25 | 88.86 | 11.97 | 10.90 |
+| 岚岫 1.75 | 11.62 | 86.04 | 12.12 | 11.18 |
+
+旧版两轮平均帧时为 11.05 和 11.46 毫秒，新版为 11.47 和 11.77 毫秒。合并后新版平均帧时增加 0.37 毫秒，P95 增加 0.15 毫秒。旧版两轮间的波动为 0.41 毫秒，仅凭本组数据难以分离各项开销。该机位以庭院和池岸为主，尚未测试仰视整屏云层的峰值。
+
+新版 800 帧的 GPU 场景实例数均为 4,886。旧版 799 帧为 4,884，第一轮第 291 帧的实例计数为 0，帧时为 9.74 毫秒，GPU 时间为 10.76 毫秒。合并统计保留了这帧。
+
+[建模与同机位对照](Detail.md) · 复测时请使用未占用的采集名。
+
+```bash
+set -e
+bash Tools/benchmark.sh LanxiuOld1 oldlanxiu
+bash Tools/benchmark.sh LanxiuNew1 lanxiu
+bash Tools/benchmark.sh LanxiuNew2 lanxiu
+bash Tools/benchmark.sh LanxiuOld2 oldlanxiu
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/LanxiuOld{1,2}.csv
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/LanxiuNew{1,2}.csv
+```
