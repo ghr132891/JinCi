@@ -2172,11 +2172,37 @@ done
 set -e
 export JINCI_BENCH_OFFSCREEN=0
 bash Tools/benchmark.sh FengsuiRepeatOld1 oldfengsui
-bash Tools/benchmark.sh FengsuiRepeatNew1 court
-bash Tools/benchmark.sh FengsuiRepeatNew2 court
+bash Tools/benchmark.sh FengsuiRepeatNew1 oldtaijing
+bash Tools/benchmark.sh FengsuiRepeatNew2 oldtaijing
 bash Tools/benchmark.sh FengsuiRepeatOld2 oldfengsui
 for variant in Old New; do
     base="Saved/Refine/FengsuiRepeat$variant"
+    python3 -B Tools/frame_report.py --fixed-view --pool "${base}1.csv" "${base}2.csv"
+done
+```
+
+## 1.93 苔径 · 献殿入口
+
+苹果 M4、24 GB，UE 5.9 Mac Development，Metal，1920 × 1080 窗口。两版都保留风眼、日照、远阶水面和 HUD。固定玩家视角，关闭输入、存档、垂直同步和帧率上限。按旧、新、新、旧顺序各采集 520 帧，每轮剔除前 120 帧，各版合并 800 帧。
+
+| 入口版本 | 平均帧时（毫秒） | FPS | P95（毫秒） | GPU（毫秒） | 超过 16.67 毫秒的帧数 | 最长帧（毫秒） |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1.92 风穗 | 18.00 | 55.57 | 18.56 | 17.61 | 798 | 20.68 |
+| 1.93 苔径 | 18.08 | 55.32 | 18.59 | 17.70 | 797 | 20.09 |
+
+旧版两轮平均帧时为 18.02 和 17.97 毫秒，新版为 18.07 和 18.09 毫秒。合并后平均帧时增加约 0.08 毫秒，P95 增加约 0.03 毫秒。入口尚未稳定达到 60 FPS。该机位沿中轴望向圣母殿，花床主要在侧边，无法据此推算草叶占满画面时的成本。[花床近景对照](GardenLife.md)采用固定时间步长，供检查画面和交互。
+
+复测时使用未占用的采集名。
+
+```bash
+set -e
+export JINCI_BENCH_OFFSCREEN=0
+bash Tools/benchmark.sh TaijingRepeatOld1 oldtaijing
+bash Tools/benchmark.sh TaijingRepeatNew1 court
+bash Tools/benchmark.sh TaijingRepeatNew2 court
+bash Tools/benchmark.sh TaijingRepeatOld2 oldtaijing
+for variant in Old New; do
+    base="Saved/Refine/TaijingRepeat$variant"
     python3 -B Tools/frame_report.py --fixed-view --pool "${base}1.csv" "${base}2.csv"
 done
 ```

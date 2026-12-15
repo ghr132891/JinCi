@@ -238,7 +238,7 @@ class GardenTest(unittest.TestCase):
 
     def log(self, body, rig="JC_PILGRIM mesh=SK_ShenTingMingche collision=0", columns=COLUMNS):
         path = check.PROOF / "route.txt"
-        body = body.replace("1173524", "1555208")
+        body = body.replace("1173524", "1555208").replace("75156", "126108")
         reeds = line(1, "JC_YEJU stems=118 flowers=118 buds=118") + GRASS.replace("M_QiyeLeaf", "M_YejuLeaf") + line(1, "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=165")
         reflection = SHOAL.replace("M_XiliWater", "M_QiuyingWater") + line(1, "JC_QIUYING pools=9 profile=1281x3 material=M_QiuyingWater")
         path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (reflection + PAVING + STREAMS + ROOTS + reeds + APRON + ROOFS + LAMPS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
@@ -809,6 +809,14 @@ class GardenTest(unittest.TestCase):
             with self.subTest(body=body), self.assertRaisesRegex(ValueError, "创建"):
                 self.log(body)
                 check.inspect_log("route")
+
+    def test_taijing_changes_only_court_geometry(self):
+        current = CYPRESS + ROUTE.replace("75156", "126108")
+        check.inspect_garden("new", current, ("walk", "court"), taijing=True)
+        with self.assertRaisesRegex(ValueError, "三角面数"):
+            check.inspect_garden("legacy", current, ("walk", "court"))
+        with self.assertRaisesRegex(ValueError, "三角面数"):
+            check.inspect_garden("missing", CYPRESS + ROUTE, ("walk", "court"), taijing=True)
 
     def test_duplicate_or_incorrect_metrics(self):
         for body, error in ((ROUTE + APPROACH + WALK, "重复创建"),

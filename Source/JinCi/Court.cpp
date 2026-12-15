@@ -548,7 +548,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiFengsuiStudy")) ? 443 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiTaijingStudy")) ? 444 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiFengsuiStudy")) ? 443 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiYuanjieStudy")) ? 442 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiHuitanStudy")) ? 441 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiQianjieStudy")) ? 440 :
@@ -2416,6 +2417,47 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
 #if !UE_BUILD_SHIPPING
+    if (Stage==444)
+    {
+        const int Frame=TestInput++,Shot=Frame/120,TickInShot=Frame%120;
+        auto* PC=CastChecked<APlayerController>(Controller);
+        if (Shot>=3)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_TAIJING_END frames=270"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        if (!TickInShot)
+        {
+            if (!Shot)
+            {
+                SetActorLocationAndRotation({-3280,-717,245},FRotator(0,-78,0),false,nullptr,ETeleportType::TeleportPhysics);
+                PC->SetControlRotation(FRotator(-16,-78,0));
+            }
+            if (Shot==1)
+            {
+                if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+                SetActorLocation({-4200,0,505},false,nullptr,ETeleportType::TeleportPhysics);
+                ArtCamera({-3220,-1600,497},{-4060,-1540,174},68);
+            }
+            if (Shot==2)
+            {
+                ArtCamera({-3505,1091,243},{-3770,1250,185},43);
+            }
+            GetCharacterMovement()->StopMovementImmediately();
+        }
+        if (TickInShot<30) return;
+        const int At=Shot*90+TickInShot-30;
+        const bool Fitted=JinCiGarden::Variant().Taijing;
+        if (WindSigns.Num()!=2 || !WindSigns[0]->IsVisible() || WindSigns[1]->IsVisible())
+            UE_LOG(LogTemp,Error,TEXT("JC_FAIL wind eye visibility"));
+        UE_LOG(LogTemp,Display,TEXT("JC_TAIJING_VIEW frame=%d shot=%d lift=%d up=%d x=%.1f y=%.1f z=%.1f"),
+               At,Shot,int(Nearby()==Action::Lift),int(Nearby()==Action::Up),
+               GetActorLocation().X,GetActorLocation().Y,GetActorLocation().Z);
+        const FString Folder=FPaths::ProjectSavedDir()/(Fitted ? TEXT("Taijing/after") : TEXT("Taijing/before"));
+        FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("Taijing_%04d.png"),At),false,false);
+        return;
+    }
     if (Stage==443)
     {
         const int Frame=TestInput++,Shot=Frame/120,TickInShot=Frame%120;

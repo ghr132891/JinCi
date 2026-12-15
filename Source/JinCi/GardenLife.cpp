@@ -1771,6 +1771,88 @@ namespace JinCiGarden
             if (Qingbo) Understory(P,136.*Scale,A);
         }
 
+        // The three original SM_Garden_Layers pockets slope from Z=161 down to
+        // 148.2. Offset the growth by depth so the roots meet the existing slope.
+        void CourtPocket(FVector P,double Radius,int32 Key)
+        {
+            TGuardValue<FRandomStream> Restore(Seed,FRandomStream(Key));
+            const double Phase=Pick(0.,Turn);
+            for (int32 I=0;I<36;++I)
+            {
+                const double A=Phase+I*Phyllotaxis;
+                const FVector D=Rad(A);
+                const double T=FMath::Sqrt((I+.4)/36.);
+                const FVector Root=P+FVector(D.X,D.Y*.79,0)*(Radius*T)+Up*(9.5-11.*T);
+                const double R=Radius*Pick(.21,.35)*(1.-T*.31);
+                MossCushion(Root,Side(D),R,Pick(5.,13.));
+                if (I%5==0)
+                {
+                    Fern(Root,Pick(32.,68.));
+                    Stone(Root+D*(R*.49)-Up*4.,R*.51,.72,R*Pick(.29,.63));
+                }
+                else if (I%3==1)
+                {
+                    // A low rosette arches out between the fern fronds.
+                    const double H=Pick(22.,47.)*(1.22-.61*T);
+                    for (int32 J=0;J<9;++J)
+                    {
+                        const double Spread=J/8.;
+                        const FVector Fan=Rad(A+J*Phyllotaxis);
+                        Arc(Root,(Fan*(.29+.6*Spread)+Up*(.92-.68*Spread))*H,H*.073,H*.34,
+                            Dye(J%2 ? 0x638944 : 0x799A49)*float(Pick(.72,1.28)),Ground,5);
+                    }
+                }
+            }
+        }
+
+        // Read the bearing of the first stone without advancing the planting stream.
+        // All extra growth has its own seed, even on the opposite side of the court.
+        void CourtIsland(FVector P,double Scale,bool Flowers,int32 Key)
+        {
+            FRandomStream Bearing=Seed;
+            Island(P,Scale,Flowers);
+            if (!Variant().Taijing) return;
+            TGuardValue<FRandomStream> Restore(Seed,FRandomStream(Key));
+            const FVector X=Rad(Turn*Bearing.FRand()),Y=Side(X);
+            const double Phase=Pick(0.,Turn);
+            for (int32 I=0;I<17;++I)
+            {
+                const double A=Turn*(I+Pick(-.23,.23))/17.;
+                const FVector D=X*FMath::Cos(A)+Y*(.77*FMath::Sin(A));
+                const FVector Along=(Y*(.77*FMath::Cos(A))-X*FMath::Sin(A)).GetSafeNormal();
+                const double Mass=.68+.29*FMath::Sin(3.*A+Phase)+.16*FMath::Sin(5.*A-Phase);
+                const FVector Root=P+D*(Scale*Pick(96.,119.))+Up;
+                const double R=Scale*(16.+29.*Mass);
+                MossCushion(Root,Along,R,Scale*(4.+6.*Mass));
+                const FVector Lip=Root+D*(R*.54);
+                MossCushion(Lip+Along*(R*Pick(-.51,.51)),Along,R*Pick(.36,.65),R*.12);
+
+                // Several shoots share one crown. New growth stands upright;
+                // older, paler blades curl out over the paving and cast narrow shadows.
+                if (Mass>.55)
+                {
+                    const double H=Scale*(14.+Mass*Pick(16.,39.));
+                    const auto Green=Dye(I%3 ? 0x829348 : 0x537747);
+                    for (int32 J=0;J<11;++J)
+                    {
+                        const double T=J/10.;
+                        const FVector Fan=Rad(Phase+J*Phyllotaxis+Pick(-.16,.16));
+                        const FVector Reach=Fan*(.19+.69*T)+D*.19+Up*((1.-.88*T)*Pick(.69,1.11));
+                        const auto Tint=J==10 ? Dye(0xBE944D) : Green*float(Pick(.67,1.32));
+                        RushBlade(Root+Fan*(H*.12*T)-Up,Reach*H,H*Pick(.019,.038),
+                                  H*(.15+.28*T),Tint,Pick(-.88,.88),8);
+                    }
+                }
+                const FVector Drift=Lip+D*Pick(9.,32.)+Up*.52;
+                for (int32 J=0;J<3;++J)
+                {
+                    const FVector Q=Drift+Along*Pick(-16.,16.)+D*Pick(0.,11.);
+                    PavingLeaf(Q,Rad(Phase+Pick(-1.8,1.8))*Pick(6.,14.)+Up*.39,
+                               Pick(1.3,3.2),Pick(.6,1.7),Dye(J ? 0x956236 : 0xC8A251));
+                }
+            }
+        }
+
         // Only planted Baiyin cypresses have these ids. Procedural junipers
         // share the older Island(...,true) layout without a separate tree.
         void CypressIsland(int32 Id,FVector P,double Scale,bool Flowers)
@@ -2972,10 +3054,19 @@ void JinCiGarden::PlantCourt(FFinish Finish)
         FBed Apron(Scratch,S>0 ? 6211 : 6212,false);
         Apron.Seam({-5540,886*S,148},{-3980,886*S,148},11,26);
         Apron.Seam({-3077,614*S,149},{-3077,1680*S,149},10,19);
-        Apron.Island({-3770,1250*S,149},.88,true);
-        Apron.Island({-4520,1810*S,149},1.24);
+        Apron.CourtIsland({-3770,1250*S,149},.88,true,S>0 ? 8311 : 8312);
+        Apron.CourtIsland({-4520,1810*S,149},1.24,false,S>0 ? 8321 : 8322);
         Apron.Island({-1880,3980*S,149},1.01);
         Apron.Island({-670,4200*S,149},1.14,true);
+        if (Variant().Taijing)
+        {
+            if (S<0) Apron.CourtPocket({-4160,-1650,150},186.,8331);
+            else
+            {
+                Apron.CourtPocket({-3940,1420,150},150.,8332);
+                Apron.CourtPocket({-3850,2130,150},191.,8333);
+            }
+        }
         Finish(Scratch,0);
 
         FBed HallEdge(Scratch,S>0 ? 6341 : 6342,false);
