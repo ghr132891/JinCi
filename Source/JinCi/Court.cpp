@@ -425,6 +425,16 @@ void ACourtRunner::BeginPlay()
                         LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Plane.Plane")) : nullptr;
                     if (Sheet)
                     {
+                        if (JinCiGarden::Variant().Qianjie)
+                        {
+                            if (auto* Clear=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Qianjie/M_QianjieWater.M_QianjieWater")))
+                            {
+                                StairFinish=UMaterialInstanceDynamic::Create(Clear,this);
+                                if (StairFinish)
+                                    UE_LOG(LogTemp,Display,TEXT("JC_QIANJIE material=%s pool=%s"),
+                                        *Clear->GetName(),*Spring->GetName());
+                            }
+                        }
                         for (int Side : {-1,1})
                         {
                             auto* Shallow=PondDisplay(Water,Sheet,true);
@@ -432,7 +442,7 @@ void ACourtRunner::BeginPlay()
                             Shallow->SetAffectDistanceFieldLighting(false);
                             Shallow->SetRelativeLocation(FVector(Side*3125./60.,0.,50.));
                             Shallow->SetWorldScale3D(FVector(2.5,8.4,1.));
-                            Shallow->SetMaterial(0,Spring);
+                            Shallow->SetMaterial(0,StairFinish ? static_cast<UMaterialInterface*>(StairFinish.Get()) : Spring);
                             StairWater.Add(Shallow);
                             CourtDecor.Add(Shallow);
                             UE_LOG(LogTemp,Display,TEXT("JC_TABO_STAIR x=%.1f half=%.1f width=%.1f collision=%d"),
@@ -493,7 +503,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiTaboStudy")) ? 439 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiQianjieStudy")) ? 440 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiTaboStudy")) ? 439 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiBaixiStudy")) ? 437 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiBaixiReel")) ? 438 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiXianjingStudy")) ? 436 :
@@ -1537,21 +1548,26 @@ void ACourtRunner::UpdateWaterContact(float Dt,bool Open)
     auto* SurfaceMesh=PoolSurface.Get();
     if (MovingPool && SurfaceMesh && (Active || WasActive))
     {
-        if (Active)
+        // Clear expired parameters on the stair material as well. It stays
+        // bound after the main pool switches back to the idle graph.
+        if (Active || StairFinish)
         {
             static const FName Params[]={TEXT("Landing"),TEXT("StrideA"),TEXT("StrideB"),TEXT("StrideC")};
             for (int I=0; I<4; ++I)
             {
                 const auto& R=WaterContact.Rings[I];
-                MovingPool->SetVectorParameterValue(Params[I],FLinearColor(R.X,R.Y,R.Age,R.Power));
+                const FLinearColor Event(R.X,R.Y,R.Age,R.Power);
+                if (Active) MovingPool->SetVectorParameterValue(Params[I],Event);
+                if (StairFinish) StairFinish->SetVectorParameterValue(Params[I],Event);
             }
         }
         if (Active!=WasActive)
         {
             UMaterialInterface* Finish=Active ? static_cast<UMaterialInterface*>(MovingPool.Get()) : StillPool.Get();
             SurfaceMesh->SetMaterial(0,Finish);
-            for (auto& RefStep:StairWater)
-                if (auto* Sheet=RefStep.Get()) Sheet->SetMaterial(0,Finish);
+            if (!StairFinish)
+                for (auto& RefStep:StairWater)
+                    if (auto* Sheet=RefStep.Get()) Sheet->SetMaterial(0,Finish);
         }
     }
 #if !UE_BUILD_SHIPPING
@@ -2302,8 +2318,9 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
 #if !UE_BUILD_SHIPPING
-    if (Stage==439)
+    if (Stage==439 || Stage==440)
     {
+        const bool Stairs=Stage==440;
         // Replay a real approach, fall and rescue. Then place the capsule on
         // the submerged deck and run the normal drain through its feet.
         const int Frame=TestInput++;
@@ -2318,7 +2335,8 @@ void ACourtRunner::TakeProof(float Dt)
         if (Frame==63)
         {
             if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
-            ArtCamera({-2590,-556,485},{-2730,0,128},61);
+            if (Stairs) ArtCamera({-2600,-307,418},{-3070,0,100},64);
+            else ArtCamera({-2590,-556,485},{-2730,0,128},61);
         }
         if (Frame==147) PC->SetViewTarget(this);
         if (Frame==164)
@@ -2328,7 +2346,8 @@ void ACourtRunner::TakeProof(float Dt)
             Progress.Phase=PondPhase::Draining;
             GetCharacterMovement()->StopMovementImmediately();
             SetActorLocation({-2480,0,93},false,nullptr,ETeleportType::TeleportPhysics);
-            ArtCamera({-1800,-770,634},{-2400,0,0},65);
+            if (Stairs) ArtCamera({2660,375,452},{3090,0,83},64);
+            else ArtCamera({-1800,-770,634},{-2400,0,0},65);
         }
         if (Frame<12) return;
         if (Frame>=282)
@@ -2342,17 +2361,19 @@ void ACourtRunner::TakeProof(float Dt)
         for (const auto& RefStep:StairWater)
         {
             auto* Sheet=RefStep.Get();
-            if (!Sheet || !PoolSurface.IsValid() || Sheet->GetMaterial(0)!=PoolSurface->GetMaterial(0) ||
+            if (!Sheet || !PoolSurface.IsValid() ||
+                (StairFinish ? Sheet->GetMaterial(0)!=StairFinish.Get() : Sheet->GetMaterial(0)!=PoolSurface->GetMaterial(0)) ||
                 !FMath::IsNearlyEqual(Sheet->GetComponentLocation().Z,PoolSurface->GetComponentLocation().Z+12.,.01) ||
                 bool(Sheet->bHiddenInGame)!=(Sheet->GetComponentLocation().Z<=0.))
                 UE_LOG(LogTemp,Error,TEXT("JC_FAIL stair water alignment"));
         }
-        const FString Folder=FPaths::ProjectSavedDir()/
-            (JinCiGarden::Variant().Jinjie ? TEXT("Tabo/after") :
-             JinCiGarden::Variant().Tabo ? TEXT("Tabo/pond") : TEXT("Tabo/before"));
+        const TCHAR* Output=Stairs ? (JinCiGarden::Variant().Qianjie ? TEXT("Qianjie/after") : TEXT("Qianjie/before")) :
+            JinCiGarden::Variant().Jinjie ? TEXT("Tabo/after") :
+            JinCiGarden::Variant().Tabo ? TEXT("Tabo/pond") : TEXT("Tabo/before");
+        const FString Folder=FPaths::ProjectSavedDir()/Output;
         UE_LOG(LogTemp,Display,TEXT("JC_TABO_VIEW frame=%d x=%.2f z=%.2f warning=%d wet=%.3f drain=%.3f"),
             Frame-12,GetActorLocation().X,GetActorLocation().Z,int(WaterContact.Warning),Wet,Drain);
-        FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("Tabo_%04d.png"),Frame-12),false,false);
+        FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("%s_%04d.png"),Stairs ? TEXT("Qianjie") : TEXT("Tabo"),Frame-12),false,false);
         return;
     }
     if (Stage==437 || Stage==438)

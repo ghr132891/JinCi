@@ -2,19 +2,49 @@
 
 打开 `/Game/Maps/L_JinCi_Surface`。在内容浏览器的 `Courtyard` 下查看 Geometry、Materials、Textures。材质和贴图均已存入 UE 资源包，试玩不需要 Blender、Python 或 Saved 中的缓存。原始白盒、第一版建筑地图和展示用 .blend 与 .glb 保持原样。
 
+## 1.89 浅阶 · 飞梁两端的水下石阶
+
+从献殿下到鱼沼，水下能看清浅处的踏面和立面，越往深处越难看清。东西两段各宽 840 厘米、长 250 厘米，共用一个 [M_QianjieWater](../Content/Qianjie/M_QianjieWater.uasset) 动态实例。落水和三道脚步波与主池共用位置、时间和强度，最后一道波消散时清空参数。主池切回静水后，台阶仍能透光。材质未加载时沿用浸阶版。碰撞、预警区、深水边界和存档格式沿用原有设置。
+
+[材质脚本](../Tools/qianjie_import.py)用 DepthFade 估算水面到首个可见不透明表面的深度差，取样范围为 200 厘米。深度差越大、视线越贴近水面，透射越弱。将世界空间波纹法线转到切线空间，用像素法线偏移做屏幕空间折射，深度偏移为 2 厘米。在台阶两侧和主池接缝处减小偏移。主池仍不透明，斜向回看西侧石阶时水面交界处还能看到一条暗带。
+
+### 实机复拍
+
+在 Mac 上构建精细版，关闭编辑器。第一条 UE 命令只读核对材质。仅在资源缺失时加入 `-JinCiQianjieApply` 创建，需保留工程中的苔汀岸线和漪荷接触贴图。复拍使用 Python 3、Node.js 的 sharp 和 Xcode 的 Swift 编译器。
+
+```bash
+E="/Users/Shared/Epic Games/UE_5.9/Engine"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+    -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail \
+    -run=pythonscript -script="$PWD/Tools/qianjie_import.py" \
+    -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+bash Tools/qianjie_study.sh
+```
+
+[复拍脚本](../Tools/qianjie_study.sh)以每秒 30 帧分别录制浸阶版和浅阶版。输出在 `Saved/Qianjie/before` 和 `after`，另生成 9 秒的 `Qianjie.mp4`。每组 270 帧，1280 × 800，从第 0 帧起算。开头使用第三人称镜头，后半段由测试程序切机位、重置角色位置并触发退水。
+
+| 帧号 | 机位及检查 |
+| --- | --- |
+| 26–43，44 | 玩家走下西侧石阶，先出现预警，第 44 帧才开始深水计时 |
+| 63、86、109 | 从池内回看西阶，检查水下轮廓和波纹，第 134 帧超时返回 |
+| 155、165、173、182 | 从东侧看退水，亮处的踏步依次露出 |
+| 195、265 | 对照干燥石阶，检查退水后是否还有水面残留 |
+
+[逐帧记录检查](../Tools/tabo_check.py)确认两组位置、警告、计时和退水进度相同。[画面对照](../Tools/qianjie_motion.mjs)中，西侧踏步采样区三帧的平均绝对灰度差为 24.01、23.67、23.40，远处水面采样区均为 0.00。东侧第 165、173、195、265 帧的全图差值从 13.4680、4.8794 降至 0.2448、0.0158。灰度范围为 0–255，这些数值用于确认变化范围和消退时机。
+
 ## 1.88 浸阶 · 飞梁东西两端
 
 献殿台阶的最后五级低于鱼沼高水位。原水面在台阶脚下结束，走近能看见一道竖直的截面。现在东西两端各接一块宽 840 厘米、长 250 厘米的水面，沿原关卡六级台阶中的下五级铺开。站在石阶上时看前方深水警告，脚踩入浅水会荡起小波，越过池边才开始深水计时。朝岸边退回，计时立刻清零。
 
-[场景实现](../Source/JinCi/Court.cpp)将两个平面挂在现有水体上，使用与池面相同的世界坐标着色和同一个动态材质实例。水位下降时踏步按原高度逐级露出，退到桥面以下时关闭两个平面。两块水面都不投影，不参与碰撞、寻路或重叠检测。静态网格来自 `/Engine/BasicShapes/Plane`，工程打包设置已包括该目录。水仍使用不透明材质，水下踏步没有真实折射。
+[场景实现](../Source/JinCi/Court.cpp)将两个平面挂在现有水体上，使用与池面相同的世界坐标着色和同一个动态材质实例。水位下降时踏步按原高度逐级露出，退到桥面以下时关闭两个平面。两块水面都不投影，不参与碰撞、寻路或重叠检测。静态网格来自 `/Engine/BasicShapes/Plane`，工程打包设置已包括该目录。1.88 对照组的水面使用不透明材质，遮住水下踏步。
 
 沿用下方的[踏波复拍脚本](../Tools/tabo_study.sh)。`Saved/Tabo` 中保留三组 270 帧的同路线录像帧。开发参数只用于画面对照，三组采用相同的深水边界和计时。
 
 | 目录 | 参数 | 查看内容 |
 | --- | --- | --- |
-| `before` | `-JinCiOldTabo` | 岸边警告和深水计时，关闭交互波纹和踏步水面 |
-| `pond` | `-JinCiOldJinjie` | 保留池内波纹，关闭踏步水面 |
-| `after` | 默认 | 启用浅水、踏步波纹和池内波纹 |
+| `before` | `-JinCiOldQianjie -JinCiOldTabo` | 岸边警告和深水计时，关闭交互波纹和踏步水面 |
+| `pond` | `-JinCiOldQianjie -JinCiOldJinjie` | 保留池内波纹，关闭踏步水面 |
+| `after` | `-JinCiOldQianjie` | 启用浅水、踏步波纹和池内波纹 |
 
 对照第 31、38、47 帧，可以看到池水与踏步的交界。第 155、166、174、182 帧展示退水。角色跑下西侧石阶时，浅水触发两圈波纹。前后位置、预警、深水计时、超时返回和退水进度逐帧相同。东端通过组件尺寸、同步水位、材质、碰撞和双向 C++ 边界测试核对，镜头实拍走的是西端。
 

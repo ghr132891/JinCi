@@ -7,7 +7,7 @@ base=Saved/Tabo
 mkdir -p "$base"/{before,pond,after}
 if pgrep -x UnrealEditor >/dev/null; then echo 'Editor already running'; exit 1; fi
 for side in after pond before; do
-    args=(-JinCiTaboStudy)
+    args=(-JinCiTaboStudy -JinCiOldQianjie)
     if [[ $side == pond ]]; then args+=(-JinCiOldJinjie); fi
     if [[ $side == before ]]; then args+=(-JinCiOldTabo); fi
     log="$base/$side.log"

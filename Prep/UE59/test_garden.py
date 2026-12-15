@@ -556,6 +556,17 @@ class GardenTest(unittest.TestCase):
             with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "巨鲵"):
                 check.inspect_newt("cistern", invalid)
 
+    def test_stair_refraction(self):
+        message=line(2,"JC_QIANJIE material=M_QianjieWater pool=M_DiluWater")
+        check.inspect_qianjie("clear",message)
+        check.inspect_qianjie("old","",enabled=False)
+        for invalid in ("",message*2,message.replace("M_DiluWater","M_TaboWater"),
+                        message.replace("M_QianjieWater","M_DiluWater")):
+            with self.assertRaisesRegex(ValueError,"浅水"):
+                check.inspect_qianjie("clear",invalid)
+        with self.assertRaisesRegex(ValueError,"浅水"):
+            check.inspect_qianjie("old",message,enabled=False)
+
     def test_pond_stairs(self):
         spans=[line(0,f"JC_TABO_STAIR x={x}.0 half=125.0 width=840.0 collision=0") for x in (-3125,3125)]
         text="".join(spans)

@@ -2053,10 +2053,37 @@ done
 ```bash
 set -e
 bash Tools/benchmark.sh TaboRepeatOld1 oldtabo
-bash Tools/benchmark.sh TaboRepeatNew1 court
-bash Tools/benchmark.sh TaboRepeatNew2 court
+bash Tools/benchmark.sh TaboRepeatNew1 oldqianjie
+bash Tools/benchmark.sh TaboRepeatNew2 oldqianjie
 bash Tools/benchmark.sh TaboRepeatOld2 oldtabo
 for variant in Old New; do
     python3 -B Tools/frame_report.py --fixed-view --pool "Saved/Refine/TaboRepeat${variant}1.csv" "Saved/Refine/TaboRepeat${variant}2.csv"
+done
+```
+
+## 1.89 浅阶 · 献殿入口
+
+UE 5.9.0 Mac Development，苹果 M4、24 GB，Metal，1920 × 1080 窗口。入口固定相机和 HUD，关闭输入、存档、垂直同步和帧率上限。两组都保留两段浅水和脚步波纹逻辑，分别使用 1.88 的不透明水面和 1.89 的透光折射材质。按旧、新、新、旧顺序采集，每次记录 520 帧，去掉前 120 帧。两轮合并后每组保留 800 帧。
+
+| 入口视角 | 平均帧时（毫秒） | FPS | P95（毫秒） | GPU（毫秒） | 超过 16.67 毫秒的帧数 | 最长帧（毫秒） |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1.88 浸阶 | 17.87 | 55.96 | 18.46 | 17.58 | 795 | 19.47 |
+| 1.89 浅阶 | 18.29 | 54.67 | 18.90 | 17.73 | 799 | 20.15 |
+
+透光折射开启后，两轮的平均帧时为 18.26、18.32 毫秒，对照组为 17.89、17.85 毫秒。合并后平均帧时增加 0.42 毫秒，P95 增加 0.44 毫秒，GPU 平均耗时增加 0.15 毫秒。入口尚未达到稳定 60 FPS。
+
+机位在预警区外，水面只占画面一部分。此处没有测量贴近石阶、波纹叠加时的峰值开销。走下台阶和退水过程见[东西两端实拍](Surfaces.md)。
+
+复测时使用未占用的采集名。
+
+```bash
+set -e
+export JINCI_BENCH_OFFSCREEN=0
+bash Tools/benchmark.sh QianjieRepeatOld1 oldqianjie
+bash Tools/benchmark.sh QianjieRepeatNew1 court
+bash Tools/benchmark.sh QianjieRepeatNew2 court
+bash Tools/benchmark.sh QianjieRepeatOld2 oldqianjie
+for variant in Old New; do
+    python3 -B Tools/frame_report.py --fixed-view --pool "Saved/Refine/QianjieRepeat${variant}1.csv" "Saved/Refine/QianjieRepeat${variant}2.csv"
 done
 ```

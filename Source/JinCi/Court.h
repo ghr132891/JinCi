@@ -93,6 +93,8 @@ private:
     TObjectPtr<UMaterialInterface> StillPool;
     UPROPERTY(Transient)
     TObjectPtr<class UMaterialInstanceDynamic> MovingPool;
+    UPROPERTY(Transient)
+    TObjectPtr<class UMaterialInstanceDynamic> StairFinish;
     void UpdateWaterContact(float Dt,bool Open);
     void RefreshPond(bool Visible);
     TWeakObjectPtr<class UMaterialInstanceDynamic> BankFinish;

@@ -466,6 +466,12 @@ def inspect_bank(log):
     require(parts and parts == [BANK, DEW, FAR_BANK, POND] * (len(parts)//4),
             "鱼沼模型、水线或水面材质装配异常")
 
+def inspect_qianjie(name,log, *, enabled=True):
+    event="JC_QIANJIE material=M_QianjieWater pool=M_DiluWater"
+    rows=re.findall(r"\bJC_QIANJIE [^\r\n]+",log)
+    require(rows==([event] if enabled else []),f"{name} 浅水折射材质或主池异常")
+
+
 def inspect_stairs(name,log, *, enabled=True):
     actual = re.findall(r"\bJC_TABO_STAIR [^\r\n]+",log)
     wanted = [f"JC_TABO_STAIR x={x}.0 half=125.0 width=840.0 collision=0" for x in (-3125,3125)]
@@ -600,6 +606,7 @@ def main(*, scene_only=False):
         inspect_grove(name,log,travel=True)
         inspect_wake(name,log)
         inspect_stairs(name,log)
+        inspect_qianjie(name,log)
         arrivals = re.findall(r"JC_WELL splash=1 t=(\d+\.\d+)", log)
         require(len(arrivals) == 1 and 1.244 <= float(arrivals[0]) <= 1.28 and
                 log.index(WELL) < log.index("JC_WELL splash=1") < log.index("JC_RAFTERS_COMPLETE"),
