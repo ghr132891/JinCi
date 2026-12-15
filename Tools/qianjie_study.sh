@@ -3,12 +3,17 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
 ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
-base=Saved/Qianjie
+case "${1:---qianjie}" in
+    --qianjie) series=Qianjie; study=(-JinCiQianjieStudy -JinCiOldHuitan) ;;
+    --huitan) series=Huitan; study=(-JinCiHuitanStudy) ;;
+    *) echo 'Use --qianjie or --huitan'; exit 2 ;;
+esac
+base=Saved/$series
 mkdir -p "$base"/{before,after}
 if pgrep -x UnrealEditor >/dev/null; then echo 'Editor already running'; exit 1; fi
 for side in after before; do
-    args=(-JinCiQianjieStudy)
-    if [[ $side == before ]]; then args+=(-JinCiOldQianjie); fi
+    args=("${study[@]}")
+    if [[ $side == before ]]; then args+=("-JinCiOld$series"); fi
     log="$base/$side.log"
     touch "$base/$side/started"
     "$ED" "$PWD/JinCi.uproject" /Game/Maps/L_JinCi_Detail \
@@ -21,10 +26,15 @@ for side in after before; do
     grep 'JC_TABO_END' "$log"
     if grep -Eq 'JC_FAIL|Fatal error:|: Error:|Failed to compile Material|missing usage flag' "$log"; then exit 1; fi
 done
-python3 -B Tools/tabo_check.py --qianjie
-node Tools/qianjie_motion.mjs
+python3 -B Tools/tabo_check.py "${1:---qianjie}"
+if [[ $series == Huitan ]]; then node Tools/huitan_motion.mjs; else node Tools/qianjie_motion.mjs; fi
 take=$(mktemp -d "$base/movie-XXXXXX")
 xcrun swiftc -O Tools/mire_reel.swift -o "$base/encode"
-"$base/encode" "$base/after" "$take/movie.mp4" Qianjie 270
-mv "$take/movie.mp4" "$base/Qianjie.mp4"
+"$base/encode" "$base/after" "$take/movie.mp4" "$series" 270
+mv "$take/movie.mp4" "$base/$series.mp4"
+if [[ $series == Huitan ]]; then
+    "$base/encode" "$base/after" "$take/compare.mp4" "$series" 270 --compare "$base/before" \
+        '1.89　浅阶　·　调整前' '1.90　洄滩　·　调整后'
+    mv "$take/compare.mp4" "$base/compare.mp4"
+fi
 rmdir "$take"

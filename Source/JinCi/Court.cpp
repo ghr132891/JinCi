@@ -411,10 +411,26 @@ void ACourtRunner::BeginPlay()
                     UE_LOG(LogTemp,Display,TEXT("JC_CHENGTING bank=%s lilies=%s shared_wet=1"),*Edge->GetName(),*Pads->GetName());
                 }
             }
-            Water->SetMaterial(0,Spring);
             if (Dew.IsValid() && JinCiGarden::Variant().Tabo)
             {
-                if (auto* Ripples=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Tabo/M_TaboWater.M_TaboWater")))
+                // Keep the same shoreline on all three graphs, including when
+                // the last footstep dies away and the idle pool takes over.
+                UMaterialInterface* Ripples=nullptr;
+                UMaterialInterface* Clear=nullptr;
+                if (JinCiGarden::Variant().Huitan)
+                {
+                    auto* Calm=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Huitan/M_HuitanPool.M_HuitanPool"));
+                    auto* Wake=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Huitan/M_HuitanWake.M_HuitanWake"));
+                    auto* Steps=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Huitan/M_HuitanSteps.M_HuitanSteps"));
+                    if (Calm && Wake && Steps)
+                    {
+                        Spring=Calm;
+                        Ripples=Wake;
+                        Clear=Steps;
+                    }
+                }
+                if (!Ripples) Ripples=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Tabo/M_TaboWater.M_TaboWater"));
+                if (Ripples)
                 {
                     PoolSurface=Water;
                     StillPool=Spring;
@@ -427,12 +443,23 @@ void ACourtRunner::BeginPlay()
                     {
                         if (JinCiGarden::Variant().Qianjie)
                         {
-                            if (auto* Clear=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Qianjie/M_QianjieWater.M_QianjieWater")))
+                            if (!Clear) Clear=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Qianjie/M_QianjieWater.M_QianjieWater"));
+                            if (Clear)
                             {
                                 StairFinish=UMaterialInstanceDynamic::Create(Clear,this);
                                 if (StairFinish)
-                                    UE_LOG(LogTemp,Display,TEXT("JC_QIANJIE material=%s pool=%s"),
-                                        *Clear->GetName(),*Spring->GetName());
+                                {
+                                    if (JinCiGarden::Variant().Huitan)
+                                    {
+                                        UE_LOG(LogTemp,Display,TEXT("JC_HUITAN material=%s pool=%s wake=%s"),
+                                            *Clear->GetName(),*Spring->GetName(),*Ripples->GetName());
+                                    }
+                                    else
+                                    {
+                                        UE_LOG(LogTemp,Display,TEXT("JC_QIANJIE material=%s pool=%s"),
+                                            *Clear->GetName(),*Spring->GetName());
+                                    }
+                                }
                             }
                         }
                         for (int Side : {-1,1})
@@ -452,6 +479,7 @@ void ACourtRunner::BeginPlay()
                     }
                 }
             }
+            Water->SetMaterial(0,Spring);
             UE_LOG(LogTemp,Display,TEXT("JC_YUZHAO meshes=5 water=%s leaves=%.2f scale=%.2f"),
                 *Water->GetMaterial(0)->GetName(),Leaves->GetComponentLocation().Z-Water->GetComponentLocation().Z,
                 Leaves->GetComponentScale().X);
@@ -503,7 +531,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiQianjieStudy")) ? 440 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiHuitanStudy")) ? 441 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiQianjieStudy")) ? 440 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiTaboStudy")) ? 439 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiBaixiStudy")) ? 437 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiBaixiReel")) ? 438 :
@@ -657,6 +686,26 @@ void ACourtRunner::BeginPlay()
                 if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
             ArtCamera({2250,-1580,1860},{3870,-2530,1770},66);
             UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=crowns input=0 save=0"));
+        }
+        else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiHuitanBench")))
+        {
+            if (auto* PC=Cast<APlayerController>(Controller))
+                if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+            ArtCamera({-2600,-307,418},{-3070,0,100},64);
+            // Hold the four wave ages fixed for a repeatable close-up GPU load.
+            if (PoolSurface.IsValid() && MovingPool && StairFinish)
+            {
+                PoolSurface->SetMaterial(0,MovingPool.Get());
+                const FName Names[]={TEXT("Landing"),TEXT("StrideA"),TEXT("StrideB"),TEXT("StrideC")};
+                const FLinearColor Events[]={{-2980,0,.24f,1.35f},{-3060,0,.46f,.59f},
+                                              {-3142,0,.68f,.59f},{-3224,0,.9f,.59f}};
+                for (int I=0; I<4; ++I)
+                {
+                    MovingPool->SetVectorParameterValue(Names[I],Events[I]);
+                    StairFinish->SetVectorParameterValue(Names[I],Events[I]);
+                }
+                UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=steps waves=4 input=0 save=0"));
+            }
         }
         else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiDiluBench")))
         {
@@ -2318,9 +2367,10 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
 #if !UE_BUILD_SHIPPING
-    if (Stage==439 || Stage==440)
+    if (Stage>=439 && Stage<=441)
     {
-        const bool Stairs=Stage==440;
+        const bool Stairs=Stage!=439;
+        const bool Huitan=Stage==441;
         // Replay a real approach, fall and rescue. Then place the capsule on
         // the submerged deck and run the normal drain through its feet.
         const int Frame=TestInput++;
@@ -2367,13 +2417,14 @@ void ACourtRunner::TakeProof(float Dt)
                 bool(Sheet->bHiddenInGame)!=(Sheet->GetComponentLocation().Z<=0.))
                 UE_LOG(LogTemp,Error,TEXT("JC_FAIL stair water alignment"));
         }
-        const TCHAR* Output=Stairs ? (JinCiGarden::Variant().Qianjie ? TEXT("Qianjie/after") : TEXT("Qianjie/before")) :
+        const TCHAR* Output=Huitan ? (JinCiGarden::Variant().Huitan ? TEXT("Huitan/after") : TEXT("Huitan/before")) :
+            Stairs ? (JinCiGarden::Variant().Qianjie ? TEXT("Qianjie/after") : TEXT("Qianjie/before")) :
             JinCiGarden::Variant().Jinjie ? TEXT("Tabo/after") :
             JinCiGarden::Variant().Tabo ? TEXT("Tabo/pond") : TEXT("Tabo/before");
         const FString Folder=FPaths::ProjectSavedDir()/Output;
         UE_LOG(LogTemp,Display,TEXT("JC_TABO_VIEW frame=%d x=%.2f z=%.2f warning=%d wet=%.3f drain=%.3f"),
             Frame-12,GetActorLocation().X,GetActorLocation().Z,int(WaterContact.Warning),Wet,Drain);
-        FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("%s_%04d.png"),Stairs ? TEXT("Qianjie") : TEXT("Tabo"),Frame-12),false,false);
+        FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("%s_%04d.png"),Huitan ? TEXT("Huitan") : Stairs ? TEXT("Qianjie") : TEXT("Tabo"),Frame-12),false,false);
         return;
     }
     if (Stage==437 || Stage==438)

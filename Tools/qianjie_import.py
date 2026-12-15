@@ -47,7 +47,7 @@ float3 sun=float3(.011,.019,.014)*highlight*highlight*(1.-smoothstep(.4,.86,Leng
 return Image+seal*layer*(jade+sun);
 """
 
-def configure():
+def configure(folder=folder,name=name,tide=tabo.tide):
     g.M=folder
     g.folder='/Game/Courtyard'
     g.start(name)
@@ -62,7 +62,7 @@ def configure():
     shore=u.load_asset('/Game/Taiting/T_TaitingShore')
     contact=u.load_asset('/Game/Yihe/T_YiheContact')
     assert shore and contact
-    qingbo_water._pond(shore,contact,tide=tabo.tide)
+    qingbo_water._pond(shore,contact,tide=tide)
     normal=g.mel.get_material_property_input_node(mat,u.MaterialProperty.MP_NORMAL)
     assert normal
     tangent=g.node('Transform',-314,560,

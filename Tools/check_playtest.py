@@ -461,9 +461,19 @@ def inspect_grove(name, log, *, legacy=False, travel=False):
         require(states and states==wanted, f"{name} 柏林投影与庭院分区不同步")
 
 
-def inspect_bank(log):
+HUITAN_POND=POND.replace("M_DiluWater","M_HuitanPool")
+HUITAN="JC_HUITAN material=M_HuitanSteps pool=M_HuitanPool wake=M_HuitanWake"
+
+
+def inspect_bank(log, *, huitan=None):
     parts = re.findall(r"\bJC_(?:TINGYING|DILU|CHENGTING|YUZHAO) [^\r\n]*", log)
-    require(parts and parts == [BANK, DEW, FAR_BANK, POND] * (len(parts)//4),
+    shoreline=re.findall(r"\bJC_HUITAN [^\r\n]*",log)
+    if huitan is None:
+        huitan=bool(shoreline)
+    pond=HUITAN_POND if huitan else POND
+    require(parts and parts == [BANK, DEW, FAR_BANK, pond] * (len(parts)//4) and
+            shoreline==([HUITAN]*(len(parts)//4) if huitan else []) and
+            not (huitan and "JC_QIANJIE " in log),
             "鱼沼模型、水线或水面材质装配异常")
 
 def inspect_qianjie(name,log, *, enabled=True):
@@ -525,7 +535,7 @@ def inspect_portico(log, views):
 
 
 def portraits():
-    log = inspect_log("portraits", POND, PORTICO, MIRE, "JC_PORTRAIT_STEP", "landed=1",
+    log = inspect_log("portraits", HUITAN_POND, PORTICO, MIRE, "JC_PORTRAIT_STEP", "landed=1",
                       "JC_RAFTERS ready=1", WELL, XIANYIN, LINGGUANG, REGALIA, zones=("court",))
     inspect_bank(log)
     inspect_pond(log)
@@ -587,7 +597,7 @@ def portraits():
 def main(*, scene_only=False):
     for name, walk, dive, order, used in (("run", "15 clues=1 pages=7", 0, "012", 3),
                                           ("sneak", "0 clues=2 pages=0", 1, "210", 2)):
-        log = inspect_log(name, POND, PORTICO, "JC_OFFERING reachable=1", MIRE, "JC_WALK_COMPLETE lessons=" + walk,
+        log = inspect_log(name, HUITAN_POND, PORTICO, "JC_OFFERING reachable=1", MIRE, "JC_WALK_COMPLETE lessons=" + walk,
                           "JC_RAFTERS ready=1", WELL, XIANYIN, LINGGUANG, REGALIA,
                           f"JC_PALACE_COMPLETE plunge={dive}", "JC_RAFTERS_COMPLETE order=" + order,
                           f"JC_ENDING_LOAD used={used} prepared=3", "JC_PRIOR_JOURNAL versions=1,2,3",
@@ -601,12 +611,11 @@ def main(*, scene_only=False):
         inspect_crossing(name, log)
         inspect_walk_shadows(name, log)
         inspect_canopies(name, log)
-        inspect_bank(log)
+        inspect_bank(log,huitan=True)
         inspect_court_shadows(name,log,travel=True)
         inspect_grove(name,log,travel=True)
         inspect_wake(name,log)
         inspect_stairs(name,log)
-        inspect_qianjie(name,log)
         arrivals = re.findall(r"JC_WELL splash=1 t=(\d+\.\d+)", log)
         require(len(arrivals) == 1 and 1.244 <= float(arrivals[0]) <= 1.28 and
                 log.index(WELL) < log.index("JC_WELL splash=1") < log.index("JC_RAFTERS_COMPLETE"),

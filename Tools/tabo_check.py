@@ -5,9 +5,12 @@ from pathlib import Path
 import check_playtest as qa
 
 parser=argparse.ArgumentParser()
-parser.add_argument('--qianjie',action='store_true',help='Compare refraction on both sets of stairs')
-refract=parser.parse_args().qianjie
-series='Qianjie' if refract else 'Tabo'
+version=parser.add_mutually_exclusive_group()
+version.add_argument('--qianjie',action='store_true',help='Compare refraction on both sets of stairs')
+version.add_argument('--huitan',action='store_true',help='Compare recessed bank, backwash and stair reflection')
+args=parser.parse_args()
+refract=args.qianjie or args.huitan
+series='Huitan' if args.huitan else 'Qianjie' if refract else 'Tabo'
 base=Path(__file__).resolve().parents[1]/'Saved'/series
 paths=[]
 for side in (('before','after') if refract else ('before','pond','after')):
@@ -17,9 +20,9 @@ for side in (('before','after') if refract else ('before','pond','after')):
     qa.require(f'JC_TABO_END frames=270 active={int(active)}' in log,side+' 缺少结束标记')
     qa.require('JC_LIGHT region=court sun=9.05 yaw=34.0 csm=13800 ao=68' in log,side+' 日照异常')
     qa.require(not any(s in log for s in ('JC_FAIL',': Error:','Fatal error:','Failed to compile Material')),side+' 运行报错')
-    qa.inspect_bank(log)
+    qa.inspect_bank(log,huitan=args.huitan and side=="after")
     qa.inspect_stairs(side,log,enabled=sheets)
-    qa.inspect_qianjie(side,log,enabled=refract and side=='after')
+    qa.inspect_qianjie(side,log,enabled=(args.qianjie and side=='after') or (args.huitan and side=='before'))
     shallow=re.findall(r'JC_TABO slot=[123] warning=1 wet=0 tide=125.00 x=(-[\d.]+)',log)
     contacts=[float(x) for x in shallow if -3250<float(x)<=-3000]
     qa.require(len(contacts)==(2 if sheets else 0), side+' 浅水步痕异常')

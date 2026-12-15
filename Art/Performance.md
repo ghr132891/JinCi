@@ -2080,10 +2080,49 @@ UE 5.9.0 Mac Development，苹果 M4、24 GB，Metal，1920 × 1080 窗口。入
 set -e
 export JINCI_BENCH_OFFSCREEN=0
 bash Tools/benchmark.sh QianjieRepeatOld1 oldqianjie
-bash Tools/benchmark.sh QianjieRepeatNew1 court
-bash Tools/benchmark.sh QianjieRepeatNew2 court
+bash Tools/benchmark.sh QianjieRepeatNew1 oldhuitan
+bash Tools/benchmark.sh QianjieRepeatNew2 oldhuitan
 bash Tools/benchmark.sh QianjieRepeatOld2 oldqianjie
 for variant in Old New; do
     python3 -B Tools/frame_report.py --fixed-view --pool "Saved/Refine/QianjieRepeat${variant}1.csv" "Saved/Refine/QianjieRepeat${variant}2.csv"
+done
+```
+
+## 1.90 洄滩 · 献殿入口与西阶近景
+
+UE 5.9.0 Mac Development，苹果 M4、24 GB，Metal，1920 × 1080 窗口，关闭输入、存档、垂直同步和帧率上限。对照组为 1.89 浅阶，实测组为 1.90 洄滩。两个版本都有浅水透光折射。各机位按旧、新、新、旧顺序采集，每轮 520 帧，剔除前 120 帧，每个版本在每个机位保留 800 帧。
+
+献殿入口保留 HUD，角色静止在预警区外。西阶近景固定相机在（−2600，−307，418）厘米，望向（−3070，0，100），水平视角 64°，隐藏 HUD。给主池和浅水同时写入一道落水波和三道脚步波，波龄固定为 0.24、0.46、0.68 和 0.90 秒。近景测量的是四道波同时参与渲染时的开销，未覆盖角色连续移动、触发和切换材质的全部成本。
+
+| 机位与版本 | 平均帧时（毫秒） | FPS | P95（毫秒） | GPU（毫秒） | 超过 16.67 毫秒的帧数 | 最长帧（毫秒） |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 入口，1.89 | 18.32 | 54.59 | 19.05 | 17.77 | 800 | 20.09 |
+| 入口，1.90 | 18.32 | 54.58 | 19.01 | 17.75 | 796 | 21.29 |
+| 西阶，1.89 | 11.56 | 86.47 | 11.90 | 11.22 | 0 | 13.33 |
+| 西阶，1.90 | 11.67 | 85.70 | 12.02 | 11.32 | 0 | 13.28 |
+
+入口的两组平均帧时保留两位小数后相同，仍未达到稳定 60 FPS。西阶近景的平均帧时增加约 0.11 毫秒，GPU 耗时增加约 0.10 毫秒。两处画面中的建筑、植被、水面占比不同，宜在同一机位内比较两个版本。
+
+参见[岸线、原图采样和复拍方法](Surfaces.md)。以下命令使用新的采集名，脚本拒绝覆盖已有测量。
+
+```bash
+set -e
+export JINCI_BENCH_OFFSCREEN=0
+for view in Entry Near; do
+    old=oldhuitan
+    new=court
+    if [[ $view == Near ]]; then
+        old=oldsteps
+        new=steps
+    fi
+    label="HuitanRepeat$view"
+    bash Tools/benchmark.sh "${label}Old1" "$old"
+    bash Tools/benchmark.sh "${label}New1" "$new"
+    bash Tools/benchmark.sh "${label}New2" "$new"
+    bash Tools/benchmark.sh "${label}Old2" "$old"
+    for variant in Old New; do
+        base="Saved/Refine/$label$variant"
+        python3 -B Tools/frame_report.py --fixed-view --pool "${base}1.csv" "${base}2.csv"
+    done
 done
 ```

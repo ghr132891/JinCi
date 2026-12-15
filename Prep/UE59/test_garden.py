@@ -652,6 +652,17 @@ class GardenTest(unittest.TestCase):
         wet += drops + far
         check.inspect_bank(wet + pond)
         check.inspect_bank((wet + pond) * 2)
+        opened = wet + line(1,check.HUITAN) + line(1,check.HUITAN_POND)
+        check.inspect_bank(opened,huitan=True)
+        check.inspect_bank(opened*2)
+        check.inspect_bank(wet+pond,huitan=False)
+        for wrong in (wet+pond,opened+line(1,check.HUITAN),opened.replace("M_HuitanWake","M_TaboWater"),
+                      opened.replace("M_HuitanPool","M_DiluWater"),opened.replace("M_HuitanSteps","M_QianjieWater"),
+                      opened+line(1,"JC_QIANJIE material=M_QianjieWater pool=M_DiluWater")):
+            with self.assertRaisesRegex(ValueError,"鱼沼"):
+                check.inspect_bank(wrong,huitan=True)
+        with self.assertRaisesRegex(ValueError,"鱼沼"):
+            check.inspect_bank(opened,huitan=False)
         for invalid in ("", pond, wet, pond + wet, wet + pond + pond,
                         near + pond, far + pond, wet.replace("shared_wet=1","shared_wet=0") + pond,
                         wet + pond.replace("DiluWater","YiheWater"),
