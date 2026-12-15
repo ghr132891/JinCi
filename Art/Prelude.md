@@ -8,6 +8,41 @@
 | `/Game/Prelude/SM_Rubbing` | 54.87 × 91.72 × 86 | 9,926 | 4 |
 | `/Game/Prelude/SM_Cypress` | 987.50 × 881.05 × 1600 | 6,984 | 2 |
 
+## 1.82 泉灯 · 石道和院门
+
+从山门进来，先看门柱前的石灯，再朝左边的渠尺走。灯纸中心偏暖，边框较暗。靠近能看到铜花格上的氧化斑、檐下小铃和石柱上的水滴浮雕。走到第一道浅渠回望，影子从石座延伸到铺地。南院的两盏灯仍分列双杯两侧。灯具沿用原关卡的四角攒尖顶轮廓与拓印台水纹，属于游戏设计，未按晋祠实物测绘。
+
+### 造型与光影
+
+[建模源码](../Tools/quandeng.py)使用厘米坐标，原点在石座底部正中。灯顶高 171.3 厘米，檐角间宽约 80.8 厘米。最底层向铺石内延伸 0.9 厘米，避免贴地缝隙。四个方向各有一层内退的灯纸，外层为镂空铜花格。弯曲瓦垄沿四坡收向顶珠，四角各有一枚静态小铃。
+
+- [材质](../Tools/quandeng_import.py)复用庭院石材颗粒，分别调节青瓦与石座的粗糙度、底部湿痕、铜绿和高光。每盏灯用独立相位改变纸面亮斑。灯纸为自发光材质，没有新增 51 个点光源。
+- [步道实例](../Source/JinCi/TempleWalk.cpp)沿用原位置、朝向和比例。中轴 20 盏，山门及水镜台门前 4 盏，渠尺旁 1 盏，侧院沿线 24 盏，量泉案两侧 2 盏。保留步道的 136 处支撑，灯体与投影网格均无新增碰撞。地宫石灯仍用原资产。
+- `SM_Quandeng` 按屏幕占比分四级。近景 14,792 个三角面，阈值 0.33、0.137、0.056 分别切换至 5,326、1,996、770 个三角面。灯体和投影沿用相同的 69 至 90 米裁剪设置。
+- `SM_QuandengShade` 用 88 个三角面概括石座、灯室和攒尖顶，复用灯体的 51 个变换。花格、小铃和每一道瓦垄没有独立投影。若简化投影组件注册失败，保留详细网格投影。开发参数 `-JinCiOldQuandeng` 可恢复野菊版步道灯。
+
+### 复查
+
+```bash
+bash Tools/jinci.sh build
+bash Tools/quandeng_study.sh
+```
+
+使用 UE 5.9、macOS、Python 3、Node.js、sharp 和 Swift。采集结果在本机 `Saved/Quandeng/`。对比 `before/` 与 `after/` 的 1 组第三人称画面和 12 组固定机位。建议查看 `Play`、`Threshold`、`Paper`、`Shadow`、`Rubbing` 和 `Cups`。短片 `Quandeng.mp4` 以山门灯、灯罩和南院双杯为中心各环绕 32 度，长 9 秒，1280 × 800，每秒 30 帧。
+
+[机位检查](../Tools/quandeng_check.py)核对灯具数量、阴影、屋顶、植被及浅池，逐帧检查 PNG 尺寸、校验和、重复帧与生成时间。[光影检查](../Tools/quandeng_light.mjs)比较 `Shadow` 画面中两块 160 × 40 像素的铺地。投影区平均灰度下降 52.06 级，对照区平均灰度不变。该数值只反映此机位的像素差。山门首段 90 帧都能识别出亮起的灯纸。
+
+仓库包含已导入的模型和材质。需要从源码生成缺失的资产时，先用 Blender 导出，再执行 UE 导入。已有资产会保留。省略 `-JinCiQuandengApply` 可只读检查。
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 -P Tools/quandeng.py
+E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+  -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail -JinCiQuandengApply \
+  -run=pythonscript -script="$PWD/Tools/quandeng_import.py" \
+  -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+```
+
 ## 北院观景台
 
 [山门关卡](../Source/JinCi/TempleWalk.cpp)在播放时生成。北院两侧各铺 18 级石阶，高差 222 厘米，水平长度 890 厘米。踏步由分块石面、压边、石柱和柱顶组成。角色胶囊沿连续斜面行走。栏柱使用独立碰撞体，平台前后的基座分段铺设压顶与石芯。山门、水镜台与两院共 5,321 个实例和 136 个碰撞体，另有树木、纸偶与拓片独立布置。

@@ -8,7 +8,7 @@ base=Saved/Yeju
 mkdir -p "$base"/{before,after,reel}
 if pgrep -x UnrealEditor >/dev/null; then echo 'Editor already running'; exit 1; fi
 for side in after before reel; do
-    args=(-JinCiYejuStudy -JinCiVerifyBeds)
+    args=(-JinCiOldQuandeng -JinCiYejuStudy -JinCiVerifyBeds)
     if [[ $side == before ]]; then args+=(-JinCiOldYeju); fi
     if [[ $side == reel ]]; then args+=(-JinCiYejuReel); fi
     log="$base/$side.log"

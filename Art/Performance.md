@@ -1881,3 +1881,35 @@ for mode in Window Off; do
 done
 unset JINCI_BENCH_OFFSCREEN
 ```
+
+## 1.82 泉灯 · 山门石灯近景
+
+UE 5.9.0 Mac Development，Apple M4、24 GB、Metal，1920 × 1080。使用石灯 `Gate` 机位，从 (−30122, −328, 3743) 厘米看向 (−30300, −603, 3678)，水平视野 53°。窗口与离屏分别按旧、新、新、旧的顺序采集，各四轮。关闭输入、存档、HUD、垂直同步与帧率上限。每轮 520 帧，预热 120 帧，每行合并 800 帧。
+
+| 模式与版本 | 平均帧时（毫秒） | 平均 FPS | P95（毫秒） | GPU（毫秒） | 游戏线程（毫秒） | 超过 16.67 毫秒的帧数 | 最大帧时（毫秒） |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 窗口 1.81 | 11.29 | 88.54 | 20.04 | 10.58 | 1.55 | 102 | 31.56 |
+| 窗口 1.82 | 11.38 | 87.86 | 20.02 | 10.66 | 1.54 | 109 | 20.43 |
+| 离屏 1.81 | 10.58 | 94.56 | 12.23 | 10.05 | 1.67 | 0 | 15.57 |
+| 离屏 1.82 | 10.53 | 95.01 | 12.18 | 10.01 | 1.65 | 0 | 16.66 |
+
+窗口版平均帧时增加 0.09 毫秒。旧版两轮均值分别为 11.41 和 11.18 毫秒，新版为 11.33 和 11.43 毫秒。离屏版平均帧时减少 0.05 毫秒。两种模式下差值均较小且方向不同。窗口模式仍有间歇性长帧，这组数据仅供山门固定机位对照。
+
+旧版 GPU 场景实例计数为 4,886，新版为 4,937。增加的 51 个实例共用一份 88 个三角面的隐藏投影模型，全部参与时合计 4,488 个三角面。可见石灯使用四级细节网格，叶丛、屋顶与浅池设置保持一致。
+
+[造型、光影和实机机位](Prelude.md) · 复测时请使用未占用的采集名。
+
+```bash
+set -e
+for mode in Window Off; do
+    if [[ "$mode" == Off ]]; then export JINCI_BENCH_OFFSCREEN=1; else export JINCI_BENCH_OFFSCREEN=0; fi
+    name="Quandeng${mode}"
+    bash Tools/benchmark.sh "${name}Old1" oldquandeng
+    bash Tools/benchmark.sh "${name}New1" quandeng
+    bash Tools/benchmark.sh "${name}New2" quandeng
+    bash Tools/benchmark.sh "${name}Old2" oldquandeng
+    python3 -B Tools/frame_report.py --fixed-view --pool "Saved/Refine/${name}Old"{1,2}.csv
+    python3 -B Tools/frame_report.py --fixed-view --pool "Saved/Refine/${name}New"{1,2}.csv
+done
+unset JINCI_BENCH_OFFSCREEN
+```

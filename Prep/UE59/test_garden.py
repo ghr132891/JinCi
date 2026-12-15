@@ -33,6 +33,7 @@ SPRINGS = (TREES + PREPARED + line(1, "JC_QUANTING_POOLS count=9 material=M_Hanf
 SHOAL = SPRINGS.replace("M_HanfangWater", "M_XiliWater") + line(1, "JC_XILI pools=9 stones=714 triangles=39984 bank=M_XiliBank")
 WALLS = line(1, "JC_YUYUAN walls=14 modules=344 lime=M_YuyuanLime collision=0 shadow=0")
 ROOFS = line(1, "JC_YANYING groups=2 instances=9")
+LAMPS = line(1, "JC_QUANDENG lamps=51 mesh=SM_Quandeng shadow=51 collision=0")
 APRON = line(1, "JC_JIANBO material=M_YinglingWater size=796x1008 collision=0")
 LITTER = line(1, "JC_QIYE leaves=1148 seams=36")
 GRASS = LITTER + line(1, 'JC_QINGLU beds=41 blades=2870 batches=10 material=M_QiyeLeaf')
@@ -240,7 +241,7 @@ class GardenTest(unittest.TestCase):
         body = body.replace("1173524", "1555208")
         reeds = line(1, "JC_YEJU stems=118 flowers=118 buds=118") + GRASS.replace("M_QiyeLeaf", "M_YejuLeaf") + line(1, "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=165")
         reflection = SHOAL.replace("M_XiliWater", "M_QiuyingWater") + line(1, "JC_QIUYING pools=9 profile=1281x3 material=M_QiuyingWater")
-        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (reflection + PAVING + STREAMS + ROOTS + reeds + APRON + ROOFS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
+        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (reflection + PAVING + STREAMS + ROOTS + reeds + APRON + ROOFS + LAMPS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
         return path
 
     def test_previous_trunk(self):
@@ -383,6 +384,14 @@ class GardenTest(unittest.TestCase):
                 check.inspect_walls("walk", PAVING + bad)
         with self.assertRaises(ValueError):
             check.inspect_walls("old", PAVING + WALLS, legacy=True)
+
+    def test_outdoor_lamps(self):
+        check.inspect_lamps("legacy", PAVING, legacy=True)
+        check.inspect_lamps("road", PAVING + LAMPS)
+        for bad in ("", LAMPS*2, LAMPS.replace("shadow=51","shadow=0"),
+                    LAMPS.replace("lamps=51","lamps=50"), LAMPS.replace("collision=0","collision=1")):
+            with self.assertRaises(ValueError):
+                check.inspect_lamps("road", PAVING + bad)
 
     def test_roof_shadows(self):
         check.inspect_roofs("walk", PAVING + ROOFS)

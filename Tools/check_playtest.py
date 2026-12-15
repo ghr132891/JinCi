@@ -125,6 +125,14 @@ def inspect_roofs(name, text):
             f"{name} 步道屋顶投影组或实例缺失")
 
 
+def inspect_lamps(name, text, *, legacy=False):
+    count = text.count("JC_TEMPLE_WALK pieces=")
+    rows = re.findall(r"JC_QUANDENG [^\r\n]+", text)
+    lamps = "JC_QUANDENG lamps=51 mesh=SM_Quandeng shadow=51 collision=0"
+    require(count and rows == ([] if legacy else [lamps]*count),
+            f"{name} 石灯实例、近景投影或非碰撞设置异常")
+
+
 def inspect_apron(name, text, *, crossing=False, legacy=False):
     count = text.count("JC_TEMPLE_WALK pieces=")
     rows = re.findall(r"JC_JIANBO [^\r\n]+", text)
@@ -297,6 +305,7 @@ def inspect_log(name, *markers, zones=("walk", "court")):
         inspect_paving(name, text)
         inspect_channels(name, text)
         inspect_roofs(name, text)
+        inspect_lamps(name, text)
         inspect_walls(name, text)
         inspect_apron(name, text, crossing=name in ("run","sneak"))
         if name in ("run","sneak"):

@@ -1038,6 +1038,37 @@ void ATempleWalk::Build()
         UE_LOG(LogTemp,Display,TEXT("JC_QUANTING_LILIES count=%d mesh=%s collision=%d"),
             Mesh->GetInstanceCount(),*Lily->GetName(),int32(Mesh->GetCollisionEnabled()));
     }
+    // A shadow-only mesh shares all instance transforms and has no collision.
+    // On failure the detailed mesh keeps casting instead of losing the shadow.
+    auto ShadowBatch=[&](const TCHAR* Path,const TArray<FTransform>& Group,bool Lantern)
+        -> UInstancedStaticMeshComponent*
+    {
+        auto* Shape=LoadObject<UStaticMesh>(nullptr,Path);
+        if (!Shape) return nullptr;
+        auto* Proxy=NewObject<UInstancedStaticMeshComponent>(this);
+        Proxy->SetupAttachment(RootComponent);
+        Proxy->SetMobility(EComponentMobility::Movable);
+        Proxy->SetStaticMesh(Shape);
+        Proxy->SetCanEverAffectNavigation(false);
+        Proxy->SetGenerateOverlapEvents(false);
+        Proxy->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Proxy->SetAffectDistanceFieldLighting(false);
+        Proxy->SetHiddenInGame(true);
+        Proxy->SetCastHiddenShadow(true);
+        Proxy->SetCastShadow(true);
+        if (Lantern) Proxy->SetCullDistances(6900,9000);
+        Proxy->AddInstances(Group,false,false,false);
+        Proxy->RegisterComponent();
+        if (!Proxy->IsRegistered() || Proxy->GetInstanceCount()!=Group.Num())
+        {
+            Proxy->DestroyComponent();
+            return nullptr;
+        }
+        Parts.Add(Proxy);
+        return Proxy;
+    };
+    auto* StoneLamp=Style.Quandeng ? LoadObject<UStaticMesh>(nullptr,
+        TEXT("/Game/Quandeng/SM_Quandeng.SM_Quandeng")) : nullptr;
     int32 ShadowGroups=0,ShadowInstances=0;
     for (int I=0;I<WalkBatchCount;++I)
     {
@@ -1052,7 +1083,7 @@ void ATempleWalk::Build()
         const int Type=I/TintCount;
         // The roof and main posts project the silhouette. Avoid drawing the
         // small tassels, ground lanterns and remote backdrop in every cascade.
-        if (Type==Shades || Type==Lamp || Type==Bead || Type==Pagoda || Type==Pavilion)
+        if (Type==Shades || (Type==Lamp && !StoneLamp) || Type==Bead || Type==Pagoda || Type==Pavilion)
             Mesh->SetCastShadow(false);
         if (Type==Lamp || Type==Bead) Mesh->SetCullDistances(6900,9000);
         if (Type==Shades) Mesh->SetCullDistances(10500,14700);
@@ -1062,6 +1093,7 @@ void ATempleWalk::Build()
             Mesh->SetCullDistances(0,8200);
             Mesh->SetStaticMesh(Tiles);
         }
+        else if (Type==Lamp && StoneLamp) Mesh->SetStaticMesh(StoneLamp);
         else Mesh->SetStaticMesh(Shapes[Type]);
         if (I%TintCount==Limewash) Mesh->SetMaterial(0,Lime);
         else if (I%TintCount==CourtStone) Mesh->SetMaterial(0,CourtMaterial);
@@ -1074,34 +1106,24 @@ void ATempleWalk::Build()
             // same pivot space. Failure must keep the detailed roof casting.
             const TCHAR* Path=Type==Roof ? TEXT("/Game/Yanying/SM_YanyingRoof.SM_YanyingRoof") :
                 TEXT("/Game/Yanying/SM_YanyingSkirt.SM_YanyingSkirt");
-            if (auto* Shape=LoadObject<UStaticMesh>(nullptr,Path))
+            if (auto* Proxy=ShadowBatch(Path,Group,false))
             {
-                auto* Proxy=NewObject<UInstancedStaticMeshComponent>(this);
-                Proxy->SetupAttachment(RootComponent);
-                Proxy->SetMobility(EComponentMobility::Movable);
-                Proxy->SetStaticMesh(Shape);
-                Proxy->SetCanEverAffectNavigation(false);
-                Proxy->SetGenerateOverlapEvents(false);
-                Proxy->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-                Proxy->SetAffectDistanceFieldLighting(false);
-                Proxy->SetHiddenInGame(true);
-                Proxy->SetCastHiddenShadow(true);
-                Proxy->SetCastShadow(true);
-                Proxy->AddInstances(Group,false,false,false);
-                Proxy->RegisterComponent();
-                if (Proxy->IsRegistered() && Proxy->GetInstanceCount()==Group.Num())
-                {
-                    Mesh->SetCastShadow(false);
-                    Parts.Add(Proxy);
-                    ++ShadowGroups;
-                    ShadowInstances+=Group.Num();
+                Mesh->SetCastShadow(false);
+                ++ShadowGroups;
+                ShadowInstances+=Group.Num();
 #if !UE_BUILD_SHIPPING
-                    RoofBodies.Add(Mesh);
-                    RoofProxies.Add(Proxy);
+                RoofBodies.Add(Mesh);
+                RoofProxies.Add(Proxy);
 #endif
-                }
-                else Proxy->DestroyComponent();
             }
+        }
+        if (Type==Lamp && StoneLamp)
+        {
+            auto* Shade=ShadowBatch(TEXT("/Game/Quandeng/SM_QuandengShade.SM_QuandengShade"),Group,true);
+            if (Shade) Mesh->SetCastShadow(false);
+            UE_LOG(LogTemp,Display,TEXT("JC_QUANDENG lamps=%d mesh=%s shadow=%d collision=%d"),
+                Mesh->GetInstanceCount(),*StoneLamp->GetName(),Shade ? Shade->GetInstanceCount() : 0,
+                int32(Mesh->GetCollisionEnabled()));
         }
         Mesh->RegisterComponent();
         if (Type==CopingTile)
