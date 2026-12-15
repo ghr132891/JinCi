@@ -1,4 +1,6 @@
 #include "DistantRange.h"
+#include "Engine/Texture2D.h"
+#include "Math/Float16Color.h"
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
@@ -25,15 +27,15 @@ namespace
 
     // The route rises 36 m above the court. Keep the east end open and
     // let each western crest descend towards the plain at a different rate.
-    void RaiseRidge(FProcMeshSection& S,int32 Layer)
+    template<class F>
+    void ForEachCrest(int32 Layer,F Emit)
     {
         const double Range=41600.+Layer*23100.;
         const double Phase=7.21*Layer;
-        const FLinearColor Shade[]={FLinearColor(.058,.101,.077),FLinearColor(.098,.157,.183),FLinearColor(.152,.217,.274)};
         for (int32 I=0;I<=Columns;++I)
         {
             const double A=5.52*(double(I)/Columns-.5);
-            const double C=FMath::Cos(A), D=FMath::Sin(A);
+            const double C=FMath::Cos(A);
             const double West=FMath::SmoothStep(-.66,.97,C);
             const double Fade=FMath::SmoothStep(-.92,-.34,C);
             const double B=A*(.79+.161*Layer)+.17*Layer+.035*FMath::Sin(A*8.1+Phase);
@@ -43,6 +45,16 @@ namespace
             const double Slope=.051+.034*Layer+(.069+.01*Layer)*West+Broad*.81+Spine*.78;
             const double Depth=Range*(1.+.034*FMath::Cos(9.*B)+.022*FMath::Sin(21.*B+Phase));
             const double Summit=FMath::Lerp(-2650.,3510.+Depth*Slope,Fade);
+            Emit(I,Range,Phase,A,B,Depth,Summit);
+        }
+    }
+
+    void RaiseRidge(FProcMeshSection& S,int32 Layer)
+    {
+        const FLinearColor Shade[]={FLinearColor(.058,.101,.077),FLinearColor(.098,.157,.183),FLinearColor(.152,.217,.274)};
+        ForEachCrest(Layer,[&](int32 I,double Range,double Phase,double A,double B,double Depth,double Summit)
+        {
+            const double C=FMath::Cos(A), D=FMath::Sin(A);
             for (int32 J=0;J<=Rows;++J)
             {
                 const double T=double(J)/Rows;
@@ -64,7 +76,7 @@ namespace
                     Quad(S,V-Rows-2,V-1,V,V-Rows-1);
                 }
             }
-        }
+        });
     }
 
     UProceduralMeshComponent* RegisterRange(AActor* Owner,FProcMeshSection& S,UMaterialInterface* Surface,bool Cloud)
@@ -110,4 +122,31 @@ void JinCi::InstallDistantRange(AActor* Hills)
         Range->GetMaterial(0)==Pine && Sky->GetMaterial(0)==Veil;
     UE_LOG(LogTemp,Display,TEXT("JC_LANXIU ridges=%d triangles=%d cloud=%s ready=%d"),
         Layers,Land.ProcIndexBuffer.Num()/3,*Veil->GetName(),int(Ready));
+}
+
+// One bilinear lookup table shared by all nine pool instances. These are the
+// exact J=Rows radii and elevations, normalised before packing to half floats.
+UTexture2D* JinCi::CreateRangeProfile()
+{
+    TArray<FFloat16Color> Profile;
+    Profile.Reserve((Columns+1)*Layers);
+    for (int32 Layer=0;Layer<Layers;++Layer)
+        ForEachCrest(Layer,[&](int32,double Range,double Phase,double,double B,double Depth,double Summit)
+        {
+            const double Fold=FMath::Sin(43.*B+Phase+2.3)+.43*FMath::Cos(126.*B-4.8);
+            const double Sun=FMath::Clamp(.46+.26*FMath::Cos(43.*B+Phase+2.3)+
+                .16*FMath::Sin(19.*B+Phase)+.12*Fold,0.,1.);
+            Profile.Emplace(FLinearColor(float(Depth/Range),float(Summit/Range),float(Sun),1.f));
+        });
+    const TConstArrayView64<uint8> Bytes(reinterpret_cast<const uint8*>(Profile.GetData()),
+        Profile.Num()*sizeof(FFloat16Color));
+    auto* Texture=UTexture2D::CreateTransient(Columns+1,Layers,PF_FloatRGBA,NAME_None,Bytes);
+    if (!Texture) return nullptr;
+    Texture->SRGB=false;
+    Texture->NeverStream=true;
+    Texture->Filter=TF_Bilinear;
+    Texture->AddressX=TA_Clamp;
+    Texture->AddressY=TA_Clamp;
+    Texture->UpdateResource();
+    return Texture;
 }

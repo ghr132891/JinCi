@@ -1718,3 +1718,30 @@ bash Tools/benchmark.sh LanxiuOld2 oldlanxiu
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/LanxiuOld{1,2}.csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/LanxiuNew{1,2}.csv
 ```
+
+## 1.76 云波 · 山脊、云场和院墙倒影
+
+UE 5.9.0 Mac Development，Apple M4、24 GB、Metal，1920 × 1080，关闭垂直同步与帧率上限。南院三池机位 (−15420, −5870, 3802) 厘米，看向 (−12500, −7300, 3660)，水平视野 68°。对照版加 `-JinCiOldYunbo`。两版使用相同的岚岫天空、山体、蒲影水草和溪砾岸石。新版九池共享一张 1281 × 3 的半精度 RGBA 数据纹理，像素数据共 30,744 字节，不含驱动对齐或资源管理开销。没有新增场景捕获相机。
+
+按旧、新、新、旧分别启动游戏。每轮采集 520 帧，去掉前 120 帧预热后按版本合并 800 帧。时间单位为毫秒。
+
+| 版本 | 平均帧时 | 平均帧率 | 帧时 P95 | GPU 时间 |
+| --- | ---: | ---: | ---: | ---: |
+| 岚岫 1.75 | 13.11 | 76.27 | 14.19 | 12.50 |
+| 云波 1.76 | 12.93 | 77.33 | 13.95 | 12.33 |
+
+旧版两轮平均帧时为 13.12 和 13.10 毫秒，新版为 13.10 和 12.76 毫秒。合并差值 0.18 毫秒小于新版两轮间的波动 0.34 毫秒。在该固定机位没有测到明显回退，数据不足以证明新版更快。上一轮独立测试中岚岫版平均帧时为 11.62 毫秒，跨轮波动较大。此处没有测量贴近水面或几乎整屏为水时的峰值。
+
+旧版第一轮第 246 帧的 GPU 场景实例计数为 0，帧时 12.40 毫秒，GPU 时间 12.50 毫秒。合并时保留该帧。其余 1,599 帧的场景实例计数均为 4,886。
+
+[建模与同机位对照](Surfaces.md) · 复测时请使用未占用的采集名。
+
+```bash
+set -e
+bash Tools/benchmark.sh YunboOld1 oldyunbo
+bash Tools/benchmark.sh YunboNew1 yunbo
+bash Tools/benchmark.sh YunboNew2 yunbo
+bash Tools/benchmark.sh YunboOld2 oldyunbo
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/YunboOld{1,2}.csv
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/YunboNew{1,2}.csv
+```

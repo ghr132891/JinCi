@@ -6,6 +6,7 @@ import unreal as u
 root=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))
 sys.path.insert(0,str(root/'Tools'))
 import surface_materials as g
+from lanxiu_sky import PLANE, SHEAR, VEIL
 
 folder='/Game/Lanxiu'
 flags=u.SystemLibrary.get_command_line().lower().split()
@@ -70,29 +71,11 @@ if begin('M_LanxiuVeil',True):
     eye=g.node('CameraVectorWS',-1920,-88)
     time=g.node('Time',-1920,335)
     plane=g.node('WorldPosition',-1920,-360)
-    uv=g.code('High wind over the ridge',"""
-return P.xy*.00000364+float2(.00103,-.00037)*Sec+float2(.19,.31);
-""",-1570,-310,2,P=plane,Sec=time)
-    cross=g.code('Shear over thin upper layer',"""
-return float2(U.x*.78-U.y*1.21,U.x*1.32+U.y*.8)+float2(-.00045,.00017)*Sec;
-""",-1280,99,2,U=uv,Sec=time)
+    uv=g.code('High wind over the ridge',PLANE,-1570,-310,2,P=plane,Sec=time)
+    cross=g.code('Shear over thin upper layer',SHEAR,-1280,99,2,U=uv,Sec=time)
     mass=mask(-991,-400,uv)
     curls=mask(-991,-80,cross)
-    veil=g.code('Feathered morning cloud',"""
-float3 d=-normalize(Eye.xyz);
-float h=saturate(d.z);
-float fade=smoothstep(.061,.31,h);
-float side=saturate(dot(d,float3(-.78,-.525,.342)));
-float density=.76*Mass.x+.24*Curls.x+.08*(Curls.b-.5);
-float cover=smoothstep(.46,.77,density);
-float silver=pow(side,12.);
-float light=.72+.67*(Mass.g-.5)+.18*(Curls.g-.5)+.16*silver;
-float3 shade=lerp(float3(.40,.52,.65),float3(.185,.34,.56),smoothstep(.08,.72,h));
-float3 cloud=lerp(float3(.71,.75,.78),float3(1.57,1.36,1.04),saturate(light));
-cloud*=.86+.52*(Mass.g-.5)+.18*(Curls.g-.5);
-float opacity=fade*(.34+.49*cover);
-return float4(lerp(shade,cloud,cover),opacity*(1.-.78*pow(side,160.)));
-""",-583,-187,4,Eye=eye,Mass=mass,Curls=curls)
+    veil=g.code('Feathered morning cloud',VEIL,-583,-187,4,Eye=eye,Mass=mass,Curls=curls)
     g.output(g.code('Skylight through vapour','return Veil.xyz;',-285,-184,Veil=veil),'EMISSIVE_COLOR')
     g.output(g.code('Keep the horizon clear','return Veil.w;',-285,75,1,Veil=veil),'OPACITY')
     g.finish()

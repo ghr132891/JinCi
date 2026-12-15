@@ -239,7 +239,8 @@ class GardenTest(unittest.TestCase):
         path = check.PROOF / "route.txt"
         body = body.replace("1173524", "1359704")
         reeds = GRASS.replace("M_QiyeLeaf", "M_PuyingLeaf") + line(1, "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=165")
-        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (SHOAL + PAVING + STREAMS + ROOTS + reeds + APRON + ROOFS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
+        reflection = SHOAL.replace("M_XiliWater", "M_YunboWater") + line(1, "JC_YUNBO pools=9 profile=1281x3 material=M_YunboWater")
+        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (reflection + PAVING + STREAMS + ROOTS + reeds + APRON + ROOFS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
         return path
 
     def test_previous_trunk(self):
@@ -288,6 +289,17 @@ class GardenTest(unittest.TestCase):
             check.inspect_springs("old", log.replace("M_XiliWater","M_HanfangWater"))
         with self.assertRaises(ValueError):
             check.inspect_springs("reload", log + PAVING, edition="Xili")
+
+    def test_reflected_hills(self):
+        pools = SHOAL.replace("M_XiliWater", "M_YunboWater") + PAVING
+        table = line(1, "JC_YUNBO pools=9 profile=1281x3 material=M_YunboWater")
+        check.inspect_springs("new", pools + table, edition="Yunbo")
+        for bad in (pools, pools + table*2, pools + table.replace("1281", "1280"),
+                    pools + table.replace("pools=9", "pools=8"), SHOAL + PAVING + table):
+            with self.assertRaises(ValueError):
+                check.inspect_springs("mixed", bad, edition="Yunbo")
+        with self.assertRaises(ValueError):
+            check.inspect_springs("old", SHOAL + PAVING + table, edition="Xili")
 
     def test_walk_preparation(self):
         for bad in (SPRINGS + PREPARED, SPRINGS.replace(PREPARED, ""),

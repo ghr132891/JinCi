@@ -80,7 +80,7 @@ coping=edge._COPING.replace('slate+=strip*float3(.013,.052,.034);','').replace(
     float3 reflectedStone=faceGrain*float3(.313,.329,.319);
     reflectedStone*=1.-.68*crack;
 """)
-def water():
+def water(*, sky_override=None):
     atlas=u.load_asset('/Game/Baiyin/T_BaiyinCypress')
     stone=u.load_asset('/Game/Courtyard/Textures/T_Limestone_C')
     g.mat.set_editor_property('tangent_space_normal',False)
@@ -89,7 +89,7 @@ def water():
     field=g.node('TextureObject',-1395,725,texture=relief,
                  sampler_type=u.MaterialSamplerType.SAMPLERTYPE_MASKS)
     shore=SimpleNamespace(stems=stems,ripples=edge._RIPPLES,coping=coping,bed=bed,stone=trim,relief=field)
-    base=SimpleNamespace(_pools=partial(pools._pools,shore=shore,wakes=pads._WAKES,
+    base=SimpleNamespace(_pools=partial(pools._pools,shore=shore,wakes=pads._WAKES,sky_override=sky_override,
                                         reflected_ray=pads._RAY,pad_contact=pads._CONTACT))
     # Preserve Taigen's moved cypress at the third southern pool.
     needle='float scale=.69+.06*fmod(3.*id,7.);'

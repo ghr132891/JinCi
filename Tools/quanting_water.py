@@ -35,7 +35,7 @@ def make_water(apply):
 
 
 def _pools(*, reflect_trees=None, stele="", sky_colour="env*float3(.83,.95,1.09)", shore=None,
-           wakes=None, reflected_ray=None, pad_contact=None):
+           wakes=None, reflected_ray=None, pad_contact=None, sky_override=None):
     """Build the common shallow pool graph, with optional nearby reflected scenery."""
     node, code, output = graph.node, graph.code, graph.output
     pos = node('WorldPosition', -4080, -331)
@@ -129,11 +129,14 @@ float3 r=reflect(-Eye,Wave.xyz);
 return float3(r.xy,max(.001,r.z));
 """, -2180, -330, Eye=eye, Wave=wave)
 
-    # The distant panorama supplies only sky and general foliage colour. The
-    # wall, stone lip and landmarks below are intersected in approach space.
-    sky = node('TextureObject', -2120, -783, texture=u.load_asset('/Game/Detail/Textures/T_Court'),
-               sampler_type=u.MaterialSamplerType.SAMPLERTYPE_COLOR)
-    back = code('Sky above the garden screens', """
+    # Override sky and courtyard walls together. The tree, stone lip and
+    # foreground landmark passes below are shared across editions.
+    if sky_override:
+        back = sky_override(pos, ray, wave, time, box)
+    else:
+        sky = node('TextureObject', -2120, -783, texture=u.load_asset('/Game/Detail/Textures/T_Court'),
+                   sampler_type=u.MaterialSamplerType.SAMPLERTYPE_COLOR)
+        back = code('Sky above the garden screens', """
 float2 uv=float2(.5+atan2(R.y,R.x+.00001)*.15915494,
                  1.-atan2(R.z,max(.001,length(R.xy)))*.63661977);
 float lod=clamp(1.3+log2(max(1.,Wave.w)*.51),1.18,4.);

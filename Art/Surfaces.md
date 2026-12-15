@@ -123,6 +123,44 @@ E="/Users/Shared/Epic Games/UE_5.9/Engine"
     -run=pythonscript -script="$PWD/Tools/suhen_water.py" -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
 ```
 
+## 1.76 云波 · 浅池里的山影与天光
+
+从南院长池向西看，最靠近对岸的是院墙、深色瓦顶和柏树倒影，往近处看能看到几道山脊与随水纹散开的云块。转向东面，山势降低，水面露出更多天光。场景沿用[岚岫版的山形与朝向](Detail.md)和[晋祠难老泉的实景参考](https://www.xinhuanet.com/politics/20250812/0c8b820a66e749ba8ef0cfec204a09d4/c.html)。本轮覆盖中轴四座长池、北院一池和南院四池。鱼沼、水镜台的教学浅池和山门水渠仍使用各自的材质。
+
+### 水面怎样对应实景
+
+- **山脊**　[远山生成器](../Source/JinCi/DistantRange.cpp)和水面共用三层山脊的计算函数。步道生成时，各池共享一张 1281 × 3 的半精度浮点数据纹理，记录归一化半径、高度与朝光程度。每个池面的材质实例回读纹理绑定。每次重建步道时重新创建，未写入存档。
+- **视差**　[云波材质](../Tools/yunbo_import.py)从实际水面位置出发，按波面法线求反射方向。每层先用标称半径估算相交方位，再读局部半径校正一次。由远向近比较山脊与反射方向的仰角。东侧山势降到水面以下时保留天空。高仰角跳过山体计算。
+- **云层**　反射光线与世界高度 460 米的云层面相交。[共用着色代码](../Tools/lanxiu_sky.py)控制天空与倒影的风速、两层云纹、颜色和透明度。水面按像素覆盖范围过滤细碎云纹，减少掠射方向的闪烁。日轮高光沿用场景灯光。
+- **遮挡**　根据[步道墙段](../Source/JinCi/TempleWalk.cpp)的边界、高度、门洞宽度和壁柱节距，先算反射光线离开所在院落的位置，再叠加瓦顶、灰泥与墙脚颜色。柏影、亭柱、刻度碑、睡莲、分块石岸与折射卵石沿用原来的局部算法。倒影中的远山只近似坡面颜色，墙面不逐瓦反射，部分屋顶、金黄树冠和门洞后方的建筑没有完整镜像。水面没有增加场景捕获相机。
+
+### 实机验收
+
+开发版加 `-JinCiOldYunbo` 回看岚岫版，保留相同山体和天空。离线页 `Saved/ArtReview/JinCi-Yunbo-1.76.html` 包含 20 组 1600 × 1000 画面。五个新增机位重点比较画面下部的倒影，前四个镜头同时检查画面上部的天空和建筑。最后一个镜头俯视睡莲，水面占据几乎整幅画面。近看「水下卵石」检查云影下的石粒和水色，再看「水镜台」与「南院」确认机关提示和通道。
+
+[数值对照](../Prep/UE59/test_yunbo.py)在每座池的中心与四角投射到三道山脊的线段中点，按半精度存储模拟两次查询。34,650 组样本中，仰角绝对误差 P95 为 0.00677°，最大值 0.09361°。该检查只评估轮廓采样误差，不含着色、波纹、坡面遮挡或屏幕像素误差。[南院帧耗](Performance.md)
+
+短片 `Saved/ArtReview/JinCi-Yunbo-1.76.mp4` 包含南院长池、中轴、向东回望、北院及睡莲五个机位，每段 90 帧，共 15 秒。[帧间检查](../Tools/yunbo_motion.mjs)在原始帧下部水域抽样，五段相邻帧平均亮度绝对差的中位数为 0.95 至 1.75 级，首尾帧差为 7.87 至 10.84 级。未检测到采样区域内的停滞或突变。该检查不能排除局部像素闪烁。
+
+### 复现
+
+在工程根目录执行。材质脚本依赖溪砾版浅池、岚岫版云场和现有柏影贴图，默认只读。工程副本缺少云波材质时给材质命令追加 `-JinCiYunboApply`。离线对照与帧间检查使用 sharp，浏览器交互检查另需 Playwright。
+
+```bash
+set -e
+E="/Users/Shared/Epic Games/UE_5.9/Engine"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+    -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail \
+    -run=pythonscript -script="$PWD/Tools/yunbo_import.py" -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+python3 -B Prep/UE59/test_yunbo.py
+for side in before after serial; do
+    bash Tools/quanting_study.sh "$side" --yunbo
+done
+node Tools/qingbo_compare.mjs --yunbo --check
+bash Tools/qingbo_reel.sh --yunbo
+node Tools/yunbo_motion.mjs
+```
+
 ## 1.73 溪砾 · 石岸下的浅水
 
 **取景与范围**　[新华社对晋祠难老泉的现场报道](https://www.xinhuanet.com/politics/20250812/0c8b820a66e749ba8ef0cfec204a09d4/c.html)记录了古木、青碧水道与从石缝涌出的清泉。取其清浅水色与树荫明暗，游戏中的九座反照池、卵石分布、水深与岸石尺寸均为关卡设计。新版本覆盖中轴四座狭长池、北院一池与南院四池。水镜台的教学浅池、山门的三条水渠和鱼沼退水仍走各自的材质与逻辑。

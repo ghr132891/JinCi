@@ -12,10 +12,16 @@ tree=SM_QingboCypress
 grove=M_Spray
 workers=1
 case "${2:-}:$side" in
+    --yunbo:before|--yunbo:after|--yunbo:serial)
+        edition=Yunbo; version=1.76
+        tree=SM_BaiyinCypress; grove=M_LintingGrove; water=M_YunboWater
+        opts+=(-JinCiYunboStudy)
+        if [[ $side == before ]]; then opts+=(-JinCiOldYunbo); water=M_XiliWater; fi
+        if [[ $side == serial ]]; then opts+=(-JinCiSerialBeds); workers=0; fi ;;
     --lanxiu:before|--lanxiu:after|--lanxiu:serial)
         edition=Lanxiu; version=1.75
         tree=SM_BaiyinCypress; grove=M_LintingGrove; water=M_XiliWater
-        opts+=(-JinCiLanxiuStudy)
+        opts+=(-JinCiOldYunbo -JinCiLanxiuStudy)
         if [[ $side == before ]]; then opts+=(-JinCiOldLanxiu); fi
         if [[ $side == serial ]]; then opts+=(-JinCiSerialBeds); workers=0; fi ;;
     --puying:before|--puying:after|--puying:serial)
@@ -145,7 +151,7 @@ case "${2:-}:$side" in
         elif [[ $side == serial ]]; then
             opts+=(-JinCiSerialBeds); workers=0
         fi ;;
-    *) echo "Usage: bash Tools/quanting_study.sh [before|after|serial] [--lanxiu|--puying|--baiyin|--linting|--hanfang|--qingjie|--suhen|--taigen|--qinglu|--qiye|--jianbo|--lianjing|--shuying|--cuiyu|--yuancui|--baigu|--yingling|--yanying|--yuyuan|--xili]"; exit 2 ;;
+    *) echo "Usage: bash Tools/quanting_study.sh [before|after|serial] [--yunbo|--lanxiu|--puying|--baiyin|--linting|--hanfang|--qingjie|--suhen|--taigen|--qinglu|--qiye|--jianbo|--lianjing|--shuying|--cuiyu|--yuancui|--baigu|--yingling|--yanying|--yuyuan|--xili]"; exit 2 ;;
 esac
 out="Saved/ArtReview/$version/$side"
 mkdir -p "Saved/$edition/study" "$out"
@@ -161,10 +167,13 @@ touch "$take/started"
     -RenderOffscreen -windowed -ResX=1600 -ResY=1000 \
     "${opts[@]}" -benchmark -fps=30 -seconds=42 >"$log" 2>&1
 if grep -E 'JC_FAIL|: Error:|Fatal error:|Failed to compile Material|missing usage flag' "$log"; then exit 1; fi
-# Both Lanxiu passes use the same Puying beds.
+# Lanxiu and Yunbo both use the Puying beds.
 capture=$edition
-if [[ $capture == Lanxiu ]]; then
-    if [[ $side == before ]]; then
+if [[ $capture == Yunbo && $side != before ]]; then
+    grep -F 'JC_YUNBO pools=9 profile=1281x3 material=M_YunboWater' "$log"
+elif grep -F 'JC_YUNBO ' "$log"; then exit 1; fi
+if [[ $capture == Lanxiu || $capture == Yunbo ]]; then
+    if [[ $capture == Lanxiu && $side == before ]]; then
         if grep -F 'JC_LANXIU ' "$log"; then exit 1; fi
     else
         grep -F 'JC_LANXIU ridges=3 triangles=53760 cloud=M_LanxiuVeil ready=1' "$log"
@@ -223,7 +232,7 @@ if [[ $edition == Taigen || $edition == Qinglu || $edition == Qiye || $edition =
             elif grep -F "JC_SHUYING bark=" "$log"; then exit 1; fi
             moss=25668
             grass=M_QiyeLeaf
-            if [[ $capture == Lanxiu || ( $edition == Puying && $side != before ) ]]; then
+            if [[ $capture == Yunbo || $capture == Lanxiu || ( $edition == Puying && $side != before ) ]]; then
                 grass=M_PuyingLeaf
                 moving=581355; walk=1359704
                 grep -F "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=165" "$log"
@@ -284,6 +293,10 @@ log=file.read_text(errors='replace')
 if sys.argv[3] in ('Baigu','Yuancui','Cuiyu','Shuying'):
     views='Pine Needle Crook Canopy ShadeTree Rim Trunk Gold StageMirror Echo North South'.split()
     source=Path('Saved/Shuying/study')
+    zones=[('walk',40)]
+elif sys.argv[3]=='Yunbo':
+    views='RippleRange LongSky EastWater NorthWater VeilPool Springs SouthRange Twin Slate Marker Pavilion Mirror Waterline Bloom BackRush Gravel Still StageMirror North South'.split()
+    source=Path('Saved/Yunbo/study')
     zones=[('walk',40)]
 elif sys.argv[3]=='Lanxiu':
     views='WestRange SouthRange NorthRange EastPlain WestCloud Springs North South StageMirror Marker Pavilion Mirror Twin Slate BackRush'.split()

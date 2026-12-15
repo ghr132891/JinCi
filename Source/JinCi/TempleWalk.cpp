@@ -1,6 +1,8 @@
 #include "TempleWalk.h"
 #include "ProfilingDebugging/CsvProfiler.h"
 #include "GardenEdition.h"
+#include "DistantRange.h"
+#include "Engine/Texture2D.h"
 #include "ProceduralMeshComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -324,6 +326,14 @@ void ATempleWalk::Build()
     }
     auto* BankStone=Style.Xili ? LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Xili/M_XiliBank.M_XiliBank")) : nullptr;
     auto* BedWater=BankStone ? LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Xili/M_XiliWater.M_XiliWater")) : nullptr;
+    UTexture2D* Profile=nullptr;
+    int32 Reflections=0;
+    if (BedWater && Style.Yunbo)
+    {
+        auto* Reflection=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Yunbo/M_YunboWater.M_YunboWater"));
+        if (Reflection) Profile=JinCi::CreateRangeProfile();
+        if (Profile) BedWater=Reflection;
+    }
     if (BedWater) PoolSurface=BedWater;
     const bool Bare=FParse::Param(FCommandLine::Get(),TEXT("JinCiBare"));
     auto* ChannelSurface=Style.Suhen ? LoadObject<UMaterialInterface>(nullptr,
@@ -356,6 +366,11 @@ void ATempleWalk::Build()
             {
                 // Centimetres. XY is the centre, ZW are the half-extents.
                 Surface->SetVectorParameterValue(TEXT("PoolBox"),FLinearColor(P.X,P.Y,.5*X,.5*Y));
+                if (Profile && PoolSurface==BedWater)
+                {
+                    Surface->SetTextureParameterValue(TEXT("RangeProfile"),Profile);
+                    if (Surface->K2_GetTextureParameterValue(TEXT("RangeProfile"))==Profile) ++Reflections;
+                }
                 if (Bare) Surface->SetScalarParameterValue(TEXT("Reeds"),0.f);
                 ++Pools;
             }
@@ -990,6 +1005,9 @@ void ATempleWalk::Build()
             Box({X,-7854,88.+I*42},{174,6,8},InlaidJade);
     }
     Pool({-12650,-4000,0},3810,1460);
+    if (Style.Yunbo)
+        UE_LOG(LogTemp,Display,TEXT("JC_YUNBO pools=%d profile=%dx%d material=%s"),Reflections,
+            Profile ? Profile->GetSizeX() : 0,Profile ? Profile->GetSizeY() : 0,*GetNameSafe(PoolSurface));
     if (Style.Xili)
         UE_LOG(LogTemp,Display,TEXT("JC_XILI pools=%d stones=%d triangles=%d bank=%s"),
             FinishedPools,RimBlocks,RimFaces,*GetNameSafe(BankStone));
