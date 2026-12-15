@@ -490,6 +490,12 @@ def inspect_stairs(name,log, *, enabled=True):
     require(actual==(wanted if enabled else []),f"{name} 鱼沼踏步水面缺失、尺寸或碰撞异常")
 
 
+def inspect_baijie(name, log, *, enabled=True):
+    installed = re.findall(r"\bJC_BAIJIE [^\r\n]+",log)
+    expected = ["JC_BAIJIE flights=4 aligned=100"] if enabled else []
+    require(installed==expected, f"{name} 四处白阶装配或原碰撞对齐异常")
+
+
 def inspect_zemai(name, log, *, enabled=True):
     bound = re.findall(r"\bJC_ZEMAI [^\r\n]+",log)
     expected = ["JC_ZEMAI bed=M_ZemaiBed top=-700.0 walkable=1 bound=1"] if enabled else []
@@ -710,6 +716,7 @@ def main(*, scene_only=False):
         inspect_zhijin(name,log,travel=True)
         inspect_yurun(name,log)
         inspect_zemai(name,log)
+        inspect_baijie(name,log)
         inspect_stairs(name,log)
         arrivals = re.findall(r"JC_WELL splash=1 t=(\d+\.\d+)", log)
         require(len(arrivals) == 1 and 1.244 <= float(arrivals[0]) <= 1.28 and
@@ -755,6 +762,7 @@ def main(*, scene_only=False):
     inspect_zhijin("proof",proof,hud=[0])
     inspect_yurun("proof",proof)
     inspect_zemai("proof",proof)
+    inspect_baijie("proof",proof)
     inspect_court_shadows("proof",proof,travel=True)
     inspect_grove("proof",proof,travel=True)
     view = re.search(r"JC_LOFT_VIEW eye_x=([\d.]+) player_x=([\d.]+)", proof)

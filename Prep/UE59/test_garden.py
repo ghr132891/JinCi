@@ -556,6 +556,16 @@ class GardenTest(unittest.TestCase):
             with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "巨鲵"):
                 check.inspect_newt("cistern", invalid)
 
+    def test_return_stairs(self):
+        stairs = line(0, "JC_BAIJIE flights=4 aligned=100")
+        check.inspect_baijie("new", stairs)
+        check.inspect_baijie("old", "", enabled=False)
+        for broken in ("", stairs.replace("=4", "=3"), stairs + stairs, stairs.replace("100", "99")):
+            with self.assertRaises(ValueError):
+                check.inspect_baijie("broken", broken)
+        with self.assertRaises(ValueError):
+            check.inspect_baijie("old", stairs, enabled=False)
+
     def test_pond_bed(self):
         bed = line(0, "JC_ZEMAI bed=M_ZemaiBed top=-700.0 walkable=1 bound=1")
         check.inspect_zemai("new", bed)

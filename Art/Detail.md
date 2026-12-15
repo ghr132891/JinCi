@@ -9,6 +9,28 @@ UE 5.9 直接打开 `/Game/Maps/L_JinCi_Detail`。建筑、美术材质和新增
 - [国家林草局的晋祠周柏记录](https://www.forestry.gov.cn/lyj/1/dfdt/20260225/660506.html)用于参考殿北古柏南倾、低枝平展的姿态。按游戏空间移动了树根和支撑树的位置，避开屋面跳跃路线。植被不参与碰撞。
 - 灯笼、檐角陶饰的样式和数量是游戏美术设计。建筑尺寸、庭院水位、可开合横桥及两翼高架通道为玩法做过调整。此版采用手工设定的几何和程序纹理，未做现场测绘或文物扫描。
 
+## 1.99 白阶 · 鱼沼四路回桥
+
+[关卡策划](../Design/02-关卡与谜题.md)安排了四处从池底返回飞梁的白石阶。退水后站在东南拓印台旁，朝桥心看，浅色石板的前缘在阴影下勾出逐级上升的路线。每五级的侧石带一对低浮雕莲纹，呼应桥心铜嵌。石阶尺寸、莲纹与磨损根据游戏视距设计，未取用文物测绘数据。
+
+[可编辑源模型](JinCi_Baijie.blend)沿本地 Y 正向上升，25 级各高 28 厘米、进深 60 厘米。踏面以三块和四块石板交替铺设。每块石板前缘有独立倒角和小缺口，边缘压石与侧面分层收口。四处共用[一段楼梯网格](../Content/Baijie/SM_BaijieFlight.uasset)，单段 20,616 个三角面、一个材质槽。沿用[飞梁石材](Surfaces.md)和同一份水位参数。水面高于楼梯最高点时整段隐藏。
+
+原关卡还在走廊网格中合并了 100 块盖板，顶面高于可行走面 3.5 厘米。第一次复拍时这些盖板挡住了石缝。[去重脚本](../Tools/baijie_walkways.py)只读取原场景，在内存副本中按顶点坐标识别 800 个顶点和 600 个四边面，逐面核对保留部分的坐标、法线、颜色、材质和 UV。导入后的[走廊副本](../Content/Baijie/SM_BaijieWalkways.uasset)从 13,860 减至 12,660 个三角面，保留原来六个材质槽。原始场景和原网格均保留。
+
+[运行时装配](../Source/JinCi/Court.cpp)沿用原有踏步的碰撞，仅替换显示。要求四段的 100 个踏步中心与可行走面的高度和位置逐一吻合，且原碰撞阻挡角色。网格缺失或校验失败时沿用原外观。开发版加 `-JinCiOldBaijie` 可以回看旧版。
+
+复建时先导出两份网格，再由 UE Python 命令行运行[资产校验脚本](../Tools/baijie_import.py)。仅在缺少网格时加 `-JinCiBaijieApply`。下列 Blender 命令在 `Saved` 中生成草稿，不覆盖已提交的源模型。已有网格的工程编译后可直接运行最后一行复拍。
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 -P Tools/baijie.py
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup Art/JinCi_Detail.blend --python-exit-code 1 -P Tools/baijie_walkways.py
+bash Tools/qianjie_study.sh --baijie
+```
+
+[机位与水位检查](../Tools/baijie_check.py)核对两组各 270 帧的截图、视角和材质参数。视频 `Saved/Baijie/compare.mp4` 左为 1.98，右为 1.99。前 3 秒是拓印台旁的玩家视角，中间 3 秒观察踏面和石缝，末 3 秒从上方复拍完整水位曲线，未改变游戏里的实际退水时长。
+
+[逐帧画面对照](../Tools/baijie_motion.mjs)在 0–255 灰度上计算选区内相邻像素行的平均绝对差。新旧版相比，玩家镜头、石阶近景、退水末段的踏步选区分别增加 1.28、1.03、3.25 级。满水阶段所测区域与旧版的平均绝对差低于 0.01 级。该检查只衡量局部边缘变化。[实机帧时](Performance.md)另列。
+
 ## 1.96 指津 · 飞梁桥心三岔
 
 [关卡策划第 07 段](../Design/02-关卡与谜题.md)安排了三条出路。之前的方向提示只适用于面朝正殿的玩家。现在靠近桥心时，右上角任务栏按相机朝向显示三枚方向针。转动镜头时方向针跟着变，桥面铜嵌固定在各自的出口。

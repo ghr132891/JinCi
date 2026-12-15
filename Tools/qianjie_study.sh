@@ -13,8 +13,9 @@ case "${1:---qianjie}" in
     --fenting) series=Fenting; study=(-JinCiFentingStudy -JinCiOldZhijin) ;;
     --zhijin) series=Zhijin; study=(-JinCiZhijinStudy -JinCiOldYurun) ;;
     --yurun) series=Yurun; study=(-JinCiYurunStudy -JinCiOldZemai) ;;
-    --zemai) series=Zemai; study=(-JinCiZemaiStudy) ;;
-    *) echo 'Use --qianjie, --huitan, --yuanjie, --fengsui, --taijing, --yindeng, --fenting, --zhijin, --yurun or --zemai'; exit 2 ;;
+    --zemai) series=Zemai; study=(-JinCiZemaiStudy -JinCiOldBaijie) ;;
+    --baijie) series=Baijie; study=(-JinCiBaijieStudy) ;;
+    *) echo 'Use --qianjie, --huitan, --yuanjie, --fengsui, --taijing, --yindeng, --fenting, --zhijin, --yurun, --zemai or --baijie'; exit 2 ;;
 esac
 base=Saved/$series
 mkdir -p "$base"/{before,after}
@@ -33,6 +34,7 @@ for side in after before; do
         -JinCiPortraits "${args[@]}" -benchmark -fps=30 -seconds=18 >"$log" 2>&1
     case "$series" in
         Yuanjie) grep 'JC_YUANJIE_END' "$log" ;;
+        Baijie) grep 'JC_BAIJIE_END' "$log" ;;
         Zemai) grep 'JC_ZEMAI_END' "$log" ;;
         Yurun) grep 'JC_YURUN_END' "$log" ;;
         Zhijin) grep 'JC_ZHIJIN_END' "$log" ;;
@@ -44,7 +46,10 @@ for side in after before; do
     esac
     if grep -Eq 'JC_FAIL|Fatal error:|: Error:|Failed to compile Material|missing usage flag' "$log"; then exit 1; fi
 done
-if [[ $series == Zemai ]]; then
+if [[ $series == Baijie ]]; then
+    python3 -B Tools/baijie_check.py
+    node Tools/baijie_motion.mjs
+elif [[ $series == Zemai ]]; then
     python3 -B Tools/zemai_check.py
     node Tools/zemai_motion.mjs
 elif [[ $series == Yurun ]]; then
@@ -99,6 +104,10 @@ elif [[ $series == Yindeng ]]; then
 elif [[ $series == Fenting ]]; then
     "$base/encode" "$base/after" "$take/compare.mp4" "$series" 270 --compare "$base/before" \
         '1.94　整院地被' '1.95　分庭'
+    mv "$take/compare.mp4" "$base/compare.mp4"
+elif [[ $series == Baijie ]]; then
+    "$base/encode" "$base/after" "$take/compare.mp4" "$series" 270 --compare "$base/before" \
+        '1.98　原踏步' '1.99　白阶'
     mv "$take/compare.mp4" "$base/compare.mp4"
 elif [[ $series == Zemai ]]; then
     "$base/encode" "$base/after" "$take/compare.mp4" "$series" 270 --compare "$base/before" \

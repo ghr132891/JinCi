@@ -2367,3 +2367,29 @@ for variant in Old New; do
     python3 -B Tools/frame_report.py --fixed-view --pool "${base}1.csv" "${base}2.csv" "${extra}1.csv" "${extra}2.csv"
 done
 ```
+
+## 1.99 白阶 · 东南回桥石阶近景
+
+苹果 M4、24 GB，UE 5.9 Mac Development，Metal，1920 × 1080 窗口。低水位下朝东南白阶取景，镜头在池底上方 210 厘米，视场角 67°。保留飞梁湿痕、池底浅水和原有碰撞，隐藏界面。旧版使用原始盖板和地图踏步，新版改用四处白阶与去除旧盖板的走廊副本。每轮关闭输入、存档、垂直同步和帧率上限，取 520 帧中的后 400 帧。按旧、新、新、旧采集，每组 800 帧。该机位只反映退水后的绘制成本。[模型与退水复拍](Detail.md)另列。
+
+| 白阶版本 | 平均帧时（毫秒） | FPS | P95（毫秒） | GPU（毫秒） | GPU 场景实例数 | 最长帧（毫秒） |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1.98 原踏步 | 13.00 | 76.92 | 13.63 | 12.57 | 641 | 14.82 |
+| 1.99 白阶 | 13.19 | 75.83 | 13.74 | 12.76 | 545 | 14.36 |
+
+旧版两轮平均帧时均为 13.00 毫秒，新版两轮分别为 13.21 和 13.17 毫秒。该机位中 GPU 场景实例减少 96 个，平均帧时增加 0.19 毫秒，P95 增加 0.11 毫秒。两版各 800 帧均未超过 16.67 毫秒。结果只覆盖东南白阶固定视角，不能推算桥心或庭院全景的帧率。
+
+复测时用未占用的采集名。
+
+```bash
+set -e
+export JINCI_BENCH_OFFSCREEN=0
+bash Tools/benchmark.sh BaijieRepeatOld1 oldbaijie
+bash Tools/benchmark.sh BaijieRepeatNew1 baijie
+bash Tools/benchmark.sh BaijieRepeatNew2 baijie
+bash Tools/benchmark.sh BaijieRepeatOld2 oldbaijie
+for variant in Old New; do
+    base="Saved/Refine/BaijieRepeat$variant"
+    python3 -B Tools/frame_report.py --fixed-view --pool "${base}1.csv" "${base}2.csv"
+done
+```

@@ -90,10 +90,12 @@ ACourtRunner::ACourtRunner()
 
 // Add display meshes to the existing detail-map actors. Keep their cooked
 // collision, movement tags and original mesh assignments intact.
-static UStaticMeshComponent* PondDisplay(UStaticMeshComponent* Base,UStaticMesh* Mesh,bool Floating=false)
+static UStaticMeshComponent* PondDisplay(UStaticMeshComponent* Base,UStaticMesh* Mesh,bool Floating=false,
+    const FTransform& Offset=FTransform::Identity)
 {
     auto* View=NewObject<UStaticMeshComponent>(Base->GetOwner());
     View->SetupAttachment(Base);
+    View->SetRelativeTransform(Offset);
     View->SetMobility(Base->Mobility);
     View->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     View->SetCanEverAffectNavigation(false);
@@ -129,6 +131,8 @@ void ACourtRunner::BeginPlay()
     AActor* Hills=nullptr;
     UStaticMeshComponent *Frame=nullptr,*Doors=nullptr,*Orb=nullptr,*Columns=nullptr;
     UStaticMeshComponent *Beds=nullptr,*GroundCover=nullptr;
+    TMap<int32,UStaticMeshComponent*> ReturnSteps;
+    UStaticMeshComponent* Walkways=nullptr;
     UStaticMeshComponent *Piers=nullptr,*Rails=nullptr,*Deck=nullptr,*Water=nullptr,*Zhou=nullptr;
     for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It)
     {
@@ -204,6 +208,7 @@ void ACourtRunner::BeginPlay()
                         *MeshName,*Shape->GetName(),int(Shade->GetCollisionEnabled()),int(Shade->bHiddenInGame),int(Part->CastShadow));
                 }
             }
+            if (MeshName==TEXT("SM_Court_Walkways") && Part->IsVisible()) Walkways=Part;
             if (MeshName==TEXT("SM_Garden_Layers") && Part->IsVisible()) Beds=Part;
             if (MeshName==TEXT("SM_Undergrowth") && Part->IsVisible()) GroundCover=Part;
             if (MeshName==TEXT("SM_ShengMu_Frame")) Frame=Part;
@@ -221,6 +226,15 @@ void ACourtRunner::BeginPlay()
         }
         if (!Part->GetStaticMesh() || Part->GetStaticMesh()->GetPathName()!=TEXT("/Engine/BasicShapes/Cube.Cube")) continue;
         const auto At=It->GetActorLocation();
+        // Match all four flights by physical dimensions, not editor-only actor labels.
+        if (JinCiGarden::Variant().Baijie && FMath::IsNearlyEqual(FMath::Abs(At.X),1450.,.1) &&
+            It->GetActorScale3D().Equals(FVector(4.7,.6,.7),.001) && Part->IsQueryCollisionEnabled() &&
+            Part->GetMaterial(0) && Part->GetMaterial(0)->GetPathName()==TEXT("/Game/Detail/Materials/M_Bank.M_Bank"))
+        {
+            const int32 I=FMath::RoundToInt((At.Z+707.)/28.);
+            if (I>=0 && I<25 && FMath::IsNearlyEqual(FMath::Abs(At.Y),1780.-60.*I,.1))
+                ReturnSteps.Add((At.X>0 ? 50 : 0)+(At.Y>0 ? 25 : 0)+I,Part);
+        }
         // The pond floor is a single 60 m map cube. Keep its gameplay surface
         // and collision intact. Ignore the original whitebox and surface maps.
         if (JinCiGarden::Variant().Zemai && At.Equals(FVector(0,0,-740),.1) &&
@@ -430,6 +444,55 @@ void ACourtRunner::BeginPlay()
                     UE_LOG(LogTemp,Display,TEXT("JC_YURUN surfaces=%d material=%s"),Bound,*Stone->GetName());
                 }
             }
+            if (JinCiGarden::Variant().Baijie && Walkways && ReturnSteps.Num()==100 && BridgeFinish.IsValid())
+            {
+                auto* Flight=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Baijie/SM_BaijieFlight.SM_BaijieFlight"));
+                auto* Trim=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Baijie/SM_BaijieWalkways.SM_BaijieWalkways"));
+                const int32 StoneSlot=Flight ? Flight->GetMaterialIndex(TEXT("Stone")) : INDEX_NONE;
+                if (Trim && StoneSlot!=INDEX_NONE)
+                {
+                    int32 Aligned=0;
+                    for (int32 X : {-1,1})
+                        for (int32 Y : {-1,1})
+                        {
+                            const FTransform Placement(FRotator(0,Y>0 ? 180. : 0.,0),FVector(X*1450,Y*1810,0));
+                            auto* View=PondDisplay(Deck,Flight,false,Placement.GetRelativeTransform(Deck->GetComponentTransform()));
+                            View->SetMaterial(StoneSlot,BridgeFinish.Get());
+                            ReturnFlights.Add(View);
+                            CourtDecor.Add(View);
+                            if (View->GetCollisionEnabled()!=ECollisionEnabled::NoCollision) continue;
+                            for (int32 I=0; I<25; ++I)
+                            {
+                                const int32 Key=(X>0 ? 50 : 0)+(Y>0 ? 25 : 0)+I;
+                                const FVector At=View->GetComponentTransform().TransformPosition(FVector(0,30+60*I,-672+28*I));
+                                auto* Original=ReturnSteps.FindChecked(Key);
+                                if (At.Equals(Original->GetComponentLocation()+FVector(0,0,35),.1) &&
+                                    Original->GetCollisionResponseToChannel(ECC_Pawn)==ECR_Block) ++Aligned;
+                            }
+                        }
+                    // Keep the old visuals unless every tread still matches the map.
+                    if (Aligned==100)
+                    {
+                        // The art map also covers each cube with a cap 3.5 cm above the tread.
+                        auto* Platforms=PondDisplay(Walkways,Trim);
+                        Platforms->SetCastShadow(Walkways->CastShadow);
+                        CourtDecor.Add(Platforms);
+                        CourtDecor.Remove(Walkways);
+                        Walkways->SetVisibility(false);
+                        for (auto& Pair:ReturnSteps) Pair.Value->SetVisibility(false);
+                    }
+                    else
+                    {
+                        for (auto& Ref:ReturnFlights)
+                        {
+                            CourtDecor.Remove(Ref);
+                            Ref->DestroyComponent();
+                        }
+                        ReturnFlights.Reset();
+                    }
+                    UE_LOG(LogTemp,Display,TEXT("JC_BAIJIE flights=%d aligned=%d"),ReturnFlights.Num(),Aligned);
+                }
+            }
             auto* Bank=PondDisplay(Deck,Shore);
             if (YihePond) Bank->SetBoundsScale(1.005f);
             CourtDecor.Add(Bank);
@@ -619,7 +682,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiZemaiStudy")) ? 449 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiBaijieStudy")) ? 450 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiZemaiStudy")) ? 449 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiYurunStudy")) ? 448 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiZhijinStudy")) ? 447 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiFentingStudy")) ? 446 :
@@ -769,14 +833,17 @@ void ACourtRunner::BeginPlay()
             else ArtCamera({1860,3840,4620},{2900,3950,4800},54);
             UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=rafters ready=%d input=0 save=0"),int(Gallery && Gallery->Ready()));
         }
-        else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiZemaiBench")))
+        else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiZemaiBench")) ||
+                 FParse::Param(FCommandLine::Get(),TEXT("JinCiBaijieBench")))
         {
             Progress.Phase=PondPhase::Exposed;
             Drain=Court::Duration;
             Sync();
             if (auto* PC=Cast<APlayerController>(Controller))
                 if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
-            ArtCamera({980,-1050,-569},{52,15,-672},72);
+            if (FParse::Param(FCommandLine::Get(),TEXT("JinCiBaijieBench")))
+                ArtCamera({1900,-2130,-490},{1440,-1570,-558},67);
+            else ArtCamera({980,-1050,-569},{52,15,-672},72);
             UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=bed open=%d input=0 save=0"),int(Routes(Progress).MainGate));
         }
         else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiZhijinBench")))
@@ -1040,6 +1107,8 @@ void ACourtRunner::Sync()
                 for (auto& RefMesh:Floodable)
                     if (auto* Piece=RefMesh.Get())
                         Piece->SetHiddenInGame(Piece->Bounds.GetBox().Max.Z<Tide);
+                for (auto& FlightRef:ReturnFlights)
+                    if (auto* Stair=FlightRef.Get()) Stair->SetHiddenInGame(Stair->Bounds.GetBox().Max.Z<Tide);
                 Leaves->SetHiddenInGame(Leaves->Bounds.GetBox().Max.Z<-700.);
                 if (auto* Beads=Dew.Get()) Beads->SetHiddenInGame(Tide<=-665.);
                 for (auto& RefStep:StairWater)
@@ -2535,14 +2604,16 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
 #if !UE_BUILD_SHIPPING
-    if (Stage==449)
+    if (Stage==449 || Stage==450)
     {
         const int Frame=TestInput++,Shot=Frame/120,TickInShot=Frame%120;
         auto* PC=CastChecked<APlayerController>(Controller);
-        const bool Fitted=JinCiGarden::Variant().Zemai;
+        const bool Stairs=Stage==450;
+        const bool Fitted=Stairs ? JinCiGarden::Variant().Baijie : JinCiGarden::Variant().Zemai;
+        const TCHAR* Study=Stairs ? TEXT("Baijie") : TEXT("Zemai");
         if (Shot>=3)
         {
-            UE_LOG(LogTemp,Display,TEXT("JC_ZEMAI_END frames=270"));
+            UE_LOG(LogTemp,Display,TEXT("JC_%s_END frames=270"),Stairs ? TEXT("BAIJIE") : TEXT("ZEMAI"));
             FPlatformMisc::RequestExit(false);
             return;
         }
@@ -2556,23 +2627,31 @@ void ACourtRunner::TakeProof(float Dt)
             GetCharacterMovement()->StopMovementImmediately();
             if (Shot)
                 if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
-            if (Shot==1) ArtCamera({980,-1050,-569},{52,15,-672},72);
+            if (Shot==1 && Stairs) ArtCamera({1900,-2130,-490},{1440,-1570,-558},67);
+            if (Shot==1 && !Stairs) ArtCamera({980,-1050,-569},{52,15,-672},72);
             if (Shot==2) ArtCamera({2680,-2410,660},{1220,-1210,-680},63);
         }
         const double T=FMath::Clamp(double(TickInShot-30)/89.,0.,1.);
         if (!Shot) PC->SetControlRotation(FRotator(-23,128+22*FMath::SmoothStep(0.,1.,T),0));
         if (Shot==2)
         {
-            Drain=Court::Duration*(.68+.32*T);
+            Drain=Court::Duration*(Stairs ? T : .68+.32*T);
             Sync();
         }
         if (TickInShot<30) return;
         const int At=Shot*90+TickInShot-30;
-        UE_LOG(LogTemp,Display,TEXT("JC_ZEMAI_VIEW frame=%d shot=%d tide=%.2f yaw=%.2f material=%.2f"),
-            At,Shot,WaterLilies.IsValid() ? WaterLilies->GetComponentLocation().Z : -9999.,
+        if (Stairs)
+        {
+            int32 Shown=0;
+            for (const auto& Ref:ReturnFlights)
+                if (Ref.IsValid() && Ref->IsVisible() && !Ref->bHiddenInGame) ++Shown;
+            UE_LOG(LogTemp,Display,TEXT("JC_BAIJIE_SHOW frame=%d visible=%d"),At,Shown);
+        }
+        UE_LOG(LogTemp,Display,TEXT("JC_%s_VIEW frame=%d shot=%d tide=%.2f yaw=%.2f material=%.2f"),
+            Stairs ? TEXT("BAIJIE") : TEXT("ZEMAI"),At,Shot,WaterLilies.IsValid() ? WaterLilies->GetComponentLocation().Z : -9999.,
             PC->GetControlRotation().Yaw,BedFinish.IsValid() ? BedFinish->K2_GetScalarParameterValue(TEXT("Waterline")) : -9999.f);
-        const FString Folder=FPaths::ProjectSavedDir()/(Fitted ? TEXT("Zemai/after") : TEXT("Zemai/before"));
-        FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("Zemai_%04d.png"),At),false,false);
+        const FString Folder=FPaths::ProjectSavedDir()/Study/(Fitted ? TEXT("after") : TEXT("before"));
+        FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("%s_%04d.png"),Study,At),false,false);
         return;
     }
     if (Stage==448)
