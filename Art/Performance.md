@@ -2230,8 +2230,44 @@ export JINCI_BENCH_OFFSCREEN=0
 for place in Descent Court; do
     old=oldyindeng
     new=yindeng
-    if [[ $place == Court ]]; then old=oldyindengcourt; new=court; fi
+    if [[ $place == Court ]]; then old=oldyindengcourt; new=oldfenting; fi
     tag="YindengRepeat$place"
+    bash Tools/benchmark.sh "${tag}Old1" "$old"
+    bash Tools/benchmark.sh "${tag}New1" "$new"
+    bash Tools/benchmark.sh "${tag}New2" "$new"
+    bash Tools/benchmark.sh "${tag}Old2" "$old"
+    for variant in Old New; do
+        base="Saved/Refine/$tag$variant"
+        python3 -B Tools/frame_report.py --fixed-view --pool "${base}1.csv" "${base}2.csv"
+    done
+done
+```
+
+## 1.95 分庭 · 庭院地被分区
+
+苹果 M4、24 GB，UE 5.9 Mac Development，Metal，1920 × 1080 窗口。两组均保留引灯门框和照明。每处按旧、新、新、旧顺序录制，关闭输入、存档、垂直同步和帧率上限。每轮固定机位取 520 帧，剔除前 120 帧，每个版本和机位各合并 800 帧。
+
+| 机位及版本 | 平均帧时（毫秒） | FPS | P95（毫秒） | GPU（毫秒） | 超过 16.67 毫秒的帧数 | 最长帧（毫秒） |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 献殿入口 1.94 | 18.07 | 55.33 | 18.54 | 17.68 | 800 | 19.72 |
+| 献殿入口 1.95 | 17.90 | 55.87 | 18.41 | 17.52 | 799 | 19.59 |
+| 水宫下阶 1.94 | 10.88 | 91.94 | 11.20 | 10.53 | 0 | 11.90 |
+| 水宫下阶 1.95 | 10.85 | 92.16 | 11.15 | 10.52 | 0 | 11.66 |
+
+献殿入口保留 HUD。旧版两轮平均帧时分别为 18.07、18.08 毫秒，新版为 17.88、17.92 毫秒。合并后平均帧时减少 0.17 毫秒，GPU 平均耗时减少 0.16 毫秒，P95 减少 0.13 毫秒。此处收益约 0.9%，仍未稳定达到 60 FPS。仅对比本轮同机位样本。
+
+水宫下阶采用无 HUD 的固定近景，GPU 场景实例从 634 增至 640，合并后平均帧时只差 0.03 毫秒。地被原始网格仍在工程内，新分区占用约 17 MiB 磁盘。移动镜头的[逐帧外观检查](GardenLife.md)单独执行。
+
+复测时使用未占用的采集名。
+
+```bash
+set -e
+export JINCI_BENCH_OFFSCREEN=0
+for place in Court Descent; do
+    old=oldfenting
+    new=court
+    if [[ $place == Descent ]]; then old=yindeng; new=fentingdescent; fi
+    tag="FentingRepeat$place"
     bash Tools/benchmark.sh "${tag}Old1" "$old"
     bash Tools/benchmark.sh "${tag}New1" "$new"
     bash Tools/benchmark.sh "${tag}New2" "$new"

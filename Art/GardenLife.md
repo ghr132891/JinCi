@@ -7,6 +7,28 @@
 - **南院**　草穗和浅色花灌木集中于水岸，三座小池外围用山石收边。两杯、石拱门与三块刻度碑前保留操作空间。
 - **主庭院**　以既有古柏为主，只为献殿台脚、廊下与池沿补少量地被，避开桥面和退水区域。
 
+## 1.95 分庭 · 庭院地被的可见范围
+
+献殿前的白花、墙边蕨丛和对岸树下的草原先分属两块覆盖整院的网格。镜头只看到一个角落时，整院网格的包围盒仍可能进入视野。现在将院坪沿 X、Y 各 ±24 米分开，中心留给鱼沼，其余八块分别由引擎判断可见性。保留相机附近的叶片密度和风动。
+
+[导出脚本](../Tools/fenting.py)在 Blender 中读取原始组 `SM_Undergrowth` 和 `SM_Garden_Layers`。先按共享边和顶点找出相连的几何，再按每组首顶点确定分区，跨界的草叶和石块保持完整。导出前逐项核对坐标、角点法线、顶点色、材质和 UV，八块合计 277,691 个三角形。原场景文件不变。
+
+[资产校验](../Tools/fenting_import.py)按材质槽名称绑定原材质，核对每块尺寸、三角形数与碰撞。新增的八个资产约占 17 MiB 磁盘。原网格仍由地图引用，此次未测显存峰值。[运行时](../Source/JinCi/Court.cpp)在两块原网格变换一致且八个分区都可加载时切换，沿用原有投影设置，不增加碰撞。开发版加 `-JinCiOldFenting` 使用原网格。
+
+复拍包含献殿玩家机位、沿西侧花床平移和沿对岸回廊平移。每组 270 帧，分辨率 1280 × 800。[机位检查](../Tools/fenting_check.py)按逐帧位置核对两组镜头。[画面检查](../Tools/fenting_motion.mjs)对比每帧全图和 80 × 80 像素局部亮度。灰度范围 0 至 255，最大单帧平均绝对差为 0.088，局部最大平均绝对差为 3.604。复拍结果保存在本地 `Saved/Fenting/compare.mp4`。
+
+重建时先导出，再在 UE 中校验。仅首次创建缺失资产时向引擎命令追加 `-JinCiFentingApply`。已安装八块网格并编译的工程可以直接执行最后一行复拍。
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup Art/JinCi_Detail.blend --python-exit-code 1 -P Tools/fenting.py
+E="/Users/Shared/Epic Games/UE_5.9/Engine"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+    -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail \
+    -run=pythonscript -script="$PWD/Tools/fenting_import.py" \
+    -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+bash Tools/qianjie_study.sh --fenting
+```
+
 ## 1.93 苔径 · 献殿两侧花床
 
 从鱼沼西侧风眼向左看，先看到白花脚下的草，向后是石板间的蕨丛和远处的矮灌木。旧花床中央原来有一整块平色土坡，边缘在斜光下能看见直线。现在苔丘下缘埋入铺石，叶片从根部向外弯，低处穿插枯叶。中轴、风眼和退水后的通行范围保持原样。

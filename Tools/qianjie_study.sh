@@ -9,8 +9,9 @@ case "${1:---qianjie}" in
     --yuanjie) series=Yuanjie; study=(-JinCiYuanjieStudy -JinCiOldFengsui) ;;
     --fengsui) series=Fengsui; study=(-JinCiFengsuiStudy -JinCiOldTaijing) ;;
     --taijing) series=Taijing; study=(-JinCiTaijingStudy -JinCiOldYindeng) ;;
-    --yindeng) series=Yindeng; study=(-JinCiYindengStudy) ;;
-    *) echo 'Use --qianjie, --huitan, --yuanjie, --fengsui, --taijing or --yindeng'; exit 2 ;;
+    --yindeng) series=Yindeng; study=(-JinCiYindengStudy -JinCiOldFenting) ;;
+    --fenting) series=Fenting; study=(-JinCiFentingStudy) ;;
+    *) echo 'Use --qianjie, --huitan, --yuanjie, --fengsui, --taijing, --yindeng or --fenting'; exit 2 ;;
 esac
 base=Saved/$series
 mkdir -p "$base"/{before,after}
@@ -29,6 +30,7 @@ for side in after before; do
         -JinCiPortraits "${args[@]}" -benchmark -fps=30 -seconds=18 >"$log" 2>&1
     case "$series" in
         Yuanjie) grep 'JC_YUANJIE_END' "$log" ;;
+        Fenting) grep 'JC_FENTING_END' "$log" ;;
         Yindeng) grep 'JC_YINDENG_END' "$log" ;;
         Taijing) grep 'JC_TAIJING_END' "$log" ;;
         Fengsui) grep 'JC_FENGSUI_END' "$log" ;;
@@ -36,7 +38,10 @@ for side in after before; do
     esac
     if grep -Eq 'JC_FAIL|Fatal error:|: Error:|Failed to compile Material|missing usage flag' "$log"; then exit 1; fi
 done
-if [[ $series == Yindeng ]]; then
+if [[ $series == Fenting ]]; then
+    python3 -B Tools/fenting_check.py
+    node Tools/fenting_motion.mjs
+elif [[ $series == Yindeng ]]; then
     python3 -B Tools/yindeng_check.py
     node Tools/yindeng_light.mjs
 elif [[ $series == Taijing ]]; then
@@ -75,6 +80,10 @@ elif [[ $series == Taijing ]]; then
 elif [[ $series == Yindeng ]]; then
     "$base/encode" "$base/after" "$take/compare.mp4" "$series" 270 --compare "$base/before" \
         '1.93　原入口' '1.94　引灯'
+    mv "$take/compare.mp4" "$base/compare.mp4"
+elif [[ $series == Fenting ]]; then
+    "$base/encode" "$base/after" "$take/compare.mp4" "$series" 270 --compare "$base/before" \
+        '1.94　整院地被' '1.95　分庭'
     mv "$take/compare.mp4" "$base/compare.mp4"
 fi
 rmdir "$take"

@@ -127,6 +127,7 @@ void ACourtRunner::BeginPlay()
     Super::BeginPlay();
     AActor* Hills=nullptr;
     UStaticMeshComponent *Frame=nullptr,*Doors=nullptr,*Orb=nullptr,*Columns=nullptr;
+    UStaticMeshComponent *Beds=nullptr,*GroundCover=nullptr;
     UStaticMeshComponent *Piers=nullptr,*Rails=nullptr,*Deck=nullptr,*Water=nullptr,*Zhou=nullptr;
     for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It)
     {
@@ -202,6 +203,8 @@ void ACourtRunner::BeginPlay()
                         *MeshName,*Shape->GetName(),int(Shade->GetCollisionEnabled()),int(Shade->bHiddenInGame),int(Part->CastShadow));
                 }
             }
+            if (MeshName==TEXT("SM_Garden_Layers") && Part->IsVisible()) Beds=Part;
+            if (MeshName==TEXT("SM_Undergrowth") && Part->IsVisible()) GroundCover=Part;
             if (MeshName==TEXT("SM_ShengMu_Frame")) Frame=Part;
             if (MeshName==TEXT("SM_Wood_Dragons") && Part->IsVisible()) Columns=Part;
             if (MeshName==TEXT("SM_Garden_Zhou") && Part->IsVisible()) Zhou=Part;
@@ -228,6 +231,38 @@ void ACourtRunner::BeginPlay()
         {
             It->SetActorHiddenInGame(true);
             It->SetActorEnableCollision(false);
+        }
+    }
+    // These two meshes share the courtyard pivot. The centre of the grid
+    // contains only water. Keep the originals if any outer tile is missing.
+    if (JinCiGarden::Variant().Fenting && Beds && GroundCover &&
+        Beds->GetComponentTransform().Equals(GroundCover->GetComponentTransform()))
+    {
+        TArray<UStaticMesh*,TInlineAllocator<8>> Tiles;
+        for (int32 Index : {0,1,2,3,5,6,7,8})
+        {
+            auto* Tile=LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Fenting/SM_Fenting_%d"),Index));
+            if (!Tile) break;
+            Tiles.Add(Tile);
+        }
+        if (Tiles.Num()==8)
+        {
+            int32 Collisions=0;
+            for (auto* Tile : Tiles)
+            {
+                auto* View=PondDisplay(Beds,Tile);
+                View->SetCastShadow(false);
+                View->SetBoundsScale(1.02f);
+                CourtDecor.Add(View);
+                if (View->GetCollisionEnabled()!=ECollisionEnabled::NoCollision) ++Collisions;
+            }
+            for (auto* Original : {Beds,GroundCover})
+            {
+                CourtDecor.Remove(Original);
+                Original->SetVisibility(false);
+            }
+            UE_LOG(LogTemp,Display,TEXT("JC_FENTING tiles=%d collision=%d originals=%d"),Tiles.Num(),
+                Collisions,int(Beds->IsVisible())+int(GroundCover->IsVisible()));
         }
     }
     if (Frame && Deck && JinCiGarden::Variant().Fengsui) InstallWindSigns(Court::Wind,Court::Vent);
@@ -548,7 +583,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiYindengStudy")) ? 445 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiFentingStudy")) ? 446 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiYindengStudy")) ? 445 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiTaijingStudy")) ? 444 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiFengsuiStudy")) ? 443 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiYuanjieStudy")) ? 442 :
@@ -2428,6 +2464,36 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
 #if !UE_BUILD_SHIPPING
+    if (Stage==446)
+    {
+        const int Frame=TestInput++,Shot=Frame/120,TickInShot=Frame%120;
+        if (Shot>=3)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_FENTING_END frames=270"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        auto* PC=CastChecked<APlayerController>(Controller);
+        if (Shot)
+        {
+            const double T=FMath::SmoothStep(0.,89.,double(TickInShot-30));
+            const FVector Eye=Shot==1 ? FVector(-3380,-1240-760*T,321) : FVector(2300+1330*T,3190,404);
+            const FVector Aim=Shot==1 ? FVector(-3950-310*T,-1380-430*T,183) : FVector(2480+1380*T,4190,220);
+            if (!TickInShot)
+            {
+                if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+                ArtCamera(Eye,Aim,68);
+            }
+            else PC->GetViewTarget()->SetActorLocationAndRotation(Eye,(Aim-Eye).Rotation());
+        }
+        if (TickInShot<30) return;
+        const int At=Shot*90+TickInShot-30;
+        UE_LOG(LogTemp,Display,TEXT("JC_FENTING_VIEW frame=%d shot=%d view=%s"),At,Shot,
+            *PC->GetViewTarget()->GetActorLocation().ToString());
+        const FString Folder=FPaths::ProjectSavedDir()/(JinCiGarden::Variant().Fenting ? TEXT("Fenting/after") : TEXT("Fenting/before"));
+        FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("Fenting_%04d.png"),At),false,false);
+        return;
+    }
     if (Stage==445)
     {
         const int Frame=TestInput++,Shot=Frame/120,TickInShot=Frame%120;

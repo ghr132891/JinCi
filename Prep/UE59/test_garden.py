@@ -556,6 +556,17 @@ class GardenTest(unittest.TestCase):
             with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "巨鲵"):
                 check.inspect_newt("cistern", invalid)
 
+    def test_court_bed_partition(self):
+        ready = line(1, "JC_FENTING tiles=8 collision=0 originals=0")
+        check.inspect_fenting("legacy", "", enabled=False)
+        check.inspect_fenting("new", ready + line(2, "JC_FENTING_VIEW frame=0"))
+        with self.assertRaisesRegex(ValueError, "庭院地被"):
+            check.inspect_fenting("legacy", ready, enabled=False)
+        for bad in ("", ready * 2, ready.replace("tiles=8", "tiles=7"),
+                    ready.replace("collision=0", "collision=1"), ready.replace("originals=0", "originals=1")):
+            with self.assertRaisesRegex(ValueError, "庭院地被"):
+                check.inspect_fenting("broken", bad)
+
     def test_descent_lighting(self):
         lights = line(1, "JC_YINDENG lamps=2 arches=2 mouth=39.0 passage=178.0")
         check.inspect_yindeng("old", "", enabled=False)

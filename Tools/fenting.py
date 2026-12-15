@@ -1,0 +1,113 @@
+"""Split the two courtyard floor meshes in Blender without writing the original scene."""
+from pathlib import Path
+import json
+import bpy
+import numpy as np
+
+out = Path(__file__).resolve().parents[1]/'Saved/Fenting'
+out.mkdir(parents=True,exist_ok=True)
+bpy.ops.object.select_all(action='DESELECT')
+
+
+def read(seq, key, width=1, dtype=np.int32):
+    data = np.empty(len(seq)*width,dtype=dtype)
+    seq.foreach_get(key,data)
+    return data.reshape((-1,width)) if width>1 else data
+
+
+def components(mesh, points):
+    # Repeatedly join edge endpoints to the lowest index of their component.
+    # A blade, frond or rock touching a boundary always belongs to just one tile.
+    edges=read(mesh.edges,'vertices',2)
+    parent=np.arange(len(points),dtype=np.int32)
+    while True:
+        a,b=parent[edges].T
+        if np.array_equal(a,b):
+            break
+        np.minimum.at(parent,np.maximum(a,b),np.minimum(a,b))
+        parent=parent[parent]
+    x,y=points[parent,:2].T
+    return (np.searchsorted([-2400.,2400.],x)*3+np.searchsorted([-2400.,2400.],y))
+
+
+def partition(name):
+    obj=bpy.data.objects[name]
+    assert obj.matrix_world.is_identity
+    src=obj.data
+    points=read(src.vertices,'co',3,np.float32)
+    groups=components(src,points)
+    loops=read(src.loops,'vertex_index')
+    starts=read(src.polygons,'loop_start')
+    size=read(src.polygons,'loop_total')
+    materials=read(src.polygons,'material_index')
+    colors=read(src.color_attributes['Col'].data,'color',4,np.float32)
+    uv=read(src.uv_layers['Surface'].data,'uv',2,np.float32)
+    normals=read(src.corner_normals,'vector',3,np.float32)
+    tiles=groups[loops[starts]]
+    assert np.array_equal(groups[loops],np.repeat(tiles,size))
+    for tile in np.unique(tiles):
+        faces=tiles==tile
+        corners=np.repeat(faces,size)
+        vertices,indices=np.unique(loops[corners],return_inverse=True)
+        slots,mat=np.unique(materials[faces],return_inverse=True)
+        yield int(tile),(points[vertices],indices.astype(np.int32),size[faces],
+                         [src.materials[i] for i in slots],mat,colors[corners],uv[corners],normals[corners])
+
+
+parts={}
+for source in ('SM_Undergrowth','SM_Garden_Layers'):
+    for tile,part in partition(source):
+        parts.setdefault(tile,[]).append(part)
+
+manifest={}
+for tile,chunks in sorted(parts.items()):
+    name=f'SM_Fenting_{tile}'
+    mesh=bpy.data.meshes.new(name)
+    indices=[]
+    materials=[]
+    base=0
+    for xyz,idx,_,slots,mat,*_ in chunks:
+        indices.append(idx+base)
+        base+=len(xyz)
+        for m in slots:
+            if m.name not in mesh.materials:
+                mesh.materials.append(m)
+        lookup=np.array([mesh.materials.find(m.name) for m in slots],dtype=np.int32)
+        materials.append(lookup[mat])
+    def combine(i):
+        return np.concatenate([c[i] for c in chunks])
+    xyz,size,colors,uv,normals=map(combine,(0,2,5,6,7))
+    indices=np.concatenate(indices)
+    materials=np.concatenate(materials)
+    mesh.vertices.add(len(xyz))
+    mesh.vertices.foreach_set('co',xyz.ravel())
+    mesh.loops.add(len(indices))
+    mesh.loops.foreach_set('vertex_index',indices)
+    mesh.polygons.add(len(size))
+    mesh.polygons.foreach_set('loop_start',(size.cumsum()-size).astype(np.int32))
+    mesh.polygons.foreach_set('material_index',materials)
+    mesh.update(calc_edges=True)
+    mesh.polygons.foreach_set('use_smooth',np.ones(len(size),dtype=bool))
+    mesh.set_sharp_from_angle(angle=1.14)
+    mesh.update()
+    mesh.color_attributes.new(name='Col',type='BYTE_COLOR',domain='CORNER').data.foreach_set('color',colors.ravel())
+    mesh.uv_layers.new(name='Surface').data.foreach_set('uv',uv.ravel())
+    assert np.array_equal(read(mesh.vertices,'co',3,np.float32),xyz)
+    assert np.array_equal(read(mesh.loops,'vertex_index'),indices)
+    assert np.array_equal(read(mesh.polygons,'material_index'),materials)
+    assert np.array_equal(read(mesh.uv_layers['Surface'].data,'uv',2,np.float32),uv)
+    assert np.array_equal(read(mesh.color_attributes['Col'].data,'color',4,np.float32),colors)
+    assert np.allclose(read(mesh.corner_normals,'vector',3,np.float32),normals,atol=1e-5)
+    obj=bpy.data.objects.new(name,mesh)
+    bpy.context.scene.collection.objects.link(obj)
+    bpy.context.view_layer.objects.active=obj
+    obj.select_set(True)
+    assert bpy.ops.export_scene.fbx(filepath=str(out/(name+'.fbx')),use_selection=True,object_types={'MESH'},
+        axis_forward='-Y',axis_up='Z',colors_type='LINEAR',mesh_smooth_type='FACE',use_triangles=True)=={'FINISHED'}
+    obj.select_set(False)
+    ue=xyz*np.array([1,-1,1])
+    manifest[name]=dict(triangles=len(mesh.loop_triangles),slots=[m.name for m in mesh.materials],
+                        bounds=[ue.min(0).tolist(),ue.max(0).tolist()])
+    print('JC_FENTING',name,len(mesh.loop_triangles),len(mesh.materials),flush=True)
+assert sum(spec['triangles'] for spec in manifest.values())==277691
+(out/'tiles.json').write_text(json.dumps(manifest,indent=2)+'\n')

@@ -490,6 +490,12 @@ def inspect_stairs(name,log, *, enabled=True):
     require(actual==(wanted if enabled else []),f"{name} 鱼沼踏步水面缺失、尺寸或碰撞异常")
 
 
+def inspect_fenting(name, log, *, enabled=True):
+    rows = re.findall(r"\bJC_FENTING [^\r\n]+", log)
+    expected = ["JC_FENTING tiles=8 collision=0 originals=0"] if enabled else []
+    require(rows == expected, f"{name} 庭院地被分区、碰撞或原网格状态异常")
+
+
 def inspect_yindeng(name, log, *, enabled=True):
     rows = re.findall(r"\bJC_YINDENG(?:_SKIP)? [^\r\n]+", log)
     expected = ["JC_YINDENG lamps=2 arches=2 mouth=39.0 passage=178.0"] if enabled else []
@@ -662,6 +668,7 @@ def main(*, scene_only=False):
         inspect_yuanjie(name,log)
         inspect_fengsui(name,log,travel=True)
         inspect_yindeng(name,log)
+        inspect_fenting(name,log)
         inspect_stairs(name,log)
         arrivals = re.findall(r"JC_WELL splash=1 t=(\d+\.\d+)", log)
         require(len(arrivals) == 1 and 1.244 <= float(arrivals[0]) <= 1.28 and
@@ -703,6 +710,7 @@ def main(*, scene_only=False):
     proof = inspect_log("proof", WELL, XIANYIN, LINGGUANG, REGALIA, "JC_LOCK_LOTUS id=13 pitch=2.", "JC_LIGHT region=approach", "JC_LIGHT region=court",
                         "JC_LIGHT region=original", "JC_LIGHT region=loft", "JC_LIGHT region=cistern", MIRE, zones=("court", "walk"))
     inspect_yindeng("proof",proof)
+    inspect_fenting("proof",proof)
     inspect_court_shadows("proof",proof,travel=True)
     inspect_grove("proof",proof,travel=True)
     view = re.search(r"JC_LOFT_VIEW eye_x=([\d.]+) player_x=([\d.]+)", proof)
