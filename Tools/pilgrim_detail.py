@@ -1,6 +1,6 @@
 """Independent high-detail Shen Ting mesh for the original Spring Envoy clips.
 Blender -b --factory-startup --python-exit-code 1 -P Tools/pilgrim_detail.py -- --preview
-Use --yanqing for the current model, --zhaolin, --qingheng, --lingxiao, --huaijin, --langyu, --jiyue, --heng, --lan, --yun, --jade or --heron for earlier portraits. Use --publish to publish a new .blend and the sole final character FBX.
+Use --mingche for the current model, --yanqing, --zhaolin, --qingheng, --lingxiao, --huaijin, --langyu, --jiyue, --heng, --lan, --yun, --jade or --heron for earlier portraits. Use --publish to publish a new .blend and the sole final character FBX.
 """
 import sys
 from contextlib import contextmanager, nullcontext
@@ -16,7 +16,8 @@ from pilgrim_shapes import (scene, rng, deep, indigo, denim, dusk, teal, jade, c
 from mathutils import Matrix,Vector
 import json
 from shenting_hand import hand
-assert sum(key in sys.argv for key in ('--heron','--jade','--yun','--lan','--heng','--jiyue','--langyu','--huaijin','--lingxiao','--qingheng','--zhaolin','--yanqing'))<=1
+assert sum(key in sys.argv for key in ('--heron','--jade','--yun','--lan','--heng','--jiyue','--langyu','--huaijin','--lingxiao','--qingheng','--zhaolin','--yanqing','--mingche'))<=1
+mingche='--mingche' in sys.argv
 yanqing='--yanqing' in sys.argv
 zhaolin='--zhaolin' in sys.argv
 qingheng='--qingheng' in sys.argv
@@ -27,9 +28,15 @@ jiyue='--jiyue' in sys.argv
 heng='--heng' in sys.argv
 lan='--lan' in sys.argv
 yun='--yun' in sys.argv
-jade_hero='--jade' in sys.argv or yun or lan or heng or jiyue or langyu or huaijin or lingxiao or qingheng or zhaolin or yanqing
+jade_hero='--jade' in sys.argv or yun or lan or heng or jiyue or langyu or huaijin or lingxiao or qingheng or zhaolin or yanqing or mingche
 heron='--heron' in sys.argv or jade_hero
-if yanqing:
+if mingche:
+    import mingche_mantle as mantle
+    from mingche_hair import hairstyle
+    from mingche_face import portrait, track_vertices, expressions, proportions
+    out=root/'Saved/Mingche/mesh'
+    target=root/'Art/JinCi_ShenTingMingche.blend'
+elif yanqing:
     import qingheng_mantle as mantle
     from yanqing_hair import hairstyle
     from yanqing_face import portrait, track_vertices, expressions, proportions
@@ -115,6 +122,9 @@ out.mkdir(exist_ok=True,parents=True)
 from pilgrim_shapes import colour
 deep,indigo,denim,dusk,teal,jade,celadon,cream,copper,gilt,red,berry,orange,leather,skin=map(colour,
 '101D2D 152B42 243C54 162235 123E47 277668 87AC97 E8D4AB B47F4B E3BE78 852A25 471A21 B66D45 432C2C E8B28E'.split())
+if mingche:
+    deep,indigo,denim,dusk,teal,jade,celadon,cream,copper,gilt,red,berry,orange,leather,hide=map(colour,
+        '171D24 202D36 34424C 1C2024 304247 485D60 787E7B 9C9984 675548 957A53 41313A 212432 665458 352D2C 473831'.split())
 joint('Waist',(0,0,1))
 loom([(-10,10,15),(-6,12,18),(3,12,17.6),(9,11.8,16),(15,11.7,15.8)],deep,flutes=.022)
 band(0,0,11.6,12.6,17.2,7.4,red)
@@ -122,11 +132,19 @@ braid(0,0,14.8,12.9,17.35,.58,berry,dz=.7)
 braid(0,0,13.9,13,17.3,.29,gilt,'Bronze',dz=.7)
 band(0,0,8,13.26,18.02,6.9,leather,'Lacquer')
 for z in (5.3,10.65):braid(0,0,z,13.45,18.18,.32,copper,'Bronze')
-for i in range(19):
-    a=tau*i/19
-    ell((13.27*cos(a),18.1*sin(a),8),(.67,.67,.85),gilt,'Bronze',10,5)
-ell((13.55,0,8),(1.7,5.65,3.9),copper,'Bronze')
-plaque(15.14,0,8,3.6,1)
+if mingche:
+    # Worn rectangular belt clasp, two stitches and a short tucked end.
+    for x,y,z,rx,ry,rz,col in [(13.38,0,8,1.18,4.46,2.86,copper),(14.04,0,8,.92,3.76,2.28,leather)]:
+        ell((x,y,z),(rx,ry,rz),col,'Bronze' if col==copper else 'Lacquer',18,8)
+    for s in (-1,1):
+        ell((14.71,s*2.13,8),(.38,.43,.47),gilt,'Bronze',10,5)
+    smooth([(12.74,5.45,7.9),(12.06,8.44,7.55),(10.04,12.7,6.4),(7.54,15.73,4.3)],.85,hide,'Lacquer')
+else:
+    for i in range(19):
+        a=tau*i/19
+        ell((13.27*cos(a),18.1*sin(a),8),(.67,.67,.85),gilt,'Bronze',10,5)
+    ell((13.55,0,8),(1.7,5.65,3.9),copper,'Bronze')
+    plaque(15.14,0,8,3.6,1)
 for s in (-1,1):
     # Tamper seals on the belt and a waxed silk map pouch.
     if s==-1:
@@ -135,7 +153,7 @@ for s in (-1,1):
         band(-2,y,5,6.26,4.49,5.3,leather,'Lacquer')
         braid(-2,y,2.8,6.32,4.55,.22,copper,'Bronze')
         ell((-2,y-4.5,3),(.88,.42,.88),gilt,'Bronze',12,5)
-    else:
+    elif not mingche:
         smooth([(-8,15,10),(-10,19,7),(-9,21,2),(-6,20,0)],.49,red)
         ell((-7,20,-1),(1.9,1.9,2.4),celadon,'Lacquer')
         circ(-7,20,-6.7,3.44,3.9,.7,jade,'Lacquer')
@@ -162,7 +180,7 @@ for sign in (-1,1):
         tube([flap(j/15,w) for j in range(16)],.375,copper,'Bronze',6)
         smooth([flap(t,w*u) for t,u in [(.43,0),(.58,.267),(.63,.23),(.685,0)]],.32,celadon)
     tube([flap(.863+.023*cos(i*.75),i/10) for i in range(-10,11)],.22,cream,n=5)
-    if jade_hero: mantle.flap(sign,flap)
+    if jade_hero and not mingche: mantle.flap(sign,flap)
 from math import exp
 
 def bell(x,width):
@@ -234,30 +252,31 @@ else:
         z=19.2+5.62*i
         smooth([(10.9,-6,z),(12.3,-4,z+.8),(12.69,0,z),(12.05,3,z)],.43,deep)
         ell((12.4,-2.4,z+1),(.65,.79,.7),copper,'Bronze',9,5)
-# Short, scalloped mantle. Cut the front away for the crossed collar.
-def shoulder(a,t):
-    edge=(1-cos(a))*.5
-    z=54-12*t+8*cos(a)*t+3*cos(2*a)*t
-    return (cos(a)*(9+6.1*t+1.15*edge*t),sin(a)*(12+15*t),z)
-rows=[0,.3,.59,.79,.85,.88,.968,1]
-swatches=[teal,teal,jade,denim,cream,deep,gilt]
-for j in range(len(rows)-1):
-    ring=[0.95+i*(tau-1.9)/48 for i in range(49)]
-    add([shoulder(a,t) for t in (rows[j],rows[j+1]) for a in ring],[(i,i+49,i+50,i+1) for i in range(48)],swatches[j],'Bronze' if j==6 else 'Silk')
-for s in (-1,1):
-    smooth([(-1,16*s,53),(-8,16*s,49),(-12,11*s,47),(-16,5*s,44),(-16.2,1*s,39)],.55,copper,'Bronze')
-    if yanqing or zhaolin or qingheng or lingxiao or huaijin or langyu or jiyue or heng or lan:
-        # Follow the narrower coat rather than bridging it with a free cord.
-        def back_dart(t):
-            a=pi-s*(.34+.37*t+.052*sin(1.5*pi*t))
-            x,y,z=tunic(a,29.-13.*t)
-            d=.18-.76*(2.*t-1.)**4
-            return x+d*cos(a),y+d*sin(a),z
-        tube([back_dart(i/24.) for i in range(25)],.34,denim,n=6)
-    else:
-        smooth([(-14,5*s,28),(-13,8*s,24),(-11,10*s,22),(-9,11*s,16)],.67,denim)
-ell((-15.9,0,36.2),(1.86,8.64,8.64),deep)
-plaque(-17.7,0,36.2,7.9,-1)
+if not mingche:
+    # Short, scalloped mantle. Cut the front away for the crossed collar.
+    def shoulder(a,t):
+        edge=(1-cos(a))*.5
+        z=54-12*t+8*cos(a)*t+3*cos(2*a)*t
+        return (cos(a)*(9+6.1*t+1.15*edge*t),sin(a)*(12+15*t),z)
+    rows=[0,.3,.59,.79,.85,.88,.968,1]
+    swatches=[teal,teal,jade,denim,cream,deep,gilt]
+    for j in range(len(rows)-1):
+        ring=[0.95+i*(tau-1.9)/48 for i in range(49)]
+        add([shoulder(a,t) for t in (rows[j],rows[j+1]) for a in ring],[(i,i+49,i+50,i+1) for i in range(48)],swatches[j],'Bronze' if j==6 else 'Silk')
+    for s in (-1,1):
+        smooth([(-1,16*s,53),(-8,16*s,49),(-12,11*s,47),(-16,5*s,44),(-16.2,1*s,39)],.55,copper,'Bronze')
+        if yanqing or zhaolin or qingheng or lingxiao or huaijin or langyu or jiyue or heng or lan:
+            # Follow the narrower coat rather than bridging it with a free cord.
+            def back_dart(t):
+                a=pi-s*(.34+.37*t+.052*sin(1.5*pi*t))
+                x,y,z=tunic(a,29.-13.*t)
+                d=.18-.76*(2.*t-1.)**4
+                return x+d*cos(a),y+d*sin(a),z
+            tube([back_dart(i/24.) for i in range(25)],.34,denim,n=6)
+        else:
+            smooth([(-14,5*s,28),(-13,8*s,24),(-11,10*s,22),(-9,11*s,16)],.67,denim)
+    ell((-15.9,0,36.2),(1.86,8.64,8.64),deep)
+    plaque(-17.7,0,36.2,7.9,-1)
 mantle.collar()
 
 joint('Scarf',(-11,-7,55),'Chest')
@@ -266,17 +285,28 @@ def streamer(idx):
     def pt(t,w):
         q=1 if idx else -1
         depth=59 if idx else 38
+        if mingche:
+            # Narrow ends follow the left shoulder with the existing scarf rig.
+            depth=55 if idx else 42
         x=-11-9.8*sin(2.8*t)-13*t-3.6*cos(7.4*t)+.44*w*w+1.5*sin(t*3.4+w*.7)
         y=-9-12*t-q*(4.8*t+5*sin(t*3.12))+sin(6.8*t)*2+w*(5.1 if idx else 3.6)
         z=54-t*depth+.45*w+1.2*sin(t*5.1)+max(0,t-.9)*32*abs(w)
+        if mingche:
+            # Feed the two ends into the left shoulder, away from the bound hair.
+            root_fold=max(0.,1.-t/.21)**2
+            x+=1.63*t+.76*sin(2.38*w+4.41*t)+5.15*root_fold
+            y-=4.78+.41*sin(t*3.12)+w*(1.86 if idx else 1.39)
+            z-=3.43*root_fold+.67*sin(pi*.84*t+w*.63)
         return x,y,z
     for u,v,c in [(-1,-.84,berry),(-.84,-.76,orange),(-.76,0,red),(0,.78,value(red,.88)),(.78,.86,orange),(.86,1,berry)]:
         p=[pt(i/n,w) for i in range(n+1) for w in (u,v)]
         add(p,[(2*i,2*i+1,2*i+3,2*i+2) for i in range(n)],c,'Silk')
     for w in (-1,1):
         tube([pt(i/n,w) for i in range(n+1)],.195,berry,n=5)
+        if mingche: continue
         for i in range(2,27):
             tube([pt((i+k*.69)/n,.687*w) for k in (0,.5,1)],.067,gilt,n=5)
+    if mingche: return
     for k in range(2):
         tube([pt(.831+.07*k-.023*cos(i*.35),i/10) for i in range(-10,11)],.24,gilt,'Bronze',6)
 streamer(0)
@@ -307,7 +337,7 @@ for s,suffix in ((-1,'L'),(1,'R')):
         tube([cloth(i/10,q) for i in range(11)],.41,gilt,'Bronze',6)
     for i in range(8):
         tube([cloth(.865+.033*sin(tau*(i+q/8)),.013+.973*(i+q/8)/8) for q in range(9)],.172,celadon,n=5)
-    if jade_hero: mantle.skirt(s,cloth)
+    if jade_hero and not mingche: mantle.skirt(s,cloth)
     ell((0,y,-41.5),(6.81,6.97,6.65),deep,n=16)
     joint('Shin'+suffix,(0,y,-42),'Thigh'+suffix)
     loom([(-81,4.92,4.84,0,y),(-74,5.26,5.33,0,y),(-70,5.41,5.52,0,y),(-59,6.37,6.44,-.56,y),
@@ -344,15 +374,17 @@ for s,suffix in ((-1,'L'),(1,'R')):
     solid([[sleeve_point(i*tau/42,z) for i in range(42)] for z in
            [21.,23.,24.]+[25+j*.39 for j in range(40)]+[42,45,47,50,54,55]],denim,'Silk')
     mantle.sleeve(s)
-    for z,r,c in [(24.63,.75,teal),(23.18,.19,celadon),(22.6,.46,gilt)]:
-        braid(0,y+s*2,z,8.1,7.41,r,c,'Bronze' if c==gilt else 'Silk')
-    if yanqing or zhaolin or qingheng or lingxiao or huaijin or langyu or jiyue or heng or lan or yun: mantle.tailor(s)
+    if not mingche:
+        for z,r,c in [(24.63,.75,teal),(23.18,.19,celadon),(22.6,.46,gilt)]:
+            braid(0,y+s*2,z,8.1,7.41,r,c,'Bronze' if c==gilt else 'Silk')
+    if mingche or yanqing or zhaolin or qingheng or lingxiao or huaijin or langyu or jiyue or heng or lan or yun: mantle.tailor(s)
     y=s*22
     joint('Forearm'+suffix,(0,y,22),'Arm'+suffix)
     loom([(-5,4.11,3.42,0,y),(3,4.92,4.05,0,y),(12,5.8,5.5,0,y),(19,6.95,6.32,0,y),(23,6.67,6.1,0,y)],indigo,n=24)
     loom([(-4,4.5,3.86,0,y),(0,5.13,4.37,0,y),(13,6.35,5.93,0,y),(15,6.35,5.92,0,y)],leather,'Lacquer',24)
-    for z,r,k in [(-3,4.8,4),(0,5.19,4.4),(13,6.4,5.93),(15,6.38,5.9)]:
-        braid(0,y,z,r,k,.53,gilt if z in [13,-3] else copper,'Bronze')
+    if not mingche:
+        for z,r,k in [(-3,4.8,4),(0,5.19,4.4),(13,6.4,5.93),(15,6.38,5.9)]:
+            braid(0,y,z,r,k,.53,gilt if z in [13,-3] else copper,'Bronze')
     for i in range(2):
         braid(0,y,4+4.2*i,5.93,5.32,.72,red,dz=s*(1 if i else -1)*2.3)
     hand(s)
