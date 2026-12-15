@@ -17,14 +17,14 @@ def line(frame, body):
 APPROACH = line(1, "JC_LIGHT region=approach sun=9.05")
 COURT = line(824, "JC_LIGHT region=court sun=9.05")
 INTERIOR = line(981, "JC_LIGHT region=original sun=6.78")
-WALK = line(1, "JC_GARDEN_ZONE zone=walk batches=40 triangles=1153244 ready=1 build_ms=23.017")
+WALK = line(1, "JC_GARDEN_ZONE zone=walk batches=40 triangles=1173524 ready=1 build_ms=23.017")
 BEDS = line(824, "JC_GARDEN_ZONE zone=court batches=8 triangles=75156 ready=1 build_ms=2.256")
 CYPRESS = line(0, "JC_QINIAN ready=1 meshes=3 collision=0 original=0")
 COLUMNS = line(0, "JC_CHILONG meshes=8 collision=0 original=0 preserved=1")
 TREES = (line(0, "JC_QINGBO_TREES model=SM_BaiyinCypress")
          + line(0, "JC_BAIYIN_TREES count=20 nonblocking=20")
          + line(1, "JC_BAIYIN_GROVE material=M_LintingGrove"))
-PREPARED = (line(1, "JC_LINTING_BARK material=M_LintingBark")
+PREPARED = (line(1, "JC_LINTING_BARK material=M_BaiguBark")
             + line(1, "JC_LINTING_WALK jobs=10 ready_at_entry=7 lead_ms=17.441 workers_ms=23.191 wall_ms=50.912"))
 SPRINGS = (TREES + PREPARED + line(1, "JC_QUANTING_POOLS count=9 material=M_HanfangWater")
            + line(1, "JC_QUANTING_LILIES count=45 mesh=SM_QuantingLily collision=0")
@@ -236,8 +236,14 @@ class GardenTest(unittest.TestCase):
         path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + columns + (SPRINGS + PAVING + STREAMS + ROOTS + GRASS + APRON if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
         return path
 
+    def test_previous_trunk(self):
+        old = (CYPRESS + ROUTE).replace("1173524", "1153244")
+        check.inspect_garden("old", old, ("walk", "court"), old_bark=True)
+        with self.assertRaises(ValueError):
+            check.inspect_garden("mixed", old, ("walk", "court"))
+
     def test_previous_fans(self):
-        previous = (CYPRESS + ROUTE).replace("1153244", "1080444")
+        previous = (CYPRESS + ROUTE).replace("1173524", "1080444")
         check.inspect_garden("old", previous, ("walk", "court"), old_fans=True)
         with self.assertRaises(ValueError):
             check.inspect_garden("old", previous, ("walk", "court"))
@@ -245,14 +251,14 @@ class GardenTest(unittest.TestCase):
             check.inspect_garden("mixed", previous, ("walk", "court"), old_boughs=True)
 
     def test_previous_boughs(self):
-        previous = (CYPRESS + ROUTE).replace("1153244", "1041522")
+        previous = (CYPRESS + ROUTE).replace("1173524", "1041522")
         check.inspect_garden("old", previous, ("walk", "court"), old_boughs=True)
         with self.assertRaises(ValueError):
             check.inspect_garden("old", previous, ("walk", "court"))
 
     def test_walk_preparation(self):
         for bad in (SPRINGS + PREPARED, SPRINGS.replace(PREPARED, ""),
-                    SPRINGS.replace("jobs=10", "jobs=9"), SPRINGS.replace("M_LintingBark", "M_Bark"),
+                    SPRINGS.replace("jobs=10", "jobs=9"), SPRINGS.replace("M_BaiguBark", "M_Bark"),
                     SPRINGS.replace("entry=7", "entry=11"), SPRINGS.replace("50.912", "5.91")):
             with self.subTest(log=bad), self.assertRaises(ValueError):
                 check.inspect_springs("walk", bad)
@@ -290,7 +296,7 @@ class GardenTest(unittest.TestCase):
                     GRASS.replace("1148", "1147"), GRASS.replace("36", "35")):
             with self.assertRaises(ValueError):
                 check.inspect_grass("mixed", bad)
-        previous = (CYPRESS + ROUTE).replace("1153244", "1012130")
+        previous = (CYPRESS + ROUTE).replace("1173524", "1012130")
         check.inspect_garden("old", previous, ("walk","court"), old_litter=True)
         with self.assertRaises(ValueError):
             check.inspect_garden("mixed", previous, ("walk","court"))
@@ -301,7 +307,7 @@ class GardenTest(unittest.TestCase):
                     GRASS.replace("10 ", "9 "), GRASS.replace("M_QiyeLeaf", "M_QuantingLeaf")):
             with self.assertRaises(ValueError):
                 check.inspect_grass("walk", ROOTS + bad)
-        previous = (CYPRESS + ROUTE).replace("1153244", "938658")
+        previous = (CYPRESS + ROUTE).replace("1173524", "938658")
         check.inspect_garden("old", previous, ("walk","court"), old_grass=True)
         with self.assertRaises(ValueError):
             check.inspect_garden("mixed", previous, ("walk","court"))
@@ -311,7 +317,7 @@ class GardenTest(unittest.TestCase):
         for bad in ("",ROOTS*2,ROOTS.replace("20 ","19 "),ROOTS.replace("materials=3","materials=2"),ROOTS.replace("invalid=0","invalid=1")):
             with self.assertRaises(ValueError):
                 check.inspect_roots("walk",PAVING+bad)
-        previous=(CYPRESS+ROUTE).replace("1153244","915378")
+        previous=(CYPRESS+ROUTE).replace("1173524","915378")
         check.inspect_garden("old",previous,("walk","court"),old_roots=True)
         with self.assertRaises(ValueError):
             check.inspect_garden("mixed",previous,("walk","court"))
@@ -341,11 +347,15 @@ class GardenTest(unittest.TestCase):
                       "SM_BaiyinCypress", "M_LintingGrove"):
             with self.subTest(field=field), self.assertRaises(ValueError):
                 check.inspect_springs("walk", SPRINGS.replace(field, "missing"))
-        linting = SPRINGS.replace("M_HanfangWater","M_LintingWater")
+        historic = SPRINGS.replace("M_BaiguBark", "M_LintingBark")
+        check.inspect_springs("old bark", historic, edition="Hanfang")
+        with self.assertRaises(ValueError):
+            check.inspect_springs("wrong bark", historic)
+        linting = historic.replace("M_HanfangWater","M_LintingWater")
         check.inspect_springs("linting", linting, edition="Linting")
         with self.assertRaises(ValueError):
             check.inspect_springs("unexpected fallback", linting)
-        baiyin = linting.replace(PREPARED, "").replace("M_Linting", "M_Baiyin")
+        baiyin = linting.replace(PREPARED.replace("M_BaiguBark", "M_LintingBark"), "").replace("M_Linting", "M_Baiyin")
         check.inspect_springs("baiyin", baiyin, edition="Baiyin")
         with self.assertRaises(ValueError):
             check.inspect_springs("wrong edition", baiyin)
@@ -506,7 +516,7 @@ class GardenTest(unittest.TestCase):
 
     def test_qingbo_and_previous_garden_are_distinct(self):
         current = CYPRESS + ROUTE
-        previous = current.replace("1153244", "291218").replace("75156", "23132")
+        previous = current.replace("1173524", "291218").replace("75156", "23132")
         for old, good, bad in ((True, previous, current), (False, current, previous)):
             with self.subTest(old=old):
                 check.inspect_garden("study", good, ("walk", "court"), old_garden=old)
@@ -514,7 +524,7 @@ class GardenTest(unittest.TestCase):
                     check.inspect_garden("study", bad, ("walk", "court"), old_garden=old)
 
     def test_old_shrubs_require_an_explicit_baseline(self):
-        previous = (CYPRESS+ROUTE).replace("1153244","822994").replace("75156","62932")
+        previous = (CYPRESS+ROUTE).replace("1173524","822994").replace("75156","62932")
         check.inspect_garden("old", previous, ("walk","court"), old_shrubs=True)
         for baseline,body in ((False,previous),(True,CYPRESS+ROUTE)):
             with self.assertRaisesRegex(ValueError, "三角面数"):

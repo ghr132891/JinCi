@@ -7,6 +7,45 @@
 - **南院**　草穗和浅色花灌木集中于水岸，三座小池外围用山石收边。两杯、石拱门与三块刻度碑前保留操作空间。
 - **主庭院**　以既有古柏为主，只为献殿台脚、廊下与池沿补少量地被，避开桥面和退水区域。
 
+## 1.69 柏骨 · 池岸枝干与树皮
+
+从南院池边走到小柏树下，先看草缝里外展的树根，再沿主干看向伸到水面上方的粗枝。形态参考沿用[晋祠古柏的实景记录](Detail.md)，取低枝平展、主干偏斜和树根外展的特点。场景里的小柏树按步道尺度设计，圣母殿北侧的周柏、撑天柏和沿线 20 株大柏树仍使用原模型。
+
+### 木质结构
+
+[GardenLife.cpp](../Source/JinCi/GardenLife.cpp) 对 13 株小柏使用跟随弯曲中心线的截面。每圈把上一个截面的轴投影到当前切面，在根部加强五条外展棱脊。主干纹理按中心线弧长排布，减少弯曲处的拉伸。182 条粗枝靠近主干的部分分段更密，下缘枝领厚于上侧，接缝处用顶点色压暗。原有分叉位置、910 条细枝、14,560 簇柏叶及风动保持不变。枝领和树干仍是相交的网格，近看有些接口能看到硬边。
+
+| 步道几何 | 远翠 1.68 | 柏骨 1.69 |
+| --- | ---: | ---: |
+| 单株主干纵向分段 × 每圈边数 | 16 × 13 | 24 × 26 |
+| 每条粗枝纵向分段 × 每圈边数 | 8 × 7 | 9 × 9 |
+| 木质部分三角面 | 111,960 | 132,240 |
+| 使用全精度柏叶时步道三角面 | 1,153,244 | 1,173,524 |
+| 步道种植组件数 | 40 | 40 |
+
+12 组同机位实拍检查了新旧版的 40 组原始网格。9 组含小柏的木质网格发生变化，纯黄叶树组和其余 30 组的位置、索引和属性校验值保持一致。新版串行和并行生成结果相同，远景叶冠位置与索引校验值仍为 `e20714bf`。木质部分检查覆盖非有限坐标、法线和三角面退化。种植带仍关闭碰撞和导航影响。
+
+### 材质与复拍
+
+[树皮材质](../Content/Baigu/M_BaiguBark.uasset) 由[材质脚本](../Tools/baigu_bark.py)建立，复用精细版的树皮颜色与法线贴图。沿枝条方向叠加两组间断纵裂，按屏幕像素覆盖宽度衰减细纹。裂缝两侧向相反方向扰动法线，风化棱脊偏灰，沟底保留暖褐色。靠近地面叠加潮痕与不连续的苔斑。小柏和黄叶树共用该材质，黄叶树只改变表面观感。独立的旧树皮材质仍保留，开发版加 `-JinCiOldBaigu` 可切回远翠。
+
+在工程根目录按下列顺序复拍。只读检查材质时保留原命令。工程副本缺少新材质时，在 `-JinCiDetail` 后加 `-JinCiBaiguApply` 创建缺失资产。脚本不会覆盖已有材质。
+
+```bash
+set -e
+E="/Users/Shared/Epic Games/UE_5.9/Engine"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+    -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail \
+    -run=pythonscript -script="$PWD/Tools/baigu_bark.py" -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+for side in before after serial; do
+    bash Tools/quanting_study.sh "$side" --baigu
+done
+node Tools/qingbo_compare.mjs --baigu --check
+bash Tools/qingbo_reel.sh --baigu
+```
+
+离线页 `Saved/ArtReview/JinCi-Baigu-1.69.html` 从池畔树根开始。切到「侧枝分岔」观察分枝根部，再用南北院和水镜台机位看游玩距离下的效果。短片 `Saved/ArtReview/JinCi-Baigu-1.69.mp4` 每个镜头 3 秒，第二段保持相机固定观察风动，第三段沿分枝转动 21°。短片按固定时间步长采集，实际帧耗见[性能记录](Performance.md)。
+
 ## 1.68 远翠 · 从水镜台远眺柏树
 
 水镜台后的屋角和红墙前能看到两侧的柏树。远眺时要留住针叶间的空隙，沿池岸走近时要看清枝端分叉。用「走近戏台」看两侧树冠，再切到「柏叶近看」检查斜出的短梢。南北院的短提示随山门一起移到左上角生命条下方，给门匾和前进方向留出空间。

@@ -15,7 +15,8 @@ QINGBO_GARDEN = {"walk": (40, 822994), "court": (8, 62932)}
 SUHEN_GARDEN = {"walk": (40, 915378), "court": (8, 75156)}
 LIANJING_GARDEN = {"walk": (40, 1041522), "court": (8, 75156)}
 SHUYING_GARDEN = {"walk": (40, 1080444), "court": (8, 75156)}
-GARDEN = {"walk": (40, 1153244), "court": (8, 75156)}
+YUANCUI_GARDEN = {"walk": (40, 1153244), "court": (8, 75156)}
+GARDEN = {"walk": (40, 1173524), "court": (8, 75156)}
 QINGLU_GARDEN = {"walk": (40, 1012130), "court": (8, 75156)}
 TAIGEN_GARDEN = {"walk": (40, 938658), "court": (8, 75156)}
 
@@ -26,12 +27,13 @@ def require(ok, message):
 
 
 def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, old_shrubs=False,
-                   old_roots=False, old_grass=False, old_litter=False, old_boughs=False, old_fans=False):
+                   old_roots=False, old_grass=False, old_litter=False, old_boughs=False, old_fans=False,
+                   old_bark=False):
     # Replaying an earlier version disables all its successors too.
     versions = ((old_garden, LEGACY_GARDEN), (old_shrubs, QINGBO_GARDEN),
                 (old_roots, SUHEN_GARDEN), (old_grass, TAIGEN_GARDEN),
                 (old_litter, QINGLU_GARDEN), (old_boughs, LIANJING_GARDEN),
-                (old_fans, SHUYING_GARDEN))
+                (old_fans, SHUYING_GARDEN), (old_bark, YUANCUI_GARDEN))
     geometry = next((scene for enabled, scene in versions if enabled), GARDEN)
     # Pose applies the matching daylight immediately before requesting the visible beds.
     pair = "JC_QINIAN baseline original=1" if old_tree else "JC_QINIAN ready=1 meshes=3 collision=0 original=0"
@@ -155,7 +157,10 @@ def inspect_paving(name, text):
             f"{name} 步道支撑或组件注册异常")
 
 
-def inspect_springs(name, text, *, edition="Hanfang"):
+def inspect_springs(name, text, *, edition="Baigu"):
+    bark = "M_BaiguBark" if edition == "Baigu" else "M_LintingBark"
+    if edition == "Baigu":
+        edition = "Hanfang"
     water = {"Qingbo": "M_Spring", "Quanting": "M_QuantingWater", "Baiyin": "M_BaiyinWater",
              "Linting": "M_LintingWater", "Hanfang": "M_HanfangWater"}[edition]
     if edition == "Hanfang":
@@ -172,7 +177,7 @@ def inspect_springs(name, text, *, edition="Hanfang"):
     require(re.findall(r"JC_BAIYIN_GROVE [^\r\n]+", text) == [f"JC_BAIYIN_GROVE material={grove}"],
             f"{name} 树冠材质异常")
     if edition == "Linting":
-        require(re.findall(r"JC_LINTING_BARK [^\r\n]+", text) == ["JC_LINTING_BARK material=M_LintingBark"],
+        require(re.findall(r"JC_LINTING_BARK [^\r\n]+", text) == [f"JC_LINTING_BARK material={bark}"],
                 f"{name} 小树树皮材质异常")
         runs = re.findall(r"JC_LINTING_WALK [^\r\n]+", text)
         require(len(runs) == 1, f"{name} 山门植被预生成次数应为一次")

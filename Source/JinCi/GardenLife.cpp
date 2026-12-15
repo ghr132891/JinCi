@@ -140,10 +140,11 @@ namespace JinCiGarden
         const bool Quanting=Variant().Quanting;
         const bool Linting=Variant().Linting;
         const bool Hanfang=Variant().Hanfang;
-        const bool Qinglu,Qiye,Shuying,Cuiyu;
+        const bool Qinglu,Qiye,Shuying,Cuiyu,Baigu;
         FBed(FLayers& Scratch,int32 Key,bool Approach=true):
             Layer(Scratch),Seed(Key),Qinglu(Approach && Variant().Qinglu),Qiye(Approach && Variant().Qiye),
-            Shuying(Approach && Variant().Shuying),Cuiyu(Approach && Variant().Cuiyu)
+            Shuying(Approach && Variant().Shuying),Cuiyu(Approach && Variant().Cuiyu),
+            Baigu(Approach && Variant().Baigu)
         {
             // Serial builds reuse storage. Concurrent beds each have their own layers.
             for (auto& Batch:Layer)
@@ -1554,7 +1555,11 @@ namespace JinCiGarden
             double V=0.;
             for (int32 I=0;I<=Steps;++I)
             {
-                const double T=double(I)/Steps;
+                // Concentrate samples just outside the trunk. The underside of
+                // the branch collar carries more wood than the upper crease.
+                constexpr bool Shoulder=Steps==9;
+                const double Fraction=double(I)/Steps;
+                const double T=Shoulder ? Fraction*(.59+.41*Fraction) : Fraction;
                 const FVector P=Point(T);
                 V+=(P-Previous).Size()/202.;
                 Previous=P;
@@ -1571,10 +1576,28 @@ namespace JinCiGarden
                     const double A=Turn*U+Phase+.28*T;
                     const FVector Face=Rail*FMath::Cos(A)+Y*FMath::Sin(A);
                     const double Ridge=FMath::Sin(3.*A+2.*T);
-                    const FVector Normal=(Face+Axis*.045).GetSafeNormal();
-                    const int32 K=Wood.Vertex(P+Face*(R*(1.+.073*Ridge)),Normal,
-                        FVector::CrossProduct(Axis,Face),Colour*float(.79+.12*Face.Z+.14*T+.053*Ridge),U*Grain,-V);
-                    if (I && J) Wood.Quad(K-Sides-2,K-Sides-1,K,K-1);
+                    if constexpr (Shoulder)
+                    {
+                        const double Neck=(T-.124)/.102;
+                        const double Lip=FMath::Exp(-Neck*Neck);
+                        const double Brace=.23-.16*Face.Z;
+                        const double Slope=.16*FMath::Cos(3.*A+2.*T);
+                        const double Flare=Brace*Lip;
+                        const FVector Sideways=FVector::CrossProduct(Axis,Face);
+                        const FVector N=(Face-Sideways*Slope+Axis*(.048+.94*Neck*Flare)).GetSafeNormal();
+                        const double Radius=R*(1.+.077*Ridge+Flare);
+                        const double Shade=(.83+.11*Face.Z+.14*T+.078*Ridge)*(1.-.19*Collar+.07*Lip);
+                        const int32 K=Wood.Vertex(P+Face*Radius,N,FVector::CrossProduct(Axis,N).GetSafeNormal(),
+                            Colour*float(Shade),U*Grain+.17*Phase,-V-.064*Face.Z*Lip);
+                        if (I && J) Wood.Quad(K-Sides-2,K-Sides-1,K,K-1);
+                    }
+                    else
+                    {
+                        const FVector Normal=(Face+Axis*.045).GetSafeNormal();
+                        const int32 K=Wood.Vertex(P+Face*(R*(1.+.073*Ridge)),Normal,
+                            FVector::CrossProduct(Axis,Face),Colour*float(.79+.12*Face.Z+.14*T+.053*Ridge),U*Grain,-V);
+                        if (I && J) Wood.Quad(K-Sides-2,K-Sides-1,K,K-1);
+                    }
                 }
                 // The last shoot leaves its parent at an angle. Close both
                 // tips so the pond cannot show through an open elbow.
@@ -1582,6 +1605,52 @@ namespace JinCiGarden
                 {
                     const int32 Tip=Wood.Vertex(P+Axis*(R*1.25),Axis,Rail,Colour,.5*Grain,-V-R/202.);
                     for (int32 J=Tip-Sides-1;J<Tip-1;++J) Wood.Tri(J,J+1,Tip);
+                }
+            }
+        }
+
+        // Flutes turn with the tree, then open out above the five root shoulders.
+        // The outer frame stays perpendicular to the bent centreline. No extra
+        // scatter samples: later leaves and planting beds keep their seed sequence.
+        template<typename FPath>
+        void FlutedTrunk(FPath Axis,double H,FLinearColor Wood,double Phase)
+        {
+            auto& Trunk=Layer[Bark];
+            constexpr int32 Rings=24,Sides=26;
+            FVector Rail=Rad(Phase);
+            FVector Last=Axis(0.);
+            double V=Phase*.41;
+            for (int32 I=0;I<=Rings;++I)
+            {
+                const double T=double(I)/Rings;
+                const FVector P=Axis(T)-(I ? FVector::ZeroVector : Up*2.);
+                const FVector Rise=(Axis(T+.01)-Axis(T-.01)).GetSafeNormal();
+                Rail=(Rail-Rise*FVector::DotProduct(Rail,Rise)).GetSafeNormal();
+                const FVector Across=FVector::CrossProduct(Rise,Rail);
+                V-=(P-Last).Size()/187.;
+                Last=P;
+                const double Flare=FMath::Square(FMath::Max(0.,1.-4.8*T));
+                const double R=H*(.046-.041*T+.012*Flare);
+                const double Twist=.47*T+.07*FMath::Sin(8.*T+Phase);
+                const double Strength=.096-.053*T+.108*Flare;
+                const double Drift=Phase+1.8*T;
+                for (int32 J=0;J<=Sides;++J)
+                {
+                    const double U=double(J)/Sides;
+                    const double A=Turn*U+Twist;
+                    const double Lobe=FMath::Cos(5.*A-2.1*T);
+                    const double Seam=FMath::Cos(9.*A-4.6*T+.39*FMath::Sin(Drift+3.*A));
+                    const double Swell=FMath::Cos(3.*A+Drift);
+                    const double Radius=R*(1.+Strength*Lobe+.039*Seam+.053*Swell);
+                    const FVector Face=Rail*FMath::Cos(A)+Across*FMath::Sin(A);
+                    const FVector Sideways=FVector::CrossProduct(Rise,Face);
+                    const double Slope=3.4*Strength*FMath::Sin(5.*A-2.1*T)+
+                        .19*FMath::Sin(9.*A-4.6*T+.39*FMath::Sin(Drift+3.*A))+.13*FMath::Sin(3.*A+Drift);
+                    const FVector N=(Face+Sideways*Slope+Rise*(.043+.09*Flare)).GetSafeNormal();
+                    const double Shade=(.74+.34*FMath::Sqrt(T))*(1.+.13*Lobe+.096*Seam+.05*Swell);
+                    const int32 K=Trunk.Vertex(P+Face*Radius,N,FVector::CrossProduct(Rise,N).GetSafeNormal(),
+                        Wood*float(Shade),U*H*.00232,V+.021*Swell);
+                    if (I && J) Trunk.Quad(K-Sides-2,K-Sides-1,K,K-1);
                 }
             }
         }
@@ -1597,7 +1666,8 @@ namespace JinCiGarden
                 return P+T*(Up*H+Drift)+Side(Drift)*(.22*FMath::Sin(9.*T));
             };
             const auto Wood=Dye(Pine ? 0x674939 : 0x705442);
-            if (Linting)
+            if (Pine && Baigu) FlutedTrunk(Axis,H,Wood,Phase);
+            else if (Linting)
             {
                 // Adjacent trunk sections share rings so the bark grain and
                 // silhouette follow the bend continuously from the root flare.
@@ -1677,7 +1747,8 @@ namespace JinCiGarden
                     const double Sag=U*(.21+.087*FMath::Sin(Phase+A))-.065;
                     return Base+(End-Base)*U+Bow*Belly+Up*(Span*Belly*(.095-Sag));
                 };
-                if (Curved) Bough<8,7>(Arch,H,Wood,A);
+                if (Pine && Baigu) Bough<9,9>(Arch,H,Wood,A);
+                else if (Curved) Bough<8,7>(Arch,H,Wood,A);
                 else if (Linting) Limb(LimbPath,Side(D),H,Wood);
                 else
                 {
@@ -1854,7 +1925,8 @@ AGardenLife::AGardenLife()
         Style.Qingbo ? TEXT("/Game/Qingbo/M_QingboLeaf") : TEXT("/Game/Detail/Materials/M_Leaf");
     const TCHAR* GroveMaterial=Style.Linting ? TEXT("/Game/Linting/M_LintingGrove") :
         Style.Baiyin ? TEXT("/Game/Baiyin/M_BaiyinGrove") : TEXT("/Game/Detail/Materials/M_Spray");
-    const TCHAR* BarkMaterial=Style.Linting ? TEXT("/Game/Linting/M_LintingBark") : TEXT("/Game/Detail/Materials/M_Bark");
+    const TCHAR* BarkMaterial=Style.Baigu ? TEXT("/Game/Baigu/M_BaiguBark") :
+        Style.Linting ? TEXT("/Game/Linting/M_LintingBark") : TEXT("/Game/Detail/Materials/M_Bark");
     for (const TCHAR* Name:{LeafMaterial,GroveMaterial,BarkMaterial})
     {
         ConstructorHelpers::FObjectFinder<UMaterialInterface> Mat(Name);
@@ -2467,7 +2539,7 @@ void AGardenLife::PrepareWalk()
             Layers[Grove].Reserve(Shrubs,3*Shrubs);
             const bool Curved=Variant().Cuiyu;
             Layers[Sprays].Reserve((Curved ? 10080 : 5040)*Size.Trees,(Curved ? 26880 : 10080)*Size.Trees);
-            Layers[Bark].Reserve(3200*Size.Trees,9200*Size.Trees);
+            Layers[Bark].Reserve((Variant().Baigu ? 4300 : 3200)*Size.Trees,(Variant().Baigu ? 14500 : 9200)*Size.Trees);
             PlantBed(Slot,Layers);
             for (auto& Batch:Layers) Batch.Centre();
             Layers[Sprays].PrepareCanopy();

@@ -1521,3 +1521,38 @@ bash Tools/water_pair.sh Walk2 walk
 bash Tools/water_pair.sh Focus2 canopy
 python3 -B Tools/water_pair.py Saved/Yuancui/{Focus,Walk,Walk2,Focus2}.csv
 ```
+
+## 1.69 柏骨 · 池边树皮与枝领
+
+UE 5.9.0 Mac Development，Apple M4、24 GB、Metal。固定在「柏叶近看」机位 (−15322, −4976, 3788) 厘米，朝向 (−15058, −4740, 3810)，水平视野 43°。窗口 1920 × 1080，垂直同步关闭，帧率不限。两版均开启远翠和敛景，核对本机位 9 组叶冠有 3 组使用远景网格。开发版加 `-JinCiOldBaigu` 同时切回旧网格和旧材质。结果包含几何与材质的共同影响。
+
+八次独立启动按旧、新、新、旧和新、旧、旧、新分成两批。每次采集 520 帧，去掉最初 120 帧。合并每版 1,600 帧后重新计算 P95 和帧率。时间单位为毫秒。
+
+| 批次 | 版本 | 平均帧时 | 平均帧率 | P95 | GPU 时间 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 正序 | 远翠 | 24.75 | 40.41 | 27.74 | 24.35 |
+| 正序 | 柏骨 | 24.39 | 41.00 | 27.19 | 23.98 |
+| 倒序 | 远翠 | 24.46 | 40.88 | 27.08 | 24.05 |
+| 倒序 | 柏骨 | 24.28 | 41.19 | 26.84 | 23.88 |
+| 合并 | 远翠 | 24.61 | 40.64 | 27.43 | 24.20 |
+| 合并 | 柏骨 | 24.34 | 41.09 | 27.08 | 23.93 |
+
+本机位平均帧时降低 0.27 毫秒，P95 降低 0.35 毫秒。柏骨各次均值介于 23.97 至 24.59 毫秒，差异大于两版合并均值之差。没有测到明显退化，尚不足以判断稳定提速。
+
+该视角集中在南院近树，不能据此推算水镜台行走帧率。小柏几何额外增加的 20,280 个三角面中，10,816 个来自主干，9,464 个来自粗枝。材质继续使用原有两张贴图。视频逐帧采集的 30 帧每秒是播放速率。
+
+在短片第二个固定镜头中，从原始 1280 × 800 图像取两个树皮区域。左上角坐标分别为 (642, 626)、(796, 290)，大小为 32 × 30 和 33 × 12 像素。用 sharp 读取灰度值，计算 90 帧内相邻两帧的逐像素绝对差均值。两处分别为 0.539 和 0.509，满量程为 255。此项检查用于发现静止视角下的明显亮度跳变，无法排除运动时的细节闪烁。
+
+复测时为每个进程选择未用过的文件名。
+
+```bash
+set -e
+for label in Old1 New1 New2 Old2 New3 Old3 Old4 New4; do
+    mode=baigu
+    if [[ $label == Old* ]]; then mode=oldbaigu; fi
+    bash Tools/benchmark.sh "Bark$label" "$mode"
+done
+python3 -B Tools/frame_report.py --fixed-view Saved/Refine/Bark{Old,New}{1..4}.csv
+python3 -B Tools/frame_report.py --pool --fixed-view Saved/Refine/BarkOld{1..4}.csv
+python3 -B Tools/frame_report.py --pool --fixed-view Saved/Refine/BarkNew{1..4}.csv
+```

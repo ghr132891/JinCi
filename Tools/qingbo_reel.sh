@@ -9,6 +9,7 @@ case "${1:-}" in
     --quanting) name=Quanting; version=1.52; args=(-JinCiOldBaiyin -JinCiQuantingReel); midpoint=405 ;;
     --baiyin) name=Baiyin; version=1.53; args=(-JinCiOldLinting -JinCiBaiyinReel); midpoint=45 ;;
     --linting) name=Linting; version=1.54; args=(-JinCiOldYihe -JinCiLintingReel); midpoint=135 ;;
+    --baigu) name=Baigu; version=1.69; args=(-JinCiCuiyuReel -JinCiVerifyBeds); midpoint=225 ;;
     --cuiyu) name=Cuiyu; version=1.67; args=(-JinCiOldYuancui -JinCiCuiyuReel -JinCiVerifyBeds); midpoint=315 ;;
     --jianbo) name=Jianbo; version=1.64; args=(-JinCiOldLianjing -JinCiJianboReel); midpoint=135 ;;
     --qiye) name=Qiye; version=1.63; args=(-JinCiOldJianbo -JinCiQiyeReel); midpoint=135 ;;
@@ -20,7 +21,7 @@ case "${1:-}" in
     --taiting) name=Taiting; version=1.57; args=(-JinCiOldHanfang -JinCiTaitingReel); midpoint=45 ;;
     --chengting) name=Chengting; version=1.56; args=(-JinCiOldTaiting -JinCiChengtingReel); midpoint=135 ;;
     --yihe) name=Yihe; version=1.55; args=(-JinCiOldChengting -JinCiYiheReel); midpoint=45 ;;
-    *) echo "Usage: bash Tools/qingbo_reel.sh [--quanting|--baiyin|--linting|--yihe|--chengting|--taiting|--hanfang|--qingjie|--suhen|--taigen|--qinglu|--qiye|--jianbo|--cuiyu]" >&2; exit 2 ;;
+    *) echo "Usage: bash Tools/qingbo_reel.sh [--quanting|--baiyin|--linting|--yihe|--chengting|--taiting|--hanfang|--qingjie|--suhen|--taigen|--qinglu|--qiye|--jianbo|--cuiyu|--baigu]" >&2; exit 2 ;;
 esac
 base="Saved/$name"
 frames="$base/reel"
@@ -28,6 +29,20 @@ log="$base/reel.log"
 out="Saved/ArtReview/JinCi-$name-$version.mp4"
 poster="Saved/ArtReview/$version/$name.png"
 mkdir -p "$frames" "$(dirname "$poster")"
+# Both editions follow the same camera rail. Its UE capture path is fixed.
+# Keep the previous frame set intact, including on interrupted captures.
+if [[ $name == Baigu ]]; then
+    if pgrep -x UnrealEditor >/dev/null; then echo 'Close the existing UE session first'; exit 1; fi
+    mkdir -p Saved/Cuiyu
+    staging=$(mktemp -d "Saved/Baigu/capture-XXXXXX")
+    function restore_cuiyu_frames() {
+        if [[ -d Saved/Cuiyu/reel ]]; then mv Saved/Cuiyu/reel "$staging/new"; fi
+        if [[ -d "$staging/original" ]]; then mv "$staging/original" Saved/Cuiyu/reel; fi
+    }
+    if [[ -d Saved/Cuiyu/reel ]]; then mv Saved/Cuiyu/reel "$staging/original"; fi
+    trap restore_cuiyu_frames EXIT
+    mkdir Saved/Cuiyu/reel
+fi
 touch "$frames/started"
 "$ED" "$PWD/JinCi.uproject" /Game/Maps/L_JinCi_Detail \
     -game -nosound -unattended -NoSplash -NoLiveCoding -NoScreenMessages -stdout -FullStdOutLogOutput \
@@ -36,6 +51,14 @@ touch "$frames/started"
     '-ini:Engine:[DevOptions.Shaders]:bAllowCompilingThroughWorkers=False' \
     -RenderOffscreen -windowed -ResX=1280 -ResY=800 \
     -JinCiPortraits "${args[@]}" -benchmark -fps=30 -seconds=32 >"$log" 2>&1
+if [[ $name == Baigu ]]; then
+    trap - EXIT
+    restore_cuiyu_frames
+    for frame in "$staging/new"/Cuiyu_*.png; do
+        mv "$frame" "$frames/Baigu_${frame##*_}"
+    done
+    rmdir "$staging/new" "$staging"
+fi
 if grep -E 'JC_FAIL|: Error:|Fatal error:|Failed to compile Material|missing usage flag' "$log"; then exit 1; fi
 grep -E 'JC_QINGBO_END shots=450([^0-9]|$)' "$log"
 grep -Fq 'LogExit: Exiting.' "$log"
@@ -46,8 +69,8 @@ import sys
 
 text = Path(sys.argv[1]).read_text(errors="replace")
 prefix = sys.argv[2]
-mesh, water = {"Cuiyu":("Yihe","M_TaitingWater"),"Jianbo":("Yihe","M_TaitingWater"),"Qiye":("Yihe","M_TaitingWater"),"Qinglu":("Yihe","M_TaitingWater"),"Taigen":("Yihe","M_TaitingWater"),"Suhen":("Yihe","M_TaitingWater"),"Qingjie":("Yihe","M_TaitingWater"),"Hanfang":("Yihe","M_TaitingWater"),"Taiting":("Yihe","M_TaitingWater"),"Chengting":("Yihe","M_ChengtingWater"),"Yihe":("Yihe","M_YiheWater")}.get(prefix,("Tingying","M_QingboWater"))
-bank = "Taiting" if prefix in ("Cuiyu","Taiting","Hanfang","Qingjie","Suhen","Taigen","Qinglu","Qiye","Jianbo") else mesh
+mesh, water = {"Baigu":("Yihe","M_TaitingWater"),"Cuiyu":("Yihe","M_TaitingWater"),"Jianbo":("Yihe","M_TaitingWater"),"Qiye":("Yihe","M_TaitingWater"),"Qinglu":("Yihe","M_TaitingWater"),"Taigen":("Yihe","M_TaitingWater"),"Suhen":("Yihe","M_TaitingWater"),"Qingjie":("Yihe","M_TaitingWater"),"Hanfang":("Yihe","M_TaitingWater"),"Taiting":("Yihe","M_TaitingWater"),"Chengting":("Yihe","M_ChengtingWater"),"Yihe":("Yihe","M_YiheWater")}.get(prefix,("Tingying","M_QingboWater"))
+bank = "Taiting" if prefix in ("Baigu","Cuiyu","Taiting","Hanfang","Qingjie","Suhen","Taigen","Qinglu","Qiye","Jianbo") else mesh
 assert set(re.findall(r"JC_TINGYING bank=[^\r\n]+", text)) == {
     f"JC_TINGYING bank=SM_{bank}Bank lilies=SM_{mesh}Lilies wet=1"
 }, "鱼沼岸石、睡莲模型或湿痕材质异常"
@@ -55,18 +78,21 @@ assert set(re.findall(r"JC_YUZHAO meshes=[^\r\n]+", text)) == {
     f"JC_YUZHAO meshes=5 water={water} leaves=12.00 scale=1.00"
 }, "鱼沼模型、水面材质或叶面位置异常"
 names = ("Lily", "Glint", "BankFull", "Flowers", "Avenue")
-if prefix=="Cuiyu":
+if prefix in ("Baigu","Cuiyu"):
     from Tools.check_playtest import inspect_garden, inspect_apron, inspect_springs
-    inspect_garden("reel", text, ("walk",))
-    inspect_springs("reel",text,edition="Hanfang")
+    inspect_garden("reel", text, ("walk",), old_bark=prefix=="Cuiyu")
+    inspect_springs("reel",text,edition="Baigu" if prefix=="Baigu" else "Hanfang")
     inspect_apron("reel",text)
     assert "JC_LINTING_CROWN evergreen=14560 gold=6720 invalid=0" in text
-    assert "JC_SHUYING bark=111960 invalid=0" in text
+    if prefix=="Baigu":
+        assert "JC_SHUYING bark=132240 invalid=0" in text and "JC_YUANCUI enabled=1" in text
+    else:
+        assert "JC_SHUYING bark=111960 invalid=0" in text
     names = ("Pine","Needle","Crook","Rim","ShadeTree")
 elif prefix in ("Qingjie","Suhen","Taigen","Qinglu","Qiye","Jianbo"):
     from Tools.check_playtest import inspect_garden, inspect_springs
     inspect_garden("reel", text, ("walk",),old_boughs=True,old_roots=prefix not in ("Taigen","Qinglu","Qiye","Jianbo"),old_grass=prefix not in ("Qinglu","Qiye","Jianbo"),old_litter=prefix not in ("Qiye","Jianbo"))
-    inspect_springs("reel", text)
+    inspect_springs("reel", text, edition="Hanfang")
     assert "JC_QINGJIE strips=10 slabs=1834 triangles=73360" in text
     if prefix in ("Taigen","Qinglu","Qiye","Jianbo"):
         from Tools.check_playtest import inspect_channels, inspect_roots
@@ -92,7 +118,7 @@ elif prefix in ("Qingjie","Suhen","Taigen","Qinglu","Qiye","Jianbo"):
 elif prefix=="Hanfang":
     from Tools.check_playtest import inspect_garden, inspect_springs
     inspect_garden("reel", text, ("court","walk"),old_roots=True)
-    inspect_springs("reel", text)
+    inspect_springs("reel", text, edition="Hanfang")
     names = ("CourtBed","Petals","Flowers","Anthers","Ripple")
 elif prefix in ("Taiting","Chengting","Yihe"):
     from Tools.check_playtest import inspect_garden
@@ -125,6 +151,7 @@ assert views == [
     (name, frame, "-830.00" if name == "BankFull" and frame == "89" else "125.00")
     for name in names for frame in ("0", "89")
 ], f"五个机位的首尾帧或水位异常 {views}"
+if prefix=="Baigu": prefix="Cuiyu"
 shots = re.findall(rf'Tracing Screenshot "{prefix}_(\d+)" taken with size: 1280 x 800',text)
 assert shots == [f"{i:04d}" for i in range(450)], "镜头帧序列或分辨率异常"
 PYTHON
