@@ -9,7 +9,7 @@ namespace JinCiGarden
     // Resolve the variant once on the game thread, before launching any bed jobs.
     struct FVariant
     {
-        bool Qingbo=true, Quanting=true, Baiyin=true, Linting=true, Yihe=true, Chengting=true, Taiting=true, Hanfang=true, Qingjie=true, Suhen=true, Taigen=true, Qinglu=true, Qiye=true, Jianbo=true, Lianjing=true, Parallel=true;
+        bool Qingbo=true, Quanting=true, Baiyin=true, Linting=true, Yihe=true, Chengting=true, Taiting=true, Hanfang=true, Qingjie=true, Suhen=true, Taigen=true, Qinglu=true, Qiye=true, Jianbo=true, Lianjing=true, Shuying=true, Parallel=true;
         FVariant()
         {
 #if !UE_BUILD_SHIPPING
@@ -29,6 +29,7 @@ namespace JinCiGarden
             Qiye=Qinglu && !FParse::Param(Cmd,TEXT("JinCiOldQiye"));
             Jianbo=Qiye && !FParse::Param(Cmd,TEXT("JinCiOldJianbo"));
             Lianjing=Jianbo && !FParse::Param(Cmd,TEXT("JinCiOldLianjing"));
+            Shuying=Lianjing && !FParse::Param(Cmd,TEXT("JinCiOldShuying"));
             Parallel=Quanting && !FParse::Param(Cmd,TEXT("JinCiSerialBeds"));
 #endif
         }

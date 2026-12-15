@@ -56,7 +56,7 @@ assert set(re.findall(r"JC_YUZHAO meshes=[^\r\n]+", text)) == {
 names = ("Lily", "Glint", "BankFull", "Flowers", "Avenue")
 if prefix in ("Qingjie","Suhen","Taigen","Qinglu","Qiye","Jianbo"):
     from Tools.check_playtest import inspect_garden, inspect_springs
-    inspect_garden("reel", text, ("walk",),old_roots=prefix not in ("Taigen","Qinglu","Qiye","Jianbo"),old_grass=prefix not in ("Qinglu","Qiye","Jianbo"),old_litter=prefix not in ("Qiye","Jianbo"))
+    inspect_garden("reel", text, ("walk",),old_boughs=True,old_roots=prefix not in ("Taigen","Qinglu","Qiye","Jianbo"),old_grass=prefix not in ("Qinglu","Qiye","Jianbo"),old_litter=prefix not in ("Qiye","Jianbo"))
     inspect_springs("reel", text)
     assert "JC_QINGJIE strips=10 slabs=1834 triangles=73360" in text
     if prefix in ("Taigen","Qinglu","Qiye","Jianbo"):

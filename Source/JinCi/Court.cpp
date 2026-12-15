@@ -371,6 +371,7 @@ void ACourtRunner::BeginPlay()
     {
         Capturing=true;
         Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiTarnStudy")) ? 170 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiShuyingStudy")) ? 422 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiJianboStudy")) ? 418 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiJianboReel")) ? 419 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiJianboProbe")) ? 420 :
@@ -509,6 +510,8 @@ void ACourtRunner::BeginPlay()
             {
                 UE_LOG(LogTemp,Display,TEXT("JC_TRACK paper frames=100"));
             }
+            else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiShuyingBench")))
+                ArtCamera({-15322,-4976,3788},{-15058,-4740,3810},43);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiJianboBench")))
                 ArtCamera({-20125,-244,3710},{-19785,15,3613},65);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiQingluBench")))
@@ -2034,7 +2037,7 @@ void ACourtRunner::TakeProof(float Dt)
         ++TestInput;
         return;
     }
-    if (Stage>=392 && Stage<=419)
+    if ((Stage>=392 && Stage<=419) || Stage==422)
     {
         // Stay on the playable map. All cameras use the same animated foliage
         // and tide as play. The approach is loaded once after the last pond shot.
@@ -2126,7 +2129,11 @@ void ACourtRunner::TakeProof(float Dt)
             {TEXT("Carving"),{-19843,833,3830},{-19374,595,3615},64},
             {TEXT("SideStage"),{-19690,-1020,3792},{-19642,37,3644},69},
             {TEXT("Overhang"),{-20146,310,3670},{-19478,73,3720},68},
-            {TEXT("ReturnStage"),{-19090,162,3788},{-19778,26,3664},73}
+            {TEXT("ReturnStage"),{-19090,162,3788},{-19778,26,3664},73},
+            {TEXT("Crook"),{-15305,-4568,3720},{-15058,-4740,3778},51},
+            {TEXT("Canopy"),{-12610,-3162,3718},{-12410,-2850,3780},60},
+            {TEXT("ShadeTree"),{-13650,-3030,3775},{-12410,-2850,3760},67},
+            {TEXT("Rim"),{-14760,-5170,3790},{-15058,-4740,3900},43}
         };
         constexpr int32 QingboCount=15;
         constexpr int32 Reel[]={1,3,5,8,12};
@@ -2170,7 +2177,10 @@ void ACourtRunner::TakeProof(float Dt)
         constexpr int32 JianboViews[]={79,80,81,82,83,84,85,86,32,24,13,14};
         constexpr int32 JianboReel[]={79,80,81,82,86};
         const bool Theatre=Stage==418 || Stage==419;
-        if (Theatre) Order=Movie ? MakeConstArrayView(JianboReel) : MakeConstArrayView(JianboViews);
+        constexpr int32 ShuyingViews[]={25,26,87,88,89,90,29,27,79,80,13,14};
+        const bool Boughs=Stage==422;
+        if (Boughs) Order=MakeConstArrayView(ShuyingViews);
+        else if (Theatre) Order=Movie ? MakeConstArrayView(JianboReel) : MakeConstArrayView(JianboViews);
         else if (Litter) Order=Movie ? MakeConstArrayView(QiyeReel) : MakeConstArrayView(QiyeViews);
         else if (Blades) Order=Movie ? MakeConstArrayView(QingluReel) : MakeConstArrayView(QingluViews);
         else if (Roots) Order=Movie ? MakeConstArrayView(TaigenReel) : MakeConstArrayView(TaigenViews);
@@ -2197,7 +2207,7 @@ void ACourtRunner::TakeProof(float Dt)
         const auto& V=Views[At];
         if (Offset==-32)
         {
-            if (At==8 || ((Trees || Bankside || Stones || Streams || Roots || Blades || Litter || Theatre) && Take==0)) { ReturnToStart(true); OpenApproach(false); }
+            if (At==8 || ((Trees || Bankside || Stones || Streams || Roots || Blades || Litter || Theatre || Boughs) && Take==0)) { ReturnToStart(true); OpenApproach(false); }
             auto* PC=CastChecked<APlayerController>(Controller);
             if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
             ArtCamera(V.Eye,V.Target,V.Fov);
@@ -2214,7 +2224,8 @@ void ACourtRunner::TakeProof(float Dt)
                 UE_LOG(LogTemp,Display,TEXT("JC_QINGBO_VIEW %s frame=%d tide=%.2f"),V.Label,
                     Offset,WaterLilies.IsValid() ? WaterLilies->GetComponentLocation().Z : -999.);
             FString Name;
-            if (Theatre && !Movie) Name=FString::Printf(TEXT("Jianbo/study/JinCi_%s.png"),V.Label);
+            if (Boughs) Name=FString::Printf(TEXT("Shuying/study/JinCi_%s.png"),V.Label);
+            else if (Theatre && !Movie) Name=FString::Printf(TEXT("Jianbo/study/JinCi_%s.png"),V.Label);
             else if (Litter && !Movie) Name=FString::Printf(TEXT("Qiye/study/JinCi_%s.png"),V.Label);
             else if (Blades && !Movie) Name=FString::Printf(TEXT("Qinglu/study/JinCi_%s.png"),V.Label);
             else if (Roots && !Movie) Name=FString::Printf(TEXT("Taigen/study/JinCi_%s.png"),V.Label);
@@ -3548,11 +3559,20 @@ void ACourtHUD::DrawHUD()
         const bool Lesson=FVector::Dist2D(At,River::Paper)<780;
         if (Lesson)
         {
-            Box(W/2-195,24,390,92,Ink);
-            Text(R->Locked==23 ? TEXT("水镜纸偶   /   已锁定") : TEXT("水 镜 纸 偶"),W/2,33,Gold,1.24f,true);
+            // Keep the stage plaque and the timing rings unobstructed. The
+            // lesson sits below the current objective, including on revisits.
+            const bool Side=JinCiGarden::Variant().Shuying;
+            const float X=Side ? W-383 : W*.5f-195;
+            const float Y=Side ? (Low ? 144 : 114) : 24;
+            const float Width=Side ? 357 : 390;
+            const float Label=Side ? X+21 : W*.5f;
             const bool Relock=(Book.Hint()==1 || Book.Hint()==2) && R->Locked!=23 && Book.Warning<=0;
-            Text(Relock ? TEXT("按 F 重新锁定，接着试印") : River::Tips[Book.Hint()],W/2,67,Paper,1.14f,true);
-            if (Book.Warning>0) Gauge(W/2-156,98,312,Book.Warning/Book.Duration,Jade);
+            const bool Pulse=Book.Warning>0;
+            Box(X,Y,Width,Side && !Pulse ? 79 : 92,Ink);
+            if (Side) Box(X+Width-3,Y,3,Pulse ? 92 : 79,Pulse ? Jade : Gold);
+            Text(R->Locked==23 ? TEXT("水镜纸偶   /   已锁定") : TEXT("水 镜 纸 偶"),Label,Y+9,Gold,1.24f,!Side);
+            Text(Relock ? TEXT("按 F 重新锁定，接着试印") : River::Tips[Book.Hint()],Label,Y+43,Paper,1.14f,!Side);
+            if (Pulse) Gauge(X+(Side ? 21 : 39),Y+74,Side ? Width-42 : 312,Book.Warning/Book.Duration,Jade);
         }
         if (R->Prompt().IsEmpty())
         {

@@ -13,7 +13,8 @@ DETAIL = ROOT / "Content" / "Maps" / "L_JinCi_Detail.umap"
 LEGACY_GARDEN = {"walk": (40, 291218), "court": (8, 23132)}
 QINGBO_GARDEN = {"walk": (40, 822994), "court": (8, 62932)}
 SUHEN_GARDEN = {"walk": (40, 915378), "court": (8, 75156)}
-GARDEN = {"walk": (40, 1041522), "court": (8, 75156)}
+LIANJING_GARDEN = {"walk": (40, 1041522), "court": (8, 75156)}
+GARDEN = {"walk": (40, 1080444), "court": (8, 75156)}
 QINGLU_GARDEN = {"walk": (40, 1012130), "court": (8, 75156)}
 TAIGEN_GARDEN = {"walk": (40, 938658), "court": (8, 75156)}
 
@@ -24,11 +25,11 @@ def require(ok, message):
 
 
 def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, old_shrubs=False,
-                   old_roots=False, old_grass=False, old_litter=False):
+                   old_roots=False, old_grass=False, old_litter=False, old_boughs=False):
     # Replaying an earlier version disables all its successors too.
     versions = ((old_garden, LEGACY_GARDEN), (old_shrubs, QINGBO_GARDEN),
                 (old_roots, SUHEN_GARDEN), (old_grass, TAIGEN_GARDEN),
-                (old_litter, QINGLU_GARDEN))
+                (old_litter, QINGLU_GARDEN), (old_boughs, LIANJING_GARDEN))
     geometry = next((scene for enabled, scene in versions if enabled), GARDEN)
     # Pose applies the matching daylight immediately before requesting the visible beds.
     pair = "JC_QINIAN baseline original=1" if old_tree else "JC_QINIAN ready=1 meshes=3 collision=0 original=0"
@@ -454,6 +455,10 @@ def main(*, scene_only=False):
     require(view and 1496 < float(view[1]) < float(view[2])-100, "入场机位被高阁外墙遮挡或过于接近沈汀")
     require(proof.index("JC_LIGHT region=loft") < view.start() <
             proof.find("JC_LIGHT region=sanctuary",view.end()), "退出梁廊后未恢复内殿光照")
+    paper = proof.split('Tracing Screenshot "JinCi_Paper"', 1)[0].rsplit('Tracing Screenshot "', 1)[-1]
+    require("JC_MOTION 3 aim=23" in paper and
+            re.findall(r"JC_LESSON learned=(\d+) life=(\d+)", paper) == [("1", "100"), ("3", "100")],
+            "水镜台截图缺少纸偶锁定、无伤施印或回响教学")
     shots = re.findall(r'Tracing Screenshot "(JinCi_\w+)"', proof)
     command = (ROOT / "Tools/jinci.sh").read_text()
     expected = ["JinCi_" + s for s in re.search(r"for image in (Start [^;]+); do", command)[1].split()]

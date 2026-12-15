@@ -1417,3 +1417,40 @@ bash Tools/water_pair.sh MoveA track
 python3 -B Tools/water_pair.py Saved/Lianjing/{PondA,CloseA,MoveA}.csv
 python3 -B -m unittest Prep.UE59.test_water_pair Prep.UE59.test_frame_report
 ```
+
+## 1.66 疏影 · 南院池边柏树近景
+
+2026 年 12 月 15 日，Apple M4、24 GB、UE 5.9.0 Mac Development、Metal。固定在「柏叶近看」机位 (−15322, −4976, 3788) 厘米，朝向 (−15058, −4740, 3810)，水平视野 43°。精细模式，1920 × 1080 窗口，关闭垂直同步与帧率上限。关闭 HUD、输入与存档。新旧版本均使用敛景的投影策略和鉴波的水面。
+
+每次独立启动采集 520 帧，去掉开头 120 帧后每次保留 400 帧。先按旧、新、新、旧顺序运行，再按新、旧、旧、新顺序复测。两版各 1,600 帧，跨八次采集检查相机位置和方向。P95 取帧耗从低到高排列后的第 95 百分位，时间均以毫秒计。
+
+| 批次 | 版本 | 平均帧耗 | 平均帧率 | P95 | GPU 时间 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 正序 | 敛景 | 23.44 | 42.66 | 49.01 | 23.03 |
+| 正序 | 疏影 | 17.69 | 56.54 | 20.36 | 17.32 |
+| 倒序 | 敛景 | 17.48 | 57.22 | 18.96 | 17.09 |
+| 倒序 | 疏影 | 17.66 | 56.63 | 19.24 | 17.27 |
+| 合并 | 敛景 | 20.46 | 48.88 | 25.33 | 20.06 |
+| 合并 | 疏影 | 17.67 | 56.58 | 19.98 | 17.30 |
+
+| 敛景 1 | 疏影 1 | 疏影 2 | 敛景 2 | 疏影 3 | 敛景 3 | 敛景 4 | 疏影 4 |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 21.83 | 16.66 | 18.72 | 25.05 | 18.13 | 17.50 | 17.45 | 17.18 |
+
+八次采集均有 13 组植被投影，平均场景实例数均为 4,184。敛景第 2 次的 P95 为 62.60 毫秒，合并统计保留了这次卡顿。倒序复测的疏影平均帧耗反而多 0.18 毫秒。两批差值方向不同，不能认为增加曲面后帧率有所提高。此次优先改善柏树近景轮廓，新增三角面约占步道植被原总数的 3.74%。当前采样仅覆盖近景固定镜头，未证明整条路线能稳定达到 60 帧。
+
+### 复测方法
+
+每次选用新的标签前缀，避免覆盖既有采样。以下命令在工程根目录用 Bash 运行。
+
+```bash
+set -e
+for label in Old1 New1 New2 Old2 New3 Old3 Old4 New4; do
+    mode=shuying
+    if [[ $label == Old* ]]; then mode=oldshuying; fi
+    bash Tools/benchmark.sh "Pine$label" "$mode"
+done
+python3 -B Tools/frame_report.py --fixed-view Saved/Refine/Pine{Old,New}{1..4}.csv
+python3 -B Tools/frame_report.py --pool --fixed-view Saved/Refine/PineOld{1..4}.csv
+python3 -B Tools/frame_report.py --pool --fixed-view Saved/Refine/PineNew{1..4}.csv
+```
