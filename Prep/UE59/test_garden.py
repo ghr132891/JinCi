@@ -128,7 +128,7 @@ class GardenTest(unittest.TestCase):
         check.DETAIL.touch()
         check.BINARY.touch()
 
-    def log(self, body, rig="JC_PILGRIM mesh=SK_ShenTingZhaolin collision=0", columns=COLUMNS):
+    def log(self, body, rig="JC_PILGRIM mesh=SK_ShenTingYanqing collision=0", columns=COLUMNS):
         path = check.PROOF / "route.txt"
         path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + columns + body + "LogExit: Exiting.\n")
         return path
@@ -219,16 +219,17 @@ class GardenTest(unittest.TestCase):
                         "JC_PILGRIM mesh=SK_ShenTingLangyu collision=0",
                         "JC_PILGRIM mesh=SK_ShenTingLingxiao collision=0",
                         "JC_PILGRIM mesh=SK_ShenTingQingheng collision=0",
-                        "JC_PILGRIM mesh=SK_ShenTingZhaolin collision=1"):
+                        "JC_PILGRIM mesh=SK_ShenTingZhaolin collision=0",
+                        "JC_PILGRIM mesh=SK_ShenTingYanqing collision=1"):
             self.log(ROUTE, invalid)
             with self.subTest(rig=invalid), self.assertRaisesRegex(ValueError, "沈汀"):
                 check.inspect_log("route")
 
     def test_hero_consistent_across_spawns(self):
-        current = line(0, "JC_PILGRIM mesh=SK_ShenTingZhaolin collision=0")
-        baseline = line(1, "JC_PILGRIM mesh=SK_ShenTingQingheng collision=0")
+        current = line(0, "JC_PILGRIM mesh=SK_ShenTingYanqing collision=0")
+        baseline = line(1, "JC_PILGRIM mesh=SK_ShenTingZhaolin collision=0")
         check.inspect_hero("current", current + current)
-        check.inspect_hero("oldqingheng", baseline + baseline, "Qingheng")
+        check.inspect_hero("oldzhaolin", baseline + baseline, "Zhaolin")
         for second in (baseline, current.replace("collision=0", "collision=1")):
             with self.subTest(second=second), self.assertRaisesRegex(ValueError, "沈汀"):
                 check.inspect_hero("mixed", current + second)

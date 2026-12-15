@@ -804,8 +804,8 @@ python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/LangyingNew[12
 
 ```bash
 bash Tools/benchmark.sh ZhaolinOld1 oldqingheng
-bash Tools/benchmark.sh ZhaolinNew1 court
-bash Tools/benchmark.sh ZhaolinNew2 court
+bash Tools/benchmark.sh ZhaolinNew1 oldzhaolin
+bash Tools/benchmark.sh ZhaolinNew2 oldzhaolin
 bash Tools/benchmark.sh ZhaolinOld2 oldqingheng
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/ZhaolinOld[12].csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/ZhaolinNew[12].csv
@@ -863,4 +863,30 @@ bash Tools/benchmark.sh RecheckNew2 sanctuary
 bash Tools/benchmark.sh RecheckOld2 oldqiguang
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/RecheckOld[12].csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/RecheckNew[12].csv
+```
+
+## 1.47 沈汀 · 砚青
+
+2026 年 12 月 15 日，Apple M4、24 GB，UE 5.9 Mac Development，Metal，1920 × 1080。献殿高水位，背向机位（−4593.9233，84，673.6093），俯角 10°。同一次编译，旧版参数 `-JinCiOldZhaolin` 仅切换沈汀的蒙皮网格和材质。分四个进程按旧、新、新、旧次序计时。每次去掉 520 帧中的前 120 帧，合并每个版本的 800 帧后再计算分位数。
+
+| 版本 | 帧数 | 平均帧时 ms | 平均 FPS | P95 ms | GPU ms | 游戏线程 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| YanqingOld1 | 400 | 20.73 | 48.24 | 22.48 | 20.37 | 1.44 |
+| YanqingOld2 | 400 | 21.01 | 47.60 | 22.58 | 20.60 | 1.45 |
+| 照临合并 | 800 | 20.87 | 47.91 | 22.51 | 20.48 | 1.44 |
+| YanqingNew1 | 400 | 20.60 | 48.54 | 22.24 | 20.25 | 1.41 |
+| YanqingNew2 | 400 | 21.10 | 47.40 | 22.78 | 20.71 | 1.42 |
+| 砚青合并 | 800 | 20.85 | 47.97 | 22.67 | 20.48 | 1.41 |
+
+新增 3,730 个三角面，约 1.09%。平均帧时相差 0.02 毫秒，P95 增加 0.16 毫秒。两版的平均 GPU 帧时均为 20.48 毫秒。单次测试间的波动大于合并后的差值。此处只反映第三人称背影，不说明正脸特写、快速转身或打包版的性能。
+
+在工程根目录运行。若记录名已用过，给四轮换一组新名称。
+
+```sh
+bash Tools/benchmark.sh YanqingOld1 oldzhaolin
+bash Tools/benchmark.sh YanqingNew1 court
+bash Tools/benchmark.sh YanqingNew2 court
+bash Tools/benchmark.sh YanqingOld2 oldzhaolin
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/YanqingOld[12].csv
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/YanqingNew[12].csv
 ```

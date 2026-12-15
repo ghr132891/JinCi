@@ -143,7 +143,7 @@ def sculpts(mesh):
 def iris_visibility(mesh, xyz, targets):
     """Cast frontal rays through each iris as both shape keys vary.
 
-    Zhaolin, Qingheng, Lingxiao, Huaijin, Langyu, Jiyue, Heng, Lan and Yun use the Lacquer slot for the iris, Skin for both lids and glints.
+    Yanqing, Zhaolin, Qingheng, Lingxiao, Huaijin, Langyu, Jiyue, Heng, Lan and Yun use the Lacquer slot for the iris, Skin for both lids and glints.
     Restrict the cast to the central eye so no fringe or ear is in view.
     """
     from mathutils.bvhtree import BVHTree
@@ -348,6 +348,35 @@ def sleeve_clearance(mesh, weights, bind, samples):
     print('JC_ST_SLEEVES', count, 'overlaps=0', flush=True)
 
 
+def temple_coverage(mesh, xyz, label):
+    """Check the part above each ear where the foundation meets the locks.
+
+    The blink, brow and head movement do not affect this neutral-pose test.
+    Sample only the temple band. The scalp can show at the front part.
+    """
+    from math import cos, sin, radians
+    from mathutils.bvhtree import BVHTree
+
+    data = mesh.data
+    tri = read(data.loop_triangles, 'vertices', 3, np.int32)
+    slot = read(data.loop_triangles, 'material_index', 1, np.int32).ravel()
+    hair = data.materials.find('Lacquer')
+    mask = (xyz[tri, 2] > 68.).all(axis=1)
+    surface = BVHTree.FromPolygons(xyz.tolist(), tri[mask].tolist(), all_triangles=True)
+    materials = slot[mask]
+    misses = []
+    for side in (-1, 1):
+        for degree in range(75, 90):
+            angle = radians(degree) * side
+            x, y = cos(angle), sin(angle)
+            for height_mm in range(740, 770):
+                point = (18. * x, 18. * y, .1 * height_mm)
+                hit = surface.ray_cast(point, (-x, -y, 0.), 17.)[2]
+                if hit is None or materials[hit] != hair:
+                    misses.append((side, degree, height_mm))
+    print('JC_ST_TEMPLES', label, 'rays=900 uncovered=%d' % len(misses), flush=True)
+    assert not misses, (label, misses[:5])
+
 def check(source, fbx, manifest):
     bind = json.loads(manifest.read_text())
     b.ops.wm.open_mainfile(filepath=str(REFERENCE), load_ui=False, use_scripts=False)
@@ -363,18 +392,20 @@ def check(source, fbx, manifest):
     np.testing.assert_allclose(rest(rig, bind), rest_pose, atol=1e-5)
     assert not rig.data.bones['Waist'].use_connect
     expected = diagnose(mesh, rig, bind, 'SOURCE')
+    if 'Yanqing' in fbx.name:
+        temple_coverage(mesh, expected[0], 'SOURCE')
     faces=sculpts(mesh)
-    if any(model in fbx.name for model in ('Heron', 'Jade', 'Yun', 'Lan', 'Heng', 'Jiyue', 'Langyu', 'Huaijin', 'Lingxiao', 'Qingheng', 'Zhaolin')):
+    if any(model in fbx.name for model in ('Heron', 'Jade', 'Yun', 'Lan', 'Heng', 'Jiyue', 'Langyu', 'Huaijin', 'Lingxiao', 'Qingheng', 'Zhaolin', 'Yanqing')):
         assert faces
     samples = {}
     for key, bones, points in poses(rig, bind, mesh):
         np.testing.assert_allclose(bones, moves[key], atol=1e-4, err_msg=str(key))
         samples[key] = points
-    highlight_check=any(model in fbx.name for model in ('Zhaolin','Qingheng','Lingxiao','Huaijin','Langyu','Jiyue','Heng'))
+    highlight_check=any(model in fbx.name for model in ('Yanqing','Zhaolin','Qingheng','Lingxiao','Huaijin','Langyu','Jiyue','Heng'))
     detailed_eyes=highlight_check or 'Lan' in fbx.name
     if detailed_eyes:
         sleeve_clearance(mesh, expected[1], bind, samples)
-    if 'Zhaolin' in fbx.name or 'Qingheng' in fbx.name or 'Lingxiao' in fbx.name or 'Huaijin' in fbx.name:
+    if 'Yanqing' in fbx.name or 'Zhaolin' in fbx.name or 'Qingheng' in fbx.name or 'Lingxiao' in fbx.name or 'Huaijin' in fbx.name:
         collar_clearance(mesh, expected[0], samples)
     for clip in CLIPS:
         frames = [v for (name, _), v in samples.items() if name == clip]
@@ -390,13 +421,15 @@ def check(source, fbx, manifest):
     assert not b.data.actions
     np.testing.assert_allclose(rest(rig, bind), rest_pose, atol=1e-4)
     actual = diagnose(mesh, rig, bind, 'FBX')
+    if 'Yanqing' in fbx.name:
+        temple_coverage(mesh, actual[0], 'FBX')
     reopened=sculpts(mesh)
     assert faces.keys()==reopened.keys()
     if detailed_eyes or 'Yun' in fbx.name:
         iris_visibility(mesh, actual[0], reopened)
     if detailed_eyes:
         iris_angles(mesh, actual[0], reopened, glints=highlight_check)
-    if any(model in fbx.name for model in ('Zhaolin','Qingheng','Lingxiao', 'Huaijin', 'Langyu', 'Jiyue')):
+    if any(model in fbx.name for model in ('Yanqing','Zhaolin','Qingheng','Lingxiao', 'Huaijin', 'Langyu', 'Jiyue')):
         fringe_clearance(mesh, actual[0], reopened)
     for name,coords in faces.items():
         np.testing.assert_allclose(coords,reopened[name],atol=.0001)
