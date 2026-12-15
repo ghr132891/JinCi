@@ -97,9 +97,9 @@ namespace WalkGarden
     };
 
     enum Form { Block, RoundPost, Bead, Roof, Eaves, Shades, Colonnade, Pagoda, Pavilion,
-                Doors, Lamp, Vessel, Inscription, TunnelArch, ShapeCount };
-    enum Tint { Bank, Chalk, SlateTrim, Cedar, Planks, Scroll, Brass, InlaidJade, Ink, Flame, Spring, Native, CourtStone, TintCount };
-    constexpr int WalkBatchCount=int(ShapeCount)*int(TintCount);
+                Doors, Lamp, Vessel, Inscription, TunnelArch, ShapeCount, CopingTile=ShapeCount };
+    enum Tint { Bank, Chalk, SlateTrim, Cedar, Planks, Scroll, Brass, InlaidJade, Ink, Flame, Spring, Native, CourtStone, Limewash, TintCount };
+    constexpr int WalkBatchCount=(int(CopingTile)+1)*int(TintCount);
     const FVector Base(0,0,3600);
 }
 
@@ -522,24 +522,59 @@ void ATempleWalk::Build()
 
     // Brick screen walls and slate copings. Leave two real entrances to
     // each side garden so that a full loop returns to the central axis.
+    auto* Tiles=Style.Yuyuan ? LoadObject<UStaticMesh>(nullptr,
+        TEXT("/Game/Yuyuan/SM_YuyuanTiles.SM_YuyuanTiles")) : nullptr;
+    auto* Lime=Style.Yuyuan ? LoadObject<UMaterialInterface>(nullptr,
+        TEXT("/Game/Yuyuan/M_YuyuanLime.M_YuyuanLime")) : nullptr;
+    const bool Capped=Tiles && Lime;
+    int32 WallCount=0;
     auto Wall=[&](FVector A,FVector B,double H)
     {
         const FQuat Q=(B-A).Rotation().Quaternion();
         const double Length=(B-A).Size();
         const FVector Mid=(A+B)*.5;
         Solid(Mid+Up*(H*.5),{Length,92,H+92},Q);
-        Box(Mid+Up*(H*.5),{Length,78,H},Chalk,Q);
-        Box(Mid+Up*38,{Length,95,79},SlateTrim,Q);
+        Box(Mid+Up*(H*.5),{Length,78,H},Capped ? Limewash : Chalk,Q);
+        Box(Mid+Up*38,{Length,95,79},Capped ? Limewash : SlateTrim,Q);
         Box(Mid+Up*(H-14),{Length,102,16},Cedar,Q);
-        Box(Mid+Up*(H+10),{Length,136,32},SlateTrim,Q);
-        Box(Mid+Up*(H+34),{Length,58,19},InlaidJade,Q);
+        if (Capped)
+        {
+            ++WallCount;
+            Box(Mid+Up*77,{Length,101,5},SlateTrim,Q);
+            Box(Mid+Up*9,{Length,103,18},SlateTrim,Q);
+            Box(Mid+Up*(H-4),{Length,118,9},SlateTrim,Q);
+            // The continuous roof bed casts the shadow and remains at distance.
+            // Fit whole modules between jambs without moving either entrance.
+            for (double Side : {-1.,1.})
+                Box(Mid+Q.RotateVector({0,Side*33.,H+12.5}),{Length,71,9},SlateTrim,
+                    Q*FQuat(FVector::ForwardVector,-Side*FMath::Atan(.355)));
+            Box(Mid+Up*(H+27),{Length,15,24},SlateTrim,Q);
+            const int32 Runs=FMath::RoundToInt(Length/288.);
+            for (int32 I=0;I<Runs;++I)
+                Place(CopingTile,A+(B-A)*((I+.5)/Runs)+Up*H,{Length/(288.*Runs),1,1},Q);
+        }
+        else
+        {
+            Box(Mid+Up*(H+10),{Length,136,32},SlateTrim,Q);
+            Box(Mid+Up*(H+34),{Length,58,19},InlaidJade,Q);
+        }
         const int N=FMath::Max(1,int(FMath::RoundToInt(Length/650)));
         for (int I=0;I<N;++I)
         {
             const FVector C=A+(B-A)*((I+.5)/N);
             Box(C+Up*(H*.5),{62,92,H},Bank,Q);
-            Box(C+Up*(H+29),{86,149,23},SlateTrim,Q);
-            Box(C+Up*(H+46),{48,88,17},InlaidJade,Q);
+            if (Capped)
+            {
+                Box(C+Up*44,{76,107,72},Limewash,Q);
+                Box(C+Up*82,{82,112,7},Bank,Q);
+                Box(C+Up*(H-28),{74,102,12},SlateTrim,Q);
+                Box(C+Up*(H-18),{84,112,9},Bank,Q);
+            }
+            else
+            {
+                Box(C+Up*(H+29),{86,149,23},SlateTrim,Q);
+                Box(C+Up*(H+46),{48,88,17},InlaidJade,Q);
+            }
         }
     };
     Wall({-31600,-2500,0},{-31600,2500,0},565);
@@ -947,8 +982,15 @@ void ATempleWalk::Build()
             Mesh->SetCastShadow(false);
         if (Type==Lamp || Type==Bead) Mesh->SetCullDistances(6900,9000);
         if (Type==Shades) Mesh->SetCullDistances(10500,14700);
-        Mesh->SetStaticMesh(Shapes[Type]);
-        if (I%TintCount==CourtStone) Mesh->SetMaterial(0,CourtMaterial);
+        if (Type==CopingTile)
+        {
+            Mesh->SetCastShadow(false);
+            Mesh->SetCullDistances(0,8200);
+            Mesh->SetStaticMesh(Tiles);
+        }
+        else Mesh->SetStaticMesh(Shapes[Type]);
+        if (I%TintCount==Limewash) Mesh->SetMaterial(0,Lime);
+        else if (I%TintCount==CourtStone) Mesh->SetMaterial(0,CourtMaterial);
         else if (I%TintCount!=Native) Mesh->SetMaterial(0,Surfaces[I%TintCount]);
         if (I/TintCount==Shades) Mesh->SetMaterial(2,Surfaces[Flame]);
         Mesh->AddInstances(Group,false,false,false);
@@ -988,6 +1030,11 @@ void ATempleWalk::Build()
             }
         }
         Mesh->RegisterComponent();
+        if (Type==CopingTile)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_YUYUAN walls=%d modules=%d lime=%s collision=%d shadow=%d"),
+                WallCount,Mesh->GetInstanceCount(),*Lime->GetName(),int32(Mesh->GetCollisionEnabled()),int32(Mesh->CastShadow));
+        }
         Parts.Add(Mesh);
         Instances+=Group.Num();
     }

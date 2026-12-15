@@ -402,3 +402,39 @@ E="/Users/Shared/Epic Games/UE_5.9/Engine"
     -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail -JinCiYanyingApply \
     -run=pythonscript -script="$PWD/Tools/yanying_import.py" -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
 ```
+
+## 1.72 雨垣 · 水镜台沿线的瓦顶院墙
+
+**参考与范围**　[《人民日报海外版》对晋祠博物馆的采访](https://paper.people.com.cn/rmrbhwb/html/2024-10/08/content_26083990.htm)记录了从东门经水镜台、献殿抵达鱼沼的次序，也说明了献殿通透的形制。这次调整只涉及游戏步道和两侧支院的围墙，保留了原有门洞和献殿的开敞空间。瓦件分工参考[《瓦石营造·砖瓦研究》](https://lhsr.sh.gov.cn/jnylwh/20221008/8d6e46b5544149ad9da6d6779bb52564.html)，滴水的尖形轮廓参照[山西高平市政府的滴水檐图解](https://sxgp.gov.cn/zjgp/fjms_425/202505/t20250502_2137872.shtml)。围墙位置、瓦件和墙脚的尺寸、老化程度都是游戏设计值，未对晋祠实物进行测绘。
+
+**玩家视角**　从中轴望向北院，墙体上沿多了暗青色的细齿和窄脊。靠近时能看到筒瓦末端的圆边、下凹的瓦沟、尖形滴水和分段的脊瓦。背光处用墩座、压条和青砖分开墙根与石路，门洞中仍能辨认来路。瓦口取代了先前的方条和连续绿色嵌边。对照页中的「双坡压顶」是抬高的检视镜头，其他镜头同时覆盖近处和正常游玩距离。
+
+**网格**　[Blender 生成器](../Tools/yuyuan_tiles.py)生成 `SM_YuyuanTiles`，一段长 288 厘米，双面各有 12 列瓦，瓦口沿中心向外挑出约 73 厘米。单段用 3,540 个三角面和一个材质槽，复用原有烧陶材质与逐面色差。沿每段墙长取最近的整数个模块并等比调整纵向间距。14 段墙共 344 个实例，合并成一个实例组件，约 121.8 万个三角面为剔除前上限。距观察点 82 米后剔除细瓦，保留坡面、压条与屋脊。连续底座承担投影，细瓦不单独投影、不参与碰撞、重叠检测或导航。远距切换为直接剔除，越过阈值时细部可能轻微跳变。
+
+**墙面**　[UE 导入器](../Tools/yuyuan_import.py)创建 `M_YuyuanLime`，复用石灰岩颜色与法线纹理，以步道标高 3,600 厘米为基准，从世界坐标沿墙身投射。砖缝按约 37 × 9.5 厘米的错缝排列，在远处用像素覆盖宽度软化。灰泥剥落、毛细湿痕和苔色沿墙高及水平位置变化。首轮实拍的雨痕呈规则直条，复拍版降低了流痕对比度，用大尺度起伏打散潮线。砖缝和湿痕由材质表现，墩柱、基座和压条具有实际厚度。新材质仅绑定围墙，其他粉墙、阶石和桥柱继续使用原材质。
+
+**实机验收**　开发版用 `-JinCiOldYuyuan` 单独切回檐影版。两边的步道支撑数均为 136，保留原朝向、门洞、40 批植被、纸偶倒影和动态屋顶投影。新版实机日志要求 `JC_YUYUAN walls=14 modules=344 lime=M_YuyuanLime collision=0 shadow=0`，同时检查实际材质编译和实例网格支持。缺件时[装配逻辑](../Source/JinCi/TempleWalk.cpp)回退到旧墙，回归脚本会报告缺件。
+
+```bash
+set -e
+for side in before after serial
+do
+    bash Tools/quanting_study.sh "$side" --yuyuan
+done
+node Tools/qingbo_compare.mjs --yuyuan --check
+```
+
+输出 `Saved/ArtReview/JinCi-Yuyuan-1.72.html`，内含 23 组 1600 × 1000 实机画面。检查器要求瓦当、压顶、灰泥和墙脚四个近景中，任一颜色通道相差超过 8 级的像素占比在新旧对照中超过 6%，串行与并行复拍之间低于 0.5%。检查用于发现材质未生效或复拍不稳定，画面质量仍需目视复核。[南院固定机位帧耗](Performance.md)
+
+### 重建与复验
+
+项目已带两件资产。用下列命令从工程根目录生成中间文件并补齐缺件。省略 `-JinCiYuyuanApply` 时只核验已有资产。仅在明确需要更新已存在的灰泥材质并已保存编辑时，同时加 `-JinCiYuyuanRebuild`，会重建该材质图。脚本不会覆盖已有瓦顶网格。
+
+```bash
+set -e
+/Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --python-exit-code 1 --python Tools/yuyuan_tiles.py
+E="/Users/Shared/Epic Games/UE_5.9/Engine"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+    -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail -JinCiYuyuanApply \
+    -run=pythonscript -script="$PWD/Tools/yuyuan_import.py" -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+```

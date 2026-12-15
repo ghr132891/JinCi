@@ -92,6 +92,16 @@ def inspect_paper_motion(name, text):
             f"{name} 纸偶倒影没有升降或转向")
 
 
+def inspect_walls(name, text, *, legacy=False):
+    count = text.count("JC_TEMPLE_WALK pieces=")
+    rows = re.findall(r"JC_YUYUAN [^\r\n]+", text)
+    expected = "JC_YUYUAN walls=14 modules=344 lime=M_YuyuanLime collision=0 shadow=0"
+    require(count and rows == ([] if legacy else [expected] * count),
+            f"{name} 灰泥材质、院墙分段、瓦口碰撞或投影异常")
+    require("missing usage flag" not in text and "Failed to compile Material" not in text,
+            f"{name} 院墙材质未正常编译或实例化")
+
+
 def inspect_roofs(name, text):
     count = text.count("JC_TEMPLE_WALK pieces=")
     rows = re.findall(r"JC_YANYING [^\r\n]+", text)
@@ -244,6 +254,7 @@ def inspect_log(name, *markers, zones=("walk", "court")):
         inspect_paving(name, text)
         inspect_channels(name, text)
         inspect_roofs(name, text)
+        inspect_walls(name, text)
         inspect_apron(name, text, crossing=name in ("run","sneak"))
         if name in ("run","sneak"):
             inspect_paper_motion(name, text)

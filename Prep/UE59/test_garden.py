@@ -29,6 +29,7 @@ PREPARED = (line(1, "JC_LINTING_BARK material=M_BaiguBark")
 SPRINGS = (TREES + PREPARED + line(1, "JC_QUANTING_POOLS count=9 material=M_HanfangWater")
            + line(1, "JC_QUANTING_LILIES count=45 mesh=SM_QuantingLily collision=0")
            + line(1, "JC_QUANTING_ZONE zone=walk workers=1 material=M_QuantingLeaf"))
+WALLS = line(1, "JC_YUYUAN walls=14 modules=344 lime=M_YuyuanLime collision=0 shadow=0")
 ROOFS = line(1, "JC_YANYING groups=2 instances=9")
 APRON = line(1, "JC_JIANBO material=M_YinglingWater size=796x1008 collision=0")
 LITTER = line(1, "JC_QIYE leaves=1148 seams=36")
@@ -234,7 +235,7 @@ class GardenTest(unittest.TestCase):
 
     def log(self, body, rig="JC_PILGRIM mesh=SK_ShenTingMingche collision=0", columns=COLUMNS):
         path = check.PROOF / "route.txt"
-        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + columns + (SPRINGS + PAVING + STREAMS + ROOTS + GRASS + APRON + ROOFS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
+        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + columns + (SPRINGS + PAVING + STREAMS + ROOTS + GRASS + APRON + ROOFS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
         return path
 
     def test_previous_trunk(self):
@@ -289,6 +290,17 @@ class GardenTest(unittest.TestCase):
         check.inspect_apron("legacy", old, legacy=True)
         with self.assertRaises(ValueError):
             check.inspect_apron("wrong", old)
+
+    def test_wall_tiles(self):
+        check.inspect_walls("walk", PAVING + WALLS)
+        check.inspect_walls("old", PAVING, legacy=True)
+        for bad in ("", WALLS*2, WALLS.replace("walls=14","walls=13"), WALLS.replace("344","343"),
+                    WALLS.replace("collision=0","collision=1"), WALLS.replace("shadow=0","shadow=1"),
+                    WALLS + "missing usage flag InstancedStaticMeshes", WALLS.replace("M_YuyuanLime","M_Plaster")):
+            with self.assertRaises(ValueError):
+                check.inspect_walls("walk", PAVING + bad)
+        with self.assertRaises(ValueError):
+            check.inspect_walls("old", PAVING + WALLS, legacy=True)
 
     def test_roof_shadows(self):
         check.inspect_roofs("walk", PAVING + ROOFS)

@@ -373,6 +373,7 @@ void ACourtRunner::BeginPlay()
         Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiTarnStudy")) ? 170 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiCuiyuReel")) ? 423 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiShuyingStudy")) ? 422 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiYuyuanStudy")) ? 418 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiYanyingStudy")) ? 418 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiYinglingStudy")) ? 418 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiYinglingReel")) ? 419 :
@@ -2166,7 +2167,13 @@ void ACourtRunner::TakeProof(float Dt)
             {TEXT("EaveLight"),{-17940,560,3760},{-18920,0,3980},74},
             {TEXT("WingPath"),{-15850,1450,3760},{-16200,2790,3690},72},
             {TEXT("RoofEdge"),{-15280,3800,3770},{-15840,2900,3605},75},
-            {TEXT("LongShade"),{-16740,-220,3780},{-14580,2150,3555},72}
+            {TEXT("LongShade"),{-16740,-220,3780},{-14580,2150,3555},72},
+            {TEXT("WallPath"),{-15120,1520,3760},{-13270,2470,3770},68},
+            {TEXT("Drip"),{-14180,2230,3860},{-14001,2430,3882},54},
+            {TEXT("Coping"),{-14480,2260,4040},{-14190,2500,3885},57},
+            {TEXT("Lime"),{-14090,2130,3750},{-13880,2450,3745},59},
+            {TEXT("Plinth"),{-13810,2210,3682},{-13678,2440,3660},50},
+            {TEXT("ReturnWall"),{-14220,3330,3760},{-15320,2510,3735},70}
         };
         constexpr int32 QingboCount=15;
         constexpr int32 Reel[]={1,3,5,8,12};
@@ -2207,6 +2214,8 @@ void ACourtRunner::TakeProof(float Dt)
         constexpr int32 QiyeViews[]={77,68,67,71,69,70,73,75,76,29,78,30,32,24,13,14};
         constexpr int32 QiyeReel[]={67,68,77,78,30};
         const bool Litter=Stage==416 || Stage==417;
+        const bool WallStudy=Stage==418 && FParse::Param(FCommandLine::Get(),TEXT("JinCiYuyuanStudy"));
+        constexpr int32 WallViews[]={79,80,81,82,83,84,85,86,32,24,13,14,91,92,93,94,95,96,97,98,99,100,101};
         const bool RoofStudy=Stage==418 && FParse::Param(FCommandLine::Get(),TEXT("JinCiYanyingStudy"));
         constexpr int32 RoofViews[]={79,80,81,82,83,84,85,86,32,24,13,14,91,92,93,94,95};
         constexpr int32 JianboViews[]={79,80,81,82,83,84,85,86,32,24,13,14};
@@ -2216,6 +2225,7 @@ void ACourtRunner::TakeProof(float Dt)
         constexpr int32 CuiyuReel[]={25,26,87,90,89};
         const bool Boughs=Stage==422 || Stage==423;
         if (Boughs) Order=Movie ? MakeConstArrayView(CuiyuReel) : MakeConstArrayView(ShuyingViews);
+        else if (WallStudy) Order=MakeConstArrayView(WallViews);
         else if (RoofStudy) Order=MakeConstArrayView(RoofViews);
         else if (Theatre) Order=Movie ? MakeConstArrayView(JianboReel) : MakeConstArrayView(JianboViews);
         else if (Litter) Order=Movie ? MakeConstArrayView(QiyeReel) : MakeConstArrayView(QiyeViews);
@@ -2277,6 +2287,7 @@ void ACourtRunner::TakeProof(float Dt)
                 }
             }
             else if (Boughs) Name=FString::Printf(TEXT("Shuying/study/JinCi_%s.png"),V.Label);
+            else if (WallStudy) Name=FString::Printf(TEXT("Yuyuan/study/JinCi_%s.png"),V.Label);
             else if (RoofStudy) Name=FString::Printf(TEXT("Yanying/study/JinCi_%s.png"),V.Label);
             else if (Theatre && !Movie)
                 Name=FParse::Param(FCommandLine::Get(),TEXT("JinCiYinglingStudy")) ?

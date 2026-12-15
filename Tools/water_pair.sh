@@ -20,7 +20,8 @@ case "${2:-water}" in
     *) echo 'Use water, shadows, track, canopy, walk, paper, crossing, roof or avenue'; exit 2 ;;
 esac
 if [[ $out == Saved/Yingling ]]; then args+=(-JinCiOldYanying)
-elif [[ $out != Saved/Yanying ]]; then args+=(-JinCiOldYingling)
+elif [[ $out == Saved/Yanying ]]; then args+=(-JinCiOldYuyuan)
+else args+=(-JinCiOldYingling)
 fi
 mkdir -p "$out"
 log="$out/$1.log"

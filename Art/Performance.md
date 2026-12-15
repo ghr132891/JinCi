@@ -1612,3 +1612,30 @@ bash Tools/water_pair.sh Walk2 avenue
 bash Tools/water_pair.sh Focus2 roof
 python3 -B Tools/water_pair.py Saved/Yanying/{Focus,Walk,Walk2,Focus2}.csv
 ```
+
+## 1.72 雨垣 · 南院长墙与浅池
+
+UE 5.9.0 Mac Development，Apple M4、24 GB、Metal。实机窗口 1920 × 1080，关闭垂直同步和帧率上限。固定在南院 (−15420, −5870, 3802) 厘米，朝向 (−12500, −7300, 3660)，水平视野 68°。两版保留相同的步道支撑、庭院植被、檐影、南院水面和日光。旧版使用 `-JinCiOldYuyuan`。新版增加双坡瓦顶、墙脚与墩座，并替换院墙材质。
+
+按旧、新、新、旧的顺序独立启动四次。每次 520 帧，去掉前 120 帧预热。帧耗和 GPU 时间单位均为毫秒，合并每个版本 800 帧后重新计算帧率与 P95。
+
+| 版本 | 平均帧时 | 平均帧率 | 帧时 P95 | GPU 时间 |
+| --- | ---: | ---: | ---: | ---: |
+| 檐影 1.71 | 10.34 | 96.69 | 10.80 | 10.02 |
+| 雨垣 1.72 | 10.80 | 92.57 | 11.18 | 10.47 |
+
+前后两次旧版平均帧时为 10.19 和 10.49 毫秒，两次新版为 10.79 和 10.82 毫秒。合并后平均帧时增加约 0.46 毫秒，GPU 时间增加约 0.45 毫秒。两边均有 6 批远景叶冠，40 批植被中有 12 批投影。记录的 GPU 场景实例数从 4,193 增至 4,893，包含新增 344 个瓦顶模块和底座、墩柱等构件净增量。计数不代表逐帧可见的实例数量。
+
+该数据只涵盖南院固定镜头的稳态开销。按不同进程分组，受运行时负载波动影响，未分离材质、网格与阴影的各自开销。尚未测量 82 米剔除距离附近的连续移动画面和发行包表现。
+
+[建模与同机位对照](Detail.md) · 复测时请使用未占用的采集名。
+
+```bash
+set -e
+bash Tools/benchmark.sh YuyuanOld1 oldyuyuan
+bash Tools/benchmark.sh YuyuanNew1 yuyuan
+bash Tools/benchmark.sh YuyuanNew2 yuyuan
+bash Tools/benchmark.sh YuyuanOld2 oldyuyuan
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/YuyuanOld{1,2}.csv
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/YuyuanNew{1,2}.csv
+```
