@@ -1745,3 +1745,30 @@ bash Tools/benchmark.sh YunboOld2 oldyunbo
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/YunboOld{1,2}.csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/YunboNew{1,2}.csv
 ```
+
+## 1.77 檐波 · 柱列、梁底和屋檐倒影
+
+UE 5.9.0 Mac Development，Apple M4、24 GB、Metal，1920 × 1080。沿用云波版南院三池固定机位，关闭垂直同步和帧率上限。旧版加 `-JinCiOldYanbo`，新版使用默认材质。两版复用同一份山脊轮廓数据，区别在于新版水面增加了门楼、侧门和北亭的解析投影。
+
+按旧、新、新、旧的顺序独立启动游戏。每次采集 520 帧，移除开头 120 帧后，每个版本合并 800 帧。帧时与 GPU 时间单位为毫秒。
+
+| 版本 | 平均帧时 | 平均帧率 | 帧时 P95 | GPU 时间 |
+| --- | ---: | ---: | ---: | ---: |
+| 云波 1.76 | 13.94 | 71.74 | 15.36 | 13.32 |
+| 檐波 1.77 | 14.03 | 71.26 | 15.51 | 13.43 |
+
+旧版两轮平均帧时为 14.07 和 13.81 毫秒，新版为 14.17 和 13.90 毫秒。新版平均多 0.09 毫秒，小于同版本两次采集的差值。南院三池机位看不出显著回退，贴水看屋檐或水面占据整屏时的峰值仍需另测。
+
+旧版第一轮第 222 帧的 GPU 场景实例计数为 0，帧时 12.13 毫秒，GPU 时间 11.29 毫秒。保留该帧，其余 1,599 帧均为 4,886 个实例。
+
+[建模与同机位对照](Surfaces.md) · 复测时请使用未占用的采集名。
+
+```bash
+set -e
+bash Tools/benchmark.sh YanboOld1 oldyanbo
+bash Tools/benchmark.sh YanboNew1 yanbo
+bash Tools/benchmark.sh YanboNew2 yanbo
+bash Tools/benchmark.sh YanboOld2 oldyanbo
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/YanboOld{1,2}.csv
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/YanboNew{1,2}.csv
+```

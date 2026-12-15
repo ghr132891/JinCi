@@ -199,10 +199,11 @@ def inspect_paving(name, text):
 
 
 def inspect_springs(name, text, *, edition="Baigu"):
-    landscape = edition == "Yunbo"
+    landscape = edition in ("Yunbo", "Yanbo")
     shoal = landscape or edition == "Xili"
-    profiles = re.findall(r"JC_YUNBO [^\r\n]+", text)
-    expected_profiles = ["JC_YUNBO pools=9 profile=1281x3 material=M_YunboWater"] * text.count("JC_TEMPLE_WALK pieces=")
+    profiles = re.findall(r"JC_(?:YUNBO|YANBO) [^\r\n]+", text)
+    surface = f"M_{edition}Water"
+    expected_profiles = [f"JC_{edition.upper()} pools=9 profile=1281x3 material={surface}"] * text.count("JC_TEMPLE_WALK pieces=")
     require(profiles == (expected_profiles if landscape else []), f"{name} 九池远山反射的轮廓纹理或材质异常")
     if shoal:
         edition = "Baigu"
@@ -213,7 +214,7 @@ def inspect_springs(name, text, *, edition="Baigu"):
              "Linting": "M_LintingWater", "Hanfang": "M_HanfangWater"}[edition]
     edges = re.findall(r"JC_XILI [^\r\n]+", text)
     if shoal:
-        water = "M_YunboWater" if landscape else "M_XiliWater"
+        water = surface if landscape else "M_XiliWater"
         count = text.count("JC_TEMPLE_WALK pieces=")
         expected = "JC_XILI pools=9 stones=714 triangles=39984 bank=M_XiliBank"
         require(count and edges == [expected] * count and text.count("JC_QUANTING_POOLS ") == count,
@@ -288,7 +289,7 @@ def inspect_log(name, *markers, zones=("walk", "court")):
             inspect_paper_motion(name, text)
         inspect_roots(name, text)
         inspect_grass(name, text, puying=True)
-        inspect_springs(name, text, edition="Yunbo")
+        inspect_springs(name, text, edition="Yanbo")
     if MIRE in markers:
         inspect_newt(name, text)
         inspect_tarn(name, text, levels=name in ("portraits","run","sneak"))

@@ -123,6 +123,42 @@ E="/Users/Shared/Epic Games/UE_5.9/Engine"
     -run=pythonscript -script="$PWD/Tools/suhen_water.py" -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
 ```
 
+## 1.77 檐波 · 长池、院门与北亭
+
+沿中轴走到长池，先顺着水面看献殿两侧的红柱和格扇，再回头看水镜台。北院可以对照亭前的两排柱子和六盏灯。山门背面只映出深色门板和中间的通道。九座浅池使用同一个[檐波材质](../Content/Yanbo/M_YanboWater.uasset)，具体能看到哪些构件取决于视线、池岸与水波。水镜台教学池和会退水的鱼沼继续使用各自的材质。
+
+### 建筑轮廓
+
+- [寺院构件](../Source/JinCi/TempleWalk.cpp)给出门楼、侧门和北亭的位置。中轴三座门楼的 X 坐标为 −29300、−18800、−6530 厘米。南北侧门取 Y = ±2500，北亭在 Y ≈ 6830。[建筑取材和游戏化调整](Detail.md)沿用现有方案。
+- [材质脚本](../Tools/yanbo_import.py)沿水波偏转后的反射方向分别求出门板、前后柱列、梁底和灯笼的位置。斜看时这些构件有不同的视差。正面格扇与背面深色面板分开着色，保留通道中间的天光。
+- 屋顶沿进深取六个截面，按[原屋面](../Tools/jinci_art.py)的半进深 1110、半宽 1170 厘米、起坡和檐角曲线计算剪影，再应用各单体的缩放。水镜台单独增加下层挑檐。先计算山、云、墙和建筑，再叠加近处柏影与水生植物，保留原有浅底折射。
+- 这是随视角变化的简化投影。每条反射线只选一处建筑，沿墙斜看时可能遗漏相邻屋顶。倒影略去人物、匾文、细小斗拱和部分树木，门扇也不会跟随机关开合。变更建筑布局或模型尺寸时需同步调整脚本。没有额外的场景捕获相机。
+
+### 同机位检查
+
+开发版加 `-JinCiOldYanbo` 回看 1.76。离线对照页 `Saved/ArtReview/JinCi-Yanbo-1.77.html` 含 22 组 1600 × 1000 实拍。前五组依次为献殿、水镜台、北亭、侧门和回望山门。新旧版单通道差值超过 8 的像素占画面 7.57% 至 14.15%，同版串行与并行复拍差异最多为 0.00119%。水镜台左上方树枝存在风动差异，单独核对中右侧屋面，同时检查完整上部画面。这些比例用于定位改动范围，不代表画质评分。
+
+短片 `Saved/ArtReview/JinCi-Yanbo-1.77.mp4` 包含这五个机位，每段 90 帧，共 15 秒。对 1280 × 800 原帧中央的第 490 至 649 行抽样，邻帧绝对亮度差的中位数在 0.640 至 0.883 之间，五个机位均高于同镜头上方对照区。另核查了主线、潜行路线、跨进程读档、四种终战和 41 张实机截图。[南院帧时记录](Performance.md)另列。
+
+### 复现
+
+在工程根目录执行。材质脚本默认只读，在工程副本中首次生成资源时加 `-JinCiYanboApply`。复用云波和溪砾脚本。画面对照与动态检查使用 sharp，离线页交互检查使用 Playwright。
+
+```bash
+set -e
+E="/Users/Shared/Epic Games/UE_5.9/Engine"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+    -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail \
+    -run=pythonscript -script="$PWD/Tools/yanbo_import.py" -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+python3 -B Prep/UE59/test_yunbo.py
+for side in before after serial; do
+    bash Tools/quanting_study.sh "$side" --yanbo
+done
+node Tools/qingbo_compare.mjs --yanbo --check
+bash Tools/qingbo_reel.sh --yanbo
+node Tools/yunbo_motion.mjs --yanbo
+```
+
 ## 1.76 云波 · 浅池里的山影与天光
 
 从南院长池向西看，最靠近对岸的是院墙、深色瓦顶和柏树倒影，往近处看能看到几道山脊与随水纹散开的云块。转向东面，山势降低，水面露出更多天光。场景沿用[岚岫版的山形与朝向](Detail.md)和[晋祠难老泉的实景参考](https://www.xinhuanet.com/politics/20250812/0c8b820a66e749ba8ef0cfec204a09d4/c.html)。本轮覆盖中轴四座长池、北院一池和南院四池。鱼沼、水镜台的教学浅池和山门水渠仍使用各自的材质。

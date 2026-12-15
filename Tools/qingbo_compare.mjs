@@ -26,7 +26,8 @@ const suhen = args.includes('--suhen');
 const taigen = args.includes('--taigen');
 const qinglu = args.includes('--qinglu');
 const qiye = args.includes('--qiye');
-const yunbo = args.includes('--yunbo');
+const yanbo = args.includes('--yanbo');
+const yunbo = yanbo || args.includes('--yunbo');
 const lanxiu = yunbo || args.includes('--lanxiu');
 const puying = lanxiu || args.includes('--puying');
 const xili = puying || args.includes('--xili');
@@ -46,10 +47,10 @@ const modern = hanfang || paving;
 const taiting = args.includes('--taiting');
 const chengting = taiting || args.includes('--chengting');
 const yihe = chengting || args.includes('--yihe');
-assert([quanting,baiyin,linting,hanfang,qingjie,suhen,taigen,qinglu,qiye,yunbo,args.includes('--lanxiu'),args.includes('--puying'),args.includes('--xili'),args.includes('--yuyuan'),args.includes('--yanying'),args.includes('--yingling'),args.includes('--baigu'),args.includes('--yuancui'),args.includes('--cuiyu'),args.includes('--shuying'),lianjing,args.includes('--jianbo'),taiting,args.includes('--chengting'),args.includes('--yihe')].filter(Boolean).length <= 1, '每次仅能指定一个对照版本');
+assert([quanting,baiyin,linting,hanfang,qingjie,suhen,taigen,qinglu,qiye,yanbo,args.includes('--yunbo'),args.includes('--lanxiu'),args.includes('--puying'),args.includes('--xili'),args.includes('--yuyuan'),args.includes('--yanying'),args.includes('--yingling'),args.includes('--baigu'),args.includes('--yuancui'),args.includes('--cuiyu'),args.includes('--shuying'),lianjing,args.includes('--jianbo'),taiting,args.includes('--chengting'),args.includes('--yihe')].filter(Boolean).length <= 1, '每次仅能指定一个对照版本');
 const pools = modern || quanting || baiyin || linting;
 const verifyBeds = pools || yihe;
-const [edition, version, name] = yunbo ? ['Yunbo','1.76','云波'] : lanxiu ? ['Lanxiu','1.75','岚岫'] : puying ? ['Puying','1.74','蒲影'] : xili ? ['Xili', '1.73', '溪砾'] : yuyuan ? ['Yuyuan', '1.72', '雨垣'] : yanying ? ['Yanying', '1.71', '檐影'] : yingling ? ['Yingling', '1.70', '映伶'] : baigu ? ['Baigu', '1.69', '柏骨'] : yuancui ? ['Yuancui', '1.68', '远翠'] : cuiyu ? ['Cuiyu', '1.67', '翠羽'] : shuying ? ['Shuying', '1.66', '疏影'] : lianjing ? ['Lianjing', '1.65', '敛景'] : jianbo ? ['Jianbo', '1.64', '鉴波'] : qiye ? ['Qiye', '1.63', '栖叶'] : qinglu ? ['Qinglu', '1.62', '青露'] : taigen ? ['Taigen', '1.61', '苔根'] : suhen ? ['Suhen', '1.60', '溯痕'] : qingjie ? ['Qingjie', '1.59', '青阶'] : hanfang ? ['Hanfang', '1.58', '含芳'] : taiting ? ['Taiting', '1.57', '苔汀']
+const [edition, version, name] = yanbo ? ['Yanbo','1.77','檐波'] : yunbo ? ['Yunbo','1.76','云波'] : lanxiu ? ['Lanxiu','1.75','岚岫'] : puying ? ['Puying','1.74','蒲影'] : xili ? ['Xili', '1.73', '溪砾'] : yuyuan ? ['Yuyuan', '1.72', '雨垣'] : yanying ? ['Yanying', '1.71', '檐影'] : yingling ? ['Yingling', '1.70', '映伶'] : baigu ? ['Baigu', '1.69', '柏骨'] : yuancui ? ['Yuancui', '1.68', '远翠'] : cuiyu ? ['Cuiyu', '1.67', '翠羽'] : shuying ? ['Shuying', '1.66', '疏影'] : lianjing ? ['Lianjing', '1.65', '敛景'] : jianbo ? ['Jianbo', '1.64', '鉴波'] : qiye ? ['Qiye', '1.63', '栖叶'] : qinglu ? ['Qinglu', '1.62', '青露'] : taigen ? ['Taigen', '1.61', '苔根'] : suhen ? ['Suhen', '1.60', '溯痕'] : qingjie ? ['Qingjie', '1.59', '青阶'] : hanfang ? ['Hanfang', '1.58', '含芳'] : taiting ? ['Taiting', '1.57', '苔汀']
   : chengting ? ['Chengting', '1.56', '澄汀'] : yihe ? ['Yihe', '1.55', '漪荷']
   : linting ? ['Linting', '1.54', '林汀'] : baiyin ? ['Baiyin', '1.53', '柏荫']
   : quanting ? ['Quanting', '1.52', '泉汀'] : ['Qingbo', '1.51', '清波'];
@@ -73,7 +74,7 @@ const poolShots = [
   ['Mirror', '水镜台前', '水面', '沿着石岸看浅池中的树影，再对照浮叶四周的亮暗变化。'],
   ['Springs', '南院三池', '全景', '从蒲草旁望向远处的柏树，比较三座浅池的水色。'],
 ];
-const shots = (yunbo ? [
+const yunboShots = [
   ['RippleRange','长池映山','全景','从岸边的睡莲往上看，检查池面上的云、山、院墙和柏影。'],
   ['LongSky','中轴云影','水面','核对两侧石岸、中轴水色与云块边缘。'],
   ['EastWater','回望东池','水面','转向东侧，检查低处院墙和日光高亮。'],
@@ -94,7 +95,18 @@ const shots = (yunbo ? [
   ['StageMirror','水镜台','游玩','单独复核教学浅池。'],
   ['North','北院','游玩','查看听音砖和阶前通道。'],
   ['South','南院','游玩','从入口查看刻度碑与岸线。'],
-] : lanxiu ? [
+];
+const porticoes = [
+  ['OfferingPool','隔水望献殿','水面','沿中轴看门环、灯影和双排檐柱，检查水面和实景能否对齐。'],
+  ['StagePool','水镜台重檐','水面','从长池望向水镜台，核对两层屋檐之间的深色楼身和门洞。'],
+  ['PorchPool','北亭灯影','水面','看梁底与前后两排柱子的衔接，留意灯影随波纹的变化。'],
+  ['SidePool','斜看院门','游玩','从古柏旁斜望院门，检查两排柱子的错位和屋檐转角。'],
+  ['ReturnPool','回望山门','游玩','沿池岸向东看，核对门背和门洞透出的天光。'],
+];
+const shots = (yanbo ? [
+  ...porticoes, yunboShots[1], yunboShots[0], yunboShots[3], yunboShots[2],
+  ...yunboShots.slice(4).filter(([id]) => !['Waterline','Bloom','Still'].includes(id)),
+] : yunbo ? yunboShots : lanxiu ? [
   ['WestRange','中轴望山','全景','沿石道看殿顶后方的山谷，留意中轴视线。'],
   ['SouthRange','南院远山','全景','从浅池看屋檐、小柏和山坡之间的明暗层次。'],
   ['NorthRange','北院亭后','全景','观察山脊在树冠和檐角间的轮廓。'],
@@ -321,15 +333,15 @@ const shots = (yunbo ? [
 const ids = shots.map(s => s.id);
 const W = 1600, H = 1000;
 const options = {
-  start: yunbo ? 'RippleRange' : lanxiu ? 'SouthRange' : puying ? 'BackRush' : xili ? 'Narrow' : yuyuan ? 'Drip' : yanying ? 'LongShade' : yingling ? 'Echo' : baigu ? 'Trunk' : yuancui ? 'StageMirror' : cuiyu ? 'Rim' : shuying ? 'Needle' : lianjing ? 'StageMirror' : jianbo ? 'Echo' : qiye ? 'Litter' : qinglu ? 'Fibres' : taigen ? 'Trough' : suhen ? 'InkPair' : qingjie ? 'GateRoad' : hanfang ? 'Flowers' : taiting ? 'Ivy' : chengting ? 'Causeway' : linting ? 'Gold' : baiyin ? 'Avenue' : quanting ? 'Bloom' : ids[0],
-  focus: yunbo ? ['RippleRange','LongSky','EastWater','NorthWater','VeilPool','Springs'] : lanxiu ? ['SouthRange','WestRange','NorthRange','EastPlain','WestCloud','Springs'] : puying ? ['BackRush','FanRush','Spikes','Sheath','Slate','Springs'] : xili ? ['Narrow','Gravel','Bend','WetEdge','Slate','Twin','Springs'] : yuyuan ? ['Drip','WallPath','Coping','Lime','Plinth','North'] : yanying ? ['LongShade','GateShade','EaveLight','WingPath','StageMirror'] : yingling ? ['Echo','StageMirror','Apron','ReturnStage','SideStage'] : baigu ? ['Trunk','Crook','Pine','Needle','Canopy'] : yuancui ? ['StageMirror','North','South','Pine','Needle'] : cuiyu ? ['Rim','Needle','Canopy','Pine','ShadeTree'] : shuying ? ['Needle','Crook','Pine','Canopy','ShadeTree'] : lianjing ? ['StageMirror','ReturnStage','North','South','Twin'] : jianbo ? ['StageMirror','Echo','Apron','Lip','ReturnStage'] : qiye ? ['Litter','Fibres','Buttress','PoolEdge','Verge'] : qinglu ? ['Fibres','Buttress','Moss','Verge','Slate'] : taigen ? ['Buttress','Trough','Creek','Moss','Landing'] : suhen ? ['InkPair', 'Stream', 'OnBank', 'Five', 'Nine'] : qingjie ? ['GateRoad', 'Sill', 'Channel', 'Junction', 'Crossway'] : hanfang ? ['CourtBed', 'Flowers', 'Anthers', 'Ripple', 'Waterline'] : taiting ? ['Ivy', 'Veil', 'Coping', 'BankHalf', 'Masonry'] : chengting ? ['Causeway', 'Wide', 'Cross', 'Balcony', 'Lily'] : yihe ? ['Lily', 'Heart', 'Reed', 'Glint', 'BankFull']
+  start: yanbo ? 'OfferingPool' : yunbo ? 'RippleRange' : lanxiu ? 'SouthRange' : puying ? 'BackRush' : xili ? 'Narrow' : yuyuan ? 'Drip' : yanying ? 'LongShade' : yingling ? 'Echo' : baigu ? 'Trunk' : yuancui ? 'StageMirror' : cuiyu ? 'Rim' : shuying ? 'Needle' : lianjing ? 'StageMirror' : jianbo ? 'Echo' : qiye ? 'Litter' : qinglu ? 'Fibres' : taigen ? 'Trough' : suhen ? 'InkPair' : qingjie ? 'GateRoad' : hanfang ? 'Flowers' : taiting ? 'Ivy' : chengting ? 'Causeway' : linting ? 'Gold' : baiyin ? 'Avenue' : quanting ? 'Bloom' : ids[0],
+  focus: yanbo ? porticoes.map(([id]) => id) : yunbo ? ['RippleRange','LongSky','EastWater','NorthWater','VeilPool','Springs'] : lanxiu ? ['SouthRange','WestRange','NorthRange','EastPlain','WestCloud','Springs'] : puying ? ['BackRush','FanRush','Spikes','Sheath','Slate','Springs'] : xili ? ['Narrow','Gravel','Bend','WetEdge','Slate','Twin','Springs'] : yuyuan ? ['Drip','WallPath','Coping','Lime','Plinth','North'] : yanying ? ['LongShade','GateShade','EaveLight','WingPath','StageMirror'] : yingling ? ['Echo','StageMirror','Apron','ReturnStage','SideStage'] : baigu ? ['Trunk','Crook','Pine','Needle','Canopy'] : yuancui ? ['StageMirror','North','South','Pine','Needle'] : cuiyu ? ['Rim','Needle','Canopy','Pine','ShadeTree'] : shuying ? ['Needle','Crook','Pine','Canopy','ShadeTree'] : lianjing ? ['StageMirror','ReturnStage','North','South','Twin'] : jianbo ? ['StageMirror','Echo','Apron','Lip','ReturnStage'] : qiye ? ['Litter','Fibres','Buttress','PoolEdge','Verge'] : qinglu ? ['Fibres','Buttress','Moss','Verge','Slate'] : taigen ? ['Buttress','Trough','Creek','Moss','Landing'] : suhen ? ['InkPair', 'Stream', 'OnBank', 'Five', 'Nine'] : qingjie ? ['GateRoad', 'Sill', 'Channel', 'Junction', 'Crossway'] : hanfang ? ['CourtBed', 'Flowers', 'Anthers', 'Ripple', 'Waterline'] : taiting ? ['Ivy', 'Veil', 'Coping', 'BankHalf', 'Masonry'] : chengting ? ['Causeway', 'Wide', 'Cross', 'Balcony', 'Lily'] : yihe ? ['Lily', 'Heart', 'Reed', 'Glint', 'BankFull']
     : linting ? ['Gold', 'Fan', 'Pine', 'Verge', 'Corner']
     : baiyin ? ['Avenue', 'Bough', 'Shade', 'Glade', 'Twin']
     : quanting ? ['Bloom', 'Fern', 'Pool', 'Marker', 'Waterline'] : ['Flowers', 'Cypress', 'Glint'],
   check: false,
 };
 for (const arg of args) {
-  if (arg === '--quanting' || arg === '--baiyin' || arg === '--linting' || arg === '--yihe' || arg === '--chengting' || arg === '--taiting' || arg === '--hanfang' || arg === '--qingjie' || arg === '--suhen' || arg === '--taigen' || arg === '--qinglu' || arg === '--qiye' || arg === '--jianbo' || arg === '--lianjing' || arg === '--shuying' || arg === '--yunbo' || arg === '--lanxiu' || arg === '--puying' || arg === '--xili' || arg === '--yuyuan' || arg === '--yanying' || arg === '--yingling' || arg === '--baigu' || arg === '--yuancui' || arg === '--cuiyu') continue;
+  if (arg === '--quanting' || arg === '--baiyin' || arg === '--linting' || arg === '--yihe' || arg === '--chengting' || arg === '--taiting' || arg === '--hanfang' || arg === '--qingjie' || arg === '--suhen' || arg === '--taigen' || arg === '--qinglu' || arg === '--qiye' || arg === '--jianbo' || arg === '--lianjing' || arg === '--shuying' || arg === '--yanbo' || arg === '--yunbo' || arg === '--lanxiu' || arg === '--puying' || arg === '--xili' || arg === '--yuyuan' || arg === '--yanying' || arg === '--yingling' || arg === '--baigu' || arg === '--yuancui' || arg === '--cuiyu') continue;
   if (arg === '--check') options.check = true;
   else if (arg.startsWith('--start=')) options.start = arg.slice(8);
   else if (arg.startsWith('--focus=')) options.focus = [...new Set(arg.slice(8).split(',').filter(Boolean))];
@@ -343,7 +355,7 @@ function inspectPools(log, side, courtCount) {
   const old = quanting && side === 'before';
   const leaf = old ? 'M_QingboLeaf' : 'M_QuantingLeaf';
   const current = modern || linting && side !== 'before';
-  const water = yunbo && side !== 'before' ? 'M_YunboWater' : puying || (xili && side !== 'before') ? 'M_XiliWater' : paving || hanfang && side !== 'before' ? 'M_HanfangWater' : current ? 'M_LintingWater' : old ? 'M_Spring'
+  const water = yanbo && side !== 'before' ? 'M_YanboWater' : yanbo || (yunbo && side !== 'before') ? 'M_YunboWater' : puying || (xili && side !== 'before') ? 'M_XiliWater' : paving || hanfang && side !== 'before' ? 'M_HanfangWater' : current ? 'M_LintingWater' : old ? 'M_Spring'
     : linting || (baiyin && side === 'after') ? 'M_BaiyinWater' : 'M_QuantingWater';
   if (linting || modern) {
     const grove = current ? 'M_LintingGrove' : 'M_BaiyinGrove';
@@ -404,7 +416,9 @@ function inspectBeds(log, side) {
     const enabled = jianbo || qiye || side !== 'before';
     const rush = lanxiu || (puying && side !== 'before');
     if (yunbo) assert.deepEqual(log.match(/JC_YUNBO [^\r\n]*/g) || [],
-      side === 'before' ? [] : ['JC_YUNBO pools=9 profile=1281x3 material=M_YunboWater']);
+      (yanbo ? side==='before' : side!=='before') ? ['JC_YUNBO pools=9 profile=1281x3 material=M_YunboWater'] : []);
+    if (yanbo) assert.deepEqual(log.match(/JC_YANBO [^\r\n]*/g) || [],
+      side === 'before' ? [] : ['JC_YANBO pools=9 profile=1281x3 material=M_YanboWater']);
     if (lanxiu) assert.deepEqual(log.match(/JC_LANXIU [^\r\n]*/g) || [],
       !yunbo && side === 'before' ? [] : ['JC_LANXIU ridges=3 triangles=53760 cloud=M_LanxiuVeil ready=1']);
     assert.deepEqual(log.match(/JC_PUYING [^\r\n]*/g) || [], rush ? ['JC_PUYING tufts=225 blades=2475 sheaths=900 heads=165'] : []);
@@ -509,6 +523,7 @@ async function cameraLog(side) {
     if (yihe || modern) {
       const legacy = flags.filter(f => f.startsWith('-jinciold'));
       // Early 1.55 captures predate the new range switch.
+      if (yunbo && !yanbo && legacy[0] === '-jincioldyanbo') legacy.shift();
       if (lanxiu && !yunbo && legacy[0] === '-jincioldyunbo') legacy.shift();
       if (puying && !lanxiu && legacy[0] === '-jincioldlanxiu') legacy.shift();
       if (xili && !puying && legacy[0] === '-jincioldpuying') legacy.shift();
@@ -650,17 +665,26 @@ async function assemble() {
       // Tolerate minor raster noise. Report the share of pixels with an RGB
       // channel delta above eight, separately from serial/parallel noise.
       const serial = await sharp(source('serial', 'JinCi_' + id + '.png')).ensureAlpha().raw().toBuffer();
-      const changed = (reference, first = 0, end = H) => {
+      const changed = (reference, first = 0, end = H, left = 0) => {
         assert.equal(reference.length, W * H * 4);
         let count = 0;
         for (let i = first * W * 4; i < end * W * 4; i += 4) {
+          if (left && (i / 4) % W < left) continue;
           if (Math.abs(reference[i] - b.pixels[i]) > 8 ||
               Math.abs(reference[i+1] - b.pixels[i+1]) > 8 ||
               Math.abs(reference[i+2] - b.pixels[i+2]) > 8) count++;
         }
         return count;
       };
-      if (yunbo && ['RippleRange','LongSky','EastWater','NorthWater','VeilPool'].includes(id)) {
+      if (yanbo && porticoes.some(([shot]) => shot===id)) {
+        assert(changed(a.pixels,435) > W * H * .04, id + ' 檐影未更新');
+        // StagePool has a moving tree on the left. Check its roof and wall separately.
+        const left = id==='StagePool' ? 600 : 0;
+        assert(changed(a.pixels,0,435,left) < (W-left) * 435 * .001, id + ' 水线以上建筑变化');
+        assert(changed(a.pixels,0,435) < W * 435 * .01, id + ' 水线以上画面变化');
+        assert(changed(serial) < W * H * .005, id + ' 串行复拍差异过大');
+      }
+      if (yunbo && !yanbo && ['RippleRange','LongSky','EastWater','NorthWater','VeilPool'].includes(id)) {
         assert(changed(a.pixels,530) > W * H * .055, id + ' 云影未更新');
         if (id !== 'VeilPool') assert(changed(a.pixels,0,266) < W * H * .001, id + ' 水线以上画面变化');
         assert(changed(serial) < W * H * .005, id + ' 串行水面复拍差异过大');
@@ -884,7 +908,7 @@ h2{font-size:18px}
   </div>
   <div class="viewer" id="viewer" tabindex="0" role="slider" aria-label="调整前画面所占宽度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" aria-describedby="tip" aria-busy="true">
     <div id="frames" class="frames"><div class="layer"></div></div>
-    <span class="label was">${yunbo ? '岚岫 1.75' : lanxiu ? '蒲影 1.74' : puying ? '溪砾 1.73' : xili ? '雨垣 1.72' : yuyuan ? '檐影 1.71' : yanying ? '映伶 1.70' : yingling ? '柏骨 1.69' : baigu ? '远翠 1.68' : yuancui ? '翠羽 1.67' : cuiyu ? '疏影 1.66' : shuying ? '敛景 1.65' : lianjing ? '鉴波 1.64' : jianbo ? '栖叶 1.63' : qiye ? '青露 1.62' : qinglu ? '苔根 1.61' : taigen ? '溯痕 1.60' : suhen ? '青阶 1.59' : qingjie ? '含芳 1.58' : hanfang ? '苔汀 1.57' : taiting ? '澄汀 1.56' : chengting ? '漪荷 1.55' : yihe ? '林汀 1.54' : '调整前'}</span><span class="label now">${taigen ? '苔根 1.61' : suhen ? '溯痕 1.60' : qingjie ? '青阶 1.59' : hanfang ? '含芳 1.58' : taiting ? '苔汀 1.57' : chengting ? '澄汀 1.56' : yihe ? '漪荷 1.55' : '调整后'}</span>
+    <span class="label was">${yanbo ? '云波 1.76' : yunbo ? '岚岫 1.75' : lanxiu ? '蒲影 1.74' : puying ? '溪砾 1.73' : xili ? '雨垣 1.72' : yuyuan ? '檐影 1.71' : yanying ? '映伶 1.70' : yingling ? '柏骨 1.69' : baigu ? '远翠 1.68' : yuancui ? '翠羽 1.67' : cuiyu ? '疏影 1.66' : shuying ? '敛景 1.65' : lianjing ? '鉴波 1.64' : jianbo ? '栖叶 1.63' : qiye ? '青露 1.62' : qinglu ? '苔根 1.61' : taigen ? '溯痕 1.60' : suhen ? '青阶 1.59' : qingjie ? '含芳 1.58' : hanfang ? '苔汀 1.57' : taiting ? '澄汀 1.56' : chengting ? '漪荷 1.55' : yihe ? '林汀 1.54' : '调整前'}</span><span class="label now">${taigen ? '苔根 1.61' : suhen ? '溯痕 1.60' : qingjie ? '青阶 1.59' : hanfang ? '含芳 1.58' : taiting ? '苔汀 1.57' : chengting ? '澄汀 1.56' : yihe ? '漪荷 1.55' : '调整后'}</span>
     <div class="divider"><span class="knob"><svg width="25" height="20" viewBox="0 0 25 20"><path d="M9 5l-5 5 5 5m7-10 5 5-5 5"/></svg></span></div>
     <div id="err" role="alert"></div>
   </div>
@@ -904,7 +928,7 @@ h2{font-size:18px}
   <nav id="index" aria-label="选择机位"></nav>
 </aside>
 </main>
-<footer><span>UE 5.9 实拍　·　${shots.length} 组同机位对照　·　1600 × 1000 无损画面</span><span>${yunbo ? '由近到远看云色、柏影和瓦墙，再回望东侧开阔的天空。' : lanxiu ? '从屋檐看向远山，再回望东门，检查薄云和日轮。' : puying ? '沿水线看叶鞘与折脊，再向上检查圆茎和褐穗。' : xili ? '从临岸卵石看到池心花影，留意水线与岸石接缝。' : yuyuan ? '拖动分界线，从瓦口、灰泥往下看到青砖墙脚，再回到院内检查门洞视线。' : yanying ? '拖动分界线，检查檐影边缘、门洞亮度与台前树影。两侧均保留瓦当和纸偶倒影。' : yingling ? '从纸偶的裙边向下看倒影，回望山门时核对背面。金环和角色保持原位。' : baigu ? '观察树根外展、分枝下缘的起伏，以及裂纹如何随树干弯曲。两侧使用相同的叶冠和光照。' : yuancui ? '两侧保留同样的近景柏叶。右侧远处的叶簇保留枝梢，每簇减去四个三角面。' : cuiyu ? '两侧使用同一柏叶材质。右侧的叶簇增加了弯曲中脊和斜生短梢。' : shuying ? '小柏树使用弯曲的实体枝条和折叠叶簇，近景仍能看出部分叶片边缘。' : lianjing ? '两侧植被网格相同，右侧按投影距离决定远处草木是否投影。' : jianbo ? '水镜台使用本地静态环境倒影，不包含纸偶和玩家。' : suhen ? '浅渠倒影近似表现古柏、院墙与天空，不含动态角色。' : pools ? '浅池倒影由静态岸景近似生成，不包含走动的人物。' : '草叶随风摆动，水波与光斑位置可能不同。'}</span></footer>
+<footer><span>UE 5.9 实拍　·　${shots.length} 组同机位对照　·　1600 × 1000 无损画面</span><span>${yanbo ? '从长池看献殿和水镜台，再到北亭对照柱影、梁底和灯笼。' : yunbo ? '由近到远看云色、柏影和瓦墙，再回望东侧开阔的天空。' : lanxiu ? '从屋檐看向远山，再回望东门，检查薄云和日轮。' : puying ? '沿水线看叶鞘与折脊，再向上检查圆茎和褐穗。' : xili ? '从临岸卵石看到池心花影，留意水线与岸石接缝。' : yuyuan ? '拖动分界线，从瓦口、灰泥往下看到青砖墙脚，再回到院内检查门洞视线。' : yanying ? '拖动分界线，检查檐影边缘、门洞亮度与台前树影。两侧均保留瓦当和纸偶倒影。' : yingling ? '从纸偶的裙边向下看倒影，回望山门时核对背面。金环和角色保持原位。' : baigu ? '观察树根外展、分枝下缘的起伏，以及裂纹如何随树干弯曲。两侧使用相同的叶冠和光照。' : yuancui ? '两侧保留同样的近景柏叶。右侧远处的叶簇保留枝梢，每簇减去四个三角面。' : cuiyu ? '两侧使用同一柏叶材质。右侧的叶簇增加了弯曲中脊和斜生短梢。' : shuying ? '小柏树使用弯曲的实体枝条和折叠叶簇，近景仍能看出部分叶片边缘。' : lianjing ? '两侧植被网格相同，右侧按投影距离决定远处草木是否投影。' : jianbo ? '水镜台使用本地静态环境倒影，不包含纸偶和玩家。' : suhen ? '浅渠倒影近似表现古柏、院墙与天空，不含动态角色。' : pools ? '浅池倒影由静态岸景近似生成，不包含走动的人物。' : '草叶随风摆动，水波与光斑位置可能不同。'}</span></footer>
 <!-- pictures -->
 <script>
 'use strict';

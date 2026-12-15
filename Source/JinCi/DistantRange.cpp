@@ -7,7 +7,7 @@
 
 namespace
 {
-    constexpr int32 Columns=1280, Rows=7, Layers=3;
+    constexpr int32 RidgeColumns=1280, RidgeRows=7, RidgeLayers=3;
 
     void Vertex(FProcMeshSection& S,const FVector& P,const FVector2D& UV,const FLinearColor& Colour)
     {
@@ -32,9 +32,9 @@ namespace
     {
         const double Range=41600.+Layer*23100.;
         const double Phase=7.21*Layer;
-        for (int32 I=0;I<=Columns;++I)
+        for (int32 I=0;I<=RidgeColumns;++I)
         {
-            const double A=5.52*(double(I)/Columns-.5);
+            const double A=5.52*(double(I)/RidgeColumns-.5);
             const double C=FMath::Cos(A);
             const double West=FMath::SmoothStep(-.66,.97,C);
             const double Fade=FMath::SmoothStep(-.92,-.34,C);
@@ -55,9 +55,9 @@ namespace
         ForEachCrest(Layer,[&](int32 I,double Range,double Phase,double A,double B,double Depth,double Summit)
         {
             const double C=FMath::Cos(A), D=FMath::Sin(A);
-            for (int32 J=0;J<=Rows;++J)
+            for (int32 J=0;J<=RidgeRows;++J)
             {
-                const double T=double(J)/Rows;
+                const double T=double(J)/RidgeRows;
                 const double Fold=FMath::Sin(43.*B+Phase+T*2.3)+.43*FMath::Cos(126.*B-T*4.8);
                 const double R=Depth-Range*(1.-T)*(.136+.027*Fold);
                 const double Z=FMath::Lerp(-6000.,Summit,1.-FMath::Square(1.-T))+
@@ -73,7 +73,7 @@ namespace
                 if (I && J)
                 {
                     const int32 V=S.ProcVertexBuffer.Num()-1;
-                    Quad(S,V-Rows-2,V-1,V,V-Rows-1);
+                    Quad(S,V-RidgeRows-2,V-1,V,V-RidgeRows-1);
                 }
             }
         });
@@ -107,9 +107,9 @@ void JinCi::InstallDistantRange(AActor* Hills)
         return;
     }
     FProcMeshSection Land,Cloud;
-    Land.ProcVertexBuffer.Reserve(Layers*(Columns+1)*(Rows+1));
-    Land.ProcIndexBuffer.Reserve(Layers*Columns*Rows*6);
-    for (int32 Layer=0;Layer<Layers;++Layer) RaiseRidge(Land,Layer);
+    Land.ProcVertexBuffer.Reserve(RidgeLayers*(RidgeColumns+1)*(RidgeRows+1));
+    Land.ProcIndexBuffer.Reserve(RidgeLayers*RidgeColumns*RidgeRows*6);
+    for (int32 Layer=0;Layer<RidgeLayers;++Layer) RaiseRidge(Land,Layer);
     // At the edge the elevation is below the veil's fade threshold.
     for (int32 J=0;J<4;++J)
         Vertex(Cloud,FVector((J==1 || J==2) ? 840000. : -840000.,J>=2 ? 840000. : -840000.,46000.),
@@ -121,16 +121,16 @@ void JinCi::InstallDistantRange(AActor* Hills)
         !Range->IsCollisionEnabled() && !Sky->IsCollisionEnabled() &&
         Range->GetMaterial(0)==Pine && Sky->GetMaterial(0)==Veil;
     UE_LOG(LogTemp,Display,TEXT("JC_LANXIU ridges=%d triangles=%d cloud=%s ready=%d"),
-        Layers,Land.ProcIndexBuffer.Num()/3,*Veil->GetName(),int(Ready));
+        RidgeLayers,Land.ProcIndexBuffer.Num()/3,*Veil->GetName(),int(Ready));
 }
 
 // One bilinear lookup table shared by all nine pool instances. These are the
-// exact J=Rows radii and elevations, normalised before packing to half floats.
+// exact J=RidgeRows radii and elevations, normalised before packing to half floats.
 UTexture2D* JinCi::CreateRangeProfile()
 {
     TArray<FFloat16Color> Profile;
-    Profile.Reserve((Columns+1)*Layers);
-    for (int32 Layer=0;Layer<Layers;++Layer)
+    Profile.Reserve((RidgeColumns+1)*RidgeLayers);
+    for (int32 Layer=0;Layer<RidgeLayers;++Layer)
         ForEachCrest(Layer,[&](int32,double Range,double Phase,double,double B,double Depth,double Summit)
         {
             const double Fold=FMath::Sin(43.*B+Phase+2.3)+.43*FMath::Cos(126.*B-4.8);
@@ -140,7 +140,7 @@ UTexture2D* JinCi::CreateRangeProfile()
         });
     const TConstArrayView64<uint8> Bytes(reinterpret_cast<const uint8*>(Profile.GetData()),
         Profile.Num()*sizeof(FFloat16Color));
-    auto* Texture=UTexture2D::CreateTransient(Columns+1,Layers,PF_FloatRGBA,NAME_None,Bytes);
+    auto* Texture=UTexture2D::CreateTransient(RidgeColumns+1,RidgeLayers,PF_FloatRGBA,NAME_None,Bytes);
     if (!Texture) return nullptr;
     Texture->SRGB=false;
     Texture->NeverStream=true;
