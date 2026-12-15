@@ -1,5 +1,6 @@
 #include "RiverNotes.h"
 #include "GardenEdition.h"
+#include "CypressSites.h"
 #include "Prologue.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -52,20 +53,15 @@ bool ARiverNotes::Build()
         Paper[Id]->SetWorldLocationAndRotation(River::Pages[Id],FRotator(0,Facing[Id],0));
         Halo[Id]=Make(3);
     }
+    static_assert(UE_ARRAY_COUNT(Trees)==JinCiGarden::CypressCount);
     int Id=0;
-    for (double Side:{-1.,1.})
+    for (;Id<JinCiGarden::CypressCount;++Id)
     {
-        for (const auto Point:{FVector(-28730,1710,0),FVector(-26124,1855,0),FVector(-23530,1587,0),
-            FVector(-21495,1792,0),FVector(-14660,1920,0),FVector(-11030,1835,0),FVector(-15160,3700,0),
-            FVector(-10210,3700,0),FVector(-15100,6865,0),FVector(-10200,6832,0)})
-        {
-            auto* Tree=Trees[Id]=Make(2);
-            // Leave room for the wind displacement at the tips of the boughs.
-            if (JinCiGarden::Variant().Baiyin) Tree->SetBoundsScale(1.01f);
-            Tree->SetWorldTransform(FTransform(FRotator(0,137.51*Id,0),
-                FVector(Point.X+Side*91.,Point.Y*Side,3598),FVector(.69+.06*((Id*3)%7))));
-            ++Id;
-        }
+        auto* Tree=Trees[Id]=Make(2);
+        // Leave room for the wind displacement at the tips of the boughs.
+        if (JinCiGarden::Variant().Baiyin) Tree->SetBoundsScale(1.01f);
+        Tree->SetWorldTransform(FTransform(FRotator(0,137.51*Id,0),
+            JinCiGarden::CypressPlace(Id,JinCiGarden::Variant().Taigen)+FVector(0,0,3598),FVector(JinCiGarden::CypressScale(Id))));
     }
     int32 Clear=0;
     for (const auto* Tree:Trees)

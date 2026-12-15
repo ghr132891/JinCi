@@ -1242,3 +1242,32 @@ for version in Old New; do
     python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/Suhen${version}[1234].csv
 done
 ```
+
+## 1.61 苔根 · 山门根区
+
+2026 年 12 月 15 日，Apple M4、24 GB、UE 5.9.0 Mac Development、Metal。相机位于 (−29090, −1410, 3732) 厘米，朝向 (−28804, −1669, 3635)，水平视野 62°。以 1920 × 1080 窗口运行，关闭垂直同步、帧率上限、音频、输入和存档。两批独立启动，先后次序互换。每轮 520 帧，去掉前 120 帧。每个版本共 1,600 个有效样本。
+
+| 批次 | 版本 | 帧时间 ms | 帧/秒 | P95 ms | GPU ms |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 第一批 | 溯痕 | 10.21 | 97.97 | 10.78 | 9.88 |
+| 第一批 | 苔根 | 10.12 | 98.85 | 10.50 | 9.76 |
+| 第二批 | 溯痕 | 10.16 | 98.38 | 10.70 | 9.83 |
+| 第二批 | 苔根 | 10.24 | 97.61 | 10.72 | 9.93 |
+| 合并 | 溯痕 | 10.19 | 98.17 | 10.73 | 9.85 |
+| 合并 | 苔根 | 10.18 | 98.23 | 10.65 | 9.84 |
+
+两批先后互换，平均帧时间的差异方向相反。合并后仅相差 0.01 毫秒，未见稳定的帧率变化。两版 GPU 场景实例均值均为 4,184。
+
+两版均保留 1,834 块石板、136 处支撑、40 组植被和三道浅渠。山门与两院的程序化植被从 915,378 增至 938,658 个三角面，增加约 2.54%。相机对准山门一侧的古柏根部，未单独测量移动树位、增添根系和更新材质各自的开销。该结果只适用于本次固定视角。
+
+复测时更换标签前缀。`oldtaigen` 在同一机位载入溯痕，`taigen` 载入苔根。
+
+```sh
+for run in Old1 New1 New2 Old2 New3 Old3 Old4 New4; do
+    case "$run" in Old*) mode=oldtaigen;; New*) mode=taigen;; esac
+    bash Tools/benchmark.sh "Taigen$run" "$mode"
+done
+for version in Old New; do
+    python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/Taigen${version}[1234].csv
+done
+```

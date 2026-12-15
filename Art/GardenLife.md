@@ -7,6 +7,43 @@
 - **南院**　草穗和浅色花灌木集中于水岸，三座小池外围用山石收边。两杯、石拱门与三块刻度碑前保留操作空间。
 - **主庭院**　以既有古柏为主，只为献殿台脚、廊下与池沿补少量地被，避开桥面和退水区域。
 
+## 1.61 苔根 · 浅渠与两院古柏
+
+从山门左侧走向第二道浅渠，沿水面朝墙看，石沿与树根之间露出了一段铺石。在南院沿三座浅池走到最东侧，可以看到另一株古柏与水池压顶之间的间隔。此前两处旧模型的粗根都穿过了石沿。新位置是按游戏建筑和树冠比例调整的，未按晋祠现场测绘复原。
+
+### 树位与地被
+
+[古柏坐标](../Source/JinCi/CypressSites.h) 供 [树干布置](../Source/JinCi/RiverNotes.cpp) 和 [地被生成](../Source/JinCi/GardenLife.cpp) 共用。20 株古柏沿用原有旋转和缩放，第二道渠旁的 1 号树向 X 正向平移 188 厘米，南院 9 号树平移 211 厘米。其余 18 株未移动。两株临水柏树的细根偏向陆地生长。
+
+每株沿根部生成六组主根和侧根，在根尖附近安排低矮的苔垫、碎石、拱形草片和卷曲落叶。主根和分叉共用原有树皮材质，苔垫边缘埋进石面，草叶参加风动，落叶固定。新增 23,280 个三角面，复用原有的地被、灌木和树皮网格，山门和两院仍是 40 个批次。新几何不参与碰撞和导航。小松柏沿用原有种植带，不参与古柏的编号分配。
+
+[新材质](../Content/Taigen) 保留原资产副本的名称，位于独立目录。更新了地坪接触阴影、树冠遮蔽，以及浅渠与浅池中两株古柏的倒影位置。水面仍然使用八向静态树冠图集，不能逐根反映新长出的根须和动态草叶。若再次移动柏树，要同步调整坐标表、[地面遮罩生成器](../Tools/qingjie_mask.py) 和 [倒影材质导入器](../Tools/taigen_import.py)。
+
+### 复拍与重建
+
+开发版加 `-JinCiOldTaigen` 回看溯痕版。以下命令在项目根目录运行，依次采集两版和串行生成的参考帧。检查脚本对比 40 组网格的哈希、边界、位置和碰撞，确认两种生成方式结果相同。新旧版之间只有地被、灌木和树皮批次的网格变化，程序化树冠批次保持原样。另有两株独立静态网格古柏的位置调整。
+
+```bash
+bash Tools/quanting_study.sh before --taigen
+bash Tools/quanting_study.sh after --taigen
+bash Tools/quanting_study.sh serial --taigen
+node Tools/qingbo_compare.mjs --taigen --check
+bash Tools/qingbo_reel.sh --taigen
+python3 -B Prep/UE59/test_garden.py
+```
+
+在 `Saved/ArtReview` 查看 `JinCi-Taigen-1.61.html` 和 `JinCi-Taigen-1.61.mp4`。优先复核 `Trough` 和 `Creek` 两处临水根部，再从 `North` 和 `South` 观察两院机关和路径。近看部分宽叶轮廓仍有直折，树根与石板之间仍能看到几处规则的土带边缘。
+
+工程已包含苔根材质。从缺少这些资产的副本重建时，先准备原有青阶、含芳和溯痕资产。命令默认只读检查 UE 资产，在 `-JinCiDetail` 后添加 `-JinCiTaigenApply` 可创建缺失副本。已有资产不会自动重写。
+
+```bash
+python3 -B Tools/qingjie_mask.py --taigen
+E="/Users/Shared/Epic Games/UE_5.9/Engine"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+    -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail \
+    -run=pythonscript -script="$PWD/Tools/taigen_import.py" -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+```
+
 ## 1.58 含芳 · 院落花枝与浅池波纹
 
 [灌木网格](../Source/JinCi/GardenLife.cpp) · [浅池水面](../Tools/hanfang_water.py) · [游戏资产](../Content/Hanfang) · [性能记录](Performance.md)

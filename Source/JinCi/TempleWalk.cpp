@@ -188,13 +188,14 @@ void ATempleWalk::Build()
         L->SetCastShadows(false);
         L->RegisterComponent();
     };
-    // Keep the three channels and the paper lesson on their original material.
+    // Channels have a separate current. The paper lesson keeps its original surface.
     // Only the nine rimmed pools have local depth, lilies and bank reflections.
     auto* PoolSurface=Surfaces[Spring].Get();
     const auto& Style=JinCiGarden::Variant();
     if (Style.Quanting)
     {
-        const TCHAR* WaterPath=Style.Hanfang ? TEXT("/Game/Hanfang/M_HanfangWater.M_HanfangWater") :
+        const TCHAR* WaterPath=Style.Taigen ? TEXT("/Game/Taigen/M_HanfangWater.M_HanfangWater") :
+            Style.Hanfang ? TEXT("/Game/Hanfang/M_HanfangWater.M_HanfangWater") :
             Style.Linting ? TEXT("/Game/Linting/M_LintingWater.M_LintingWater") :
             Style.Baiyin ? TEXT("/Game/Baiyin/M_BaiyinWater.M_BaiyinWater") :
             TEXT("/Game/Quanting/M_QuantingWater.M_QuantingWater");
@@ -207,6 +208,7 @@ void ATempleWalk::Build()
     }
     const bool Bare=FParse::Param(FCommandLine::Get(),TEXT("JinCiBare"));
     auto* ChannelSurface=Style.Suhen ? LoadObject<UMaterialInterface>(nullptr,
+        Style.Taigen ? TEXT("/Game/Taigen/M_SuhenWater.M_SuhenWater") :
         TEXT("/Game/Suhen/M_SuhenWater.M_SuhenWater")) : nullptr;
     int32 Pools=0, Channels=0, InkTraces=0;
     auto Water=[&](FVector P,double X,double Y,bool Rimmed=false,int Marks=0)
@@ -290,7 +292,15 @@ void ATempleWalk::Build()
     const FLinearColor Warm(1,.45,.15), Cool(.32,.78,1);
     auto Surface=[](const TCHAR* Path){ return LoadObject<UMaterialInterface>(nullptr,Path); };
     auto* RoadMaterial=Style.Qingjie ? Surface(TEXT("/Game/Qingjie/M_QingjieRoad.M_QingjieRoad")) : nullptr;
-    auto* CourtMaterial=Style.Qingjie ? Surface(TEXT("/Game/Qingjie/M_QingjieCourt.M_QingjieCourt")) : nullptr;
+    auto* CourtMaterial=Style.Qingjie ? Surface(Style.Taigen ? TEXT("/Game/Taigen/M_QingjieCourt.M_QingjieCourt") :
+        TEXT("/Game/Qingjie/M_QingjieCourt.M_QingjieCourt")) : nullptr;
+    if (Style.Taigen)
+    {
+        int32 Aligned=0;
+        for (const auto* M:{PoolSurface,ChannelSurface,CourtMaterial})
+            if (M && M->GetPathName().StartsWith(TEXT("/Game/Taigen/"))) ++Aligned;
+        UE_LOG(LogTemp,Display,TEXT("JC_TAIGEN_ANCHORS materials=%d"),Aligned);
+    }
     const bool Paved=RoadMaterial && CourtMaterial;
     int Slabs=0, Strips=0;
     auto Pave=[&](FVector Centre,double Length,double Width,int Lanes,bool Vertical)

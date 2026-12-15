@@ -12,7 +12,7 @@ X0, Y0, W, H = -32100, -8800, 26400, 17600
 OUT = Path(__file__).resolve().parents[1]/'Saved/Qingjie/T_QingjieGround.png'
 
 
-def generate():
+def generate(*,taigen=False):
     mask = bytearray(b'\0\0\0\xff') * (N*N)
     counts = {}
 
@@ -79,8 +79,11 @@ def generate():
         for x,y in ((-28730,1710),(-26124,1855),(-23530,1587),(-21495,1792),
                     (-14660,1920),(-11030,1835),(-15160,3700),(-10210,3700),
                     (-15100,6865),(-10200,6832)):
-            footprint('root',x+s*91,y*s,57,57,151,gain=.87,circle=True)
-            footprint('crown',x+s*91,y*s,98,98,405,2,.72,True)
+            cx=x+s*91
+            if taigen and s<0:
+                cx={-26124:-26027,-10200:-10080}.get(x,cx)
+            footprint('root',cx,y*s,57,57,151,gain=.87,circle=True)
+            footprint('crown',cx,y*s,98,98,405,2,.72,True)
         for left,right in ((-31600,-16800),(-15400,-9900),(-8500,-6310)):
             footprint('wall',(left+right)*.5,s*2500,(right-left)*.5,44,86,gain=.73)
         footprint('wall',-12650,8450*s,5000,44,117,gain=.77)
@@ -99,10 +102,15 @@ def generate():
     rows = b''.join(b'\0'+mask[j:j+4*N] for j in range(0,len(mask),4*N))
     out = (bytes.fromhex('89504e470d0a1a0a')+block(b'IHDR',pack('>IIBBBBB',N,N,8,6,0,0,0))+
            block(b'IDAT',compress(rows,8))+block(b'IEND',b''))
-    OUT.parent.mkdir(parents=True,exist_ok=True)
-    OUT.write_bytes(out)
+    dest=OUT.parents[1]/'Taigen/T_TaigenGround.png' if taigen else OUT
+    if taigen:
+        for old,new,y in [(-26215,-26027,-1855),(-10291,-10080,-6832)]:
+            assert at(new,y,0)>210 and at(old,y,0)<180
+    dest.parent.mkdir(parents=True,exist_ok=True)
+    dest.write_bytes(out)
     print('QINGJIE_MASK', counts, len(out))
 
 
 if __name__=='__main__':
-    generate()
+    import sys
+    generate(taigen='--taigen' in sys.argv)
