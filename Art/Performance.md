@@ -1994,3 +1994,43 @@ for mode in Window Off; do
     done
 done
 ```
+
+## 1.85 柏隙 · 献殿入口和屋脊旁的树冠
+
+苹果 M4、24 GB，UE 5.9.0 Mac Development，Metal，1920 × 1080。入口保留 HUD，机位 (−4593.92, 84, 673.61) 厘米，俯角 10°。树冠镜头从 (2250, −1580, 1860) 看向 (3870, −2530, 1770)，水平视场角 66°，隐藏 HUD。场景与日照固定，关闭输入、存档、垂直同步和帧率上限。四组分别按旧、新、新、旧顺序运行，每次采集 520 帧，舍弃前 120 帧。每行合并两轮 800 个有效样本。
+
+| 机位、输出和版本 | 平均帧时（毫秒） | 平均 FPS | P95（毫秒） | GPU（毫秒） | 超过 16.67 毫秒的帧数 | 最长帧（毫秒） |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 入口窗口 1.84 | 18.23 | 54.86 | 18.91 | 17.93 | 798 | 20.21 |
+| 入口窗口 1.85 | 17.87 | 55.95 | 18.44 | 17.58 | 797 | 19.71 |
+| 入口离屏 1.84 | 18.15 | 55.10 | 18.86 | 17.83 | 799 | 20.04 |
+| 入口离屏 1.85 | 17.85 | 56.02 | 18.51 | 17.55 | 793 | 19.79 |
+| 树冠窗口 1.84 | 12.19 | 82.05 | 38.92 | 11.78 | 70 | 41.77 |
+| 树冠窗口 1.85 | 11.75 | 85.11 | 37.91 | 11.30 | 70 | 40.94 |
+| 树冠离屏 1.84 | 12.59 | 79.43 | 36.43 | 12.19 | 70 | 44.11 |
+| 树冠离屏 1.85 | 11.71 | 85.37 | 31.96 | 11.29 | 70 | 41.10 |
+
+入口窗口的平均帧时节省 0.36 毫秒，离屏节省 0.30 毫秒。和上一批的 46.32 FPS 相比，本轮旧版本身也更快，收益只用同批样本计算。入口仍未稳定在 60 FPS。树冠窗口两版都出现了 70 个慢帧，第一轮第 7、28、31 个有效样本都能看到帧时尖峰，离屏也有慢帧。固定镜头采集无法推断沿路游玩的流畅度，仍需单独排查帧间隔。
+
+### 复测
+
+在 1.85 版本使用未占用的采集名。脚本同时检查树影、建筑投影、日照和机位。每个机位分别合并两个同版本记录。
+
+```bash
+set -e
+for output in 0 1; do
+    export JINCI_BENCH_OFFSCREEN=$output
+    for camera in court crowns; do
+        old=oldbaixi
+        if [[ "$camera" == crowns ]]; then old=oldcrowns; fi
+        label="BaixiRepeat${output}${camera}"
+        bash Tools/benchmark.sh "${label}Old1" "$old"
+        bash Tools/benchmark.sh "${label}New1" "$camera"
+        bash Tools/benchmark.sh "${label}New2" "$camera"
+        bash Tools/benchmark.sh "${label}Old2" "$old"
+        for variant in Old New; do
+            python3 -B Tools/frame_report.py --fixed-view --pool "Saved/Refine/${label}${variant}1.csv" "Saved/Refine/${label}${variant}2.csv"
+        done
+    done
+done
+```

@@ -1,0 +1,185 @@
+"""Shape the six existing inner court cypress tiles. Run on JinCi_Detail.blend."""
+import json
+from math import cos, sin
+from pathlib import Path
+from random import Random
+import sys
+import bpy
+from mathutils import Vector as V
+import numpy as np
+
+root=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(root/'Tools'))
+import grove_source as g
+
+out=root/'Saved/Baixi'
+out.mkdir(parents=True,exist_ok=True)
+bpy.ops.object.select_all(action='DESELECT')
+manifest={}
+rng=Random(297571)
+pick=rng.uniform
+
+
+class Mesh:
+    def __init__(self):
+        self.verts=[]
+        self.faces=[]
+        self.uv=[]
+        self.colors=[]
+        self.slots=[]
+
+    def add(self,verts,faces,coords=None,rgba=None):
+        start=len(self.verts)
+        self.verts.extend(verts)
+        for f in faces:
+            self.faces.append(tuple(start+i for i in f))
+            if coords is not None:
+                self.uv.extend(coords[i] for i in f)
+                self.colors.extend(rgba[i] for i in f)
+                self.slots.append(1)
+
+    def export(self,name,shade):
+        mesh=bpy.data.meshes.new(name)
+        mesh.from_pydata(self.verts,[],self.faces)
+        mesh.update()
+        assert not mesh.validate(verbose=True),name
+        mesh.calc_loop_triangles()
+        mesh.materials.append(g.src.materials[0])
+        layer=mesh.uv_layers.new(name='Surface')
+        if shade:
+            # Planar UVs avoid invalid tangent bases on the opaque shadow mesh.
+            for f in mesh.polygons:
+                k=max(range(3),key=lambda i:abs(f.normal[i]))
+                for j in f.loop_indices:
+                    v=mesh.vertices[mesh.loops[j].vertex_index].co
+                    layer.data[j].uv=(v[(k+1)%3]/400.,v[(k+2)%3]/400.)
+        else:
+            mesh.materials.append(g.src.materials[1])
+            assert len(self.uv)==len(mesh.loops)==len(self.colors)
+            assert len(self.slots)==len(mesh.polygons)
+            mesh.polygons.foreach_set('material_index',np.array(self.slots,np.int32))
+            layer.data.foreach_set('uv',np.array(self.uv,np.float32).ravel())
+            attr=mesh.color_attributes.new(name='Col',type='BYTE_COLOR',domain='CORNER')
+            attr.data.foreach_set('color',np.array(self.colors,np.float32).ravel())
+            mesh.polygons.foreach_set('use_smooth',np.ones(len(self.faces),np.bool_))
+            mesh.set_sharp_from_angle(angle=1.14)
+        obj=bpy.data.objects.new(name,mesh)
+        bpy.context.scene.collection.objects.link(obj)
+        bpy.context.view_layer.objects.active=obj
+        obj.select_set(True)
+        assert bpy.ops.export_scene.fbx(filepath=str(out/(name+'.fbx')),use_selection=True,
+            object_types={'MESH'},axis_forward='-Y',axis_up='Z',colors_type='LINEAR',
+            mesh_smooth_type='FACE',use_triangles=True)=={'FINISHED'}
+        obj.select_set(False)
+        return len(mesh.loop_triangles)
+
+
+def wood(p,q,live,shade):
+    # Preserve original bark, grain and colour. Cast from the trunk and
+    # the 24 main boughs while omitting thin terminal twigs.
+    mapping={}
+    for f in range(q.start,q.stop):
+        if g.materials[f]: continue
+        s=slice(g.starts[f],g.starts[f+1])
+        face=[]
+        for v in g.loops[s]:
+            if v not in mapping:
+                mapping[v]=len(live.verts)
+                live.verts.append(g.points[v])
+            face.append(mapping[v])
+        live.faces.append(tuple(face))
+        live.uv.extend(g.uv[s])
+        live.colors.extend(g.colors[s])
+        live.slots.append(0)
+    # The source trunk has 11 rings of nine vertices. Use the same centre
+    # line and radius on six rings; crowns cover the uppermost stem.
+    rings=g.points[p.start:p.start+99].reshape(11,9,3)[::2,::2]
+    sides=rings.shape[1]
+    shade.add(rings.reshape(-1,3),[(i*sides+j,i*sides+(j+1)%sides,
+        (i+1)*sides+(j+1)%sides,(i+1)*sides+j) for i in range(5) for j in range(sides)])
+    # After the nine-sided trunk come 24 five-sided boughs with four
+    # woody forks each. Preserve the elbow when reducing each to a prism.
+    for pos in range(p.start+99,p.stop,143):
+        limb=g.points[pos:pos+15].reshape(3,5,3)[:,[0,2,3]]
+        shade.add(limb.reshape(-1,3),[(i*3+j,i*3+(j+1)%3,(i+1)*3+(j+1)%3,(i+1)*3+j)
+                                      for i in range(2) for j in range(3)])
+    return len(mapping)
+
+
+def sprout(live,shade,face):
+    # Each original leaf is two folded quads. Blender stores their vertices
+    # in the reverse of UE winding. Recover the true axis between both rims;
+    # the old centre fold was offset below the woody fork.
+    a=g.starts[face]
+    ids=g.loops[a:a+8]
+    assert tuple(ids-ids.min())==(3,4,1,0,4,5,2,1)
+    tip,base,right,far=(V(g.points[ids[i]]) for i in (0,3,5,6))
+    origin=(base+far)*.5
+    chord=(tip+right)*.5-origin
+    wing=far-base
+    f=chord.normalized()
+    w=wing.normalized()
+    n=f.cross(w).normalized()
+    if n.z<0: n.negate()
+    length=chord.length
+    scale=min(wing.length,length*1.24)
+    span=scale*pick(.79,1.02)
+    roll=pick(-.47,.47)
+    bend=pick(-.12,.12)
+    lift=pick(.035,.16)
+    side=1 if pick(0,1)<.5 else -1
+    rgb=V(g.colors[a,:3])
+    # UVs clip the empty corners while keeping the central vein anchored.
+    # The bend changes direction towards the tip. Alpha is a root-to-tip
+    # mobility weight shared by the lateral branch at the junction.
+    verts,st,rgba=[],[],[]
+    for t,u in [(0.,.28),(.33,.5),(.68,.45),(1.,.25)]:
+        spine=origin+chord*t+n*(length*lift*sin(t*3.14159))+w*(span*bend*t*t)
+        arm=w*cos(t*roll)+n*sin(t*roll)
+        if t==.33: joint=spine
+        for sign in (-1,0,1):
+            drop=(.044+.094*t)*span*abs(sign)
+            verts.append(spine+arm*(sign*span*u)-n*drop)
+            st.append((.5+sign*u,.014+.98*t))
+            rgba.append((*(rgb*(.64+.41*t+.05*sign)),t*t))
+    live.add(verts,[(j,j+1,j+4,j+3) for j in (0,1,3,4,6,7)],st,rgba)
+
+    # A rolled second fan leaves the midrib at a real angle rather than
+    # sharing its plane. Pin its base to the same vertex during wind motion.
+    branch=(f*.74+w*side*pick(.41,.77)+n*pick(-.75,.67)).normalized()
+    cross=branch.cross(w*side+n*.48).normalized()
+    axial=branch.cross(cross).normalized()
+    arm=(cross*.81+axial*.586)
+    second=length*pick(.49,.73)
+    width=span*pick(.45,.74)
+    endpt=joint+branch*second
+    mid=joint.lerp(endpt,.51)+axial*(.093*second)
+    points=[joint,mid-arm*(width*.51),mid+arm*(width*.51),endpt]
+    live.add(points,[(0,1,2),(2,1,3)],[(.5,.005),(0.,.49),(1.,.49),(.5,.995)],
+             [(*(rgb*gain),weight) for gain,weight in ((.67,.33**2),(.82,.42),(.91,.42),(1.12,.92))])
+
+    # Broken drop shadows retain a gap under the lowest sprays. Each fan
+    # casts a narrow tapered silhouette with a separate, angled spur.
+    shade.add([origin+chord*.04,joint-w*(span*.235),joint+w*(span*.204),
+               origin+chord*.946,mid+arm*(width*.275),endpt,mid-arm*(width*.24),joint],
+              [(0,1,2),(2,1,3),(4,5,6),(6,7,4)])
+
+
+for key,pieces in sorted(g.groups.items()):
+    if not key.startswith('Court_'): continue
+    live,shade=Mesh(),Mesh()
+    shoots=wood_count=0
+    for p,q,_ in pieces:
+        wood_count+=wood(p,q,live,shade)
+        leaves=np.flatnonzero(g.materials[q])+q.start
+        assert len(leaves)==768 and np.all(leaves[1::2]==leaves[::2]+1)
+        for face in leaves[::2]:
+            sprout(live,shade,face)
+            shoots+=1
+    suffix=key[6:]
+    bright=live.export('SM_Baixi_'+suffix,False)
+    dark=shade.export('SM_BaixiShade_'+suffix,True)
+    manifest[suffix]=dict(trees=len(pieces),shoots=shoots,wood=wood_count,visible=bright,shade=dark)
+    print('JC_BAIXI_BAKE',suffix,manifest[suffix],flush=True)
+assert len(manifest)==6 and sum(x['trees'] for x in manifest.values())==71
+(out/'tiles.json').write_text(json.dumps(manifest,indent=2)+'\n')

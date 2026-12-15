@@ -80,7 +80,7 @@ private:
     bool NewLight=true,Intermission=false,ConsumeConfirm=false;
     JinCi::InputRecovery Recovery;
     bool CourtVisible=true,MovementFrozen=false;
-    TArray<TWeakObjectPtr<UStaticMeshComponent>> CourtDecor,CourtShadows;
+    TArray<TWeakObjectPtr<UStaticMeshComponent>> CourtDecor,CourtShadows,GroveShadows;
     TArray<TWeakObjectPtr<UStaticMeshComponent>> Floodable;
     TWeakObjectPtr<UStaticMeshComponent> WaterLilies,CypressTips;
     TWeakObjectPtr<UStaticMeshComponent> NearBank,FarBank,FarLilies,Dew;

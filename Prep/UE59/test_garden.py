@@ -556,6 +556,25 @@ class GardenTest(unittest.TestCase):
             with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "巨鲵"):
                 check.inspect_newt("cistern", invalid)
 
+    def test_baixi_grove(self):
+        records = [line(1,f"JC_BAIXI tile={i}_{j} tips=M_BaixiTips shade=SM_BaixiShade_{i}_{j} collision=0 old=0")
+                   for i in range(3) for j in range(2)]
+        tiles = "".join(reversed(records))
+        check.inspect_grove("legacy","",legacy=True)
+        travel = "".join(line(2,f"JC_{label}_SHADE visible={v} active={v*n}")
+                         for v in (0,1,0) for label,n in (("GROVE",6),("COURT",5)))
+        check.inspect_grove("court",tiles+travel,travel=True)
+        with self.assertRaises(ValueError):
+            check.inspect_grove("legacy",tiles,legacy=True)
+        for bad in (tiles+records[0],tiles.replace(records[2],""),tiles.replace("collision=0","collision=1"),
+                    tiles.replace("old=0","old=1"),tiles.replace("Shade_2_1","Shade_1_1"),
+                    tiles.replace("M_BaixiTips","M_Spray")):
+            with self.assertRaisesRegex(ValueError,"柏林"):
+                check.inspect_grove("court",bad)
+        for bad in ("",travel.replace("active=6","active=5"),travel.replace("GROVE_SHADE visible=0 active=0","GROVE_SHADE visible=0 active=6")):
+            with self.assertRaisesRegex(ValueError,"柏林"):
+                check.inspect_grove("travel",tiles+bad,travel=True)
+
     def test_court_shadow_switch(self):
         pairs = ('ShengMu_Eaves YanyingSkirt','ShengMu_Roof XianjingHall','XianDian_Roof YanyingRoof',
                  'North_Pavilion XianjingNorth','South_Pavilion XianjingSouth')

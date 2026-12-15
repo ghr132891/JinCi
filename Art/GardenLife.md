@@ -7,6 +7,30 @@
 - **南院**　草穗和浅色花灌木集中于水岸，三座小池外围用山石收边。两杯、石拱门与三块刻度碑前保留操作空间。
 - **主庭院**　以既有古柏为主，只为献殿台脚、廊下与池沿补少量地被，避开桥面和退水区域。
 
+## 1.85 柏隙 · 鱼沼柏林
+
+从献殿向屋脊看，叶丛之间可以看到天光和粗枝。走进廊下，枝梢迎风，枝根留在木质分叉上。原场景的 191 株柏树中，这一版重做鱼沼内圈的 71 株，外圈 120 株沿用原有模型。
+
+- [分区读取](../Tools/grove_source.py)按整树读取 [Blender 源场景](JinCi_Detail.blend) 的 `SM_Cypress_Grove`，保留树干、枝条、树皮纹理坐标和种植点。[网格生成](../Tools/baixi.py)从每组旧叶面的两条端边恢复生长轴。沿轴设置四处截面，叶翼向下卷，侧枝在轴长的 33% 处斜向伸出。共 27,264 组主梢和等量侧梢。
+- [UE 材质](../Tools/baixi_import.py)用双面植被着色，保留 `T_BaiyinScales` 的鳞叶遮罩。顶点色的 Alpha 控制摆幅，主梢按长度比例的平方增加，侧枝根使用与分叉点相同的权重。细小鳞叶仍靠遮罩形成轮廓，极近距离能看到平面边缘。
+- [运行时](../Source/JinCi/Court.cpp)在原地图的六个分区各挂一个可见网格和一个隐藏投影网格。可见面由 248,926 增至 521,566 个三角形。投影保留六圈主干、每树 24 根主枝和带空隙的枝梢轮廓，共 133,054 个不透明三角形。树影随院落显隐切换，细梢的风动不逐叶投影。两个新组件都关闭碰撞。原分区保留在关卡中，资源缺失时沿用原树。
+
+### 复核与复拍
+
+在工程根目录执行。第一条命令只向 `Saved/Baixi` 导出。第二条只读检查 UE 资产，首次生成缺失资产时在命令后追加 `-JinCiBaixiApply`。已存在的网格和材质不会被覆盖。
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup Art/JinCi_Detail.blend --python-exit-code 1 -P Tools/baixi.py
+E="/Users/Shared/Epic Games/UE_5.9/Engine"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+    -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail \
+    -run=pythonscript -script="$PWD/Tools/baixi_import.py" \
+    -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+bash Tools/baixi_study.sh
+```
+
+[复拍脚本](../Tools/baixi_study.sh)使用开发版、Node.js 的 sharp 和 Xcode 的 Swift 编码工具。输出位于 `Saved/Baixi`。在 `before` 和 `after` 对照 15 组 1280 × 800 实机画面。先看 `Play` 的通路、`Top` 的屋脊轮廓和 `Floor` 的地面树影，再看 `Fork`、`Fan`、`Needles` 的近景分叉。`Baixi.mp4` 为 270 帧、30 帧每秒的 9 秒演示，依次看固定镜头下的风、屋顶上方和回廊行进。固定机位前 90 帧每隔 5 帧与首帧比较，灰度绝对差均值范围 1.73 至 8.16（满值 255）。画面差异只能排查静止或异常跳变，仍须检查枝根和遮挡。[性能记录](Performance.md)另列两个机位。
+
 ## 1.81 野菊 · 山门到两院的低花丛
 
 沿山门石道看向灯座旁，主花迎光，侧蕾生在较低的分枝上。水镜台柱脚的两株朝向不同，能看见叶缘投在土石上的阴影。进南院，在石案前继续朝三座小池走，近看花苞和背光花瓣。沿用晋祠庭院的种植带和树下空间。野菊的颜色和尺寸按游戏镜头设计，未做现场物种鉴定。

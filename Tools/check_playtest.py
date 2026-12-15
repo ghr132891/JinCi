@@ -444,6 +444,19 @@ def inspect_court_shadows(name, log, *, legacy=False, travel=False):
                 f"{name} 庭院投影离场或恢复异常")
 
 
+def inspect_grove(name, log, *, legacy=False, travel=False):
+    keys = [f"{i}_{j}" for i in range(3) for j in range(2)]
+    expected = [f"JC_BAIXI tile={k} tips=M_BaixiTips shade=SM_BaixiShade_{k} collision=0 old=0"
+                for k in keys]
+    rows = re.findall(r"\bJC_BAIXI [^\r\n]+",log)
+    require(not rows if legacy else sorted(rows)==expected, f"{name} 柏林分区、材质或碰撞异常")
+    if travel:
+        states = re.findall(r"\bJC_GROVE_SHADE [^\r\n]+",log)
+        wanted = [s.replace("JC_COURT_SHADE","JC_GROVE_SHADE").replace("active=5","active=6")
+                  for s in re.findall(r"\bJC_COURT_SHADE [^\r\n]+",log)]
+        require(states and states==wanted, f"{name} 柏林投影与庭院分区不同步")
+
+
 def inspect_bank(log):
     parts = re.findall(r"\bJC_(?:TINGYING|DILU|CHENGTING|YUZHAO) [^\r\n]*", log)
     require(parts and parts == [BANK, DEW, FAR_BANK, POND] * (len(parts)//4),
@@ -552,6 +565,7 @@ def main(*, scene_only=False):
         inspect_canopies(name, log)
         inspect_bank(log)
         inspect_court_shadows(name,log,travel=True)
+        inspect_grove(name,log,travel=True)
         arrivals = re.findall(r"JC_WELL splash=1 t=(\d+\.\d+)", log)
         require(len(arrivals) == 1 and 1.244 <= float(arrivals[0]) <= 1.28 and
                 log.index(WELL) < log.index("JC_WELL splash=1") < log.index("JC_RAFTERS_COMPLETE"),
@@ -592,6 +606,7 @@ def main(*, scene_only=False):
     proof = inspect_log("proof", WELL, XIANYIN, LINGGUANG, REGALIA, "JC_LOCK_LOTUS id=13 pitch=2.", "JC_LIGHT region=approach", "JC_LIGHT region=court",
                         "JC_LIGHT region=original", "JC_LIGHT region=loft", "JC_LIGHT region=cistern", MIRE, zones=("court", "walk"))
     inspect_court_shadows("proof",proof,travel=True)
+    inspect_grove("proof",proof,travel=True)
     view = re.search(r"JC_LOFT_VIEW eye_x=([\d.]+) player_x=([\d.]+)", proof)
     require(view and 1496 < float(view[1]) < float(view[2])-100, "入场机位被高阁外墙遮挡或过于接近沈汀")
     require(proof.index("JC_LIGHT region=loft") < view.start() <

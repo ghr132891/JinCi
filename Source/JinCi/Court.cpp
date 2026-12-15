@@ -141,6 +141,36 @@ void ACourtRunner::BeginPlay()
         if (Part->GetStaticMesh() && Part->GetStaticMesh()->GetPathName().StartsWith(TEXT("/Game/Detail/Geometry/")))
         {
             const FString MeshName=Part->GetStaticMesh()->GetName();
+            // Only the six interior tiles share this topology. Preserve the
+            // map owner, UVs, transforms and all original collision settings.
+            if (JinCiGarden::Variant().Baixi && Part->IsVisible() && Part->CastShadow &&
+                MeshName.StartsWith(TEXT("SM_Grove_Court_")))
+            {
+                const FString Key=MeshName.Right(3);
+                auto* GroveMesh=LoadObject<UStaticMesh>(nullptr,*(TEXT("/Game/Baixi/SM_Baixi_")+Key));
+                auto* Silhouette=LoadObject<UStaticMesh>(nullptr,*(TEXT("/Game/Baixi/SM_BaixiShade_")+Key));
+                const int32 SpraySlot=GroveMesh ? GroveMesh->GetMaterialIndex(TEXT("Spray")) : INDEX_NONE;
+                auto* LeafMaterial=SpraySlot!=INDEX_NONE ? GroveMesh->GetMaterial(SpraySlot) : nullptr;
+                if (LeafMaterial && Silhouette)
+                {
+                    auto* Needles=PondDisplay(Part,GroveMesh);
+                    Needles->SetCastShadow(false);
+                    Needles->SetBoundsScale(1.004f);
+                    auto* Shade=PondDisplay(Part,Silhouette);
+                    Shade->SetAffectDistanceFieldLighting(false);
+                    Shade->SetHiddenInGame(true);
+                    Shade->SetCastHiddenShadow(true);
+                    Shade->SetCastShadow(true);
+                    GroveShadows.Add(Shade);
+                    CourtDecor.Add(Needles);
+                    Part->SetCastShadow(false);
+                    Part->SetVisibility(false);
+                    UE_LOG(LogTemp,Display,TEXT("JC_BAIXI tile=%s tips=%s shade=%s collision=%d old=%d"),
+                        *Key,*LeafMaterial->GetName(),*Silhouette->GetName(),
+                        int(Needles->GetCollisionEnabled())+int(Shade->GetCollisionEnabled()),int(Part->IsVisible()));
+                    continue;
+                }
+            }
             if (JinCiGarden::Variant().Xianjing && Part->IsVisible() && Part->CastShadow)
             {
                 if (auto* Shape=CourtCaster(MeshName))
@@ -417,7 +447,9 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiXianjingStudy")) ? 436 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiBaixiStudy")) ? 437 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiBaixiReel")) ? 438 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiXianjingStudy")) ? 436 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiDiluStudy")) ? 434 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiDiluReel")) ? 435 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiQuandengStudy")) ? 432 :
@@ -560,6 +592,13 @@ void ACourtRunner::BeginPlay()
                 if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
             ArtCamera({2540,-476,341},{3168,-266,490},69);
             UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=portico input=0 save=0"));
+        }
+        else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiBaixiBench")))
+        {
+            if (auto* PC=Cast<APlayerController>(Controller))
+                if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+            ArtCamera({2250,-1580,1860},{3870,-2530,1770},66);
+            UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=crowns input=0 save=0"));
         }
         else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiDiluBench")))
         {
@@ -1777,11 +1816,17 @@ void ACourtRunner::Pose(float Dt)
         CourtVisible=Visible;
         // A hidden caster ignores SetVisibility. Explicitly stop its shadow
         // when leaving the court and restore it for the return and finale.
+        for (auto& Ref:GroveShadows)
+            if (auto* Tree=Ref.Get()) Tree->SetCastShadow(Visible);
         for (auto& Ref:CourtShadows)
             if (auto* Shade=Ref.Get()) Shade->SetCastShadow(Visible);
 #if !UE_BUILD_SHIPPING
         if (Testing || Capturing)
         {
+            int32 Trees=0;
+            for (auto& Ref:GroveShadows)
+                if (Ref.IsValid() && Ref->CastShadow) ++Trees;
+            UE_LOG(LogTemp,Display,TEXT("JC_GROVE_SHADE visible=%d active=%d"),int(Visible),Trees);
             int32 Active=0;
             for (auto& Ref:CourtShadows)
                 if (Ref.IsValid() && Ref->CastShadow) ++Active;
@@ -2163,6 +2208,63 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
 #if !UE_BUILD_SHIPPING
+    if (Stage==437 || Stage==438)
+    {
+        struct FView { const TCHAR* Name; FVector Eye,Target; float Fov; };
+        static const FView Views[]={
+            {TEXT("Ridge"),{-5690,-2620,1760},{-4720,0,1120},71},
+            {TEXT("Water"),{-2280,-1120,443},{3440,0,666},72},
+            {TEXT("Hall"),{1560,-1840,614},{3900,0,1110},71},
+            {TEXT("Tiles"),{1690,3390,2480},{4400,0,1650},57},
+            {TEXT("North"),{-1658,1305,1247},{300,3500,1450},73},
+            {TEXT("South"),{-1435,-1660,634},{300,-3500,1190},66},
+            {TEXT("Walk"),{-2530,-3190,359},{-4650,-3440,534},71},
+            {TEXT("Fork"),{-3840,-1780,868},{-4140,-2402,1080},48},
+            {TEXT("Needles"),{3175,2440,1608},{3660,2100,1700},44},
+            {TEXT("Fan"),{-4270,1360,1175},{-4090,2190,1400},51},
+            {TEXT("Top"),{2250,-1580,1860},{3870,-2530,1770},66},
+            {TEXT("Floor"),{2960,-3100,536},{4660,-3130,126},69},
+            {TEXT("Gate"),{-2830,514,334},{-4870,2000,1451},64},
+            {TEXT("West"),{2990,3960,369},{4850,2210,799},68}
+        };
+        constexpr int32 Cuts[]={8,3,6};
+        const bool Film=Stage==438;
+        const int32 Frame=TestInput++;
+        const FString Folder=FPaths::ProjectSavedDir()/(Film ? TEXT("Baixi/reel") :
+            (JinCiGarden::Variant().Baixi ? TEXT("Baixi/after") : TEXT("Baixi/before")));
+        if (!Film && Frame==40) FScreenshotRequest::RequestScreenshot(Folder/TEXT("Play.png"),false,false);
+        if (Frame<48) return;
+        auto* PC=CastChecked<APlayerController>(Controller);
+        if (Frame==48)
+        {
+            if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+            SetActorHiddenInGame(true);
+        }
+        const int32 Step=Film ? 122 : 40;
+        const int32 Index=(Frame-48)/Step, Offset=(Frame-48)%Step;
+        if (Index>=int32(Film ? UE_ARRAY_COUNT(Cuts) : UE_ARRAY_COUNT(Views)))
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_BAIXI_PROOF frames=%d casters=%d"),Film ? 270 : Index+1,GroveShadows.Num());
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        const auto& V=Views[Film ? Cuts[Index] : Index];
+        if (!Offset) ArtCamera(V.Eye,V.Target,V.Fov);
+        if (!Film && Offset==38) FScreenshotRequest::RequestScreenshot(Folder/(FString(V.Name)+TEXT(".png")),false,false);
+        if (Film && Offset>=32)
+        {
+            const int32 At=Offset-32;
+            if (Index)
+            {
+                auto* Cam=CastChecked<ACameraActor>(PC->GetViewTarget());
+                const double T=FMath::SmoothStep(0.,89.,double(At));
+                const FVector Eye=V.Eye+(Index==1 ? FVector(385,75,-132) : FVector(-530,0,0))*T;
+                Cam->SetActorLocationAndRotation(Eye,(V.Target-Eye).Rotation());
+            }
+            FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("Baixi_%04d.png"),90*Index+At),false,false);
+        }
+        return;
+    }
     if (Stage==436)
     {
         struct FView { const TCHAR* Name; FVector Eye,Target; float Fov; };
