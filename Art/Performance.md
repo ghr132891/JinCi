@@ -1639,3 +1639,30 @@ bash Tools/benchmark.sh YuyuanOld2 oldyuyuan
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/YuyuanOld{1,2}.csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/YuyuanNew{1,2}.csv
 ```
+
+## 1.73 溪砾 · 九座浅池的水面与岸石
+
+UE 5.9.0 Mac Development，Apple M4、24 GB、Metal，1920 × 1080，关闭垂直同步与帧率上限。南院固定机位 (−15420, −5870, 3802) 厘米，看向 (−12500, −7300, 3660)，水平视野 68°，对应「南院三池」实拍。新旧版均使用雨垣院墙、檐影投影、远翠叶冠和相同的日光。对照版加 `-JinCiOldXili`。本次对比同时包含水面着色、岸石分块与材质变化。
+
+四次独立启动，顺序为旧、新、新、旧。每轮采集 520 帧，去掉预热的前 120 帧。按版本合并 800 帧计算均值、帧率和 P95，时间单位为毫秒。
+
+| 版本 | 平均帧时 | 平均帧率 | 帧时 P95 | GPU 时间 |
+| --- | ---: | ---: | ---: | ---: |
+| 雨垣 1.72 | 12.18 | 82.11 | 13.64 | 11.55 |
+| 溪砾 1.73 | 11.42 | 87.56 | 12.10 | 11.03 |
+
+两次旧版平均帧时分别为 12.34 和 12.02 毫秒，新版为 11.57 和 11.27 毫秒。两版均使用 6 批远景叶冠，40 批植被中有 12 批投影。新版增加了九段程序网格，共 39,984 个三角面，省去 18 根连续绿条，加入一张 1024 × 1024 的池底数据纹理。
+
+本次合并数据中，新版平均帧时低 0.76 毫秒。相同的雨垣版在上一轮独立采集中平均帧时为 10.80 毫秒，跨批次的波动大于本轮差值。当前只能确认在南院游玩视角未测到明显的帧耗回退。该采集未测量近距离俯看整屏卵石时的峰值开销，也未单独测量首次生成岸石的成本。
+
+[建模与同机位对照](Surfaces.md) · 复测时请使用未占用的采集名。
+
+```bash
+set -e
+bash Tools/benchmark.sh XiliOld1 oldxili
+bash Tools/benchmark.sh XiliNew1 xili
+bash Tools/benchmark.sh XiliNew2 xili
+bash Tools/benchmark.sh XiliOld2 oldxili
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/XiliOld{1,2}.csv
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/XiliNew{1,2}.csv
+```

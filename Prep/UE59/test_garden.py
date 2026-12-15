@@ -29,6 +29,7 @@ PREPARED = (line(1, "JC_LINTING_BARK material=M_BaiguBark")
 SPRINGS = (TREES + PREPARED + line(1, "JC_QUANTING_POOLS count=9 material=M_HanfangWater")
            + line(1, "JC_QUANTING_LILIES count=45 mesh=SM_QuantingLily collision=0")
            + line(1, "JC_QUANTING_ZONE zone=walk workers=1 material=M_QuantingLeaf"))
+SHOAL = SPRINGS.replace("M_HanfangWater", "M_XiliWater") + line(1, "JC_XILI pools=9 stones=714 triangles=39984 bank=M_XiliBank")
 WALLS = line(1, "JC_YUYUAN walls=14 modules=344 lime=M_YuyuanLime collision=0 shadow=0")
 ROOFS = line(1, "JC_YANYING groups=2 instances=9")
 APRON = line(1, "JC_JIANBO material=M_YinglingWater size=796x1008 collision=0")
@@ -235,7 +236,7 @@ class GardenTest(unittest.TestCase):
 
     def log(self, body, rig="JC_PILGRIM mesh=SK_ShenTingMingche collision=0", columns=COLUMNS):
         path = check.PROOF / "route.txt"
-        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + columns + (SPRINGS + PAVING + STREAMS + ROOTS + GRASS + APRON + ROOFS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
+        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + columns + (SHOAL + PAVING + STREAMS + ROOTS + GRASS + APRON + ROOFS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
         return path
 
     def test_previous_trunk(self):
@@ -257,6 +258,33 @@ class GardenTest(unittest.TestCase):
         check.inspect_garden("old", previous, ("walk", "court"), old_boughs=True)
         with self.assertRaises(ValueError):
             check.inspect_garden("old", previous, ("walk", "court"))
+
+    def test_reed_footprints(self):
+        from math import hypot, sin
+        import xili_stems
+        # Exhaustive reference uses the layout from GardenLife::PlantBed.
+        # Probe either side of all 33 half-step boundaries, plus both ends.
+        for centre, sign in ((-14220, -1), (-12650, 1), (-11080, -1)):
+            row = [(centre+sign*(612.-i/11.*396.), -6110.+37.*sin(i*2.4)) for i in range(12)]
+            points = [centre+sign*d for d in range(170,658,4)]
+            for a,b in zip(row,row[1:]):
+                points.extend((a[0]+b[0])*.5+offset for offset in (-.001,0.,.001))
+            for x in points:
+                for y in range(-6190,-6029,3):
+                    nearest = min(hypot(x-px,y-py) for px,py in row)
+                    self.assertAlmostEqual(xili_stems.footprint(centre,x,y), min(38.,nearest), places=6)
+
+    def test_segmented_pool_edges(self):
+        log = SHOAL + PAVING
+        check.inspect_springs("pond", log, edition="Xili")
+        for field in ("pools=9", "stones=714", "triangles=39984", "bank=M_XiliBank", "M_XiliWater",
+                      "count=45", "JC_TEMPLE_WALK", "collision=0"):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                check.inspect_springs("pond", log.replace(field,"missing"), edition="Xili")
+        with self.assertRaises(ValueError):
+            check.inspect_springs("old", log.replace("M_XiliWater","M_HanfangWater"))
+        with self.assertRaises(ValueError):
+            check.inspect_springs("reload", log + PAVING, edition="Xili")
 
     def test_walk_preparation(self):
         for bad in (SPRINGS + PREPARED, SPRINGS.replace(PREPARED, ""),

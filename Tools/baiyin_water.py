@@ -109,13 +109,13 @@ _STELE = """
 """
 
 
-def _build(graph, base, tex):
+def _build(graph, base, tex, *, trees=_TREES):
     import unreal as u
     def reflection(sky, pos, bounds, ray, wave):
         atlas = graph.node('TextureObject', -2010, -1340, texture=tex,
                            sampler_type=u.MaterialSamplerType.SAMPLERTYPE_COLOR)
         eye = graph.node('CameraPositionWS', -1870, -1510)
-        return graph.code('Local cypress pairs at eight azimuths', _TREES, -1360, -1230,
+        return graph.code('Local cypress pairs at eight azimuths', trees, -1360, -1230,
                           P=pos, Box=bounds, R=ray, Wave=wave, Eye=eye, Sky=sky, Atlas=atlas)
 
     base._pools(reflect_trees=reflection, stele=_STELE,

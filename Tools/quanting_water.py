@@ -56,6 +56,10 @@ float phase=i*2.39996323+Box.x*.0021+Box.y*.0037;
 float zoom=.88+.1*cos(phase*1.73)+.035*i;
 return float4(offset,zoom*float2(cos(phase),sin(phase)));
 """, -3540, 989, 4, P=pos, Box=box)
+    stems = getattr(shore, 'stems', None) or """
+    float2 p=float2(x-612.+36.*k,P.y+6110.-37.*sin(k*2.4));
+    reed=max(reed,1.-smoothstep(6.,38.,length(p)));
+"""
     loc = code('Five lily groups, corners and the reed beds', """
 float2 q=P.xy-Box.xy;
 float2 d=Box.zw-abs(q);
@@ -80,8 +84,7 @@ if(Box.y < -6000.)
     float hand=abs(Box.x+12650.)<100.?1.:-1.;
     float x=q.x*hand;
     float k=clamp(round((612.-x)/36.),0.,11.);
-    float2 p=float2(x-612.+36.*k,P.y+6110.-37.*sin(k*2.4));
-    reed=max(reed,1.-smoothstep(6.,38.,length(p)));
+""" + stems + """
     float r=min(length(float2(x-347.,P.y+6280.)),length(float2(x-114.,P.y+6368.)));
     pad=max(pad,1.-smoothstep(23.,75.,r));
 }
@@ -248,7 +251,8 @@ float diffuse=.56+.47*ndv+.093*low+.92*Wave.y;
 float bed=shallow*(.68*grain+.20*caustic)*ndv;
 """ + (shore.bed if shore else "") + """return water*max(.14,diffuse+bed)*contact*(1.-.43*Image.a);
 """, -528, 220, P=pos, Eye=eye, D=loc, Wave=wave, Image=foreground, FloorRGB=silt,
-                  **({'Sediment': (silt, 'A')} if shore else {}))
+                  **({'Sediment': (silt, 'A')} if shore else {}),
+                  **({'Relief': shore.relief, 'Box':box} if getattr(shore,'relief',None) else {}))
     output(colour, 'BASE_COLOR')
     output(code('Quiet edges', """
 return .151+.05*(1.-smoothstep(0.,63.,D.x))+.15*max(D.z,D.w)+.036*smoothstep(1.,12.,Wave.w);

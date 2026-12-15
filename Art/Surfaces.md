@@ -123,6 +123,44 @@ E="/Users/Shared/Epic Games/UE_5.9/Engine"
     -run=pythonscript -script="$PWD/Tools/suhen_water.py" -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
 ```
 
+## 1.73 溪砾 · 石岸下的浅水
+
+**取景与范围**　[新华社对晋祠难老泉的现场报道](https://www.xinhuanet.com/politics/20250812/0c8b820a66e749ba8ef0cfec204a09d4/c.html)记录了古木、青碧水道与从石缝涌出的清泉。取其清浅水色与树荫明暗，游戏中的九座反照池、卵石分布、水深与岸石尺寸均为关卡设计。新版本覆盖中轴四座狭长池、北院一池与南院四池。水镜台的教学浅池、山门的三条水渠和鱼沼退水仍走各自的材质与逻辑。
+
+**岸石**　[步道构建](../Source/JinCi/TempleWalk.cpp)沿每段池岸按约 105 厘米的节距取整，长边占据转角，短边嵌入两条长边。四层轮廓形成水下底部、石壁、倒角和石面，每块各有缺角、轻微倾斜与独立色差。九池共 714 块、39,984 个三角面，每池一个程序网格。原先贯通的绿条换成随水线变化的湿痕和局部苔色。石块不参与碰撞、导航和单独投影，拼缝后退的连续石基承担阴影。石壁的内侧面距池边中心线 21.5 厘米，倒影用同样的分段数、边宽和石材投射坐标估计缝的位置。反射没有逐块追踪缺角和轻微倾斜。
+
+**水色与卵石**　[数据生成器](../Tools/xili_relief.mjs)使用固定种子，在 256 × 256 厘米的周期区域中摆放 6,209 个不同大小、形状及朝向的卵石。1024 × 1024 线性纹理的四个通道记录起伏、矿物明度、朝光坡度与缝隙阴影、石面覆盖率。生成器按环绕坐标放置跨边界的石子。贴近时，[浅池材质](../Tools/xili_import.py)根据视线和波面法线估算折射位置，用第一次采样的高度修正第二次采样的位置。按估计深度分别衰减三色，越向池心和低掠视角，卵石越淡。卵石由材质表现，无独立碰撞。强斜视角的遮挡和石底光照均为近似。沿长岸仍可能看到纹理重复。
+
+**水草根部**　首轮在「菖蒲根部」机位看见方形暗边。南院三排菖蒲各有 12 丛，横向间隔 36 厘米，纵向位置随植株序号摆动。只取横向最近的一丛会把相邻的暗部截断。现在[着色器](../Tools/xili_stems.py)同时评估左右邻株，在平面内取最近距离。未参与计算的另一丛最少相隔 54 厘米，超过 38 厘米的暗部半径。[数值测试](../Prep/UE59/test_garden.py)将三处池岸的每一处交界及两端与 12 丛全量计算对比。
+
+### 实机对照与回归
+
+开发版使用 `-JinCiOldXili` 回看雨垣版。运行时检查九座池的水面、分段岸石、45 组睡莲、树位、步道支撑与区域加载次数。采集脚本保留新旧两个版本的镜头参数，并核对 40 批植被的网格和碰撞。两版均保留雨垣院墙和檐影投影。
+
+```bash
+set -e
+for side in before after serial
+do
+    bash Tools/quanting_study.sh "$side" --xili
+done
+node Tools/qingbo_compare.mjs --xili --check
+```
+
+输出 `Saved/ArtReview/JinCi-Xili-1.73.html`。19 组 1600 × 1000 实拍包括中轴窄池、南院三池、岸石转角、俯看池底、低角度水线、菖蒲、柏树倒影和水镜台。对照检查要求四个浅岸重点镜头中，任一颜色通道相差超过 8 级的像素占比在新旧版本之间超过 2.5%，在新版本的并行与串行复拍之间低于 0.5%。[南院固定视角的性能记录](Performance.md)
+
+### 数据生成与材质导入
+
+工程已包含 `Content/Xili` 的三件 UE 资产。以下命令在工程根目录运行，先生成未压缩的四通道数据，再补齐缺少的资产。省略 `-JinCiXiliApply` 可只读核对已有资产。若明确要重建当前两张材质图，备份材质编辑后在 Apply 参数外加 `-JinCiXiliRebuild`。已有纹理不会被覆盖，调整生成器后需在干净副本中重新导入纹理。
+
+```bash
+set -e
+node Tools/xili_relief.mjs
+E="/Users/Shared/Epic Games/UE_5.9/Engine"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+    -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail -JinCiXiliApply \
+    -run=pythonscript -script="$PWD/Tools/xili_import.py" -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+```
+
 ## 1.70 映伶 · 水镜台的纸偶倒影
 
 玩家从山门走来，先看到裙边倒映在金环内侧。绕到戏台下回望山门，水中能看到背面的蓝色衣褶。从侧面经过时，剪影随视线变窄。未改变水深、锁定点、通行碰撞、教学提示环或原有的双重趟水波纹。水镜台前的教学浅池是游戏设计的一部分。

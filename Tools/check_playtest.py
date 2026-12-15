@@ -188,11 +188,23 @@ def inspect_paving(name, text):
 
 
 def inspect_springs(name, text, *, edition="Baigu"):
+    shoal = edition == "Xili"
+    if shoal:
+        edition = "Baigu"
     bark = "M_BaiguBark" if edition == "Baigu" else "M_LintingBark"
     if edition == "Baigu":
         edition = "Hanfang"
     water = {"Qingbo": "M_Spring", "Quanting": "M_QuantingWater", "Baiyin": "M_BaiyinWater",
              "Linting": "M_LintingWater", "Hanfang": "M_HanfangWater"}[edition]
+    edges = re.findall(r"JC_XILI [^\r\n]+", text)
+    if shoal:
+        water = "M_XiliWater"
+        count = text.count("JC_TEMPLE_WALK pieces=")
+        expected = "JC_XILI pools=9 stones=714 triangles=39984 bank=M_XiliBank"
+        require(count and edges == [expected] * count and text.count("JC_QUANTING_POOLS ") == count,
+                f"{name} 分段岸石、浅池材质或注册次数异常")
+    else:
+        require(not edges, f"{name} 旧版混入溪砾岸石")
     if edition == "Hanfang":
         edition = "Linting"  # Tree meshes, bark and build order are shared.
     legacy = edition == "Qingbo"
@@ -260,7 +272,7 @@ def inspect_log(name, *markers, zones=("walk", "court")):
             inspect_paper_motion(name, text)
         inspect_roots(name, text)
         inspect_grass(name, text)
-        inspect_springs(name, text)
+        inspect_springs(name, text, edition="Xili")
     if MIRE in markers:
         inspect_newt(name, text)
         inspect_tarn(name, text, levels=name in ("portraits","run","sneak"))

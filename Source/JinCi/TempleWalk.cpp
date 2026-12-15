@@ -25,10 +25,10 @@ namespace WalkGarden
             Mesh.ProcIndexBuffer.Append({A,C,B});
         }
 
-        void Lay(FVector Centre,FVector U,FVector V,double HalfRun,double HalfWidth)
+        void Lay(FVector Centre,FVector U,FVector V,double HalfRun,double HalfWidth,bool Coping=false)
         {
             const double X=HalfRun-Stream.FRandRange(.63f,1.f);
-            const double Y=HalfWidth-Stream.FRandRange(.65f,.91f);
+            const double Y=Coping ? HalfWidth : HalfWidth-Stream.FRandRange(.65f,.91f);
             const double Seed=Stream.FRand();
             const double Tilt=Stream.FRandRange(-.11f,.11f);
             const double Top=1.12+.19*Seed;
@@ -45,11 +45,14 @@ namespace WalkGarden
                 Pt.Color=FColor::White;
                 Mesh.SectionLocalBox+=Pt.Position;
             };
-            for (int Ring=0;Ring<3;++Ring)
+            const int Rings=Coping ? 4 : 3;
+            for (int Ring=0;Ring<Rings;++Ring)
             {
-                const double Inset=Ring==0 ? 0. : Ring==1 ? .92 : 3.1;
-                const double H=Ring==0 ? -.17 : Ring==1 ? Top-.22 : Top;
-                const double Slope=Ring==0 ? 1.72 : Ring==1 ? .32 : 0.;
+                const int Layer=Ring-(Coping ? 1 : 0);
+                const double Inset=Layer<=0 ? 0. : Layer==1 ? .92 : 3.1;
+                const double H=Coping ? (Ring==0 ? -4.5 : Ring==1 ? 16.4 : 17.1+Top-(Ring==2 ? .34 : 0.)) :
+                    (Ring==0 ? -.17 : Ring==1 ? Top-.22 : Top);
+                const double Slope=Layer<0 ? 16. : Layer==0 ? (Coping ? 5.2 : 1.72) : Layer==1 ? .32 : 0.;
                 for (int I=0;I<8;++I)
                 {
                     const int Corner=I/2;
@@ -62,16 +65,17 @@ namespace WalkGarden
                            FVector::UpVector+Slope*Out,Inset);
                 }
             }
-            Vertex(0,0,Top+.09,FVector::UpVector,FMath::Min(X,Y));
+            const int Cap=Start+8*(Rings-1);
+            Vertex(0,0,Top+.09+(Coping ? 17.1 : 0.),FVector::UpVector,FMath::Min(X,Y));
             for (int I=0;I<8;++I)
             {
                 const int A=Start+I, B=Start+(I+1)%8;
-                for (int Offset : {0,8})
+                for (int Offset=0;Offset<8*(Rings-1);Offset+=8)
                 {
                     Triangle(A+Offset,B+Offset,B+Offset+8);
                     Triangle(A+Offset,B+Offset+8,A+Offset+8);
                 }
-                Triangle(Start+24,A+16,B+16);
+                Triangle(Cap+8,Cap+I,Cap+(I+1)%8);
             }
             ++Count;
         }
@@ -318,6 +322,9 @@ void ATempleWalk::Build()
                 PoolSurface=Prior;
         }
     }
+    auto* BankStone=Style.Xili ? LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Xili/M_XiliBank.M_XiliBank")) : nullptr;
+    auto* BedWater=BankStone ? LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Xili/M_XiliWater.M_XiliWater")) : nullptr;
+    if (BedWater) PoolSurface=BedWater;
     const bool Bare=FParse::Param(FCommandLine::Get(),TEXT("JinCiBare"));
     auto* ChannelSurface=Style.Suhen ? LoadObject<UMaterialInterface>(nullptr,
         Style.Taigen ? TEXT("/Game/Taigen/M_SuhenWater.M_SuhenWater") :
@@ -436,7 +443,7 @@ void ATempleWalk::Build()
     {
         int32 Aligned=0;
         for (const auto* M:{PoolSurface,ChannelSurface,CourtMaterial})
-            if (M && M->GetPathName().StartsWith(TEXT("/Game/Taigen/"))) ++Aligned;
+            if (M && (M==BedWater || M->GetPathName().StartsWith(TEXT("/Game/Taigen/")))) ++Aligned;
         UE_LOG(LogTemp,Display,TEXT("JC_TAIGEN_ANCHORS materials=%d"),Aligned);
     }
     const bool Paved=RoadMaterial && CourtMaterial;
@@ -788,14 +795,56 @@ void ATempleWalk::Build()
         LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Quanting/SM_QuantingLily.SM_QuantingLily")) : nullptr;
     if (!Lily) PoolSurface=Surfaces[Spring].Get();
     TArray<FTransform> Flowers;
+    int32 RimBlocks=0,FinishedPools=0,RimFaces=0;
     auto Pool=[&](FVector P,double Length,double Span)
     {
         Water(P+Up*3.2,Length,Span,true);
-        for (double S : {-1.,1.})
+        if (BedWater && PoolSurface==BedWater)
         {
-            Box(P+FVector(0,S*Span*.5,7),{Length+42,43,23},SlateTrim);
-            Box(P+FVector(S*Length*.5,0,7),{43,Span,23},SlateTrim);
-            Box(P+FVector(0,S*(Span*.5-21),12),{Length,4,5},InlaidJade);
+            FPaver Rim(17330+FinishedPools);
+            // The long courses own the corners. Keep the inner faces 21.5 cm
+            // from PoolBox, matching the reflected ray in xili_import.py.
+            auto Course=[&](FVector Centre,FVector U,FVector V,double Run)
+            {
+                const int32 N=FMath::Max(1,FMath::RoundToInt(Run/105.));
+                const double Pitch=Run/N;
+                for (int32 I=0;I<N;++I)
+                    Rim.Lay(Centre+U*(Pitch*(I+.5)-Run*.5),U,V,.5*Pitch,21.5,true);
+            };
+            for (double S : {-1.,1.})
+            {
+                const FVector Along(0,S*Span*.5,0),End(S*Length*.5,0,0);
+                Course(Along,FVector::ForwardVector,FVector::RightVector,Length+43.);
+                Course(End,FVector::RightVector,-FVector::ForwardVector,Span-43.);
+                // Recessed joint backing and a simple caster for each side.
+                Box(P+Along+Up*5,{Length+40,40,21},SlateTrim);
+                Box(P+End+Up*5,{40,Span-40,21},SlateTrim);
+            }
+            auto* Edge=NewObject<UProceduralMeshComponent>(this);
+            Edge->SetupAttachment(RootComponent);
+            Edge->SetMobility(EComponentMobility::Movable);
+            Edge->SetRelativeTransform(FTransform(Base+P).GetRelativeTransform(Space));
+            Edge->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Edge->SetGenerateOverlapEvents(false);
+            Edge->SetCanEverAffectNavigation(false);
+            Edge->SetCastShadow(false);
+            Edge->SetProcMeshSection(0,Rim.Mesh);
+            Edge->SetMaterial(0,BankStone);
+            Edge->RegisterComponent();
+            Parts.Add(Edge);
+            if (Edge->IsRegistered() && Edge->GetCollisionEnabled()==ECollisionEnabled::NoCollision &&
+                Edge->GetMaterial(0)==BankStone && !Edge->CastShadow) ++FinishedPools;
+            RimBlocks+=Rim.Count;
+            RimFaces+=Rim.Mesh.ProcIndexBuffer.Num()/3;
+        }
+        else
+        {
+            for (double S : {-1.,1.})
+            {
+                Box(P+FVector(0,S*Span*.5,7),{Length+42,43,23},SlateTrim);
+                Box(P+FVector(S*Length*.5,0,7),{43,Span,23},SlateTrim);
+                Box(P+FVector(0,S*(Span*.5-21),12),{Length,4,5},InlaidJade);
+            }
         }
         for (int I=-2;I<=2;++I)
         {
@@ -941,6 +990,9 @@ void ATempleWalk::Build()
             Box({X,-7854,88.+I*42},{174,6,8},InlaidJade);
     }
     Pool({-12650,-4000,0},3810,1460);
+    if (Style.Xili)
+        UE_LOG(LogTemp,Display,TEXT("JC_XILI pools=%d stones=%d triangles=%d bank=%s"),
+            FinishedPools,RimBlocks,RimFaces,*GetNameSafe(BankStone));
     UE_LOG(LogTemp,Display,TEXT("JC_QUANTING_POOLS count=%d material=%s"),Pools,*PoolSurface->GetName());
     Place(TunnelArch,{-10520,-5600,0},FVector(1.23));
     Solid({-10520,-5600,582},{190,774,156});
