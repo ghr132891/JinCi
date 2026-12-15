@@ -28,7 +28,7 @@ private:
     TArray<TObjectPtr<UProceduralMeshComponent>> WalkPatches;
     UPROPERTY(Transient)
     TArray<TObjectPtr<UProceduralMeshComponent>> CourtPatches;
-    TArray<int32> WalkTrees;
+    TArray<int32> WalkCasters;
     int32 LastZone=INDEX_NONE;
     bool Initialized=false;
     bool WalkRequested=false;

@@ -10,7 +10,8 @@ ROOT = Path(__file__).resolve().parents[1]
 PROOF = ROOT / "Saved" / "DetailProof"
 BINARY = ROOT / "Binaries" / "Mac" / "libUnrealEditor-JinCi.dylib"
 DETAIL = ROOT / "Content" / "Maps" / "L_JinCi_Detail.umap"
-GARDEN = {"walk": (40, 291218), "court": (8, 23132)}
+LEGACY_GARDEN = {"walk": (40, 291218), "court": (8, 23132)}
+GARDEN = {"walk": (40, 822994), "court": (8, 62932)}
 
 
 def require(ok, message):
@@ -18,7 +19,8 @@ def require(ok, message):
         raise ValueError(message)
 
 
-def inspect_garden(name, text, expected, *, old_tree=False):
+def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False):
+    geometry = LEGACY_GARDEN if old_garden else GARDEN
     # Pose applies the matching daylight immediately before requesting the visible beds.
     pair = "JC_QINIAN baseline original=1" if old_tree else "JC_QINIAN ready=1 meshes=3 collision=0 original=0"
     require(pair in text, f"{name} 古柏加载或碰撞状态异常")
@@ -41,7 +43,7 @@ def inspect_garden(name, text, expected, *, old_tree=False):
         zone = event[1]
         require(zone not in built, f"{name} 重复创建 {zone} 植被")
         require(first.get(zone) == frame[1], f"{name} 未在首次显示 {zone} 的帧创建植被")
-        require((int(event[2]), int(event[3])) == GARDEN[zone], f"{name} 植被批次或三角面数不符 {line}")
+        require((int(event[2]), int(event[3])) == geometry[zone], f"{name} 植被批次或三角面数不符 {line}")
         built.append(zone)
     require(tuple(first) == expected, f"{name} 室外区域首次进入顺序应为 {expected}，实际为 {list(first)}")
     require(tuple(built) == expected, f"{name} 植被创建顺序应为 {expected}，实际为 {built}")
@@ -102,7 +104,7 @@ def inspect_frame(name, started, size=(1400, 850)):
     raise ValueError(f"{name} 缺少 PNG 结束标记")
 
 
-POND = "JC_YUZHAO meshes=5 water=M_TingyingWater leaves=12.00 scale=1.00"
+POND = "JC_YUZHAO meshes=5 water=M_QingboWater leaves=12.00 scale=1.00"
 BANK = "JC_TINGYING bank=SM_TingyingBank lilies=SM_TingyingLilies wet=1"
 MIRE = "JC_MIRE mesh=SK_Futan bones=25 limbs=4 collision=0 faces=317476"
 CHENYUAN = "JC_MIRE mesh=SK_Chenyuan bones=25 limbs=4 collision=0 faces=324640"

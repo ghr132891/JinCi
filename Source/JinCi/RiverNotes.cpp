@@ -9,8 +9,13 @@ ARiverNotes::ARiverNotes()
     PrimaryActorTick.bCanEverTick=false;
     SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("TravellersBook")));
     if (IsRunningCommandlet() && FParse::Param(FCommandLine::Get(),TEXT("JinCiImportPilgrim"))) return;
+    const TCHAR* Cypress=TEXT("/Game/Qingbo/SM_QingboCypress");
+#if !UE_BUILD_SHIPPING
+    if (FParse::Param(FCommandLine::Get(),TEXT("JinCiOldQingbo")))
+        Cypress=TEXT("/Game/Prelude/SM_Cypress");
+#endif
     for (const TCHAR* Path : {TEXT("/Game/Prelude/SM_Paper"),TEXT("/Game/Prelude/SM_Rubbing"),
-        TEXT("/Game/Prelude/SM_Cypress"),TEXT("/Game/Pilgrim/SM_Halo"),TEXT("/Game/Pilgrim/SM_Tide")})
+        Cypress,TEXT("/Game/Pilgrim/SM_Halo"),TEXT("/Game/Pilgrim/SM_Tide")})
     {
         ConstructorHelpers::FObjectFinder<UStaticMesh> Asset(Path);
         Shapes.Add(Asset.Object);
@@ -35,6 +40,7 @@ UStaticMeshComponent* ARiverNotes::Make(int Model)
 bool ARiverNotes::Build()
 {
     if (Shapes.Num()!=5 || Shapes.Contains(nullptr)) return false;
+    UE_LOG(LogTemp,Display,TEXT("JC_QINGBO_TREES model=%s"),*Shapes[2]->GetName());
     Puppet=Make(0);
     Glint=Make(4);
     Ring=Make(3);

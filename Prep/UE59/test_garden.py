@@ -17,8 +17,8 @@ def line(frame, body):
 APPROACH = line(1, "JC_LIGHT region=approach sun=9.05")
 COURT = line(824, "JC_LIGHT region=court sun=9.05")
 INTERIOR = line(981, "JC_LIGHT region=original sun=6.78")
-WALK = line(1, "JC_GARDEN_ZONE zone=walk batches=40 triangles=291218 ready=1 build_ms=23.017")
-BEDS = line(824, "JC_GARDEN_ZONE zone=court batches=8 triangles=23132 ready=1 build_ms=2.256")
+WALK = line(1, "JC_GARDEN_ZONE zone=walk batches=40 triangles=822994 ready=1 build_ms=23.017")
+BEDS = line(824, "JC_GARDEN_ZONE zone=court batches=8 triangles=62932 ready=1 build_ms=2.256")
 CYPRESS = line(0, "JC_QINIAN ready=1 meshes=3 collision=0 original=0")
 COLUMNS = line(0, "JC_CHILONG meshes=8 collision=0 original=0 preserved=1")
 ROUTE = APPROACH + WALK + COURT + BEDS
@@ -182,13 +182,14 @@ class GardenTest(unittest.TestCase):
 
     def test_wet_bank_and_water(self):
         wet = line(1, "JC_TINGYING bank=SM_TingyingBank lilies=SM_TingyingLilies wet=1")
-        pond = line(1, "JC_YUZHAO meshes=5 water=M_TingyingWater leaves=12.00 scale=1.00")
+        pond = line(1, "JC_YUZHAO meshes=5 water=M_QingboWater leaves=12.00 scale=1.00")
         check.inspect_bank(wet + pond)
         check.inspect_bank((wet + pond) * 2)
         for invalid in ("", pond, wet, pond + wet, wet + pond + pond,
                         wet.replace("wet=1", "wet=0") + pond,
                         wet.replace("TingyingBank", "YuZhaoBank") + pond,
-                        wet + pond.replace("TingyingWater", "YuZhaoWater"),
+                        wet + pond.replace("QingboWater", "YuZhaoWater"),
+                        wet + pond.replace("QingboWater", "TingyingWater"),
                         wet + pond.replace("12.00", "0.00")):
             with self.subTest(sequence=invalid), self.assertRaisesRegex(ValueError, "鱼沼"):
                 check.inspect_bank(invalid)
@@ -267,6 +268,15 @@ class GardenTest(unittest.TestCase):
             with self.subTest(zones=zones), self.assertRaisesRegex(ValueError, "首次进入顺序"):
                 check.inspect_log("route", zones=zones)
 
+    def test_qingbo_and_previous_garden_are_distinct(self):
+        current = CYPRESS + ROUTE
+        previous = current.replace("822994", "291218").replace("62932", "23132")
+        for old, good, bad in ((True, previous, current), (False, current, previous)):
+            with self.subTest(old=old):
+                check.inspect_garden("study", good, ("walk", "court"), old_garden=old)
+                with self.assertRaisesRegex(ValueError, "三角面数"):
+                    check.inspect_garden("study", bad, ("walk", "court"), old_garden=old)
+
     def test_prebuilt_late_or_missing_beds(self):
         for body in (WALK + APPROACH + COURT + BEDS,
                      ROUTE.replace("[  1]LogTemp: Display: JC_GARDEN", "[  2]LogTemp: Display: JC_GARDEN"),
@@ -279,7 +289,7 @@ class GardenTest(unittest.TestCase):
     def test_duplicate_or_incorrect_metrics(self):
         for body, error in ((ROUTE + APPROACH + WALK, "重复创建"),
                             (ROUTE + BEDS, "重复创建"),
-                            (ROUTE.replace("23132", "23131"), "三角面数"),
+                            (ROUTE.replace("62932", "62931"), "三角面数"),
                             (ROUTE.replace("batches=40", "batches=39"), "批次"),
                             (ROUTE.replace("ready=1", "ready=0"), "未就绪"),
                             (ROUTE.replace("2.256", "nan"), "指标不全"),

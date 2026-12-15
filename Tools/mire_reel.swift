@@ -6,7 +6,9 @@ import Foundation
 import ImageIO
 import CoreImage
 
-let width = 1280, height = 800, count = 360
+let width = 1280, height = 800
+let count = CommandLine.arguments.count > 4 ? Int(CommandLine.arguments[4])! : 360
+precondition(count > 0 && count % 90 == 0, "Each shot is 90 frames")
 let fps: Int32 = 30
 let directory = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
 let output = URL(fileURLWithPath: CommandLine.arguments[2])

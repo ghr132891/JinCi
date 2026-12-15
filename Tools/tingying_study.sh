@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
 ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 dir=Saved/ArtReview/1.49
-opts=(-JinCiPortraits -JinCiTingyingStudy)
+opts=(-JinCiPortraits -JinCiOldQingbo -JinCiTingyingStudy)
 case "${1:-new}" in
     new) water=M_TingyingWater ;;
     old) dir=Saved/ArtReview/1.48/pond

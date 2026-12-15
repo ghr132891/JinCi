@@ -942,3 +942,27 @@ bash Tools/benchmark.sh TingyingOld2 oldtingying
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/TingyingOld[12].csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/TingyingNew[12].csv
 ```
+
+## 1.51 清波 · 南北两院与鱼沼
+
+2026 年 12 月 15 日，Apple M4，UE 5.9 Development，1920 × 1080。两版都使用明澈角色，视角固定在献殿满水出生点。按旧、新、新、旧顺序分别运行 520 帧，去掉前 120 帧，每版合并 800 帧。测试从独立工程副本运行，期间 Git 上传仍在进行。
+
+| 场景 | 两轮各自的平均帧时 ms | 合并帧时 ms | 帧/秒 | 第 95 百分位 ms | GPU ms | 游戏线程 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 汀影水面与原植被 | 21.16 / 22.59 | 21.88 | 45.71 | 24.00 | 21.36 | 1.47 |
+| 清波水面与新植被 | 22.42 / 22.34 | 22.38 | 44.68 | 24.38 | 21.91 | 1.41 |
+
+清波平均每帧多用 0.50 毫秒。旧版两轮相差 1.43 毫秒，单次对照不足以判定稳定的性能差异。固定视角没有测量穿过南北两院或退水过程中的帧率。
+
+在另一组 15 机位实拍中，山门与两院共 40 组程序化植被，从 291,218 增至 822,994 个三角面，首次创建耗时从 20.582 增至 85.922 毫秒。主庭院保持 8 组，从 23,132 增至 62,932 个三角面，首次创建从 1.669 增至 5.226 毫秒。这是每个区域第一次显示时游戏线程的单次测量。后续访问复用已建网格。首次进入山门时有短暂停顿风险，应优先排查生成和拷贝耗时。
+
+复测命令中的标签需要保持唯一。旧版开关同时切换鱼沼水面、程序化植被和两院柏树。
+
+```sh
+bash Tools/benchmark.sh ClearWaterOld1 oldqingbo
+bash Tools/benchmark.sh ClearWaterNew1 court
+bash Tools/benchmark.sh ClearWaterNew2 court
+bash Tools/benchmark.sh ClearWaterOld2 oldqingbo
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/ClearWaterOld[12].csv
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/ClearWaterNew[12].csv
+```

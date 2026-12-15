@@ -232,7 +232,12 @@ void ACourtRunner::BeginPlay()
         {
             Shore=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Tingying/SM_TingyingBank.SM_TingyingBank"));
             Petals=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Tingying/SM_TingyingLilies.SM_TingyingLilies"));
-            Spring=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Tingying/M_TingyingWater.M_TingyingWater"));
+#if !UE_BUILD_SHIPPING
+            if (!FParse::Param(FCommandLine::Get(),TEXT("JinCiOldQingbo")))
+#endif
+                Spring=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Qingbo/M_QingboWater.M_QingboWater"));
+            if (!Spring)
+                Spring=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Tingying/M_TingyingWater.M_TingyingWater"));
             if (!Shore || !Petals || !Spring) UE_LOG(LogTemp,Warning,TEXT("JC_TINGYING missing pond art"));
         }
         const bool Tingying=Shore && Petals && Spring;
@@ -318,6 +323,8 @@ void ACourtRunner::BeginPlay()
     {
         Capturing=true;
         Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiTarnStudy")) ? 170 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiQingboStudy")) ? 392 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiQingboReel")) ? 393 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiTingyingStudy")) ? 390 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiTingyingReel")) ? 391 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiTarnReel")) ? 170 :
@@ -1833,6 +1840,65 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
 #if !UE_BUILD_SHIPPING
+    if (Stage==392 || Stage==393)
+    {
+        // Stay on the playable map. All cameras use the same animated foliage
+        // and tide as play. The approach is loaded once after the last pond shot.
+        struct View { const TCHAR* Label; FVector Eye,Target; float Fov; };
+        static const View Views[]={
+            {TEXT("CourtBed"),{-3505,1091,243},{-3770,1250,185},43},
+            {TEXT("Lily"),{-2480,-2400,205},{-2376,-2550,134},51},
+            {TEXT("Rushes"),{-2370,-2625,213.5},{-2046,-2950,171},56},
+            {TEXT("Glint"),{-1880,-1605,254},{-1740,-2890,169},65},
+            {TEXT("Wide"),{-2980,658,508},{1950,-250,346},68},
+            {TEXT("BankFull"),{-1560,-1850,462},{-2090,-2978,20},62},
+            {TEXT("BankHalf"),{-1560,-1850,462},{-2090,-2978,20},62},
+            {TEXT("BankDry"),{-1560,-1850,462},{-2090,-2978,20},62},
+            {TEXT("Flowers"),{-14348,5926,3657},{-14414,6022,3638},42},
+            {TEXT("Fern"),{-14408,5941,3646},{-14452,6008,3624},46},
+            {TEXT("Pool"),{-12195,-5690,3755},{-12240,-6180,3636},54},
+            {TEXT("Cypress"),{-16230,-6380,3800},{-16692,-7250,3820},50},
+            {TEXT("Avenue"),{-16250,-6040,3945},{-15191,-6865,4100},57},
+            {TEXT("North"),{-16306,4670,3833},{-14970,6010,3800},70},
+            {TEXT("South"),{-16300,-4660,3833},{-14750,-6220,3740},70}
+        };
+        constexpr int32 Reel[]={1,3,5,8,12};
+        const bool Movie=Stage==393;
+        const int32 Count=Movie ? 90 : 1;
+        const int32 Take=TestInput/(Count+32), Offset=TestInput%(Count+32)-32;
+        if (Take==(Movie ? int32(UE_ARRAY_COUNT(Reel)) : int32(UE_ARRAY_COUNT(Views))))
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_QINGBO_END shots=%d"),Count*Take);
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        const int32 At=Movie ? Reel[Take] : Take;
+        const auto& V=Views[At];
+        if (Offset==-32)
+        {
+            if (At==8) { ReturnToStart(true); OpenApproach(false); }
+            auto* PC=CastChecked<APlayerController>(Controller);
+            if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+            ArtCamera(V.Eye,V.Target,V.Fov);
+        }
+        if (At>=5 && At<=7 && (Offset==-32 || (Movie && Offset>=0)))
+        {
+            const float T=Movie ? FMath::Max(Offset,0)/89.f : (At-5)*.5f;
+            Drain=Court::Duration*T;
+            Sync();
+        }
+        if (Offset>=0)
+        {
+            if (Offset==0 || Offset==Count-1)
+                UE_LOG(LogTemp,Display,TEXT("JC_QINGBO_VIEW %s frame=%d tide=%.2f"),V.Label,
+                    Offset,WaterLilies.IsValid() ? WaterLilies->GetComponentLocation().Z : -999.);
+            const FString Name=Movie ? FString::Printf(TEXT("Qingbo/reel/Qingbo_%04d.png"),Take*Count+Offset)
+                                     : FString::Printf(TEXT("JinCi_%s.png"),V.Label);
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/Name,false,false);
+        }
+        ++TestInput;
+        return;
+    }
     if (Stage==390 || Stage==391)
     {
         const bool Movie=Stage==391;

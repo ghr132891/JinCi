@@ -27,6 +27,9 @@ namespace JinCiGarden
     struct FBatch
     {
         FProcMeshSection Section;
+        // M_QingboLeaf reserves negative UVs for stationary soil and wood.
+        // Cards and bark always supply explicit coordinates.
+        double StillUV=0.;
         void Reserve(int32 Vertices,int32 Indices)
         {
             Section.ProcVertexBuffer.Reserve(Vertices);
@@ -49,7 +52,7 @@ namespace JinCiGarden
 
         int32 Vertex(FVector P,FVector N,FLinearColor Color)
         {
-            return Vertex(P,N,TangentFor(N),Color);
+            return Vertex(P,N,TangentFor(N),Color,StillUV,StillUV);
         }
 
         void Tri(int32 A,int32 B,int32 C)
@@ -72,12 +75,14 @@ namespace JinCiGarden
     {
         FLayers& Layer;
         FRandomStream Seed;
+        const bool Qingbo=!FParse::Param(FCommandLine::Get(),TEXT("JinCiOldQingbo"));
         FBed(FLayers& Scratch,int32 Key): Layer(Scratch),Seed(Key)
         {
             // The previous bed has already been copied by SetProcMeshSection.
             // Reset the arrays, not the whole section (which would free their storage).
             for (auto& Batch:Layer)
             {
+                Batch.StillUV=Qingbo ? -1. : 0.;
                 Batch.Section.ProcVertexBuffer.Reset();
                 Batch.Section.ProcIndexBuffer.Reset();
                 Batch.Section.SectionLocalBox.Init();
@@ -85,9 +90,299 @@ namespace JinCiGarden
         }
         double Pick(double A,double B) { return A+(B-A)*Seed.FRand(); }
 
-        // A folded lance with a darker root and a highlight along its central vein.
-        void Leaf(FVector P,FVector D,double HalfWidth,double Arch,FLinearColor C,ELayer LayerId=Ground)
+        // Allocate the triangles along the bend on longer leaves. Across the
+        // width the paired normals roll in opposite directions. The material
+        // reads the midrib between them rather than at a hard centre seam.
+        void Arc(FVector P,FVector D,double W,double Arch,FLinearColor C,ELayer Id,int32 Rows)
         {
+            FBatch& Out=Layer[Id];
+            const FVector Sideways=Side(D).GetSafeNormal();
+            const double Twist=FMath::Sin(P.X*.123+P.Y*.16+D.X*.61+D.Y*.41);
+            const bool Broad=Id==Grove;
+            const FVector Bend=Up*Arch+Sideways*(W*Twist*.82);
+            const FVector RootN=FVector::CrossProduct(D+Bend*4.,Sideways).GetSafeNormal();
+            int32 Prev=Out.Vertex(P,RootN,Sideways,C*.37f,.5,1.);
+            for (int32 I=1;I<=Rows;++I)
+            {
+                const double T=double(I)/(Rows+1);
+                const double Sweep=T*(1.-T);
+                const FVector A=D+Bend*(4.-8.*T);
+                const FVector N=FVector::CrossProduct(A,Sideways).GetSafeNormal();
+                const FVector Mid=P+D*T+Bend*(4.*Sweep);
+                const FVector X=(Sideways+N*(Twist*(.97*T-.36))).GetSafeNormal();
+                const FVector Face=FVector::CrossProduct(A,X).GetSafeNormal();
+                const double Width=W*(Broad ? 4.*Sweep*(.83+.28*T) : (1.-T)*(.85+1.16*T));
+                const float Light=float(.57+.74*T-.17*T*T);
+                auto Edge=[&](int32 J)
+                {
+                    const FVector Normal=(Face+X*(J*.32)+Up*.23).GetSafeNormal();
+                    const FVector Tangent=(X-Normal*FVector::DotProduct(Normal,X)).GetSafeNormal();
+                    return Out.Vertex(Mid+X*(Width*J),Normal,Tangent,C*Light*float(1.+J*.067),(J+1)*.5,1.-T);
+                };
+                const int32 K=Edge(-1);
+                Edge(1);
+                if (I==1) Out.Tri(Prev,K,K+1);
+                else Out.Quad(Prev,K,K+1,Prev+1);
+                Prev=K;
+            }
+            const FVector TipN=(FVector::CrossProduct(D-Bend*4.,Sideways)+Up*W).GetSafeNormal();
+            const int32 Tip=Out.Vertex(P+D,TipN,Sideways,C*FLinearColor(1.22f,1.1f,.93f),.5,0.);
+            Out.Tri(Prev,Tip,Prev+1);
+        }
+
+        // Sink the stems into a broken fringe of small, overlapping shoots.
+        // The collar hides bare stem ends where the pavers meet a planting bed.
+        void RootCollar(FVector P,double H)
+        {
+            FBatch& Soil=Layer[Grove];
+            const auto Moss=Dye(0x556336),Loam=Dye(0x43392B);
+            const double A=P.X*.23-P.Y*.15;
+            const double Radius=H*.41;
+            const int32 Hub=Soil.Vertex(P+Up*(H*.082),Up,Loam*.51f);
+            constexpr int32 Count=14;
+            for (int32 J=0;J<Count;++J)
+            {
+                const double T=Turn*J/Count;
+                const FVector D=Rad(A+T);
+                const double Spread=.92+.19*FMath::Sin(3.*T)+.13*FMath::Cos(5.*T);
+                const auto Tint=J%3 ? Moss : Loam;
+                Soil.Vertex(P+D*(Radius*Spread*.65)+Up*(H*.052),Up,Tint*float(.76+.23*FMath::Sin(4.*T)));
+                Soil.Vertex(P+D*(Radius*Spread)-Up*1.9,Up,Loam*.83f);
+                const FVector Root=P+D*(Radius*Spread*.67)-Up*1.3;
+                const double Size=H*(.13+.06*FMath::Cos(A+J*2.61));
+                const FVector Aim=Rad(A+T+.67*FMath::Cos(5.*T));
+                Arc(Root,(Aim*.94+Up*.56)*Size,Size*.126,Size*.48,
+                    Dye(J%3==0 ? 0x849C4A : 0x507842),Ground,4);
+            }
+            for (int32 J=0;J<Count;++J)
+            {
+                const int32 V=Hub+1+2*J,W=Hub+1+2*((J+1)%Count);
+                Soil.Tri(Hub,V,W);
+                Soil.Quad(V,V+1,W+1,W);
+            }
+        }
+
+        // Sweep two creased sections through the blade. Normals turn with both
+        // the spine and the edge roll. All variation is local, so later trees
+        // still consume the exact same planting stream as the old garden.
+        void Blade(FVector P,FVector D,double W,double Arch,FLinearColor C,ELayer Id,bool Flutter)
+        {
+            FBatch& Out=Layer[Id];
+            const FVector S=Side(D).GetSafeNormal();
+            const double Twist=FMath::Sin(P.X*.17+P.Y*.21+D.X*.61+D.Y*.19);
+            const bool Rush=Id==Ground && W*7.<D.Size();
+            const double Sway=W*Twist*(Rush ? .82 : .32);
+            const double Ridge=W*(Rush ? .25 : .17);
+            const FVector Drift=S*Sway+Up*Arch;
+            const FVector RootN=(FVector::CrossProduct(D+Drift*4.,S)+Up*(W*.82)).GetSafeNormal();
+            const int32 K=Out.Vertex(P,RootN,S,C*.36f,Flutter ? .5 : -1.,Flutter ? 1. : -1.);
+            for (int32 I=0;I<2;++I)
+            {
+                const double T=I ? .719 : .286;
+                const FVector A=D+Drift*(4.-8.*T);
+                const FVector N=FVector::CrossProduct(A,S).GetSafeNormal();
+                const FVector Mid=P+D*T+Drift*(4.*T*(1.-T));
+                const FVector X=(S+N*(Twist*(I ? .49 : -.17))).GetSafeNormal();
+                const FVector Face=FVector::CrossProduct(A,X).GetSafeNormal();
+                const double Width=W*(I ? (Rush ? .58 : .85) : (Rush ? .93 : .87));
+                const float Light=I ? 1.06f : .79f;
+                for (int32 J=-1;J<=1;++J)
+                {
+                    const FVector Normal=(Face+X*(J*.39)+Up*.22).GetSafeNormal();
+                    const FVector Tangent=(X-Normal*FVector::DotProduct(Normal,X)).GetSafeNormal();
+                    const FVector Q=Mid+X*(Width*J)+Face*(J ? 0. : Ridge);
+                    const auto Tone=C*Light*(J ? (J>0 ? .89f : .75f) : 1.17f);
+                    Out.Vertex(Q,Normal,Tangent,Tone,Flutter ? (J+1)*.5 : -1.,Flutter ? 1.-T : -1.);
+                }
+            }
+            const FVector TipN=(FVector::CrossProduct(D-Drift*4.,S)+Up*W).GetSafeNormal();
+            Out.Vertex(P+D,TipN,S,C*FLinearColor(1.32f,1.13f,.93f),Flutter ? .5 : -1.,Flutter ? 0. : -1.);
+            for (int32 J=K+1;J<=K+2;++J)
+            {
+                Out.Tri(K,J,J+1);
+                Out.Quad(J,J+3,J+4,J+1);
+                Out.Tri(J+3,K+7,J+4);
+            }
+        }
+
+        // A closed pollen cushion with two shared rings. Both the rim and
+        // the petal outline wind counterclockwise in the flower's local X,Y.
+        void Flower(FVector P,double Size,double Angle,ELayer Id,bool Cream)
+        {
+            FBatch& Out=Layer[Id];
+            const FVector N=(Up+Rad(Angle)*.62).GetSafeNormal();
+            const FVector X=Rad(Angle+Turn*.25),Y=FVector::CrossProduct(N,X);
+            auto Across=[&](double A){return X*FMath::Cos(A)+Y*FMath::Sin(A);};
+            const auto Lip=Dye(Cream ? 0xFFF4E3 : 0xFFF0B3);
+            const auto Core=Dye(Cream ? 0xDC9181 : 0xD98431);
+            const auto Gold=Dye(0xE49524),Pollen=Dye(0xFFE480);
+            const int32 Count=Cream ? 5 : 7;
+            constexpr int32 Sectors=12;
+            const int32 Center=Out.Vertex(P+N*(Size*.315),N,Dye(0xF5AC28));
+            Out.Vertex(P-N*(Size*.119),-N,Dye(0x819446));
+            for (int32 I=0;I<Sectors;++I)
+            {
+                const double A=Turn*I/Sectors;
+                const FVector D=Across(A);
+                const double Rise=I%2 ? .244 : .279;
+                Out.Vertex(P+(N*.11+D*.307)*Size,(N+D*1.16).GetSafeNormal(),Gold);
+                Out.Vertex(P+(N*Rise+D*.208)*Size,(N+D*.48).GetSafeNormal(),I%2 ? Gold : Pollen);
+            }
+            for (int32 I=0;I<Sectors;++I)
+            {
+                const int32 V=Center+2+I*2,W=Center+2+((I+1)%Sectors)*2;
+                Out.Tri(Center+1,W,V);
+                Out.Quad(V,W,W+1,V+1);
+                Out.Tri(Center,V+1,W+1);
+            }
+            // A narrow throat opens into a rounded lip. Vary the roll and cup
+            // independently, keeping the throat inside the pollen cushion.
+            constexpr int32 Steps=14;
+            for (int32 I=0;I<Count;++I)
+            {
+                const double A=Turn*I/Count;
+                const FVector D=Across(A),S=Across(A+Turn*.25);
+                const double L=Size*(1.+.082*FMath::Cos(A*2.+Angle));
+                const double Width=Cream ? .432 : .312;
+                const double Cup=.265+.121*FMath::Sin(A*3.+Angle);
+                const double Roll=.062*FMath::Cos(A*2.+Angle);
+                const int32 Mid=Out.Vertex(P+(D*.607+N*(Cup*.51))*L,
+                    (N-D*Cup-S*Roll).GetSafeNormal(),Core*.21f+Lip*.79f);
+                for (int32 J=0;J<Steps;++J)
+                {
+                    const double B=Turn*J/Steps;
+                    const double U=.5+.5*FMath::Cos(B);
+                    const double V=FMath::Sin(B)*(.66+.57*U);
+                    const double Height=Cup*U*(1.56-.56*U)+V*(.098*V+Roll);
+                    const FVector Q=P+(D*(.048+1.027*U)+S*(Width*V)+N*Height)*L;
+                    const FVector Face=(N-S*(.47*V+Roll)-D*(Cup*(1.56-1.12*U))).GetSafeNormal();
+                    const float Blush=float((1.-U)*(1.-U)*.77);
+                    Out.Vertex(Q,Face,Lip*(1.f-Blush)+Core*Blush);
+                }
+                for (int32 J=0;J<Steps;++J)
+                    Out.Tri(Mid,Mid+1+J,Mid+1+(J+1)%Steps);
+            }
+        }
+
+        // Masked needles sit on arched twigs; off-axis lateral shoots keep
+        // the crowns full from the side and from below the boughs.
+        void Twig(FVector P,FVector D,double W,FLinearColor C,double Roll,bool Pine)
+        {
+            FBatch& Out=Layer[Sprays];
+            const FVector S=Side(D).GetSafeNormal();
+            const FVector N=FVector::CrossProduct(D,S).GetSafeNormal();
+            const FVector X=S*FMath::Cos(Roll)+N*FMath::Sin(Roll);
+            const FVector Y=FVector::CrossProduct(D,X).GetSafeNormal();
+            const double Length=D.Size();
+            const FVector Bow=(Up*.132+S*(Roll*.056))*Length;
+            const FVector Knee=P+D*.46+Bow;
+            const auto Shade=C*(Pine ? FLinearColor(.78f,.97f,.76f) : FLinearColor(.78f,.83f,.79f));
+            const int32 K=Out.Section.ProcVertexBuffer.Num();
+            for (int32 I=0;I<3;++I)
+            {
+                const FVector Q=I==0 ? P : I==1 ? Knee : P+D;
+                const FVector A=D+Bow*(4.*(1-I));
+                for (int32 J=-1;J<=1;++J)
+                {
+                    const FVector V=Q+(X*(J*(I==1 ? .46 : .34))+Y*(J ? .074 : -.08))*W;
+                    const FVector Normal=(FVector::CrossProduct(A,X).GetSafeNormal()-X*(J*.35)+Up*.44).GetSafeNormal();
+                    Out.Vertex(V,Normal,TangentFor(Normal),Shade*float(.52+.3*I+.05*J),(1.+J)*.5,1.-.5*I);
+                }
+            }
+            for (int32 I=0;I<2;++I)
+                for (int32 J=K+3*I;J<K+3*I+2;++J) Out.Quad(J,J+3,J+4,J+1);
+            // A second, shorter spray forks out of the same woody tip.
+            const double Sign=Roll>0. ? -1. : 1.;
+            const FVector V=Knee+(D*.37+Y*(Sign*Length*.44)+X*(.18*Length));
+            const FVector L=V-Knee;
+            const FVector Wing=(Y+X*(.35*Sign)).GetSafeNormal();
+            const FVector Normal=(FVector::CrossProduct(L,Wing).GetSafeNormal()+Up*.32).GetSafeNormal();
+            const FVector Tangent=TangentFor(Normal);
+            const int32 B=Out.Vertex(Knee-Wing*(W*.23),Normal,Tangent,Shade*.62f,0,1);
+            Out.Vertex(Knee+Wing*(W*.23),Normal,Tangent,Shade*.72f,1,1);
+            Out.Vertex(V+Wing*(W*.21),Normal,Tangent,Shade*1.16f,1,0);
+            Out.Vertex(V-Wing*(W*.21),Normal,Tangent,Shade*1.23f,0,0);
+            Out.Quad(B,B+3,B+2,B+1);
+            // Outer shoots have actual volume even where the mask becomes edge-on.
+            const auto TipTint=Pine ? Dye(0x749554) : Dye(0xE2A039);
+            const FVector Spur=(D*.124+Y*(Length*.099*Sign));
+            Leaf(Knee+L*.67,Spur,Length*.032,Length*.015,TipTint,Grove);
+        }
+
+        // Broken hummocks merge with the root flare and break up the stone
+        // perimeter. The lower fan of blades leans out into the open soil.
+        void Understory(FVector P,double R,double Angle)
+        {
+            for (int32 I=0;I<8;++I)
+            {
+                const double A=Angle+Phyllotaxis*I+.38*FMath::Sin(I*1.78);
+                const FVector D=Rad(A);
+                const double Radius=R*(.62+.22*FMath::Cos(I*4.13));
+                const FVector Q=P+D*Radius;
+                const double H=R*(.19+.08*FMath::Sin(I*1.31));
+                const auto Tint=Dye(I%3==0 ? 0x7C903F : I%3==1 ? 0x477344 : 0x608941);
+                for (int32 J=0;J<5;++J)
+                {
+                    const double Spread=J*.25;
+                    const FVector Along=Rad(A+Phyllotaxis*J);
+                    const FVector End=(Along*(.47+.53*Spread)+Up*(1.19-.62*Spread))*H;
+                    Arc(Q+Along*(H*.08)-Up,End,H*.078,H*.27,Tint*float(.83+.17*Spread),Ground,4);
+                }
+            }
+        }
+
+        // A narrow seed head with amber bracts tapering toward the top.
+        void Catkin(FVector P,FVector D,double Height)
+        {
+            const FVector Axis=(Up+D*.32).GetSafeNormal();
+            const double Length=Height*.203;
+            const auto Warm=Dye(0x91613D);
+            Stem(P,P+Axis*Length,1.1,.59,Warm,Ground,5);
+            for (int32 I=0;I<8;++I)
+            {
+                const double T=I/8.;
+                const FVector Along=Rad(Phyllotaxis*I);
+                const FVector Q=P+Axis*(Length*T);
+                Leaf(Q,Axis*(Length*.277)+Along*(1.93-.87*T),.78,.23,
+                     Dye(I%2 ? 0xB7824F : 0xD9AE6E),Ground,false);
+            }
+        }
+
+        // Open notch, radiating veins and a turned lip on the small pools.
+        void Pad(FVector P,double R,int32 J,FLinearColor C)
+        {
+            auto& Out=Layer[Ground];
+            const int32 Center=Out.Vertex(P,Up,C*.57f);
+            constexpr int32 Steps=20;
+            double Tint=1.;
+            for (int32 I=0;I<=Steps;++I)
+            {
+                // Retain eleven draws per leaf for the next planting cluster.
+                if (I%2==0) Tint=Pick(.82,1.13);
+                const double A=(Turn-.49)*I/Steps+J;
+                const FVector D=Rad(A);
+                const double Wave=FMath::Sin(3.*A+J)+.42*FMath::Cos(5.*A);
+                const double Radius=R*(1.+.026*Wave);
+                const FVector N=(Up-D*(.29+.11*Wave)).GetSafeNormal();
+                const auto Vein=C*float(Tint)*(I%2 ? .8f : 1.23f);
+                const int32 K=Out.Vertex(P+D*(Radius*.63)+Up*(.93+.44*Wave),Up,Vein);
+                Out.Vertex(P+D*Radius+Up*(2.14+1.26*Wave),N,C*float(Tint));
+                if (I)
+                {
+                    Out.Tri(Center,K-2,K);
+                    Out.Quad(K-2,K-1,K+1,K);
+                }
+            }
+        }
+
+        // A folded lance with a darker root and a highlight along its central vein.
+        void Leaf(FVector P,FVector D,double HalfWidth,double Arch,FLinearColor C,ELayer LayerId=Ground,bool Flutter=true)
+        {
+            if (Qingbo)
+            {
+                Blade(P,D,HalfWidth,Arch,C,LayerId,Flutter);
+                return;
+            }
             FBatch& Out=Layer[LayerId];
             const FVector Cross=Side(D).GetSafeNormal();
             const FVector Mid=P+D*.45+Up*Arch, L=Cross*HalfWidth;
@@ -113,24 +408,30 @@ namespace JinCiGarden
             const FVector B=FVector::CrossProduct(Axis,A);
             const double Length=(Q-P).Size()/202.;
             const double Width=Turn*R0/142.;
+            const bool Still=Qingbo && LayerId!=Bark;
             for (int32 I=0;I<=N;++I)
             {
                 const double U=double(I)/N;
                 const FVector V=A*FMath::Cos(U*Turn)+B*FMath::Sin(U*Turn);
                 const FVector Tangent=TangentFor(V);
-                const int32 K=Out.Vertex(P+V*R0,V,Tangent,C*.7f,U*Width,Length);
-                Out.Vertex(Q+V*R1,V,Tangent,C,U*Width,0);
+                const int32 K=Out.Vertex(P+V*R0,V,Tangent,C*.7f,Still ? -1. : U*Width,Still ? -1. : Length);
+                Out.Vertex(Q+V*R1,V,Tangent,C,Still ? -1. : U*Width,Still ? -1. : 0.);
                 if (I) Out.Quad(K-2,K,K+1,K-1);
             }
         }
 
         // Folded, two-sided cypress sprays. The material's mask is rooted at UV v=1.
-        void Spray(FVector P,FVector D,double W,FLinearColor C)
+        void Spray(FVector P,FVector D,double W,FLinearColor C,bool Pine)
         {
             FBatch& Out=Layer[Sprays];
             const FVector S=Side(D).GetSafeNormal();
             const FVector N=FVector::CrossProduct(D,S).GetSafeNormal();
             const double Roll=Pick(-1.18,1.18);
+            if (Qingbo)
+            {
+                Twig(P,D,W,C,Roll,Pine);
+                return;
+            }
             const FVector Wing=(S*FMath::Cos(Roll)+N*FMath::Sin(Roll))*(W*.5);
             const FVector T=(FVector::CrossProduct(D,Wing).GetSafeNormal()+Up*.47).GetSafeNormal();
             const FVector Tangent=TangentFor(T);
@@ -149,6 +450,7 @@ namespace JinCiGarden
         {
             FBatch& Out=Layer[Grove];
             const int32 N=Moss ? 11 : 7;
+            if (Qingbo && Moss) H*=.59;
             const double A=Pick(0,Turn);
             const FLinearColor C=Dye(Moss ? 0x465133 : (Pick(0,1)<.48 ? 0x817B6B : 0x69716A))*float(Pick(.74,1.14));
             const FVector X=Rad(A),Y=Side(X);
@@ -163,7 +465,14 @@ namespace JinCiGarden
                     const double Z=Ring==0 ? -4. : H*((Ring==1 ? .49 : .88)+Pick(-.08,.08)+.12*FMath::Cos(B));
                     const FVector Point=P+Dir*(R*Radial*Pick(.87,1.09))+Up*Z;
                     const FVector Normal=(Dir+Up*(Ring==2 || Moss ? 2.3 : .48)).GetSafeNormal();
-                    Out.Vertex(Point,Normal,C*float((.35+.31*Ring)*Pick(.91,1.1)));
+                    auto Tint=C*float((.35+.31*Ring)*Pick(.91,1.1));
+                    if (Qingbo)
+                    {
+                        const float Patch=float(.5+.5*FMath::Cos(3.*B+A)*FMath::Sin(2.*B+.6*Ring));
+                        const auto DyeShift=Moss ? FLinearColor(.94f,1.32f,.78f) : FLinearColor(.59f,.78f,.56f);
+                        Tint=Tint*(1.f-Patch)+(Tint*DyeShift)*Patch;
+                    }
+                    Out.Vertex(Point,Normal,Tint);
                 }
             }
             const int32 Tip=Out.Vertex(P+Up*H,Up,C);
@@ -188,13 +497,25 @@ namespace JinCiGarden
                 const FVector Foot=P+D*((.04+.17*T)*Size)-Up*3.5;
                 const FVector Tip=Foot+(D*((.16+.68*T)*Pick(.7,1.03))+Up*((1.1-.88*T)*Pick(.66,1.06)))*Size;
                 const double W=Size*Pick(.032,.068);
-                Leaf(Foot,Tip-Foot,W,Size*(.05+.23*T),C*float(Pick(.6,1.38)));
+                const auto Tint=C*float(Pick(.6,1.38));
+                if (Qingbo)
+                {
+                    const double Reach=Size*(.036+.19*T);
+                    const FVector Lean=Side(D)*(Size*.043*FMath::Cos(Angle+I*1.35));
+                    Arc(Foot,Tip-Foot+Lean,W*(Wet ? .58 : .72),Reach,Tint,Ground,Wet ? 8 : 5);
+                }
+                else Leaf(Foot,Tip-Foot,W,Size*(.05+.23*T),Tint);
             }
             if (Wet && Pick(0,1)<.75)
             {
                 const FVector D=Rad(Angle);
                 const FVector Tip=P+(Up*1.08+D*.22)*Size;
                 Stem(P,Tip,.64,.42,Dye(0x989054),Ground,3);
+                if (Qingbo)
+                {
+                    Catkin(Tip,D,Size);
+                    return;
+                }
                 const FVector End=Tip+(Up*.19+D*.08)*Size;
                 Leaf(Tip,End-Tip,1.54,.38,Dye(0xBE965C));
                 Leaf(Tip,End-Tip+Side(D)*1.5,1.19,.43,Dye(0xEEC887));
@@ -210,12 +531,25 @@ namespace JinCiGarden
                 const double Length=Size*Pick(.74,1.13);
                 auto Curve=[&](double T){return P+(D*T+Up*(1.39*T-.99*T*T))*Length;};
                 const auto Green=Dye(K%2 ? 0x49713C : 0x63884B);
-                // Three short spans carry the leaflet pairs all the way along the arch.
-                for (int32 Segment=0;Segment<3;++Segment)
+                // Each pair attaches to a continuous rachis along its full width.
+                if (Qingbo)
+                {
+                    FBatch& Out=Layer[Ground];
+                    for (int32 I=0;I<=6;++I)
+                    {
+                        const double T=I/6.;
+                        const FVector Edge=Side(D)*(.61-.44*T);
+                        const FVector Face=(Up-D*(1.39-1.98*T)).GetSafeNormal();
+                        const int32 V=Out.Vertex(Curve(T)-Edge,Face,Green*.85f);
+                        Out.Vertex(Curve(T)+Edge,Face,Green);
+                        if (I) Out.Quad(V-2,V,V+1,V-1);
+                    }
+                }
+                else for (int32 Segment=0;Segment<3;++Segment)
                 {
                     const double T=Segment/3.;
                     const FVector From=Curve(T),To=Curve(T+1./3.);
-                    Leaf(From,To-From,.91,.027*Length,Green);
+                    Leaf(From,To-From,.91,.027*Length,Green,Ground,false);
                 }
                 for (int32 I=1;I<=5;++I)
                 {
@@ -230,22 +564,63 @@ namespace JinCiGarden
         void Shrub(FVector P,double H,bool Bloom)
         {
             const auto Wood=Dye(0x674A32);
+            if (Qingbo) RootCollar(P,H);
+            const double Phase=Qingbo ? FMath::Sin(P.X*.137+P.Y*.113) : 0.;
             for (int32 K=0;K<8;++K)
             {
                 const FVector D=Rad(K*Phyllotaxis+Pick(-.4,.4));
                 const double T=K/8.;
                 const FVector Tip=P+(D*(.19+.69*T)+Up*(1.09-.54*T))*(H*Pick(.82,1.1));
-                Stem(P,Tip,H*.019,H*.006,Wood,Grove,3);
+                const FVector Base=Qingbo ? P+D*(H*.13)-Up*3. : P;
+                const FVector Bend=(Side(D)*(.093*FMath::Sin(Phase+K*2.73))+Up*.083-D*.037)*H;
+                auto Branch=[&](double U)
+                {
+                    return Base+(Tip-Base)*U+Bend*(4.*U*(1.-U));
+                };
+                const FVector Knee=Branch(.36),Elbow=Branch(.70);
+                auto Site=[&](double U)
+                {
+                    if (!Qingbo) return P+(Tip-P)*U;
+                    if (U<.36) return Base+(Knee-Base)*(U/.36);
+                    if (U<.70) return Knee+(Elbow-Knee)*((U-.36)/.34);
+                    return Elbow+(Tip-Elbow)*((U-.70)/.30);
+                };
+                if (Qingbo)
+                {
+                    Stem(Base,Knee,H*.014,H*.011,Wood*.66f,Grove,3);
+                    Stem(Knee,Elbow,H*.011,H*.007,Wood*.83f,Grove,3);
+                    Stem(Elbow,Tip,H*.007,H*.0034,Wood,Grove,3);
+                }
+                else Stem(P,Tip,H*.019,H*.006,Wood,Grove,3);
                 for (int32 J=0;J<11;++J)
                 {
                     const double U=.28+J*.069;
                     const FVector D2=Rad(J*Phyllotaxis+K);
                     const FVector Axis=(D2*Pick(.14,.33)+Up*Pick(.01,.16))*H;
                     const auto Tint=Dye(J>=8 ? 0x8F994B : K%2 ? 0x38633E : 0x3F7154);
-                    Leaf(P+(Tip-P)*U,Axis,H*.063,H*.042,Tint*float(.57+.6*U),Grove);
+                    if (Qingbo)
+                    {
+                        const double Length=Axis.Size();
+                        const FVector Droop=Axis-Up*(Length*(.13+.19*FMath::Cos(Phase+J*2.3)));
+                        const auto Green=Dye(J>=9 ? 0x869B54 : K%2 ? 0x487643 : 0x456A39);
+                        Arc(Site(U),Droop,Length*.216,Length*.178,Green*float(.53+.62*U),Grove,6);
+                    }
+                    else Leaf(Site(U),Axis,H*.063,H*.042,Tint*float(.57+.6*U),Grove);
                 }
                 if (Bloom && K%2)
                 {
+                    if (Qingbo)
+                    {
+                        const double A=Phase+K*Phyllotaxis;
+                        const FVector Pedicel=Tip+(D*.062+Up*(.114+.045*FMath::Cos(A)))*H;
+                        Stem(Tip,Pedicel,.39,.21,Wood,Grove,3);
+                        Flower(Pedicel,H*(.078+.012*FMath::Cos(A)),A,Grove,true);
+                        const FVector Fork=Site(.68+.09*FMath::Sin(A));
+                        const FVector Bud=Fork+(D*.103+Side(D)*.15+Up*.086)*H;
+                        Stem(Fork,Bud,.46,.24,Wood,Grove,3);
+                        Flower(Bud,H*.057,A+.84,Grove,true);
+                        continue;
+                    }
                     for (int32 J=0;J<5;++J)
                         Leaf(Tip,(Rad(Turn*J/5.+K)*.054+Up*.02)*H,H*.025,H*.009,Dye(0xF6DFB6),Grove);
                 }
@@ -256,8 +631,24 @@ namespace JinCiGarden
         // sit just above the leaves, well below the lanterns and inscriptions.
         void Fleurette(FVector P,double H,double A)
         {
+            if (Qingbo) H*=1.21+.15*FMath::Cos(P.X*.07);
             const FVector Tip=P+(Up+Rad(A)*.26)*H;
             Stem(P-Up,Tip,.58,.22,Dye(0x657039),Ground,3);
+            if (Qingbo)
+            {
+                for (int32 I=0;I<3;++I)
+                {
+                    const FVector Q=P+(Tip-P)*(.34+I*.18);
+                    const FVector D=Rad(A+Phyllotaxis*I);
+                    Leaf(Q,(D*.21+Up*.13)*H,H*.037,H*.08,Dye(0x6F8F41));
+                }
+                const FVector Fork=P+(Tip-P)*.57;
+                const FVector Bud=Fork+(Rad(A+1.2)*.24+Up*(.17+.054*FMath::Sin(P.Y)))*H;
+                Stem(Fork,Bud,.36,.2,Dye(0x6A7A3E),Ground,3);
+                Flower(Bud,3.62,A+.88,Ground,false);
+                Flower(Tip,5.22+.73*FMath::Cos(A),A,Ground,false);
+                return;
+            }
             for (int32 I=0;I<5;++I)
                 Leaf(Tip,(Rad(A+Turn*I/5.)+Up*.28)*3.4,1.49,.68,Dye(I%2 ? 0xEAC77A : 0xF0DEA6));
         }
@@ -317,7 +708,7 @@ namespace JinCiGarden
             {
                 const FVector Q=P+Rad(A+Pick(1.9,3.6))*(R*Pick(1.06,1.31))+Up*.37;
                 Leaf(Q,Rad(A+I*.83)*Pick(8,17)+Up*.63,Pick(2.7,4.6),1.23,
-                     Dye(I%3==0 ? 0xC59C47 : 0x906337));
+                     Dye(I%3==0 ? 0xC59C47 : 0x906337),Ground,false);
             }
             Seed=SavedSeed;
         }
@@ -338,11 +729,12 @@ namespace JinCiGarden
                 }
                 if (I!=1) Fern(Foot+Across*21.,H*Pick(.99,1.45));
                 Fleurette(Foot-Across*24.,H*Pick(.8,1.07),I*2.3);
+                if (Qingbo) Understory(Foot,Span*.164,I*2.17);
             }
             for (int32 I=0;I<11;++I)
             {
                 const FVector Q=P+Axis*(Span*Pick(-.65,.57))+Across*Pick(38.,94.)+Up*.42;
-                Leaf(Q,Rad(I*1.04)*Pick(9.,17.)+Up*.48,Pick(2.4,4.2),1.06,Dye(I%4 ? 0x99672B : 0xC19D53));
+                Leaf(Q,Rad(I*1.04)*Pick(9.,17.)+Up*.48,Pick(2.4,4.2),1.06,Dye(I%4 ? 0x99672B : 0xC19D53),Ground,false);
             }
         }
 
@@ -363,6 +755,7 @@ namespace JinCiGarden
             Fern(P+Rad(A+1.)*(77*Scale*Skirt),Scale*52);
             Fern(P+Rad(A-1.8)*(75*Scale*Skirt),Scale*41);
             if (Trunk) RootBed(P,154*Scale,A);
+            if (Qingbo) Understory(P,136.*Scale,A);
         }
 
         // Junipers form low, off-centre shelves. A few golden trees frame the courtyard turns.
@@ -378,10 +771,23 @@ namespace JinCiGarden
             for (int32 I=0;I<8;++I)
             {
                 const double T=I/8.;
-                Stem(Axis(T)-Up,Axis(T+.125)+Up,H*(.047-.041*T),H*(.041-.04*T),Wood,Bark,7);
+                Stem(Axis(T)-Up,Axis(T+.125)+Up,H*(.047-.041*T),H*(.041-.04*T),Wood,Bark,Qingbo ? 13 : 7);
             }
             for (int32 I=0;I<5;++I)
-                Stem(P+Up*H*.13,P+Rad(Phase+1.25*I)*H*.116-Up*3,H*.031,2,Wood,Bark,5);
+            {
+                if (Qingbo)
+                {
+                    const FVector Along=Rad(Phase+1.25*I);
+                    const FVector Start=Axis(.14);
+                    const FVector Bulge=P+(Along*.062+Up*.044)*H;
+                    const FVector Toe=P+(Along*.119+Side(Along)*.028+Up*.013)*H;
+                    Stem(Start,Bulge,H*.033,H*.024,Wood,Bark,8);
+                    Stem(Bulge,Toe,H*.024,H*.014,Wood*.83f,Bark,7);
+                    Stem(Toe,P+Along*H*.18-Up*3,H*.014,1.2,Wood*.7f,Bark,6);
+                    Stem(Bulge,Toe+Side(Along)*H*.056-Up*H*.017,H*.015,1.4,Wood*.66f,Bark,6);
+                }
+                else Stem(P+Up*H*.13,P+Rad(Phase+1.25*I)*H*.116-Up*3,H*.031,2,Wood,Bark,5);
+            }
 
             for (int32 I=0;I<14;++I)
             {
@@ -406,7 +812,7 @@ namespace JinCiGarden
                         const FVector Extent=(D2*Pick(.137,.212)+Up*Lift)*H;
                         const FLinearColor Tint=Pine ? Dye(0x719674) :
                             Dye(I%4==0 ? 0xF68B23 : I%3==0 ? 0xE9C22E : 0xFFAC26);
-                        Spray(Tip,Extent,Pick(.18,.29)*H,Tint*float(Pick(.71,1.35)*(.79+.39*T)));
+                        Spray(Tip,Extent,Pick(.18,.29)*H,Tint*float(Pick(.71,1.35)*(.79+.39*T)),Pine);
                     }
                     if (Pine) continue;
                     // Slender warm outer leaves break up the larger masked sprays.
@@ -426,7 +832,7 @@ namespace JinCiGarden
                     const FVector D=Rad(Phase+I*Phyllotaxis);
                     const FVector Q=P+D*Pick(.12,.44)*H+Up*Pick(.65,1.21);
                     Leaf(Q,Rad(I*1.51)*Pick(8,16)+Up*1.44,Pick(2.6,4.5),1.43,
-                         Dye(I%3 ? 0xBC7129 : 0xD9A838));
+                         Dye(I%3 ? 0xBC7129 : 0xD9A838),Ground,false);
                 }
             }
             Island(P,.94,false,true);
@@ -441,6 +847,11 @@ namespace JinCiGarden
                 const double R=Pick(12,23);
                 auto& Out=Layer[Ground];
                 const auto Green=Dye(J%2 ? 0x3A7954 : 0x68924E);
+                if (Qingbo)
+                {
+                    Pad(C,R,J,Green);
+                    continue;
+                }
                 const int32 K=Out.Vertex(C,Up,Green*.51f);
                 for (int32 I=0;I<=10;++I)
                 {
@@ -507,8 +918,9 @@ AGardenLife::AGardenLife()
     SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("GardenAnchor")));
     SetActorEnableCollision(false);
     if (IsRunningCommandlet() && FParse::Param(FCommandLine::Get(),TEXT("JinCiImportPilgrim"))) return;
-    for (const TCHAR* Name:{TEXT("/Game/Detail/Materials/M_Leaf"),
-                         TEXT("/Game/Detail/Materials/M_Spray"),TEXT("/Game/Detail/Materials/M_Bark")})
+    const TCHAR* LeafMaterial=FParse::Param(FCommandLine::Get(),TEXT("JinCiOldQingbo")) ?
+        TEXT("/Game/Detail/Materials/M_Leaf") : TEXT("/Game/Qingbo/M_QingboLeaf");
+    for (const TCHAR* Name:{LeafMaterial,TEXT("/Game/Detail/Materials/M_Spray"),TEXT("/Game/Detail/Materials/M_Bark")})
     {
         ConstructorHelpers::FObjectFinder<UMaterialInterface> Mat(Name);
         Pigments.Add(Mat.Object);
@@ -539,7 +951,7 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast)
     const double Start=FPlatformTime::Seconds();
     Requested=true;
     Patches.Reserve(Expected);
-    if (Approach) WalkTrees.Reserve(Expected/2);
+    if (Approach) WalkCasters.Reserve(Expected);
     int32 Triangles=0;
     const FTransform Space=GetActorTransform();
     double Generate=0.,Copy=0.,Registration=0.;
@@ -565,7 +977,12 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast)
             Patch->SetReceivesDecals(false);
             Patch->SetAffectDistanceFieldLighting(false);
             const bool Tree=Approach && (I==Sprays || I==Bark);
-            Patch->SetCastShadow(Tree && !Fast);
+            // The high quality profile grounds shrubs and stones in sunlight.
+            // No extra components or shadow passes in the low cost profile.
+            const bool Caster=Tree || Bed.Qingbo;
+            Patch->SetCastShadow(Caster && !Fast);
+            if (Bed.Qingbo && (I==Ground || I==Grove))
+                Patch->SetBoundsScale(1.01f);
             Patch->SetMaterial(0,Pigments[I==Sprays ? 1 : I==Bark ? 2 : 0]);
             const double CopyStart=FPlatformTime::Seconds();
             Patch->SetProcMeshSection(0,Section);
@@ -577,7 +994,7 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast)
             const double RegisterStart=FPlatformTime::Seconds();
             Patch->RegisterComponent();
             Registration+=FPlatformTime::Seconds()-RegisterStart;
-            if (Tree) WalkTrees.Add(Patches.Num());
+            if (Approach && Caster) WalkCasters.Add(Patches.Num());
             Patches.Add(Patch);
         }
         BedStart=FPlatformTime::Seconds();
@@ -599,10 +1016,10 @@ void JinCiGarden::PlantWalk(FFinish Finish)
 {
     // Capacity hints for the largest bed per layer. The sections live for this zone build only.
     FLayers Scratch;
-    Scratch[Ground].Reserve(30600,73600);
-    Scratch[Grove].Reserve(20600,55920);
-    Scratch[Sprays].Reserve(5040,10080);
-    Scratch[Bark].Reserve(3672,9018);
+    Scratch[Ground].Reserve(56600,170400);
+    Scratch[Grove].Reserve(40100,121600);
+    Scratch[Sprays].Reserve(11000,25200);
+    Scratch[Bark].Reserve(4900,12000);
 
     // The prologue is a separate plane at z=3600. Avoid the central 10.2 m avenue,
     // transverse cut channels, gauge, rubbings, stair runs, brass mirror and lesson target.
@@ -708,7 +1125,7 @@ void JinCiGarden::PlantWalk(FFinish Finish)
     Lookout.Seam({-13728,6193,222},{-11572,6193,222},14,14);
     for (const double X:{-14520.,-14290.,-13720.,-12950.,-12760.,-11900.,-11600.,-10810.})
     {
-        Lookout.Shrub({X,6046,0},56.+18.*FMath::Sin(X),false);
+        Lookout.Shrub({X,6046,0},56.+18.*FMath::Sin(X),Lookout.Qingbo && (X< -14000. || X> -11950.));
         Lookout.Fern({X+68.,6008,0},49.);
     }
     Lookout.Verge({-14540,6103,0},{-1,0,0},412,46);
@@ -760,8 +1177,8 @@ void JinCiGarden::PlantWalk(FFinish Finish)
 void JinCiGarden::PlantCourt(FFinish Finish)
 {
     FLayers Scratch;
-    Scratch[Ground].Reserve(4800,11400);
-    Scratch[Grove].Reserve(2800,8100);
+    Scratch[Ground].Reserve(9300,28000);
+    Scratch[Grove].Reserve(5300,16700);
 
     // The lower court already has mature cypresses. Only edge the raised aprons and
     // galleries. The combat bridge, flooded floor and all movable mechanisms stay bare.
@@ -788,13 +1205,16 @@ void JinCiGarden::PlantCourt(FFinish Finish)
 
 void AGardenLife::Refresh(bool Approach,bool Enabled,bool Fast)
 {
-    const int32 Zone=Enabled ? (Approach ? (Fast ? 3 : 1) : 2) : 0;
+    const int32 Zone=Enabled ? (Approach ? (Fast ? 3 : 1) : (Fast ? 4 : 2)) : 0;
     if (!Initialized || Zone==LastZone) return;
 
     const bool Active=Enabled && EnsureZone(Approach,Fast);
     if ((LastZone==1)!=(Zone==1))
-        for (const int32 I:WalkTrees)
+        for (const int32 I:WalkCasters)
             if (IsValid(WalkPatches[I].Get())) WalkPatches[I]->SetCastShadow(Active && Zone==1);
+    if ((LastZone==2)!=(Zone==2) && !FParse::Param(FCommandLine::Get(),TEXT("JinCiOldQingbo")))
+        for (const auto& Patch:CourtPatches)
+            if (IsValid(Patch.Get())) Patch->SetCastShadow(Active && Zone==2);
     LastZone=Zone;
     auto Show=[](const TArray<TObjectPtr<UProceduralMeshComponent>>& Group,bool Visible)
     {
