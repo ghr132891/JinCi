@@ -34,7 +34,8 @@ def make_water(apply):
     return mat
 
 
-def _pools():
+def _pools(*, reflect_trees=None, stele="", sky_colour="env*float3(.83,.95,1.09)"):
+    """Build the common shallow pool graph, with optional nearby reflected scenery."""
     node, code, output = graph.node, graph.code, graph.output
     pos = node('WorldPosition', -4080, -331)
     eye = node('CameraVectorWS', -4080, -693)
@@ -130,7 +131,7 @@ float2 uv=float2(.5+atan2(R.y,R.x+.00001)*.15915494,
                  1.-atan2(R.z,max(.001,length(R.xy)))*.63661977);
 float lod=clamp(1.3+log2(max(1.,Wave.w)*.51),1.18,4.);
 float3 env=Texture2DSampleLevel(Court,CourtSampler,uv,lod).rgb;
-float3 colour=env*float3(.83,.95,1.09);
+float3 colour=""" + sky_colour + """;
 float side=sign(R.y);
 float y=abs(Box.y)<2000.?2500.:8450.;
 float t=(y-side*P.y)/max(.0001,abs(R.y));
@@ -148,6 +149,8 @@ float visible=(1.-wall)*(1.-smoothstep(width,width+18.,abs(x-centre)));
 if(y<3000.) visible*=smoothstep(644.,735.,abs(abs(x+12650.)-3450.));
 return lerp(colour,plaster,visible*.84);
 """, -1570, -775, P=pos, Wave=wave, Box=box, R=ray, Court=sky)
+    if reflect_trees:
+        back = reflect_trees(back, pos, box, ray, wave)
     foreground = code('Inscription, porch columns and slate coping', """
 float3 c=Sky.rgb;
 float blur=clamp(.79*Wave.w,2.,13.);
@@ -161,7 +164,7 @@ if(Box.y < -6000. && R.y<-.001)
     float rim=max(x-146.,abs(z-200.)-167.);
     float3 face=lerp(float3(.019,.085,.073),float3(.139,.139,.121),smoothstep(-4.,5.,rim));
     face+=float3(.22,.116,.031)*(1.-smoothstep(1.,6.,abs(rim)));
-    c=lerp(c,face,mask);
+""" + stele + """    c=lerp(c,face,mask);
 }
 if(Box.y>3000. && R.y>.001)
 {

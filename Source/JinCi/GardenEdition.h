@@ -1,0 +1,30 @@
+#pragma once
+
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+
+// The approach mesh, procedural beds and their reflections use the same edition.
+namespace JinCiGarden
+{
+    // Resolve the variant once on the game thread, before launching any bed jobs.
+    struct FVariant
+    {
+        bool Qingbo=true, Quanting=true, Baiyin=true, Parallel=true;
+        FVariant()
+        {
+#if !UE_BUILD_SHIPPING
+            const TCHAR* Cmd=FCommandLine::Get();
+            Qingbo=!FParse::Param(Cmd,TEXT("JinCiOldQingbo"));
+            Quanting=Qingbo && !FParse::Param(Cmd,TEXT("JinCiOldQuanting"));
+            Baiyin=Quanting && !FParse::Param(Cmd,TEXT("JinCiOldBaiyin"));
+            Parallel=Quanting && !FParse::Param(Cmd,TEXT("JinCiSerialBeds"));
+#endif
+        }
+    };
+
+    inline const FVariant& Variant()
+    {
+        static const FVariant Selected;
+        return Selected;
+    }
+}

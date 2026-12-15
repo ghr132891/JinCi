@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // From the project root: node Tools/qingbo_compare.mjs --start=Flowers --focus=Flowers,Cypress,Glint [--check]
 // For the 1.52 shallow pools: node Tools/qingbo_compare.mjs --quanting [--check]
-// Requires sharp. --check also uses Playwright and leaves browser proofs in Saved/Qingbo/page.
+// For the 1.53 cypresses: node Tools/qingbo_compare.mjs --baiyin [--check]
+// Requires sharp. --check also uses Playwright and leaves proofs in Saved/<edition>/page.
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -15,7 +16,11 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const review = join(root, 'Saved/ArtReview');
 const args = process.argv.slice(2);
 const quanting = args.includes('--quanting');
-const [edition, version, name] = quanting ? ['Quanting', '1.52', '泉汀'] : ['Qingbo', '1.51', '清波'];
+const baiyin = args.includes('--baiyin');
+assert(!(quanting && baiyin), '每次仅能指定一个对照版本');
+const pools = quanting || baiyin;
+const [edition, version, name] = baiyin ? ['Baiyin', '1.53', '柏荫']
+  : quanting ? ['Quanting', '1.52', '泉汀'] : ['Qingbo', '1.51', '清波'];
 const temporary = join(root, 'Saved', edition, 'page');
 const output = join(review, 'JinCi-' + edition + '-' + version + '.html');
 const require = createRequire(import.meta.url);
@@ -26,19 +31,28 @@ function dependency(name) {
 const sharp = dependency('sharp');
 
 // The gallery has an editorial order independent of the UE capture sequence.
-const shots = (quanting ? [
-  ['CourtBed', '庭中花圃', '近景', '从石块的明暗交界看向苔土，再对照外层叶片的亮边。'],
-  ['Flowers', '阶前花丛', '近景', '留意花瓣的暖色、叶脉与根部的暗部层次。'],
-  ['Fern', '枝叶与花', '近景', '比较白花后方的石面纹理与斜向透光的叶片。'],
-  ['Pool', '蒲穗临水', '中景', '观察蒲草根部与水线如何相接，再看穗尖后面的水纹。'],
+const poolShots = [
   ['Cypress', '柏树根际', '中景', '沿树根向外看低草和石块与铺地的衔接。'],
-  ['Avenue', '南院池柏', '中景', '看柏树右侧的池面怎样映出岸边的明暗变化。'],
+  ['Avenue', '南院池柏', '中景', baiyin ? '沿树干向上看侧枝如何分叉，再看叶簇之间透出的天空。' : '看柏树右侧的池面怎样映出岸边的明暗变化。'],
   ['North', '北侧庭园', '远景', '沿台阶两侧查看树下和临水处的植被色泽。'],
   ['South', '南侧庭园', '远景', '比较铺石、树影和水面之间的色差。'],
   ['Marker', '池边刻度', '水岸', '从对岸的刻度碑向下看，留意水中碑影与两侧树影的交界。'],
   ['Pavilion', '亭边水色', '水面', '看亭柱的倒影怎样在睡莲旁随水纹断开。'],
   ['Mirror', '水镜台前', '水面', '沿着石岸看浅池中的树影，再对照浮叶四周的亮暗变化。'],
   ['Springs', '南院三池', '全景', '从蒲草旁望向远处的柏树，比较三座浅池的水色。'],
+];
+const shots = (baiyin ? [
+  ...poolShots,
+  ['Bough', '侧柏横枝', '近景', '从粗枝看到细梢，比较鳞叶的朝向、疏密与枝间的空隙。'],
+  ['Shade', '树下仰望', '仰视', '透过树冠看天空，留意枝条交叠处和受光的叶缘。'],
+  ['Glade', '南院树冠', '远景', '退到院中，看树冠的外轮廓和高低错开的枝梢。'],
+  ['Twin', '临水柏影', '水岸', '沿石岸向下看，比较岸上柏树与水中树影的形状。'],
+] : quanting ? [
+  ['CourtBed', '庭中花圃', '近景', '从石块的明暗交界看向苔土，再对照外层叶片的亮边。'],
+  ['Flowers', '阶前花丛', '近景', '留意花瓣的暖色、叶脉与根部的暗部层次。'],
+  ['Fern', '枝叶与花', '近景', '比较白花后方的石面纹理与斜向透光的叶片。'],
+  ['Pool', '蒲穗临水', '中景', '观察蒲草根部与水线如何相接，再看穗尖后面的水纹。'],
+  ...poolShots,
   ['Waterline', '浮叶与碑影', '水岸', '贴近水面看前景的浮叶和刻度碑倒影边缘的细波。'],
   ['Bloom', '睡莲', '近景', '看花瓣如何逐层展开，再看浮叶边缘与水面的接触处。'],
 ] : [
@@ -60,11 +74,14 @@ const shots = (quanting ? [
 ]).map(([id, title, group, note]) => ({ id, title, group, note }));
 const ids = shots.map(s => s.id);
 const W = 1600, H = 1000;
-const options = quanting
-  ? { start: 'Bloom', focus: ['Bloom', 'Fern', 'Pool', 'Marker', 'Waterline'], check: false }
-  : { start: ids[0], focus: ['Flowers', 'Cypress', 'Glint'], check: false };
+const options = {
+  start: baiyin ? 'Avenue' : quanting ? 'Bloom' : ids[0],
+  focus: baiyin ? ['Avenue', 'Bough', 'Shade', 'Glade', 'Twin']
+    : quanting ? ['Bloom', 'Fern', 'Pool', 'Marker', 'Waterline'] : ['Flowers', 'Cypress', 'Glint'],
+  check: false,
+};
 for (const arg of args) {
-  if (arg === '--quanting') continue;
+  if (arg === '--quanting' || arg === '--baiyin') continue;
   if (arg === '--check') options.check = true;
   else if (arg.startsWith('--start=')) options.start = arg.slice(8);
   else if (arg.startsWith('--focus=')) options.focus = [...new Set(arg.slice(8).split(',').filter(Boolean))];
@@ -75,27 +92,29 @@ const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const source = (side, file) => join(review, version, side, file);
 
 function inspectBeds(log, side) {
-  const old = side === 'before';
+  const old = quanting && side === 'before';
+  const courtCount = baiyin ? 0 : 8;
   const leaf = old ? 'M_QingboLeaf' : 'M_QuantingLeaf';
-  const water = old ? 'M_Spring' : 'M_QuantingWater';
+  const water = old ? 'M_Spring' : baiyin && side === 'after' ? 'M_BaiyinWater' : 'M_QuantingWater';
   assert(log.includes('JC_QUANTING_POOLS count=9 material=' + water), side + ' 浅池材质不符');
-  assert(log.includes('JC_QUANTING_ZONE zone=court workers=0 material=' + leaf), side + ' 庭院材质不符');
+  if (courtCount) assert(log.includes('JC_QUANTING_ZONE zone=court workers=0 material=' + leaf), side + ' 庭院材质不符');
+  else assert(!log.includes('JC_QUANTING_ZONE zone=court '), side + ' 柏荫机位意外载入主庭院植被');
   assert(log.includes('JC_QUANTING_ZONE zone=walk workers=' + Number(!old) + ' material=' + leaf), side + ' 步道植被配置不符');
   const lilies = log.match(/JC_QUANTING_LILIES[^\r\n]*/g) || [];
   assert.deepEqual(lilies, old ? [] : ['JC_QUANTING_LILIES count=45 mesh=SM_QuantingLily collision=0'], side + ' 睡莲配置不符');
   const beds = log.match(/JC_BED_CHECK [^\r\n]*/g) || [];
-  assert.equal(beds.length, 48, side + ' 植被校验记录不完整');
+  assert.equal(beds.length, 40 + courtCount, side + ' 植被校验记录不完整');
   for (const [i, text] of beds.entries()) {
     const bed = text.match(/^JC_BED_CHECK (court|walk) (\d+) verts=(\d+) indices=(\d+) hash=[a-f0-9]{8} centre=X=([\d.-]+) Y=([\d.-]+) Z=([\d.-]+) radius=([\d.]+) collision=0$/i);
-    assert(bed && bed[1] === (i < 8 ? 'court' : 'walk') && +bed[2] === (i < 8 ? i : i - 8) &&
+    assert(bed && bed[1] === (i < courtCount ? 'court' : 'walk') && +bed[2] === (i < courtCount ? i : i - courtCount) &&
       +bed[3] > 0 && +bed[4] > 0 && +bed[4] % 3 === 0 && +bed[8] > 0, side + ' 植被分区异常 ' + text);
   }
   return beds;
 }
 async function cameraLog(side) {
   const log = await readFile(source(side, 'scene.txt'), 'utf8');
-  const original = !quanting && side === 'before';
-  const tree = original ? 'SM_Cypress' : 'SM_QingboCypress';
+  const original = !pools && side === 'before';
+  const tree = original ? 'SM_Cypress' : baiyin && side === 'after' ? 'SM_BaiyinCypress' : 'SM_QingboCypress';
   const water = original ? 'M_TingyingWater' : 'M_QingboWater';
   assert(log.includes('JC_QINGBO_TREES model=' + tree) && log.includes('JC_YUZHAO meshes=5 water=' + water + ' '), side + ' 树木或水材质不符');
   assert(log.includes('LogExit: Exiting.'), side + ' 采集尚未正常退出');
@@ -123,12 +142,14 @@ async function cameraLog(side) {
   assert.equal(map.size, ids.length, side + ' 的有效截图数量不足');
   assert.equal(log.match(/\bJC_QINGBO_END shots=(\d+)\b/)?.[1], String(ids.length), side + ' 缺少完整采集结束标记');
   const command = log.match(/LogInit: Command Line:\s*(.*)/i)?.[1];
-  if (quanting) {
-    assert(command && /-JinCiQuantingStudy\b/i.test(command), side + ' 缺少泉汀采集参数');
-    assert.equal(/-JinCiOldQuanting\b/i.test(command), side === 'before', side + ' 的版本参数不符');
+  if (pools) {
+    const flags = command?.toLowerCase().split(/\s+/) ?? [];
+    const key = edition.toLowerCase();
+    assert(flags.includes('-jinci' + key + 'study'), side + ' 缺少' + name + '采集参数');
+    assert.equal(flags.includes('-jinciold' + key), side === 'before', side + ' 的版本参数不符');
   } else if (command && /-JinCiQingboStudy\b/i.test(command))
     assert.equal(/-JinCiOldQingbo\b/i.test(command), side === 'before', side + ' 的版本参数不符');
-  return { cameras: map, beds: quanting ? inspectBeds(log, side) : null };
+  return { cameras: map, beds: pools ? inspectBeds(log, side) : null };
 }
 
 async function picture(side, id) {
@@ -150,7 +171,7 @@ async function picture(side, id) {
 async function assemble() {
   const [{ cameras: before, beds: oldBeds }, { cameras: after, beds: newBeds }] =
     await Promise.all(['before', 'after'].map(cameraLog));
-  if (quanting) assert.deepEqual(newBeds, oldBeds, '两版的植被网格、位置或碰撞不同');
+  if (pools) assert.deepEqual(newBeds, oldBeds, '两版的植被网格、位置或碰撞不同');
   const matched = [], payload = [];
   for (const shot of shots) {
     const { id } = shot;
@@ -354,7 +375,7 @@ h2{font-size:18px}
   <nav id="index" aria-label="选择机位"></nav>
 </aside>
 </main>
-<footer><span>UE 5.9 实拍　·　${shots.length} 组同机位对照　·　1600 × 1000 无损画面</span><span>${quanting ? '浅池倒影由静态岸景近似生成，不包含走动的人物。' : '草叶随风摆动，水波与光斑位置可能不同。'}</span></footer>
+<footer><span>UE 5.9 实拍　·　${shots.length} 组同机位对照　·　1600 × 1000 无损画面</span><span>${pools ? '浅池倒影由静态岸景近似生成，不包含走动的人物。' : '草叶随风摆动，水波与光斑位置可能不同。'}</span></footer>
 <!-- pictures -->
 <script>
 'use strict';

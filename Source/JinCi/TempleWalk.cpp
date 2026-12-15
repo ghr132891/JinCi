@@ -1,4 +1,5 @@
 #include "TempleWalk.h"
+#include "GardenEdition.h"
 #include "Components/BoxComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -105,13 +106,12 @@ void ATempleWalk::Build()
     // Keep the three channels and the paper lesson on their original material.
     // Only the nine rimmed pools have local depth, lilies and bank reflections.
     auto* PoolSurface=Surfaces[Spring].Get();
-#if !UE_BUILD_SHIPPING
-    if (!FParse::Param(FCommandLine::Get(),TEXT("JinCiOldQuanting")) &&
-        !FParse::Param(FCommandLine::Get(),TEXT("JinCiOldQingbo")))
-#endif
+    const auto& Style=JinCiGarden::Variant();
+    if (Style.Quanting)
     {
-        if (auto* M=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Quanting/M_QuantingWater.M_QuantingWater")))
-            PoolSurface=M;
+        const TCHAR* WaterPath=Style.Baiyin ? TEXT("/Game/Baiyin/M_BaiyinWater.M_BaiyinWater") :
+            TEXT("/Game/Quanting/M_QuantingWater.M_QuantingWater");
+        if (auto* M=LoadObject<UMaterialInterface>(nullptr,WaterPath)) PoolSurface=M;
     }
     const bool Bare=FParse::Param(FCommandLine::Get(),TEXT("JinCiBare"));
     int32 Pools=0;

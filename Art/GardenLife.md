@@ -7,6 +7,62 @@
 - **南院**　草穗和浅色花灌木集中于水岸，三座小池外围用山石收边。两杯、石拱门与三块刻度碑前保留操作空间。
 - **主庭院**　以既有古柏为主，只为献殿台脚、廊下与池沿补少量地被，避开桥面和退水区域。
 
+## 1.53 柏荫 · 柏树与临水树影
+
+从水镜台到两座侧院，先看石墙前小柏的背光面，再走到南院最西边的浅池。沿柏树根部向上看，粗枝的转折、细枝分叉和鳞叶间的空隙会依次显出来。面向池西岸俯看，树干的倒影从岸边向脚下伸展，睡莲浮在树影上。树形沿用[晋祠古柏资料与实景记录](Detail.md)中的低弯枝、根部外展和枝梢上扬，殿北周柏和撑天柏仍使用原模型。
+
+### 枝干、鳞叶与风
+
+- [大柏源模型](JinCi_BaiyinCypress.blend)高 16 米。山门与两院的 20 处树位沿用原坐标、朝向和比例，根部与旧模型重合。每株保留 10 条根脊、28 根主枝，侧枝转折处用连续截面收窄。294 个木叉又分出 882 根细枝，托住 4,704 簇有独立弯曲与扭转的鳞叶。
+- [叶簇生成脚本](../Tools/baiyin_cypress.py)根据相邻叶簇的密度把遮光程度写入顶点色。每簇沿主轴卷折，根部贴在木枝上。最细的鳞片仍由[程序生成的镂空遮罩](../Tools/baiyin_scales.py)裁出。四个通道分别表示木质部分、亮度、叶脊和覆盖率。树冠有真实的前后分层，近看仍能辨认个别叶簇的薄面。
+- [双面植被材质](../Tools/baiyin_import.py)给嫩梢和枝根不同的透光量，背光处加入天空散射。大柏的木枝和叶根共用世界坐标风场，梢端追加小幅摆动。程序化小树只有叶尖摆动。主干用两层顺纹理方向的树皮法线，根部颜色随离地高度和苔斑改变。
+- [中远景网格](../Tools/baiyin_lod.py)保留每一簇的根点、染色与纹理方向。近景叶簇从根到梢有三排顶点，沿中脊对折，共四个四边面。中景保留中脊，合并成两个四边面。远景每簇保留一个四边面，最细的枝梢也相应简化。近、中、远景单株分别有 69,038、34,014 和 17,310 个三角面。三档通过 [UE 网格导入脚本](../Tools/baiyin_ranges.py)装在同一资源中，屏幕尺寸阈值分别为 1.00、0.46 和 0.23。树皮和鳞叶始终使用各自的材质槽，树木不参与碰撞。见[性能记录](Performance.md)。
+
+### 九座浅池
+
+[树影烘焙与水面脚本](../Tools/baiyin_water.py)从柏树源模型生成一张 1024 × 1024 的八向图集。每池选同排左右两株大柏，按[山门的实际树位](../Source/JinCi/RiverNotes.cpp)、高度、朝向和相机方位，在相邻两个角度间插值。水波改变采样位置，镜头方位决定混合权重。刻度碑倒影只绘制通用的铜环、山形和波纹，保留解谜内容的可读性。
+
+树影使用静态剪影，细枝的实时风动、其他树木与经过的人物不会逐一倒映。近乎平视水面或多株树木重叠时，倒影轮廓和实物会有偏差。修改树位或缩放序列时，同步核对脚本内的坐标。鱼沼退水、池岸碰撞和机关位置沿用前版。
+
+### 复拍
+
+开发版加 `-JinCiOldBaiyin` 回看 1.52。切换版本时，大柏、小树的鳞叶材质与浅池倒影一同切换。以下命令在工程根目录运行。
+
+```bash
+bash Tools/quanting_study.sh before --baiyin
+bash Tools/quanting_study.sh after --baiyin
+node Tools/qingbo_compare.mjs --baiyin --check
+bash Tools/qingbo_reel.sh --baiyin
+```
+
+12 组对照保存在 `Saved/ArtReview/JinCi-Baiyin-1.53.html`。两版的 40 组程序化种植带几何、位置与碰撞校验值相同，检查范围不包括替换的大柏静态网格。短片 `Saved/ArtReview/JinCi-Baiyin-1.53.mp4` 用五个三秒镜头展示南院池柏、侧枝、树下仰视、刻度碑影与临水树影。
+
+### 模型重建与导入
+
+工程已包含 [UE 资产](../Content/Baiyin)。在工程根目录按以下顺序导出并验证源模型。原始 FBX、中远景和树影图集写到 `Saved/Baiyin/mesh`。鳞叶遮罩自动写到 `Saved/Baiyin/T_BaiyinScales.png` 并打包进 Blender 模型。第一条 Blender 命令默认把可编辑副本存到同目录，随后的检查、减面和烘焙都从 Art 目录的正式模型读取。主文件不存在时，可在生成命令末尾加 `-- --publish` 创建。
+
+```bash
+B=/Applications/Blender.app/Contents/MacOS/Blender
+for stage in cypress check lod water; do
+  "$B" -b --factory-startup --python-exit-code 1 -P "Tools/baiyin_$stage.py"
+done
+```
+
+`baiyin_import.py` 和 `baiyin_water.py` 分别负责树木与水面。UE 脚本默认只读。首次补建缺失资源时，先以 `-JinCiBaiyinApply` 导入树和水，再用编辑器运行 `baiyin_ranges.py` 添加中远景。脚本只会为单级的柏荫柏树添加两个层级。
+
+```bash
+E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
+ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+args=('-ini:Engine:[ConsoleVariables]:Interchange.FeatureFlags.Import.FBX=False'
+      -JinCiDetail -unattended -nosound -nop4 -NoSplash -NoLiveCoding)
+for stage in import water; do
+  "$ED" "$PWD/JinCi.uproject" "${args[@]}" -JinCiImportPilgrim -JinCiImportGrotto \
+    -JinCiImportSanctum -nullrhi -run=pythonscript -script="$PWD/Tools/baiyin_$stage.py"
+done
+"$ED" "$PWD/JinCi.uproject" "${args[@]}" -RenderOffscreen \
+  -ExecutePythonScript="$PWD/Tools/baiyin_ranges.py"
+```
+
 ## 1.52 泉汀 · 九座浅池
 
 从水镜台沿石道向东走，先看两侧狭长反照池，再转到北院看亭柱与台基。走到南院三块刻度碑前，沿池边斜看睡莲。九座镶石边的池子使用各自的池心与长宽计算水色和倒影。三条水渠、纸上教学、献殿前的鱼沼和退水路线沿用原来的表现与规则。
@@ -93,7 +149,7 @@ done
 | 直达献殿或从序章进入主庭院 | false | true | `court`，4 片种植带，8 组 |
 | 室内等关闭时段 | 任意 | false | 无，隐藏所有已生成组件 |
 
-每片种植带按近景草叶、中景石丛、枝叶遮罩、树皮合并，每类至多一个网格组件。主庭院已有大树，只生成前两类。四类中心裁剪距离分别以 49、76、127、127 米为基准，半径超过 20 米的长条批次增加相应余量。地被使用 `/Game/Quanting/M_QuantingLeaf`，树梢和树皮使用 `/Game/Detail/Materials/` 下的 M_Spray 和 M_Bark。枝叶遮罩沿 UV 从根部向梢端展开。外层颜色较亮，根部与石底用深色顶点模拟遮蔽。
+每片种植带按近景草叶、中景石丛、枝叶遮罩、树皮合并，每类至多一个网格组件。主庭院已有大树，只生成前两类。四类中心裁剪距离分别以 49、76、127、127 米为基准，半径超过 20 米的长条批次增加相应余量。地被使用 `/Game/Quanting/M_QuantingLeaf`，小树树梢使用 `/Game/Baiyin/M_BaiyinGrove`，树皮沿用 `/Game/Detail/Materials/M_Bark`。枝叶遮罩沿 UV 从根部向梢端展开。外层颜色较亮，根部与石底用深色顶点模拟遮蔽。
 
 山门区域给每片种植带分配独立的随机种子和网格数组。十个任务并行生成顶点、索引和局部边界，不访问场景对象。游戏线程按原顺序等待各带完成，用 `SetProcMeshSection` 设置可见性与边界，在注册组件前转移两个数组的所有权。已完成的种植带可以在其余任务仍运行时开始注册。主庭院四片小种植带仍串行生成，复用临时数组并复制到各组件。叶片各段按弯曲方向和卷边计算法线。
 

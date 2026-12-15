@@ -1,20 +1,38 @@
 #!/bin/bash
-# Compare the same 14 camera poses on the detail map, before and after Quanting.
+# Compare the same camera poses before/after Quanting or Baiyin on the detail map.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
 ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 side=${1:-after}
-out="Saved/ArtReview/1.52/$side"
-opts=(-JinCiPortraits -JinCiQuantingStudy -JinCiVerifyBeds)
-case "$side" in
-    before) opts+=(-JinCiOldQuanting); leaf=M_QingboLeaf; water=M_Spring; workers=0 ;;
-    after) leaf=M_QuantingLeaf; water=M_QuantingWater; workers=1 ;;
-    serial) opts+=(-JinCiSerialBeds); leaf=M_QuantingLeaf; water=M_QuantingWater; workers=0 ;;
-    *) echo "Usage: bash Tools/quanting_study.sh [before|after|serial]"; exit 2 ;;
+opts=(-JinCiPortraits -JinCiVerifyBeds)
+leaf=M_QuantingLeaf
+water=M_QuantingWater
+tree=SM_QingboCypress
+grove=M_Spray
+workers=1
+case "${2:-}:$side" in
+    --baiyin:before|--baiyin:after)
+        edition=Baiyin; version=1.53
+        opts+=(-JinCiBaiyinStudy)
+        if [[ $side == before ]]; then
+            opts+=(-JinCiOldBaiyin)
+        else
+            tree=SM_BaiyinCypress; grove=M_BaiyinGrove; water=M_BaiyinWater
+        fi ;;
+    :before|:after|:serial)
+        edition=Quanting; version=1.52
+        opts+=(-JinCiOldBaiyin -JinCiQuantingStudy)
+        if [[ $side == before ]]; then
+            opts+=(-JinCiOldQuanting); leaf=M_QingboLeaf; water=M_Spring; workers=0
+        elif [[ $side == serial ]]; then
+            opts+=(-JinCiSerialBeds); workers=0
+        fi ;;
+    *) echo "Usage: bash Tools/quanting_study.sh [before|after|serial] [--baiyin]"; exit 2 ;;
 esac
-mkdir -p Saved/Quanting "$out"
-take=$(mktemp -d Saved/Quanting/study-XXXXXX)
+out="Saved/ArtReview/$version/$side"
+mkdir -p "Saved/$edition/study" "$out"
+take=$(mktemp -d "Saved/$edition/study-XXXXXX")
 log="$take/scene.txt"
 echo "Study log: $log"
 touch "$take/started"
@@ -27,25 +45,35 @@ touch "$take/started"
     "${opts[@]}" -benchmark -fps=30 -seconds=42 >"$log" 2>&1
 if grep -E 'JC_FAIL|: Error:|Fatal error:|Failed to compile Material|missing usage flag' "$log"; then exit 1; fi
 grep -F "JC_QUANTING_POOLS count=9 material=$water" "$log"
-if [[ $side != before ]]; then grep -F "JC_QUANTING_LILIES count=45 mesh=SM_QuantingLily collision=0" "$log"; fi
+grep -F "JC_QINGBO_TREES model=$tree" "$log"
+grep -F "JC_BAIYIN_TREES count=20 nonblocking=20" "$log"
+grep -F "JC_BAIYIN_GROVE material=$grove" "$log"
+if [[ $water != M_Spring ]]; then grep -F "JC_QUANTING_LILIES count=45 mesh=SM_QuantingLily collision=0" "$log"; fi
 grep -F "JC_QUANTING_ZONE zone=walk workers=$workers material=$leaf" "$log"
 grep -F "JC_GARDEN_ZONE zone=walk batches=40 triangles=822994 ready=1" "$log"
-grep -F "JC_GARDEN_ZONE zone=court batches=8 triangles=62932 ready=1" "$log"
-grep -F 'JC_QINGBO_END shots=14' "$log"
+if [[ $edition == Quanting ]]; then grep -F "JC_GARDEN_ZONE zone=court batches=8 triangles=62932 ready=1" "$log"; fi
 grep -Fq 'LogExit: Exiting.' "$log"
-python3 -B - "$log" "$out" <<'PYTHON'
+python3 -B - "$log" "$out" "$edition" <<'PYTHON'
 from pathlib import Path
 import re,sys,shutil
 file=Path(sys.argv[1])
 log=file.read_text(errors='replace')
-views='CourtBed Flowers Fern Pool Cypress Avenue North South Marker Pavilion Mirror Springs Waterline Bloom'.split()
+if sys.argv[3]=='Baiyin':
+    views='Cypress Avenue North South Marker Pavilion Mirror Springs Bough Shade Glade Twin'.split()
+    source=Path('Saved/Baiyin/study')
+    zones=[('walk',40)]
+else:
+    views='CourtBed Flowers Fern Pool Cypress Avenue North South Marker Pavilion Mirror Springs Waterline Bloom'.split()
+    source=Path('Saved')
+    zones=[('court',8),('walk',40)]
+assert re.findall(r'JC_QINGBO_END shots=(\d+)',log)==[str(len(views))]
 assert re.findall(r'Tracing Screenshot "JinCi_(\w+)" taken with size: 1600 x 1000',log)==views
 assert re.findall(r'JC_QINGBO_VIEW (\w+) frame=0 tide=',log)==views
 assert len(re.findall(r'JC_ART_CAMERA [^\r\n]+',log))==len(views)
 sections=re.findall(r'JC_BED_CHECK (\w+) (\d+) verts=(\d+) indices=(\d+) hash=[0-9a-f]+ centre=.*?radius=([\d.]+) collision=(\d+)',log)
-assert len(sections)==48 and all(int(v)>0 and int(i)>0 and float(r)>0 and c=="0" for z,n,v,i,r,c in sections)
-assert [(z,int(n)) for z,n,*_ in sections]==[(zone,j) for zone,count in [('court',8),('walk',40)] for j in range(count)]
-images=[Path('Saved')/f'JinCi_{name}.png' for name in views]
+assert all(int(v)>0 and int(i)>0 and float(r)>0 and c=="0" for z,n,v,i,r,c in sections)
+assert [(z,int(n)) for z,n,*_ in sections]==[(zone,j) for zone,count in zones for j in range(count)]
+images=[source/f'JinCi_{name}.png' for name in views]
 assert all(p.stat().st_size>10000 and p.stat().st_mtime>(file.parent/'started').stat().st_mtime for p in images)
 for path in images+[file]:
     shutil.copy2(path,sys.argv[2])

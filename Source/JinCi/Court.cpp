@@ -323,6 +323,8 @@ void ACourtRunner::BeginPlay()
     {
         Capturing=true;
         Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiTarnStudy")) ? 170 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiBaiyinStudy")) ? 396 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiBaiyinReel")) ? 397 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiQuantingStudy")) ? 394 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiQuantingReel")) ? 395 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiQingboStudy")) ? 392 :
@@ -1850,7 +1852,7 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
 #if !UE_BUILD_SHIPPING
-    if (Stage>=392 && Stage<=395)
+    if (Stage>=392 && Stage<=397)
     {
         // Stay on the playable map. All cameras use the same animated foliage
         // and tide as play. The approach is loaded once after the last pond shot.
@@ -1876,16 +1878,26 @@ void ACourtRunner::TakeProof(float Dt)
             {TEXT("Mirror"),{-21920,680,3737},{-22290,1205,3620},57},
             {TEXT("Springs"),{-15420,-5870,3802},{-12500,-7300,3660},68},
             {TEXT("Waterline"),{-12440,-6270,3651},{-12536,-6615,3615},53},
-            {TEXT("Bloom"),{-12525,-6816,3660},{-12650,-6940,3609},43}
+            {TEXT("Bloom"),{-12525,-6816,3660},{-12650,-6940,3609},43},
+            {TEXT("Bough"),{-15696,-6567,4005},{-15373,-6753,4098},42},
+            {TEXT("Shade"),{-15335,-6587,3755},{-15106,-6955,4240},71},
+            {TEXT("Glade"),{-17020,-5300,3790},{-14877,-6685,4220},53},
+            {TEXT("Twin"),{-13592,-6885,3865},{-14320,-6876,3540},74}
         };
         constexpr int32 QingboCount=15;
         constexpr int32 Reel[]={1,3,5,8,12};
         constexpr int32 Shallows[]={0,8,9,10,11,12,13,14,15,16,17,18,19,20};
         constexpr int32 ShallowsReel[]={8,10,15,16,20};
-        const bool Movie=Stage==393 || Stage==395;
-        const bool Pools=Stage>=394;
-        const int32 Total=Pools ? (Movie ? UE_ARRAY_COUNT(ShallowsReel) : UE_ARRAY_COUNT(Shallows))
-                               : (Movie ? UE_ARRAY_COUNT(Reel) : QingboCount);
+        constexpr int32 Grove[]={11,12,13,14,15,16,17,18,21,22,23,24};
+        constexpr int32 GroveReel[]={12,21,22,15,24};
+        const bool Movie=Stage==393 || Stage==395 || Stage==397;
+        const bool Trees=Stage==396 || Stage==397;
+        const bool Pools=Stage==394 || Stage==395;
+        TConstArrayView<int32> Order;
+        if (Trees) Order=Movie ? MakeConstArrayView(GroveReel) : MakeConstArrayView(Grove);
+        else if (Pools) Order=Movie ? MakeConstArrayView(ShallowsReel) : MakeConstArrayView(Shallows);
+        else if (Movie) Order=MakeConstArrayView(Reel);
+        const int32 Total=Order.IsEmpty() ? QingboCount : Order.Num();
         const int32 Count=Movie ? 90 : 1;
         const int32 Take=TestInput/(Count+32), Offset=TestInput%(Count+32)-32;
         if (Take==Total)
@@ -1894,11 +1906,11 @@ void ACourtRunner::TakeProof(float Dt)
             FPlatformMisc::RequestExit(false);
             return;
         }
-        const int32 At=Pools ? (Movie ? ShallowsReel[Take] : Shallows[Take]) : (Movie ? Reel[Take] : Take);
+        const int32 At=Order.IsEmpty() ? Take : Order[Take];
         const auto& V=Views[At];
         if (Offset==-32)
         {
-            if (At==8) { ReturnToStart(true); OpenApproach(false); }
+            if (At==8 || (Trees && Take==0)) { ReturnToStart(true); OpenApproach(false); }
             auto* PC=CastChecked<APlayerController>(Controller);
             if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
             ArtCamera(V.Eye,V.Target,V.Fov);
@@ -1915,7 +1927,9 @@ void ACourtRunner::TakeProof(float Dt)
                 UE_LOG(LogTemp,Display,TEXT("JC_QINGBO_VIEW %s frame=%d tide=%.2f"),V.Label,
                     Offset,WaterLilies.IsValid() ? WaterLilies->GetComponentLocation().Z : -999.);
             FString Name;
-            if (!Movie) Name=FString::Printf(TEXT("JinCi_%s.png"),V.Label);
+            if (Trees && !Movie) Name=FString::Printf(TEXT("Baiyin/study/JinCi_%s.png"),V.Label);
+            else if (Trees) Name=FString::Printf(TEXT("Baiyin/reel/Baiyin_%04d.png"),Take*Count+Offset);
+            else if (!Movie) Name=FString::Printf(TEXT("JinCi_%s.png"),V.Label);
             else if (Pools) Name=FString::Printf(TEXT("Quanting/reel/Quanting_%04d.png"),Take*Count+Offset);
             else Name=FString::Printf(TEXT("Qingbo/reel/Qingbo_%04d.png"),Take*Count+Offset);
             FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/Name,false,false);

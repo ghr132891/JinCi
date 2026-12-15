@@ -21,7 +21,10 @@ WALK = line(1, "JC_GARDEN_ZONE zone=walk batches=40 triangles=822994 ready=1 bui
 BEDS = line(824, "JC_GARDEN_ZONE zone=court batches=8 triangles=62932 ready=1 build_ms=2.256")
 CYPRESS = line(0, "JC_QINIAN ready=1 meshes=3 collision=0 original=0")
 COLUMNS = line(0, "JC_CHILONG meshes=8 collision=0 original=0 preserved=1")
-SPRINGS = (line(1, "JC_QUANTING_POOLS count=9 material=M_QuantingWater")
+TREES = (line(0, "JC_QINGBO_TREES model=SM_BaiyinCypress")
+         + line(0, "JC_BAIYIN_TREES count=20 nonblocking=20")
+         + line(1, "JC_BAIYIN_GROVE material=M_BaiyinGrove"))
+SPRINGS = (TREES + line(1, "JC_QUANTING_POOLS count=9 material=M_BaiyinWater")
            + line(1, "JC_QUANTING_LILIES count=45 mesh=SM_QuantingLily collision=0")
            + line(1, "JC_QUANTING_ZONE zone=walk workers=1 material=M_QuantingLeaf"))
 ROUTE = APPROACH + WALK + COURT + BEDS
@@ -139,12 +142,18 @@ class GardenTest(unittest.TestCase):
     def test_springs(self):
         check.inspect_springs("walk", SPRINGS)
         for field in ("count=9", "count=45", "SM_QuantingLily", "collision=0", "workers=1",
-                      "M_QuantingWater", "M_QuantingLeaf"):
+                      "M_BaiyinWater", "M_QuantingLeaf", "nonblocking=20", "count=20",
+                      "SM_BaiyinCypress", "M_BaiyinGrove"):
             with self.subTest(field=field), self.assertRaises(ValueError):
                 check.inspect_springs("walk", SPRINGS.replace(field, "missing"))
-        legacy = (line(1, "JC_QUANTING_POOLS count=9 material=M_Spring")
+        previous = TREES.replace("SM_BaiyinCypress", "SM_QingboCypress").replace("M_BaiyinGrove", "M_Spray")
+        quanting = SPRINGS.replace(TREES, previous).replace("M_BaiyinWater", "M_QuantingWater")
+        check.inspect_springs("previous", quanting, edition="Quanting")
+        with self.assertRaises(ValueError):
+            check.inspect_springs("mixed", SPRINGS.replace(TREES, previous))
+        legacy = (previous + line(1, "JC_QUANTING_POOLS count=9 material=M_Spring")
                   + line(1, "JC_QUANTING_ZONE zone=walk workers=0 material=M_QingboLeaf"))
-        check.inspect_springs("baseline", legacy, legacy=True)
+        check.inspect_springs("baseline", legacy, edition="Qingbo")
         with self.assertRaises(ValueError):
             check.inspect_springs("walk", SPRINGS + legacy)
 

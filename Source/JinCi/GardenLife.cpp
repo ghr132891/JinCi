@@ -1,4 +1,5 @@
 #include "GardenLife.h"
+#include "GardenEdition.h"
 #include "Tasks/Task.h"
 #include "HAL/PlatformTime.h"
 #include "Materials/MaterialInterface.h"
@@ -7,27 +8,6 @@
 
 namespace JinCiGarden
 {
-    // Resolve the variant once on the game thread, before launching any bed jobs.
-    struct FVariant
-    {
-        bool Qingbo=true, Quanting=true, Parallel=true;
-        FVariant()
-        {
-#if !UE_BUILD_SHIPPING
-            const TCHAR* Cmd=FCommandLine::Get();
-            Qingbo=!FParse::Param(Cmd,TEXT("JinCiOldQingbo"));
-            Quanting=Qingbo && !FParse::Param(Cmd,TEXT("JinCiOldQuanting"));
-            Parallel=Quanting && !FParse::Param(Cmd,TEXT("JinCiSerialBeds"));
-#endif
-        }
-    };
-
-    const FVariant& Variant()
-    {
-        static const FVariant Selected;
-        return Selected;
-    }
-
     // Each patch shares one vertex buffer per finish. Fine leaves disappear before the skyline.
     enum ELayer { Ground, Grove, Sprays, Bark, LayerCount };
     constexpr float Ranges[LayerCount]={4900.f,7600.f,12700.f,12700.f};
@@ -965,7 +945,8 @@ AGardenLife::AGardenLife()
     const auto& Style=JinCiGarden::Variant();
     const TCHAR* LeafMaterial=Style.Quanting ? TEXT("/Game/Quanting/M_QuantingLeaf") :
         Style.Qingbo ? TEXT("/Game/Qingbo/M_QingboLeaf") : TEXT("/Game/Detail/Materials/M_Leaf");
-    for (const TCHAR* Name:{LeafMaterial,TEXT("/Game/Detail/Materials/M_Spray"),TEXT("/Game/Detail/Materials/M_Bark")})
+    const TCHAR* GroveMaterial=Style.Baiyin ? TEXT("/Game/Baiyin/M_BaiyinGrove") : TEXT("/Game/Detail/Materials/M_Spray");
+    for (const TCHAR* Name:{LeafMaterial,GroveMaterial,TEXT("/Game/Detail/Materials/M_Bark")})
     {
         ConstructorHelpers::FObjectFinder<UMaterialInterface> Mat(Name);
         Pigments.Add(Mat.Object);
@@ -1072,6 +1053,7 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast)
         ZoneName,Generate*1000.,Copy*1000.,Registration*1000.,(Total-Generate-Copy-Registration)*1000.);
     UE_LOG(LogTemp,Display,TEXT("JC_QUANTING_ZONE zone=%s workers=%d material=%s"),
         ZoneName,int(MoveBuffers),*Pigments[0]->GetName());
+    if (Approach) UE_LOG(LogTemp,Display,TEXT("JC_BAIYIN_GROVE material=%s"),*Pigments[1]->GetName());
 #if !UE_BUILD_SHIPPING
     if (Valid && FParse::Param(FCommandLine::Get(),TEXT("JinCiVerifyBeds")))
     {

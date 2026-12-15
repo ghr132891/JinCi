@@ -1,4 +1,5 @@
 #include "RiverNotes.h"
+#include "GardenEdition.h"
 #include "Prologue.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -9,11 +10,9 @@ ARiverNotes::ARiverNotes()
     PrimaryActorTick.bCanEverTick=false;
     SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("TravellersBook")));
     if (IsRunningCommandlet() && FParse::Param(FCommandLine::Get(),TEXT("JinCiImportPilgrim"))) return;
-    const TCHAR* Cypress=TEXT("/Game/Qingbo/SM_QingboCypress");
-#if !UE_BUILD_SHIPPING
-    if (FParse::Param(FCommandLine::Get(),TEXT("JinCiOldQingbo")))
-        Cypress=TEXT("/Game/Prelude/SM_Cypress");
-#endif
+    const auto& Style=JinCiGarden::Variant();
+    const TCHAR* Cypress=Style.Baiyin ? TEXT("/Game/Baiyin/SM_BaiyinCypress") :
+        Style.Qingbo ? TEXT("/Game/Qingbo/SM_QingboCypress") : TEXT("/Game/Prelude/SM_Cypress");
     for (const TCHAR* Path : {TEXT("/Game/Prelude/SM_Paper"),TEXT("/Game/Prelude/SM_Rubbing"),
         Cypress,TEXT("/Game/Pilgrim/SM_Halo"),TEXT("/Game/Pilgrim/SM_Tide")})
     {
@@ -61,12 +60,19 @@ bool ARiverNotes::Build()
             FVector(-10210,3700,0),FVector(-15100,6865,0),FVector(-10200,6832,0)})
         {
             auto* Tree=Trees[Id]=Make(2);
+            // Leave room for the wind displacement at the tips of the boughs.
+            if (JinCiGarden::Variant().Baiyin) Tree->SetBoundsScale(1.01f);
             Tree->SetWorldTransform(FTransform(FRotator(0,137.51*Id,0),
                 FVector(Point.X+Side*91.,Point.Y*Side,3598),FVector(.69+.06*((Id*3)%7))));
             ++Id;
         }
     }
-    return true;
+    int32 Clear=0;
+    for (const auto* Tree:Trees)
+        if (Tree && Tree->IsRegistered() && Tree->GetCollisionEnabled()==ECollisionEnabled::NoCollision)
+            ++Clear;
+    UE_LOG(LogTemp,Display,TEXT("JC_BAIYIN_TREES count=%d nonblocking=%d"),Id,Clear);
+    return Clear==UE_ARRAY_COUNT(Trees);
 }
 
 void ARiverNotes::Refresh(const JinCi::Prologue& Progress,bool Approach,bool Low,float Clock)

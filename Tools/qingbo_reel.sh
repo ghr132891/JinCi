@@ -6,8 +6,9 @@ E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
 ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 case "${1:-}" in
     "") name=Qingbo; version=1.51; args=(-JinCiOldQuanting -JinCiQingboReel); midpoint=45 ;;
-    --quanting) name=Quanting; version=1.52; args=(-JinCiQuantingReel); midpoint=405 ;;
-    *) echo "Usage: bash Tools/qingbo_reel.sh [--quanting]" >&2; exit 2 ;;
+    --quanting) name=Quanting; version=1.52; args=(-JinCiOldBaiyin -JinCiQuantingReel); midpoint=405 ;;
+    --baiyin) name=Baiyin; version=1.53; args=(-JinCiBaiyinReel); midpoint=45 ;;
+    *) echo "Usage: bash Tools/qingbo_reel.sh [--quanting|--baiyin]" >&2; exit 2 ;;
 esac
 base="Saved/$name"
 frames="$base/reel"
@@ -38,11 +39,12 @@ assert set(re.findall(r"JC_YUZHAO meshes=[^\r\n]+", text)) == {
 }, "鱼沼模型、水面材质或叶面位置异常"
 prefix = sys.argv[2]
 names = ("Lily", "Glint", "BankFull", "Flowers", "Avenue")
-if prefix == "Quanting":
+if prefix in ("Quanting","Baiyin"):
     from Tools.check_playtest import inspect_garden, inspect_springs
-    inspect_springs("reel",text)
+    inspect_springs("reel",text,edition=prefix)
     inspect_garden("reel",text,("walk",))
-    names = ("Flowers", "Pool", "Marker", "Pavilion", "Bloom")
+    names = (("Flowers", "Pool", "Marker", "Pavilion", "Bloom") if prefix=="Quanting"
+             else ("Avenue", "Bough", "Shade", "Marker", "Twin"))
 views = re.findall(r"JC_QINGBO_VIEW (\w+) frame=(\d+) tide=(-?[\d.]+)", text)
 assert views == [
     (name, frame, "-830.00" if name == "BankFull" and frame == "89" else "125.00")
@@ -62,7 +64,7 @@ done
 take=$(mktemp -d "$base/movie-XXXXXX")
 xcrun swiftc -O Tools/mire_reel.swift -o "$base/encode"
 "$base/encode" "$frames" "$take/movie.mp4" "$name" 450
-# Use the decoded midpoint of the lily shot.
+# Use the decoded midpoint of the selected shot.
 preview="$frames/decoded-$midpoint.png"
 test -s "$preview"
 test "$preview" -nt "$frames/started"

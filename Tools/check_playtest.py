@@ -49,8 +49,17 @@ def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False):
     require(tuple(built) == expected, f"{name} 植被创建顺序应为 {expected}，实际为 {built}")
 
 
-def inspect_springs(name, text, *, legacy=False):
-    water = "M_Spring" if legacy else "M_QuantingWater"
+def inspect_springs(name, text, *, edition="Baiyin"):
+    water = {"Qingbo": "M_Spring", "Quanting": "M_QuantingWater", "Baiyin": "M_BaiyinWater"}[edition]
+    legacy = edition == "Qingbo"
+    tree, grove = ("SM_BaiyinCypress", "M_BaiyinGrove") if edition == "Baiyin" else ("SM_QingboCypress", "M_Spray")
+    trees = re.findall(r"JC_QINGBO_TREES model=[^\r\n]+", text)
+    placements = re.findall(r"JC_BAIYIN_TREES [^\r\n]+", text)
+    require(trees and set(trees) == {f"JC_QINGBO_TREES model={tree}"} and
+            placements == ["JC_BAIYIN_TREES count=20 nonblocking=20"] * len(trees),
+            f"{name} 柏树模型、数量或碰撞异常")
+    require(re.findall(r"JC_BAIYIN_GROVE [^\r\n]+", text) == [f"JC_BAIYIN_GROVE material={grove}"],
+            f"{name} 树冠材质异常")
     leaf = "M_QingboLeaf" if legacy else "M_QuantingLeaf"
     pools = re.findall(r"JC_QUANTING_POOLS [^\r\n]+", text)
     plants = re.findall(r"JC_QUANTING_LILIES [^\r\n]+", text)
