@@ -4,6 +4,7 @@
 #include "GateProcession.h"
 #include "RiverNotes.h"
 #include "GardenLife.h"
+#include "GardenEdition.h"
 #include "TempleWalk.h"
 #include "LotusStage.h"
 #include "SanctumHall.h"
@@ -226,18 +227,28 @@ void ACourtRunner::BeginPlay()
         auto* Paving=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Yuzhao/SM_YuZhaoDeck.SM_YuZhaoDeck"));
         UStaticMesh *Shore=nullptr, *Petals=nullptr;
         UMaterialInterface* Spring=nullptr;
+        bool YihePond=false;
 #if !UE_BUILD_SHIPPING
         if (!FParse::Param(FCommandLine::Get(),TEXT("JinCiOldTingying")))
 #endif
         {
-            Shore=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Tingying/SM_TingyingBank.SM_TingyingBank"));
-            Petals=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Tingying/SM_TingyingLilies.SM_TingyingLilies"));
-#if !UE_BUILD_SHIPPING
-            if (!FParse::Param(FCommandLine::Get(),TEXT("JinCiOldQingbo")))
-#endif
-                Spring=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Qingbo/M_QingboWater.M_QingboWater"));
-            if (!Spring)
-                Spring=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Tingying/M_TingyingWater.M_TingyingWater"));
+            const auto& Edition=JinCiGarden::Variant();
+            if (Edition.Yihe)
+            {
+                Shore=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Yihe/SM_YiheBank.SM_YiheBank"));
+                Petals=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Yihe/SM_YiheLilies.SM_YiheLilies"));
+                Spring=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Yihe/M_YiheWater.M_YiheWater"));
+            }
+            YihePond=Shore && Petals && Spring;
+            if (!YihePond)
+            {
+                // The atlas, wet masonry and pad silhouettes must match as a set.
+                Shore=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Tingying/SM_TingyingBank.SM_TingyingBank"));
+                Petals=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Tingying/SM_TingyingLilies.SM_TingyingLilies"));
+                Spring=Edition.Qingbo ? LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Qingbo/M_QingboWater.M_QingboWater")) : nullptr;
+                if (!Spring)
+                    Spring=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Tingying/M_TingyingWater.M_TingyingWater"));
+            }
             if (!Shore || !Petals || !Spring) UE_LOG(LogTemp,Warning,TEXT("JC_TINGYING missing pond art"));
         }
         const bool Tingying=Shore && Petals && Spring;
@@ -259,6 +270,7 @@ void ACourtRunner::BeginPlay()
             Floodable.Add(PondDisplay(Deck,Paving));
             CourtDecor.Append(Floodable);
             auto* Bank=PondDisplay(Deck,Shore);
+            if (YihePond) Bank->SetBoundsScale(1.005f);
             CourtDecor.Add(Bank);
             if (Tingying)
             {
@@ -268,6 +280,9 @@ void ACourtRunner::BeginPlay()
                     *Shore->GetName(),*Petals->GetName(),int(BankFinish.IsValid()));
             }
             auto* Leaves=PondDisplay(Water,Petals,true);
+            // The new water material already occludes light under each pad.
+            // A second projected shadow leaves a hard, offset black outline.
+            if (YihePond) Leaves->SetCastShadow(false);
             WaterLilies=Leaves;
             CourtDecor.Add(Leaves);
             Water->SetMaterial(0,Spring);
@@ -323,6 +338,8 @@ void ACourtRunner::BeginPlay()
     {
         Capturing=true;
         Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiTarnStudy")) ? 170 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiYiheStudy")) ? 400 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiYiheReel")) ? 401 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiLintingStudy")) ? 398 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiLintingReel")) ? 399 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiBaiyinStudy")) ? 396 :
@@ -1854,7 +1871,7 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
 #if !UE_BUILD_SHIPPING
-    if (Stage>=392 && Stage<=399)
+    if (Stage>=392 && Stage<=401)
     {
         // Stay on the playable map. All cameras use the same animated foliage
         // and tide as play. The approach is loaded once after the last pond shot.
@@ -1893,7 +1910,13 @@ void ACourtRunner::TakeProof(float Dt)
             {TEXT("Verge"),{-12928,-5790,3657},{-12869,-5962,3630},46},
             {TEXT("Corner"),{-14720,-6550,3735},{-14894,-6430,3605},62},
             {TEXT("Slate"),{-12495,-6450,3719},{-12394,-6055,3601},52},
-            {TEXT("Arch"),{-13779,5610,3780},{-15058,4740,3854},71}
+            {TEXT("Arch"),{-13779,5610,3780},{-15058,4740,3854},71},
+            {TEXT("Heart"),{-2429,-2501,196},{-2380,-2545,130},45},
+            {TEXT("Pad"),{-2469,-2446,178},{-2414,-2492,127},48},
+            {TEXT("Bud"),{-2302,-2474,170},{-2342,-2528,140},39},
+            {TEXT("Reed"),{-2371,-2770,164},{-2291,-2960,170},46},
+            {TEXT("Trail"),{-1880,-2780,177},{-1758,-2960,148},43},
+            {TEXT("Veil"),{-2473,-2808,161},{-2434,-2937,146},46}
         };
         constexpr int32 QingboCount=15;
         constexpr int32 Reel[]={1,3,5,8,12};
@@ -1903,12 +1926,16 @@ void ACourtRunner::TakeProof(float Dt)
         constexpr int32 GroveReel[]={12,21,22,15,24};
         constexpr int32 Banks[]={25,26,27,28,29,30,31,32,33,10,11,13,14,24};
         constexpr int32 BanksReel[]={25,28,30,31,32};
-        const bool Movie=Stage==393 || Stage==395 || Stage==397 || Stage==399;
+        constexpr int32 YiheViews[]={1,34,35,36,2,37,38,39,3,4,0,5,6,7};
+        constexpr int32 YiheReel[]={1,34,37,3,5};
+        const bool Movie=(Stage%2)==1;
+        const bool Yihe=Stage==400 || Stage==401;
         const bool Bankside=Stage==398 || Stage==399;
         const bool Trees=Stage==396 || Stage==397;
         const bool Pools=Stage==394 || Stage==395;
         TConstArrayView<int32> Order;
-        if (Bankside) Order=Movie ? MakeConstArrayView(BanksReel) : MakeConstArrayView(Banks);
+        if (Yihe) Order=Movie ? MakeConstArrayView(YiheReel) : MakeConstArrayView(YiheViews);
+        else if (Bankside) Order=Movie ? MakeConstArrayView(BanksReel) : MakeConstArrayView(Banks);
         else if (Trees) Order=Movie ? MakeConstArrayView(GroveReel) : MakeConstArrayView(Grove);
         else if (Pools) Order=Movie ? MakeConstArrayView(ShallowsReel) : MakeConstArrayView(Shallows);
         else if (Movie) Order=MakeConstArrayView(Reel);
@@ -1942,7 +1969,9 @@ void ACourtRunner::TakeProof(float Dt)
                 UE_LOG(LogTemp,Display,TEXT("JC_QINGBO_VIEW %s frame=%d tide=%.2f"),V.Label,
                     Offset,WaterLilies.IsValid() ? WaterLilies->GetComponentLocation().Z : -999.);
             FString Name;
-            if (Bankside && !Movie) Name=FString::Printf(TEXT("Linting/study/JinCi_%s.png"),V.Label);
+            if (Yihe && !Movie) Name=FString::Printf(TEXT("Yihe/study/JinCi_%s.png"),V.Label);
+            else if (Yihe) Name=FString::Printf(TEXT("Yihe/reel/Yihe_%04d.png"),Take*Count+Offset);
+            else if (Bankside && !Movie) Name=FString::Printf(TEXT("Linting/study/JinCi_%s.png"),V.Label);
             else if (Bankside) Name=FString::Printf(TEXT("Linting/reel/Linting_%04d.png"),Take*Count+Offset);
             else if (Trees && !Movie) Name=FString::Printf(TEXT("Baiyin/study/JinCi_%s.png"),V.Label);
             else if (Trees) Name=FString::Printf(TEXT("Baiyin/reel/Baiyin_%04d.png"),Take*Count+Offset);

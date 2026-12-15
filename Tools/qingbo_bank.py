@@ -68,6 +68,10 @@ class Bank:
 def bake(path):
     bank = Bank()
     shore.build(bank)
+    write(bank,path)
+
+
+def write(bank,path):
     def chunk(tag,data):
         return pack('>I',len(data))+tag+data+pack('>I',crc32(tag+data))
     rows = bytearray()

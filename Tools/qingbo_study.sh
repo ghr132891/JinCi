@@ -5,16 +5,37 @@ cd "$(dirname "$0")/.."
 E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
 ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 mode=${1:-after}
-dir=Saved/ArtReview/1.51/$mode
+edition=Qingbo
+shots=15
+version=1.51
+dir=Saved/ArtReview/$version/$mode
 opts=(-JinCiOldQuanting -JinCiPortraits -JinCiQingboStudy)
 case "$mode" in
     after) water=M_QingboWater; tree=SM_QingboCypress; walk=822994; court=62932 ;;
     before) water=M_TingyingWater; tree=SM_Cypress; walk=291218; court=23132
             opts+=(-JinCiOldQingbo) ;;
-    *) echo "Usage: bash Tools/qingbo_study.sh [before|after]" >&2; exit 2 ;;
+    *) echo "Usage: bash Tools/qingbo_study.sh [before|after] [--yihe]" >&2; exit 2 ;;
 esac
-mkdir -p Saved/Qingbo "$dir"
-take=$(mktemp -d Saved/Qingbo/study-XXXXXX)
+case "${2:-}" in
+    --yihe)
+        edition=Yihe
+        shots=14
+        dir=Saved/ArtReview/1.55/$mode
+        opts=(-JinCiPortraits -JinCiYiheStudy -JinCiVerifyBeds)
+        court=62932
+        tree=SM_BaiyinCypress
+        bank=Yihe
+        water=M_YiheWater
+        if [[ "$mode" == before ]]; then
+            bank=Tingying
+            water=M_QingboWater
+            opts+=(-JinCiOldYihe)
+        fi ;;
+    '') ;;
+    *) exit 2 ;;
+esac
+mkdir -p "Saved/$edition/study" "$dir"
+take=$(mktemp -d "Saved/$edition/study-XXXXXX")
 log="$take/scene.txt"
 echo "Study log: $log"
 touch "$take/started"
@@ -28,22 +49,31 @@ touch "$take/started"
 if grep -E 'JC_FAIL|: Error:|Fatal error:|Failed to compile Material|missing usage flag' "$log"; then exit 1; fi
 grep -F "JC_YUZHAO meshes=5 water=$water leaves=12.00 scale=1.00" "$log"
 grep -F "JC_QINGBO_TREES model=$tree" "$log"
-grep -F "JC_GARDEN_ZONE zone=walk batches=40 triangles=$walk ready=1" "$log"
+if [[ "$edition" == Yihe ]]; then
+    grep -F "JC_TINGYING bank=SM_${bank}Bank lilies=SM_${bank}Lilies wet=1" "$log"
+else
+    grep -F "JC_GARDEN_ZONE zone=walk batches=40 triangles=$walk ready=1" "$log"
+fi
 grep -F "JC_GARDEN_ZONE zone=court batches=8 triangles=$court ready=1" "$log"
-grep -F 'JC_QINGBO_END shots=15' "$log"
+grep -F "JC_QINGBO_END shots=$shots" "$log"
 grep -Fq 'LogExit: Exiting.' "$log"
-python3 -B - "$log" "$dir" <<'PYTHON'
+python3 -B - "$log" "$dir" "$edition" <<'PYTHON'
 from pathlib import Path
 import re,sys,shutil
 file=Path(sys.argv[1])
 log=file.read_text(errors='replace')
 views='CourtBed Lily Rushes Glint Wide BankFull BankHalf BankDry Flowers Fern Pool Cypress Avenue North South'.split()
+yihe=sys.argv[3]=='Yihe'
+if yihe:
+    views='Lily Heart Pad Bud Rushes Reed Trail Veil Glint Wide CourtBed BankFull BankHalf BankDry'.split()
 assert re.findall(r'Tracing Screenshot "JinCi_(\w+)" taken with size: 1600 x 1000',log)==views
 assert re.findall(r'JC_QINGBO_VIEW (\w+) frame=0 tide=',log)==views
 assert re.findall(r'JC_QINGBO_VIEW Bank\w+ frame=0 tide=(-?[\d.]+)',log)==['125.00','-352.50','-830.00']
 cams=re.findall(r'JC_ART_CAMERA [^\r\n]+',log)
-assert len(cams)==15 and cams[5]==cams[6]==cams[7]
-images=[Path('Saved')/f'JinCi_{name}.png' for name in views]
+i=views.index('BankFull')
+assert len(cams)==len(views) and cams[i]==cams[i+1]==cams[i+2]
+src=Path('Saved/Yihe/study' if yihe else 'Saved')
+images=[src/f'JinCi_{name}.png' for name in views]
 assert all(p.stat().st_size>10000 and p.stat().st_mtime>(file.parent/'started').stat().st_mtime for p in images)
 for path in images+[file]:
     shutil.copy2(path,sys.argv[2])

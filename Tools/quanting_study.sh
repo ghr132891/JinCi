@@ -15,7 +15,7 @@ case "${2:-}:$side" in
     --linting:before|--linting:after|--linting:serial)
         edition=Linting; version=1.54
         tree=SM_BaiyinCypress
-        opts+=(-JinCiLintingStudy)
+        opts+=(-JinCiOldYihe -JinCiLintingStudy)
         if [[ $side == before ]]; then
             opts+=(-JinCiOldLinting); grove=M_BaiyinGrove; water=M_BaiyinWater
         else

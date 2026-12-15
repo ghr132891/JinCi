@@ -9,6 +9,44 @@ UE 5.9 直接打开 `/Game/Maps/L_JinCi_Detail`。建筑、美术材质和新增
 - [国家林草局的晋祠周柏记录](https://www.forestry.gov.cn/lyj/1/dfdt/20260225/660506.html)用于参考殿北古柏南倾、低枝平展的姿态。按游戏空间移动了树根和支撑树的位置，避开屋面跳跃路线。植被不参与碰撞。
 - 灯笼、檐角陶饰的样式和数量是游戏美术设计。建筑尺寸、庭院水位、可开合横桥及两翼高架通道为玩法做过调整。此版采用手工设定的几何和程序纹理，未做现场测绘或文物扫描。
 
+## 1.55 漪荷 · 鱼沼的睡莲与南岸
+
+[可编辑网格](JinCi_Yihe.blend) · [游戏资产](../Content/Yihe) · [睡莲](../Tools/yihe_lilies.py) · [岸草](../Tools/yihe_shore.py) · [叶片材质](../Tools/yihe_import.py) · [水面材质](../Tools/yihe_water.py) · [性能记录](Performance.md)
+
+**看哪里**　从飞梁向南廊看朱柱和草丛的倒影，低头看西南角的睡莲。退水后沿南岸观察石缝里的根茎。开花的睡莲有四轮花瓣、外萼和三圈花蕊。叶片的主脉随半径分为 7、10、13 道，近处的侧脉带有起伏，叶缘向下翻卷。采用双面透光、顶点色和全精度睡莲 UV。南岸的长叶沿中脉折起，风只带动岸边的叶片，叶根固定。十簇睡莲沿用原有 122 片浮叶、6 朵花和 7 个花苞的位置。山门和两院的九座浅池保持林汀版。
+
+**贴水与退水**　实机近景中，部分浮叶内部穿过水面，出现三角形黑斑。现在将叶片内侧托到水面上方约 1.2 毫米以上，外缘仍可没水。关闭漂浮网格的投射阴影，消除叶缘外侧的第二道黑边。沿实际叶片与花瓣轮廓生成 2048 × 2048 的距离场，控制近水遮光、亮边和涟漪。岸草与石壁仍投射阴影。四岸倒影来自导出网格的 2048 × 1024 投影，随视角和水位查找石壁与植物，也会显示湿痕。倒影使用静态岸景，无法反映实时摆动的草尖、玩家或怪物。
+
+**关卡约束**　保留原有台阶、桥体、碰撞和水位曲线。水面在满水、半程和退尽时分别位于 125、−352.5、−830 厘米。退尽时花簇最高处约为 −807.8 厘米，低于 −700 厘米的池底。浮叶随水面移动，岸草固定在石岸。两个新网格均不参与导航、碰撞或重叠检测。开发版加 `-JinCiOldYihe` 可整组回看林汀版的石岸、睡莲和水面。
+
+**复核与重建**　从仓库根目录运行下列命令。Blender 写入 `Saved/Yihe/mesh`。第二条命令回读源文件与两份 FBX，检查 72 处石壁、135 处接水点、两条轴线的净空、UV、材质槽及退化面，并由回读的岸景烘焙倒影图。首次保存母版可把 `--check` 换为 `--publish`，不会覆盖已有母版。FBX 总计 270,536 个三角面，UE 回读岸景 144,546 面、睡莲 125,970 面。导入时睡莲少了 20 个三角面，近景已复查。FBX 中茎根与水面交线的最大偏差为 0.55 厘米。
+
+```bash
+BL=/Applications/Blender.app/Contents/MacOS/Blender
+"$BL" -b --factory-startup --python-exit-code 1 -P Tools/yihe.py
+"$BL" -b --factory-startup --python-exit-code 1 -P Tools/yihe.py -- --check
+python3 -B Prep/UE59/test_garden.py PondArtTest -v
+```
+
+UE 脚本默认只读。首次导入时，在 UE 命令的 `-JinCiDetail` 后加 `-JinCiYiheApply`，会补建缺失资产并为漪荷睡莲开启全精度 UV。已有材质与网格不会被替换。运行复拍前如需保留旧的同名图片和视频，请先另存。
+
+```bash
+E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
+ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+for step in import water; do
+  "$ED" "$PWD/JinCi.uproject" -JinCiDetail -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum \
+    '-ini:Engine:[ConsoleVariables]:Interchange.FeatureFlags.Import.FBX=False' -ModelContextProtocolPort=8611 \
+    -run=pythonscript -script="$PWD/Tools/yihe_$step.py" -nullrhi -unattended \
+    -nop4 -nosound -NoSplash -NoShaderCompile -NoLiveCoding -stdout -FullStdOutLogOutput
+done
+bash Tools/qingbo_study.sh before --yihe
+bash Tools/qingbo_study.sh after --yihe
+node Tools/qingbo_compare.mjs --yihe --check
+bash Tools/qingbo_reel.sh --yihe
+```
+
+在 `Saved/ArtReview` 打开 `JinCi-Yihe-1.55.html` 可逐张比较 14 组同机位截图。生成网页前，脚本会校验两版相机参数、三档水位、模型、材质以及庭院八批植被的网格摘要。五段镜头保存在 `JinCi-Yihe-1.55.mp4`，最后三秒为完整退水过程。
+
 ## 1.51 清波 · 鱼沼的岸影
 
 [水面材质](../Tools/qingbo_water.py) · [四岸投影](../Tools/qingbo_bank.py) · [山门植被、复拍和重建步骤](GardenLife.md)

@@ -8,8 +8,9 @@ case "${1:-}" in
     "") name=Qingbo; version=1.51; args=(-JinCiOldQuanting -JinCiQingboReel); midpoint=45 ;;
     --quanting) name=Quanting; version=1.52; args=(-JinCiOldBaiyin -JinCiQuantingReel); midpoint=405 ;;
     --baiyin) name=Baiyin; version=1.53; args=(-JinCiOldLinting -JinCiBaiyinReel); midpoint=45 ;;
-    --linting) name=Linting; version=1.54; args=(-JinCiLintingReel); midpoint=135 ;;
-    *) echo "Usage: bash Tools/qingbo_reel.sh [--quanting|--baiyin|--linting]" >&2; exit 2 ;;
+    --linting) name=Linting; version=1.54; args=(-JinCiOldYihe -JinCiLintingReel); midpoint=135 ;;
+    --yihe) name=Yihe; version=1.55; args=(-JinCiYiheReel); midpoint=45 ;;
+    *) echo "Usage: bash Tools/qingbo_reel.sh [--quanting|--baiyin|--linting|--yihe]" >&2; exit 2 ;;
 esac
 base="Saved/$name"
 frames="$base/reel"
@@ -34,13 +35,26 @@ import re
 import sys
 
 text = Path(sys.argv[1]).read_text(errors="replace")
-assert "JC_TINGYING bank=SM_TingyingBank lilies=SM_TingyingLilies wet=1" in text
-assert set(re.findall(r"JC_YUZHAO meshes=[^\r\n]+", text)) == {
-    "JC_YUZHAO meshes=5 water=M_QingboWater leaves=12.00 scale=1.00"
-}, "鱼沼模型、水面材质或叶面位置异常"
 prefix = sys.argv[2]
+mesh, water = ("Yihe", "M_YiheWater") if prefix == "Yihe" else ("Tingying", "M_QingboWater")
+assert set(re.findall(r"JC_TINGYING bank=[^\r\n]+", text)) == {
+    f"JC_TINGYING bank=SM_{mesh}Bank lilies=SM_{mesh}Lilies wet=1"
+}, "鱼沼岸石、睡莲模型或湿痕材质异常"
+assert set(re.findall(r"JC_YUZHAO meshes=[^\r\n]+", text)) == {
+    f"JC_YUZHAO meshes=5 water={water} leaves=12.00 scale=1.00"
+}, "鱼沼模型、水面材质或叶面位置异常"
 names = ("Lily", "Glint", "BankFull", "Flowers", "Avenue")
-if prefix in ("Quanting","Baiyin","Linting"):
+if prefix == "Yihe":
+    from Tools.check_playtest import inspect_garden
+    inspect_garden("reel", text, ("court",))
+    assert re.findall(r"JC_QUANTING_ZONE [^\r\n]+", text) == [
+        "JC_QUANTING_ZONE zone=court workers=0 material=M_QuantingLeaf"
+    ], "主庭院植被区域或材质异常"
+    assert re.findall(r"JC_QINGBO_TREES model=[^\r\n]+", text) == [
+        "JC_QINGBO_TREES model=SM_BaiyinCypress"
+    ], "柏树模型异常"
+    names = ("Lily", "Heart", "Reed", "Glint", "BankFull")
+elif prefix in ("Quanting","Baiyin","Linting"):
     from Tools.check_playtest import inspect_garden, inspect_springs
     inspect_springs("reel",text,edition=prefix)
     inspect_garden("reel",text,("walk",))

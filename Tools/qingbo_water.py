@@ -69,7 +69,8 @@ def make_water(apply):
     return mat
 
 
-def _pond(edge,pad):
+def _pond(edge,pad,*,tide=None):
+    """Share the court reflection graph. An optional tide supplies bank and pad responses."""
     node,code,output = graph.node,graph.code,graph.output
     p = node('WorldPosition',-3620,-385)
     eye = node('CameraVectorWS',-3620,-690)
@@ -77,6 +78,9 @@ def _pond(edge,pad):
     uv = code('Drifting leaf shadows','return P.xy/6000.+.5;',-3280,820,2,P=p)
     leaf = node('TextureSample',-2980,825,texture=pad,sampler_type=u.MaterialSamplerType.SAMPLERTYPE_MASKS)
     graph.wire(uv,leaf,'UVs')
+    if tide:
+        leaf = code('Lily contact and travelling ripples',tide.contact,-2670,830,4,
+                    P=p,Sec=t,Field=leaf,Cover=(leaf,'A'))
 
     # Centimetres and seconds. Three independent spectral bands. Decouple
     # the tiny capillary slopes from the long-wave reflection at a distance.
@@ -100,13 +104,13 @@ float delta=d-509.*age;
 float env=saturate(1.-abs(delta)*.0075);
 env*=env*smoothstep(.01,.18,age)*(1.-smoothstep(.6,1.,age));
 float2 slope=q/max(1.,d)*(.044*env*sin(delta*.13));
-float2 face=-sign(P.xy)*step(abs(P.yx),abs(P.xy));
+""" + (tide.backwash if tide else """float2 face=-sign(P.xy)*step(abs(P.yx),abs(P.xy));
 float bank=max(0.,3000.-max(abs(P.x),abs(P.y)));
 float along=dot(P.yx,face);
 float fringe=1.-smoothstep(35.,241.,bank);
 float train=bank*.129-Sec*1.89+.68*sin(.029*along+Sec*.38);
 slope+=face*fringe*(.013*sin(train)+.006*sin(train*1.75+.04*along));
-return float4(slope,fringe,bank);
+""") + """return float4(slope,fringe,bank);
 """,-2930,-1002,4,P=p,Sec=t)
     wave = code('Crests broken by floating leaves',"""
 float footprint=max(length(ddx(P.xy)),length(ddy(P.xy)));
@@ -119,10 +123,10 @@ float gust=.87+.15*sin(.0041*P.x-.0028*P.y-Sec*.37)+.12*sin(.007*P.y+Sec*.16);
 float2 slope=(.30*swell+(.055+.093*distant)*crossFlow)*gust;
 slope+=.092*nearField*cap;
 slope=Wash.xy+slope*(1.-.29*Wash.z);
-float2 az=normalize(float2(.71,.54)+clamp(swell,-.32,.32));
+""" + (tide.slope if tide else """float2 az=normalize(float2(.71,.54)+clamp(swell,-.32,.32));
 float phase=.112*P.x-.147*P.y-Sec*2.45+2.*Leaf.b;
 slope=slope*(1.-.63*Leaf.r)+az*Leaf.b*(.013*sin(phase)+.037*Leaf.g);
-return float4(normalize(float3(slope,1.)),footprint);
+""") + """return float4(normalize(float3(slope,1.)),footprint);
 """,-2510,68,4,P=p,Sec=t,Wide=wide,Fine=fine,Micro=micro,Wash=wash,Leaf=leaf)
     normal = code('World-space normal','return Wave.xyz;',-609,627,Wave=wave)
     output(normal,'NORMAL')
@@ -133,8 +137,8 @@ return float3(R.xy,max(.0001,R.z));
 
     # Intersect the fixed masonry before the outer arcade. Avoid unbounded
     # rays and wrapping from one bank to the adjacent strip near the corners.
-    bank_uv = code('Four orthographic bank elevations',"""
-float extent=2967.-11.*smoothstep(88.,110.,P.z);
+    extent = tide.extent if tide else 'float extent=2967.-11.*smoothstep(88.,110.,P.z);'
+    bank_uv = code('Four orthographic bank elevations',"\n" + extent + """
 float2 reach=max(0.,extent-sign(R.xy)*P.xy)/max(abs(R.xy),.0001);
 float3 hit=P+min(reach.x,reach.y)*R;
 float faceY=step(reach.y,reach.x);
@@ -144,7 +148,7 @@ float v=clamp((TOP_CM-hit.z)/HEIGHT_CM,.012,.988);
 return float4(clamp(.5+station/6000.,.002,.998),.25*(strip+v),hit.z,station);
 """.replace('TOP_CM',str(TOP)).replace('HEIGHT_CM',str(SPAN)),-1820,-1110,4,P=p,R=ray)
     bank = node('TextureObject',-1790,-780,texture=edge,sampler_type=u.MaterialSamplerType.SAMPLERTYPE_COLOR)
-    shell = code('Wet ashlar beneath the marginal plants',"""
+    shell = code('Wet ashlar beneath the marginal plants',tide.shell if tide else """
 float lod=clamp(log2(max(1.,Wave.w)*.25),.65,3.1);
 float4 sill=Texture2DSampleLevel(Bank,BankSampler,Coord.xy,lod);
 float stone=1.-smoothstep(136.,159.,Coord.z);
@@ -202,24 +206,27 @@ return float4(shade,post);
                     -1820,260,2,P=p,R=ray)
     under = node('TextureSample',-1460,280,texture=pad,sampler_type=u.MaterialSamplerType.SAMPLERTYPE_MASKS)
     graph.wire(under_uv,under,'UVs')
+    if tide:
+        under = code('Reflected petals and leaf backs',tide.reflected,-1130,360,
+                     P=p,Field=under,Cover=(under,'A'))
     mirror = code('Fresnel, current breaks and capillary highlights',"""
 float facing=saturate(dot(Eye,Wave.xyz));
 float grazing=1.-facing;
 float fres=.066+.227*grazing+.66*pow(grazing,4.);
 float3 farRGB=lerp(Sky.rgb,Bay.rgb,Bay.a);
 float3 image=lerp(farRGB,Shore.rgb,Shore.a);
-float underside=Under.r*(1.-Leaf.r)*smoothstep(.04,.59,grazing);
+""" + (tide.underside if tide else """float underside=Under.r*(1.-Leaf.r)*smoothstep(.04,.59,grazing);
 image=lerp(image,float3(.099,.147,.043),saturate(1.7*underside));
-float occlusion=(1.-.29*Wash.z)*(1.-.73*Leaf.r);
+""") + """float occlusion=(1.-.29*Wash.z)*(1.-.73*Leaf.r);
 float crest=clamp(1.+3.4*Wave.x+.9*Wave.y,.77,1.2);
 float shadow=1.-.42*smoothstep(220.,870.,125.-P.z);
 float bright=saturate(.42+Wave.x*5.-Wave.y*3.);
 float glint=smoothstep(.056,.108,Wave.x-.57*Wave.y)*(.024+.043*Sky.a);
 float wash=smoothstep(.033,.053,abs(Wash.x+Wash.y))*.028;
-float toe=lerp(33.,44.,smoothstep(83.,116.,P.z));
+""" + (tide.rim if tide else """float toe=lerp(33.,44.,smoothstep(83.,116.,P.z));
 float seam=1.-smoothstep(.35,4.25,abs(Wash.w-toe-1.5-14.*Wave.x));
 float rim=Leaf.g*(.013+.039*bright)+Leaf.b*(.002+.014*bright*bright);
-return shadow*(image*fres*occlusion*crest+float3(.94,.89,.68)*glint
+""") + """return shadow*(image*fres*occlusion*crest+float3(.94,.89,.68)*glint
               +float3(.68,.92,.96)*(wash+rim+seam*.015*bright));
 """,-793,-420,P=p,Eye=eye,Wave=wave,Wash=wash,Leaf=leaf,Under=under,Shore=shell,Sky=arcade,Bay=bay)
     output(mirror,'EMISSIVE_COLOR')

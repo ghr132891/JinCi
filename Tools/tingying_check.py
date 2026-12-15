@@ -54,15 +54,15 @@ def stems(xyz, indices):
     assert max(gaps) < 3, max(gaps)
     print('TINGYING_CONTACT roots=%d max_distance_cm=%.3f' % (len(gaps),max(gaps)))
 
-def inspect(obj, info, source):
+def inspect(obj, info, source, expected, floating):
     name, mesh = obj.name, obj.data
     assert obj.type == 'MESH' and obj.parent is None, name
     assert info['origin'] == [0,0,0] and info['parent'] is None, name
-    lift = flood if source != 'FBX' and name == lilies else 0.
+    lift = flood if source != 'FBX' and name == floating else 0.
     transform = np.eye(4)
     transform[2,3] = lift
     np.testing.assert_allclose(obj.matrix_world, transform, atol=1.e-5)
-    assert list(mesh.materials.keys()) == info['slots'] == slots[name], name
+    assert list(mesh.materials.keys()) == info['slots'] == expected[name], name
     assert mesh.uv_layers.active and mesh.color_attributes.get('Col'), name
     mesh.calc_loop_triangles()
     tris = mesh.loop_triangles
@@ -72,7 +72,7 @@ def inspect(obj, info, source):
     indices = indices.reshape((-1,3))
     labels = np.asarray([t.material_index for t in tris])
     counts = np.bincount(labels).tolist()
-    assert len(counts) == len(slots[name]) and all(counts), (name,counts)
+    assert len(counts) == len(expected[name]) and all(counts), (name,counts)
     # Local positions are centimetres with Y mirrored relative to the court.
     xyz = np.asarray([v.co for v in mesh.vertices], dtype=np.float64)
     xyz[:,1] *= -1
@@ -86,7 +86,7 @@ def inspect(obj, info, source):
     assert clearance > 700, (name,clearance)
     # No face may span the corridor even if its vertices clear the axes.
     assert np.all(a[:,:2]*b[:,:2] > 0) and np.all(a[:,:2]*c[:,:2] > 0), name
-    if name == lilies:
+    if name == floating:
         assert np.abs(xyz[:,:2]).max() < 2870
         assert -6 < limits[0,2] < 0 < limits[1,2] < 50
         assert limits[1,2]+drained < bed
@@ -100,20 +100,22 @@ def inspect(obj, info, source):
     return counts
 
 
-def check(source):
-    parts = json.loads((out/'parts.json').read_text())
-    assert set(parts) == set(slots)
+def check(source, *, directory=out, expected=slots, floating=lilies, on_fbx=None):
+    parts = json.loads((directory/'parts.json').read_text())
+    assert set(parts) == set(expected)
     bpy.ops.wm.open_mainfile(filepath=str(source), load_ui=False, use_scripts=False)
     assert abs(bpy.context.scene.unit_settings.scale_length-.01) < 1.e-6
     assert {o.name for o in bpy.data.objects if o.type == 'MESH'} == set(parts)
-    refs = {k:inspect(bpy.data.objects[k],v,source.name) for k,v in parts.items()}
+    refs = {k:inspect(bpy.data.objects[k],v,source.name,expected,floating) for k,v in parts.items()}
     for name, info in parts.items():
         bpy.ops.wm.read_factory_settings(use_empty=True)
         bpy.context.scene.unit_settings.scale_length = .01
-        bpy.ops.import_scene.fbx(filepath=str(out/(name+'.fbx')), colors_type='LINEAR')
+        bpy.ops.import_scene.fbx(filepath=str(directory/(name+'.fbx')), colors_type='LINEAR')
         meshes = [o for o in bpy.data.objects if o.type == 'MESH']
         assert len(meshes) == 1 and meshes[0].name == name, name
-        assert inspect(meshes[0], info, 'FBX') == refs[name], name
+        assert inspect(meshes[0], info, 'FBX', expected, floating) == refs[name], name
+        if on_fbx is not None:
+            on_fbx(meshes[0])
     print('TINGYING_CHECK meshes=2 fbx=2 courses=72 degenerate=0 triangles=%d' %
           sum(v['triangles'] for v in parts.values()))
 

@@ -1075,3 +1075,25 @@ bash Tools/benchmark.sh LintingOld2 baiyin
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/LintingOld[12].csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/LintingNew[12].csv
 ```
+
+## 1.55 漪荷 · 献殿前望鱼沼
+
+2026 年 12 月 15 日，Apple M4、24 GB、Metal、UE 5.9.0 Mac Development。用精细地图的主庭院机位从献殿前望向鱼沼。窗口 1920 × 1080，关闭垂直同步、帧率上限、音频、输入和存档。四次采样时相机位置均为 (−4593.9233, 84, 673.6093)，俯角 10°，朝向 +X。测试顺序为林汀、漪荷、漪荷、林汀。每次记录 520 帧，剔除前 120 帧预热，每版合并 800 帧。P95 由合并后的帧时间直接计算。
+
+| 鱼沼版本 | 平均帧时 ms | 帧 / 秒 | P95 ms | GPU ms | 游戏线程 ms | GPU 场景实例均值 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1.54 林汀 | 21.71 | 46.07 | 23.73 | 21.30 | 1.57 | 368.91 |
+| 1.55 漪荷 | 22.47 | 44.50 | 25.47 | 22.10 | 1.51 | 366.56 |
+
+两轮林汀的平均帧时分别为 22.29、21.13 毫秒，两轮漪荷分别为 23.28、21.66 毫秒。新版平均帧时增加 0.76 毫秒，GPU 增加 0.80 毫秒，P95 增加 1.74 毫秒。第二轮两版均快于第一轮。数据反映这一台机器的固定视角，包含网格、材质和阴影的共同影响。近距离观看睡莲、动态退水和战斗没有单独计时。后续优先测量岸草和浮叶远景的网格与着色开销。
+
+复测请换用新的文件名前缀，保留原 CSV 和日志。
+
+```sh
+bash Tools/benchmark.sh YiheOld1 oldyihe
+bash Tools/benchmark.sh YiheNew1 court
+bash Tools/benchmark.sh YiheNew2 court
+bash Tools/benchmark.sh YiheOld2 oldyihe
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/YiheOld[12].csv
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/YiheNew[12].csv
+```

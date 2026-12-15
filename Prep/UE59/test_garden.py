@@ -32,6 +32,60 @@ SPRINGS = (TREES + PREPARED + line(1, "JC_QUANTING_POOLS count=9 material=M_Lint
 ROUTE = APPROACH + WALK + COURT + BEDS
 
 
+class PondArtTest(unittest.TestCase):
+    def test_pad_interiors_and_uv(self):
+        import yihe_lilies as lilies
+
+        stages = []
+        def verify(verts, faces, colors, uv):
+            self.assertEqual(len(verts), len(uv))
+            self.assertEqual(len(colors), len(uv))
+            tile = int(min(u for u, v in uv))
+            self.assertIn(tile, (2, 4, 6, 8))
+            self.assertTrue(all(0 <= v <= 1 and tile <= u <= tile+1 for u, v in uv))
+            if tile == 2:
+                return
+            # The curled lip can dip into the pond. Interior clipping looks
+            # like a black triangular hole when seen from directly above.
+            stages.append((verts[0][:2],tile))
+            for (_,_,z),(u,v) in zip(verts,uv):
+                if (u-tile-.5)**2+(v-.5)**2 < .48**2:
+                    self.assertGreater(z, .11)
+
+        class Probe:
+            leaf_uv = staticmethod(verify)
+            def tube(self,*args,**kwargs):
+                pass
+            ell = tube
+
+        lilies.build(Probe())
+        self.assertEqual(stages, [((x,y), 4 if r>=17 else 6 if r>=12 else 8)
+                                  for x,y,r in lilies.PADS])
+
+    def test_pond_mask_follows_the_mesh(self):
+        from zlib import decompress
+        import yihe_water as water
+        from yihe_lilies import PADS, FLOWERS, BUDS
+        png = water._contact()
+        # The generator emits one unfiltered RGBA block.
+        size = water.SIZE
+        stride = 1+4*size
+        self.assertEqual(png[37:41], b"IDAT")
+        rows = decompress(png[41:-16])
+        self.assertEqual(len(rows), stride*size)
+        self.assertFalse(any(rows[::stride]))
+        def sample(x,y):
+            i,j = (int((a/6000+.5)*size) for a in (x,y))
+            offset = j*stride+1+4*i
+            return tuple(rows[offset+2:offset+4])
+        self.assertEqual(sample(0,0), (0,0))
+        for group, pigment in ((PADS,0), (FLOWERS,255), (BUDS,0)):
+            for x,y,r in group:
+                colour, coverage = sample(x,y)
+                self.assertEqual(colour, pigment)
+                self.assertGreater(coverage, 180)
+
+
 class LoftTest(unittest.TestCase):
     def test_each_visit_loads_the_expected_puppet(self):
         old=check.XIANYIN.replace("XIANYIN", "QIANSI").replace("Xianyin", "Qiansi")
@@ -218,15 +272,17 @@ class GardenTest(unittest.TestCase):
                 check.inspect_newt("cistern", invalid)
 
     def test_wet_bank_and_water(self):
-        wet = line(1, "JC_TINGYING bank=SM_TingyingBank lilies=SM_TingyingLilies wet=1")
-        pond = line(1, "JC_YUZHAO meshes=5 water=M_QingboWater leaves=12.00 scale=1.00")
+        wet = line(1, "JC_TINGYING bank=SM_YiheBank lilies=SM_YiheLilies wet=1")
+        pond = line(1, "JC_YUZHAO meshes=5 water=M_YiheWater leaves=12.00 scale=1.00")
         check.inspect_bank(wet + pond)
         check.inspect_bank((wet + pond) * 2)
         for invalid in ("", pond, wet, pond + wet, wet + pond + pond,
                         wet.replace("wet=1", "wet=0") + pond,
-                        wet.replace("TingyingBank", "YuZhaoBank") + pond,
-                        wet + pond.replace("QingboWater", "YuZhaoWater"),
-                        wet + pond.replace("QingboWater", "TingyingWater"),
+                        wet.replace("YiheBank", "TingyingBank") + pond,
+                        wet.replace("YiheLilies", "TingyingLilies") + pond,
+                        wet + pond.replace("YiheWater", "QingboWater"),
+                        wet + pond.replace("YiheWater", "YuZhaoWater"),
+                        wet + pond.replace("YiheWater", "TingyingWater"),
                         wet + pond.replace("12.00", "0.00")):
             with self.subTest(sequence=invalid), self.assertRaisesRegex(ValueError, "鱼沼"):
                 check.inspect_bank(invalid)

@@ -3,6 +3,7 @@
 // For the 1.52 shallow pools: node Tools/qingbo_compare.mjs --quanting [--check]
 // For the 1.53 cypresses: node Tools/qingbo_compare.mjs --baiyin [--check]
 // For the 1.54 banks and small trees: node Tools/qingbo_compare.mjs --linting [--check]
+// For the 1.55 pond, lilies and reeds: node Tools/qingbo_compare.mjs --yihe [--check]
 // Requires sharp. --check also uses Playwright and leaves proofs in Saved/<edition>/page.
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -19,9 +20,12 @@ const args = process.argv.slice(2);
 const quanting = args.includes('--quanting');
 const baiyin = args.includes('--baiyin');
 const linting = args.includes('--linting');
-assert([quanting,baiyin,linting].filter(Boolean).length <= 1, '每次仅能指定一个对照版本');
+const yihe = args.includes('--yihe');
+assert([quanting,baiyin,linting,yihe].filter(Boolean).length <= 1, '每次仅能指定一个对照版本');
 const pools = quanting || baiyin || linting;
-const [edition, version, name] = linting ? ['Linting', '1.54', '林汀'] : baiyin ? ['Baiyin', '1.53', '柏荫']
+const verifyBeds = pools || yihe;
+const [edition, version, name] = yihe ? ['Yihe', '1.55', '漪荷']
+  : linting ? ['Linting', '1.54', '林汀'] : baiyin ? ['Baiyin', '1.53', '柏荫']
   : quanting ? ['Quanting', '1.52', '泉汀'] : ['Qingbo', '1.51', '清波'];
 const temporary = join(root, 'Saved', edition, 'page');
 const output = join(review, 'JinCi-' + edition + '-' + version + '.html');
@@ -43,7 +47,22 @@ const poolShots = [
   ['Mirror', '水镜台前', '水面', '沿着石岸看浅池中的树影，再对照浮叶四周的亮暗变化。'],
   ['Springs', '南院三池', '全景', '从蒲草旁望向远处的柏树，比较三座浅池的水色。'],
 ];
-const shots = (linting ? [
+const shots = (yihe ? [
+  ['Lily', '鱼沼睡莲', '近景', '从花瓣的轮廓看到浮叶边缘，留意花和叶在水面投下的影子。'],
+  ['Heart', '睡莲花心', '近景', '比较花蕊的疏密，看看内外两层花瓣怎样交叠。'],
+  ['Pad', '浮叶叶脉', '近景', '沿叶脉从叶心看到缺口，观察叶缘翘起处的水光。'],
+  ['Bud', '水上花苞', '近景', '顺着花梗往上看，比较萼片和花瓣的弧度。'],
+  ['Rushes', '岸边蒲穗', '近景', '看蒲穗、细茎与长叶的高低变化，再看叶间透出的水面。'],
+  ['Reed', '丛生菖蒲', '近景', '从根部沿叶脊看到叶尖，比较直立的新叶和向外弯垂的老叶。'],
+  ['Trail', '石岸挂藤', '近景', '沿石缝向下看，观察叶柄如何接到弯曲的藤茎上。'],
+  ['Veil', '临水垂叶', '近景', '对照垂叶的卷曲和透光处，再看叶尖与石面的距离。'],
+  ['Glint', '鱼沼波光', '水面', '沿岸线看水中倒影，比较近处波纹与远处亮斑的大小。'],
+  ['Wide', '庭院全景', '全景', '隔水望向殿前，观察浮叶和岸草在庭院中的分布。'],
+  ['CourtBed', '庭中花圃', '中景', '回看石阶旁的花木，检查植株的位置和地面阴影是否一致。'],
+  ['BankFull', '满水', '水岸', '看水线在岸石上落在哪里，再切换到退水中的同一机位。'],
+  ['BankHalf', '退水中', '水岸', '对照石缝、垂藤和湿痕，留意水位下降后露出的岸壁。'],
+  ['BankDry', '退水后', '水岸', '沿岸壁看藤叶的落点，检查退水后露出的石脚与池底。'],
+] : linting ? [
   ['Pine', '南院小柏', '中景', '看枝梢怎样向三侧展开，留意树冠间隙和石面上的阴影。'],
   ['Needle', '鳞叶分叉', '近景', '顺着有厚度的细枝看三簇折叶，比较叶片遮住天空的面积。'],
   ['Gold', '北院金树', '中景', '远看金叶树冠的轮廓和深处的光影。'],
@@ -91,13 +110,14 @@ const ids = shots.map(s => s.id);
 const W = 1600, H = 1000;
 const options = {
   start: linting ? 'Gold' : baiyin ? 'Avenue' : quanting ? 'Bloom' : ids[0],
-  focus: linting ? ['Gold', 'Fan', 'Pine', 'Verge', 'Corner']
+  focus: yihe ? ['Lily', 'Heart', 'Reed', 'Glint', 'BankFull']
+    : linting ? ['Gold', 'Fan', 'Pine', 'Verge', 'Corner']
     : baiyin ? ['Avenue', 'Bough', 'Shade', 'Glade', 'Twin']
     : quanting ? ['Bloom', 'Fern', 'Pool', 'Marker', 'Waterline'] : ['Flowers', 'Cypress', 'Glint'],
   check: false,
 };
 for (const arg of args) {
-  if (arg === '--quanting' || arg === '--baiyin' || arg === '--linting') continue;
+  if (arg === '--quanting' || arg === '--baiyin' || arg === '--linting' || arg === '--yihe') continue;
   if (arg === '--check') options.check = true;
   else if (arg.startsWith('--start=')) options.start = arg.slice(8);
   else if (arg.startsWith('--focus=')) options.focus = [...new Set(arg.slice(8).split(',').filter(Boolean))];
@@ -107,9 +127,8 @@ for (const id of [options.start, ...options.focus]) assert(ids.includes(id), '�
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const source = (side, file) => join(review, version, side, file);
 
-function inspectBeds(log, side) {
+function inspectPools(log, side, courtCount) {
   const old = quanting && side === 'before';
-  const courtCount = baiyin || linting ? 0 : 8;
   const leaf = old ? 'M_QingboLeaf' : 'M_QuantingLeaf';
   const current = linting && side !== 'before';
   const water = current ? 'M_LintingWater' : old ? 'M_Spring'
@@ -128,21 +147,41 @@ function inspectBeds(log, side) {
   assert(log.includes('JC_QUANTING_ZONE zone=walk workers=' + Number(!old && side !== 'serial') + ' material=' + leaf), side + ' 步道植被配置不符');
   const lilies = log.match(/JC_QUANTING_LILIES[^\r\n]*/g) || [];
   assert.deepEqual(lilies, old ? [] : ['JC_QUANTING_LILIES count=45 mesh=SM_QuantingLily collision=0'], side + ' 睡莲配置不符');
+}
+
+function inspectBeds(log, side) {
+  const courtCount = baiyin || linting ? 0 : 8;
+  if (yihe) {
+    assert.deepEqual(log.match(/JC_GARDEN_ZONE [^\r\n]*/g)?.map(line => line.split(' build_ms=')[0]),
+      ['JC_GARDEN_ZONE zone=court batches=8 triangles=62932 ready=1'], side + ' 主庭院植被批次或面数不符');
+    assert.deepEqual(log.match(/JC_QUANTING_ZONE [^\r\n]*/g),
+      ['JC_QUANTING_ZONE zone=court workers=0 material=M_QuantingLeaf'], side + ' 庭院植被材质或区域不符');
+  } else inspectPools(log, side, courtCount);
   const beds = log.match(/JC_BED_CHECK [^\r\n]*/g) || [];
-  assert.equal(beds.length, 40 + courtCount, side + ' 植被校验记录不完整');
+  assert.equal(beds.length, (yihe ? 0 : 40) + courtCount, side + ' 植被校验记录不完整');
+  let triangles = 0;
   for (const [i, text] of beds.entries()) {
     const bed = text.match(/^JC_BED_CHECK (court|walk) (\d+) verts=(\d+) indices=(\d+) hash=[a-f0-9]{8} centre=X=([\d.-]+) Y=([\d.-]+) Z=([\d.-]+) radius=([\d.]+) collision=0$/i);
     assert(bed && bed[1] === (i < courtCount ? 'court' : 'walk') && +bed[2] === (i < courtCount ? i : i - courtCount) &&
       +bed[3] > 0 && +bed[4] > 0 && +bed[4] % 3 === 0 && +bed[8] > 0, side + ' 植被分区异常 ' + text);
+    triangles += Number(bed[4]) / 3;
   }
+  if (yihe) assert.equal(triangles, 62932, side + ' 庭院植被三角面总数不符');
   return beds;
 }
 async function cameraLog(side) {
   const log = await readFile(source(side, 'scene.txt'), 'utf8');
-  const original = !pools && side === 'before';
-  const tree = original ? 'SM_Cypress' : linting || (baiyin && side === 'after') ? 'SM_BaiyinCypress' : 'SM_QingboCypress';
-  const water = original ? 'M_TingyingWater' : 'M_QingboWater';
+  const original = !verifyBeds && side === 'before';
+  const tree = original ? 'SM_Cypress' : yihe || linting || (baiyin && side === 'after') ? 'SM_BaiyinCypress' : 'SM_QingboCypress';
+  const water = original ? 'M_TingyingWater' : yihe && side === 'after' ? 'M_YiheWater' : 'M_QingboWater';
   assert(log.includes('JC_QINGBO_TREES model=' + tree) && log.includes('JC_YUZHAO meshes=5 water=' + water + ' '), side + ' 树木或水材质不符');
+  if (yihe) {
+    const mesh = side === 'before' ? 'Tingying' : 'Yihe';
+    assert.deepEqual(log.match(/JC_TINGYING bank=[^\r\n]*/g),
+      ['JC_TINGYING bank=SM_' + mesh + 'Bank lilies=SM_' + mesh + 'Lilies wet=1'], side + ' 岸石、睡莲模型或湿痕材质不符');
+    assert.deepEqual(log.match(/JC_YUZHAO meshes=[^\r\n]*/g),
+      ['JC_YUZHAO meshes=5 water=' + water + ' leaves=12.00 scale=1.00'], side + ' 鱼沼水面或浮叶位置不符');
+  }
   assert(log.includes('LogExit: Exiting.'), side + ' 采集尚未正常退出');
   const tide = { BankFull: 125, BankHalf: -352.5, BankDry: -830 };
   const map = new Map();
@@ -154,7 +193,7 @@ async function cameraLog(side) {
     const marker = line.match(/JC_QINGBO_VIEW (\w+) frame=(\d+) tide=(-?[\d.]+)/);
     if (marker) {
       assert(camera && !view && marker[2] === '0', side + ' 的静帧记录异常 ' + marker[1]);
-      if (Object.hasOwn(tide, marker[1])) assert.equal(Number(marker[3]), tide[marker[1]], side + ' 水位不符 ' + marker[1]);
+      if (yihe || Object.hasOwn(tide, marker[1])) assert.equal(Number(marker[3]), tide[marker[1]] ?? 125, side + ' 水位不符 ' + marker[1]);
       view = { id: marker[1], camera };
     }
     const snap = line.match(/Tracing Screenshot "JinCi_(\w+)" taken with size:\s*(\d+)\s*x\s*(\d+)/);
@@ -166,16 +205,19 @@ async function cameraLog(side) {
     camera = view = null;
   }
   assert.equal(map.size, ids.length, side + ' 的有效截图数量不足');
+  if (yihe) assert.deepEqual([...map.keys()], ids, side + ' 漪荷机位顺序不符');
   assert.equal(log.match(/\bJC_QINGBO_END shots=(\d+)\b/)?.[1], String(ids.length), side + ' 缺少完整采集结束标记');
   const command = log.match(/LogInit: Command Line:\s*(.*)/i)?.[1];
-  if (pools) {
+  if (verifyBeds) {
     const flags = command?.toLowerCase().split(/\s+/) ?? [];
     const key = edition.toLowerCase();
     assert(flags.includes('-jinci' + key + 'study'), side + ' 缺少' + name + '采集参数');
     assert.equal(flags.includes('-jinciold' + key), side === 'before', side + ' 的版本参数不符');
+    if (yihe) assert.deepEqual(flags.filter(f => f.startsWith('-jinciold')),
+      side === 'before' ? ['-jincioldyihe'] : [], side + ' 额外的旧版本参数');
   } else if (command && /-JinCiQingboStudy\b/i.test(command))
     assert.equal(/-JinCiOldQingbo\b/i.test(command), side === 'before', side + ' 的版本参数不符');
-  return { cameras: map, beds: pools ? inspectBeds(log, side) : null };
+  return { cameras: map, beds: verifyBeds ? inspectBeds(log, side) : null };
 }
 
 async function picture(side, id) {
@@ -209,7 +251,7 @@ async function assemble() {
       assert.deepEqual(serial.beds, newBeds, '预生成和串行网格不一致');
       assert.deepEqual(serial.cameras, after, '预生成和串行机位不同');
     }
-  } else if (pools) assert.deepEqual(newBeds, oldBeds, '两版的植被网格、位置或碰撞不同');
+  } else if (verifyBeds) assert.deepEqual(newBeds, oldBeds, '两版的植被网格、位置或碰撞不同');
   const matched = [], payload = [];
   for (const shot of shots) {
     const { id } = shot;
@@ -393,7 +435,7 @@ h2{font-size:18px}
   </div>
   <div class="viewer" id="viewer" tabindex="0" role="slider" aria-label="调整前画面所占宽度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" aria-describedby="tip" aria-busy="true">
     <div id="frames" class="frames"><div class="layer"></div></div>
-    <span class="label was">调整前</span><span class="label now">调整后</span>
+    <span class="label was">${yihe ? '林汀 1.54' : '调整前'}</span><span class="label now">${yihe ? '漪荷 1.55' : '调整后'}</span>
     <div class="divider"><span class="knob"><svg width="25" height="20" viewBox="0 0 25 20"><path d="M9 5l-5 5 5 5m7-10 5 5-5 5"/></svg></span></div>
     <div id="err" role="alert"></div>
   </div>

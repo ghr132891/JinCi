@@ -141,8 +141,8 @@ def inspect_frame(name, started, size=(1400, 850)):
     raise ValueError(f"{name} 缺少 PNG 结束标记")
 
 
-POND = "JC_YUZHAO meshes=5 water=M_QingboWater leaves=12.00 scale=1.00"
-BANK = "JC_TINGYING bank=SM_TingyingBank lilies=SM_TingyingLilies wet=1"
+POND = "JC_YUZHAO meshes=5 water=M_YiheWater leaves=12.00 scale=1.00"
+BANK = "JC_TINGYING bank=SM_YiheBank lilies=SM_YiheLilies wet=1"
 MIRE = "JC_MIRE mesh=SK_Futan bones=25 limbs=4 collision=0 faces=317476"
 CHENYUAN = "JC_MIRE mesh=SK_Chenyuan bones=25 limbs=4 collision=0 faces=324640"
 DEEP = "JC_MIRE mesh=SK_Deep bones=25 limbs=4 collision=0 faces=314108"
