@@ -77,6 +77,18 @@ class FrameReportTest(unittest.TestCase):
         file = self.fixture(changes={121: {"View/PosY": -16.994}, 520: {"View/PosY": -17.006}})
         self.assertEqual(self.cli("--fixed-view", file)[0], 1)
 
+    def test_windowed_and_offscreen_samples_are_not_pooled(self):
+        first = self.fixture("first")
+        second = self.fixture("second", command="-game -JinCiBench -RenderOffscreen")
+        third = self.fixture("third", command="-game -JinCiBench -renderoffscreen")
+        self.assertEqual(self.cli("--fixed-view", first, second)[0], 0)
+        self.assertEqual(self.cli("--fixed-view", "--pool", second, third)[0], 0)
+        for flags in ([], ["--fixed-view"]):
+            code, out, err = self.cli(*flags, "--pool", first, second)
+            self.assertEqual(code, 1)
+            self.assertIn("cannot pool windowed and offscreen", err)
+            self.assertNotIn("Combined", out)
+
     def test_different_views_fail_even_without_pool(self):
         first = self.fixture("first")
         for other in ([0, *POSE[1:]], [*POSE[:3], .6, -.8, 0, 0, 0, 1], [*POSE[:6], .6, -.8, 0]):

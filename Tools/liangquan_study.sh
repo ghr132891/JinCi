@@ -8,7 +8,7 @@ base=Saved/Liangquan
 mkdir -p "$base"/{before,after}
 if pgrep -x UnrealEditor >/dev/null; then echo "Editor already running"; exit 1; fi
 for side in after before; do
-    args=(-JinCiLiangquanStudy -JinCiVerifyBeds)
+    args=(-JinCiOldYeju -JinCiLiangquanStudy -JinCiVerifyBeds)
     old=0
     if [[ $side == before ]]; then args+=(-JinCiOldLiangquan); old=1; fi
     log="$base/$side.log"

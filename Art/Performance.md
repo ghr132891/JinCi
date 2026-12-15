@@ -1851,3 +1851,33 @@ bash Tools/benchmark.sh LiangquanOld2 oldliangquan
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/LiangquanOld{1,2}.csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/LiangquanNew{1,2}.csv
 ```
+
+## 1.81 野菊 · 山门花丛近景
+
+UE 5.9.0 Mac Development，Apple M4、24 GB、Metal，1920 × 1080。使用山门石径旁的 `Gilt` 机位，从 (−29531, −748, 3716) 厘米看向 (−29498, −786, 3658)，水平视野 39°。关闭输入、存档、HUD、垂直同步与帧率上限。每种显示模式各按旧、新、新、旧顺序独立启动四次。每次采集 520 帧，剔除开头 120 帧预热，每行合并 800 帧。所有有效帧的 GPU 场景实例数均为 4,886。
+
+| 模式与版本 | 平均帧时（毫秒） | 平均 FPS | P95（毫秒） | GPU（毫秒） | 游戏线程（毫秒） | 超过 16.67 毫秒的帧数 | 最大帧时（毫秒） |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 窗口 1.80 | 11.63 | 85.97 | 20.11 | 10.93 | 1.49 | 131 | 20.39 |
+| 窗口 1.81 | 11.69 | 85.52 | 20.11 | 10.99 | 1.49 | 134 | 29.32 |
+| 离屏 1.80 | 11.27 | 88.72 | 13.03 | 10.72 | 1.59 | 0 | 14.46 |
+| 离屏 1.81 | 11.50 | 86.92 | 13.32 | 10.92 | 1.59 | 0 | 14.81 |
+
+窗口平均帧时增加 0.06 毫秒。新旧两版都出现约 20 毫秒的长帧。新版第二轮最慢一帧为 29.32 毫秒，渲染线程为 29.45 毫秒，GPU 记录为 9.10 毫秒，保留该帧。相同机位的离屏采集中未复现这种波动，平均帧时增加 0.23 毫秒。两种模式的差异提示后续应继续检查窗口呈现和帧间等待。目前无法据此确定长帧原因，也不能用离屏结果估算全程游玩帧率。
+
+[野菊建模、风动和截图](GardenLife.md) · 复测时请使用未占用的采集名。报告脚本会拒绝合并带有不同显示模式标记的采集。
+
+```bash
+set -e
+for mode in Window Off; do
+    if [[ "$mode" == Off ]]; then export JINCI_BENCH_OFFSCREEN=1; else export JINCI_BENCH_OFFSCREEN=0; fi
+    name="Yeju${mode}"
+    bash Tools/benchmark.sh "${name}Old1" oldyeju
+    bash Tools/benchmark.sh "${name}New1" yeju
+    bash Tools/benchmark.sh "${name}New2" yeju
+    bash Tools/benchmark.sh "${name}Old2" oldyeju
+    python3 -B Tools/frame_report.py --fixed-view --pool "Saved/Refine/${name}Old"{1,2}.csv
+    python3 -B Tools/frame_report.py --fixed-view --pool "Saved/Refine/${name}New"{1,2}.csv
+done
+unset JINCI_BENCH_OFFSCREEN
+```

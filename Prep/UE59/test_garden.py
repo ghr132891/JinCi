@@ -237,8 +237,8 @@ class GardenTest(unittest.TestCase):
 
     def log(self, body, rig="JC_PILGRIM mesh=SK_ShenTingMingche collision=0", columns=COLUMNS):
         path = check.PROOF / "route.txt"
-        body = body.replace("1173524", "1453256")
-        reeds = GRASS.replace("M_QiyeLeaf", "M_PuyingLeaf") + line(1, "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=165")
+        body = body.replace("1173524", "1555208")
+        reeds = line(1, "JC_YEJU stems=118 flowers=118 buds=118") + GRASS.replace("M_QiyeLeaf", "M_YejuLeaf") + line(1, "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=165")
         reflection = SHOAL.replace("M_XiliWater", "M_QiuyingWater") + line(1, "JC_QIUYING pools=9 profile=1281x3 material=M_QiuyingWater")
         path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (reflection + PAVING + STREAMS + ROOTS + reeds + APRON + ROOFS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
         return path
@@ -296,6 +296,18 @@ class GardenTest(unittest.TestCase):
             check.inspect_garden("trees", fixture, ("walk", "court"), puying=True, qiuzhi=current)
             with self.assertRaises(ValueError):
                 check.inspect_garden("trees", fixture, ("walk", "court"), puying=True, qiuzhi=not current)
+
+    def test_flower_border(self):
+        previous = GRASS.replace("M_QiyeLeaf", "M_PuyingLeaf") + line(1, "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=165")
+        heads = line(1, "JC_YEJU stems=118 flowers=118 buds=118")
+        current = previous.replace("M_PuyingLeaf", "M_YejuLeaf") + heads
+        check.inspect_grass("flowers", current, puying=True, yeju=True)
+        for bad in (previous, previous+heads, current+heads, current.replace("buds=118","buds=117")):
+            with self.assertRaises(ValueError):
+                check.inspect_grass("mixed", bad, puying=True, yeju=True)
+        with self.assertRaises(ValueError):
+            check.inspect_garden("old", (CYPRESS+ROUTE).replace("1173524","1453256"),
+                                 ("walk","court"), puying=True, qiuzhi=True, yeju=True)
 
     def test_reflected_autumn_trees(self):
         pools = SHOAL.replace("M_XiliWater", "M_QiuyingWater") + PAVING

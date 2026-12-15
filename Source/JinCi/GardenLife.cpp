@@ -41,7 +41,7 @@ namespace JinCiGarden
         // Cards and bark always supply explicit coordinates.
         double StillUV=0.;
         uint32 RootMask=0;
-        int32 RootFaces=0,BadRoots=0,Fans=0,Fringes=0,Litter=0,Seams=0,Rushes=0,Heads=0;
+        int32 RootFaces=0,BadRoots=0,Fans=0,Fringes=0,Litter=0,Seams=0,Rushes=0,Heads=0,Asters=0;
         void Reserve(int32 Vertices,int32 Indices)
         {
             Section.ProcVertexBuffer.Reserve(Vertices);
@@ -145,17 +145,17 @@ namespace JinCiGarden
         const bool Quanting=Variant().Quanting;
         const bool Linting=Variant().Linting;
         const bool Hanfang=Variant().Hanfang;
-        const bool Qinglu,Qiye,Shuying,Cuiyu,Baigu,Puying,Qiuzhi;
+        const bool Qinglu,Qiye,Shuying,Cuiyu,Baigu,Puying,Qiuzhi,Yeju;
         FBed(FLayers& Scratch,int32 Key,bool Approach=true):
             Layer(Scratch),Seed(Key),Qinglu(Approach && Variant().Qinglu),Qiye(Approach && Variant().Qiye),
             Shuying(Approach && Variant().Shuying),Cuiyu(Approach && Variant().Cuiyu),
             Baigu(Approach && Variant().Baigu),Puying(Approach && Variant().Puying),
-            Qiuzhi(Approach && Variant().Qiuzhi)
+            Qiuzhi(Approach && Variant().Qiuzhi),Yeju(Approach && Variant().Yeju)
         {
             // Serial builds reuse storage. Concurrent beds each have their own layers.
             for (auto& Batch:Layer)
             {
-                Batch.Fans=Batch.Fringes=Batch.Litter=Batch.Seams=Batch.Rushes=Batch.Heads=0;
+                Batch.Fans=Batch.Fringes=Batch.Litter=Batch.Seams=Batch.Rushes=Batch.Heads=Batch.Asters=0;
                 Batch.RootMask=0;
                 Batch.RootFaces=Batch.BadRoots=0;
                 Batch.StillUV=Qingbo ? -1. : 0.;
@@ -1177,12 +1177,188 @@ namespace JinCiGarden
             }
         }
 
+        // A composite flower in the low border. The outer rays fold along
+        // their midline. The inner whorl is shorter and rises around the disk.
+        void Aster(FVector P,double R,double Angle,double Open,bool Main)
+        {
+            auto& Out=Layer[Ground];
+            TGuardValue<double> PetalUV(Out.StillUV,-4.);
+            const FVector N=(Up+Rad(Angle)*(.34+.36*Open)).GetSafeNormal();
+            const FVector X=Side(Rad(Angle)),Y=FVector::CrossProduct(N,X);
+            auto Axis=[&](double T) { return X*FMath::Cos(T)+Y*FMath::Sin(T); };
+            const auto Honey=Dye(0xD07619),Amber=Dye(0xF8AC22),Pollen=Dye(0xFFDF68);
+            const auto Lemon=Dye(Main ? 0xFFEA83 : 0xFFD952);
+            const auto Sepal=Dye(0x728333);
+            constexpr int32 Sectors=12;
+            const int32 Top=Out.Vertex(P+N*(R*.24),N,Amber);
+            Out.Vertex(P-N*(R*.19),-N,Sepal*.56f);
+            for (int32 I=0;I<Sectors;++I)
+            {
+                const auto D=Axis(I*Turn/Sectors);
+                Out.Vertex(P+D*(R*.292),(D+N*.19).GetSafeNormal(),Honey);
+                Out.Vertex(P+(D*.236+N*.16)*R,(N+D*.79).GetSafeNormal(),Amber);
+                Out.Vertex(P+(D*(.29+.16*Open)-N*(.066+.102*Open))*R,(D-N).GetSafeNormal(),Sepal);
+            }
+            for (int32 I=0;I<Sectors;++I)
+            {
+                const int32 J=Top+2+I*3,K=Top+2+((I+1)%Sectors)*3;
+                Out.Quad(J,K,K+1,J+1);
+                Out.Tri(Top,J+1,K+1);
+                Out.Tri(Top+1,K,J);
+                Out.Tri(J,J+2,K);
+            }
+            // Tapered ray florets with a recessed centre at the split tip.
+            for (int32 Row=0;Row<(Main ? 2 : 1);++Row)
+            {
+                const int32 Rays=Row ? 10 : Main ? 15 : 12;
+                for (int32 I=0;I<Rays;++I)
+                {
+                    const double A=I*Turn/Rays+Angle*.31+Row*.24+.048*FMath::Sin(I*13.9+Angle);
+                    const auto D=Axis(A),S=Axis(A+Turn*.25);
+                    const double Offset=FMath::Sin(A*7.+Angle+P.X*.13);
+                    const double L=(Row ? .56 : .89)*(1.+.078*FMath::Sin(3.*A+Angle)+.079*Offset);
+                    const double Curl=.119+.102*FMath::Cos(A*4.+Angle)+Row*.18;
+                    const double Roll=.35*FMath::Sin(A*5.+1.)+.088*Offset;
+                    const double Tilt=(1.-Open)*1.47+Row*.32+.087*FMath::Sin(A*3.)+.127*Offset;
+                    const FVector Along=D*FMath::Cos(Tilt)+N*FMath::Sin(Tilt);
+                    const FVector Face=N*FMath::Cos(Tilt)-D*FMath::Sin(Tilt);
+                    constexpr double Lengths[]={0.,.24,.51,.76,.926,1.};
+                    constexpr double Widths[]={.035,.082,.126,.164,.149,.081};
+                    for (int32 J=0;J<6;++J)
+                    {
+                        const double T=Lengths[J];
+                        const double W=Widths[J]*(Row ? .89 : 1.)*(1.-.106*Offset);
+                        const FVector Mid=P+R*(D*.169+N*(.056+.059*Row)+Along*(L*T)
+                            +Face*(Curl*T*T+.10*FMath::Sin(T*Turn*.5))+S*(.098*T*T*Roll));
+                        for (int32 C=-1;C<=1;++C)
+                        {
+                            const auto Point=Mid+R*(S*(W*C)+Face*(W*C*(Roll+.32*C))
+                                -Along*((J==5 && C==0) ? .024+.008*Offset : 0.));
+                            const auto Normal=(Face-S*(Roll+C*.48)-Along*(2.*T*Curl+.31*FMath::Cos(T*Turn*.5))).GetSafeNormal();
+                            const auto Tone=J==0 ? Honey : J==1 ? Amber : J==2 ? Amber*.37f+Lemon*.63f : Lemon;
+                            const auto Tint=Tone*float((C ? .91 : 1.06)*(1.+.11*Offset));
+                            const int32 V=Out.Vertex(Point,Normal,TangentFor(Normal),Tint,-4.,-6.5+.5*C);
+                            if (J && C>-1) Out.Quad(V-4,V-1,V,V-3);
+                        }
+                    }
+                }
+            }
+            // Raised yellow disk florets, arranged in a spiral around the axis.
+            const int32 Count=Main ? 19 : 9;
+            for (int32 I=0;I<Count;++I)
+            {
+                const double A=I*Phyllotaxis+Angle;
+                const double Radius=.219*FMath::Sqrt(double(I)/Count);
+                const FVector Base=P+R*(N*(.215-Radius*.36)+Axis(A)*Radius);
+                const int32 Tip=Out.Vertex(Base+N*(R*(.09+.022*FMath::Cos(A*3.))),N,I%3 ? Pollen : Amber);
+                for (int32 J=0;J<5;++J)
+                {
+                    const auto D=Axis(A+Turn*J/5.);
+                    Out.Vertex(Base+D*(R*.056),(D+N*.33).GetSafeNormal(),I%2 ? Honey : Amber);
+                    Out.Tri(Tip,Tip+1+J,Tip+1+(J+1)%5);
+                }
+            }
+        }
+
+        // The toothed margin opens out from a short petiole. Alternate the
+        // lobes on the two flanks so the silhouette survives a side view.
+        void AsterLeaf(FVector Root,FVector D,double H,double Phase)
+        {
+            FBatch& Out=Layer[Ground];
+            const FVector S=Side(D);
+            const double Twist=.63*FMath::Sin(Phase);
+            const FVector End=D*.255+Up*(.076+.05*FMath::Cos(Phase));
+            const FVector Bend=Up*.077+S*(Twist*.074);
+            const auto DyeLeaf=Dye(0x698540)*float(.91+.13*FMath::Cos(3.*Phase));
+            const int32 Start=Out.Vertex(Root,Up,S,DyeLeaf*.42f,.5,1.);
+            constexpr double Widths[]={.09,.16,.76,.62,1.,.71,.88,.63,.69,.39,.36};
+            constexpr int32 Rows=UE_ARRAY_COUNT(Widths);
+            for (int32 I=0;I<Rows;++I)
+            {
+                const double T=double(I+1)/(Rows+1.);
+                const auto Tangent=End+Bend*(4.-8.*T);
+                const auto Mid=Root+(End*T+Bend*(4.*T*(1.-T)))*H;
+                const FVector N=FVector::CrossProduct(Tangent,S).GetSafeNormal();
+                const FVector X=(S+N*(T*Twist)).GetSafeNormal();
+                const auto Face=FVector::CrossProduct(Tangent,X).GetSafeNormal();
+                const double Radius=H*.049*Widths[I];
+                for (int32 C=-1;C<=1;++C)
+                {
+                    const FVector Normal=(Face+X*(C*.39)).GetSafeNormal();
+                    const FVector Along=FVector::VectorPlaneProject(X,Normal).GetSafeNormal();
+                    const double Lobe=FMath::Sin(3.83*I+Phase+1.74*C);
+                    const auto Q=Mid+Radius*(X*(C*(1.+C*Twist*.16+.12*Lobe))+Face*(C ? .15*Lobe : .26)
+                        +D*(C ? .29+.14*C+.12*Lobe : 0.));
+                    const float Light=float((.46+.61*T)*(C ? .88 : 1.2));
+                    Out.Vertex(Q,Normal,Along,DyeLeaf*Light,.5+.5*C*Widths[I],1.-T);
+                }
+            }
+            const int32 Tip=Out.Vertex(Root+End*H,FVector::CrossProduct(End-Bend*4.,S).GetSafeNormal(),
+                S,DyeLeaf*1.15f,.5,0.);
+            for (int32 J=Start+1;J<Start+3;++J)
+            {
+                Out.Tri(Start,J,J+1);
+                for (int32 K=J;K<J+3*(Rows-1);K+=3) Out.Quad(K,K+3,K+4,K+1);
+                const int32 Last=J+3*(Rows-1);
+                Out.Tri(Last,Tip,Last+1);
+            }
+        }
+
+        // All vertices on a head share the same bend as its pedicel. Stem
+        // segments meet exactly at the three leaf nodes and at the side fork.
+        void WildAster(FVector P,FVector Tip,double H,double A)
+        {
+            auto& Out=Layer[Ground];
+            auto& V=Out.Section.ProcVertexBuffer;
+            const double Phase=10.+FMath::Fmod(.017*P.X-.014*P.Y+.008*(P.Z+3600.),Turn);
+            const double Power=FMath::Clamp(H/58.,.46,1.18);
+            auto Tag=[&](int32 Start,double Foot,double End,bool Segment)
+            {
+                for (int32 I=Start;I<V.Num();++I)
+                    V[I].UV1=FVector2D(Phase,Power*(Segment && ((I-Start)%2==0) ? Foot : End));
+            };
+            auto Twig=[&](FVector Root,FVector End,double Width,double T0,double T1)
+            {
+                const int32 Start=V.Num();
+                Stem(Root,End,Width,Width*.82,Dye(0x738344),Ground,5);
+                Tag(Start,T0,T1,true);
+            };
+            constexpr double Joints[]={0.,.34,.52,.57,.70,1.};
+            auto Joint=[&](double T)
+            {
+                return P+(Tip-P)*T+Rad(A+.84)*(.053*H*FMath::Sin(T*Turn*.5));
+            };
+            for (int32 J=0;J<5;++J)
+            {
+                const double T=Joints[J],U=Joints[J+1];
+                Twig(J ? Joint(T) : P-Up,Joint(U),.51-.27*T,T*T,U*U);
+            }
+            for (int32 I=0;I<3;++I)
+            {
+                const double T=.34+I*.18;
+                const int32 Start=V.Num();
+                AsterLeaf(Joint(T),Rad(A+Phyllotaxis*I),H,Phase+I*Phyllotaxis);
+                Tag(Start,T*T,T*T,false);
+            }
+            const auto Fork=Joint(.57);
+            const auto Bud=Fork+(Rad(A+1.2)*.24+Up*(.17+.054*FMath::Sin(P.Y)))*H;
+            Twig(Fork,Bud,.33,.57*.57,.62);
+            const int32 SideStart=V.Num();
+            Aster(Bud,3.48,A+.88,.34+.27*FMath::Sin(.17*P.X+.35*A),false);
+            Tag(SideStart,.62,.62,false);
+            const int32 MainStart=V.Num();
+            Aster(Tip,5.22+.73*FMath::Cos(A),A,.92+.07*FMath::Cos(.12*P.Y),true);
+            Tag(MainStart,1.,1.,false);
+            ++Out.Asters;
+        }
+
         // Short flowering stalks wind up between the sedges. The flowers
         // sit just above the leaves, well below the lanterns and inscriptions.
         void Fleurette(FVector P,double H,double A)
         {
             if (Qingbo) H*=1.21+.15*FMath::Cos(P.X*.07);
             const FVector Tip=P+(Up+Rad(A)*.26)*H;
+            if (Yeju) { WildAster(P,Tip,H,A); return; }
             Stem(P-Up,Tip,.58,.22,Dye(0x657039),Ground,3);
             if (Qingbo)
             {
@@ -2173,13 +2349,14 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast)
     Requested=true;
     Patches.Reserve(Expected);
     if (Approach) WalkCasters.Reserve(Expected);
-    int32 Triangles=0,RootFaces=0,BadRoots=0,Fans=0,Fringes=0,Litter=0,Seams=0,Rushes=0,Heads=0,GrassBatches=0;
+    int32 Triangles=0,RootFaces=0,BadRoots=0,Fans=0,Fringes=0,Litter=0,Seams=0,Rushes=0,Heads=0,Asters=0,GrassBatches=0;
     uint32 RootMask=0;
     const FTransform Space=GetActorTransform();
     double Generate=0.,Copy=0.,Registration=0.;
     double BedStart=FPlatformTime::Seconds();
     const auto& Style=Variant();
     auto* Grass=Approach && Style.Qinglu ? LoadObject<UMaterialInterface>(nullptr,
+        Style.Yeju ? TEXT("/Game/Yeju/M_YejuLeaf.M_YejuLeaf") :
         Style.Puying ? TEXT("/Game/Puying/M_PuyingLeaf.M_PuyingLeaf") :
         Style.Qiye ? TEXT("/Game/Qiye/M_QiyeLeaf.M_QiyeLeaf") : TEXT("/Game/Qinglu/M_QingluGrass.M_QingluGrass")) : nullptr;
     const bool MoveBuffers=Style.Parallel && Approach;
@@ -2187,6 +2364,7 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast)
     {
         Rushes+=Layers[Ground].Rushes;
         Heads+=Layers[Ground].Heads;
+        Asters+=Layers[Ground].Asters;
         Fans+=Layers[Ground].Fans;
         Fringes+=Layers[Ground].Fringes;
         Litter+=Layers[Ground].Litter;
@@ -2311,6 +2489,8 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast)
         ZoneName,int(MoveBuffers),*Pigments[0]->GetName());
     if (Approach)
     {
+        if (Style.Yeju)
+            UE_LOG(LogTemp,Display,TEXT("JC_YEJU stems=%d flowers=%d buds=%d"),Asters,Asters,Asters);
         if (Style.Puying)
             UE_LOG(LogTemp,Display,TEXT("JC_PUYING tufts=%d blades=%d sheaths=%d heads=%d"),
                 Rushes,Rushes*11,Rushes*4,Heads);
@@ -2329,7 +2509,7 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast)
     {
         if (Approach && Style.Qinglu)
         {
-            int32 Invalid=0,Moving=0,Moss=0,DryVertices=0;
+            int32 Invalid=0,Moving=0,Moss=0,DryVertices=0,Pinned=0,Corollas=0;
             for (int32 I=Ground;I<Patches.Num();I+=LayerCount)
             {
                 const auto& Mesh=*Patches[I]->GetProcMeshSection(0);
@@ -2337,6 +2517,12 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast)
                 if (Mesh.bEnableCollision) ++Invalid;
                 for (const auto& Pt:V)
                 {
+                    if (Pt.UV1.X>1.)
+                    {
+                        if (Pt.UV1.ContainsNaN() || Pt.UV1.Y<0. || Pt.UV1.Y>1.19) ++Invalid;
+                        if (Pt.UV1.Y==0.) ++Pinned;
+                        if (Pt.UV0.X==-4. && Pt.UV1.Y>0.) ++Corollas;
+                    }
                     if (Pt.UV0.X>=0.) ++Moving;
                     if (Pt.UV0.X==-3.) ++Moss;
                     if (Pt.UV0.X<0. && Pt.UV0.X>-.95)
@@ -2358,7 +2544,9 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast)
                         ++Invalid;
                 }
             }
-            if (DryVertices!=Litter*17) ++Invalid;
+            if (DryVertices!=Litter*17 || Pinned!=6*Asters || Corollas!=910*Asters) ++Invalid;
+            if (Style.Yeju)
+                UE_LOG(LogTemp,Display,TEXT("JC_YEJU_CHECK roots=%d petals=%d"),Pinned,Corollas);
             UE_LOG(LogTemp,Display,TEXT("JC_QINGLU_CHECK moving=%d moss=%d invalid=%d"),Moving,Moss,Invalid);
         }
         if (Approach && Style.Linting)

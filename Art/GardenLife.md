@@ -7,6 +7,40 @@
 - **南院**　草穗和浅色花灌木集中于水岸，三座小池外围用山石收边。两杯、石拱门与三块刻度碑前保留操作空间。
 - **主庭院**　以既有古柏为主，只为献殿台脚、廊下与池沿补少量地被，避开桥面和退水区域。
 
+## 1.81 野菊 · 山门到两院的低花丛
+
+沿山门石道看向灯座旁，主花迎光，侧蕾生在较低的分枝上。水镜台柱脚的两株朝向不同，能看见叶缘投在土石上的阴影。进南院，在石案前继续朝三座小池走，近看花苞和背光花瓣。沿用晋祠庭院的种植带和树下空间。野菊的颜色和尺寸按游戏镜头设计，未做现场物种鉴定。
+
+### 花形与风动
+
+[植被生成代码](../Source/JinCi/GardenLife.cpp)保留了 41 处树下种植点和 12 条种植带的随机序列。每处树下有两株，每条种植带有三株，共 118 株。变化限于山门、水镜台及两院，主庭院与鱼沼岸边的植物保持原样。
+
+- 每朵主花有 15 片外瓣、10 片内瓣和 19 朵隆起的管状小花。花瓣沿长度分六排，边缘翻卷，末端有小缺口。侧蕾用 12 片较短的花瓣包住花心，开合随植株位置变化。
+- 每株有三片裂叶，从叶柄到叶尖沿中脉展开。UV0 控制脉络和花瓣细纹。UV1 记录整株共用的风相位和各段的弯曲权重。叶柄、分枝和花头衔接处共用同一权重，708 个茎底顶点保持固定。
+- [野菊材质脚本](../Tools/yeju_import.py)从蒲影材质建立独立的双面透光材质，水草、落叶和苔土继续使用原有分支。花头整体随梗摆动，没有单独模拟每片花瓣的受力。
+- 植被从 1,453,256 增至 1,555,208 个三角面，保持 40 个批次和原有的距离裁剪。地被碰撞关闭。开发版启动参数 `-JinCiOldYeju` 可回到量泉版。
+
+### 实机复核
+
+```bash
+bash Tools/jinci.sh build
+bash Tools/yeju_study.sh
+```
+
+需要 macOS、UE 5.9、Node.js、sharp 和 Swift。脚本在同一精细关卡取 1 组第三人称画面和 12 组固定机位。查看本机 `Saved/Yeju/before/` 与 `Saved/Yeju/after/` 下的同名 PNG。推荐先看 `Play`、`Gilt`、`Pair` 和 `Reed`。短片保存在 `Saved/Yeju/Yeju.mp4`，1280 × 800，30 帧每秒，9 秒。
+
+[场景复核](../Tools/yeju_check.py)校验机位、阴影、网格、碰撞、图像完整性与新鲜度。[风动复核](../Tools/yeju_motion.mjs)追踪山门镜头前 90 帧里黄色花冠的水平重心。主花横向跨度 60.66 像素，侧蕾 34.22 像素，相邻帧最大位移分别为 1.64 和 0.93 像素。该测量只覆盖固定近景，其他角度仍需目视检查。
+
+仓库已包含 `/Game/Yeju/M_YejuLeaf`。以下命令只读校验材质。需要从蒲影材质创建缺失的副本时，加 `-JinCiYejuApply`。
+
+```bash
+E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+  -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail \
+  -run=pythonscript -script="$PWD/Tools/yeju_import.py" \
+  -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+```
+
 ## 1.78 秋枝 · 北院树下到山门
 
 在北院听音砖旁绕过水池，走到金叶树下看枝杈与叶片的连接。再退到对岸，看树冠边缘有没有挡住听音碑。从山门回望和从南院向殿檐抬头，能对照背光叶与向阳叶的变化。取材沿用下文「林汀」中晋祠王琼祠前古银杏的树冠和秋色参考。保留游戏中的树位、数量和高度。

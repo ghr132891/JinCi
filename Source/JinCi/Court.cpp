@@ -375,7 +375,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiLiangquanStudy")) ? 430 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiYejuStudy")) ? 431 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiLiangquanStudy")) ? 430 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiTarnStudy")) ? 170 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiCuiyuReel")) ? 423 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiShuyingStudy")) ? 422 :
@@ -536,6 +537,8 @@ void ACourtRunner::BeginPlay()
             {
                 UE_LOG(LogTemp,Display,TEXT("JC_TRACK paper frames=100"));
             }
+            else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiYejuBench")))
+                ArtCamera({-29531,-748,3716},{-29498,-786,3658},39);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiLiangquanBench")))
             {
                 MeasureBench=WalkIn && WalkIn->HasMeasures();
@@ -2090,6 +2093,68 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
 #if !UE_BUILD_SHIPPING
+    if (Stage==431)
+    {
+        struct FView { const TCHAR* Label; FVector Eye,Target; float Fov; };
+        static const FView Views[]={
+            {TEXT("Gate"),{-29425,-706,3707},{-29490,-703,3651},44},
+            {TEXT("Gilt"),{-29531,-748,3716},{-29498,-786,3658},39},
+            {TEXT("Path"),{-29571,816,3725},{-29620,952,3646},54},
+            {TEXT("Stage"),{-18938,908,3702},{-18982,896,3652},41},
+            {TEXT("Pair"),{-19307,-1353,3741},{-19312,-1274,3682},46},
+            {TEXT("Pond"),{-14599,6199,3712},{-14550,6133,3658},38},
+            {TEXT("Stone"),{-14352,6070,3696},{-14400,6121,3644},43},
+            {TEXT("South"),{-15195,-6065,3736},{-15170,-6111,3667},40},
+            {TEXT("Spring"),{-14989,-6158,3702},{-15080,-6143,3660},42},
+            {TEXT("Reed"),{-12841,-6065,3697},{-12853,-6005,3645},43},
+            {TEXT("Shade"),{-15102,4762,3744},{-15149,4788,3685},47},
+            {TEXT("Verge"),{-14914,-6030,3752},{-15150,-6106,3647},56}
+        };
+        constexpr int32 Cuts[]={1,4,9};
+        const auto* Cmd=FCommandLine::Get();
+        const bool Old=FParse::Param(Cmd,TEXT("JinCiOldYeju"));
+        const bool Reel=FParse::Param(Cmd,TEXT("JinCiYejuReel"));
+        const int32 Frame=TestInput++;
+        const auto Folder=FPaths::ProjectSavedDir()/(Old ? TEXT("Yeju/before") : TEXT("Yeju/after"));
+        auto* PC=CastChecked<APlayerController>(Controller);
+        if (Frame==0)
+        {
+            ReturnToStart(true);
+            OpenApproach(false);
+            SetActorLocation({-29452,-415,3692.15},false,nullptr,ETeleportType::TeleportPhysics);
+            PC->SetControlRotation(FRotator(-18,-93,0));
+        }
+        if (!WalkIn || !WalkIn->Ready())
+        {
+            UE_LOG(LogTemp,Error,TEXT("JC_FAIL flower border"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        if (Frame==40 && !Reel) FScreenshotRequest::RequestScreenshot(Folder/TEXT("Play.png"),false,false);
+        if (Frame<48) return;
+        if (Frame==48)
+        {
+            if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+            SetActorHiddenInGame(true);
+        }
+        const int32 Duration=Reel ? 120 : 49;
+        const int32 Take=(Frame-48)/Duration, Step=(Frame-48)%Duration;
+        const int32 Count=Reel ? UE_ARRAY_COUNT(Cuts) : UE_ARRAY_COUNT(Views);
+        if (Take>=Count)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_YEJU_PROOF old=%d reel=%d views=%d"),int(Old),int(Reel),Count);
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        const FView& View=Views[Reel ? Cuts[Take] : Take];
+        if (Step==0) ArtCamera(View.Eye,View.Target,View.Fov);
+        if (!Reel && Step==44)
+            FScreenshotRequest::RequestScreenshot(Folder/(FString(View.Label)+TEXT(".png")),false,false);
+        if (Reel && Step>=30)
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(
+                TEXT("Yeju/reel/Yeju_%04d.png"),Take*90+Step-30),false,false);
+        return;
+    }
     if (Stage==430)
     {
         const int Frame=TestInput++;

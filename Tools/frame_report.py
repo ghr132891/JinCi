@@ -61,7 +61,7 @@ def view_label(view):
     return f"View@{WARMUP + 1} Pos={vec(0)} Forward={vec(3)} Up={vec(6)}"
 
 
-def read_capture(path):
+def _read_capture(path):
     # The engine initialization event in frame 1 can exceed csv's 128 KiB limit.
     csv.field_size_limit(32 * 1024 * 1024)
     with path.open(encoding="utf-8-sig", newline="") as stream:
@@ -117,7 +117,13 @@ def read_capture(path):
     command = metadata.get("[commandline]")
     if command is not None and "-jincibench" not in command.lower().split():
         problems.append("capture lacks -JinCiBench")
-    return samples, view, problems
+    offscreen = None if command is None else "-renderoffscreen" in command.lower().split()
+    return samples, view, problems, offscreen
+
+
+def read_capture(path):
+    """Preserve the original three-field API for existing analysis tools."""
+    return _read_capture(path)[:3]
 
 
 def read_samples(path):
@@ -146,6 +152,7 @@ def main(argv=None):
     options = parser.parse_args(argv)
     runs = []
     poses = []
+    render_modes = set()
     failed = False
 
     def issue(label, message):
@@ -154,7 +161,7 @@ def main(argv=None):
 
     for path in options.captures:
         try:
-            samples, view, problems = read_capture(path)
+            samples, view, problems, offscreen = _read_capture(path)
             label = view_label(view) if view else "View unavailable"
             drift = view_drift(view)
             if drift:
@@ -170,6 +177,8 @@ def main(argv=None):
             print(f"{report(path, samples)}  {label}")
             if options.pool:
                 runs.append(samples)
+                if offscreen is not None:
+                    render_modes.add(offscreen)
         except (OSError, csv.Error, ValueError) as error:
             print(f"{path}: {error}", file=sys.stderr)
             failed = True
@@ -178,6 +187,9 @@ def main(argv=None):
         if drift:
             issue("captures", f"different camera views across files ({drift})")
             failed = failed or options.fixed_view
+    if len(render_modes) > 1:
+        print("captures: cannot pool windowed and offscreen runs", file=sys.stderr)
+        failed = True
     if not failed and len(runs) > 1:
         common = set.intersection(*(set(run) for run in runs))
         combined = {name: [x for run in runs for x in run[name]] for name in common}

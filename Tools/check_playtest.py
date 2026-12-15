@@ -28,14 +28,16 @@ def require(ok, message):
 
 def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, old_shrubs=False,
                    old_roots=False, old_grass=False, old_litter=False, old_boughs=False, old_fans=False,
-                   old_bark=False, puying=False, qiuzhi=False):
+                   old_bark=False, puying=False, qiuzhi=False, yeju=False):
     # Replaying an earlier version disables all its successors too.
     versions = ((old_garden, LEGACY_GARDEN), (old_shrubs, QINGBO_GARDEN),
                 (old_roots, SUHEN_GARDEN), (old_grass, TAIGEN_GARDEN),
                 (old_litter, QINGLU_GARDEN), (old_boughs, LIANJING_GARDEN),
                 (old_fans, SHUYING_GARDEN), (old_bark, YUANCUI_GARDEN))
     geometry = next((scene for enabled, scene in versions if enabled), GARDEN)
-    if puying or qiuzhi:
+    if yeju:
+        geometry = {**geometry, "walk": (40, 1555208)}
+    elif puying or qiuzhi:
         geometry = {**geometry, "walk": (40, 1453256 if qiuzhi else 1359704)}
     # Pose applies the matching daylight immediately before requesting the visible beds.
     pair = "JC_QINIAN baseline original=1" if old_tree else "JC_QINIAN ready=1 meshes=3 collision=0 original=0"
@@ -71,13 +73,16 @@ def inspect_range(name, text, *, active=True):
     require(rows == expected, f"{name} 远山网格、云层或碰撞状态异常")
 
 
-def inspect_grass(name, text, *, old_litter=False, puying=False):
+def inspect_grass(name, text, *, old_litter=False, puying=False, yeju=False):
+    flowers = re.findall(r"JC_YEJU [^\r\n]+", text)
+    require(flowers == (["JC_YEJU stems=118 flowers=118 buds=118"] if yeju else []),
+            f"{name} 野菊花头、花苞或花梗数量异常")
     reeds = re.findall(r"JC_PUYING [^\r\n]+", text)
     require(reeds == (["JC_PUYING tufts=225 blades=2475 sheaths=900 heads=165"] if puying else []),
             f"{name} 浅池水草的茎叶或穗头数量异常")
     litter = re.findall(r"JC_QIYE [^\r\n]+", text)
     require(litter == ([] if old_litter else ["JC_QIYE leaves=1148 seams=36"]), f"{name} 铺石落叶或苔缘异常")
-    material = "M_PuyingLeaf" if puying else "M_QingluGrass" if old_litter else "M_QiyeLeaf"
+    material = "M_YejuLeaf" if yeju else "M_PuyingLeaf" if puying else "M_QingluGrass" if old_litter else "M_QiyeLeaf"
     rows = re.findall(r"JC_QINGLU [^\r\n]+", text)
     require(rows == [f"JC_QINGLU beds=41 blades=2870 batches=10 material={material}"],
             f"{name} 林下地被数量或草叶材质异常")
@@ -287,7 +292,7 @@ def inspect_log(name, *markers, zones=("walk", "court")):
     require("JC_CHILONG meshes=8 collision=0 original=0 preserved=1" in text, f"{name} 盘龙柱显示或碰撞异常")
     inspect_hero(name, text)
     inspect_range(name, text)
-    inspect_garden(name, text, zones, puying=True, qiuzhi=True)
+    inspect_garden(name, text, zones, puying=True, qiuzhi=True, yeju=True)
     if "walk" in zones:
         inspect_paving(name, text)
         inspect_channels(name, text)
@@ -297,7 +302,7 @@ def inspect_log(name, *markers, zones=("walk", "court")):
         if name in ("run","sneak"):
             inspect_paper_motion(name, text)
         inspect_roots(name, text)
-        inspect_grass(name, text, puying=True)
+        inspect_grass(name, text, puying=True, yeju=True)
         inspect_springs(name, text, edition="Qiuying")
     if MIRE in markers:
         inspect_newt(name, text)
