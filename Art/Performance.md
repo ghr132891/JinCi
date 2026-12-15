@@ -1213,3 +1213,32 @@ for version in Old New; do
     python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/Qingjie${version}[1234].csv
 done
 ```
+
+## 1.60 溯痕 · 首渠水面近景
+
+2026 年 12 月 15 日，Apple M4、24 GB、UE 5.9.0 Mac Development、Metal。相机位于 (−28048, −166, 3728) 厘米，朝向 (−27900, −63, 3594)，水平视野 58°。以 1920 × 1080 窗口运行，关闭垂直同步、帧率上限、音频、输入和存档。两批独立启动，先后次序互换。每轮 520 帧，去掉前 120 帧。每个版本共 1,600 个有效样本。
+
+| 批次 | 版本 | 帧时间 ms | 帧/秒 | P95 ms | GPU ms |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 第一批 | 青阶 | 10.01 | 99.87 | 10.58 | 9.64 |
+| 第一批 | 溯痕 | 10.19 | 98.12 | 10.65 | 9.82 |
+| 第二批 | 青阶 | 9.96 | 100.42 | 10.34 | 9.58 |
+| 第二批 | 溯痕 | 10.48 | 95.39 | 11.06 | 10.11 |
+| 合并 | 青阶 | 9.99 | 100.14 | 10.45 | 9.61 |
+| 合并 | 溯痕 | 10.34 | 96.74 | 10.96 | 9.97 |
+
+合并后，溯痕平均每帧多用 0.35 毫秒，P95 增加 0.51 毫秒。两批的平均帧时间差分别为 0.18 和 0.52 毫秒。GPU 时间增加 0.36 毫秒，GPU 场景实例均值从 4,200 降至 4,184。
+
+两版均保留 1,834 块石板、136 处支撑、40 组植被与九座浅池。近景采用 `InkPair`，新材质覆盖大部分画面。比较包含 16 个扁球的移除及三道渠材质的切换。测试范围限于这个固定机位，不能直接推算常规跟随镜头、全程通关或其他硬件的帧率。
+
+复测时更换标签前缀。`oldsuhen` 在相同机位回看青阶，`suhen` 载入溯痕。
+
+```sh
+for run in Old1 New1 New2 Old2 New3 Old3 Old4 New4; do
+    case "$run" in Old*) mode=oldsuhen;; New*) mode=suhen;; esac
+    bash Tools/benchmark.sh "Suhen$run" "$mode"
+done
+for version in Old New; do
+    python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/Suhen${version}[1234].csv
+done
+```

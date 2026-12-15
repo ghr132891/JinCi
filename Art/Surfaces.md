@@ -78,3 +78,47 @@ E="/Users/Shared/Epic Games/UE_5.9/Engine"
     -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail -JinCiQingjieApply \
     -run=pythonscript -script="$PWD/Tools/qingjie_import.py" -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
 ```
+
+## 1.60 溯痕 · 山门三渠
+
+[关卡与谜题](../Design/02-关卡与谜题.md) 要求玩家从山门走向水镜台时，看见三道浅渠由清变浊，墨迹逆水而行。本版只改三道渠。左侧石尺与拓印台沿用原模型，仍可按 E 记下手记。水镜台前独立的水面、九座浅池和鱼沼保持原状。
+
+### 水与墨
+
+[TempleWalk.cpp](../Source/JinCi/TempleWalk.cpp) 在三个原有无碰撞水面上分别创建 [M_SuhenWater](../Content/Suhen/M_SuhenWater.uasset) 的动态实例。向量参数 `Channel` 依次存放中心 X、半宽、墨迹数量和浑浊程度。
+
+| 浅渠 | 中心 X 厘米 | 墨痕 | 浑浊参数 |
+| --- | ---: | ---: | ---: |
+| 近山门 | −27900 | 2 | 0 |
+| 中段 | −26400 | 5 | 0.49 |
+| 近水镜台 | −24900 | 9 | 1 |
+
+三渠半宽均为 109 厘米。原来的 16 个扁球只在回看旧版或加载失败时显示。坡道形状、行走支撑、渠尺交互范围和存档字段保持不变。
+
+[材质脚本](../Tools/suhen_water.py) 将两层水纹沿 Y 正向推进，在渠边叠加回波。墨痕的中心区域留在原刻度附近，内部纹理以每秒 16 厘米向反方向移动。分叉的宽度、倾斜和尾部浓度随位置变化，远处淡出细丝。渠底按坡道估计深度，最深 30 厘米。用折射方向查找淤泥纹理和程序化卵石，深色水域逐渐遮住底部。
+
+水面使用不透明材质。卵石和墨迹由着色器绘制，不能独立碰撞。古柏倒影按当地树位与八向树冠图集投影，墙面、铜边按几何位置近似计算，远处用环境贴图补色。倒影没有动态人物、灯座和全部沿岸建筑。逆流表现限于水面，未制作沿槽壁攀升的墨线、角色涉水扰动或真实流体模拟。
+
+### 实机复核
+
+开发版加 `-JinCiOldSuhen` 回看青阶。先复拍两版，再打开 `Saved/ArtReview/JinCi-Suhen-1.60.html` 或观看同目录的短片。近景 `InkPair` 用于检查两条墨痕和渠底，`SiltGauge` 检查拓印台附近的视线，`Five` 和 `Nine` 对照后两道渠。短片第三段固定机位。运动检查比较该段 90 帧未压缩画面的相邻帧和间隔一秒的平均灰度差，仅用于发现冻结或明显跳变。
+
+```bash
+bash Tools/quanting_study.sh before --suhen
+bash Tools/quanting_study.sh after --suhen
+node Tools/qingbo_compare.mjs --suhen --check
+bash Tools/qingbo_reel.sh --suhen
+node Tools/suhen_motion.mjs
+python3 -B Prep/UE59/test_garden.py
+```
+
+### 资产重建
+
+工程已有材质。以下命令默认只读核验，缺失时在 `-JinCiDetail` 后加 `-JinCiSuhenApply` 创建。已有材质不会自动覆盖。需要 Courtyard 的水纹与淤泥、Detail 的环境贴图、Baiyin 的树冠图集。
+
+```bash
+E="/Users/Shared/Epic Games/UE_5.9/Engine"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+    -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail \
+    -run=pythonscript -script="$PWD/Tools/suhen_water.py" -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+```

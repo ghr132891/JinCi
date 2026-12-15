@@ -206,15 +206,29 @@ void ATempleWalk::Build()
         }
     }
     const bool Bare=FParse::Param(FCommandLine::Get(),TEXT("JinCiBare"));
-    int32 Pools=0;
-    auto Water=[&](FVector P,double X,double Y,bool Rimmed=false)
+    auto* ChannelSurface=Style.Suhen ? LoadObject<UMaterialInterface>(nullptr,
+        TEXT("/Game/Suhen/M_SuhenWater.M_SuhenWater")) : nullptr;
+    int32 Pools=0, Channels=0, InkTraces=0;
+    auto Water=[&](FVector P,double X,double Y,bool Rimmed=false,int Marks=0)
     {
         auto* Sheet=NewObject<UStaticMeshComponent>(this);
         Sheet->SetupAttachment(RootComponent);
         Sheet->SetMobility(EComponentMobility::Movable);
         Sheet->SetStaticMesh(Shapes[Block]);
         Sheet->SetMaterial(0,Surfaces[Spring]);
-        if (Rimmed)
+        bool Flowing=false;
+        if (ChannelSurface && Marks>0)
+        {
+            if (auto* Surface=Sheet->CreateDynamicMaterialInstance(0,ChannelSurface))
+            {
+                const float Load=Marks==2 ? 0.f : Marks==5 ? .49f : 1.f;
+                Surface->SetVectorParameterValue(TEXT("Channel"),FLinearColor(P.X,X*.5,Marks,Load));
+                ++Channels;
+                InkTraces+=Marks;
+                Flowing=true;
+            }
+        }
+        else if (Rimmed)
         {
             if (PoolSurface==Surfaces[Spring]) ++Pools;
             else if (auto* Surface=Sheet->CreateDynamicMaterialInstance(0,PoolSurface))
@@ -232,6 +246,7 @@ void ATempleWalk::Build()
         Sheet->SetCastShadow(false);
         Sheet->RegisterComponent();
         Parts.Add(Sheet);
+        return Flowing;
     };
     auto Ramp=[&](FVector A,FVector B,double Width,Tint Stone)
     {
@@ -339,14 +354,17 @@ void ATempleWalk::Build()
             Box({X+135*S,0,1.5},{20,4980,4},SlateTrim);
             Box({X+126*S,0,3.5},{5,1040,2},Brass);
         }
-        Water({X,0,-6},218,4930);
         const int Marks=X<-27000 ? 2 : X<-26000 ? 5 : 9;
+        if (Water({X,0,-6},218,4930,false,Marks)) continue;
+        // Preserve the original ink markers if the material is unavailable.
         for (int J=0;J<Marks;++J)
         {
             const double Y=135*J-60*Marks;
             Place(Bead,{X+22*FMath::Sin(Y),Y,-6},{.25,.91,.018},Turn(J*13),Ink);
         }
     }
+    if (Style.Suhen)
+        UE_LOG(LogTemp,Display,TEXT("JC_SUHEN channels=%d traces=%d material=%s"),Channels,InkTraces,*GetNameSafe(ChannelSurface));
     Road(Previous,-6220);
     for (double S : {-1.,1.})
     {

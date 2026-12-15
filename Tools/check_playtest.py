@@ -50,6 +50,29 @@ def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, ol
     require(tuple(built) == expected, f"{name} 植被创建顺序应为 {expected}，实际为 {built}")
 
 
+def inspect_channels(name, text):
+    count = len(re.findall(r"JC_TEMPLE_WALK pieces=", text))
+    rows = re.findall(r"JC_SUHEN [^\r\n]+", text)
+    require(count and rows == ["JC_SUHEN channels=3 traces=16 material=M_SuhenWater"] * count,
+            f"{name} 三道浅渠、墨迹数量或水面材质异常")
+
+
+def inspect_crossing(name, text):
+    # Both routes walk from the gate to the stage. Only the first takes the rubbing.
+    travel = text.partition("JC_WALK_COMPLETE")[0]
+    steps = list(re.finditer(r"JC_WALK stage=([01]) p=X=([-\d.]+) Y=([-\d.]+) Z=([-\d.]+)", travel))
+    require([step[1] for step in steps] == ["0", "1"], f"{name} 缺少山门或水镜台步行记录")
+    a,b = steps
+    require(float(a[2]) < -28020 and abs(float(b[2])+20160) < 35 and abs(float(b[3])) < 35
+            and abs(float(b[4])-float(a[4])) < 3, f"{name} 跨渠后未在水镜台地面到达")
+    notes = list(re.finditer(r"JC_RUBBING id=0\b[^\r\n]*", travel))
+    if name == "run":
+        require(len(notes)==1 and notes[0][0]=="JC_RUBBING id=0 count=1 new=1" and
+                notes[0].start()<a.start(), "首渠拓印缺失、重复或时序异常")
+    else:
+        require(not notes, "绕过渠尺时意外收录了拓片")
+
+
 def inspect_paving(name, text):
     strips = re.findall(r"JC_QINGJIE [^\r\n]+", text)
     ground = re.findall(r"JC_TEMPLE_WALK [^\r\n]+", text)
@@ -121,6 +144,7 @@ def inspect_log(name, *markers, zones=("walk", "court")):
     inspect_garden(name, text, zones)
     if "walk" in zones:
         inspect_paving(name, text)
+        inspect_channels(name, text)
         inspect_springs(name, text)
     if MIRE in markers:
         inspect_newt(name, text)
@@ -332,6 +356,7 @@ def main(*, scene_only=False):
                           f"JC_PALACE_COMPLETE plunge={dive}", "JC_RAFTERS_COMPLETE order=" + order,
                           f"JC_ENDING_LOAD used={used} prepared=3", "JC_PRIOR_JOURNAL versions=1,2,3",
                           "JC_PASS full court traversal")
+        inspect_crossing(name, log)
         inspect_bank(log)
         arrivals = re.findall(r"JC_WELL splash=1 t=(\d+\.\d+)", log)
         require(len(arrivals) == 1 and 1.244 <= float(arrivals[0]) <= 1.28 and

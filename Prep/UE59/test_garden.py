@@ -29,6 +29,7 @@ PREPARED = (line(1, "JC_LINTING_BARK material=M_LintingBark")
 SPRINGS = (TREES + PREPARED + line(1, "JC_QUANTING_POOLS count=9 material=M_HanfangWater")
            + line(1, "JC_QUANTING_LILIES count=45 mesh=SM_QuantingLily collision=0")
            + line(1, "JC_QUANTING_ZONE zone=walk workers=1 material=M_QuantingLeaf"))
+STREAMS = line(1, "JC_SUHEN channels=3 traces=16 material=M_SuhenWater")
 PAVING = (line(1, "JC_QINGJIE strips=10 slabs=1834 triangles=73360")
           + line(1, "JC_TEMPLE_WALK pieces=3791 supports=136 ready=1"))
 ROUTE = APPROACH + WALK + COURT + BEDS
@@ -228,7 +229,7 @@ class GardenTest(unittest.TestCase):
 
     def log(self, body, rig="JC_PILGRIM mesh=SK_ShenTingMingche collision=0", columns=COLUMNS):
         path = check.PROOF / "route.txt"
-        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + columns + (SPRINGS + PAVING if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
+        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + columns + (SPRINGS + PAVING + STREAMS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
         return path
 
     def test_walk_preparation(self):
@@ -237,6 +238,28 @@ class GardenTest(unittest.TestCase):
                     SPRINGS.replace("entry=7", "entry=11"), SPRINGS.replace("50.912", "5.91")):
             with self.subTest(log=bad), self.assertRaises(ValueError):
                 check.inspect_springs("walk", bad)
+
+    def test_crossing(self):
+        note=line(10,"JC_RUBBING id=0 count=1 new=1")
+        start=line(10,"JC_WALK stage=0 p=X=-28205.7 Y=-484.1 Z=3692.15")
+        end=line(20,"JC_WALK stage=1 p=X=-20193.2 Y=-1.9 Z=3692.15")
+        check.inspect_crossing("run",note+start+end)
+        check.inspect_crossing("sneak",start+end)
+        for bad in (start+end,note+note+start+end,start+note+end,note+end+start,
+                    note+start+end.replace("-20193.2","-25100"),note+start+end.replace("3692","3650")):
+            with self.assertRaises(ValueError):
+                check.inspect_crossing("run",bad)
+        with self.assertRaises(ValueError):
+            check.inspect_crossing("sneak",note+start+end)
+
+    def test_channels(self):
+        check.inspect_channels("walk", STREAMS + PAVING)
+        for field in ("channels=3", "traces=16", "M_SuhenWater"):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                check.inspect_channels("walk", STREAMS.replace(field, "missing") + PAVING)
+        for bad in ("", STREAMS, PAVING, STREAMS + PAVING * 2):
+            with self.assertRaises(ValueError):
+                check.inspect_channels("walk", bad)
 
     def test_paving(self):
         check.inspect_paving("walk", PAVING)
