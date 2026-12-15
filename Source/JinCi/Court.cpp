@@ -502,7 +502,14 @@ void ACourtRunner::BeginPlay()
             OpenApproach(false);
             if (auto* PC=Cast<APlayerController>(Controller))
                 if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
-            if (FParse::Param(FCommandLine::Get(),TEXT("JinCiJianboBench")))
+            WaterPair=FParse::Param(FCommandLine::Get(),TEXT("JinCiWaterPair"));
+            ShadowPair=FParse::Param(FCommandLine::Get(),TEXT("JinCiShadowPair"));
+            TrackPair=ShadowPair && FParse::Param(FCommandLine::Get(),TEXT("JinCiTrackPair"));
+            if (TrackPair)
+            {
+                UE_LOG(LogTemp,Display,TEXT("JC_TRACK paper frames=100"));
+            }
+            else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiJianboBench")))
                 ArtCamera({-20125,-244,3710},{-19785,15,3613},65);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiQingluBench")))
                 ArtCamera({-29041,-1514,3679},{-28942,-1624,3614},58);
@@ -1657,6 +1664,26 @@ void ACourtRunner::Pose(float Dt)
     Daylight.Apply(GetWorld(),NewLight && (Exterior || Gallery || InSanctuary || Cistern),WalkIn!=nullptr,
                    PerformanceMode,Gallery!=nullptr,InSanctuary,Cistern);
     if (Garden) Garden->Refresh(WalkIn!=nullptr,Exterior,PerformanceMode);
+    if (Garden && WalkIn && Exterior && !PerformanceMode)
+    {
+        bool Trim=NewLight && JinCiGarden::Variant().Lianjing;
+        FVector Eye=GetActorLocation();
+        if (const auto* PC=Cast<APlayerController>(Controller))
+        {
+            if (const auto* Dolly=Cast<ACameraActor>(PC->GetViewTarget())) Eye=Dolly->GetActorLocation();
+            else if (PC->PlayerCameraManager)
+            {
+                // CameraManager still reports the previous area for one tick on
+                // restore. The 400 cm boom and 84 cm offset cannot reach 6 m.
+                const FVector Camera=PC->PlayerCameraManager->GetCameraLocation();
+                if (FVector::DistSquared2D(Camera,Eye)<=600.*600.) Eye=Camera;
+            }
+        }
+#if !UE_BUILD_SHIPPING
+        if (WaterPair || ShadowPair) Trim=ShadowPair && ProfileTrim;
+#endif
+        Garden->UpdateWalkShadows(Eye,Trim);
+    }
     if (auto* Tips=CypressTips.Get(); Tips && bool(Tips->CastShadow)==PerformanceMode)
         Tips->SetCastShadow(!PerformanceMode);
     Visual.SetCloak(Cloak && Equipped);
@@ -1679,6 +1706,18 @@ void ACourtRunner::Tick(float Dt)
     // independent of mouse deltas, controller drift and window focus.
     if (FixedView) PC->SetControlRotation(FRotator(-10,0,0));
     else if ((!Testing || ArchiveTest || GamepadTest) && !Capturing) Controls(*PC,Dt);
+#if !UE_BUILD_SHIPPING
+    if (FixedView && WalkIn && (WaterPair || ShadowPair))
+    {
+        if (TrackPair)
+        {
+            // Deterministic camera path with the gameplay spring arm, in cm per frame.
+            const int32 Phase=TestInput<120 ? 0 : (TestInput-120)%100;
+            SetActorLocation({-20450.+Phase*8.,-133.,3692.15},false,nullptr,ETeleportType::TeleportPhysics);
+        }
+        ProfileTrim=WalkIn->ProfileApron(TestInput++,ShadowPair);
+    }
+#endif
     // Keep the movement component and gameplay clocks in sync even when
     // switching between pause, the journey list and a confirmation dialog.
     const bool Paused=Intermission || Reading || Measuring || ContinueMenu || AskRestart || AskExit;

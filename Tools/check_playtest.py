@@ -95,6 +95,17 @@ def inspect_channels(name, text):
             f"{name} 三道浅渠、墨迹数量或水面材质异常")
 
 
+def inspect_walk_shadows(name, text):
+    rows = re.findall(r"JC_LIANJING trim=(\d+) casts=(\d+) total=(\d+) changed=(\d+) reset=(\d+)", text)
+    require(rows and rows[0][-1] == '1', f"{name} 进场时未建立植被投影范围")
+    counts = set()
+    for trim, count, total, changed, reset in rows:
+        require(trim == '1' and total == '40' and 0 < int(count) <= 40, f"{name} 植被投影数异常")
+        require(reset == '1' or changed == '1', f"{name} 移动一帧内重建多个植被投影")
+        counts.add(int(count))
+    require(len(counts) >= 2, f"{name} 行进时未调整植被投影范围")
+
+
 def inspect_crossing(name, text):
     # Both routes walk from the gate to the stage. Only the first takes the rubbing.
     travel = text.partition("JC_WALK_COMPLETE")[0]
@@ -398,6 +409,7 @@ def main(*, scene_only=False):
                           f"JC_ENDING_LOAD used={used} prepared=3", "JC_PRIOR_JOURNAL versions=1,2,3",
                           "JC_PASS full court traversal")
         inspect_crossing(name, log)
+        inspect_walk_shadows(name, log)
         inspect_bank(log)
         arrivals = re.findall(r"JC_WELL splash=1 t=(\d+\.\d+)", log)
         require(len(arrivals) == 1 and 1.244 <= float(arrivals[0]) <= 1.28 and

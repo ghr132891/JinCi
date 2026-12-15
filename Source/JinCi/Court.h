@@ -246,6 +246,9 @@ private:
     TArray<TWeakObjectPtr<AActor>> CollisionPosts;
     UPROPERTY()
     TArray<TObjectPtr<class UStaticMeshComponent>> Pieces;
+#if !UE_BUILD_SHIPPING
+    bool WaterPair=false,ShadowPair=false,TrackPair=false,ProfileTrim=false;
+#endif
     int32 Stage=0, TestInput=0;
     float StageTime=0;
 };

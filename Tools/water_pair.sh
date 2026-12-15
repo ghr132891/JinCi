@@ -1,0 +1,33 @@
+#!/bin/bash
+# Run a balanced in-process comparison on the detailed approach.
+set -euo pipefail
+set -C
+cd "$(dirname "$0")/.."
+[[ ${1:-} =~ ^[A-Za-z0-9][a-zA-Z0-9_-]{0,60}$ ]] || { echo 'Expected a new run name'; exit 2; }
+E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
+ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+case "${2:-water}" in
+    water) args=(-JinCiWaterPair) ;;
+    shadows) args=(-JinCiShadowPair) ;;
+    track) args=(-JinCiShadowPair -JinCiTrackPair) ;;
+    *) echo 'Use water, shadows or track'; exit 2 ;;
+esac
+out=Saved/Lianjing
+mkdir -p "$out"
+log="$out/$1.log"
+csv="$out/$1.csv"
+if [[ -e "$log" || -e "$csv" ]] || pgrep -x UnrealEditor >/dev/null; then
+    echo 'Choose a fresh label and run one UE session at a time.'; exit 1
+fi
+"$ED" "$PWD/JinCi.uproject" /Game/Maps/L_JinCi_Detail -game -JinCiCourt -JinCiQuantingBench \
+    -JinCiJianboBench -JinCiBench "${args[@]}" -windowed -ResX=1920 -ResY=1080 \
+    -novsync "-ExecCmds=t.MaxFPS 0" -nosound -unattended -NoSplash -NoLiveCoding \
+    -NoScreenMessages -stdout -FullStdOutLogOutput -ModelContextProtocolPort=8609 \
+    -csvCaptureFrames=928 -csvCompression=0 -csvGpuStats -ExitAfterCsvProfiling >"$log" 2>&1
+grep -F 'JC_WATER_PAIR' "$log"
+grep -q 'LogExit: Exiting.' "$log"
+if grep -E 'JC_FAIL|: Error:|Fatal error:|Failed to compile Material' "$log"; then exit 1; fi
+profile=$(sed -nE 's|^.*Writing CSV to file : .*/CSV/(Profile[[:alnum:]_().-]*\.csv)[[:space:]]*$|\1|p' "$log")
+[[ -n "$profile" && "$profile" != *$'\n'* ]]
+cat "$HOME/Library/Application Support/Epic/UnrealEngine/5.9/Saved/Profiling/CSV/$profile" >"$csv"
+python3 -B Tools/water_pair.py "$csv"

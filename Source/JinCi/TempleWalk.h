@@ -19,6 +19,9 @@ public:
     void Build();
     bool Ready() const;
     void UpdateApron(FVector Position,bool Grounded,float Dt);
+#if !UE_BUILD_SHIPPING
+    bool ProfileApron(int32 Frame,bool Shadows);
+#endif
 
 private:
     UPROPERTY()
@@ -27,6 +30,9 @@ private:
     TArray<TObjectPtr<UMaterialInterface>> Surfaces;
     UPROPERTY(Transient)
     TObjectPtr<class UMaterialInstanceDynamic> ApronWater;
+#if !UE_BUILD_SHIPPING
+    class UStaticMeshComponent* ApronSheet=nullptr;
+#endif
     FVector2D ApronCentre=FVector2D::ZeroVector;
     FVector2D ApronSpan=FVector2D::ZeroVector;
     FVector2D LastStep=FVector2D::ZeroVector;

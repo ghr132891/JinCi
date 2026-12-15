@@ -2205,12 +2205,15 @@ void AGardenLife::Refresh(bool Approach,bool Enabled,bool Fast)
     if (!Initialized || Zone==LastZone) return;
 
     const bool Active=Enabled && EnsureZone(Approach,Fast);
-    if ((LastZone==1)!=(Zone==1))
+    // On re-entry UpdateWalkShadows selects the full set directly. Earlier
+    // editions without all four shadow layers still use the original toggle.
+    if ((LastZone==1)!=(Zone==1) && (Zone!=1 || !Active || WalkCasters.Num()!=JinCiGarden::WalkBatches))
         for (const int32 I:WalkCasters)
             if (IsValid(WalkPatches[I].Get())) WalkPatches[I]->SetCastShadow(Active && Zone==1);
     if ((LastZone==2)!=(Zone==2) && JinCiGarden::Variant().Qingbo)
         for (const auto& Patch:CourtPatches)
             if (IsValid(Patch.Get())) Patch->SetCastShadow(Active && Zone==2);
+    ShadowReady=false;
     LastZone=Zone;
     auto Show=[](const TArray<TObjectPtr<UProceduralMeshComponent>>& Group,bool Visible)
     {
@@ -2219,4 +2222,55 @@ void AGardenLife::Refresh(bool Approach,bool Enabled,bool Fast)
     };
     Show(WalkPatches,Active && Approach);
     Show(CourtPatches,Active && !Approach);
+}
+
+// The long beds straddle multiple lanes. Keep a patch while any part of
+// its projected shadow can reach the viewer's neighbourhood. The sun is
+// at -20 pitch, +34 yaw, and the approach paving is at world Z=3600.
+void AGardenLife::UpdateWalkShadows(FVector Eye,bool Trim)
+{
+    using namespace JinCiGarden;
+    if (LastZone!=1 || WalkCasters.Num()!=WalkBatches) return;
+    const bool Reset=!ShadowReady || Trim!=LastTrim || FVector::DistSquared2D(Eye,ShadowEye)>FMath::Square(1200.);
+    if (!Reset && (!Trim || (!ShadowPending && FVector::DistSquared2D(Eye,ShadowEye)<100.*100.))) return;
+    ShadowEye=Eye;
+    ShadowReady=true;
+    LastTrim=Trim;
+    ShadowPending=false;
+    int32 Changed=0;
+    // Sun direction scaled by cot(20 degrees), in horizontal cm per cm of height.
+    constexpr double Range[LayerCount]={2300.,3350.,6100.,6100.};
+    int32 Active=0;
+    for (const int32 I:WalkCasters)
+    {
+        auto* Patch=WalkPatches[I].Get();
+        const auto& Bounds=Patch->Bounds;
+        const FVector Low=Bounds.Origin-Bounds.BoxExtent;
+        FVector High=Bounds.Origin+Bounds.BoxExtent;
+        const double Height=FMath::Max(High.Z-3600.,0.);
+        High+=FVector(2.28,1.54,0.)*Height;
+        const double Dx=FMath::Max(0.,FMath::Max(Low.X-Eye.X,Eye.X-High.X));
+        const double Dy=FMath::Max(0.,FMath::Max(Low.Y-Eye.Y,Eye.Y-High.Y));
+        const double Radius=Range[I%LayerCount]+(!Reset && Patch->CastShadow ? 480. : 0.);
+        const bool Keep=!Trim || Dx*Dx+Dy*Dy<=Radius*Radius;
+        if (bool(Patch->CastShadow)!=Keep)
+        {
+            // A shadow flag change rebuilds a procedural render proxy. Spread
+            // changes over separate frames during continuous movement.
+            if (Reset || !Changed)
+            {
+                Patch->SetCastShadow(Keep);
+                ++Changed;
+            }
+            else ShadowPending=true;
+        }
+        if (Patch->CastShadow) ++Active;
+    }
+#if !UE_BUILD_SHIPPING
+    static const bool Audit=FParse::Param(FCommandLine::Get(),TEXT("JinCiVerifyBeds")) ||
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiBench")) || FParse::Param(FCommandLine::Get(),TEXT("JinCiTest"));
+    if (Audit && (Reset || Changed))
+        UE_LOG(LogTemp,Display,TEXT("JC_LIANJING trim=%d casts=%d total=%d changed=%d reset=%d x=%.0f y=%.0f"),
+            int(Trim),Active,WalkCasters.Num(),Changed,int(Reset),Eye.X,Eye.Y);
+#endif
 }

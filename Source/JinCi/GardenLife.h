@@ -22,6 +22,7 @@ public:
     void PrepareWalk();
     void DiscardPreparedWalk() { PendingWalk.Reset(); }
     void Refresh(bool Approach, bool Enabled, bool Fast);
+    void UpdateWalkShadows(FVector Eye,bool Trim);
 
 private:
     bool EnsureZone(bool Approach, bool Fast);
@@ -34,6 +35,8 @@ private:
     TArray<TObjectPtr<UProceduralMeshComponent>> CourtPatches;
     TSharedPtr<JinCiGarden::FPreparedWalk> PendingWalk;
     TArray<int32> WalkCasters;
+    FVector ShadowEye=FVector::ZeroVector;
+    bool ShadowReady=false,LastTrim=false,ShadowPending=false;
     int32 LastZone=INDEX_NONE;
     bool Initialized=false;
     bool WalkRequested=false;

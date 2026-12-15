@@ -1,0 +1,66 @@
+"""Regression cases for paired UE camera captures and approach shadow selection."""
+from pathlib import Path
+import sys
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "Tools"))
+import check_playtest
+import water_pair as pair
+
+
+class PairedCaptureTests(unittest.TestCase):
+    def test_matching_motion_and_drift(self):
+        def sample(i):
+            return [-20651.924+8*i, -49, 3863.609, 1., 0., 0., 0., 0., 1.]
+        cameras = [[sample(i) for i in range(72)] for _ in pair.ORDER]
+        pair.verify_views(cameras, True)
+        cameras[5][35][0] += 0.015
+        with self.assertRaises(AssertionError):
+            pair.verify_views(cameras, True)
+
+    def test_wrong_path_all_blocks(self):
+        pose = [-20125., -244., 3710., 1., 0., 0., 0., 0., 1.]
+        cameras = [[pose]*72 for _ in pair.ORDER]
+        pair.verify_views(cameras, False)
+        with self.assertRaises(AssertionError):
+            pair.verify_views(cameras, True)
+
+    def test_missing_metal_counters_preserve_frame_data(self):
+        headers = ['GPU/ShadowDepths', 'GPU/Basepass', 'FrameTime']
+        blocks = [[[7., 6., i] for i in range(72)] for _ in pair.ORDER]
+        blocks[2][51][0] = 0.
+        blocks[4][8][1] = 0.
+        passes = pair.gpu_samples(headers, blocks)
+        for sub, full in zip(passes, blocks):
+            self.assertEqual([r[-1] for r in sub], [i for i in range(72) if i not in (51,8)])
+            self.assertEqual(len(full), 72)
+        for i in range(8):
+            blocks[0][i][0] = 0.
+        with self.assertRaises(AssertionError):
+            pair.gpu_samples(headers, blocks)
+
+    def test_shadow_switches(self):
+        log = ('LogInit: Command Line: -JinCiShadowPair -JinCiTrackPair -ResX=1920 '
+               '-ResY=1080 -novsync -csvGpuStats -ExecCmds="t.MaxFPS 0"\n'
+               'JC_TRACK paper frames=100\n')
+        for i, mode in enumerate(pair.ORDER):
+            log += f'JC_WATER_PAIR block={i} mode={mode} bound=1 material=MID_M_JianboWater_0\n'
+            if not i or pair.ORDER[i-1] != mode:
+                log += f'JC_LIANJING trim={mode} casts={40-20*mode} total=40 changed=20 reset=1\n'
+        self.assertTrue(pair.verify_switches(log))
+        for old, new in [('block=3', 'block=2'), ('bound=1', 'bound=0'),
+                         ('MID_M_JianboWater_0', 'M_Spring'), ('trim=1 casts=20', 'trim=0 casts=40')]:
+            with self.assertRaises(AssertionError):
+                pair.verify_switches(log.replace(old, new, 1))
+
+    def test_restore_and_frame_budget(self):
+        log = ('JC_LIANJING trim=1 casts=8 total=40 changed=32 reset=1\n'
+               'JC_LIANJING trim=1 casts=9 total=40 changed=1 reset=0\n')
+        check_playtest.inspect_walk_shadows('run', log)
+        for old, new in [('casts=8', 'casts=0'), ('changed=1', 'changed=3'), ('trim=1', 'trim=0')]:
+            with self.assertRaises(ValueError):
+                check_playtest.inspect_walk_shadows('run', log.replace(old, new))
+
+
+if __name__ == "__main__":
+    unittest.main()

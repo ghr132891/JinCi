@@ -12,10 +12,16 @@ tree=SM_QingboCypress
 grove=M_Spray
 workers=1
 case "${2:-}:$side" in
+    --lianjing:before|--lianjing:after|--lianjing:serial)
+        edition=Lianjing; version=1.65
+        tree=SM_BaiyinCypress; grove=M_LintingGrove; water=M_HanfangWater
+        opts+=(-JinCiJianboStudy)
+        if [[ $side == before ]]; then opts+=(-JinCiOldLianjing); fi
+        if [[ $side == serial ]]; then opts+=(-JinCiSerialBeds); workers=0; fi ;;
     --jianbo:before|--jianbo:after|--jianbo:serial)
         edition=Jianbo; version=1.64
         tree=SM_BaiyinCypress; grove=M_LintingGrove; water=M_HanfangWater
-        opts+=(-JinCiJianboStudy)
+        opts+=(-JinCiOldLianjing -JinCiJianboStudy)
         if [[ $side == before ]]; then opts+=(-JinCiOldJianbo); fi
         if [[ $side == serial ]]; then opts+=(-JinCiSerialBeds); workers=0; fi ;;
     --qiye:before|--qiye:after|--qiye:serial)
@@ -79,7 +85,7 @@ case "${2:-}:$side" in
         elif [[ $side == serial ]]; then
             opts+=(-JinCiSerialBeds); workers=0
         fi ;;
-    *) echo "Usage: bash Tools/quanting_study.sh [before|after|serial] [--baiyin|--linting|--hanfang|--qingjie|--suhen|--taigen|--qinglu|--qiye|--jianbo]"; exit 2 ;;
+    *) echo "Usage: bash Tools/quanting_study.sh [before|after|serial] [--baiyin|--linting|--hanfang|--qingjie|--suhen|--taigen|--qinglu|--qiye|--jianbo|--lianjing]"; exit 2 ;;
 esac
 out="Saved/ArtReview/$version/$side"
 mkdir -p "Saved/$edition/study" "$out"
@@ -106,17 +112,17 @@ if [[ $grove == M_LintingGrove ]]; then
 fi
 if [[ $water != M_Spring ]]; then grep -F "JC_QUANTING_LILIES count=45 mesh=SM_QuantingLily collision=0" "$log"; fi
 grep -F "JC_QUANTING_ZONE zone=walk workers=$workers material=$leaf" "$log"
-if [[ $edition == Jianbo && $side != before ]]; then
+if [[ $edition == Lianjing || $edition == Jianbo && $side != before ]]; then
     grep -F 'JC_JIANBO material=M_JianboWater size=796x1008 collision=0' "$log"
 elif grep -F 'JC_JIANBO material=' "$log"; then exit 1; fi
-if [[ $edition == Taigen || $edition == Qinglu || $edition == Qiye || $edition == Jianbo ]]; then
+if [[ $edition == Taigen || $edition == Qinglu || $edition == Qiye || $edition == Lianjing || $edition == Jianbo ]]; then
     walk=938658
     roots=23280
     moss=11808
     grass=M_QingluGrass
-    if [[ $edition == Jianbo || $edition == Qiye || ( $edition == Qinglu && $side != before ) ]]; then
+    if [[ $edition == Lianjing || $edition == Jianbo || $edition == Qiye || ( $edition == Qinglu && $side != before ) ]]; then
         walk=1012130
-        if [[ $edition == Jianbo || ( $edition == Qiye && $side != before ) ]]; then
+        if [[ $edition == Lianjing || $edition == Jianbo || ( $edition == Qiye && $side != before ) ]]; then
             roots=29760
             walk=1041522
             moss=25668
@@ -174,7 +180,7 @@ from pathlib import Path
 import re,sys,shutil
 file=Path(sys.argv[1])
 log=file.read_text(errors='replace')
-if sys.argv[3]=='Jianbo':
+if sys.argv[3] in ('Jianbo','Lianjing'):
     views='StageMirror Echo Apron Lip Carving SideStage Overhang ReturnStage Slate Twin North South'.split()
     source=Path('Saved/Jianbo/study')
     zones=[('walk',40)]

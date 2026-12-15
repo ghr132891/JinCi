@@ -1,4 +1,5 @@
 #include "TempleWalk.h"
+#include "ProfilingDebugging/CsvProfiler.h"
 #include "GardenEdition.h"
 #include "ProceduralMeshComponent.h"
 #include "Components/BoxComponent.h"
@@ -176,6 +177,35 @@ void ATempleWalk::UpdateApron(FVector Position,bool Grounded,float Dt)
     if (Emit) NextWake=1-NextWake;
 }
 
+#if !UE_BUILD_SHIPPING
+CSV_DEFINE_CATEGORY(JinCiWater,true);
+
+bool ATempleWalk::ProfileApron(int32 Frame,bool Shadows)
+{
+    if (!ApronSheet || !ApronWater)
+    {
+        if (!Frame) UE_LOG(LogTemp,Error,TEXT("JC_FAIL no apron for paired profile"));
+        return false;
+    }
+    // Warm both materials before two counterbalanced ABBA / BAAB blocks.
+    constexpr int32 Order[]={0,1,1,0,1,0,0,1};
+    const int32 Block=Frame<120 ? -1 : (Frame-120)/100;
+    if (Block>=UE_ARRAY_COUNT(Order)) return true;
+    const int32 Mode=Block<0 ? int32(Frame>=60) : Order[Block];
+    UMaterialInterface* Surface=(Mode || Shadows) ? static_cast<UMaterialInterface*>(ApronWater.Get()) :
+        Surfaces[WalkGarden::Spring].Get();
+    if (ApronSheet->GetMaterial(0)!=Surface) ApronSheet->SetMaterial(0,Surface);
+    const int32 Phase=Block<0 ? 0 : (Frame-120)%100;
+    if (Block>=0 && !Phase)
+        UE_LOG(LogTemp,Display,TEXT("JC_WATER_PAIR block=%d mode=%d bound=%d material=%s"),
+            Block,Mode,int32(ApronSheet->GetMaterial(0)==Surface),*GetNameSafe(Surface));
+    CSV_CUSTOM_STAT(JinCiWater,Block,Block+1,ECsvCustomStatOp::Set);
+    CSV_CUSTOM_STAT(JinCiWater,Phase,Phase,ECsvCustomStatOp::Set);
+    CSV_CUSTOM_STAT(JinCiWater,Mode,Mode+1,ECsvCustomStatOp::Set);
+    return Mode!=0;
+}
+#endif
+
 void ATempleWalk::Build()
 {
     using namespace WalkGarden;
@@ -282,6 +312,9 @@ void ATempleWalk::Build()
             ApronWater=Sheet->CreateDynamicMaterialInstance(0,MirrorSurface);
             if (ApronWater)
             {
+#if !UE_BUILD_SHIPPING
+                ApronSheet=Sheet;
+#endif
                 ApronCentre=FVector2D(P.X,P.Y);
                 ApronSpan=FVector2D(X*.5,Y*.5);
                 ApronWater->SetVectorParameterValue(TEXT("Apron"),FLinearColor(P.X,P.Y,X*.5,Y*.5));

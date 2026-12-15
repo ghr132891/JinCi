@@ -26,7 +26,7 @@ scene=(-JinCiCourt)
 expected='JC_BENCH point=court pitch=-10 yaw=0 input=0 save=0'
 if [[ $room == jianbo || $room == oldjianbo || $room == qiye || $room == oldqiye || $room == qinglu || $room == oldqinglu || $room == taigen || $room == oldtaigen || $room == suhen || $room == oldsuhen || $room == qingjie || $room == hanfang || $room == linting || $room == baiyin || $room == springs || $room == oldsprings ]]; then
     scene+=(-JinCiQuantingBench)
-    if [[ $room == jianbo || $room == oldjianbo ]]; then scene+=(-JinCiJianboBench); fi
+    if [[ $room == jianbo || $room == oldjianbo ]]; then scene+=(-JinCiOldLianjing -JinCiJianboBench); fi
     if [[ $room == qiye || $room == oldjianbo ]]; then scene+=(-JinCiOldJianbo); fi
     if [[ $room == qiye || $room == oldqiye || $room == qinglu || $room == oldqinglu ]]; then scene+=(-JinCiQingluBench); fi
     if [[ $room == qinglu || $room == oldqiye ]]; then scene+=(-JinCiOldQiye); fi

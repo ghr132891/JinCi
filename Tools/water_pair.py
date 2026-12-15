@@ -1,0 +1,149 @@
+"""Paired captures from the same material slot and camera in a single UE session."""
+import csv
+import math
+import re
+import sys
+from pathlib import Path
+from statistics import fmean, median
+
+from frame_report import WARMUP, read_view, view_drift
+
+ORDER = (0, 1, 1, 0, 1, 0, 0, 1)
+FIELDS = ('FrameTime', 'GPUTime', 'GameThreadTime', 'RenderThreadTime')
+
+
+def verify_switches(text):
+    match = re.search(r'LogInit: Command Line: (.*)', text)
+    assert match, 'Missing UE command line'
+    command = match[1].split()
+    shadows = '-JinCiShadowPair' in command
+    track = '-JinCiTrackPair' in command
+    assert shadows != ('-JinCiWaterPair' in command)
+    assert track == ('JC_TRACK paper frames=100' in text) and (not track or shadows)
+    assert all(k in command for k in ('-ResX=1920','-ResY=1080','-novsync','-csvGpuStats'))
+    assert 't.MaxFPS 0' in text
+    if not track:
+        assert ('JC_ART_CAMERA eye=X=-20125.000 Y=-244.000 Z=3710.000 '
+                'target=X=-19785.000 Y=15.000 Z=3613.000 fov=65.0') in text
+    switches = re.findall(r'JC_WATER_PAIR block=(\d+) mode=(\d+) bound=1 material=(\S+)',text)
+    assert [(int(i),int(m)) for i,m,_ in switches] == list(enumerate(ORDER))
+    for _,mode,name in switches:
+        if shadows or int(mode):
+            assert name.startswith('MID_M_JianboWater_')
+        else:
+            assert name=='M_Spring'
+    # An adjacent pair with the same mode deliberately retains its previous state.
+    changes = re.findall(r'JC_LIANJING trim=(\d+) casts=(\d+) total=40 changed=\d+ reset=(\d+)',text)
+    for trimmed, count, _ in changes:
+        assert (0 < int(count) < 40) if trimmed == '1' else (int(count) == 40)
+    if shadows:
+        assert changes and len(text.split("JC_WATER_PAIR ")) == len(ORDER) + 1
+        # Check the state at the end of each block, including consecutive
+        # blocks with no new toggle. Warm-up can reset more than once.
+        active=None
+        for mode,block in zip(ORDER,text.split('JC_WATER_PAIR ')[1:]):
+            new_states=re.findall(r'JC_LIANJING trim=([01]) ',block)
+            if new_states:
+                assert set(new_states)=={str(mode)}
+                active=int(new_states[-1])
+            assert active==mode
+    else:
+        assert all(t == '0' for t, _, _ in changes)
+    return track
+
+
+def load(path):
+    text = path.with_suffix('.log').read_text(errors='replace')
+    assert 'JC_BENCH point=springs input=0 save=0' in text
+    assert 'JC_JIANBO material=M_JianboWater size=796x1008 collision=0' in text
+    assert 'JC_LIGHT region=approach sun=9.05 yaw=34.0 csm=14600 ao=68' in text
+    assert 'LogExit: Exiting.' in text and not re.search(r'JC_FAIL|: Error:|Failed to compile Material',text)
+    track = verify_switches(text)
+    csv.field_size_limit(32*1024*1024)
+    with path.open(encoding='utf-8-sig', newline='') as stream:
+        header,*rows=csv.reader(stream)
+    footer=rows.pop()
+    assert footer[:2] == ['[HasHeaderRowAtEnd]','1']
+    assert dict(zip(footer[::2],footer[1::2])).get('[csvmaxfilebytesreached]','0') == '0'
+    columns=rows.pop()
+    assert columns[:len(header)]==header and len(rows)==928
+    names=FIELDS+('GPU/ShadowDepths','GPU/Basepass','JinCiWater/Block','JinCiWater/Mode','JinCiWater/Phase')
+    assert all(columns.count(k)==1 for k in names)
+    indices={k:columns.index(k) for k in names}
+    markers = [indices['JinCiWater/' + key] for key in ('Block', 'Mode', 'Phase')]
+    tagged = [(i, row) for i, row in enumerate(rows)
+              if len(row) > max(markers) and float(row[markers[0]]) > 0]
+    assert len(tagged) == len(ORDER) * 100, 'Expected eight complete blocks'
+    start = tagged[0][0]
+    assert start >= WARMUP
+    data = [[] for _ in ORDER]
+    for n, (index, row) in enumerate(tagged):
+        block, phase = divmod(n, 100)
+        assert index == start + n, 'Gap in capture'
+        assert [float(row[j]) for j in markers] == [block + 1, ORDER[block] + 1, phase]
+        # Skip 24 settling frames and the last four near the next switch.
+        if 24 <= phase < 96:
+            assert all(0 < float(row[indices[k]]) < math.inf for k in FIELDS)
+            data[block].append(row)
+    # Check pose at each measured phase against all seven other camera passes.
+    views = [read_view(columns, rows[:WARMUP] + block) for block in data]
+    verify_views(views, track)
+    return columns, data
+
+
+def verify_views(views,track):
+    assert len(views) == len(ORDER) and all(len(block) == 72 for block in views)
+    for phase, poses in enumerate(zip(*views)):
+        assert not view_drift(poses), (phase,view_drift(poses))
+        pose=poses[0]
+        if track:
+            expected=(-20651.924+8*phase,-49,3863.609)
+        else:
+            expected=(-20125,-244,3710)
+        assert math.dist(pose[:3],expected)<0.01, pose
+    assert not view_drift([[0, 0, 0]+pose[3:] for pose in views[0]])
+
+
+def gpu_samples(columns,blocks):
+    # Metal may omit per-pass timestamps. Discard that phase for all eight
+    # blocks for pass means only. Preserve every frame in whole-frame metrics.
+    fields=[columns.index(k) for k in ('GPU/ShadowDepths','GPU/Basepass')]
+    keep=[]
+    for i,rows in enumerate(zip(*blocks)):
+        values=[float(r[k]) for r in rows for k in fields]
+        assert all(0<=v<math.inf for v in values)
+        if min(values)>0:
+            keep.append(i)
+    assert len(keep)>=0.9*len(blocks[0]), 'Too many missing GPU pass timestamps'
+    return [[block[i] for i in keep] for block in blocks]
+
+
+def report(path):
+    cols,blocks = load(path)
+    passes=gpu_samples(cols,blocks)
+    print(path.stem,'GPU pass samples per mode',len(passes[0])*4)
+    def stats(key, data):
+        pos=cols.index(key)
+        return [float(r[pos]) for group in data for r in group]
+    def summary(key):
+        return [fmean(stats(key,[b])) for b in (passes if key.startswith("GPU/") else blocks)]
+    keys=FIELDS+('GPU/ShadowDepths','GPU/Basepass','GPU/Lights','GPU/Prepass','GPU/SSAO','GPU/Postprocessing')
+    print('metric,mode0,mode1,difference,block_means')
+    for key in keys:
+        if key not in cols: continue
+        means = summary(key)
+        a,b=[fmean(m for m,k in zip(means,ORDER) if k==v) for v in (0,1)]
+        print(f'{key},{a:.3f},{b:.3f},{b-a:+.3f},'+' '.join(f'{m:.2f}' for m in means))
+    for mode in (0,1):
+        rows=[block for block,k in zip(blocks,ORDER) if k==mode]
+        times=sorted(stats('FrameTime',rows))
+        print('Mode',mode,'samples',len(times),'FPS',round(1000/fmean(times),2),
+              'P95',round(times[math.ceil(len(times)*.95)-1],2),
+              'median',round(median(times),2),'slow',sum(x>1000/60 for x in times))
+
+
+if __name__=='__main__':
+    if not __debug__ or len(sys.argv)<2:
+        sys.exit('Run python3 -B Tools/water_pair.py <capture.csv> [...] with assertions enabled')
+    for f in sys.argv[1:]:
+        report(Path(f))
