@@ -167,12 +167,12 @@ _TIDE = SimpleNamespace(contact=_CONTACT,slope=_SLOPE,reflected=_REFLECTED,
                         shell=_SHELL,rim=_RIM)
 
 
-def _texture(graph, name, apply, mask=False):
+def _texture(graph, name, apply, mask=False, folder=FOLDER):
     import unreal as u
-    path = FOLDER+'/'+name
+    path = folder+'/'+name
     if not graph.al.does_asset_exist(path):
         assert apply, path
-        file = graph.root/'Saved/Yihe/mesh'/(name+'.png')
+        file = graph.root/'Saved'/folder.rsplit('/',1)[-1]/'mesh'/(name+'.png')
         if mask and not file.exists():
             file.parent.mkdir(parents=True,exist_ok=True)
             file.write_bytes(_contact())
@@ -180,7 +180,7 @@ def _texture(graph, name, apply, mask=False):
             assert src.read(26)==(bytes.fromhex('89504e470d0a1a0a0000000d49484452')
                                   +pack('>IIBB',SIZE,SIZE if mask else 1024,8,6)), file
         task = u.AssetImportTask()
-        for k,v in dict(filename=str(file),destination_path=FOLDER,automated=True,
+        for k,v in dict(filename=str(file),destination_path=folder,automated=True,
                         save=False,replace_existing=False).items():
             task.set_editor_property(k,v)
         graph.tools.import_asset_tasks([task])
@@ -199,13 +199,14 @@ def _texture(graph, name, apply, mask=False):
     return tex
 
 
-def make_water(apply=False, *, folder=FOLDER, name='YiheWater', tide=_TIDE):
+def make_water(apply=False, *, folder=FOLDER, name='YiheWater', tide=_TIDE, shore='Yihe'):
     import unreal as u
     sys.path.insert(0,str(Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))/'Tools'))
     import surface_materials as graph
     import qingbo_water
 
-    edge = _texture(graph,'T_YiheShore',apply)
+    bank_name = 'T_'+shore+'Shore'
+    edge = _texture(graph,bank_name,apply,folder='/Game/'+shore)
     pad = _texture(graph,'T_YiheContact',apply,mask=True)
     path = folder+'/M_'+name
     if not graph.al.does_asset_exist(path):
@@ -228,7 +229,7 @@ def make_water(apply=False, *, folder=FOLDER, name='YiheWater', tide=_TIDE):
     nodes = graph.mel.get_material_expressions(mat)
     textures = {n.get_editor_property('texture').get_name() for n in nodes
                 if isinstance(n,(u.MaterialExpressionTextureObject,u.MaterialExpressionTextureSample))}
-    assert {'T_YiheShore','T_YiheContact','T_Spring_N','T_Court'}==textures, textures
+    assert {bank_name,'T_YiheContact','T_Spring_N','T_Court'}==textures, textures
     sources = [n.get_editor_property('code') for n in nodes if isinstance(n,u.MaterialExpressionCustom)]
     for marker in ('distanceCm','capZ','undersideRGB','soaked'):
         assert any(marker in code for code in sources), marker

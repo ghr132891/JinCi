@@ -9,6 +9,38 @@ UE 5.9 直接打开 `/Game/Maps/L_JinCi_Detail`。建筑、美术材质和新增
 - [国家林草局的晋祠周柏记录](https://www.forestry.gov.cn/lyj/1/dfdt/20260225/660506.html)用于参考殿北古柏南倾、低枝平展的姿态。按游戏空间移动了树根和支撑树的位置，避开屋面跳跃路线。植被不参与碰撞。
 - 灯笼、檐角陶饰的样式和数量是游戏美术设计。建筑尺寸、庭院水位、可开合横桥及两翼高架通道为玩法做过调整。此版采用手工设定的几何和程序纹理，未做现场测绘或文物扫描。
 
+## 1.57 苔汀 · 鱼沼南岸与退水石壁
+
+[可编辑近岸模型](JinCi_Taiting.blend) · [UE 资产](../Content/Taiting) · [生成与检查](../Tools/taiting.py) · [材质与导入](../Tools/taiting_import.py) · [近岸性能](Performance.md)
+
+在南廊西侧靠近池沿，沿石缝看向水面。菖蒲下方可以看到短藤的叶肩向两侧翻卷，蕨叶沿中脉弯曲。退水时观察水面上方的一段石壁，贴着水线的暗边跟随水位下降，旧水位的浅色沉积和更长的渗痕留在原处。保留 1.49 版参照晋祠鱼沼布置的方池和十字飞梁。植物种类、分布和退水幅度按游戏空间设计。
+
+**近岸网格**　保留原有 32,884 个石面三角形和 2,065 片长叶。重新生成 1,204 片蕨叶和 1,050 片藤叶，分别用五道和九道截面控制叶缘起伏，较大的藤叶在中脉两侧各多一列顶点。沿 91 块压顶石采样，在部分石缝生成 507 处主苔团和 1,014 处小苔团。植株根部原有的 60 个扁椭球换成 300 片贴合石面坡度的苔层。所有细节合并进一个近岸网格，仍用石、叶和木三个材质槽，不增加碰撞。
+
+**叶色与风动**　独立的 UV 区间区分长叶、藤叶、蕨叶和苔层。双面叶材质按叶脉分布调色，边缘保留局部枯斑和透光。距离增加时减弱细脉。以叶柄为固定端，叶尖随同一阵风按不同幅度摆动。苔层保持静止。
+
+**水与石**　近远岸共用水位参数和石材质。新水面从近岸 FBX 投影出四面岸影，沿用澄汀的远处细波过滤和漪荷的睡莲接触图。岸影使用静态投影，不能反映每帧叶尖的摆动和移动角色。沿用澄汀远岸、两档睡莲和切换距离，近远网格直接切换。开发版加 `-JinCiOldTaiting` 回看澄汀。
+
+**验证与复拍**　Blender 母版和回读 FBX 都有 214,940 个三角面，检查通过 72 处池壁，未发现退化三角形。最近的顶点距通行中轴 8.41 米。独立目录重建后，顶点坐标、面索引、材质槽分配、纹理坐标、顶点色和岸影 PNG 与原稿一致。由项目根目录运行下列命令，保留漪荷与澄汀目录。Blender 默认在 `Saved/Taiting/mesh` 生成草稿，`--check` 回读并输出岸影，`--publish` 只在母版缺失时创建母版。UE 首次补建缺失资产时在 `-JinCiDetail` 之后加 `-JinCiTaitingApply`。复拍会替换本地同名对照和影片。
+
+```bash
+BL=/Applications/Blender.app/Contents/MacOS/Blender
+"$BL" -b --factory-startup --python-exit-code 1 -P Tools/taiting.py
+"$BL" -b --factory-startup --python-exit-code 1 -P Tools/taiting.py -- --check
+E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
+ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+"$ED" "$PWD/JinCi.uproject" -JinCiDetail -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum \
+  '-ini:Engine:[ConsoleVariables]:Interchange.FeatureFlags.Import.FBX=False' -ModelContextProtocolPort=8611 \
+  -run=pythonscript -script="$PWD/Tools/taiting_import.py" -nullrhi -unattended \
+  -nop4 -nosound -NoSplash -NoShaderCompile -NoLiveCoding -stdout -FullStdOutLogOutput
+bash Tools/qingbo_study.sh before --taiting
+bash Tools/qingbo_study.sh after --taiting
+node Tools/qingbo_compare.mjs --taiting --check
+bash Tools/qingbo_reel.sh --taiting
+```
+
+在 `Saved/ArtReview` 打开 `JinCi-Taiting-1.57.html` 可拖动查看 20 组同机位实机图。建议先看「石缝藤叶」和「临水垂叶」的叶片转折，再看「石缘苔簇」里的接缝，最后对照「退水中」与「退水石壁」里的湿痕。短片 `JinCi-Taiting-1.57.mp4` 前 9 秒依次展示垂藤、蕨叶和石缝，随后 3 秒移向睡莲，最后 3 秒记录退水。
+
 ## 1.56 澄汀 · 从献殿望向水面
 
 [远景母版](JinCi_Chengting.blend) · [近景母版](JinCi_Yihe.blend) · [UE 资产](../Content/Chengting) · [网格生成](../Tools/chengting.py) · [水面与导入](../Tools/chengting_import.py) · [切换规则](../Source/JinCi/PondRange.h) · [性能记录](Performance.md)

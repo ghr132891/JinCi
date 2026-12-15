@@ -4,8 +4,8 @@ set -euo pipefail
 set -C  # Also refuse a competing writer that appears after the existence check.
 export LC_ALL=C
 cd "$(dirname "$0")/.."
-if [[ ( $# != 1 && $# != 2 ) || ( ${2:-court} != court && ${2:-court} != oldyihe && ${2:-court} != oldchengting && ${2:-court} != linting && ${2:-court} != baiyin && ${2:-court} != springs && ${2:-court} != oldsprings && ${2:-court} != oldqingbo && ${2:-court} != oldtingying && ${2:-court} != oldyun && ${2:-court} != oldlan && ${2:-court} != oldyanqing && ${2:-court} != oldzhaolin && ${2:-court} != oldqingheng && ${2:-court} != oldlingxiao && ${2:-court} != oldhuaijin && ${2:-court} != oldlangyu && ${2:-court} != oldjiyue && ${2:-court} != oldheng && ${2:-court} != sanctuary && ${2:-court} != oldqiguang && ${2:-court} != oldxuanbo && ${2:-court} != oldzhaoying && ${2:-court} != oldlotus && ${2:-court} != oldaltar && ${2:-court} != oldregalia && ${2:-court} != cypress && ${2:-court} != oldtree && ${2:-court} != cistern && ${2:-court} != oldmire && ${2:-court} != oldchenyuan && ${2:-court} != oldhanguang && ${2:-court} != olddeep && ${2:-court} != oldabyss && ${2:-court} != oldtarn && ${2:-court} != oldcourt && ${2:-court} != columns && ${2:-court} != oldcolumns && ${2:-court} != theatre && ${2:-court} != oldtheatre && ${2:-court} != well && ${2:-court} != oldwell && ${2:-court} != gallery && ${2:-court} != oldlangying && ${2:-court} != oldqiansi && ${2:-court} != oldloft && ${2:-court} != oldnuo ) || ! ${1:-} =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ]]; then
-    echo "Usage: bash Tools/benchmark.sh LABEL [court|oldchengting|oldyihe|linting|baiyin|springs|oldsprings|oldqingbo|oldtingying|oldyanqing|oldzhaolin|oldqingheng|oldlingxiao|oldhuaijin|oldlangyu|oldjiyue|oldheng|oldlan|oldyun|sanctuary|oldqiguang|oldxuanbo|oldzhaoying|oldlotus|oldaltar|oldregalia|cypress|oldtree|cistern|oldchenyuan|oldmire|oldhanguang|olddeep|oldabyss|oldtarn|oldcourt|columns|oldcolumns|theatre|oldtheatre|well|oldwell|gallery|oldlangying|oldqiansi|oldloft|oldnuo] (1-64 letters, digits, _ or -, start with a letter or digit)" >&2
+if [[ ( $# != 1 && $# != 2 ) || ( ${2:-court} != court && ${2:-court} != oldyihe && ${2:-court} != oldchengting && ${2:-court} != oldtaiting && ${2:-court} != margin && ${2:-court} != oldmargin && ${2:-court} != linting && ${2:-court} != baiyin && ${2:-court} != springs && ${2:-court} != oldsprings && ${2:-court} != oldqingbo && ${2:-court} != oldtingying && ${2:-court} != oldyun && ${2:-court} != oldlan && ${2:-court} != oldyanqing && ${2:-court} != oldzhaolin && ${2:-court} != oldqingheng && ${2:-court} != oldlingxiao && ${2:-court} != oldhuaijin && ${2:-court} != oldlangyu && ${2:-court} != oldjiyue && ${2:-court} != oldheng && ${2:-court} != sanctuary && ${2:-court} != oldqiguang && ${2:-court} != oldxuanbo && ${2:-court} != oldzhaoying && ${2:-court} != oldlotus && ${2:-court} != oldaltar && ${2:-court} != oldregalia && ${2:-court} != cypress && ${2:-court} != oldtree && ${2:-court} != cistern && ${2:-court} != oldmire && ${2:-court} != oldchenyuan && ${2:-court} != oldhanguang && ${2:-court} != olddeep && ${2:-court} != oldabyss && ${2:-court} != oldtarn && ${2:-court} != oldcourt && ${2:-court} != columns && ${2:-court} != oldcolumns && ${2:-court} != theatre && ${2:-court} != oldtheatre && ${2:-court} != well && ${2:-court} != oldwell && ${2:-court} != gallery && ${2:-court} != oldlangying && ${2:-court} != oldqiansi && ${2:-court} != oldloft && ${2:-court} != oldnuo ) || ! ${1:-} =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ]]; then
+    echo "Usage: bash Tools/benchmark.sh LABEL [court|margin|oldmargin|oldtaiting|oldchengting|oldyihe|linting|baiyin|springs|oldsprings|oldqingbo|oldtingying|oldyanqing|oldzhaolin|oldqingheng|oldlingxiao|oldhuaijin|oldlangyu|oldjiyue|oldheng|oldlan|oldyun|sanctuary|oldqiguang|oldxuanbo|oldzhaoying|oldlotus|oldaltar|oldregalia|cypress|oldtree|cistern|oldchenyuan|oldmire|oldhanguang|olddeep|oldabyss|oldtarn|oldcourt|columns|oldcolumns|theatre|oldtheatre|well|oldwell|gallery|oldlangying|oldqiansi|oldloft|oldnuo] (1-64 letters, digits, _ or -, start with a letter or digit)" >&2
     exit 2
 fi
 E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
@@ -30,6 +30,12 @@ if [[ $room == linting || $room == baiyin || $room == springs || $room == oldspr
     if [[ $room == springs ]]; then scene+=(-JinCiOldBaiyin); fi
     if [[ $room == oldsprings ]]; then scene+=(-JinCiOldQuanting); fi
     expected='JC_BENCH point=springs input=0 save=0'
+elif [[ $room == margin || $room == oldmargin ]]; then
+    scene+=(-JinCiTaitingBench)
+    if [[ $room == oldmargin ]]; then scene+=(-JinCiOldTaiting); fi
+    expected='JC_BENCH point=margin input=0 save=0'
+elif [[ $room == oldtaiting ]]; then
+    scene+=(-JinCiOldTaiting)
 elif [[ $room == oldchengting ]]; then
     scene+=(-JinCiOldChengting)
 elif [[ $room == oldyihe ]]; then
@@ -189,21 +195,28 @@ else:
         inspect_hero(log.stem, text, hero)
         if "JC_HERON morphs=2 bones=21 collision=0" not in text:
             raise SystemExit(f"{log}: expected expressive hero {hero}")
-    if sys.argv[2] in ("oldqingbo","oldtingying","oldyanqing","oldyihe","oldchengting","court"):
+    mode=sys.argv[2]
+    epochs=("court","oldtaiting","margin","oldmargin","oldchengting")
+    if mode in epochs+("oldqingbo","oldtingying","oldyanqing","oldyihe"):
         water={"oldtingying":"M_YuZhaoWater","oldqingbo":"M_TingyingWater",
-               "oldyihe":"M_QingboWater","oldchengting":"M_YiheWater"}.get(sys.argv[2],"M_ChengtingWater")
-        if sys.argv[2] in ("oldyihe","oldchengting","court"):
-            bank="Tingying" if sys.argv[2]=="oldyihe" else "Yihe"
-            if f"JC_TINGYING bank=SM_{bank}Bank lilies=SM_{bank}Lilies wet=1" not in text:
-                raise SystemExit(f"{log}: expected {bank} bank and lilies")
-        if sys.argv[2] in ("oldchengting","court"):
+               "oldyihe":"M_QingboWater","oldchengting":"M_YiheWater",
+               "oldtaiting":"M_ChengtingWater","oldmargin":"M_ChengtingWater"}.get(mode,"M_TaitingWater")
+        if mode in epochs+("oldyihe",):
+            lilies="Tingying" if mode=="oldyihe" else "Yihe"
+            bank="Taiting" if mode in ("court","margin") else lilies
+            if f"JC_TINGYING bank=SM_{bank}Bank lilies=SM_{lilies}Lilies wet=1" not in text:
+                raise SystemExit(f"{log}: expected {bank} bank and {lilies} lilies")
+        if mode in epochs:
             lod="JC_CHENGTING bank=SM_ChengtingBank lilies=SM_ChengtingLilies shared_wet=1"
-            if (lod in text)!=(sys.argv[2]=="court"):
+            if (lod in text)!=(mode!="oldchengting"):
                 raise SystemExit(f"{log}: unexpected pond range")
-            if sys.argv[2]=="court":
-                states=[line.partition("JC_CHENGTING_RANGE ")[2] for line in text.splitlines() if "JC_CHENGTING_RANGE " in line]
-                if not states or states[-1]!="bank=1 pads=1":
-                    raise SystemExit(f"{log}: distant view has wrong ranges {states}")
+            states=[line.partition("JC_CHENGTING_RANGE ")[2] for line in text.splitlines() if "JC_CHENGTING_RANGE " in line]
+            if mode in ("court","oldtaiting") and (not states or states[-1]!="bank=1 pads=1"):
+                raise SystemExit(f"{log}: distant view has wrong ranges {states}")
+            if mode in ("margin","oldmargin"):
+                pose="JC_ART_CAMERA eye=X=-2370.000 Y=-2625.000 Z=213.500 target=X=-2046.000 Y=-2950.000 Z=171.000 fov=56.0"
+                if pose not in text or (states and states[-1]!="bank=0 pads=0"):
+                    raise SystemExit(f"{log}: incorrect margin pose or ranges {states}")
         if f"JC_YUZHAO meshes=5 water={water} leaves=12.00 scale=1.00" not in text:
             raise SystemExit(f"{log}: expected pond water {water}")
     columns="JC_CHILONG baseline original=1" if sys.argv[2] in ("oldcolumns","oldcourt") else "JC_CHILONG meshes=8 collision=0 original=0 preserved=1"

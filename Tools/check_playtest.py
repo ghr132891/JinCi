@@ -142,8 +142,8 @@ def inspect_frame(name, started, size=(1400, 850)):
 
 
 FAR_BANK = "JC_CHENGTING bank=SM_ChengtingBank lilies=SM_ChengtingLilies shared_wet=1"
-POND = "JC_YUZHAO meshes=5 water=M_ChengtingWater leaves=12.00 scale=1.00"
-BANK = "JC_TINGYING bank=SM_YiheBank lilies=SM_YiheLilies wet=1"
+POND = "JC_YUZHAO meshes=5 water=M_TaitingWater leaves=12.00 scale=1.00"
+BANK = "JC_TINGYING bank=SM_TaitingBank lilies=SM_YiheLilies wet=1"
 MIRE = "JC_MIRE mesh=SK_Futan bones=25 limbs=4 collision=0 faces=317476"
 CHENYUAN = "JC_MIRE mesh=SK_Chenyuan bones=25 limbs=4 collision=0 faces=324640"
 DEEP = "JC_MIRE mesh=SK_Deep bones=25 limbs=4 collision=0 faces=314108"

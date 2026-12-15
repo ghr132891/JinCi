@@ -306,22 +306,24 @@ class GardenTest(unittest.TestCase):
                 check.inspect_newt("cistern", invalid)
 
     def test_wet_bank_and_water(self):
-        wet = line(1, "JC_TINGYING bank=SM_YiheBank lilies=SM_YiheLilies wet=1")
+        wet = line(1, "JC_TINGYING bank=SM_TaitingBank lilies=SM_YiheLilies wet=1")
         far = line(1, "JC_CHENGTING bank=SM_ChengtingBank lilies=SM_ChengtingLilies shared_wet=1")
-        pond = line(1, "JC_YUZHAO meshes=5 water=M_ChengtingWater leaves=12.00 scale=1.00")
+        pond = line(1, "JC_YUZHAO meshes=5 water=M_TaitingWater leaves=12.00 scale=1.00")
         near = wet
         wet += far
         check.inspect_bank(wet + pond)
         check.inspect_bank((wet + pond) * 2)
         for invalid in ("", pond, wet, pond + wet, wet + pond + pond,
                         near + pond, far + pond, wet.replace("shared_wet=1","shared_wet=0") + pond,
-                        wet + pond.replace("ChengtingWater","YiheWater"),
+                        wet + pond.replace("TaitingWater","YiheWater"),
                         wet.replace("wet=1", "wet=0") + pond,
-                        wet.replace("YiheBank", "TingyingBank") + pond,
+                        wet.replace("TaitingBank","YiheBank") + pond,
+                        wet.replace("TaitingBank", "TingyingBank") + pond,
+                        wet + pond.replace("TaitingWater","ChengtingWater"),
                         wet.replace("YiheLilies", "TingyingLilies") + pond,
-                        wet + pond.replace("ChengtingWater", "QingboWater"),
-                        wet + pond.replace("ChengtingWater", "YuZhaoWater"),
-                        wet + pond.replace("ChengtingWater", "TingyingWater"),
+                        wet + pond.replace("TaitingWater", "QingboWater"),
+                        wet + pond.replace("TaitingWater", "YuZhaoWater"),
+                        wet + pond.replace("TaitingWater", "TingyingWater"),
                         wet + pond.replace("12.00", "0.00")):
             with self.subTest(sequence=invalid), self.assertRaisesRegex(ValueError, "鱼沼"):
                 check.inspect_bank(invalid)

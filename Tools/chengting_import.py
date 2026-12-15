@@ -14,7 +14,7 @@ folder = '/Game/Chengting'
 parts = ['ChengtingBank','ChengtingLilies']
 
 
-def water(apply):
+def surface_parameters():
     tide = SimpleNamespace(**vars(yihe_water._TIDE))
     # The projected footprint is cm per pixel. Stabilize grazing reflections
     # without changing the normals for nearby glints or the contact field.
@@ -27,6 +27,11 @@ return float3(R.xy,max(.0001,R.z));
     # The previous alpha function is exactly zero at and beyond this height.
     # Reject sky rays before sampling the four banks or evaluating wet stone.
     tide.shell = '[branch] if(Coord.z>=398.) return float4(0.,0.,0.,0.);\n'+tide.shell
+    return tide
+
+
+def water(apply):
+    tide = surface_parameters()
     mat = yihe_water.make_water(apply,folder=folder,name='ChengtingWater',tide=tide)
     custom = [n.get_editor_property('code') for n in g.mel.get_material_expressions(mat)
               if isinstance(n,u.MaterialExpressionCustom)]

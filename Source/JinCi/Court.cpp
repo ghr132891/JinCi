@@ -228,7 +228,7 @@ void ACourtRunner::BeginPlay()
         auto* Paving=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Yuzhao/SM_YuZhaoDeck.SM_YuZhaoDeck"));
         UStaticMesh *Shore=nullptr, *Petals=nullptr;
         UMaterialInterface* Spring=nullptr;
-        bool YihePond=false;
+        bool YihePond=false, Taiting=false;
 #if !UE_BUILD_SHIPPING
         if (!FParse::Param(FCommandLine::Get(),TEXT("JinCiOldTingying")))
 #endif
@@ -236,9 +236,18 @@ void ACourtRunner::BeginPlay()
             const auto& Edition=JinCiGarden::Variant();
             if (Edition.Yihe)
             {
-                Shore=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Yihe/SM_YiheBank.SM_YiheBank"));
                 Petals=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Yihe/SM_YiheLilies.SM_YiheLilies"));
-                Spring=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Yihe/M_YiheWater.M_YiheWater"));
+                if (Edition.Taiting)
+                {
+                    Shore=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Taiting/SM_TaitingBank.SM_TaitingBank"));
+                    Spring=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Taiting/M_TaitingWater.M_TaitingWater"));
+                    Taiting=Shore && Spring && Shore->GetMaterialIndex(TEXT("Stone"))!=INDEX_NONE;
+                }
+                if (!Taiting)
+                {
+                    Shore=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Yihe/SM_YiheBank.SM_YiheBank"));
+                    Spring=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Yihe/M_YiheWater.M_YiheWater"));
+                }
             }
             YihePond=Shore && Petals && Spring;
             if (!YihePond)
@@ -290,7 +299,7 @@ void ACourtRunner::BeginPlay()
             {
                 auto* Edge=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Chengting/SM_ChengtingBank.SM_ChengtingBank"));
                 auto* Pads=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Chengting/SM_ChengtingLilies.SM_ChengtingLilies"));
-                auto* SurfaceMat=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Chengting/M_ChengtingWater.M_ChengtingWater"));
+                auto* SurfaceMat=Taiting ? Spring : LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Chengting/M_ChengtingWater.M_ChengtingWater"));
                 if (Edge && Pads && SurfaceMat && Edge->GetMaterialIndex(TEXT("Stone"))!=INDEX_NONE)
                 {
                     // Both banks use the same wet edge. Only one range of
@@ -362,6 +371,8 @@ void ACourtRunner::BeginPlay()
     {
         Capturing=true;
         Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiTarnStudy")) ? 170 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiTaitingStudy")) ? 404 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiTaitingReel")) ? 405 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiChengtingReel")) ? 403 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiChengtingStudy")) ? 402 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiYiheStudy")) ? 400 :
@@ -463,6 +474,13 @@ void ACourtRunner::BeginPlay()
                 if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
             ArtCamera({2540,-476,341},{3168,-266,490},69);
             UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=portico input=0 save=0"));
+        }
+        else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiTaitingBench")))
+        {
+            if (auto* PC=Cast<APlayerController>(Controller))
+                if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+            ArtCamera({-2370,-2625,213.5},{-2046,-2950,171},56);
+            UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=margin input=0 save=0"));
         }
         else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiQuantingBench")))
         {
@@ -1923,7 +1941,7 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
 #if !UE_BUILD_SHIPPING
-    if (Stage>=392 && Stage<=403)
+    if (Stage>=392 && Stage<=405)
     {
         // Stay on the playable map. All cameras use the same animated foliage
         // and tide as play. The approach is loaded once after the last pond shot.
@@ -1972,7 +1990,10 @@ void ACourtRunner::TakeProof(float Dt)
             {TEXT("Causeway"),{-4593.9233,84,673.6093},{0,84,-136.42},90},
             {TEXT("Cross"),{0,0,442},{-2380,-2545,130},78},
             {TEXT("Balcony"),{1740,-860,1340},{-2090,-2660,129},76},
-            {TEXT("Glide"),{-210,310,608},{-2380,-2545,133},72}
+            {TEXT("Glide"),{-210,310,608},{-2380,-2545,133},72},
+            {TEXT("Coping"),{-1936,-2840,169},{-1906,-2956,139},43},
+            {TEXT("Ivy"),{-1820,-2823,152},{-1772,-2932,141},39},
+            {TEXT("Masonry"),{-1920,-2640,18},{-1630,-2957,-78},54}
         };
         constexpr int32 QingboCount=15;
         constexpr int32 Reel[]={1,3,5,8,12};
@@ -1984,6 +2005,8 @@ void ACourtRunner::TakeProof(float Dt)
         constexpr int32 BanksReel[]={25,28,30,31,32};
         constexpr int32 YiheViews[]={1,34,35,36,2,37,38,39,3,4,0,5,6,7};
         constexpr int32 ChengtingViews[]={1,34,35,36,2,37,38,39,3,4,0,40,41,42,5,6,7};
+        constexpr int32 TaitingViews[]={1,34,35,36,2,37,38,39,44,45,3,4,0,40,41,42,5,6,7,46};
+        constexpr int32 TaitingReel[]={38,39,44,43,5};
         constexpr int32 ChengtingReel[]={40,4,43,1,5};
         constexpr int32 YiheReel[]={1,34,37,3,5};
         const bool Movie=(Stage%2)==1;
@@ -1992,7 +2015,9 @@ void ACourtRunner::TakeProof(float Dt)
         const bool Trees=Stage==396 || Stage==397;
         const bool Pools=Stage==394 || Stage==395;
         TConstArrayView<int32> Order;
-        if (Stage==402 || Stage==403) Order=Movie ? MakeConstArrayView(ChengtingReel) : MakeConstArrayView(ChengtingViews);
+        const bool Margin=Stage==404 || Stage==405;
+        if (Margin) Order=Movie ? MakeConstArrayView(TaitingReel) : MakeConstArrayView(TaitingViews);
+        else if (Stage==402 || Stage==403) Order=Movie ? MakeConstArrayView(ChengtingReel) : MakeConstArrayView(ChengtingViews);
         else if (Yihe) Order=Movie ? MakeConstArrayView(YiheReel) : MakeConstArrayView(YiheViews);
         else if (Bankside) Order=Movie ? MakeConstArrayView(BanksReel) : MakeConstArrayView(Banks);
         else if (Trees) Order=Movie ? MakeConstArrayView(GroveReel) : MakeConstArrayView(Grove);
@@ -2028,9 +2053,10 @@ void ACourtRunner::TakeProof(float Dt)
                 UE_LOG(LogTemp,Display,TEXT("JC_QINGBO_VIEW %s frame=%d tide=%.2f"),V.Label,
                     Offset,WaterLilies.IsValid() ? WaterLilies->GetComponentLocation().Z : -999.);
             FString Name;
-            if (Stage==403)
+            if (Stage==403 || Stage==405)
             {
-                Name=FString::Printf(TEXT("Chengting/reel/Chengting_%04d.png"),Take*Count+Offset);
+                Name=Margin ? FString::Printf(TEXT("Taiting/reel/Taiting_%04d.png"),Take*Count+Offset)
+                            : FString::Printf(TEXT("Chengting/reel/Chengting_%04d.png"),Take*Count+Offset);
                 if (At==43 && FarBank.IsValid() && FarLilies.IsValid())
                 {
                     auto* PC=CastChecked<APlayerController>(Controller);
@@ -2042,9 +2068,10 @@ void ACourtRunner::TakeProof(float Dt)
                         int(FarBank->IsVisible()),int(FarLilies->IsVisible()));
                 }
             }
-            else if (Stage==402)
+            else if (Stage==402 || Stage==404)
             {
-                Name=FString::Printf(TEXT("Chengting/study/JinCi_%s.png"),V.Label);
+                Name=Margin ? FString::Printf(TEXT("Taiting/study/JinCi_%s.png"),V.Label)
+                            : FString::Printf(TEXT("Chengting/study/JinCi_%s.png"),V.Label);
                 UE_LOG(LogTemp,Display,TEXT("JC_CHENGTING_VIEW %s bank=%d pads=%d buried=%d"),V.Label,
                     int(FarBank.IsValid() && FarBank->IsVisible()),int(FarLilies.IsValid() && FarLilies->IsVisible()),
                     int(WaterLilies.IsValid() && WaterLilies->bHiddenInGame));

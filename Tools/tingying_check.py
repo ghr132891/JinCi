@@ -116,7 +116,7 @@ def check(source, *, directory=out, expected=slots, floating=lilies, on_fbx=None
         assert inspect(meshes[0], info, 'FBX', expected, floating) == refs[name], name
         if on_fbx is not None:
             on_fbx(meshes[0])
-    print('TINGYING_CHECK meshes=2 fbx=2 courses=72 degenerate=0 triangles=%d' %
+    print(f'TINGYING_CHECK meshes={len(parts)} fbx={len(parts)} courses=72 degenerate=0 triangles=%d' %
           sum(v['triangles'] for v in parts.values()))
 
 

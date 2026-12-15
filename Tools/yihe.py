@@ -15,7 +15,7 @@ out = root / 'Saved/Yihe/mesh'
 study = out / 'study.blend'
 
 
-def generate(edition='Yihe', directory=out, adapt=None):
+def generate(edition='Yihe', directory=out, adapt=None, bank_only=False):
     from yuzhao import Stonework, geo
     import yihe_shore
     import yihe_lilies
@@ -44,14 +44,20 @@ def generate(edition='Yihe', directory=out, adapt=None):
 
     g = PondStonework()
     for part, module in (('Bank', yihe_shore), ('Lilies', yihe_lilies)):
+        if bank_only and part=='Lilies':
+            continue
         key = edition+part
         corners[key] = {}
         geo.joint(key, (0,0,0))
-        module.build(adapt(g,part) if adapt else g)
+        block = adapt(g,part) if adapt else g
+        module.build(block)
+        if hasattr(block,"finish_bank"):
+            block.finish_bank()
     manifest, objects = geo.export_meshes('SM_', directory, sharp_angle=.70,
                                           corner_uv=lambda part,i: corners[part].get(i))
     # The FBX pivot follows the water component in game. Only lift the study.
-    objects[edition+'Lilies'].location.z = 125
+    if not bank_only:
+        objects[edition+'Lilies'].location.z = 125
     for area in bpy.context.screen.areas:
         if area.type == 'VIEW_3D':
             view = area.spaces.active
@@ -64,7 +70,7 @@ def generate(edition='Yihe', directory=out, adapt=None):
     print(edition.upper(), sum(m['triangles'] for m in manifest.values()), target)
 
 
-def atlas(obj):
+def atlas(obj, path=out/'T_YiheShore.png', *, bank_lanes=(0,)):
     """Project the FBX triangles including stems, shade, and folded leaves."""
     import numpy as np
     import qingbo_bank as q
@@ -72,7 +78,7 @@ def atlas(obj):
     uv = np.empty((len(mesh.loops),2),dtype=np.float32)
     mesh.uv_layers.active.data.foreach_get('uv',uv.ravel())
     assert np.isfinite(uv).all()
-    for start in ([2,4,6,8] if obj.name.endswith('Lilies') else [0]):
+    for start in ([2,4,6,8] if obj.name.endswith('Lilies') else bank_lanes):
         sample = uv[(uv[:,0]>=start) & (uv[:,0]<=start+1)]
         assert len(sample)>5000 and sample[:,1].min()>=0 and sample[:,1].max()<=1
         print('YIHE_UV',obj.name,start,len(sample))
@@ -93,7 +99,7 @@ def atlas(obj):
         pts = [((.5+(a*y-b*x)/6000.)*q.W-.5,(q.TOP-z)*q.ROWS/q.SPAN-.5,3000.-(a*x+b*y))
                for x,y,z in points]
         bank.tri(side,*pts,tint.tobytes()+bytes([255]))
-    q.write(bank,out/'T_YiheShore.png')
+    q.write(bank,path)
 
 
 def verify(publish):

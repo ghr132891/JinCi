@@ -20,12 +20,14 @@ const args = process.argv.slice(2);
 const quanting = args.includes('--quanting');
 const baiyin = args.includes('--baiyin');
 const linting = args.includes('--linting');
-const chengting = args.includes('--chengting');
+const taiting = args.includes('--taiting');
+const chengting = taiting || args.includes('--chengting');
 const yihe = chengting || args.includes('--yihe');
-assert([quanting,baiyin,linting,chengting,args.includes('--yihe')].filter(Boolean).length <= 1, '每次仅能指定一个对照版本');
+assert([quanting,baiyin,linting,taiting,args.includes('--chengting'),args.includes('--yihe')].filter(Boolean).length <= 1, '每次仅能指定一个对照版本');
 const pools = quanting || baiyin || linting;
 const verifyBeds = pools || yihe;
-const [edition, version, name] = chengting ? ['Chengting', '1.56', '澄汀'] : yihe ? ['Yihe', '1.55', '漪荷']
+const [edition, version, name] = taiting ? ['Taiting', '1.57', '苔汀']
+  : chengting ? ['Chengting', '1.56', '澄汀'] : yihe ? ['Yihe', '1.55', '漪荷']
   : linting ? ['Linting', '1.54', '林汀'] : baiyin ? ['Baiyin', '1.53', '柏荫']
   : quanting ? ['Quanting', '1.52', '泉汀'] : ['Qingbo', '1.51', '清波'];
 const temporary = join(root, 'Saved', edition, 'page');
@@ -57,6 +59,10 @@ const shots = (yihe ? [
   ['Reed', '丛生菖蒲', '近景', '从根部沿叶脊看到叶尖，比较直立的新叶和向外弯垂的老叶。'],
   ['Trail', '石岸挂藤', '近景', '沿石缝向下看，观察叶柄如何接到弯曲的藤茎上。'],
   ['Veil', '临水垂叶', '近景', '对照垂叶的卷曲和透光处，再看叶尖与石面的距离。'],
+  ...(taiting ? [
+    ['Coping', '石缘苔簇', '近景', '观察压顶石缝附近的苔簇、水痕和倒影。'],
+    ['Ivy', '石缝藤叶', '近景', '沿叶柄看叶片的弯曲、叶脉与透光。'],
+  ] : []),
   ['Glint', '鱼沼波光', '水面', '沿岸线看水中倒影，比较近处波纹与远处亮斑的大小。'],
   ['Wide', '庭院全景', '全景', '隔水望向殿前，观察浮叶和岸草在庭院中的分布。'],
   ['CourtBed', '庭中花圃', '中景', '回看石阶旁的花木，检查植株的位置和地面阴影是否一致。'],
@@ -68,6 +74,7 @@ const shots = (yihe ? [
   ['BankFull', '满水', '水岸', '看水线在岸石上落在哪里，再切换到退水中的同一机位。'],
   ['BankHalf', '退水中', '水岸', '对照石缝、垂藤和湿痕，留意水位下降后露出的岸壁。'],
   ['BankDry', '退水后', '水岸', '沿岸壁看藤叶的落点，检查退水后露出的石脚与池底。'],
+  ...(taiting ? [['Masonry', '退水石壁', '水岸', '比较露出的石壁上雨痕、藻斑与旧水位的分布。']] : []),
 ] : linting ? [
   ['Pine', '南院小柏', '中景', '看枝梢怎样向三侧展开，留意树冠间隙和石面上的阴影。'],
   ['Needle', '鳞叶分叉', '近景', '顺着有厚度的细枝看三簇折叶，比较叶片遮住天空的面积。'],
@@ -115,15 +122,15 @@ const shots = (yihe ? [
 const ids = shots.map(s => s.id);
 const W = 1600, H = 1000;
 const options = {
-  start: chengting ? 'Causeway' : linting ? 'Gold' : baiyin ? 'Avenue' : quanting ? 'Bloom' : ids[0],
-  focus: chengting ? ['Causeway', 'Wide', 'Cross', 'Balcony', 'Lily'] : yihe ? ['Lily', 'Heart', 'Reed', 'Glint', 'BankFull']
+  start: taiting ? 'Ivy' : chengting ? 'Causeway' : linting ? 'Gold' : baiyin ? 'Avenue' : quanting ? 'Bloom' : ids[0],
+  focus: taiting ? ['Ivy', 'Veil', 'Coping', 'BankHalf', 'Masonry'] : chengting ? ['Causeway', 'Wide', 'Cross', 'Balcony', 'Lily'] : yihe ? ['Lily', 'Heart', 'Reed', 'Glint', 'BankFull']
     : linting ? ['Gold', 'Fan', 'Pine', 'Verge', 'Corner']
     : baiyin ? ['Avenue', 'Bough', 'Shade', 'Glade', 'Twin']
     : quanting ? ['Bloom', 'Fern', 'Pool', 'Marker', 'Waterline'] : ['Flowers', 'Cypress', 'Glint'],
   check: false,
 };
 for (const arg of args) {
-  if (arg === '--quanting' || arg === '--baiyin' || arg === '--linting' || arg === '--yihe' || arg === '--chengting') continue;
+  if (arg === '--quanting' || arg === '--baiyin' || arg === '--linting' || arg === '--yihe' || arg === '--chengting' || arg === '--taiting') continue;
   if (arg === '--check') options.check = true;
   else if (arg.startsWith('--start=')) options.start = arg.slice(8);
   else if (arg.startsWith('--focus=')) options.focus = [...new Set(arg.slice(8).split(',').filter(Boolean))];
@@ -179,17 +186,19 @@ async function cameraLog(side) {
   const log = await readFile(source(side, 'scene.txt'), 'utf8');
   const original = !verifyBeds && side === 'before';
   const tree = original ? 'SM_Cypress' : yihe || linting || (baiyin && side === 'after') ? 'SM_BaiyinCypress' : 'SM_QingboCypress';
-  const water = chengting ? (side === 'before' ? 'M_YiheWater' : 'M_ChengtingWater') : original ? 'M_TingyingWater' : yihe && side === 'after' ? 'M_YiheWater' : 'M_QingboWater';
+  const water = taiting ? (side === 'before' ? 'M_ChengtingWater' : 'M_TaitingWater')
+    : chengting ? (side === 'before' ? 'M_YiheWater' : 'M_ChengtingWater') : original ? 'M_TingyingWater' : yihe && side === 'after' ? 'M_YiheWater' : 'M_QingboWater';
   assert(log.includes('JC_QINGBO_TREES model=' + tree) && log.includes('JC_YUZHAO meshes=5 water=' + water + ' '), side + ' 树木或水材质不符');
   if (yihe) {
     const mesh = !chengting && side === 'before' ? 'Tingying' : 'Yihe';
+    const shore = taiting && side === 'after' ? 'Taiting' : mesh;
     assert.deepEqual(log.match(/JC_TINGYING bank=[^\r\n]*/g),
-      ['JC_TINGYING bank=SM_' + mesh + 'Bank lilies=SM_' + mesh + 'Lilies wet=1'], side + ' 岸石、睡莲模型或湿痕材质不符');
+      ['JC_TINGYING bank=SM_' + shore + 'Bank lilies=SM_' + mesh + 'Lilies wet=1'], side + ' 岸石、睡莲模型或湿痕材质不符');
     assert.deepEqual(log.match(/JC_YUZHAO meshes=[^\r\n]*/g),
       ['JC_YUZHAO meshes=5 water=' + water + ' leaves=12.00 scale=1.00'], side + ' 鱼沼水面或浮叶位置不符');
   }
   assert(log.includes('LogExit: Exiting.'), side + ' 采集尚未正常退出');
-  const tide = { BankFull: 125, BankHalf: -352.5, BankDry: -830 };
+  const tide = { BankFull: 125, BankHalf: -352.5, BankDry: -830, Masonry: -830 };
   const map = new Map();
   let camera, view;
   // Read by shot name. Approach loading and frame timing may vary between runs.
@@ -222,17 +231,18 @@ async function cameraLog(side) {
     if (yihe) {
       const legacy = flags.filter(f => f.startsWith('-jinciold'));
       // Early 1.55 captures predate the new range switch.
+      if (chengting && !taiting && legacy[0] === '-jincioldtaiting') legacy.shift();
       if (!chengting && legacy[0] === '-jincioldchengting') legacy.shift();
       assert.deepEqual(legacy, side === 'before' ? ['-jinciold' + key] : [], side + ' 额外的旧版本参数');
     }
     if (chengting) {
-      const on = side === 'after';
+      const on = taiting || side === 'after';
       const far = new Set(['Causeway', 'Cross', 'Balcony']);
       assert.equal(log.includes('JC_CHENGTING bank=SM_ChengtingBank lilies=SM_ChengtingLilies shared_wet=1'), on);
       assert.deepEqual(log.match(/JC_CHENGTING_VIEW [^\r\n]+/g), ids.map(id => {
         const bank = Number(on && far.has(id));
         const pads = Number(on && (far.has(id) || id === 'Wide'));
-        return 'JC_CHENGTING_VIEW ' + id + ' bank=' + bank + ' pads=' + pads + ' buried=' + Number(id === 'BankDry');
+        return 'JC_CHENGTING_VIEW ' + id + ' bank=' + bank + ' pads=' + pads + ' buried=' + Number(id === 'BankDry' || id === 'Masonry');
       }), side + ' 远景切换或退水隐藏异常');
     }
   } else if (command && /-JinCiQingboStudy\b/i.test(command))
@@ -455,7 +465,7 @@ h2{font-size:18px}
   </div>
   <div class="viewer" id="viewer" tabindex="0" role="slider" aria-label="调整前画面所占宽度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" aria-describedby="tip" aria-busy="true">
     <div id="frames" class="frames"><div class="layer"></div></div>
-    <span class="label was">${chengting ? '漪荷 1.55' : yihe ? '林汀 1.54' : '调整前'}</span><span class="label now">${chengting ? '澄汀 1.56' : yihe ? '漪荷 1.55' : '调整后'}</span>
+    <span class="label was">${taiting ? '澄汀 1.56' : chengting ? '漪荷 1.55' : yihe ? '林汀 1.54' : '调整前'}</span><span class="label now">${taiting ? '苔汀 1.57' : chengting ? '澄汀 1.56' : yihe ? '漪荷 1.55' : '调整后'}</span>
     <div class="divider"><span class="knob"><svg width="25" height="20" viewBox="0 0 25 20"><path d="M9 5l-5 5 5 5m7-10 5 5-5 5"/></svg></span></div>
     <div id="err" role="alert"></div>
   </div>

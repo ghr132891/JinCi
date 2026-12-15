@@ -14,14 +14,28 @@ case "$mode" in
     after) water=M_QingboWater; tree=SM_QingboCypress; walk=822994; court=62932 ;;
     before) water=M_TingyingWater; tree=SM_Cypress; walk=291218; court=23132
             opts+=(-JinCiOldQingbo) ;;
-    *) echo "Usage: bash Tools/qingbo_study.sh [before|after] [--yihe|--chengting]" >&2; exit 2 ;;
+    *) echo "Usage: bash Tools/qingbo_study.sh [before|after] [--yihe|--chengting|--taiting]" >&2; exit 2 ;;
 esac
 case "${2:-}" in
+    --taiting)
+        edition=Taiting
+        shots=20
+        dir=Saved/ArtReview/1.57/$mode
+        opts=(-JinCiPortraits -JinCiTaitingStudy -JinCiVerifyBeds)
+        court=62932
+        tree=SM_BaiyinCypress
+        bank=Taiting
+        water=M_TaitingWater
+        if [[ "$mode" == before ]]; then
+            bank=Yihe
+            water=M_ChengtingWater
+            opts+=(-JinCiOldTaiting)
+        fi ;;
     --chengting)
         edition=Chengting
         shots=17
         dir=Saved/ArtReview/1.56/$mode
-        opts=(-JinCiPortraits -JinCiChengtingStudy -JinCiVerifyBeds)
+        opts=(-JinCiPortraits -JinCiChengtingStudy -JinCiVerifyBeds -JinCiOldTaiting)
         court=62932
         tree=SM_BaiyinCypress
         bank=Yihe
@@ -63,7 +77,9 @@ if grep -E 'JC_FAIL|: Error:|Fatal error:|Failed to compile Material|missing usa
 grep -F "JC_YUZHAO meshes=5 water=$water leaves=12.00 scale=1.00" "$log"
 grep -F "JC_QINGBO_TREES model=$tree" "$log"
 if [[ "$edition" != Qingbo ]]; then
-    grep -F "JC_TINGYING bank=SM_${bank}Bank lilies=SM_${bank}Lilies wet=1" "$log"
+    lilies=$bank
+    if [[ $edition == Taiting ]]; then lilies=Yihe; fi
+    grep -F "JC_TINGYING bank=SM_${bank}Bank lilies=SM_${lilies}Lilies wet=1" "$log"
 else
     grep -F "JC_GARDEN_ZONE zone=walk batches=40 triangles=$walk ready=1" "$log"
 fi
@@ -79,8 +95,11 @@ views='CourtBed Lily Rushes Glint Wide BankFull BankHalf BankDry Flowers Fern Po
 yihe=sys.argv[3]!='Qingbo'
 if yihe:
     views='Lily Heart Pad Bud Rushes Reed Trail Veil Glint Wide CourtBed BankFull BankHalf BankDry'.split()
-if sys.argv[3]=='Chengting':
+if sys.argv[3] in ('Chengting','Taiting'):
     views[-3:-3]=['Causeway','Cross','Balcony']
+if sys.argv[3]=='Taiting':
+    views[8:8]=['Coping','Ivy']
+    views.append('Masonry')
 assert re.findall(r'Tracing Screenshot "JinCi_(\w+)" taken with size: 1600 x 1000',log)==views
 assert re.findall(r'JC_QINGBO_VIEW (\w+) frame=0 tide=',log)==views
 assert re.findall(r'JC_QINGBO_VIEW Bank\w+ frame=0 tide=(-?[\d.]+)',log)==['125.00','-352.50','-830.00']
