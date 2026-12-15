@@ -53,7 +53,7 @@ class PairedCaptureTests(unittest.TestCase):
             with self.assertRaises(AssertionError):
                 pair.verify_switches(log.replace(old, new, 1))
 
-    def test_paper_reflection_blocks(self):
+    def paper_log(self):
         log = ('LogInit: Command Line: -JinCiPaperPair -JinCiTrackPair -ResX=1920 '
                '-ResY=1080 -novsync -csvGpuStats -ExecCmds="t.MaxFPS 0"\n'
                'JC_TRACK paper frames=100\nJC_LIANJING trim=1 casts=19 total=40 changed=21 reset=1\n'
@@ -63,6 +63,23 @@ class PairedCaptureTests(unittest.TestCase):
         for i, mode in enumerate(pair.ORDER):
             mat = 'Yingling' if mode else 'Jianbo'
             log += f'JC_WATER_PAIR block={i} mode={mode} bound=1 material=MID_M_{mat}Water_0\n'
+        return log
+
+    def test_roof_shadow_blocks(self):
+        log = self.paper_log().replace('-JinCiPaperPair', '-JinCiRoofPair').replace('JianboWater','YinglingWater')
+        header, *blocks = log.split('JC_WATER_PAIR ')
+        log = header + 'JC_YANYING groups=2 instances=9\n'
+        for mode, block in zip(pair.ORDER, blocks):
+            log += f'JC_WATER_PAIR {block}JC_ROOF_PAIR proxy={mode} sources=2\n'
+        self.assertTrue(pair.verify_switches(log))
+        for old, new in [('sources=2','sources=1'), ('instances=9','instances=8'),
+                         ('proxy=1','proxy=0'), ('JC_ROOF_PAIR proxy=1 sources=2',''),
+                         ('M_YinglingWater','M_JianboWater')]:
+            with self.assertRaises(AssertionError):
+                pair.verify_switches(log.replace(old,new,1))
+
+    def test_paper_reflection_blocks(self):
+        log = self.paper_log()
         self.assertTrue(pair.verify_switches(log))
         for old, new in [('M_YinglingWater', 'M_JianboWater'), ('enabled=1', 'enabled=0'),
                          ('M_JianboWater', 'M_Spring'), ('trim=1', 'trim=0')]:

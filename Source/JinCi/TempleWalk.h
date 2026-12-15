@@ -21,6 +21,7 @@ public:
     void ReflectPaper(const FTransform& Pose);
     void UpdateApron(FVector Position,bool Grounded,float Dt);
 #if !UE_BUILD_SHIPPING
+    void ProfileRoofs(bool Simplify);
     bool ProfileApron(int32 Frame,bool Shadows);
 #endif
 
@@ -34,6 +35,7 @@ private:
     UPROPERTY(Transient)
     TObjectPtr<class UMaterialInstanceDynamic> ApronControl;
 #if !UE_BUILD_SHIPPING
+    TArray<class UInstancedStaticMeshComponent*> RoofBodies,RoofProxies;
     int32 PaperFrames=0;
     class UStaticMeshComponent* ApronSheet=nullptr;
 #endif

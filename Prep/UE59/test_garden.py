@@ -29,6 +29,7 @@ PREPARED = (line(1, "JC_LINTING_BARK material=M_BaiguBark")
 SPRINGS = (TREES + PREPARED + line(1, "JC_QUANTING_POOLS count=9 material=M_HanfangWater")
            + line(1, "JC_QUANTING_LILIES count=45 mesh=SM_QuantingLily collision=0")
            + line(1, "JC_QUANTING_ZONE zone=walk workers=1 material=M_QuantingLeaf"))
+ROOFS = line(1, "JC_YANYING groups=2 instances=9")
 APRON = line(1, "JC_JIANBO material=M_YinglingWater size=796x1008 collision=0")
 LITTER = line(1, "JC_QIYE leaves=1148 seams=36")
 GRASS = LITTER + line(1, 'JC_QINGLU beds=41 blades=2870 batches=10 material=M_QiyeLeaf')
@@ -233,7 +234,7 @@ class GardenTest(unittest.TestCase):
 
     def log(self, body, rig="JC_PILGRIM mesh=SK_ShenTingMingche collision=0", columns=COLUMNS):
         path = check.PROOF / "route.txt"
-        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + columns + (SPRINGS + PAVING + STREAMS + ROOTS + GRASS + APRON if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
+        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + columns + (SPRINGS + PAVING + STREAMS + ROOTS + GRASS + APRON + ROOFS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
         return path
 
     def test_previous_trunk(self):
@@ -288,6 +289,12 @@ class GardenTest(unittest.TestCase):
         check.inspect_apron("legacy", old, legacy=True)
         with self.assertRaises(ValueError):
             check.inspect_apron("wrong", old)
+
+    def test_roof_shadows(self):
+        check.inspect_roofs("walk", PAVING + ROOFS)
+        for bad in ("", ROOFS*2, ROOFS.replace("groups=2","groups=1"), ROOFS.replace("instances=9","instances=8")):
+            with self.assertRaises(ValueError):
+                check.inspect_roofs("walk", PAVING + bad)
 
     def test_apron(self):
         first = line(2, "JC_JIANBO_STEP slot=0 x=-388.1 y=-48.1")

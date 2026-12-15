@@ -92,6 +92,13 @@ def inspect_paper_motion(name, text):
             f"{name} 纸偶倒影没有升降或转向")
 
 
+def inspect_roofs(name, text):
+    count = text.count("JC_TEMPLE_WALK pieces=")
+    rows = re.findall(r"JC_YANYING [^\r\n]+", text)
+    require(count and rows == ["JC_YANYING groups=2 instances=9"] * count,
+            f"{name} 步道屋顶投影组或实例缺失")
+
+
 def inspect_apron(name, text, *, crossing=False, legacy=False):
     count = text.count("JC_TEMPLE_WALK pieces=")
     rows = re.findall(r"JC_JIANBO [^\r\n]+", text)
@@ -236,6 +243,7 @@ def inspect_log(name, *markers, zones=("walk", "court")):
     if "walk" in zones:
         inspect_paving(name, text)
         inspect_channels(name, text)
+        inspect_roofs(name, text)
         inspect_apron(name, text, crossing=name in ("run","sneak"))
         if name in ("run","sneak"):
             inspect_paper_motion(name, text)

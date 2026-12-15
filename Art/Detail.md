@@ -363,3 +363,42 @@ ED="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Content
 ```
 
 导出器按现有树干与枝片的生成顺序拆分，核对面角坐标、UV、颜色和材质索引，共 191 棵、398,686 个三角面。调整树的拓扑或生成顺序后应同步更新导出器。导入器复用同名资产并核验数量、材质、变换、碰撞与投影，不覆盖已导入的网格。修改几何后应在干净副本内重新生成。省略 `-JinCiGroveApply` 可只读检查已分区的地图和导出的清单。成功时输出 `JC_GROVE_OK`。
+
+## 1.71 檐影 · 山门至献殿的屋顶投影
+
+从山门朝水镜台走，日光会把屋角投到院墙和石路上。步道上的三座主门楼、四座侧门和北侧亭屋共用八个上层屋顶，水镜台另有一道下檐。九处屋面都保留原来的可见瓦垄、瓦当、山花、翘角与材质。承重柱、梁架、人物和树冠各自投影，日光角度、级联距离和分区规则保持原值。简化只作用于这两种网格在步道上的动态阴影。
+
+| 部位 | 原网格 | 只投影的网格 | 单件 LOD0 三角面 | 原轴点，厘米 |
+| --- | --- | --- | ---: | --- |
+| 上层 | SM_XianDian_Roof | SM_YanyingRoof | 152,748 → 19,884 | (−4825, 0, 410) |
+| 下檐 | SM_ShengMu_Eaves | SM_YanyingSkirt | 206,096 → 16,656 | (4510, 0, 150) |
+
+[生成器](../Tools/yanying_roofs.py) 沿用原屋面曲线，用三条连续的弧形构件近似密排的瓦口和椽头。UE 导入后，局部包围盒的水平边界相差 3 厘米，最高点相同，下缘最多相差 5.8 厘米。包围盒只校验整体尺寸和轴点，无法约束每一块瓦的投影。斜照下仍可看到少量边缘变化。
+
+[步道装配](../Source/JinCi/TempleWalk.cpp) 让两个隐藏的实例组件沿用原批次变换。组件关闭碰撞、重叠事件、导航和距离场光照。注册成功且实例数一致后才关闭对应原件的投影。离开步道时随原批次回收。开发版使用 `-JinCiOldYanying` 恢复原投影并保留映伶水面。
+
+### 复拍与核验
+
+```bash
+set -e
+for side in before after serial
+do
+    bash Tools/quanting_study.sh "$side" --yanying
+done
+node Tools/qingbo_compare.mjs --yanying --check
+```
+
+生成 `Saved/ArtReview/JinCi-Yanying-1.71.html`。17 个机位均为 1600 × 1000，核对相机、40 批植被、浅池材质、纸偶动态和投影组。新加的山门、台后、侧门、檐下和长影五个机位，任一 RGB 通道变化超过 8 级的像素占 0.013% 至 0.154%。水镜台正面为 1.649%，同版改用串行生成植被复拍也有 1.535%，两组差异中有 21,491 个像素重叠。该镜头不能把全部变化归因于檐影。检查器以同版复拍差异加 0.5 个百分点为阈值，上限 4%，用于发现大面积漏光。局部细节仍需拖动分界线检查。帧耗见[性能记录](Performance.md)。
+
+### 生成与导入
+
+项目已包含两件 UE 资产。以下命令在工程根目录运行。导入脚本只补缺件，对已有资产只核验。省略 `-JinCiYanyingApply` 可只读复验。
+
+```bash
+set -e
+/Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --python-exit-code 1 --python Tools/yanying_roofs.py
+E="/Users/Shared/Epic Games/UE_5.9/Engine"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+    -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail -JinCiYanyingApply \
+    -run=pythonscript -script="$PWD/Tools/yanying_import.py" -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+```

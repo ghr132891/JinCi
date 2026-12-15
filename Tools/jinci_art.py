@@ -121,7 +121,14 @@ def roof(x,y,z,d,w,rise,stop,cap=True,pitch=24,ornament=None):
                 if (along and sign<0) or (not along and sign>0): p.reverse()
                 add(p,[(0,1,2,3)],tint(tile,rng.uniform(.88,1.13)))
                 add([(a,b,c-21) for a,b,c in p],[(3,2,1,0)],tea)
-        for f in range(-int((across-8)/pitch),int((across-8)/pitch)+1):
+        # A shadow-only roof keeps the hip and ridge profiles. Replace the
+        # dense tiled edge and rafters by a continuous swept fascia.
+        rows=int((across-8)/pitch) if pitch else -1
+        if not pitch:
+            for u,h,b,t in [(-5,-4,17,22),(35,-54,20,19),(211 if not cap else 110,-93,44,33)]:
+                line=[xyz((across-abs(u))*(i/24-1),u,h) for i in range(49)]
+                for start,end in zip(line,line[1:]): beam(start,end,b,t,wood)
+        for f in range(-rows,rows+1):
             v=f*pitch
             limit=span if abs(v)<across-stop else across-abs(v)
             if limit<7: continue
@@ -165,7 +172,8 @@ def roof(x,y,z,d,w,rise,stop,cap=True,pitch=24,ornament=None):
             h=ht(d-abs(a))-ht(stop)
             box(x+a,end,ht(stop)+h/2,2*(d-stop)/33,20,h,red if k%2 else wood)
         for sx in [-1,1]:
-            tube([(x+sx*(d-u),end,ht(u)+15) for u in stations if u>=stop],22,jade)
+            edge=[(x+sx*(d-u),end,ht(u)+15) for u in stations if u>=stop]
+            if len(edge)>1: tube(edge,22,jade)
             beam((x,end,ht(d)-58),(x+sx*(d-stop),end,ht(stop)-30),32,34,ochre)
         box(x,end,ht(stop),2*(d-stop),64,55,tea)
         # Chiwei: upswept ceramic tails with a gilt lip and central spiral.

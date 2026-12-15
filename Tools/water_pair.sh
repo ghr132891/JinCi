@@ -13,11 +13,15 @@ case "${2:-water}" in
     track) args=(-JinCiShadowPair -JinCiTrackPair) ;;
     canopy) args=(-JinCiCanopyPair); out=Saved/Yuancui ;;
     walk) args=(-JinCiCanopyPair -JinCiTrackPair); out=Saved/Yuancui ;;
+    roof) args=(-JinCiRoofPair); out=Saved/Yanying ;;
+    avenue) args=(-JinCiRoofPair -JinCiTrackPair); out=Saved/Yanying ;;
     paper) args=(-JinCiPaperPair); out=Saved/Yingling ;;
     crossing) args=(-JinCiPaperPair -JinCiTrackPair); out=Saved/Yingling ;;
-    *) echo 'Use water, shadows, track, canopy, walk, paper or crossing'; exit 2 ;;
+    *) echo 'Use water, shadows, track, canopy, walk, paper, crossing, roof or avenue'; exit 2 ;;
 esac
-if [[ $out != Saved/Yingling ]]; then args+=(-JinCiOldYingling); fi
+if [[ $out == Saved/Yingling ]]; then args+=(-JinCiOldYanying)
+elif [[ $out != Saved/Yanying ]]; then args+=(-JinCiOldYingling)
+fi
 mkdir -p "$out"
 log="$out/$1.log"
 csv="$out/$1.csv"

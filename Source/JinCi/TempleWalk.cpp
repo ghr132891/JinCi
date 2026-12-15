@@ -206,6 +206,25 @@ void ATempleWalk::UpdateApron(FVector Position,bool Grounded,float Dt)
 #if !UE_BUILD_SHIPPING
 CSV_DEFINE_CATEGORY(JinCiWater,true);
 
+// Both meshes stay registered during the paired capture. Toggle just the
+// shadow source, leaving the visible pass, water and vegetation untouched.
+void ATempleWalk::ProfileRoofs(bool Simplify)
+{
+    if (RoofBodies.Num()!=2 || RoofProxies.Num()!=2)
+    {
+        UE_LOG(LogTemp,Error,TEXT("JC_FAIL roof casters not loaded"));
+        return;
+    }
+    if (bool(RoofProxies[0]->CastShadow)==Simplify) return;
+    for (int32 I=0;I<2;++I)
+    {
+        RoofBodies[I]->SetCastShadow(!Simplify);
+        RoofProxies[I]->SetCastShadow(Simplify);
+        check(RoofBodies[I]->CastShadow!=RoofProxies[I]->CastShadow);
+    }
+    UE_LOG(LogTemp,Display,TEXT("JC_ROOF_PAIR proxy=%d sources=2"),int32(Simplify));
+}
+
 bool ATempleWalk::ProfileApron(int32 Frame,bool Shadows)
 {
     if (!ApronSheet || !ApronWater)
@@ -910,6 +929,7 @@ void ATempleWalk::Build()
         UE_LOG(LogTemp,Display,TEXT("JC_QUANTING_LILIES count=%d mesh=%s collision=%d"),
             Mesh->GetInstanceCount(),*Lily->GetName(),int32(Mesh->GetCollisionEnabled()));
     }
+    int32 ShadowGroups=0,ShadowInstances=0;
     for (int I=0;I<WalkBatchCount;++I)
     {
         const auto& Group=Batch[I];
@@ -932,9 +952,48 @@ void ATempleWalk::Build()
         else if (I%TintCount!=Native) Mesh->SetMaterial(0,Surfaces[I%TintCount]);
         if (I/TintCount==Shades) Mesh->SetMaterial(2,Surfaces[Flame]);
         Mesh->AddInstances(Group,false,false,false);
+        if (Style.Yanying && (Type==Roof || Type==Eaves))
+        {
+            // The smoothed fascia follows the original curved tile bed in the
+            // same pivot space. Failure must keep the detailed roof casting.
+            const TCHAR* Path=Type==Roof ? TEXT("/Game/Yanying/SM_YanyingRoof.SM_YanyingRoof") :
+                TEXT("/Game/Yanying/SM_YanyingSkirt.SM_YanyingSkirt");
+            if (auto* Shape=LoadObject<UStaticMesh>(nullptr,Path))
+            {
+                auto* Proxy=NewObject<UInstancedStaticMeshComponent>(this);
+                Proxy->SetupAttachment(RootComponent);
+                Proxy->SetMobility(EComponentMobility::Movable);
+                Proxy->SetStaticMesh(Shape);
+                Proxy->SetCanEverAffectNavigation(false);
+                Proxy->SetGenerateOverlapEvents(false);
+                Proxy->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+                Proxy->SetAffectDistanceFieldLighting(false);
+                Proxy->SetHiddenInGame(true);
+                Proxy->SetCastHiddenShadow(true);
+                Proxy->SetCastShadow(true);
+                Proxy->AddInstances(Group,false,false,false);
+                Proxy->RegisterComponent();
+                if (Proxy->IsRegistered() && Proxy->GetInstanceCount()==Group.Num())
+                {
+                    Mesh->SetCastShadow(false);
+                    Parts.Add(Proxy);
+                    ++ShadowGroups;
+                    ShadowInstances+=Group.Num();
+#if !UE_BUILD_SHIPPING
+                    RoofBodies.Add(Mesh);
+                    RoofProxies.Add(Proxy);
+#endif
+                }
+                else Proxy->DestroyComponent();
+            }
+        }
         Mesh->RegisterComponent();
         Parts.Add(Mesh);
         Instances+=Group.Num();
+    }
+    if (Style.Yanying)
+    {
+        UE_LOG(LogTemp,Display,TEXT("JC_YANYING groups=%d instances=%d"),ShadowGroups,ShadowInstances);
     }
     if (Paved) UE_LOG(LogTemp,Display,TEXT("JC_QINGJIE strips=%d slabs=%d triangles=%d"),Strips,Slabs,40*Slabs);
     Built=true;

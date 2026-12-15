@@ -373,6 +373,7 @@ void ACourtRunner::BeginPlay()
         Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiTarnStudy")) ? 170 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiCuiyuReel")) ? 423 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiShuyingStudy")) ? 422 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiYanyingStudy")) ? 418 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiYinglingStudy")) ? 418 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiYinglingReel")) ? 419 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiJianboStudy")) ? 418 :
@@ -510,7 +511,8 @@ void ACourtRunner::BeginPlay()
             ShadowPair=FParse::Param(FCommandLine::Get(),TEXT("JinCiShadowPair"));
             CanopyPair=FParse::Param(FCommandLine::Get(),TEXT("JinCiCanopyPair"));
             PaperPair=FParse::Param(FCommandLine::Get(),TEXT("JinCiPaperPair"));
-            TrackPair=(ShadowPair || CanopyPair || PaperPair) && FParse::Param(FCommandLine::Get(),TEXT("JinCiTrackPair"));
+            RoofPair=FParse::Param(FCommandLine::Get(),TEXT("JinCiRoofPair"));
+            TrackPair=(ShadowPair || CanopyPair || PaperPair || RoofPair) && FParse::Param(FCommandLine::Get(),TEXT("JinCiTrackPair"));
             if (TrackPair)
             {
                 UE_LOG(LogTemp,Display,TEXT("JC_TRACK paper frames=100"));
@@ -1735,7 +1737,7 @@ void ACourtRunner::Tick(float Dt)
     if (FixedView) PC->SetControlRotation(FRotator(-10,0,0));
     else if ((!Testing || ArchiveTest || GamepadTest) && !Capturing) Controls(*PC,Dt);
 #if !UE_BUILD_SHIPPING
-    if (FixedView && WalkIn && (WaterPair || ShadowPair || CanopyPair || PaperPair))
+    if (FixedView && WalkIn && (WaterPair || ShadowPair || CanopyPair || PaperPair || RoofPair))
     {
         if (TrackPair)
         {
@@ -1743,7 +1745,8 @@ void ACourtRunner::Tick(float Dt)
             const int32 Phase=TestInput<120 ? 0 : (TestInput-120)%100;
             SetActorLocation({-20450.+Phase*8.,-133.,3692.15},false,nullptr,ETeleportType::TeleportPhysics);
         }
-        ProfileTrim=WalkIn->ProfileApron(TestInput++,ShadowPair || CanopyPair);
+        ProfileTrim=WalkIn->ProfileApron(TestInput++,ShadowPair || CanopyPair || RoofPair);
+        if (RoofPair) WalkIn->ProfileRoofs(ProfileTrim);
     }
 #endif
     // Keep the movement component and gameplay clocks in sync even when
@@ -2158,7 +2161,12 @@ void ACourtRunner::TakeProof(float Dt)
             {TEXT("Crook"),{-15305,-4568,3720},{-15058,-4740,3778},51},
             {TEXT("Canopy"),{-12610,-3162,3718},{-12410,-2850,3780},60},
             {TEXT("ShadeTree"),{-13650,-3030,3775},{-12410,-2850,3760},67},
-            {TEXT("Rim"),{-14760,-5170,3790},{-15058,-4740,3900},43}
+            {TEXT("Rim"),{-14760,-5170,3790},{-15058,-4740,3900},43},
+            {TEXT("GateShade"),{-30480,110,3770},{-29010,60,3680},75},
+            {TEXT("EaveLight"),{-17940,560,3760},{-18920,0,3980},74},
+            {TEXT("WingPath"),{-15850,1450,3760},{-16200,2790,3690},72},
+            {TEXT("RoofEdge"),{-15280,3800,3770},{-15840,2900,3605},75},
+            {TEXT("LongShade"),{-16740,-220,3780},{-14580,2150,3555},72}
         };
         constexpr int32 QingboCount=15;
         constexpr int32 Reel[]={1,3,5,8,12};
@@ -2199,6 +2207,8 @@ void ACourtRunner::TakeProof(float Dt)
         constexpr int32 QiyeViews[]={77,68,67,71,69,70,73,75,76,29,78,30,32,24,13,14};
         constexpr int32 QiyeReel[]={67,68,77,78,30};
         const bool Litter=Stage==416 || Stage==417;
+        const bool RoofStudy=Stage==418 && FParse::Param(FCommandLine::Get(),TEXT("JinCiYanyingStudy"));
+        constexpr int32 RoofViews[]={79,80,81,82,83,84,85,86,32,24,13,14,91,92,93,94,95};
         constexpr int32 JianboViews[]={79,80,81,82,83,84,85,86,32,24,13,14};
         constexpr int32 JianboReel[]={79,80,81,82,86};
         const bool Theatre=Stage==418 || Stage==419;
@@ -2206,6 +2216,7 @@ void ACourtRunner::TakeProof(float Dt)
         constexpr int32 CuiyuReel[]={25,26,87,90,89};
         const bool Boughs=Stage==422 || Stage==423;
         if (Boughs) Order=Movie ? MakeConstArrayView(CuiyuReel) : MakeConstArrayView(ShuyingViews);
+        else if (RoofStudy) Order=MakeConstArrayView(RoofViews);
         else if (Theatre) Order=Movie ? MakeConstArrayView(JianboReel) : MakeConstArrayView(JianboViews);
         else if (Litter) Order=Movie ? MakeConstArrayView(QiyeReel) : MakeConstArrayView(QiyeViews);
         else if (Blades) Order=Movie ? MakeConstArrayView(QingluReel) : MakeConstArrayView(QingluViews);
@@ -2266,6 +2277,7 @@ void ACourtRunner::TakeProof(float Dt)
                 }
             }
             else if (Boughs) Name=FString::Printf(TEXT("Shuying/study/JinCi_%s.png"),V.Label);
+            else if (RoofStudy) Name=FString::Printf(TEXT("Yanying/study/JinCi_%s.png"),V.Label);
             else if (Theatre && !Movie)
                 Name=FParse::Param(FCommandLine::Get(),TEXT("JinCiYinglingStudy")) ?
                     FString::Printf(TEXT("Yingling/study/JinCi_%s.png"),V.Label) :
