@@ -21,6 +21,9 @@ WALK = line(1, "JC_GARDEN_ZONE zone=walk batches=40 triangles=822994 ready=1 bui
 BEDS = line(824, "JC_GARDEN_ZONE zone=court batches=8 triangles=62932 ready=1 build_ms=2.256")
 CYPRESS = line(0, "JC_QINIAN ready=1 meshes=3 collision=0 original=0")
 COLUMNS = line(0, "JC_CHILONG meshes=8 collision=0 original=0 preserved=1")
+SPRINGS = (line(1, "JC_QUANTING_POOLS count=9 material=M_QuantingWater")
+           + line(1, "JC_QUANTING_LILIES count=45 mesh=SM_QuantingLily collision=0")
+           + line(1, "JC_QUANTING_ZONE zone=walk workers=1 material=M_QuantingLeaf"))
 ROUTE = APPROACH + WALK + COURT + BEDS
 
 
@@ -130,8 +133,20 @@ class GardenTest(unittest.TestCase):
 
     def log(self, body, rig="JC_PILGRIM mesh=SK_ShenTingMingche collision=0", columns=COLUMNS):
         path = check.PROOF / "route.txt"
-        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + columns + body + "LogExit: Exiting.\n")
+        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + columns + (SPRINGS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
         return path
+
+    def test_springs(self):
+        check.inspect_springs("walk", SPRINGS)
+        for field in ("count=9", "count=45", "SM_QuantingLily", "collision=0", "workers=1",
+                      "M_QuantingWater", "M_QuantingLeaf"):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                check.inspect_springs("walk", SPRINGS.replace(field, "missing"))
+        legacy = (line(1, "JC_QUANTING_POOLS count=9 material=M_Spring")
+                  + line(1, "JC_QUANTING_ZONE zone=walk workers=0 material=M_QingboLeaf"))
+        check.inspect_springs("baseline", legacy, legacy=True)
+        with self.assertRaises(ValueError):
+            check.inspect_springs("walk", SPRINGS + legacy)
 
     def test_column_display_and_collision(self):
         for bad in ("", line(0, "JC_CHILONG baseline original=1"),

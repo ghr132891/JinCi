@@ -7,6 +7,42 @@
 - **南院**　草穗和浅色花灌木集中于水岸，三座小池外围用山石收边。两杯、石拱门与三块刻度碑前保留操作空间。
 - **主庭院**　以既有古柏为主，只为献殿台脚、廊下与池沿补少量地被，避开桥面和退水区域。
 
+## 1.52 泉汀 · 九座浅池
+
+从水镜台沿石道向东走，先看两侧狭长反照池，再转到北院看亭柱与台基。走到南院三块刻度碑前，沿池边斜看睡莲。九座镶石边的池子使用各自的池心与长宽计算水色和倒影。三条水渠、纸上教学、献殿前的鱼沼和退水路线沿用原来的表现与规则。
+
+- **花和浮叶**　每池五组，保留原花标中心。每组有四片开裂的浮叶、六片萼、三十瓣主花、十八根花蕊和一枚侧苞。45 组共用[一个网格](JinCi_QuantingLily.blend)和一个材质槽，按池位与序号改变旋转和尺寸。单组 3,964 个三角面，使用一个实例化组件。叶面单独展开，压低逆光下的硬亮折线，保留放射状叶脉。花茎从水下伸出，无导航、重叠事件或碰撞。
+- **水面**　[浅池材质](../Tools/quanting_water.py)用两层不同方向的法线带动水纹。池岸附近的水色能看到泥沙纹理，浮叶边和水草根部有局部压暗。近处花冠、花苞用简化的椭球估算倒影。调整[摆放](../Source/JinCi/TempleWalk.cpp)或[叶盘](../Tools/quanting_lily.py)的中心和尺寸时，需要同步更新材质里的位置。墙、池唇、刻度碑和亭柱用简化轮廓，远处借用庭院环境图。不会映出移动人物、碑文字形或所有建筑细节。
+- **岸边**　[地被材质](../Tools/quanting_leaf.py)将草叶、苔土、石面、花瓣分开处理。叶脉和卷边按像素覆盖范围淡出，叶尖受风，茎、石头与地面固定。两院大柏的枝叶模型沿用清波版。
+
+### 实机复拍
+
+在工程根目录执行。开发版加 `-JinCiOldQuanting` 可回看 1.51。单独加 `-JinCiSerialBeds` 保持新版外观并切回串行生成，供排查首次构建时间。两项控制均不写入存档。
+
+```bash
+bash Tools/quanting_study.sh before
+bash Tools/quanting_study.sh after
+node Tools/qingbo_compare.mjs --quanting --start=Bloom --focus=Bloom,Marker,Fern,Pavilion,Pool --check
+bash Tools/qingbo_reel.sh --quanting
+```
+
+对照页在 `Saved/ArtReview/JinCi-Quanting-1.52.html`，短片在 `Saved/ArtReview/JinCi-Quanting-1.52.mp4`。14 组画面均从精细地图拍摄，复核机位、水位和 48 组种植带的网格、包围球与碰撞记录。校验将负值 UV 统一为固定表面，不比较材质分类编码。短片每镜 90 帧，每秒 30 帧，按固定步长录制。[性能记录](Performance.md)另用不限帧率的固定机位采样。
+
+### 重建与回读
+
+工程已含 [UE 资源](../Content/Quanting)。下列 Blender 命令将 FBX 和清单写入 `Saved/Quanting/mesh`，保留 Art 中的主文件。UE 命令默认只读，需生成缺失的资产时添加 `-JinCiQuantingApply`。输出文件存在时会检查已有资源。
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 -P Tools/quanting_lily.py
+E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
+for part in leaf water lily_import; do
+  "$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+    '-ini:Engine:[ConsoleVariables]:Interchange.FeatureFlags.Import.FBX=False' \
+    -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail \
+    -run=pythonscript -script="$PWD/Tools/quanting_$part.py" -unattended -nullrhi -nosound -nop4
+done
+```
+
 ## 1.51 清波 · 山门与两院
 
 从山门进场，先沿石道看柏树间透出的天空，再进北院看阶前花丛，最后绕到南院，贴近三座水池观察蒲穗。树位、台阶、听音砖与渠尺没有移动。殿北的周柏和撑天柏仍沿用原模型。
@@ -49,7 +85,7 @@ done
 
 工程模块与项目启用 `ProceduralMeshComponent`。生成 `AGardenLife` 后调用一次 `Build()` 检查共享材质，此时没有种植网格。`Ready()` 在初始化成功且所有已请求区域的组件数、注册、材质、分段与无碰撞状态都符合预期时返回 true。尚未进入的区域不参与检查。
 
-游戏层通过 `Refresh(Approach, Enabled, Fast)` 控制显示。首次显示某一区域时在游戏线程同步生成，后续切换保留组件、复用网格。状态不变时直接返回。
+游戏层通过 `Refresh(Approach, Enabled, Fast)` 控制显示。首次显示某一区域时在该帧完成网格生成与注册，后续切换保留组件、复用网格。状态不变时直接返回。
 
 | 场景 | Approach | Enabled | 首次显示时生成 |
 | --- | --- | --- | --- |
@@ -57,9 +93,9 @@ done
 | 直达献殿或从序章进入主庭院 | false | true | `court`，4 片种植带，8 组 |
 | 室内等关闭时段 | 任意 | false | 无，隐藏所有已生成组件 |
 
-每片种植带按近景草叶、中景石丛、枝叶遮罩、树皮合并，每类至多一个网格组件。主庭院已有大树，只生成前两类。四类中心裁剪距离分别以 49、76、127、127 米为基准，半径超过 20 米的长条批次增加相应余量。地被使用 `/Game/Qingbo/M_QingboLeaf`，树梢和树皮使用 `/Game/Detail/Materials/` 下的 M_Spray 和 M_Bark。枝叶遮罩沿 UV 从根部向梢端展开。外层颜色较亮，根部与石底用深色顶点模拟遮蔽。
+每片种植带按近景草叶、中景石丛、枝叶遮罩、树皮合并，每类至多一个网格组件。主庭院已有大树，只生成前两类。四类中心裁剪距离分别以 49、76、127、127 米为基准，半径超过 20 米的长条批次增加相应余量。地被使用 `/Game/Quanting/M_QuantingLeaf`，树梢和树皮使用 `/Game/Detail/Materials/` 下的 M_Spray 和 M_Bark。枝叶遮罩沿 UV 从根部向梢端展开。外层颜色较亮，根部与石底用深色顶点模拟遮蔽。
 
-首次构建时，每个区域为各层准备一组临时顶点和索引数组。容量按当前最大种植带预留，后续新增植物仍可继续扩容。每带使用独立随机种子。`SetProcMeshSection` 拷贝完成后，下一带会清空数组内容并重置包围盒，沿用已有容量。全部种植带完成后释放整组临时数组。叶片各段按弯曲方向和卷边计算法线。
+山门区域给每片种植带分配独立的随机种子和网格数组。十个任务并行生成顶点、索引和局部边界，不访问场景对象。游戏线程按原顺序等待各带完成，用 `SetProcMeshSection` 设置可见性与边界，在注册组件前转移两个数组的所有权。已完成的种植带可以在其余任务仍运行时开始注册。主庭院四片小种植带仍串行生成，复用临时数组并复制到各组件。叶片各段按弯曲方向和卷边计算法线。
 
 不启用 Tick、碰撞、重叠事件、导航或距离场光照。精细档开启种植带投影，流畅档（`Fast=true`）关闭程序化植被投影。枝叶不会阻断移动、镜头和敌人视线检测。叶根 UV 的 V 为 1，叶尖为 0。负 UV 标明石块、花茎等固定部分。
 
@@ -71,8 +107,8 @@ done
 
 | 字段 | 计时范围 |
 | --- | --- |
-| `generate_ms` | 准备临时数组和按种植带生成几何 |
-| `copy_ms` | `SetProcMeshSection` 整次调用，包括网格拷贝及组件内部更新 |
+| `generate_ms` | 串行模式统计网格生成。并行模式统计提交任务与等待完成的游戏线程耗时，后台执行与注册可以重叠 |
+| `copy_ms` | 写入组件的耗时。山门并行模式转移数组所有权，其余模式复制网格 |
 | `register_ms` | `RegisterComponent` 在游戏线程的同步耗时 |
 | `other_ms` | 网格重新定中心、组件创建与配置、临时数组释放、注册校验等剩余工作 |
 

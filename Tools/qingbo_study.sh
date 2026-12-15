@@ -6,7 +6,7 @@ E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
 ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 mode=${1:-after}
 dir=Saved/ArtReview/1.51/$mode
-opts=(-JinCiPortraits -JinCiQingboStudy)
+opts=(-JinCiOldQuanting -JinCiPortraits -JinCiQingboStudy)
 case "$mode" in
     after) water=M_QingboWater; tree=SM_QingboCypress; walk=822994; court=62932 ;;
     before) water=M_TingyingWater; tree=SM_Cypress; walk=291218; court=23132

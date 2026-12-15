@@ -18,6 +18,8 @@ UE 5.9.0 C++ 第三人称动作解谜原型。新旅程从山门开始，经水�
 
 两条支线可分别完成。走水宫能取得铜楔与蓑衣，走高梁能布置盘龙柱。净化邑姜之影后，可回访庭院或在殿前按 E 独立重演。高梁侧廊和独立绕行窄道、完整结算和演出、按键重映射、单独删除旅程与发行包尚未完成。
 
+**1.52　泉汀**　从水镜台走到南院，九座浅池里共有 45 组睡莲。俯看浮叶的细脉和花苞，沿水面看碑影与亭柱。首次进山门时，十片种植带并行生成。开发版加 `-JinCiOldQuanting` 回看清波版。[场景与复拍](Art/GardenLife.md) · [睡莲源模型](Art/JinCi_QuantingLily.blend) · [UE 资产](Content/Quanting) · [性能实测](Art/Performance.md)
+
 **1.51　清波**　从山门沿石道走向水镜台，可以看见大柏分枝、树根旁的蕨草和阶前的白花。绕进南院看蒲穗，到献殿看廊柱与石岸的倒影随水位变化。开发版加 `-JinCiOldQingbo` 回看上一版场景。[树木与花草](Art/GardenLife.md) · [柏树源模型](Art/JinCi_QingboCypress.blend) · [水面和反射范围](Art/Detail.md) · [UE 资产](Content/Qingbo)
 
 **1.50　沈汀 · 明澈**　存档这一阶段的[角色源模型](Art/JinCi_ShenTingMingche.blend)和[骨骼网格与四种材质](Content/Mingche)。开发版加 `-JinCiOldYanqing` 可切回砚青版。

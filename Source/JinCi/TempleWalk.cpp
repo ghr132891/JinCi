@@ -4,6 +4,7 @@
 #include "Components/PointLightComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
 
 namespace WalkGarden
@@ -101,15 +102,37 @@ void ATempleWalk::Build()
         L->SetCastShadows(false);
         L->RegisterComponent();
     };
-    // The spring shader uses the non-instanced vertex factory. Keep these
-    // large reflecting sheets separate from the small solid masonry batches.
-    auto Water=[&](FVector P,double X,double Y)
+    // Keep the three channels and the paper lesson on their original material.
+    // Only the nine rimmed pools have local depth, lilies and bank reflections.
+    auto* PoolSurface=Surfaces[Spring].Get();
+#if !UE_BUILD_SHIPPING
+    if (!FParse::Param(FCommandLine::Get(),TEXT("JinCiOldQuanting")) &&
+        !FParse::Param(FCommandLine::Get(),TEXT("JinCiOldQingbo")))
+#endif
+    {
+        if (auto* M=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Quanting/M_QuantingWater.M_QuantingWater")))
+            PoolSurface=M;
+    }
+    const bool Bare=FParse::Param(FCommandLine::Get(),TEXT("JinCiBare"));
+    int32 Pools=0;
+    auto Water=[&](FVector P,double X,double Y,bool Rimmed=false)
     {
         auto* Sheet=NewObject<UStaticMeshComponent>(this);
         Sheet->SetupAttachment(RootComponent);
         Sheet->SetMobility(EComponentMobility::Movable);
         Sheet->SetStaticMesh(Shapes[Block]);
         Sheet->SetMaterial(0,Surfaces[Spring]);
+        if (Rimmed)
+        {
+            if (PoolSurface==Surfaces[Spring]) ++Pools;
+            else if (auto* Surface=Sheet->CreateDynamicMaterialInstance(0,PoolSurface))
+            {
+                // Centimetres. XY is the centre, ZW are the half-extents.
+                Surface->SetVectorParameterValue(TEXT("PoolBox"),FLinearColor(P.X,P.Y,.5*X,.5*Y));
+                if (Bare) Surface->SetScalarParameterValue(TEXT("Reeds"),0.f);
+                ++Pools;
+            }
+        }
         Sheet->SetRelativeTransform(FTransform(FQuat::Identity,Base+P-Up*4,FVector(X,Y,8)*.01).GetRelativeTransform(Space));
         Sheet->SetCanEverAffectNavigation(false);
         Sheet->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -443,9 +466,13 @@ void ATempleWalk::Build()
     Light({-19553,356,337},Cool,1200,675);
 
     // Pools frame the axial road without cutting across its side entries.
+    auto* Lily=PoolSurface!=Surfaces[Spring].Get() ?
+        LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Quanting/SM_QuantingLily.SM_QuantingLily")) : nullptr;
+    if (!Lily) PoolSurface=Surfaces[Spring].Get();
+    TArray<FTransform> Flowers;
     auto Pool=[&](FVector P,double Length,double Span)
     {
-        Water(P+Up*3.2,Length,Span);
+        Water(P+Up*3.2,Length,Span,true);
         for (double S : {-1.,1.})
         {
             Box(P+FVector(0,S*Span*.5,7),{Length+42,43,23},SlateTrim);
@@ -456,6 +483,14 @@ void ATempleWalk::Build()
         {
             const double Angle=I*85.;
             const FVector C=P+FVector(I*Length*.168,Span*.28*FMath::Sin(Angle),6);
+            if (Lily)
+            {
+                // Keep the pad footprints in quanting_water.py aligned with the instances.
+                const double Phase=I*2.39996323+P.X*.0021+P.Y*.0037;
+                const double Scale=.88+.1*FMath::Cos(Phase*1.73)+.035*I;
+                Flowers.Add(FTransform(FQuat(Up,Phase),Base+C-Up*2.8,FVector(Scale)).GetRelativeTransform(Space));
+                continue;
+            }
             Post(C,54+4*I,3,InlaidJade);
             for (int J=0;J<8;++J)
             {
@@ -586,11 +621,29 @@ void ATempleWalk::Build()
             Box({X,-7854,88.+I*42},{174,6,8},InlaidJade);
     }
     Pool({-12650,-4000,0},3810,1460);
+    UE_LOG(LogTemp,Display,TEXT("JC_QUANTING_POOLS count=%d material=%s"),Pools,*PoolSurface->GetName());
     Place(TunnelArch,{-10520,-5600,0},FVector(1.23));
     Solid({-10520,-5600,582},{190,774,156});
     for (double S : {-1.,1.}) Solid({-10520,-5600+S*328,244},{119,118,489});
 
     int32 Instances=0;
+    if (Lily)
+    {
+        auto* Mesh=NewObject<UInstancedStaticMeshComponent>(this);
+        Mesh->SetupAttachment(RootComponent);
+        Mesh->SetMobility(EComponentMobility::Movable);
+        Mesh->SetCanEverAffectNavigation(false);
+        Mesh->SetGenerateOverlapEvents(false);
+        Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Mesh->SetCastShadow(false); // Pool material supplies the contact shadows.
+        Mesh->SetStaticMesh(Lily);
+        Mesh->AddInstances(Flowers,false,false,false);
+        Mesh->RegisterComponent();
+        Parts.Add(Mesh);
+        Instances+=Mesh->GetInstanceCount();
+        UE_LOG(LogTemp,Display,TEXT("JC_QUANTING_LILIES count=%d mesh=%s collision=%d"),
+            Mesh->GetInstanceCount(),*Lily->GetName(),int32(Mesh->GetCollisionEnabled()));
+    }
     for (int I=0;I<WalkBatchCount;++I)
     {
         const auto& Group=Batch[I];

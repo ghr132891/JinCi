@@ -1,4 +1,5 @@
 #include "GardenLife.h"
+#include "Tasks/Task.h"
 #include "HAL/PlatformTime.h"
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
@@ -6,6 +7,27 @@
 
 namespace JinCiGarden
 {
+    // Resolve the variant once on the game thread, before launching any bed jobs.
+    struct FVariant
+    {
+        bool Qingbo=true, Quanting=true, Parallel=true;
+        FVariant()
+        {
+#if !UE_BUILD_SHIPPING
+            const TCHAR* Cmd=FCommandLine::Get();
+            Qingbo=!FParse::Param(Cmd,TEXT("JinCiOldQingbo"));
+            Quanting=Qingbo && !FParse::Param(Cmd,TEXT("JinCiOldQuanting"));
+            Parallel=Quanting && !FParse::Param(Cmd,TEXT("JinCiSerialBeds"));
+#endif
+        }
+    };
+
+    const FVariant& Variant()
+    {
+        static const FVariant Selected;
+        return Selected;
+    }
+
     // Each patch shares one vertex buffer per finish. Fine leaves disappear before the skyline.
     enum ELayer { Ground, Grove, Sprays, Bark, LayerCount };
     constexpr float Ranges[LayerCount]={4900.f,7600.f,12700.f,12700.f};
@@ -27,7 +49,8 @@ namespace JinCiGarden
     struct FBatch
     {
         FProcMeshSection Section;
-        // M_QingboLeaf reserves negative UVs for stationary soil and wood.
+        FVector Pivot=FVector::ZeroVector;
+        // Negative UVs label stationary details. -2: rock, -3: loam, -4: petals.
         // Cards and bark always supply explicit coordinates.
         double StillUV=0.;
         void Reserve(int32 Vertices,int32 Indices)
@@ -55,6 +78,15 @@ namespace JinCiGarden
             return Vertex(P,N,TangentFor(N),Color,StillUV,StillUV);
         }
 
+        void Centre()
+        {
+            if (Section.ProcIndexBuffer.IsEmpty()) return;
+            Pivot=Section.SectionLocalBox.GetCenter();
+            for (auto& V:Section.ProcVertexBuffer) V.Position-=Pivot;
+            Section.SectionLocalBox=Section.SectionLocalBox.ShiftBy(-Pivot);
+            Section.bEnableCollision=false;
+        }
+
         void Tri(int32 A,int32 B,int32 C)
         {
             Section.ProcIndexBuffer.Add(A);
@@ -75,11 +107,11 @@ namespace JinCiGarden
     {
         FLayers& Layer;
         FRandomStream Seed;
-        const bool Qingbo=!FParse::Param(FCommandLine::Get(),TEXT("JinCiOldQingbo"));
+        const bool Qingbo=Variant().Qingbo;
+        const bool Quanting=Variant().Quanting;
         FBed(FLayers& Scratch,int32 Key): Layer(Scratch),Seed(Key)
         {
-            // The previous bed has already been copied by SetProcMeshSection.
-            // Reset the arrays, not the whole section (which would free their storage).
+            // Serial builds reuse storage. Concurrent beds each have their own layers.
             for (auto& Batch:Layer)
             {
                 Batch.StillUV=Qingbo ? -1. : 0.;
@@ -135,10 +167,15 @@ namespace JinCiGarden
         void RootCollar(FVector P,double H)
         {
             FBatch& Soil=Layer[Grove];
+            const double LoamUV=Quanting ? -3. : Soil.StillUV;
+            auto EarthPoint=[&](FVector Q,FVector N,FLinearColor C)
+            {
+                return Soil.Vertex(Q,N,TangentFor(N),C,LoamUV,LoamUV);
+            };
             const auto Moss=Dye(0x556336),Loam=Dye(0x43392B);
             const double A=P.X*.23-P.Y*.15;
             const double Radius=H*.41;
-            const int32 Hub=Soil.Vertex(P+Up*(H*.082),Up,Loam*.51f);
+            const int32 Hub=EarthPoint(P+Up*(H*.082),Up,Loam*.51f);
             constexpr int32 Count=14;
             for (int32 J=0;J<Count;++J)
             {
@@ -146,8 +183,8 @@ namespace JinCiGarden
                 const FVector D=Rad(A+T);
                 const double Spread=.92+.19*FMath::Sin(3.*T)+.13*FMath::Cos(5.*T);
                 const auto Tint=J%3 ? Moss : Loam;
-                Soil.Vertex(P+D*(Radius*Spread*.65)+Up*(H*.052),Up,Tint*float(.76+.23*FMath::Sin(4.*T)));
-                Soil.Vertex(P+D*(Radius*Spread)-Up*1.9,Up,Loam*.83f);
+                EarthPoint(P+D*(Radius*Spread*.65)+Up*(H*.052),Up,Tint*float(.76+.23*FMath::Sin(4.*T)));
+                EarthPoint(P+D*(Radius*Spread)-Up*1.9,Up,Loam*.83f);
                 const FVector Root=P+D*(Radius*Spread*.67)-Up*1.3;
                 const double Size=H*(.13+.06*FMath::Cos(A+J*2.61));
                 const FVector Aim=Rad(A+T+.67*FMath::Cos(5.*T));
@@ -210,6 +247,7 @@ namespace JinCiGarden
         void Flower(FVector P,double Size,double Angle,ELayer Id,bool Cream)
         {
             FBatch& Out=Layer[Id];
+            TGuardValue<double> PetalUV(Out.StillUV,Quanting ? -4. : Out.StillUV);
             const FVector N=(Up+Rad(Angle)*.62).GetSafeNormal();
             const FVector X=Rad(Angle+Turn*.25),Y=FVector::CrossProduct(N,X);
             auto Across=[&](double A){return X*FMath::Cos(A)+Y*FMath::Sin(A);};
@@ -449,6 +487,7 @@ namespace JinCiGarden
         void Stone(FVector P,double R,double Ratio,double H,bool Moss=false)
         {
             FBatch& Out=Layer[Grove];
+            TGuardValue<double> StoneUV(Out.StillUV,Quanting ? (Moss ? -3. : -2.) : Out.StillUV);
             const int32 N=Moss ? 11 : 7;
             if (Qingbo && Moss) H*=.59;
             const double A=Pick(0,Turn);
@@ -663,18 +702,23 @@ namespace JinCiGarden
             Seed.Initialize(int32(P.X)*151+int32(P.Y)*31);
             constexpr int32 Sectors=24;
             FBatch& Soil=Layer[Grove];
+            const double LoamUV=Quanting ? -3. : Soil.StillUV;
+            auto EarthPoint=[&](FVector Q,FVector N,FLinearColor C)
+            {
+                return Soil.Vertex(Q,N,TangentFor(N),C,LoamUV,LoamUV);
+            };
             const auto Moss=Dye(0x647239), Earth=Dye(0x544734);
-            const int32 Hub=Soil.Vertex(P+Up*8.,Up,Earth*.42f);
+            const int32 Hub=EarthPoint(P+Up*8.,Up,Earth*.42f);
             for (int32 I=0;I<Sectors;++I)
             {
                 const double T=I*Turn/Sectors;
                 const FVector D=Rad(A+T);
                 const double Radius=R*(.91+.09*FMath::Cos(3.*T)+.07*FMath::Sin(5.*T)+Pick(-.08,.08));
                 const auto Tint=FMath::Sin(T*3.)>-.54 ? Moss : Earth;
-                Soil.Vertex(P+D*(Radius*.44)+Up*Pick(6.,11.),Up,Tint*float(Pick(.39,.75)));
-                Soil.Vertex(P+D*(Radius*.79)+Up*Pick(2.,6.),(Up+D*.25).GetSafeNormal(),
+                EarthPoint(P+D*(Radius*.44)+Up*Pick(6.,11.),Up,Tint*float(Pick(.39,.75)));
+                EarthPoint(P+D*(Radius*.79)+Up*Pick(2.,6.),(Up+D*.25).GetSafeNormal(),
                             Tint*float(Pick(.72,1.34)));
-                Soil.Vertex(P+D*Radius-Up*2.,(Up+D*.47).GetSafeNormal(),Earth*.64f);
+                EarthPoint(P+D*Radius-Up*2.,(Up+D*.47).GetSafeNormal(),Earth*.64f);
             }
             for (int32 I=0;I<Sectors;++I)
             {
@@ -897,7 +941,7 @@ namespace JinCiGarden
         }
     };
 
-    using FFinish=TFunctionRef<void(FBed&,double)>;
+    using FFinish=TFunctionRef<void(FLayers&,double)>;
     void PlantWalk(FFinish Finish);
     void PlantCourt(FFinish Finish);
     constexpr int32 WalkBatches=10*LayerCount, CourtBatches=4*2;
@@ -918,8 +962,9 @@ AGardenLife::AGardenLife()
     SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("GardenAnchor")));
     SetActorEnableCollision(false);
     if (IsRunningCommandlet() && FParse::Param(FCommandLine::Get(),TEXT("JinCiImportPilgrim"))) return;
-    const TCHAR* LeafMaterial=FParse::Param(FCommandLine::Get(),TEXT("JinCiOldQingbo")) ?
-        TEXT("/Game/Detail/Materials/M_Leaf") : TEXT("/Game/Qingbo/M_QingboLeaf");
+    const auto& Style=JinCiGarden::Variant();
+    const TCHAR* LeafMaterial=Style.Quanting ? TEXT("/Game/Quanting/M_QuantingLeaf") :
+        Style.Qingbo ? TEXT("/Game/Qingbo/M_QingboLeaf") : TEXT("/Game/Detail/Materials/M_Leaf");
     for (const TCHAR* Name:{LeafMaterial,TEXT("/Game/Detail/Materials/M_Spray"),TEXT("/Game/Detail/Materials/M_Bark")})
     {
         ConstructorHelpers::FObjectFinder<UMaterialInterface> Mat(Name);
@@ -956,17 +1001,17 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast)
     const FTransform Space=GetActorTransform();
     double Generate=0.,Copy=0.,Registration=0.;
     double BedStart=FPlatformTime::Seconds();
-    auto Finish=[&](FBed& Bed,double Height)
+    const auto& Style=Variant();
+    const bool MoveBuffers=Style.Parallel && Approach;
+    auto Finish=[&](FLayers& Layers,double Height)
     {
         Generate+=FPlatformTime::Seconds()-BedStart;
         for (int32 I=0;I<LayerCount;++I)
         {
-            FProcMeshSection& Section=Bed.Layer[I].Section;
+            FProcMeshSection& Section=Layers[I].Section;
             if (Section.ProcIndexBuffer.IsEmpty()) continue;
-            const FVector Pivot=Section.SectionLocalBox.GetCenter();
-            for (auto& V:Section.ProcVertexBuffer) V.Position-=Pivot;
-            Section.SectionLocalBox=Section.SectionLocalBox.ShiftBy(-Pivot);
-            Section.bEnableCollision=false;
+            if (!MoveBuffers) Layers[I].Centre();
+            const FVector Pivot=Layers[I].Pivot;
             auto* Patch=NewObject<UProceduralMeshComponent>(this);
             Patch->SetupAttachment(RootComponent);
             Patch->SetMobility(EComponentMobility::Movable);
@@ -979,18 +1024,34 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast)
             const bool Tree=Approach && (I==Sprays || I==Bark);
             // The high quality profile grounds shrubs and stones in sunlight.
             // No extra components or shadow passes in the low cost profile.
-            const bool Caster=Tree || Bed.Qingbo;
+            const bool Caster=Tree || Style.Qingbo;
             Patch->SetCastShadow(Caster && !Fast);
-            if (Bed.Qingbo && (I==Ground || I==Grove))
+            if (Style.Qingbo && (I==Ground || I==Grove))
                 Patch->SetBoundsScale(1.01f);
             Patch->SetMaterial(0,Pigments[I==Sprays ? 1 : I==Bark ? 2 : 0]);
             const double CopyStart=FPlatformTime::Seconds();
-            Patch->SetProcMeshSection(0,Section);
+            if (MoveBuffers)
+            {
+                // UE 5.9 copies the arrays in SetProcMeshSection. Set only the
+                // final bounds and flags first, then transfer ownership before
+                // registration. No collision data or scene proxy exists yet.
+                FProcMeshSection Bounds;
+                Bounds.SectionLocalBox=Section.SectionLocalBox;
+                Bounds.bEnableCollision=false;
+                Bounds.bSectionVisible=Section.bSectionVisible;
+                Patch->SetProcMeshSection(0,Bounds);
+                FProcMeshSection* Dest=Patch->GetProcMeshSection(0);
+                check(Dest && !Patch->IsRegistered() && !Section.bEnableCollision);
+                Dest->ProcVertexBuffer=MoveTemp(Section.ProcVertexBuffer);
+                Dest->ProcIndexBuffer=MoveTemp(Section.ProcIndexBuffer);
+            }
+            else Patch->SetProcMeshSection(0,Section);
             Copy+=FPlatformTime::Seconds()-CopyStart;
             // Cull is measured to the batch centre. Keep a margin for the longer avenue beds.
             const double Radius=Section.SectionLocalBox.GetExtent().Size2D();
             Patch->SetCullDistance(Ranges[I]+float(FMath::Max(0.,Radius-2000.)));
-            Triangles+=Section.ProcIndexBuffer.Num()/3;
+            const auto& Installed=*Patch->GetProcMeshSection(0);
+            Triangles+=Installed.ProcIndexBuffer.Num()/3;
             const double RegisterStart=FPlatformTime::Seconds();
             Patch->RegisterComponent();
             Registration+=FPlatformTime::Seconds()-RegisterStart;
@@ -1009,169 +1070,231 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast)
         ZoneName,Patches.Num(),Triangles,int32(Valid),Total*1000.);
     UE_LOG(LogTemp,Display,TEXT("JC_GARDEN_COST zone=%s generate_ms=%.3f copy_ms=%.3f register_ms=%.3f other_ms=%.3f"),
         ZoneName,Generate*1000.,Copy*1000.,Registration*1000.,(Total-Generate-Copy-Registration)*1000.);
+    UE_LOG(LogTemp,Display,TEXT("JC_QUANTING_ZONE zone=%s workers=%d material=%s"),
+        ZoneName,int(MoveBuffers),*Pigments[0]->GetName());
+#if !UE_BUILD_SHIPPING
+    if (Valid && FParse::Param(FCommandLine::Get(),TEXT("JinCiVerifyBeds")))
+    {
+        // Outside the timed section. Compare component-local geometry and
+        // placement without hashing platform-specific struct padding.
+        for (int32 I=0;I<Patches.Num();++I)
+        {
+            const auto& Sect=*Patches[I]->GetProcMeshSection(0);
+            uint32 Hash=FCrc::MemCrc32(Sect.ProcIndexBuffer.GetData(),Sect.ProcIndexBuffer.Num()*sizeof(int32));
+            for (const auto& V:Sect.ProcVertexBuffer)
+            {
+                Hash=FCrc::MemCrc32(&V.Position,sizeof(V.Position),Hash);
+                Hash=FCrc::MemCrc32(&V.Normal,sizeof(V.Normal),Hash);
+                Hash=FCrc::MemCrc32(&V.Tangent.TangentX,sizeof(V.Tangent.TangentX),Hash);
+                Hash=FCrc::MemCrc32(&V.Color,sizeof(V.Color),Hash);
+                const auto UV=V.UV0.X<0 ? FVector2D(-1.,-1.) : V.UV0;
+                Hash=FCrc::MemCrc32(&UV,sizeof(UV),Hash);
+            }
+            UE_LOG(LogTemp,Display,TEXT("JC_BED_CHECK %s %d verts=%d indices=%d hash=%08x centre=%s radius=%.4f collision=%d"),
+                ZoneName,I,Sect.ProcVertexBuffer.Num(),Sect.ProcIndexBuffer.Num(),Hash,
+                *Patches[I]->Bounds.Origin.ToString(),Patches[I]->Bounds.SphereRadius,int(Sect.bEnableCollision));
+        }
+    }
+#endif
     return Valid;
 }
 
-void JinCiGarden::PlantWalk(FFinish Finish)
+namespace JinCiGarden
 {
-    // Capacity hints for the largest bed per layer. The sections live for this zone build only.
-    FLayers Scratch;
-    Scratch[Ground].Reserve(56600,170400);
-    Scratch[Grove].Reserve(40100,121600);
-    Scratch[Sprays].Reserve(11000,25200);
-    Scratch[Bark].Reserve(4900,12000);
+    constexpr int32 WalkBeds=WalkBatches/LayerCount;
 
-    // The prologue is a separate plane at z=3600. Avoid the central 10.2 m avenue,
-    // transverse cut channels, gauge, rubbings, stair runs, brass mirror and lesson target.
-    for (double S:{-1.,1.})
+    // Preserve the original seed, side and submission order of all ten beds.
+    // The first six are paired by bank. The last four are in the two courts.
+    void PlantBed(int32 Slot,FLayers& Scratch)
     {
-        FBed Gate(Scratch,S>0 ? 1121 : 1122);
-        Gate.Tree({-30870,S*1530,0},S>0 ? 635 : 394,S<0);
-        Gate.Tree({-27234,S*1490,0},S>0 ? 406 : 660,S>0);
-        Gate.Island({-29990,S*1420,0},1.19,true);
-        // The paired root beds here and below follow ARiverNotes::Build.
-        // Offset one skirt away from the second cut and its sloping lip.
-        Gate.Island({-28730+S*91,S*1710,0},1.22,false,true);
-        Gate.Island({-28340,S*1030,0},.81);
-        Gate.Island({S>0 ? -26033. : -26067.,S*1855,0},S>0 ? 1.25 : .89,false,true);
-        Gate.Island({-25330,S*1370,0},.97,true);
-        Gate.Seam({-30970,511*S,0},{-29860,511*S,0},7,17);
-        Gate.Seam({-29000,511*S,0},{-28450,511*S,0},5,16);
-        for (double X:{-27900.,-26400.,-24900.})
-            for (double D:{-1.,1.})
-                Gate.Seam({X+148*D,S*922,0},{X+148*D,S*2020,0},8,21);
-        Gate.Verge({-29515,S*797,0},{0,1,0},356,S>0 ? 46 : 59);
-        Gate.Verge({-29644,S*960,0},{0,1,0},183,S>0 ? 39 : 33);
-        Finish(Gate,3600);
-
-        FBed Stage(Scratch,S>0 ? 3171 : 3172);
-        Stage.Pond(-22600,S*1020,2780,610);
-        Stage.Island({-23530+S*91,S*1628,0},1.18,false,true);
-        Stage.Island({-21495+S*91,S*1792,0},1.18,true,true);
-        Stage.Island({-24452,S*1220,0},1.26);
-        Stage.Tree({-20410,S*1570,0},S>0 ? 666 : 476,S<0);
-        Stage.Island({-19950,S*1287,0},.92,true);
-        Stage.Island({-19490,S*1620,0},.88);
-        Stage.Island({-18020,S*1635,0},1.15);
-        Stage.Island({-17710,S*860,0},.95,true);
-        Stage.Seam({-20116,546*S,0},{-19684,546*S,0},5,17);
-        Stage.Seam({-24030,S*676,0},{-21172,S*676,0},14,18);
-        Stage.Seam({-24050,S*1367,0},{-21150,S*1367,0},18,24);
-        // Behind the reversed characters and away from the lectern at Y=550.
-        Stage.Verge({-19026,S*1065,0},{0,1,0},538,S>0 ? 62 : 51);
-        Stage.Verge({-19325,S*1304,0},{0,1,0},220,S>0 ? 46 : 64);
-        Finish(Stage,3600);
-
-        FBed Lane(Scratch,S>0 ? 8233 : 8234);
-        Lane.Pond(-12650,S*1110,4410,845);
-        Lane.Island({-14660+91*S,1920*S,0},1.15,true,true);
-        Lane.Island({-11030+91*S,1835*S,0},1.12,false,true);
-        Lane.Tree({-12790,2010*S,0},379,true);
-        Lane.Island({-9890,S*1020,0},.96);
-        Lane.Island({-15090,S*960,0},.92);
-        Lane.Island({-8610,S*1720,0},1.26);
-        Lane.Tree({-7730,S*1520,0},S>0 ? 436 : 610,S>0);
-        Lane.Seam({-14788,S*649,0},{-10530,S*649,0},18,19);
-        Lane.Seam({-14788,S*1580,0},{-10530,S*1580,0},18,21);
-        Lane.Seam({-8750,S*511,0},{-7120,S*511,0},9,17);
-        Finish(Lane,3600);
-    }
-
-    // Both loop paths run at x=-16100/-9200 and y=+/-5600. Keep their stone strips and
-    // the turn into the listening path / two measuring bowls free of tree silhouettes.
-    for (double S:{-1.,1.})
-    {
-        FBed Yard(Scratch,S>0 ? 4793 : 4812);
-        const bool North=S>0;
-        Yard.Pond(-12650,S*(North ? 3970 : 4000),North ? 3610 : 3810,North ? 1570 : 1460);
-        Yard.Island({-15160+S*91,S*3700,0},1.36,true,true);
-        Yard.Island({-10210+S*91,S*3700,0},1.22,false,true);
-        Yard.Tree({-15058,S*4740,0},North ? 706 : 405,!North);
-        Yard.Tree({-9945,S*4650,0},North ? 402 : 640,North);
-        Yard.Island({-14500,S*4990,0},.92,true);
-        Yard.Island({-13340,S*5030,0},1.16);
-        Yard.Island({-11550,S*4990,0},1.26,true);
-        Yard.Island({-10850,S*2914,0},1.05);
-        Yard.Island({-13930,S*2870,0},1.29,true);
-        Yard.Tree({-12410,S*2850,0},318,true);
-        Yard.Seam({-14350,S*4802,0},{-10800,S*4802,0},23,28);
-        Yard.Seam({-14430,S*5281,0},{-10840,S*5281,0},13,16);
-        for (double X:{-16100.,-9200.})
+        const double S=(Slot<3 || Slot==6) ? -1. : 1.;
+        if (Slot==0 || Slot==3)
         {
-            for (double T:{-1.,1.})
-                Yard.Seam({X+T*334,S*2860,0},{X+T*334,S*5300,0},12,19);
-            Yard.Island({X+(X< -12000 ? -925 : 928),S*4224,0},1.49,true);
+            FBed Gate(Scratch,S>0 ? 1121 : 1122);
+            Gate.Tree({-30870,S*1530,0},S>0 ? 635 : 394,S<0);
+            Gate.Tree({-27234,S*1490,0},S>0 ? 406 : 660,S>0);
+            Gate.Island({-29990,S*1420,0},1.19,true);
+            // The paired root beds here and below follow ARiverNotes::Build.
+            // Offset one skirt away from the second cut and its sloping lip.
+            Gate.Island({-28730+S*91,S*1710,0},1.22,false,true);
+            Gate.Island({-28340,S*1030,0},.81);
+            Gate.Island({S>0 ? -26033. : -26067.,S*1855,0},S>0 ? 1.25 : .89,false,true);
+            Gate.Island({-25330,S*1370,0},.97,true);
+            Gate.Seam({-30970,511*S,0},{-29860,511*S,0},7,17);
+            Gate.Seam({-29000,511*S,0},{-28450,511*S,0},5,16);
+            for (double X:{-27900.,-26400.,-24900.})
+                for (double D:{-1.,1.})
+                    Gate.Seam({X+148*D,S*922,0},{X+148*D,S*2020,0},8,21);
+            Gate.Verge({-29515,S*797,0},{0,1,0},356,S>0 ? 46 : 59);
+            Gate.Verge({-29644,S*960,0},{0,1,0},183,S>0 ? 39 : 33);
         }
-        Finish(Yard,3600);
-    }
-
-    FBed Lookout(Scratch,7126);
-    Lookout.Tree({-16834,7250,0},642,false);
-    Lookout.Tree({-8470,7200,0},510,true);
-    Lookout.Tree({-11390,8050,0},358,true);
-    Lookout.Island({-15086,6865,0},1.04,true,true);
-    Lookout.Island({-10109,6832,0},1.21,false,true);
-    Lookout.Island({-15649,6680,0},1.13);
-    Lookout.Island({-9600,7260,0},1.35,true);
-    Lookout.Island({-14360,7900,0},1.56);
-    Lookout.Island({-12430,7890,0},1.45,true);
-    Lookout.Island({-10360,7900,0},1.32);
-    Lookout.Island({-16527,6515,0},.94,true);
-    Lookout.Island({-15742,6370,0},.67);
-    for (double X:{-14414.,-13791.,-13120.,-12278.,-11643.,-10911.})
-        Lookout.Island({X,6022,0},.64,X< -12500);
-    Lookout.Seam({-14800,6108,0},{-10550,6108,0},34,29);
-    Lookout.Seam({-14800,7561,0},{-10550,7561,0},31,31);
-    Lookout.Seam({-13728,6193,222},{-11572,6193,222},14,14);
-    for (const double X:{-14520.,-14290.,-13720.,-12950.,-12760.,-11900.,-11600.,-10810.})
-    {
-        Lookout.Shrub({X,6046,0},56.+18.*FMath::Sin(X),Lookout.Qingbo && (X< -14000. || X> -11950.));
-        Lookout.Fern({X+68.,6008,0},49.);
-    }
-    Lookout.Verge({-14540,6103,0},{-1,0,0},412,46);
-    Lookout.Verge({-11430,6045,0},{-1,0,0},318,38);
-    Finish(Lookout,3600);
-
-    FBed Springs(Scratch,1327);
-    for (int32 J=-1;J<=1;++J)
-    {
-        const double X=-12650.+J*1570.;
-        Springs.Pond(X,-6940,1460,1840);
-        Springs.Seam({X-704,-5984,0},{X+697,-5984,0},9,16);
-        for (double T:{-1.,1.})
-            Springs.Island({X+T*511,-8105,0},1.13,T>0);
-    }
-    Springs.Tree({-16692,-7250,0},405,true);
-    Springs.Tree({-8520,-7120,0},650,false);
-    // Bias the planting away from the pool edges, especially the last
-    // cypress whose roots are less than a metre from the water.
-    Springs.Island({-15219,-6865,0},1.14,false,true);
-    Springs.Island({-10144,-6832,0},.89,true,true);
-    Springs.Island({-9580,-7130,0},1.41);
-    Springs.Island({-15690,-6550,0},.96,true);
-    Springs.Island({-16501,-6420,0},.9);
-    Springs.Island({-15480,-7800,0},1.32,true);
-    Springs.Island({-9780,-7840,0},1.28);
-    // Reeds of uneven height flank the pond lips. Keep a clear sight line to
-    // each of the three gauges and leave the central approach walkable.
-    for (double X:{-14220.,-12650.,-11080.})
-    {
-        const double Side=X==-12650. ? 1. : -1.;
-        for (int32 K=0;K<12;++K)
+        else if (Slot==1 || Slot==4)
         {
-            const double T=K/11.;
-            Springs.Tuft({X+Side*(612.-T*396.),-6110.+37.*FMath::Sin(K*2.4),0},
-                         44.+63.*FMath::Sin(T*3.14),true);
+            FBed Stage(Scratch,S>0 ? 3171 : 3172);
+            Stage.Pond(-22600,S*1020,2780,610);
+            Stage.Island({-23530+S*91,S*1628,0},1.18,false,true);
+            Stage.Island({-21495+S*91,S*1792,0},1.18,true,true);
+            Stage.Island({-24452,S*1220,0},1.26);
+            Stage.Tree({-20410,S*1570,0},S>0 ? 666 : 476,S<0);
+            Stage.Island({-19950,S*1287,0},.92,true);
+            Stage.Island({-19490,S*1620,0},.88);
+            Stage.Island({-18020,S*1635,0},1.15);
+            Stage.Island({-17710,S*860,0},.95,true);
+            Stage.Seam({-20116,546*S,0},{-19684,546*S,0},5,17);
+            Stage.Seam({-24030,S*676,0},{-21172,S*676,0},14,18);
+            Stage.Seam({-24050,S*1367,0},{-21150,S*1367,0},18,24);
+            // Behind the reversed characters and away from the lectern at Y=550.
+            Stage.Verge({-19026,S*1065,0},{0,1,0},538,S>0 ? 62 : 51);
+            Stage.Verge({-19325,S*1304,0},{0,1,0},220,S>0 ? 46 : 64);
         }
-        Springs.Pads({X+Side*347,-6280,4});
-        Springs.Pads({X+Side*114,-6368,4});
+        else if (Slot==2 || Slot==5)
+        {
+            FBed Lane(Scratch,S>0 ? 8233 : 8234);
+            Lane.Pond(-12650,S*1110,4410,845);
+            Lane.Island({-14660+91*S,1920*S,0},1.15,true,true);
+            Lane.Island({-11030+91*S,1835*S,0},1.12,false,true);
+            Lane.Tree({-12790,2010*S,0},379,true);
+            Lane.Island({-9890,S*1020,0},.96);
+            Lane.Island({-15090,S*960,0},.92);
+            Lane.Island({-8610,S*1720,0},1.26);
+            Lane.Tree({-7730,S*1520,0},S>0 ? 436 : 610,S>0);
+            Lane.Seam({-14788,S*649,0},{-10530,S*649,0},18,19);
+            Lane.Seam({-14788,S*1580,0},{-10530,S*1580,0},18,21);
+            Lane.Seam({-8750,S*511,0},{-7120,S*511,0},9,17);
+        }
+        else if (Slot==6 || Slot==7)
+        {
+            FBed Yard(Scratch,S>0 ? 4793 : 4812);
+            const bool North=S>0;
+            Yard.Pond(-12650,S*(North ? 3970 : 4000),North ? 3610 : 3810,North ? 1570 : 1460);
+            Yard.Island({-15160+S*91,S*3700,0},1.36,true,true);
+            Yard.Island({-10210+S*91,S*3700,0},1.22,false,true);
+            Yard.Tree({-15058,S*4740,0},North ? 706 : 405,!North);
+            Yard.Tree({-9945,S*4650,0},North ? 402 : 640,North);
+            Yard.Island({-14500,S*4990,0},.92,true);
+            Yard.Island({-13340,S*5030,0},1.16);
+            Yard.Island({-11550,S*4990,0},1.26,true);
+            Yard.Island({-10850,S*2914,0},1.05);
+            Yard.Island({-13930,S*2870,0},1.29,true);
+            Yard.Tree({-12410,S*2850,0},318,true);
+            Yard.Seam({-14350,S*4802,0},{-10800,S*4802,0},23,28);
+            Yard.Seam({-14430,S*5281,0},{-10840,S*5281,0},13,16);
+            for (double X:{-16100.,-9200.})
+            {
+                for (double T:{-1.,1.})
+                    Yard.Seam({X+T*334,S*2860,0},{X+T*334,S*5300,0},12,19);
+                Yard.Island({X+(X< -12000 ? -925 : 928),S*4224,0},1.49,true);
+            }
+        }
+        else if (Slot==8)
+        {
+            FBed Lookout(Scratch,7126);
+            Lookout.Tree({-16834,7250,0},642,false);
+            Lookout.Tree({-8470,7200,0},510,true);
+            Lookout.Tree({-11390,8050,0},358,true);
+            Lookout.Island({-15086,6865,0},1.04,true,true);
+            Lookout.Island({-10109,6832,0},1.21,false,true);
+            Lookout.Island({-15649,6680,0},1.13);
+            Lookout.Island({-9600,7260,0},1.35,true);
+            Lookout.Island({-14360,7900,0},1.56);
+            Lookout.Island({-12430,7890,0},1.45,true);
+            Lookout.Island({-10360,7900,0},1.32);
+            Lookout.Island({-16527,6515,0},.94,true);
+            Lookout.Island({-15742,6370,0},.67);
+            for (double X:{-14414.,-13791.,-13120.,-12278.,-11643.,-10911.})
+                Lookout.Island({X,6022,0},.64,X< -12500);
+            Lookout.Seam({-14800,6108,0},{-10550,6108,0},34,29);
+            Lookout.Seam({-14800,7561,0},{-10550,7561,0},31,31);
+            Lookout.Seam({-13728,6193,222},{-11572,6193,222},14,14);
+            for (const double X:{-14520.,-14290.,-13720.,-12950.,-12760.,-11900.,-11600.,-10810.})
+            {
+                Lookout.Shrub({X,6046,0},56.+18.*FMath::Sin(X),Lookout.Qingbo && (X< -14000. || X> -11950.));
+                Lookout.Fern({X+68.,6008,0},49.);
+            }
+            Lookout.Verge({-14540,6103,0},{-1,0,0},412,46);
+            Lookout.Verge({-11430,6045,0},{-1,0,0},318,38);
+        }
+        else
+        {
+            FBed Springs(Scratch,1327);
+            for (int32 J=-1;J<=1;++J)
+            {
+                const double X=-12650.+J*1570.;
+                Springs.Pond(X,-6940,1460,1840);
+                Springs.Seam({X-704,-5984,0},{X+697,-5984,0},9,16);
+                for (double T:{-1.,1.})
+                    Springs.Island({X+T*511,-8105,0},1.13,T>0);
+            }
+            Springs.Tree({-16692,-7250,0},405,true);
+            Springs.Tree({-8520,-7120,0},650,false);
+            // Bias the planting away from the pool edges, especially the last
+            // cypress whose roots are less than a metre from the water.
+            Springs.Island({-15219,-6865,0},1.14,false,true);
+            Springs.Island({-10144,-6832,0},.89,true,true);
+            Springs.Island({-9580,-7130,0},1.41);
+            Springs.Island({-15690,-6550,0},.96,true);
+            Springs.Island({-16501,-6420,0},.9);
+            Springs.Island({-15480,-7800,0},1.32,true);
+            Springs.Island({-9780,-7840,0},1.28);
+            // Reeds of uneven height flank the pond lips. Keep a clear sight line to
+            // each of the three gauges and leave the central approach walkable.
+            for (double X:{-14220.,-12650.,-11080.})
+            {
+                const double Side=X==-12650. ? 1. : -1.;
+                for (int32 K=0;K<12;++K)
+                {
+                    const double T=K/11.;
+                    Springs.Tuft({X+Side*(612.-T*396.),-6110.+37.*FMath::Sin(K*2.4),0},
+                                 44.+63.*FMath::Sin(T*3.14),true);
+                }
+                Springs.Pads({X+Side*347,-6280,4});
+                Springs.Pads({X+Side*114,-6368,4});
+            }
+            Springs.Shrub({-15362,-6990,0},137,true);
+            Springs.Shrub({-15458,-6790,0},95,false);
+            Springs.Fern({-15254,-6774,0},84);
+            Springs.Verge({-15158,-6100,0},{1,0,0},264,55);
+            Springs.Verge({-12942,-5963,0},{1,0,0},297,37);
+        }
+
     }
-    Springs.Shrub({-15362,-6990,0},137,true);
-    Springs.Shrub({-15458,-6790,0},95,false);
-    Springs.Fern({-15254,-6774,0},84);
-    Springs.Verge({-15158,-6100,0},{1,0,0},264,55);
-    Springs.Verge({-12942,-5963,0},{1,0,0},297,37);
-    Finish(Springs,3600);
+
+    void PlantWalk(FFinish Finish)
+    {
+        if (!Variant().Parallel)
+        {
+            FLayers Scratch;
+            Scratch[Ground].Reserve(56600,170400);
+            Scratch[Grove].Reserve(40100,121600);
+            Scratch[Sprays].Reserve(11000,25200);
+            Scratch[Bark].Reserve(4900,12000);
+            for (int32 Slot=0;Slot<WalkBeds;++Slot)
+            {
+                PlantBed(Slot,Scratch);
+                Finish(Scratch,3600);
+            }
+            return;
+        }
+
+        // A task owns just one set of CPU arrays, never an actor or component.
+        // Register ready beds while the remaining workers are still planting.
+        FLayers Beds[WalkBeds];
+        UE::Tasks::FTask Jobs[WalkBeds];
+        for (int32 Slot=0;Slot<WalkBeds;++Slot)
+        {
+            Jobs[Slot]=UE::Tasks::Launch(UE_SOURCE_LOCATION,[&Beds,Slot]()
+            {
+                auto& Bed=Beds[Slot];
+                PlantBed(Slot,Bed);
+                for (auto& Batch:Bed) Batch.Centre();
+            });
+        }
+        for (int32 Slot=0;Slot<WalkBeds;++Slot)
+        {
+            Jobs[Slot].Wait();
+            Finish(Beds[Slot],3600);
+        }
+    }
 }
 
 void JinCiGarden::PlantCourt(FFinish Finish)
@@ -1191,7 +1314,7 @@ void JinCiGarden::PlantCourt(FFinish Finish)
         Apron.Island({-4520,1810*S,149},1.24);
         Apron.Island({-1880,3980*S,149},1.01);
         Apron.Island({-670,4200*S,149},1.14,true);
-        Finish(Apron,0);
+        Finish(Scratch,0);
 
         FBed HallEdge(Scratch,S>0 ? 6341 : 6342);
         HallEdge.Seam({3296,980*S,150},{3296,1718*S,150},6,16);
@@ -1199,7 +1322,7 @@ void JinCiGarden::PlantCourt(FFinish Finish)
         HallEdge.Island({3840,2134*S,149},1.02,true);
         HallEdge.Island({2210,4140*S,149},1.11);
         HallEdge.Island({3200,3950*S,149},1.29);
-        Finish(HallEdge,0);
+        Finish(Scratch,0);
     }
 }
 
@@ -1212,7 +1335,7 @@ void AGardenLife::Refresh(bool Approach,bool Enabled,bool Fast)
     if ((LastZone==1)!=(Zone==1))
         for (const int32 I:WalkCasters)
             if (IsValid(WalkPatches[I].Get())) WalkPatches[I]->SetCastShadow(Active && Zone==1);
-    if ((LastZone==2)!=(Zone==2) && !FParse::Param(FCommandLine::Get(),TEXT("JinCiOldQingbo")))
+    if ((LastZone==2)!=(Zone==2) && JinCiGarden::Variant().Qingbo)
         for (const auto& Patch:CourtPatches)
             if (IsValid(Patch.Get())) Patch->SetCastShadow(Active && Zone==2);
     LastZone=Zone;

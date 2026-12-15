@@ -49,6 +49,20 @@ def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False):
     require(tuple(built) == expected, f"{name} 植被创建顺序应为 {expected}，实际为 {built}")
 
 
+def inspect_springs(name, text, *, legacy=False):
+    water = "M_Spring" if legacy else "M_QuantingWater"
+    leaf = "M_QingboLeaf" if legacy else "M_QuantingLeaf"
+    pools = re.findall(r"JC_QUANTING_POOLS [^\r\n]+", text)
+    plants = re.findall(r"JC_QUANTING_LILIES [^\r\n]+", text)
+    beds = re.findall(r"JC_QUANTING_ZONE zone=walk [^\r\n]+", text)
+    require(pools and set(pools) == {f"JC_QUANTING_POOLS count=9 material={water}"},
+            f"{name} 浅池数量或水面材质异常")
+    expected = "JC_QUANTING_LILIES count=45 mesh=SM_QuantingLily collision=0"
+    require(plants == ([] if legacy else [expected] * len(pools)), f"{name} 睡莲数量、模型或碰撞异常")
+    require(beds == [f"JC_QUANTING_ZONE zone=walk workers={int(not legacy)} material={leaf}"],
+            f"{name} 山门植被材质或生成方式异常")
+
+
 def inspect_hero(name, text, model="Mingche"):
     # The class default object and spawned characters must agree, including
     # after traversal or retry. A single matching startup record is insufficient.
@@ -72,6 +86,8 @@ def inspect_log(name, *markers, zones=("walk", "court")):
     require("JC_CHILONG meshes=8 collision=0 original=0 preserved=1" in text, f"{name} 盘龙柱显示或碰撞异常")
     inspect_hero(name, text)
     inspect_garden(name, text, zones)
+    if "walk" in zones:
+        inspect_springs(name, text)
     if MIRE in markers:
         inspect_newt(name, text)
         inspect_tarn(name, text, levels=name in ("portraits","run","sneak"))

@@ -966,3 +966,38 @@ bash Tools/benchmark.sh ClearWaterOld2 oldqingbo
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/ClearWaterOld[12].csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/ClearWaterNew[12].csv
 ```
+
+## 1.52 泉汀 · 南院三池
+
+2026 年 12 月 15 日，Apple M4、24 GB、Metal、UE 5.9.0 Mac Development。用精细地图 1920 × 1080 窗口，关闭垂直同步、帧率上限、音频、输入和存档。镜头位于 (−15420, −5870, 3802)，看向 (−12500, −7300, 3660)，视场角 68°。南院固定机位看得到浅池、灌木和大柏。按旧、新、新、旧顺序每次独立启动，录制 520 帧，丢弃前 120 帧。各版合并 800 帧。
+
+| 版本 | 帧时均值 ms | 折合帧 / 秒 | P95 ms | GPU ms | 游戏线程 ms | GPU 场景实例均值 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 清波 | 10.41 | 96.05 | 11.27 | 10.01 | 1.34 | 5720.00 |
+| 泉汀 | 10.59 | 94.45 | 11.48 | 10.19 | 1.33 | 5308.36 |
+
+泉汀平均帧时增加 0.18 毫秒，P95 增加 0.21 毫秒。旧版两轮平均帧时分别为 10.49 和 10.33 毫秒，新版为 10.43 和 10.74 毫秒。两轮之间有波动，数据只覆盖这个静止镜头。每处睡莲从 10 个基础形体换成 1 个精细实例，山门装饰实例总数从 5,321 降到 4,916，136 处支撑保持不变。每组睡莲 3,964 个三角面，45 组合计 178,380 个三角面，实际可见数量随视角变化。
+
+同一批日志另取第一帧 `JC_GARDEN_ZONE zone=walk`，统计山门种植带在游戏线程上的首次构建时间。后续 GPU 工作、资源加载和院落其余组件不在此项内。
+
+| 轮次 | 构建 ms | 生成与等待 ms | 写入 ms | 组件注册 ms | 其他 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| QuantingOld1 | 75.710 | 32.586 | 9.147 | 29.123 | 4.854 |
+| QuantingNew1 | 41.679 | 9.926 | 0.969 | 30.112 | 0.670 |
+| QuantingNew2 | 48.271 | 7.850 | 2.689 | 33.699 | 4.033 |
+| QuantingOld2 | 77.298 | 32.939 | 9.601 | 28.548 | 6.210 |
+
+十片种植带按固定顺序注册。首次构建平均从 76.504 降至 44.975 毫秒，减少约 41%。并行任务可能在之前的种植带注册时运行，表中生成时间只反映游戏线程上的耗时。新版每轮注册仍需 30 至 34 毫秒，首次进入仍可能短暂停顿。另用 14 组同机位采集核对两版，山门 40 组与庭院 8 组的几何、位置和碰撞记录一致。详见[植被与浅池](GardenLife.md)。
+
+录屏和游玩检查的首次构建另记。在 1400 × 850 的游玩截图流程中，从殿前转到山门耗时 53.107 毫秒。1280 × 800 离屏录制直接从花丛开场时耗时 92.143 毫秒，其中注册 47.521 毫秒。两种启动方式和采集负载不同，均未并入固定机位结果。
+
+复测时换用未占用的标签，基准脚本会保留现有 CSV 和日志。
+
+```sh
+bash Tools/benchmark.sh QuantingOld1 oldsprings
+bash Tools/benchmark.sh QuantingNew1 springs
+bash Tools/benchmark.sh QuantingNew2 springs
+bash Tools/benchmark.sh QuantingOld2 oldsprings
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/QuantingOld[12].csv
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/QuantingNew[12].csv
+```
