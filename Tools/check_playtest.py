@@ -49,10 +49,13 @@ def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False):
     require(tuple(built) == expected, f"{name} 植被创建顺序应为 {expected}，实际为 {built}")
 
 
-def inspect_springs(name, text, *, edition="Baiyin"):
-    water = {"Qingbo": "M_Spring", "Quanting": "M_QuantingWater", "Baiyin": "M_BaiyinWater"}[edition]
+def inspect_springs(name, text, *, edition="Linting"):
+    water = {"Qingbo": "M_Spring", "Quanting": "M_QuantingWater", "Baiyin": "M_BaiyinWater",
+             "Linting": "M_LintingWater"}[edition]
     legacy = edition == "Qingbo"
-    tree, grove = ("SM_BaiyinCypress", "M_BaiyinGrove") if edition == "Baiyin" else ("SM_QingboCypress", "M_Spray")
+    modern = edition in ("Baiyin", "Linting")
+    tree = "SM_BaiyinCypress" if modern else "SM_QingboCypress"
+    grove = f"M_{edition}Grove" if modern else "M_Spray"
     trees = re.findall(r"JC_QINGBO_TREES model=[^\r\n]+", text)
     placements = re.findall(r"JC_BAIYIN_TREES [^\r\n]+", text)
     require(trees and set(trees) == {f"JC_QINGBO_TREES model={tree}"} and
@@ -60,6 +63,15 @@ def inspect_springs(name, text, *, edition="Baiyin"):
             f"{name} 柏树模型、数量或碰撞异常")
     require(re.findall(r"JC_BAIYIN_GROVE [^\r\n]+", text) == [f"JC_BAIYIN_GROVE material={grove}"],
             f"{name} 树冠材质异常")
+    if edition == "Linting":
+        require(re.findall(r"JC_LINTING_BARK [^\r\n]+", text) == ["JC_LINTING_BARK material=M_LintingBark"],
+                f"{name} 小树树皮材质异常")
+        runs = re.findall(r"JC_LINTING_WALK [^\r\n]+", text)
+        require(len(runs) == 1, f"{name} 山门植被预生成次数应为一次")
+        run = re.fullmatch(r"JC_LINTING_WALK jobs=10 ready_at_entry=(\d+) lead_ms=(\d+\.\d+) "
+                           r"workers_ms=(\d+\.\d+) wall_ms=(\d+\.\d+)", runs[0])
+        require(run and int(run[1]) <= 10 and max(float(run[2]), float(run[3])) <= float(run[4]),
+                f"{name} 山门植被预生成计时或任务数异常")
     leaf = "M_QingboLeaf" if legacy else "M_QuantingLeaf"
     pools = re.findall(r"JC_QUANTING_POOLS [^\r\n]+", text)
     plants = re.findall(r"JC_QUANTING_LILIES [^\r\n]+", text)

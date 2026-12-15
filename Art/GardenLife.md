@@ -7,6 +7,49 @@
 - **南院**　草穗和浅色花灌木集中于水岸，三座小池外围用山石收边。两杯、石拱门与三块刻度碑前保留操作空间。
 - **主庭院**　以既有古柏为主，只为献殿台脚、廊下与池沿补少量地被，避开桥面和退水区域。
 
+## 1.54 林汀 · 小柏、金叶树与浅池石岸
+
+在北院的石道上向西看，金叶树的细枝会从树冠下缘露出来。走到南院，沿小柏的根部向上看，可以看到圆弧状根脊、分叉和枝梢的折叶。沿西池水线横移，石栏倒影会被短波切开，近岸浅底逐渐过渡到池心的深绿色。
+
+### 取景与造型
+
+[晋祠博物馆王琼祠前古银杏的实景报道](https://sx.people.com.cn/n2/2026/1105/c189132-41742362.html)记录了两株银杏树冠开合和转黄进度的差异。[晋祠周柏资料](Detail.md)提供树干倾斜、低枝伸展的参照。游戏中保留原有的 13 株小柏和 8 株金叶树，利用灰绿、黄绿和赭黄区分转角。树种分布、树高、院落和水池均按游戏空间设计。殿北周柏和山门的 20 株大柏继续使用原模型。
+
+- [枝干与树冠生成](../Source/JinCi/GardenLife.cpp)沿树身共用九圈截面，木纹跟随树干转折。主枝、根脊各沿四圈截面逐渐收细。最细的木质枝梢分出三簇卷折方向不同的叶片。13 株小柏合计 10,920 簇，8 株金叶树合计 6,720 簇。金叶树枝间另有 5,040 片带短柄与中央裂口的独立扇形网格叶。
+- [树冠材质](../Tools/linting_grove.py)用顶点色的透明度通道区分两种叶形。小柏沿用柏荫鳞叶，[金叶遮罩](../Tools/linting_fan.py)在一张 1024 × 1024 纹理内绘制 100 枚扇叶和相连的木枝。叶片基部固定，叶尖随风摆动。极近看仍能辨认部分叶簇的折面和细枝棱角。
+- [树皮材质](../Tools/linting_bark.py)沿树身叠加两种尺度的纹理和法线。根部苔色按离地高度逐渐变淡。石缝与池边草丛收拢根部，同丛叶片受风倾向、弯曲程度和叶色都有变化。
+- [石岸材质](../Tools/linting_water.py)沿九座浅池的石栏内缘计算水线。石栏的倒影使用与实物相同的纹理和投影比例。近岸约 69 厘米内叠加回波。水下碎石的颜色来自已有池底纹理，随离岸距离和观察角度衰减。睡莲、碑影、柏树倒影和鱼沼退水机制保留。水底深浅由材质近似，水面不会逐个映出运动的人物或岸边小树。
+
+### 生成与性能检查
+
+[进入山门时](../Source/JinCi/FirstSteps.cpp)，十个任务与建筑、水池组件的创建并行。任务只生成各自的网格数据。首次显示山门时，游戏线程按固定顺序收取网格、安装材质并注册组件。若提前离开，剩余任务只持有自己的数据，不会访问角色或场景。回访复用已注册的组件。
+
+山门与两院的 40 组程序化植被合计 822,994 个三角面，主庭院 8 组合计 62,932 个。大柏和睡莲是单独的静态网格。开发版加 `-JinCiOldLinting` 可回看 1.53，单独加 `-JinCiSerialBeds` 可检查 1.54 的串行生成结果。[性能记录](Performance.md)分别列出进入场景与固定机位的测量范围。
+
+### 复拍和资源检查
+
+```bash
+for side in before after serial; do
+  bash Tools/quanting_study.sh "$side" --linting
+done
+node Tools/qingbo_compare.mjs --linting --check
+bash Tools/qingbo_reel.sh --linting
+```
+
+14 组同机位对照保存在 `Saved/ArtReview/JinCi-Linting-1.54.html`，短片保存在 `Saved/ArtReview/JinCi-Linting-1.54.mp4`。对照工具检查旧版与新版每个种植带的总三角面数，再对照新版预生成和串行的 40 组网格、位置与碰撞记录。用 `-JinCiVerifyBeds` 额外检查叶簇的材质标记、法线和纹理坐标。
+
+[UE 资产](../Content/Linting)可直接运行。以下命令只读检查树冠、树皮和水面资源。首次创建缺失文件时，在命令的 `-JinCiDetail` 后加 `-JinCiLintingApply`。这三份脚本会复用已有资源。金叶纹理随树冠脚本生成，单独重建纹理可执行 `python3 -B Tools/linting_fan.py`。
+
+```bash
+E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
+ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+for stage in grove bark water; do
+  "$ED" "$PWD/JinCi.uproject" -JinCiDetail -JinCiImportPilgrim -JinCiImportGrotto \
+    -JinCiImportSanctum -nullrhi -run=pythonscript -script="$PWD/Tools/linting_$stage.py" \
+    -unattended -nosound -nop4 -NoSplash -NoLiveCoding
+done
+```
+
 ## 1.53 柏荫 · 柏树与临水树影
 
 从水镜台到两座侧院，先看石墙前小柏的背光面，再走到南院最西边的浅池。沿柏树根部向上看，粗枝的转折、细枝分叉和鳞叶间的空隙会依次显出来。面向池西岸俯看，树干的倒影从岸边向脚下伸展，睡莲浮在树影上。树形沿用[晋祠古柏资料与实景记录](Detail.md)中的低弯枝、根部外展和枝梢上扬，殿北周柏和撑天柏仍使用原模型。

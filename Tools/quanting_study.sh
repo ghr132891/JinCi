@@ -1,5 +1,5 @@
 #!/bin/bash
-# Compare the same camera poses before/after Quanting or Baiyin on the detail map.
+# Compare the same camera poses before/after Quanting, Baiyin or Linting.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
@@ -12,9 +12,19 @@ tree=SM_QingboCypress
 grove=M_Spray
 workers=1
 case "${2:-}:$side" in
+    --linting:before|--linting:after|--linting:serial)
+        edition=Linting; version=1.54
+        tree=SM_BaiyinCypress
+        opts+=(-JinCiLintingStudy)
+        if [[ $side == before ]]; then
+            opts+=(-JinCiOldLinting); grove=M_BaiyinGrove; water=M_BaiyinWater
+        else
+            grove=M_LintingGrove; water=M_LintingWater
+            if [[ $side == serial ]]; then opts+=(-JinCiSerialBeds); workers=0; fi
+        fi ;;
     --baiyin:before|--baiyin:after)
         edition=Baiyin; version=1.53
-        opts+=(-JinCiBaiyinStudy)
+        opts+=(-JinCiOldLinting -JinCiBaiyinStudy)
         if [[ $side == before ]]; then
             opts+=(-JinCiOldBaiyin)
         else
@@ -28,7 +38,7 @@ case "${2:-}:$side" in
         elif [[ $side == serial ]]; then
             opts+=(-JinCiSerialBeds); workers=0
         fi ;;
-    *) echo "Usage: bash Tools/quanting_study.sh [before|after|serial] [--baiyin]"; exit 2 ;;
+    *) echo "Usage: bash Tools/quanting_study.sh [before|after|serial] [--baiyin|--linting]"; exit 2 ;;
 esac
 out="Saved/ArtReview/$version/$side"
 mkdir -p "Saved/$edition/study" "$out"
@@ -48,6 +58,11 @@ grep -F "JC_QUANTING_POOLS count=9 material=$water" "$log"
 grep -F "JC_QINGBO_TREES model=$tree" "$log"
 grep -F "JC_BAIYIN_TREES count=20 nonblocking=20" "$log"
 grep -F "JC_BAIYIN_GROVE material=$grove" "$log"
+if [[ $grove == M_LintingGrove ]]; then
+    grep -F "JC_LINTING_BARK material=M_LintingBark" "$log"
+    grep -F "JC_LINTING_CROWN evergreen=10920 gold=6720 invalid=0" "$log"
+    if [[ $workers == 1 ]]; then grep -F "JC_LINTING_WALK jobs=10 " "$log"; fi
+fi
 if [[ $water != M_Spring ]]; then grep -F "JC_QUANTING_LILIES count=45 mesh=SM_QuantingLily collision=0" "$log"; fi
 grep -F "JC_QUANTING_ZONE zone=walk workers=$workers material=$leaf" "$log"
 grep -F "JC_GARDEN_ZONE zone=walk batches=40 triangles=822994 ready=1" "$log"
@@ -58,7 +73,11 @@ from pathlib import Path
 import re,sys,shutil
 file=Path(sys.argv[1])
 log=file.read_text(errors='replace')
-if sys.argv[3]=='Baiyin':
+if sys.argv[3]=='Linting':
+    views='Pine Needle Gold Fan Trunk Verge Corner Slate Arch Pool Cypress North South Twin'.split()
+    source=Path('Saved/Linting/study')
+    zones=[('walk',40)]
+elif sys.argv[3]=='Baiyin':
     views='Cypress Avenue North South Marker Pavilion Mirror Springs Bough Shade Glade Twin'.split()
     source=Path('Saved/Baiyin/study')
     zones=[('walk',40)]

@@ -34,7 +34,7 @@ def make_water(apply):
     return mat
 
 
-def _pools(*, reflect_trees=None, stele="", sky_colour="env*float3(.83,.95,1.09)"):
+def _pools(*, reflect_trees=None, stele="", sky_colour="env*float3(.83,.95,1.09)", shore=None):
     """Build the common shallow pool graph, with optional nearby reflected scenery."""
     node, code, output = graph.node, graph.code, graph.output
     pos = node('WorldPosition', -4080, -331)
@@ -94,6 +94,9 @@ return float2(P.x+P.y,P.x-P.y)/468.+Sec*float2(-.017,.023);
 """, -3610, -159, 2, P=pos, Sec=time)
     a = graph.sample('Spring_N', -3170, -562, large_uv)
     b = graph.sample('Spring_N', -3170, -155, small_uv)
+    ripples = shore.ripples if shore else """float shore=sin(.098*D.x-2.1*Sec+.041*dot(P.yx,flank));
+normalSlope+=.009*flank*shore*(1.-smoothstep(2.,173.,D.x));
+"""
     wave = code('Surface slope with quiet margins and scattering at stems', """
 float pixel=max(length(ddx(P.xy)),length(ddy(P.xy)));
 float detail=1.-smoothstep(.5,6.,pixel);
@@ -103,9 +106,7 @@ float2 flank=-sign(q)*step(toBank,toBank.yx);
 float2 drift=.16*(A.yx+float2(.21,-.21)*A.xy);
 drift+=(.022+.044*detail)*float2(B.x+B.y,B.x-B.y);
 float2 normalSlope=drift*(.76+.24*smoothstep(0.,145.,D.x));
-float shore=sin(.098*D.x-2.1*Sec+.041*dot(P.yx,flank));
-normalSlope+=.009*flank*shore*(1.-smoothstep(2.,173.,D.x));
-float age=frac(Sec*.156+frac(Box.x*.0017)+.00081*Box.y);
+""" + ripples + """float age=frac(Sec*.156+frac(Box.x*.0017)+.00081*Box.y);
 float delta=D.y-173.*age;
 float f=smoothstep(0.,.16,age)*(1.-smoothstep(.52,1.,age));
 float ring=sin(.246*delta)*f*(1.-smoothstep(7.,52.,abs(delta)));
@@ -151,6 +152,8 @@ return lerp(colour,plaster,visible*.84);
 """, -1570, -775, P=pos, Wave=wave, Box=box, R=ray, Court=sky)
     if reflect_trees:
         back = reflect_trees(back, pos, box, ray, wave)
+    coping = shore.coping if shore else """return float4(lerp(c,float3(.052,.062,.061)+strip*float3(.013,.052,.034),rim),rim);
+"""
     foreground = code('Inscription, porch columns and slate coping', """
 float3 c=Sky.rgb;
 float blur=clamp(.79*Wave.w,2.,13.);
@@ -184,8 +187,8 @@ float2 span=max(0.,Box.zw-21.5-sign(R.xy)*(P.xy-Box.xy))/max(abs(R.xy),.0001);
 float z=3.2+R.z*min(span.x,span.y);
 float rim=1.-smoothstep(17.,20.,z);
 float strip=(1.-smoothstep(1.5,3.1,abs(z-12.)))*step(span.y,span.x);
-return float4(lerp(c,float3(.052,.062,.061)+strip*float3(.013,.052,.034),rim),rim);
-""", -1092, -496, 4, P=pos, Box=box, R=ray, Wave=wave, Sky=back)
+""" + coping, -1092, -496, 4, P=pos, Box=box, R=ray, Wave=wave, Sky=back,
+                      **({'Stone': shore.stone} if shore else {}))
     light = code('Soft meniscus, wet stems and grazing light', """
 float ndv=saturate(dot(Eye,Wave.xyz));
 float v=1.-ndv;
@@ -238,8 +241,9 @@ contact*=1.-.58*max(max(D.z,D.w),1.-smoothstep(-2.,19.,D.y));
 float caustic=pow(saturate(1.-16.*abs(Wave.x-.38*Wave.y+.019)),3.);
 float diffuse=.56+.47*ndv+.093*low+.92*Wave.y;
 float bed=shallow*(.68*grain+.20*caustic)*ndv;
-return water*max(.14,diffuse+bed)*contact*(1.-.43*Image.a);
-""", -528, 220, P=pos, Eye=eye, D=loc, Wave=wave, Image=foreground, FloorRGB=silt)
+""" + (shore.bed if shore else "") + """return water*max(.14,diffuse+bed)*contact*(1.-.43*Image.a);
+""", -528, 220, P=pos, Eye=eye, D=loc, Wave=wave, Image=foreground, FloorRGB=silt,
+                  **({'Sediment': (silt, 'A')} if shore else {}))
     output(colour, 'BASE_COLOR')
     output(code('Quiet edges', """
 return .151+.05*(1.-smoothstep(0.,63.,D.x))+.15*max(D.z,D.w)+.036*smoothstep(1.,12.,Wave.w);

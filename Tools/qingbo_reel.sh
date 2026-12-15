@@ -7,8 +7,9 @@ ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 case "${1:-}" in
     "") name=Qingbo; version=1.51; args=(-JinCiOldQuanting -JinCiQingboReel); midpoint=45 ;;
     --quanting) name=Quanting; version=1.52; args=(-JinCiOldBaiyin -JinCiQuantingReel); midpoint=405 ;;
-    --baiyin) name=Baiyin; version=1.53; args=(-JinCiBaiyinReel); midpoint=45 ;;
-    *) echo "Usage: bash Tools/qingbo_reel.sh [--quanting|--baiyin]" >&2; exit 2 ;;
+    --baiyin) name=Baiyin; version=1.53; args=(-JinCiOldLinting -JinCiBaiyinReel); midpoint=45 ;;
+    --linting) name=Linting; version=1.54; args=(-JinCiLintingReel); midpoint=135 ;;
+    *) echo "Usage: bash Tools/qingbo_reel.sh [--quanting|--baiyin|--linting]" >&2; exit 2 ;;
 esac
 base="Saved/$name"
 frames="$base/reel"
@@ -39,11 +40,12 @@ assert set(re.findall(r"JC_YUZHAO meshes=[^\r\n]+", text)) == {
 }, "鱼沼模型、水面材质或叶面位置异常"
 prefix = sys.argv[2]
 names = ("Lily", "Glint", "BankFull", "Flowers", "Avenue")
-if prefix in ("Quanting","Baiyin"):
+if prefix in ("Quanting","Baiyin","Linting"):
     from Tools.check_playtest import inspect_garden, inspect_springs
     inspect_springs("reel",text,edition=prefix)
     inspect_garden("reel",text,("walk",))
     names = (("Flowers", "Pool", "Marker", "Pavilion", "Bloom") if prefix=="Quanting"
+             else ("Pine", "Fan", "Verge", "Corner", "Slate") if prefix=="Linting"
              else ("Avenue", "Bough", "Shade", "Marker", "Twin"))
 views = re.findall(r"JC_QINGBO_VIEW (\w+) frame=(\d+) tide=(-?[\d.]+)", text)
 assert views == [

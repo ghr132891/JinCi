@@ -23,8 +23,10 @@ CYPRESS = line(0, "JC_QINIAN ready=1 meshes=3 collision=0 original=0")
 COLUMNS = line(0, "JC_CHILONG meshes=8 collision=0 original=0 preserved=1")
 TREES = (line(0, "JC_QINGBO_TREES model=SM_BaiyinCypress")
          + line(0, "JC_BAIYIN_TREES count=20 nonblocking=20")
-         + line(1, "JC_BAIYIN_GROVE material=M_BaiyinGrove"))
-SPRINGS = (TREES + line(1, "JC_QUANTING_POOLS count=9 material=M_BaiyinWater")
+         + line(1, "JC_BAIYIN_GROVE material=M_LintingGrove"))
+PREPARED = (line(1, "JC_LINTING_BARK material=M_LintingBark")
+            + line(1, "JC_LINTING_WALK jobs=10 ready_at_entry=7 lead_ms=17.441 workers_ms=23.191 wall_ms=50.912"))
+SPRINGS = (TREES + PREPARED + line(1, "JC_QUANTING_POOLS count=9 material=M_LintingWater")
            + line(1, "JC_QUANTING_LILIES count=45 mesh=SM_QuantingLily collision=0")
            + line(1, "JC_QUANTING_ZONE zone=walk workers=1 material=M_QuantingLeaf"))
 ROUTE = APPROACH + WALK + COURT + BEDS
@@ -139,15 +141,26 @@ class GardenTest(unittest.TestCase):
         path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + columns + (SPRINGS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
         return path
 
+    def test_walk_preparation(self):
+        for bad in (SPRINGS + PREPARED, SPRINGS.replace(PREPARED, ""),
+                    SPRINGS.replace("jobs=10", "jobs=9"), SPRINGS.replace("M_LintingBark", "M_Bark"),
+                    SPRINGS.replace("entry=7", "entry=11"), SPRINGS.replace("50.912", "5.91")):
+            with self.subTest(log=bad), self.assertRaises(ValueError):
+                check.inspect_springs("walk", bad)
+
     def test_springs(self):
         check.inspect_springs("walk", SPRINGS)
         for field in ("count=9", "count=45", "SM_QuantingLily", "collision=0", "workers=1",
-                      "M_BaiyinWater", "M_QuantingLeaf", "nonblocking=20", "count=20",
-                      "SM_BaiyinCypress", "M_BaiyinGrove"):
+                      "M_LintingWater", "M_QuantingLeaf", "nonblocking=20", "count=20",
+                      "SM_BaiyinCypress", "M_LintingGrove"):
             with self.subTest(field=field), self.assertRaises(ValueError):
                 check.inspect_springs("walk", SPRINGS.replace(field, "missing"))
-        previous = TREES.replace("SM_BaiyinCypress", "SM_QingboCypress").replace("M_BaiyinGrove", "M_Spray")
-        quanting = SPRINGS.replace(TREES, previous).replace("M_BaiyinWater", "M_QuantingWater")
+        baiyin = SPRINGS.replace(PREPARED, "").replace("M_Linting", "M_Baiyin")
+        check.inspect_springs("baiyin", baiyin, edition="Baiyin")
+        with self.assertRaises(ValueError):
+            check.inspect_springs("wrong edition", baiyin)
+        previous = TREES.replace("SM_BaiyinCypress", "SM_QingboCypress").replace("M_LintingGrove", "M_Spray")
+        quanting = SPRINGS.replace(TREES + PREPARED, previous).replace("M_LintingWater", "M_QuantingWater")
         check.inspect_springs("previous", quanting, edition="Quanting")
         with self.assertRaises(ValueError):
             check.inspect_springs("mixed", SPRINGS.replace(TREES, previous))

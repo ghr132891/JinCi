@@ -1,4 +1,5 @@
 #include "Court.h"
+#include "GardenLife.h"
 #include "RiverNotes.h"
 #include "TempleWalk.h"
 #include "GameFramework/PlayerController.h"
@@ -12,6 +13,7 @@ void ACourtRunner::OpenApproach(bool AtExit)
     if (Hall || Gallery || !NotesActor) return;
     if (!WalkIn)
     {
+        if (IsValid(Garden)) Garden->PrepareWalk();
         WalkIn=GetWorld()->SpawnActor<ATempleWalk>();
         if (WalkIn) WalkIn->Build();
         if (!WalkIn || !WalkIn->Ready())
@@ -30,6 +32,8 @@ void ACourtRunner::OpenApproach(bool AtExit)
 
 void ACourtRunner::CloseApproach()
 {
+    // Covers a failed build, leaving before the first pose and world teardown.
+    if (IsValid(Garden)) Garden->DiscardPreparedWalk();
     if (IsValid(WalkIn)) WalkIn->Destroy();
     WalkIn=nullptr;
     Intro.Warning=0;

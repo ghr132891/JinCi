@@ -6,6 +6,7 @@
 
 class UMaterialInterface;
 class UProceduralMeshComponent;
+namespace JinCiGarden { struct FPreparedWalk; }
 
 // A cosmetic layer shared by the two playable elevations. No Tick, collision or navigation.
 UCLASS()
@@ -14,9 +15,12 @@ class AGardenLife : public AActor
     GENERATED_BODY()
 public:
     AGardenLife();
-    // Build prepares shared materials. Only Refresh requests geometry.
+    // Only Refresh installs scene components. The approach may start CPU work
+    // while its architecture, pools and walkable surfaces are being built.
     bool Build();
     bool Ready() const;
+    void PrepareWalk();
+    void DiscardPreparedWalk() { PendingWalk.Reset(); }
     void Refresh(bool Approach, bool Enabled, bool Fast);
 
 private:
@@ -28,6 +32,7 @@ private:
     TArray<TObjectPtr<UProceduralMeshComponent>> WalkPatches;
     UPROPERTY(Transient)
     TArray<TObjectPtr<UProceduralMeshComponent>> CourtPatches;
+    TSharedPtr<JinCiGarden::FPreparedWalk> PendingWalk;
     TArray<int32> WalkCasters;
     int32 LastZone=INDEX_NONE;
     bool Initialized=false;

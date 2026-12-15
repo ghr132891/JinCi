@@ -39,7 +39,7 @@ namespace JinCiGarden
             Section.ProcIndexBuffer.Reserve(Indices);
         }
 
-        int32 Vertex(FVector P,FVector N,const FVector& Tangent,FLinearColor Color,double U=0,double V=0)
+        int32 Vertex(FVector P,FVector N,const FVector& Tangent,FLinearColor Color,double U=0,double V=0,uint8 Alpha=255)
         {
             const int32 Index=Section.ProcVertexBuffer.AddDefaulted();
             FProcMeshVertex& Point=Section.ProcVertexBuffer[Index];
@@ -48,6 +48,7 @@ namespace JinCiGarden
             Point.UV0=FVector2D(U,V);
             Color.A=1;
             Point.Color=Color.ToFColor(false);
+            Point.Color.A=Alpha;
             Point.Tangent.TangentX=Tangent;
             Section.SectionLocalBox+=P;
             return Index;
@@ -89,6 +90,7 @@ namespace JinCiGarden
         FRandomStream Seed;
         const bool Qingbo=Variant().Qingbo;
         const bool Quanting=Variant().Quanting;
+        const bool Linting=Variant().Linting;
         FBed(FLayers& Scratch,int32 Key): Layer(Scratch),Seed(Key)
         {
             // Serial builds reuse storage. Concurrent beds each have their own layers.
@@ -282,6 +284,76 @@ namespace JinCiGarden
             }
         }
 
+        // A short wooden spur carries three folded shoots. The six wood faces
+        // and twelve leaf faces replace the old pair of large sprays and tip leaf.
+        void Fork(FVector P,FVector D,double W,FLinearColor C,double Roll,bool Pine)
+        {
+            FBatch& Wood=Layer[Bark];
+            FBatch& Leaves=Layer[Sprays];
+            const double Length=D.Size();
+            const FVector X=Side(D).GetSafeNormal();
+            const FVector Z=FVector::CrossProduct(D,X).GetSafeNormal();
+            const double Bias=FMath::Sin(.12*P.X+.07*P.Y+.047*P.Z+Roll);
+            const FVector Base=P+D*.21+Up*(Length*.042);
+            const FVector End=P+D*.43+(Up*.083+X*(.048*Bias))*Length;
+            const FVector Axis=(End-P).GetSafeNormal();
+            const FVector A=FVector::CrossProduct(X,Axis).GetSafeNormal();
+            const FVector B=FVector::CrossProduct(Axis,A);
+            const auto Brown=Dye(Pine ? 0x71503D : 0x785037);
+            const int32 Start=Wood.Vertex(P,Axis*-1.,B,Brown*.77f,.018,.31);
+            const int32 Finish=Wood.Vertex(End,Axis,B,Brown,.018,0.);
+            const double R=FMath::Clamp(Length*.013,.56,1.54);
+            for (int32 I=0;I<3;++I)
+            {
+                const double Angle=Turn*I/3.;
+                const FVector N=A*FMath::Cos(Angle)+B*FMath::Sin(Angle);
+                Wood.Vertex(Base+N*R,N,FVector::CrossProduct(Axis,N),Brown,.017*I,.15);
+            }
+            for (int32 I=0;I<3;++I)
+            {
+                const int32 J=Start+2+I,K=Start+2+(I+1)%3;
+                Wood.Tri(Start,K,J);
+                Wood.Tri(Finish,J,K);
+            }
+
+            const double Lean=Roll*(Pine ? .72 : .92);
+            const FVector Lateral=X*FMath::Cos(Lean)+Z*FMath::Sin(Lean);
+            const FVector Top=FVector::CrossProduct(D,Lateral).GetSafeNormal();
+            const auto Tint=C*(Pine ? FLinearColor(.75f,.94f,.74f) : FLinearColor(.86f,.84f,.74f));
+            // Alpha selects the species. Each face carries a single value.
+            const uint8 Species=Pine ? 255 : 0;
+            for (int32 J=-1;J<=1;++J)
+            {
+                const bool Centre=J==0;
+                const FVector Origin=Centre ? End : Base;
+                const FVector Step=Centre ? D*(.69+.055*Bias)+Top*(Length*.103)
+                    : D*(.46+.089*J*Bias)+(Lateral*(.34*J)+Top*(.054-.14*J*Roll))*Length;
+                const FVector Dir=Step.GetSafeNormal();
+                const FVector Sweep=Centre ? Lateral : Lateral+Top*(.83*J+.24*Bias);
+                const FVector Span=(Sweep-Dir*FVector::DotProduct(Dir,Sweep)).GetSafeNormal();
+                const FVector Face=FVector::CrossProduct(Dir,Span).GetSafeNormal();
+                const double Width=FMath::Min(.88*Length,W)*(Centre ? .73 : .63+.052*J);
+                const float Light=float((Centre ? 1.05 : .85+.1*Bias*J)*(1.+.13*Dir.Z));
+                const int32 StartLeaf=Leaves.Section.ProcVertexBuffer.Num();
+                for (int32 Row=0;Row<2;++Row)
+                {
+                    const FVector Spine=Row ? Origin+Step : Origin;
+                    const FVector Wing=(Span+Face*(Row ? .35*Bias+.11*J : -.19*Bias)).GetSafeNormal();
+                    const FVector N=FVector::CrossProduct(Dir,Wing).GetSafeNormal();
+                    for (int32 Col=-1;Col<=1;++Col)
+                    {
+                        const FVector Pos=Spine+(Wing*(Col*(Row ? .53 : .34))+N*(FMath::Abs(Col)*.122))*Width;
+                        const FVector Normal=(N*.76-Wing*(Col*.38)+Up*.51+Dir*(Row ? .14 : -.09)).GetSafeNormal();
+                        const FVector Tangent=(Wing-Normal*FVector::DotProduct(Wing,Normal)).GetSafeNormal();
+                        const auto DyeLeaf=Tint*(Light*float((Row ? 1.27 : .51)+.064*Col));
+                        Leaves.Vertex(Pos,Normal,Tangent,DyeLeaf,.5+.5*Col,1.-Row,Species);
+                    }
+                }
+                for (int32 V=StartLeaf;V<StartLeaf+2;++V)
+                    Leaves.Quad(V,V+3,V+4,V+1);
+            }
+        }
+
         // Masked needles sit on arched twigs; off-axis lateral shoots keep
         // the crowns full from the side and from below the boughs.
         void Twig(FVector P,FVector D,double W,FLinearColor C,double Roll,bool Pine)
@@ -445,6 +517,11 @@ namespace JinCiGarden
             const FVector S=Side(D).GetSafeNormal();
             const FVector N=FVector::CrossProduct(D,S).GetSafeNormal();
             const double Roll=Pick(-1.18,1.18);
+            if (Linting)
+            {
+                Fork(P,D,W,C,Roll,Pine);
+                return;
+            }
             if (Qingbo)
             {
                 Twig(P,D,W,C,Roll,Pine);
@@ -511,7 +588,8 @@ namespace JinCiGarden
             const FLinearColor C=Dye(Wet ? 0x769352 : (Pick(0,1)<.55 ? 0x70874C : 0x4B713F));
             for (int32 I=0;I<11;++I)
             {
-                const FVector D=Rad(I*Phyllotaxis+Angle+Pick(-.27,.27));
+                const double Az=I*Phyllotaxis+Angle+Pick(-.27,.27);
+                const FVector D=Rad(Az);
                 const double T=I/10.;
                 const FVector Foot=P+D*((.04+.17*T)*Size)-Up*3.5;
                 const FVector Tip=Foot+(D*((.16+.68*T)*Pick(.7,1.03))+Up*((1.1-.88*T)*Pick(.66,1.06)))*Size;
@@ -521,7 +599,22 @@ namespace JinCiGarden
                 {
                     const double Reach=Size*(.036+.19*T);
                     const FVector Lean=Side(D)*(Size*.043*FMath::Cos(Angle+I*1.35));
-                    Arc(Foot,Tip-Foot+Lean,W*(Wet ? .58 : .72),Reach,Tint,Ground,Wet ? 8 : 5);
+                    if (Linting)
+                    {
+                        // Basal shoots share a sheath and bend out of it in pairs.
+                        // Use the tuft phase, without consuming the next plant's seed.
+                        const double Fold=FMath::Sin(Angle*3.3+I*2.61);
+                        const FVector Fan=Rad(Angle+.63*Fold);
+                        const FVector Root=P+(Foot-P)*.61-Up*1.32;
+                        const FVector Drift=Fan*(Size*(.082+.064*Fold))+
+                            Up*(Size*(.115*Fold-.055*T)) + Side(D)*(W*Fold);
+                        const bool Dry=I>6 && Fold<-.36;
+                        const auto Colour=Tint*(Dry ? FLinearColor(1.43f,.88f,.64f) :
+                            FLinearColor(.84f,.94f,.83f));
+                        Arc(Root,Tip-Root+Lean+Drift,W*(Wet ? .51 : .61),
+                            Reach*(1.06+.29*Fold),Colour,Ground,Wet ? 8 : 5);
+                    }
+                    else Arc(Foot,Tip-Foot+Lean,W*(Wet ? .58 : .72),Reach,Tint,Ground,Wet ? 8 : 5);
                 }
                 else Leaf(Foot,Tip-Foot,W,Size*(.05+.23*T),Tint);
             }
@@ -782,6 +875,68 @@ namespace JinCiGarden
             if (Qingbo) Understory(P,136.*Scale,A);
         }
 
+        // Individual lobed leaves along the small deciduous branches. Keep the
+        // root pinned. The split in the centre and both rolled edges move freely.
+        void FanLeaf(FVector P,FVector D,FLinearColor C)
+        {
+            FBatch& Out=Layer[Grove];
+            const FVector X=Side(D).GetSafeNormal();
+            const FVector A=FVector::CrossProduct(D,X).GetSafeNormal();
+            const double Fold=FMath::Sin(.19*P.X+.16*P.Z+.24*D.Y);
+            const FVector B=(X+A*(.77*Fold)).GetSafeNormal();
+            const FVector N=FVector::CrossProduct(D,B).GetSafeNormal();
+            const double Size=D.Size()*.52;
+            const FVector Mid=P+D*.19;
+            const auto Ochre=C*FLinearColor(.98f,1.07f,.81f);
+            const int32 K=Out.Vertex(P,N,B,Ochre*.47f,.5,1.);
+            Out.Vertex(Mid,N,B,Ochre*.81f,.5,.73);
+            for (int32 I=-3;I<=3;++I)
+            {
+                const double T=I/3.;
+                const double Slot=I==0 ? .177 : 0.;
+                const FVector Q=Mid+D*(.49-.24*T*T-Slot)+
+                    (B*(.68*T)+N*(.135*T*T+.046*Fold*I))*Size;
+                const FVector Face=(N-B*(T*.38)+Up*.15).GetSafeNormal();
+                const FVector Tangent=(B-Face*FVector::DotProduct(B,Face)).GetSafeNormal();
+                const int32 V=Out.Vertex(Q,Face,Tangent,Ochre*float(1.02+.11*Fold+.12*T),
+                    .5+.5*T,.19*T*T+Slot);
+                if (I>-3) Out.Tri(K+1,V-1,V);
+            }
+            // The narrow stalk widens into the base without filling the two
+            // gaps between the petiole and the lower corners.
+            Out.Vertex(Mid-B*(Size*.044),N,B,Ochre*.7f,.45,.73);
+            Out.Vertex(Mid+B*(Size*.044),N,B,Ochre*.7f,.55,.73);
+            Out.Tri(K,K+9,K+1);
+            Out.Tri(K,K+1,K+10);
+        }
+
+        // Use shared elbow rings on both the limbs and the thicker root flares.
+        void Limb(const FVector (&Points)[4],FVector Across,double Height,FLinearColor C,bool Root=false)
+        {
+            auto& Wood=Layer[Bark];
+            double V=0.;
+            constexpr double Radius[]={.025,.016,.011,.0045};
+            constexpr double Flare[]={.031,.026,.014,.004};
+            const int32 Sides=Root ? 7 : 5;
+            for (int32 I=0;I<4;++I)
+            {
+                if (I) V+=(Points[I]-Points[I-1]).Size()/202.;
+                const FVector Axis=(Points[FMath::Min(I+1,3)]-Points[FMath::Max(0,I-1)]).GetSafeNormal();
+                const FVector X=FVector::CrossProduct(Axis,Across).GetSafeNormal();
+                const FVector Y=FVector::CrossProduct(Axis,X);
+                for (int32 J=0;J<=Sides;++J)
+                {
+                    const double T=Turn*J/Sides;
+                    const FVector N=X*FMath::Cos(T)+Y*FMath::Sin(T);
+                    const FVector Tangent=FVector::CrossProduct(Axis,N);
+                    const double R=Root ? Flare[I]*(1.+.105*FMath::Cos(3.*T)) : Radius[I];
+                    const int32 K=Wood.Vertex(Points[I]+N*(Height*R),N,Tangent,
+                        C*float(.87+.13*N.Z),T*Height*(Root ? .000155 : .000096),-V);
+                    if (I && J) Wood.Quad(K-Sides-2,K-Sides-1,K,K-1);
+                }
+            }
+        }
+
         // Junipers form low, off-centre shelves. A few golden trees frame the courtyard turns.
         void Tree(FVector P,double H,bool Pine)
         {
@@ -792,7 +947,36 @@ namespace JinCiGarden
                 return P+T*(Up*H+Drift)+Side(Drift)*(.22*FMath::Sin(9.*T));
             };
             const auto Wood=Dye(Pine ? 0x674939 : 0x705442);
-            for (int32 I=0;I<8;++I)
+            if (Linting)
+            {
+                // Adjacent trunk sections share rings so the bark grain and
+                // silhouette follow the bend continuously from the root flare.
+                auto& Trunk=Layer[Bark];
+                constexpr int32 Sides=13;
+                for (int32 I=0;I<=8;++I)
+                {
+                    const double T=I/8.;
+                    const FVector Centre=Axis(T)-(I ? FVector::ZeroVector : Up*2.);
+                    const FVector Rise=(Axis(T+.04)-Axis(T-.04)).GetSafeNormal();
+                    const double Radius=H*(.046-.041*T+.011*FMath::Square(FMath::Max(0.,1.-5.*T)));
+                    const auto Shade=Wood*float(.72+.39*FMath::Sqrt(T));
+                    for (int32 J=0;J<=Sides;++J)
+                    {
+                        const double U=double(J)/Sides;
+                        const double Angle=Turn*U+Phase+.47*T;
+                        const double Ridge=FMath::Cos(5.*Angle-2.1*T);
+                        const FVector D=Rad(Angle);
+                        const FVector Face=(D-Rise*FVector::DotProduct(D,Rise)).GetSafeNormal();
+                        const FVector Tangent=FVector::CrossProduct(Rise,Face);
+                        const FVector N=(Face+Tangent*(.22*FMath::Sin(5.*Angle-2.1*T))).GetSafeNormal();
+                        const double R=Radius*(1.+Ridge*(.135-.094*T)+.057*FMath::Cos(3.*Angle));
+                        const int32 V=Trunk.Vertex(Centre+Face*R,N,FVector::CrossProduct(Rise,N),
+                            Shade*float(1.+.126*Ridge),U*H*.00193,(1.-T)*H/202.);
+                        if (I && J) Trunk.Quad(V-Sides-2,V-Sides-1,V,V-1);
+                    }
+                }
+            }
+            else for (int32 I=0;I<8;++I)
             {
                 const double T=I/8.;
                 Stem(Axis(T)-Up,Axis(T+.125)+Up,H*(.047-.041*T),H*(.041-.04*T),Wood,Bark,Qingbo ? 13 : 7);
@@ -805,6 +989,18 @@ namespace JinCiGarden
                     const FVector Start=Axis(.14);
                     const FVector Bulge=P+(Along*.062+Up*.044)*H;
                     const FVector Toe=P+(Along*.119+Side(Along)*.028+Up*.013)*H;
+                    if (Linting)
+                    {
+                        const double Curl=FMath::Sin(2.7*I+Phase);
+                        const FVector Shoulder=Bulge+(Side(Along)*(.016*Curl)+Up*.017)*H;
+                        const FVector Knob=Toe+(Side(Along)*(.025*Curl)+Up*.007)*H;
+                        const FVector Foot=P+(Along*(.172+.016*Curl)+Side(Along)*.048)*H-Up*4.;
+                        const FVector Roots[]={Start,Shoulder,Knob,Foot};
+                        Limb(Roots,Side(Along),H,Wood,true);
+                        Stem(FMath::Lerp(Shoulder,Knob,.58),P+(Along*.151-Side(Along)*.034)*H-Up*4.,
+                             H*.011,1.6,Wood*.78f,Bark,6);
+                        continue;
+                    }
                     Stem(Start,Bulge,H*.033,H*.024,Wood,Bark,8);
                     Stem(Bulge,Toe,H*.024,H*.014,Wood*.83f,Bark,7);
                     Stem(Toe,P+Along*H*.18-Up*3,H*.014,1.2,Wood*.7f,Bark,6);
@@ -821,14 +1017,28 @@ namespace JinCiGarden
                 const double Span=H*Pick(.32,.54)*(1.-.71*T);
                 const FVector Bend=Base+D*Span*.46+Up*(Span*.19);
                 const FVector End=Bend+D*Span*.54+Up*(Span*(Pine ? .04 : .42));
-                Stem(Base,Bend,H*.021,H*.013,Wood,Bark);
-                Stem(Bend,End,H*.014,H*.005,Wood,Bark);
+                const FVector Bow=Side(D)*(Span*.089*FMath::Sin(A+Phase));
+                const FVector LimbPath[]={Base,Base+(Bend-Base)*.73+Bow*.75,
+                    Bend+(End-Bend)*.31+Bow+Up*(Span*.063),End};
+                if (Linting) Limb(LimbPath,Side(D),H,Wood);
+                else
+                {
+                    Stem(Base,Bend,H*.021,H*.013,Wood,Bark);
+                    Stem(Bend,End,H*.014,H*.005,Wood,Bark);
+                }
                 for (int32 J=0;J<5;++J)
                 {
-                    const double B=A+(J-2)*.84;
-                    const FVector Joint=Bend+(End-Bend)*Pick(.23,.93);
+                    const double B=Linting && J==4 ? A+.18 : A+(J-2)*.84;
+                    const double TJoint=Pick(.23,.93);
+                    FVector Joint=Bend+(End-Bend)*TJoint;
+                    if (Linting)
+                    {
+                        const double Fraction=J==4 ? 3. : 1.+1.91*TJoint;
+                        const int32 Index=FMath::Min(2,int32(Fraction));
+                        Joint=FMath::Lerp(LimbPath[Index],LimbPath[Index+1],Fraction-Index);
+                    }
                     const FVector Tip=Joint+(Rad(B)*Pick(.058,.144)+Up*Pick(.036,.108))*H;
-                    Stem(Joint,Tip,.008*H,.002*H,Wood,Bark,4);
+                    Stem(Joint,Tip,.008*H,.002*H,Wood,Bark,Linting ? 3 : 4);
                     for (int32 K=0;K<4;++K)
                     {
                         const FVector D2=Rad(B+K*Phyllotaxis);
@@ -844,8 +1054,10 @@ namespace JinCiGarden
                     {
                         const FVector D2=Rad(B+K*Phyllotaxis);
                         const FVector Q=Joint+(Tip-Joint)*Pick(.45,1.0);
-                        Leaf(Q,(D2*Pick(.031,.062)+Up*Pick(-.015,.04))*H,
-                            H*.012,H*.007,Dye(K%3 ? 0xC68228 : 0xE5B83F),Grove);
+                        const FVector Shoot=(D2*Pick(.031,.062)+Up*Pick(-.015,.04))*H;
+                        const auto Autumn=Dye(K%3 ? 0xC68228 : 0xE5B83F);
+                        if (Linting) FanLeaf(Q,Shoot,Autumn);
+                        else Leaf(Q,Shoot,H*.012,H*.007,Autumn,Grove);
                     }
                 }
             }
@@ -925,6 +1137,19 @@ namespace JinCiGarden
     void PlantWalk(FFinish Finish);
     void PlantCourt(FFinish Finish);
     constexpr int32 WalkBatches=10*LayerCount, CourtBatches=4*2;
+    constexpr int32 WalkBeds=WalkBatches/LayerCount;
+
+    struct FWalkResult
+    {
+        FLayers Layers;
+        double Completed=0.;
+    };
+
+    struct FPreparedWalk
+    {
+        double Started=FPlatformTime::Seconds();
+        UE::Tasks::TTask<TUniquePtr<FWalkResult>> Jobs[WalkBeds];
+    };
 
     bool Registered(const TArray<TObjectPtr<UProceduralMeshComponent>>& Group,int32 Expected)
     {
@@ -945,8 +1170,10 @@ AGardenLife::AGardenLife()
     const auto& Style=JinCiGarden::Variant();
     const TCHAR* LeafMaterial=Style.Quanting ? TEXT("/Game/Quanting/M_QuantingLeaf") :
         Style.Qingbo ? TEXT("/Game/Qingbo/M_QingboLeaf") : TEXT("/Game/Detail/Materials/M_Leaf");
-    const TCHAR* GroveMaterial=Style.Baiyin ? TEXT("/Game/Baiyin/M_BaiyinGrove") : TEXT("/Game/Detail/Materials/M_Spray");
-    for (const TCHAR* Name:{LeafMaterial,GroveMaterial,TEXT("/Game/Detail/Materials/M_Bark")})
+    const TCHAR* GroveMaterial=Style.Linting ? TEXT("/Game/Linting/M_LintingGrove") :
+        Style.Baiyin ? TEXT("/Game/Baiyin/M_BaiyinGrove") : TEXT("/Game/Detail/Materials/M_Spray");
+    const TCHAR* BarkMaterial=Style.Linting ? TEXT("/Game/Linting/M_LintingBark") : TEXT("/Game/Detail/Materials/M_Bark");
+    for (const TCHAR* Name:{LeafMaterial,GroveMaterial,BarkMaterial})
     {
         ConstructorHelpers::FObjectFinder<UMaterialInterface> Mat(Name);
         Pigments.Add(Mat.Object);
@@ -1042,7 +1269,23 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast)
         BedStart=FPlatformTime::Seconds();
     };
 
-    if (Approach) PlantWalk(Finish);
+    TSharedPtr<FPreparedWalk> Prepared;
+    if (Approach) Prepared=MoveTemp(PendingWalk);
+    int32 ReadyAtEntry=0;
+    double LastCompleted=0.;
+    if (Prepared)
+    {
+        // GetResult waits for this bed only. Register in planting order and
+        // transfer the arrays exactly as in the immediate parallel path.
+        for (auto& Job:Prepared->Jobs)
+        {
+            auto& Bed=Job.GetResult();
+            if (Bed->Completed<=Start) ++ReadyAtEntry;
+            LastCompleted=FMath::Max(LastCompleted,Bed->Completed);
+            Finish(Bed->Layers,3600);
+        }
+    }
+    else if (Approach) PlantWalk(Finish);
     else PlantCourt(Finish);
     const bool Valid=Registered(Patches,Expected);
     const double Total=FPlatformTime::Seconds()-Start;
@@ -1051,12 +1294,48 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast)
         ZoneName,Patches.Num(),Triangles,int32(Valid),Total*1000.);
     UE_LOG(LogTemp,Display,TEXT("JC_GARDEN_COST zone=%s generate_ms=%.3f copy_ms=%.3f register_ms=%.3f other_ms=%.3f"),
         ZoneName,Generate*1000.,Copy*1000.,Registration*1000.,(Total-Generate-Copy-Registration)*1000.);
+    if (Prepared)
+    {
+        // Wall clock includes concurrent approach setup and time until the
+        // first pose. None of these intervals should be added to build_ms.
+        const double Lead=Start-Prepared->Started;
+        UE_LOG(LogTemp,Display,TEXT("JC_LINTING_WALK jobs=%d ready_at_entry=%d lead_ms=%.3f workers_ms=%.3f wall_ms=%.3f"),
+            WalkBeds,ReadyAtEntry,Lead*1000.,(LastCompleted-Prepared->Started)*1000.,(Lead+Total)*1000.);
+    }
     UE_LOG(LogTemp,Display,TEXT("JC_QUANTING_ZONE zone=%s workers=%d material=%s"),
         ZoneName,int(MoveBuffers),*Pigments[0]->GetName());
-    if (Approach) UE_LOG(LogTemp,Display,TEXT("JC_BAIYIN_GROVE material=%s"),*Pigments[1]->GetName());
+    if (Approach)
+    {
+        UE_LOG(LogTemp,Display,TEXT("JC_BAIYIN_GROVE material=%s"),*Pigments[1]->GetName());
+        UE_LOG(LogTemp,Display,TEXT("JC_LINTING_BARK material=%s"),*Pigments[2]->GetName());
+    }
 #if !UE_BUILD_SHIPPING
     if (Valid && FParse::Param(FCommandLine::Get(),TEXT("JinCiVerifyBeds")))
     {
+        if (Approach && Style.Linting)
+        {
+            int32 Evergreen=0,Golden=0,Invalid=0;
+            for (int32 I=Sprays;I<Patches.Num();I+=LayerCount)
+            {
+                const auto& Mesh=*Patches[I]->GetProcMeshSection(0);
+                const auto& Vertices=Mesh.ProcVertexBuffer;
+                if (Vertices.Num()%6 || Mesh.ProcIndexBuffer.Num()!=2*Vertices.Num()) ++Invalid;
+                for (int32 K=0;K+5<Vertices.Num();K+=6)
+                {
+                    const uint8 Alpha=Vertices[K].Color.A;
+                    if (Alpha==255) ++Evergreen;
+                    else if (!Alpha) ++Golden;
+                    else ++Invalid;
+                    for (int32 J=0;J<6;++J)
+                    {
+                        const auto& V=Vertices[K+J];
+                        if (V.Color.A!=Alpha || V.Position.ContainsNaN() || !V.Normal.IsNormalized() ||
+                            V.UV0!=FVector2D(.5*(J%3),J<3 ? 1. : 0.)) ++Invalid;
+                    }
+                }
+            }
+            UE_LOG(LogTemp,Display,TEXT("JC_LINTING_CROWN evergreen=%d gold=%d invalid=%d"),Evergreen,Golden,Invalid);
+        }
         // Outside the timed section. Compare component-local geometry and
         // placement without hashing platform-specific struct padding.
         for (int32 I=0;I<Patches.Num();++I)
@@ -1083,8 +1362,6 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast)
 
 namespace JinCiGarden
 {
-    constexpr int32 WalkBeds=WalkBatches/LayerCount;
-
     // Preserve the original seed, side and submission order of all ten beds.
     // The first six are paired by bank. The last four are in the two courts.
     void PlantBed(int32 Slot,FLayers& Scratch)
@@ -1276,6 +1553,41 @@ namespace JinCiGarden
             Jobs[Slot].Wait();
             Finish(Beds[Slot],3600);
         }
+    }
+}
+
+void AGardenLife::PrepareWalk()
+{
+    using namespace JinCiGarden;
+    const auto& Style=Variant();
+    if (!Initialized || WalkRequested || PendingWalk || !Style.Linting || !Style.Parallel) return;
+    PendingWalk=MakeShared<FPreparedWalk>();
+    for (int32 Slot=0;Slot<WalkBeds;++Slot)
+    {
+        // Each task owns its result. Dropping the handles on a failed entry
+        // leaves no actor, stack storage or component accessible to a worker.
+        PendingWalk->Jobs[Slot]=UE::Tasks::Launch(UE_SOURCE_LOCATION,[Slot]()
+        {
+            // Capacity hints for the ten fixed planting bands, never limits.
+            struct FCapacity { int32 Blades, Shrubs, Trees; };
+            static constexpr FCapacity Capacities[]={
+                {40000,21000,2}, {42000,16000,1}, {36000,20000,2},
+                {40000,21000,2}, {41000,23000,1}, {35000,13000,2},
+                {52000,32000,3}, {53000,32000,3}, {70000,59000,3}, {80000,41000,2}
+            };
+            static_assert(UE_ARRAY_COUNT(Capacities)==WalkBeds);
+            const auto& Size=Capacities[Slot];
+            auto Bed=MakeUnique<FWalkResult>();
+            auto& Layers=Bed->Layers;
+            Layers[Ground].Reserve(Size.Blades,3*Size.Blades);
+            Layers[Grove].Reserve(Size.Shrubs,3*Size.Shrubs);
+            Layers[Sprays].Reserve(5040*Size.Trees,10080*Size.Trees);
+            Layers[Bark].Reserve(3200*Size.Trees,9200*Size.Trees);
+            PlantBed(Slot,Layers);
+            for (auto& Batch:Layers) Batch.Centre();
+            Bed->Completed=FPlatformTime::Seconds();
+            return Bed;
+        });
     }
 }
 
