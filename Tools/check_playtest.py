@@ -372,7 +372,9 @@ def inspect_loft(name, text, *, old_loft=False, old_well=False, old_deck=False, 
         expected.insert(0, OLD_DECK if old_deck else LANGYING)
     if puppet:
         expected.insert(0, puppet)
-        marker += r"|[A-Z]+ body=SM_"
+        # Court shadow pairs also log their visible body. Keep unfamiliar
+        # puppet builds visible to the stale-model check.
+        marker += r"|(?!XIANJING )[A-Z]+ body=SM_"
     events = re.findall(rf"\bJC_(?:{marker})[^\r\n]*", text)
     size = len(expected)
     require(events and len(events) % size == 0, f"{name} 梁廊装配记录不完整")
@@ -425,6 +427,21 @@ def inspect_altar(name, text, *, old_altar=False, old_regalia=False, old_lotus=F
         target = expected[index % len(expected)]
         require(event == target, f"{name} 内殿装配异常，预期 {target}，实际 {event}")
     require("JC_LIGHT region=sanctuary" in text, f"{name} 缺少内殿光照")
+
+
+def inspect_court_shadows(name, log, *, legacy=False, travel=False):
+    pairs = (("ShengMu_Eaves","YanyingSkirt"), ("ShengMu_Roof","XianjingHall"),
+             ("XianDian_Roof","YanyingRoof"), ("North_Pavilion","XianjingNorth"),
+             ("South_Pavilion","XianjingSouth"))
+    rows = re.findall(r"\bJC_XIANJING [^\r\n]*",log)
+    expected = [f"JC_XIANJING body=SM_{body} caster=SM_{shade} collision=0 hidden=1 original=0"
+                for body,shade in pairs]
+    require(not rows if legacy else sorted(rows)==sorted(expected),f"{name} 庭院投影装配异常")
+    if travel:
+        states = re.findall(r"\bJC_COURT_SHADE [^\r\n]*",log)
+        off, on = "JC_COURT_SHADE visible=0 active=0", "JC_COURT_SHADE visible=1 active=5"
+        require(on in states and all(s==(off,on)[i%2] for i,s in enumerate(states)),
+                f"{name} 庭院投影离场或恢复异常")
 
 
 def inspect_bank(log):
@@ -534,6 +551,7 @@ def main(*, scene_only=False):
         inspect_walk_shadows(name, log)
         inspect_canopies(name, log)
         inspect_bank(log)
+        inspect_court_shadows(name,log,travel=True)
         arrivals = re.findall(r"JC_WELL splash=1 t=(\d+\.\d+)", log)
         require(len(arrivals) == 1 and 1.244 <= float(arrivals[0]) <= 1.28 and
                 log.index(WELL) < log.index("JC_WELL splash=1") < log.index("JC_RAFTERS_COMPLETE"),
@@ -573,6 +591,7 @@ def main(*, scene_only=False):
     # TakeProof starts in the court and enters the mountain gate at stage 53.
     proof = inspect_log("proof", WELL, XIANYIN, LINGGUANG, REGALIA, "JC_LOCK_LOTUS id=13 pitch=2.", "JC_LIGHT region=approach", "JC_LIGHT region=court",
                         "JC_LIGHT region=original", "JC_LIGHT region=loft", "JC_LIGHT region=cistern", MIRE, zones=("court", "walk"))
+    inspect_court_shadows("proof",proof,travel=True)
     view = re.search(r"JC_LOFT_VIEW eye_x=([\d.]+) player_x=([\d.]+)", proof)
     require(view and 1496 < float(view[1]) < float(view[2])-100, "入场机位被高阁外墙遮挡或过于接近沈汀")
     require(proof.index("JC_LIGHT region=loft") < view.start() <

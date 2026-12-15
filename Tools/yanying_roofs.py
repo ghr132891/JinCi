@@ -8,15 +8,26 @@ root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root/'Tools'))
 import jinci_art as j
 
-out = root/'Saved/Yanying'
+court = '--xianjing' in sys.argv
+edition = 'Xianjing' if court else 'Yanying'
+out = root/'Saved'/edition
 out.mkdir(exist_ok=True, parents=True)
 manifest = {}
-for label, pivot, params in [
-        ('Roof', (-4825,0,410), (-4770,0,1123,1110,1170,541,622,True)),
-        ('Skirt', (4510,0,150), (4470,0,1030,1660,2180,322,674,False))]:
-    name = 'SM_Yanying'+label
+jobs = [
+    ('Roof', (-4825,0,410), (-4770,0,1123,1110,1170,541,622,True)),
+    ('Skirt', (4510,0,150), (4470,0,1030,1660,2180,322,674,False))]
+if court:
+    jobs = [
+        ('Hall', (4510,0,150), (4470,0,1675,1280,1860,611,704,True)),
+        ('North', (300,3500,900), None),
+        ('South', (300,-3500,900), None)]
+for label, pivot, params in jobs:
+    name = 'SM_'+edition+label
     j.group(name,pivot)
-    j.roof(*params, pitch=None)
+    if params:
+        j.roof(*params, pitch=None, rafter_floor=48.5 if label=="Hall" else None)
+    else:
+        j.pavilion(1 if label=='North' else -1, caster=True)
     verts, faces, _ = j.groups[name]
     data = bpy.data.meshes.new(name)
     data.from_pydata([(x-pivot[0],pivot[1]-y,z-pivot[2]) for x,y,z in verts], [],
@@ -38,7 +49,7 @@ for label, pivot, params in [
                              axis_forward='-Y',axis_up='Z',mesh_smooth_type='FACE',use_triangles=True)
     obj.select_set(False)
     count=sum(len(f)-2 for f in faces)
-    assert count<24000
+    assert count < (64000 if court else 24000)
     manifest[name] = dict(triangles=count,origin=pivot)
-    print('JC_YANYING_BAKE',name,count,flush=True)
+    print('JC_'+edition.upper()+'_BAKE',name,count,flush=True)
 (out/'parts.json').write_text(json.dumps(manifest,indent=2))

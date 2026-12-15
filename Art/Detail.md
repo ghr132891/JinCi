@@ -464,3 +464,35 @@ E="/Users/Shared/Epic Games/UE_5.9/Engine"
     -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail -JinCiYuyuanApply \
     -run=pythonscript -script="$PWD/Tools/yuyuan_import.py" -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
 ```
+
+## 1.84 殿影 · 献殿与鱼沼两侧亭阁
+
+站在献殿门内看向圣母殿，画面同时包含近处的木格栅、殿前盘龙柱、鱼沼和两侧树冠。对照时从门槛走向水边，再从两侧回廊看柱脚和檐下地面的阴影。开发版加 `-JinCiOldXianjing` 可切回 1.83 的投影方式。
+
+[建筑生成器](../Tools/jinci_art.py) 保留屋顶的举折、转角起翘、正脊与垂脊。沿屋面弧线铺设连续的投影边缘，代替逐垄青瓦、瓦当和密集椽头。上层圣母殿的檐口曲线较缓，投影下缘限定在檐下 48.5 厘米。两亭沿用柱子、梁架和斗拱的位置，北亭保留两层屋顶。
+
+| 部位 | 原投影三角面 | 新投影三角面 | 投影网格 |
+| --- | ---: | ---: | --- |
+| 献殿 | 152,748 | 19,884 | SM_YanyingRoof |
+| 圣母殿下檐 | 206,096 | 16,656 | SM_YanyingSkirt |
+| 圣母殿上檐 | 200,612 | 20,172 | SM_XianjingHall |
+| 北亭 | 146,132 | 42,868 | SM_XianjingNorth |
+| 南亭 | 87,568 | 22,952 | SM_XianjingSouth |
+| 合计 | 793,156 | 122,532 | 共五个组件 |
+
+[庭院装配](../Source/JinCi/Court.cpp) 复用步道的两份檐影资产，并新增三份隐藏网格。每份网格跟随原组件的轴点和变换，只承担投影，关闭碰撞、触发和导航。单件资源缺失时保留对应原件的投影。离场时显式关闭隐藏网格的投影，回到庭院时恢复。可见建筑、碰撞、树冠、自然光和水面均沿用上一版。表中统计单件 LOD0，实际每帧提交量还受视锥、遮挡与日光级联影响。
+
+### 验收与重建
+
+- 以 1.83 为基准，在 Blender 内分别生成两版的建筑和院落，连同此前两份檐影网格，18 组轴点、顶点、面和颜色数据一致。两条键鼠路线共检查 17 次庭院显隐变化。
+- 在工程根目录执行 `bash Tools/xianjing_study.sh`。用 UE 5.9 和 Node.js 的 sharp 模块复拍并比对 14 组画面，结果在 `Saved/Xianjing/before` 和 `Saved/Xianjing/after`。先看 `Play.png`、`Hall.png` 和 `Ridge.png`。
+- [装配检查](../Tools/xianjing_check.py) 核对资产、机位、日照、图片完整性和时间。[画面检查](../Tools/xianjing_shadow.mjs) 统计 1280 × 800 图像的灰度变化。入口、圣母殿正面和献殿屋脊三处灰度绝对差大于 16 级的像素分别约占 0.010%、0.153%、0.708%。瓦口细影有局部差异，灰度统计无法替代行走时的连续观察。[入口性能](Performance.md) 单独按 1920 × 1080 采集。
+- [导入检查](../Tools/xianjing_import.py) 覆盖五份资源，检查单材质槽、包围盒、三角面与简单碰撞。上下界相对原网格的水平偏差最大 3 厘米，高度偏差最大 5.79 厘米。圣母殿上檐下缘相差 0.04 厘米。
+- 仓库已含资源。下方第二条命令只读复核。缺少 `Content/Xianjing` 资源时，在保留 `Content/Yanying` 和 `Content/Detail` 的工程中先运行第一条，再给第二条加 `-JinCiXianjingApply`。只补建缺失资源。
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 -P Tools/yanying_roofs.py -- --xianjing
+"/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+    -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail \
+    -run=pythonscript -script="$PWD/Tools/xianjing_import.py" -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+```

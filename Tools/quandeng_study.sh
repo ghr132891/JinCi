@@ -8,7 +8,7 @@ base=Saved/Quandeng
 mkdir -p "$base"/{before,after,reel}
 if pgrep -x UnrealEditor >/dev/null; then echo 'Editor already running'; exit 1; fi
 for side in after before reel; do
-    args=(-JinCiQuandengStudy -JinCiVerifyBeds)
+    args=(-JinCiQuandengStudy -JinCiVerifyBeds -JinCiOldXianjing)
     if [[ $side == before ]]; then args+=(-JinCiOldQuandeng); fi
     if [[ $side == reel ]]; then args+=(-JinCiQuandengReel); fi
     log="$base/$side.log"

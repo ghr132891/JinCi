@@ -11,6 +11,7 @@ for side in after before reel; do
     args=(-JinCiDiluStudy)
     if [[ $side == before ]]; then args+=(-JinCiOldDilu); fi
     if [[ $side == reel ]]; then args=(-JinCiDiluReel); fi
+    args+=(-JinCiOldXianjing)
     log="$base/$side.log"
     touch "$base/$side/started"
     "$ED" "$PWD/JinCi.uproject" /Game/Maps/L_JinCi_Detail \

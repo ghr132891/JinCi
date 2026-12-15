@@ -109,6 +109,19 @@ static UStaticMeshComponent* PondDisplay(UStaticMeshComponent* Base,UStaticMesh*
     return View;
 }
 
+// Keep the authored render mesh and collision in place. The two roofs
+// already used on the approach share the exact pivots of their originals.
+static UStaticMesh* CourtCaster(const FString& Name)
+{
+    const TCHAR* Path=nullptr;
+    if (Name==TEXT("SM_XianDian_Roof")) Path=TEXT("/Game/Yanying/SM_YanyingRoof.SM_YanyingRoof");
+    else if (Name==TEXT("SM_ShengMu_Eaves")) Path=TEXT("/Game/Yanying/SM_YanyingSkirt.SM_YanyingSkirt");
+    else if (Name==TEXT("SM_ShengMu_Roof")) Path=TEXT("/Game/Xianjing/SM_XianjingHall.SM_XianjingHall");
+    else if (Name==TEXT("SM_North_Pavilion")) Path=TEXT("/Game/Xianjing/SM_XianjingNorth.SM_XianjingNorth");
+    else if (Name==TEXT("SM_South_Pavilion")) Path=TEXT("/Game/Xianjing/SM_XianjingSouth.SM_XianjingSouth");
+    return Path ? LoadObject<UStaticMesh>(nullptr,Path) : nullptr;
+}
+
 void ACourtRunner::BeginPlay()
 {
     Super::BeginPlay();
@@ -128,6 +141,21 @@ void ACourtRunner::BeginPlay()
         if (Part->GetStaticMesh() && Part->GetStaticMesh()->GetPathName().StartsWith(TEXT("/Game/Detail/Geometry/")))
         {
             const FString MeshName=Part->GetStaticMesh()->GetName();
+            if (JinCiGarden::Variant().Xianjing && Part->IsVisible() && Part->CastShadow)
+            {
+                if (auto* Shape=CourtCaster(MeshName))
+                {
+                    auto* Shade=PondDisplay(Part,Shape);
+                    Shade->SetAffectDistanceFieldLighting(false);
+                    Shade->SetHiddenInGame(true);
+                    Shade->SetCastHiddenShadow(true);
+                    Shade->SetCastShadow(true);
+                    Part->SetCastShadow(false);
+                    CourtShadows.Add(Shade);
+                    UE_LOG(LogTemp,Display,TEXT("JC_XIANJING body=%s caster=%s collision=%d hidden=%d original=%d"),
+                        *MeshName,*Shape->GetName(),int(Shade->GetCollisionEnabled()),int(Shade->bHiddenInGame),int(Part->CastShadow));
+                }
+            }
             if (MeshName==TEXT("SM_ShengMu_Frame")) Frame=Part;
             if (MeshName==TEXT("SM_Wood_Dragons") && Part->IsVisible()) Columns=Part;
             if (MeshName==TEXT("SM_Garden_Zhou") && Part->IsVisible()) Zhou=Part;
@@ -389,7 +417,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiDiluStudy")) ? 434 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiXianjingStudy")) ? 436 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiDiluStudy")) ? 434 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiDiluReel")) ? 435 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiQuandengStudy")) ? 432 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiYejuStudy")) ? 431 :
@@ -1746,6 +1775,19 @@ void ACourtRunner::Pose(float Dt)
     if (Visible!=CourtVisible)
     {
         CourtVisible=Visible;
+        // A hidden caster ignores SetVisibility. Explicitly stop its shadow
+        // when leaving the court and restore it for the return and finale.
+        for (auto& Ref:CourtShadows)
+            if (auto* Shade=Ref.Get()) Shade->SetCastShadow(Visible);
+#if !UE_BUILD_SHIPPING
+        if (Testing || Capturing)
+        {
+            int32 Active=0;
+            for (auto& Ref:CourtShadows)
+                if (Ref.IsValid() && Ref->CastShadow) ++Active;
+            UE_LOG(LogTemp,Display,TEXT("JC_COURT_SHADE visible=%d active=%d"),int(Visible),Active);
+        }
+#endif
         for (auto& Ref:CourtDecor) if (UStaticMeshComponent* Mesh=Ref.Get()) Mesh->SetVisibility(Visible);
     }
     ShowOffering(Visible && Routes(Progress).MainGate);
@@ -2121,6 +2163,47 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
 #if !UE_BUILD_SHIPPING
+    if (Stage==436)
+    {
+        struct FView { const TCHAR* Name; FVector Eye,Target; float Fov; };
+        static const FView Views[]={
+            {TEXT("Entry"),{-3400,-1250,521},{-4630,0,850},73},
+            {TEXT("Threshold"),{-3650,953,706},{-4270,-330,509},63},
+            {TEXT("Ridge"),{-5690,-2620,1760},{-4720,0,1120},71},
+            {TEXT("Water"),{-2280,-1120,443},{3440,0,666},72},
+            {TEXT("Hall"),{1560,-1840,614},{3900,0,1110},71},
+            {TEXT("Carving"),{2540,-476,341},{3168,-266,490},69},
+            {TEXT("Skirt"),{2780,1670,650},{3510,-60,1040},69},
+            {TEXT("Tiles"),{1690,3390,2480},{4400,0,1650},57},
+            {TEXT("North"),{-1658,1305,1247},{300,3500,1450},73},
+            {TEXT("NorthFoot"),{1090,2790,346},{250,3710,192},77},
+            {TEXT("South"),{-1435,-1660,634},{300,-3500,1190},66},
+            {TEXT("SouthFoot"),{-955,-2795,530},{300,-3600,179},64},
+            {TEXT("Back"),{2220,730,1330},{-4580,0,670},68}
+        };
+        const int32 Frame=TestInput++;
+        const FString Folder=FPaths::ProjectSavedDir()/(JinCiGarden::Variant().Xianjing ?
+            TEXT("Xianjing/after") : TEXT("Xianjing/before"));
+        if (Frame==40) FScreenshotRequest::RequestScreenshot(Folder/TEXT("Play.png"),false,false);
+        if (Frame<48) return;
+        if (Frame==48)
+        {
+            auto* PC=CastChecked<APlayerController>(Controller);
+            if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+            SetActorHiddenInGame(true);
+        }
+        const int32 Index=(Frame-48)/40, Offset=(Frame-48)%40;
+        if (Index>=int32(UE_ARRAY_COUNT(Views)))
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_XIANJING_PROOF views=%d casters=%d"),Index+1,CourtShadows.Num());
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        const auto& V=Views[Index];
+        if (!Offset) ArtCamera(V.Eye,V.Target,V.Fov);
+        if (Offset==38) FScreenshotRequest::RequestScreenshot(Folder/(FString(V.Name)+TEXT(".png")),false,false);
+        return;
+    }
     if (Stage==431 || Stage==432)
     {
         struct FView { const TCHAR* Label; FVector Eye,Target; float Fov; };

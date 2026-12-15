@@ -556,6 +556,31 @@ class GardenTest(unittest.TestCase):
             with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "巨鲵"):
                 check.inspect_newt("cistern", invalid)
 
+    def test_court_shadow_switch(self):
+        pairs = ('ShengMu_Eaves YanyingSkirt','ShengMu_Roof XianjingHall','XianDian_Roof YanyingRoof',
+                 'North_Pavilion XianjingNorth','South_Pavilion XianjingSouth')
+        rows = [line(1, f'JC_XIANJING body=SM_{a} caster=SM_{b} collision=0 hidden=1 original=0')
+                for a,b in (p.split() for p in pairs)]
+        off = line(2,'JC_COURT_SHADE visible=0 active=0')
+        on = line(3,'JC_COURT_SHADE visible=1 active=5')
+        log = ''.join(reversed(rows))
+        loft = ''.join(line(2,msg) for msg in (check.XIANYIN,check.LANGYING,check.LINGGUANG,
+                                                check.WELL,"JC_RAFTERS ready=1"))
+        check.inspect_loft('mixed',log+loft,puppet=check.XIANYIN)
+        with self.assertRaises(ValueError):
+            check.inspect_loft('mixed',log+loft+line(3,'JC_STALE body=SM_OldBody'),puppet=check.XIANYIN)
+        check.inspect_court_shadows('old','',legacy=True)
+        check.inspect_court_shadows('court',log+(off+on)*2,travel=True)
+        with self.assertRaisesRegex(ValueError,'庭院投影'):
+            check.inspect_court_shadows('old',log,legacy=True)
+        for bad in ('',log+rows[0],log.replace(rows[1],rows[2]),log.replace('hidden=1','hidden=0'),
+                    log.replace('collision=0','collision=1'),log.replace('original=0','original=1')):
+            with self.assertRaisesRegex(ValueError,'庭院投影'):
+                check.inspect_court_shadows('new',bad)
+        for bad in ('',off,on+off,off+on.replace('active=5','active=4'),off.replace('active=0','active=5')+on):
+            with self.assertRaisesRegex(ValueError,'庭院投影'):
+                check.inspect_court_shadows('route',log+bad,travel=True)
+
     def test_wet_bank_and_water(self):
         wet = line(1, "JC_TINGYING bank=SM_TaitingBank lilies=SM_YiheLilies wet=1")
         far = line(1, "JC_CHENGTING bank=SM_ChengtingBank lilies=SM_ChengtingLilies shared_wet=1")

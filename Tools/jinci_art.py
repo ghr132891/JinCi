@@ -90,7 +90,7 @@ def bead(x,y,z,r,c,n=8,s=1):
         faces.extend([(0,d,a),(a,d,d+n,a+n),(a+n,d+n,d+2*n,a+2*n),(a+2*n,d+2*n,len(pts)-1)])
     add(pts,faces,c)
 
-def roof(x,y,z,d,w,rise,stop,cap=True,pitch=24,ornament=None):
+def roof(x,y,z,d,w,rise,stop,cap=True,pitch=24,ornament=None,*,rafter_floor=None):
     """Hip to gable transition; d, w are half extents. Form each of the four tile fields."""
     def lift(q):
         return min(d,w)*.089*max(0,1-q/(min(d,w)*.42))**2.35
@@ -126,6 +126,10 @@ def roof(x,y,z,d,w,rise,stop,cap=True,pitch=24,ornament=None):
         rows=int((across-8)/pitch) if pitch else -1
         if not pitch:
             for u,h,b,t in [(-5,-4,17,22),(35,-54,20,19),(211 if not cap else 110,-93,44,33)]:
+                # Limit the swept edge to the actual rafter depth below the
+                # eaves. The upper hall has a much shallower initial slope.
+                if rafter_floor is not None:
+                    h=max(h,z-rafter_floor+t*.5-ht(u))
                 line=[xyz((across-abs(u))*(i/24-1),u,h) for i in range(49)]
                 for start,end in zip(line,line[1:]): beam(start,end,b,t,wood)
         for f in range(-rows,rows+1):
@@ -461,25 +465,28 @@ def bridge():
             box(s*329,-1115-i*244,62,29,237,71,ash)
             box(s*329,-1115-i*244,95,43,240,18,ivory)
 
+def pavilion(side, *, caster=False):
+    y=3500*side
+    for x in [-200,800]:
+        for j in [-460,460]:
+            pillar(x,y+j,150,1635,40)
+            bracket(x,y+j,1610,.82,1 if x>0 else -1)
+        box(x,y,1606,88,1090,84,red)
+    for j in [-460,460]:
+        box(300,y+j,1605,1120,85,90,wood)
+    for z,w,c in [(860,68,wood),(815,29,ochre),(777,52,red)]:
+        box(300,y,z,1270,1170,w,c)
+    roof(300,y,1745,801,819,376,450,True,None if caster else 24)
+    if side>0:
+        for j in [-1,1]:
+            for k in [-1,1]:
+                col(300+241*k,y+242*j,2050,2320,32,red)
+        roof(300,y,2336,501,542,246,287,True,None if caster else 26)
+
 def court():
     for side,word in [(1,'North'),(-1,'South')]:
         group('SM_'+word+'_Pavilion',(300,3500*side,900))
-        y=3500*side
-        for x in [-200,800]:
-            for j in [-460,460]:
-                pillar(x,y+j,150,1635,40)
-                bracket(x,y+j,1610,.82,1 if x>0 else -1)
-            box(x,y,1606,88,1090,84,red)
-        for j in [-460,460]:
-            box(300,y+j,1605,1120,85,90,wood)
-        for z,w,c in [(860,68,wood),(815,29,ochre),(777,52,red)]:
-            box(300,y,z,1270,1170,w,c)
-        roof(300,y,1745,801,819,376,450,True,24)
-        if side>0:
-            for j in [-1,1]:
-                for k in [-1,1]:
-                    col(300+241*k,y+242*j,2050,2320,32,red)
-            roof(300,y,2336,501,542,246,287,True,26)
+        pavilion(side)
         group('SM_'+word+'_Gallery',(0,side*5170,150))
         for i in range(2):
             for x in range(-4900,5100,700):
