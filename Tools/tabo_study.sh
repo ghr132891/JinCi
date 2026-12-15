@@ -4,10 +4,11 @@ cd "$(dirname "$0")/.."
 E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
 ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 base=Saved/Tabo
-mkdir -p "$base"/{before,after}
+mkdir -p "$base"/{before,pond,after}
 if pgrep -x UnrealEditor >/dev/null; then echo 'Editor already running'; exit 1; fi
-for side in after before; do
+for side in after pond before; do
     args=(-JinCiTaboStudy)
+    if [[ $side == pond ]]; then args+=(-JinCiOldJinjie); fi
     if [[ $side == before ]]; then args+=(-JinCiOldTabo); fi
     log="$base/$side.log"
     touch "$base/$side/started"

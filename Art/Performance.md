@@ -2034,3 +2034,29 @@ for output in 0 1; do
     done
 done
 ```
+
+## 1.88 浸阶 · 献殿入口
+
+同一份 UE 5.9.0 Mac Development 构建，苹果 M4、24 GB，Metal，1920 × 1080 窗口。固定献殿入口相机和 HUD，关闭输入、存档、垂直同步和帧率上限。对照组关闭踏波和浸阶，实测组启用两者。脚本核查新旧组是否按预期加载两块浅水面，检查尺寸、碰撞、树影、建筑投影和日照。每次记录 520 帧，丢弃前 120 帧。按旧、新、新、旧顺序各两次，每组保留 800 帧。
+
+| 入口视角 | 平均帧时（毫秒） | FPS | P95（毫秒） | GPU（毫秒） | 超过 16.67 毫秒的帧数 | 最长帧（毫秒） |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 关闭踏波和浸阶 | 17.89 | 55.90 | 18.62 | 17.59 | 788 | 20.22 |
+| 1.88 默认 | 17.90 | 55.86 | 18.76 | 17.61 | 791 | 20.13 |
+
+平均帧时相差 0.01 毫秒，P95 增加 0.14 毫秒。两轮旧版的平均帧时相差 0.04 毫秒，当前样本不足以区分平均帧时变化与轮次波动。入口仍未达到稳定 60 FPS。
+
+该机位从献殿远看鱼沼，角色停在预警区外。池面使用常态材质。入水时会临时开启四道波的法线计算，这组数据没有测量入水特效的峰值成本。行进时的画面与退水衔接另见[三组同机位实拍](Surfaces.md)。
+
+使用未占用的采集名复测。
+
+```bash
+set -e
+bash Tools/benchmark.sh TaboRepeatOld1 oldtabo
+bash Tools/benchmark.sh TaboRepeatNew1 court
+bash Tools/benchmark.sh TaboRepeatNew2 court
+bash Tools/benchmark.sh TaboRepeatOld2 oldtabo
+for variant in Old New; do
+    python3 -B Tools/frame_report.py --fixed-view --pool "Saved/Refine/TaboRepeat${variant}1.csv" "Saved/Refine/TaboRepeat${variant}2.csv"
+done
+```

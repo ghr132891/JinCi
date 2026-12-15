@@ -2,6 +2,22 @@
 
 打开 `/Game/Maps/L_JinCi_Surface`。在内容浏览器的 `Courtyard` 下查看 Geometry、Materials、Textures。材质和贴图均已存入 UE 资源包，试玩不需要 Blender、Python 或 Saved 中的缓存。原始白盒、第一版建筑地图和展示用 .blend 与 .glb 保持原样。
 
+## 1.88 浸阶 · 飞梁东西两端
+
+献殿台阶的最后五级低于鱼沼高水位。原水面在台阶脚下结束，走近能看见一道竖直的截面。现在东西两端各接一块宽 840 厘米、长 250 厘米的水面，沿原关卡六级台阶中的下五级铺开。站在石阶上时看前方深水警告，脚踩入浅水会荡起小波，越过池边才开始深水计时。朝岸边退回，计时立刻清零。
+
+[场景实现](../Source/JinCi/Court.cpp)将两个平面挂在现有水体上，使用与池面相同的世界坐标着色和同一个动态材质实例。水位下降时踏步按原高度逐级露出，退到桥面以下时关闭两个平面。两块水面都不投影，不参与碰撞、寻路或重叠检测。静态网格来自 `/Engine/BasicShapes/Plane`，工程打包设置已包括该目录。水仍使用不透明材质，水下踏步没有真实折射。
+
+沿用下方的[踏波复拍脚本](../Tools/tabo_study.sh)。`Saved/Tabo` 中保留三组 270 帧的同路线录像帧。开发参数只用于画面对照，三组采用相同的深水边界和计时。
+
+| 目录 | 参数 | 查看内容 |
+| --- | --- | --- |
+| `before` | `-JinCiOldTabo` | 岸边警告和深水计时，关闭交互波纹和踏步水面 |
+| `pond` | `-JinCiOldJinjie` | 保留池内波纹，关闭踏步水面 |
+| `after` | 默认 | 启用浅水、踏步波纹和池内波纹 |
+
+对照第 31、38、47 帧，可以看到池水与踏步的交界。第 155、166、174、182 帧展示退水。角色跑下西侧石阶时，浅水触发两圈波纹。前后位置、预警、深水计时、超时返回和退水进度逐帧相同。东端通过组件尺寸、同步水位、材质、碰撞和双向 C++ 边界测试核对，镜头实拍走的是西端。
+
 ## 1.87 踏波 · 鱼沼的深水预警和退水
 
 [关卡策划](../Design/README.md)要求在岸上提前提示危险。角色走近高水位鱼沼，先看到一圈轻波和金色预警。站在岸上不扣时间。脚进入池内的水下才会出现红色倒计时。离开水体即清零，连续浸水超过 3 秒后返回安全点。靠近机关时保留交互提示。
@@ -21,8 +37,8 @@ E="/Users/Shared/Epic Games/UE_5.9/Engine"
     -run=pythonscript -script="$PWD/Tools/tabo_import.py" \
     -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
 bash Tools/tabo_study.sh
-xcrun --sdk macosx clang++ -std=c++17 -Wall -Wextra -Werror -pedantic Prep/UE59/test_pond.cpp -o Saved/Tabo/pond
-Saved/Tabo/pond
+xcrun --sdk macosx clang++ -std=c++17 -Wall -Wextra -Werror -pedantic Prep/UE59/test_pond.cpp -o Saved/Tabo/pond_test
+Saved/Tabo/pond_test
 ```
 
 `Saved/Tabo/Tabo.mp4` 为 1280 × 800、30 帧每秒、时长 9 秒的开发版演示。先用角色移动组件从献殿走下石阶，拍摄入水和超时返回。随后把角色放到淹没的桥面，触发正常退水流程。[对照检查](../Tools/tabo_check.py)核对开关特效时全部 270 帧的位置、时间和机位，[画面检查](../Tools/tabo_motion.mjs)抽查水波与平息后的差异。第 26 至 43 帧显示岸上预警，第 44 帧开始计时，第 133 帧为整 3 秒，第 134 帧已返回。第二段退水第 0.80 秒，脚底脱离判定范围，计时清零。帧号从 0 开始。另用独立 C++ 测试覆盖 30、60、120 帧每秒下的退水边界。

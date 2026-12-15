@@ -466,6 +466,12 @@ def inspect_bank(log):
     require(parts and parts == [BANK, DEW, FAR_BANK, POND] * (len(parts)//4),
             "鱼沼模型、水线或水面材质装配异常")
 
+def inspect_stairs(name,log, *, enabled=True):
+    actual = re.findall(r"\bJC_TABO_STAIR [^\r\n]+",log)
+    wanted = [f"JC_TABO_STAIR x={x}.0 half=125.0 width=840.0 collision=0" for x in (-3125,3125)]
+    require(actual==(wanted if enabled else []),f"{name} 鱼沼踏步水面缺失、尺寸或碰撞异常")
+
+
 def inspect_wake(name,log, *, rendered=True):
     records=re.findall(r"\bJC_TABO slot=(-?\d+) warning=([01]) wet=([01]) tide=([-\d.]+) x=([-\d.]+) y=([-\d.]+) z=([-\d.]+) active=([01]) bound=([01])",log)
     require(records and len(records)==log.count("JC_TABO "),f"{name} 鱼沼波纹记录缺失")
@@ -593,6 +599,7 @@ def main(*, scene_only=False):
         inspect_court_shadows(name,log,travel=True)
         inspect_grove(name,log,travel=True)
         inspect_wake(name,log)
+        inspect_stairs(name,log)
         arrivals = re.findall(r"JC_WELL splash=1 t=(\d+\.\d+)", log)
         require(len(arrivals) == 1 and 1.244 <= float(arrivals[0]) <= 1.28 and
                 log.index(WELL) < log.index("JC_WELL splash=1") < log.index("JC_RAFTERS_COMPLETE"),

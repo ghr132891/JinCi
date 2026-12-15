@@ -556,6 +556,18 @@ class GardenTest(unittest.TestCase):
             with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "巨鲵"):
                 check.inspect_newt("cistern", invalid)
 
+    def test_pond_stairs(self):
+        spans=[line(0,f"JC_TABO_STAIR x={x}.0 half=125.0 width=840.0 collision=0") for x in (-3125,3125)]
+        text="".join(spans)
+        check.inspect_stairs("both",text)
+        check.inspect_stairs("old","",enabled=False)
+        for bad in ("",spans[0],text+spans[1],text.replace("collision=0","collision=1"),
+                    text.replace("125.0 width","120.0 width"),text.replace("-3125.0","3125.0")):
+            with self.assertRaisesRegex(ValueError,"鱼沼"):
+                check.inspect_stairs("both",bad)
+        with self.assertRaisesRegex(ValueError,"鱼沼"):
+            check.inspect_stairs("old",text,enabled=False)
+
     def test_wake_contact(self):
         def event(slot,warning,wet,x,z,active):
             return line(2,f"JC_TABO slot={slot} warning={warning} wet={wet} tide=125.00 x={x}.0 y=0.0 z={z}.0 active={active} bound={active}")

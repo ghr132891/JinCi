@@ -88,6 +88,7 @@ private:
     JinCiGarden::FPondRange PondRange;
     JinCi::FPondWake WaterContact;
     TWeakObjectPtr<UStaticMeshComponent> PoolSurface;
+    TArray<TWeakObjectPtr<UStaticMeshComponent>> StairWater;
     UPROPERTY(Transient)
     TObjectPtr<UMaterialInterface> StillPool;
     UPROPERTY(Transient)

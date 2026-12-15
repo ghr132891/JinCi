@@ -5,13 +5,17 @@ import check_playtest as qa
 
 base=Path(__file__).resolve().parents[1]/'Saved/Tabo'
 paths=[]
-for side in ('before','after'):
+for side in ('before','pond','after'):
     log=(base/(side+'.log')).read_text(errors='replace')
-    active=side=='after'
+    active=side!='before'
     qa.require(f'JC_TABO_END frames=270 active={int(active)}' in log,side+' 缺少结束标记')
     qa.require('JC_LIGHT region=court sun=9.05 yaw=34.0 csm=13800 ao=68' in log,side+' 日照异常')
     qa.require(not any(s in log for s in ('JC_FAIL',': Error:','Fatal error:','Failed to compile Material')),side+' 运行报错')
     qa.inspect_bank(log)
+    qa.inspect_stairs(side,log,enabled=side=="after")
+    shallow=re.findall(r'JC_TABO slot=[123] warning=1 wet=0 tide=125.00 x=(-[\d.]+)',log)
+    contacts=[float(x) for x in shallow if -3250<float(x)<=-3000]
+    qa.require(len(contacts)==(2 if side=="after" else 0), side+' 浅水步痕异常')
     qa.inspect_wake(side,log,rendered=active)
     qa.inspect_grove(side,log)
     qa.inspect_court_shadows(side,log)
@@ -38,5 +42,5 @@ for side in ('before','after'):
     hashes={qa.inspect_frame(f'Tabo_{i:04d}',start,(1280,800)) for i in range(270)}
     qa.require(len(hashes)==270,side+' 重复帧')
     print(side,'warning',warned[0],warned[-1],'wet',first,'rescue',first+90)
-qa.require(paths[0]==paths[1],'两次录制的机位、位置、警告或水位不一致')
+qa.require(paths[0]==paths[1]==paths[2],'两次录制的机位、位置、警告或水位不一致')
 print('Tabo: 270 matched frames, warning, landing, rescue, falling tide')

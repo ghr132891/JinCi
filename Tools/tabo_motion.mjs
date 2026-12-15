@@ -8,8 +8,8 @@ const runtime=join(homedir(),'.cache/codex-runtimes/codex-primary-runtime/depend
 const sharp=require(require.resolve('sharp',{paths:[process.cwd(),runtime]}));
 const frame=(side,i)=>sharp('Saved/Tabo/'+side+'/Tabo_'+String(i).padStart(4,'0')+'.png')
     .greyscale().raw().toBuffer();
-async function delta(i) {
-    const [a,b]=await Promise.all(['before','after'].map(side=>frame(side,i)));
+async function delta(i,sides=['before','pond']) {
+    const [a,b]=await Promise.all(sides.map(side=>frame(side,i)));
     let sum=0, count=0, left=1280,right=0,top=800,bottom=0;
     for(let k=0;k<a.length;k++){
         const error=Math.abs(a[k]-b[k]);
@@ -37,3 +37,13 @@ for(const i of [128,207,261]){
     const {mean}=await delta(i);
     assert(mean<.08,'Lingering wave or camera mismatch '+i);
 }
+
+// Compare the same interactive pond with and without the two stair sheets.
+const stairs=i=>delta(i,['pond','after']);
+for(const i of [30,41,73]){
+    const {count,mean}=await stairs(i);
+    assert(count>35000 && mean<10,'Stair opening or unrelated view change '+i);
+}
+const high=await stairs(160), falling=await stairs(173), dry=await stairs(207);
+assert(high.count>14000 && falling.count>2500 && falling.count<.75*high.count &&
+       dry.count<.12*high.count && dry.mean<.08,'Water does not retreat with the steps');

@@ -43,6 +43,25 @@ int main()
         }
         CHECK(wetFrames>.74*fps && wetFrames<.82*fps && !flow.Active());
     }
+    // The first five treads are shallow and never start the deep-water timer.
+    for (int side : {-1,1})
+    {
+        FPondWake stair;
+        auto walk=[&](double x,double y,double z,double tide=125.)
+        {
+            return stair.Update(side*x,y,z,tide,true,true,1.f/60,true);
+        };
+        CHECK(walk(3330,0,242)==1 && stair.Warning && !stair.Wading);
+        CHECK(walk(3230,0,212)==-1 && !stair.Wading);
+        CHECK(walk(3210,0,207)==2 && stair.Wading && !stair.Immersed);
+        CHECK(walk(3110,0,150)==3 && stair.Wading && !stair.Immersed);
+        CHECK(stair.Rings[3].X==side*3110 && stair.Rings[3].Power<.8f);
+        CHECK(walk(3000,0,92)==1 && stair.Wading && !stair.Immersed);
+        CHECK(walk(2999,0,92)==0 && stair.Immersed && !stair.Wading);
+        CHECK(walk(3010,0,92)==2 && !stair.Immersed && stair.Wading);
+        CHECK(walk(3010,0,92,6)==-1 && !stair.Wading);
+        CHECK(walk(3130,430,145)==-1 && !stair.Wading);
+    }
     PondProgress pond;
     CHECK(!Routes(pond).CrossCourt);
     CHECK(!Apply(pond, A::NorthWinch));

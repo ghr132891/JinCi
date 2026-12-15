@@ -419,6 +419,27 @@ void ACourtRunner::BeginPlay()
                     PoolSurface=Water;
                     StillPool=Spring;
                     MovingPool=UMaterialInstanceDynamic::Create(Ripples,this);
+                    // The ±3000 cm pool ends below two 840 cm stairways.
+                    // Continue the same plane up to the first dry riser.
+                    auto* Sheet=JinCiGarden::Variant().Jinjie ?
+                        LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Plane.Plane")) : nullptr;
+                    if (Sheet)
+                    {
+                        for (int Side : {-1,1})
+                        {
+                            auto* Shallow=PondDisplay(Water,Sheet,true);
+                            Shallow->SetCastShadow(false);
+                            Shallow->SetAffectDistanceFieldLighting(false);
+                            Shallow->SetRelativeLocation(FVector(Side*3125./60.,0.,50.));
+                            Shallow->SetWorldScale3D(FVector(2.5,8.4,1.));
+                            Shallow->SetMaterial(0,Spring);
+                            StairWater.Add(Shallow);
+                            CourtDecor.Add(Shallow);
+                            UE_LOG(LogTemp,Display,TEXT("JC_TABO_STAIR x=%.1f half=%.1f width=%.1f collision=%d"),
+                                Shallow->GetComponentLocation().X,Shallow->Bounds.BoxExtent.X,
+                                2.*Shallow->Bounds.BoxExtent.Y,int(Shallow->GetCollisionEnabled()));
+                        }
+                    }
                 }
             }
             UE_LOG(LogTemp,Display,TEXT("JC_YUZHAO meshes=5 water=%s leaves=%.2f scale=%.2f"),
@@ -833,6 +854,9 @@ void ACourtRunner::Sync()
                         Piece->SetHiddenInGame(Piece->Bounds.GetBox().Max.Z<Tide);
                 Leaves->SetHiddenInGame(Leaves->Bounds.GetBox().Max.Z<-700.);
                 if (auto* Beads=Dew.Get()) Beads->SetHiddenInGame(Tide<=-665.);
+                for (auto& RefStep:StairWater)
+                    if (auto* Sheet=RefStep.Get())
+                        Sheet->SetHiddenInGame(Tide<=0.);
                 if (auto* Distant=FarLilies.Get()) Distant->SetHiddenInGame(Leaves->bHiddenInGame);
 #if !UE_BUILD_SHIPPING
                 if ((Testing || Capturing) && (T==0.f || T==1.f))
@@ -1507,7 +1531,7 @@ void ACourtRunner::UpdateWaterContact(float Dt,bool Open)
     const double Level=FPondWake::Surface(FMath::Min(1.,Seconds/Court::Duration));
     const bool WasActive=WaterContact.Active();
     const bool WasWet=WaterContact.Immersed;
-    const int Slot=WaterContact.Update(At.X,At.Y,At.Z,Level,GetCharacterMovement()->IsMovingOnGround(),Open,Dt);
+    const int Slot=WaterContact.Update(At.X,At.Y,At.Z,Level,GetCharacterMovement()->IsMovingOnGround(),Open,Dt,StairWater.Num()==2);
     Wet=WaterContact.Immersed ? Wet+Dt : 0;
     const bool Active=WaterContact.Active();
     auto* SurfaceMesh=PoolSurface.Get();
@@ -1523,7 +1547,12 @@ void ACourtRunner::UpdateWaterContact(float Dt,bool Open)
             }
         }
         if (Active!=WasActive)
-            SurfaceMesh->SetMaterial(0,Active ? static_cast<UMaterialInterface*>(MovingPool.Get()) : StillPool.Get());
+        {
+            UMaterialInterface* Finish=Active ? static_cast<UMaterialInterface*>(MovingPool.Get()) : StillPool.Get();
+            SurfaceMesh->SetMaterial(0,Finish);
+            for (auto& RefStep:StairWater)
+                if (auto* Sheet=RefStep.Get()) Sheet->SetMaterial(0,Finish);
+        }
     }
 #if !UE_BUILD_SHIPPING
     if ((Testing || Capturing) && (Slot>=0 || WasWet!=WaterContact.Immersed || WasActive!=Active))
@@ -2310,8 +2339,17 @@ void ACourtRunner::TakeProof(float Dt)
             FPlatformMisc::RequestExit(false);
             return;
         }
+        for (const auto& RefStep:StairWater)
+        {
+            auto* Sheet=RefStep.Get();
+            if (!Sheet || !PoolSurface.IsValid() || Sheet->GetMaterial(0)!=PoolSurface->GetMaterial(0) ||
+                !FMath::IsNearlyEqual(Sheet->GetComponentLocation().Z,PoolSurface->GetComponentLocation().Z+12.,.01) ||
+                bool(Sheet->bHiddenInGame)!=(Sheet->GetComponentLocation().Z<=0.))
+                UE_LOG(LogTemp,Error,TEXT("JC_FAIL stair water alignment"));
+        }
         const FString Folder=FPaths::ProjectSavedDir()/
-            (JinCiGarden::Variant().Tabo ? TEXT("Tabo/after") : TEXT("Tabo/before"));
+            (JinCiGarden::Variant().Jinjie ? TEXT("Tabo/after") :
+             JinCiGarden::Variant().Tabo ? TEXT("Tabo/pond") : TEXT("Tabo/before"));
         UE_LOG(LogTemp,Display,TEXT("JC_TABO_VIEW frame=%d x=%.2f z=%.2f warning=%d wet=%.3f drain=%.3f"),
             Frame-12,GetActorLocation().X,GetActorLocation().Z,int(WaterContact.Warning),Wet,Drain);
         FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("Tabo_%04d.png"),Frame-12),false,false);

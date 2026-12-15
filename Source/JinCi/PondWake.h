@@ -13,7 +13,7 @@ namespace JinCi
             float X=0, Y=0, Age=-1, Power=0;
         };
         FRing Rings[4]{};
-        bool Immersed=false, Warning=false;
+        bool Immersed=false, Warning=false, Wading=false;
         int Next=1;
         double LastX=0, LastY=0;
 
@@ -30,7 +30,7 @@ namespace JinCi
 
         // Return the emitted slot for diagnostics. A landing has its own
         // lifetime so rapid strides cannot erase its outward crest.
-        int Update(double X,double Y,double Z,double Level,bool Grounded,bool Open,float Dt)
+        int Update(double X,double Y,double Z,double Level,bool Grounded,bool Open,float Dt,bool Steps=false)
         {
             if (!Open) { *this=FPondWake{}; return -1; }
             if (Dt<=0) return -1;
@@ -39,20 +39,23 @@ namespace JinCi
             const double Edge=std::max(std::abs(X),std::abs(Y));
             const bool In=Edge<3000. && Z-85.<Level;
             // The west stair descends below the pool top while still on
-            // dry ground. Keep the warning up to the actual water boundary.
+            // the shallow treads. Count only immersion beyond the pool rim.
             const bool Near=!In && Grounded && Edge>=3000. && Edge<=(Warning ? 3400. : 3360.)
                 && Z>=Level-50. && Z<=Level+172.;
             const bool Impact=In && !Immersed;
             const bool Approach=Near && !Warning;
+            const bool OnSteps=Steps && Near && std::abs(Y)<420. && std::abs(X)<3250. && Z-85.<Level;
+            const bool Dip=OnSteps && !Wading;
+            Wading=OnSteps;
             Immersed=In;
             Warning=Near;
             if (!Near && !In) return -1;
             const double DX=X-LastX, DY=Y-LastY;
-            if (!Impact && !Approach && (!In || DX*DX+DY*DY<82.*82.)) return -1;
+            if (!Impact && !Approach && !Dip && ((!In && !OnSteps) || DX*DX+DY*DY<82.*82.)) return -1;
             const int Slot=Impact ? 0 : Next;
             if (!Impact) Next=Next%3+1;
-            const double Scale=Approach ? 2888./Edge : 1.;
-            Rings[Slot]={float(X*Scale),float(Y*Scale),0.f,Impact ? 1.35f : Approach ? .48f : .83f};
+            const double Scale=Approach && !OnSteps ? 2888./Edge : 1.;
+            Rings[Slot]={float(X*Scale),float(Y*Scale),0.f,Impact ? 1.35f : OnSteps ? .59f : Approach ? .48f : .83f};
             LastX=X;
             LastY=Y;
             return Slot;
