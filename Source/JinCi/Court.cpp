@@ -230,6 +230,7 @@ void ACourtRunner::BeginPlay()
             It->SetActorEnableCollision(false);
         }
     }
+    if (Frame && Deck && JinCiGarden::Variant().Fengsui) InstallWindSigns(Court::Wind,Court::Vent);
     if (Hills && JinCiGarden::Variant().Lanxiu) InstallDistantRange(Hills);
     if (Frame && Doors && Orb) DressHall(Frame,Doors,Orb);
     // The original map owns the column collision and pivot. Swap only the
@@ -547,7 +548,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiYuanjieStudy")) ? 442 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiFengsuiStudy")) ? 443 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiYuanjieStudy")) ? 442 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiHuitanStudy")) ? 441 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiQianjieStudy")) ? 440 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiTaboStudy")) ? 439 :
@@ -1063,6 +1065,11 @@ void ACourtRunner::Gust(FVector Dest, float Seconds)
     FVector VelocityNeeded = (Dest+FVector(0,0,100)-GetActorLocation())/Seconds;
     VelocityNeeded.Z -= GetCharacterMovement()->GetGravityZ()*Seconds*.5;
     InGust = true;
+#if !UE_BUILD_SHIPPING
+    if (Testing || Capturing)
+        UE_LOG(LogTemp,Display,TEXT("JC_FENGSUI_USE upper=%d seconds=%.2f signs=%d"),
+               int(Dest.Z>1000),Seconds,WindSigns.Num());
+#endif
     Locked=-1;
     Controller->SetControlRotation(FRotator(-16,VelocityNeeded.Rotation().Yaw,0));
     LaunchCharacter(VelocityNeeded,true,true);
@@ -1369,11 +1376,19 @@ void ACourtRunner::UpdatePieces()
           .11+.65*FMath::Sin(PI*Pct),90);
     for (int I=0;I<2;I++)
     {
+        const bool Fitted=WindSigns.Num()==2 && WindSigns[I].IsValid();
+        if (Fitted)
+        {
+            const bool Show=!WalkIn && !Hall && !Gallery && !Depth() && (!I || Routes(Progress).UpperVent);
+            auto* Sign=WindSigns[I].Get();
+            if (Sign->IsVisible()!=Show) Sign->SetVisibility(Show);
+            if (bool(Sign->CastShadow)==PerformanceMode) Sign->SetCastShadow(!PerformanceMode);
+        }
         const FVector Source=I==0 ? Court::Wind : Court::Vent;
         for (int J=0;J<2;J++)
         {
             const float T=FMath::Frac(Time*.53f+.5f*J);
-            Place(17+2*I+J,!I || Low,Source+FVector(0,0,26+T*158),Time*60,.45+.82*(1-T));
+            Place(17+2*I+J,!Fitted && (!I || Low),Source+FVector(0,0,26+T*158),Time*60,.45+.82*(1-T));
         }
     }
     for (int I=0;I<3;I++)
@@ -2401,6 +2416,52 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
 #if !UE_BUILD_SHIPPING
+    if (Stage==443)
+    {
+        const int Frame=TestInput++,Shot=Frame/120,TickInShot=Frame%120;
+        auto* PC=CastChecked<APlayerController>(Controller);
+        if (Shot>=3)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_FENGSUI_END frames=270"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        if (!TickInShot)
+        {
+            if (!Shot)
+            {
+                SetActorLocationAndRotation({-3280,-717,245},FRotator(0,-78,0),false,nullptr,ETeleportType::TeleportPhysics);
+                PC->SetControlRotation(FRotator(-16,-78,0));
+            }
+            if (Shot==1)
+            {
+                if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+                SetActorLocation({-4200,0,505},false,nullptr,ETeleportType::TeleportPhysics);
+                ArtCamera({-2680,-552,431},{-3210,-910,304},63);
+            }
+            if (Shot==2)
+            {
+                Progress.Phase=PondPhase::Exposed;
+                Drain=Court::Duration;
+                Sync();
+                SetActorLocation({0,1990,94},false,nullptr,ETeleportType::TeleportPhysics);
+                ArtCamera({-439,1590,342},{0,2180,156},59);
+            }
+            GetCharacterMovement()->StopMovementImmediately();
+        }
+        if (TickInShot<30) return;
+        const int At=Shot*90+TickInShot-30;
+        const bool Fitted=JinCiGarden::Variant().Fengsui;
+        if ((Fitted && (WindSigns.Num()!=2 || !WindSigns[0]->IsVisible() || WindSigns[1]->IsVisible()!=(Shot==2))) ||
+            (!Fitted && !WindSigns.IsEmpty()))
+            UE_LOG(LogTemp,Error,TEXT("JC_FAIL wind eye visibility"));
+        UE_LOG(LogTemp,Display,TEXT("JC_FENGSUI_VIEW frame=%d shot=%d lift=%d up=%d x=%.1f y=%.1f z=%.1f"),
+               At,Shot,int(Nearby()==Action::Lift),int(Nearby()==Action::Up),
+               GetActorLocation().X,GetActorLocation().Y,GetActorLocation().Z);
+        const FString Folder=FPaths::ProjectSavedDir()/(Fitted ? TEXT("Fengsui/after") : TEXT("Fengsui/before"));
+        FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("Fengsui_%04d.png"),At),false,false);
+        return;
+    }
     if (Stage==442)
     {
         const int32 Frame=TestInput++;

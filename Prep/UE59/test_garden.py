@@ -556,6 +556,24 @@ class GardenTest(unittest.TestCase):
             with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "巨鲵"):
                 check.inspect_newt("cistern", invalid)
 
+    def test_fengsui(self):
+        pair=line(1,"JC_FENGSUI site=0 triangles=15816 collision=0 material=M_Fengsui")
+        pair+=line(1,"JC_FENGSUI site=1 triangles=14976 collision=0 material=M_Fengsui")
+        pair+=line(1,"JC_FENGSUI_REPLACED discs=6 arrows=10 path=3")
+        low=line(2,"JC_FENGSUI_USE upper=0 seconds=2.25 signs=2")
+        high=line(4,"JC_FENGSUI_USE upper=1 seconds=2.65 signs=2")
+        drain=line(3,"JC_DRAINED")
+        route=pair+low+drain+high
+        check.inspect_fengsui("old","",enabled=False)
+        check.inspect_fengsui("ready",pair)
+        check.inspect_fengsui("trip",route,travel=True)
+        for invalid in (pair,route+high,route.replace("collision=0","collision=1"),
+                        pair+low+high+drain,pair+high+drain+low,pair+low+high,
+                        route.replace("2.65","2.25"),route.replace("signs=2","signs=1"),
+                        route.replace("path=3","path=0"),route.replace("site=1","site=0")):
+            with self.assertRaisesRegex(ValueError,"风眼"):
+                check.inspect_fengsui("invalid",invalid,travel=True)
+
     def test_stair_ranges_on_approach(self):
         far=line(1,"JC_YUANJIE far=1 material=M_YuanjieSteps wake=0")
         near=line(2,"JC_YUANJIE far=0 material=MID_M_HuitanSteps_0 wake=0")

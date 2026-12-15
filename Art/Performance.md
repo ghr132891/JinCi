@@ -2146,11 +2146,37 @@ UE 5.9.0 Mac Development，苹果 M4、24 GB，Metal，1920 × 1080 窗口。玩
 set -e
 export JINCI_BENCH_OFFSCREEN=0
 bash Tools/benchmark.sh YuanjieRepeatOld1 oldyuanjie
-bash Tools/benchmark.sh YuanjieRepeatNew1 court
-bash Tools/benchmark.sh YuanjieRepeatNew2 court
+bash Tools/benchmark.sh YuanjieRepeatNew1 oldfengsui
+bash Tools/benchmark.sh YuanjieRepeatNew2 oldfengsui
 bash Tools/benchmark.sh YuanjieRepeatOld2 oldyuanjie
 for variant in Old New; do
     base="Saved/Refine/YuanjieRepeat$variant"
+    python3 -B Tools/frame_report.py --fixed-view --pool "${base}1.csv" "${base}2.csv"
+done
+```
+
+## 1.92 风穗 · 献殿入口
+
+苹果 M4、24 GB，UE 5.9.0 Mac Development，Metal，1920 × 1080 窗口。两组均保留远阶水面和原有日照。关闭输入、存档、垂直同步和帧率上限，使用相同的玩家机位和 HUD。旧版启用原风场标记，新版加载两座铜盘及飘带。此时鱼沼尚未退水，桥头风眼隐藏。按旧、新、新、旧顺序采集，每轮 520 帧，剔除前 120 帧，每个版本保留 800 帧。
+
+| 入口版本 | 平均帧时（毫秒） | FPS | P95（毫秒） | GPU（毫秒） | 超过 16.67 毫秒的帧数 | 最长帧（毫秒） |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1.91 原风场 | 17.91 | 55.84 | 18.35 | 17.52 | 796 | 19.51 |
+| 1.92 风穗 | 17.95 | 55.72 | 18.43 | 17.52 | 797 | 20.95 |
+
+新版两轮平均帧时为 17.93 和 17.96 毫秒，旧版为 17.92 和 17.89 毫秒。合并后新版平均帧时增加约 0.04 毫秒，P95 增加约 0.08 毫秒，GPU 平均耗时保留两位小数后相同。平均 GPU 场景实例数由 384.15 降至 371.60。入口仍未稳定达到 60 FPS。
+
+测试机位从献殿门内望向圣母殿，侧边风场不在画面中央。数据不能代表站在铜盘上仰看飘带的近景成本。两处风眼的[实机对照与复拍说明](Detail.md)另列。复测时使用未占用的采集名。
+
+```bash
+set -e
+export JINCI_BENCH_OFFSCREEN=0
+bash Tools/benchmark.sh FengsuiRepeatOld1 oldfengsui
+bash Tools/benchmark.sh FengsuiRepeatNew1 court
+bash Tools/benchmark.sh FengsuiRepeatNew2 court
+bash Tools/benchmark.sh FengsuiRepeatOld2 oldfengsui
+for variant in Old New; do
+    base="Saved/Refine/FengsuiRepeat$variant"
     python3 -B Tools/frame_report.py --fixed-view --pool "${base}1.csv" "${base}2.csv"
 done
 ```

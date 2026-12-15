@@ -488,6 +488,20 @@ def inspect_stairs(name,log, *, enabled=True):
     require(actual==(wanted if enabled else []),f"{name} 鱼沼踏步水面缺失、尺寸或碰撞异常")
 
 
+def inspect_fengsui(name,log, *, enabled=True, travel=False):
+    expect=["JC_FENGSUI site=0 triangles=15816 collision=0 material=M_Fengsui",
+            "JC_FENGSUI site=1 triangles=14976 collision=0 material=M_Fengsui",
+            "JC_FENGSUI_REPLACED discs=6 arrows=10 path=3"]
+    parts=re.findall(r"\bJC_FENGSUI(?:_REPLACED|_SKIP)? [^\r\n]+",log)
+    require(parts==(expect if enabled else []),f"{name} 风眼装配、碰撞或白盒替换异常")
+    if travel:
+        events=re.findall(r"\bJC_FENGSUI_USE [^\r\n]+",log)
+        require(events==["JC_FENGSUI_USE upper=0 seconds=2.25 signs=2",
+                         "JC_FENGSUI_USE upper=1 seconds=2.65 signs=2"],f"{name} 风眼乘风顺序或时长异常")
+        require(log.find("JC_FENGSUI_USE upper=0")<log.find("JC_DRAINED")<log.find("JC_FENGSUI_USE upper=1"),
+                f"{name} 风眼退水时序异常")
+
+
 def inspect_yuanjie(name,log):
     # The two keyboard routes enter from the hall, cross the warning band
     # on foot, fall in and return to the hall. No far material during a wake.
@@ -638,6 +652,7 @@ def main(*, scene_only=False):
         inspect_grove(name,log,travel=True)
         inspect_wake(name,log)
         inspect_yuanjie(name,log)
+        inspect_fengsui(name,log,travel=True)
         inspect_stairs(name,log)
         arrivals = re.findall(r"JC_WELL splash=1 t=(\d+\.\d+)", log)
         require(len(arrivals) == 1 and 1.244 <= float(arrivals[0]) <= 1.28 and

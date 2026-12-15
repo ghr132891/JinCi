@@ -97,6 +97,8 @@ private:
     TObjectPtr<class UMaterialInstanceDynamic> StairFinish;
     UPROPERTY(Transient)
     TObjectPtr<UMaterialInterface> DistantSteps;
+    TArray<TWeakObjectPtr<UPrimitiveComponent>> WindSigns;
+    void InstallWindSigns(FVector SouthEye,FVector UpperEye);
     void UpdateWaterContact(float Dt,bool Open);
     void RefreshPond(bool Visible);
     TWeakObjectPtr<class UMaterialInstanceDynamic> BankFinish;
