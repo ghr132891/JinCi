@@ -556,6 +556,18 @@ class GardenTest(unittest.TestCase):
             with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "巨鲵"):
                 check.inspect_newt("cistern", invalid)
 
+    def test_stair_ranges_on_approach(self):
+        far=line(1,"JC_YUANJIE far=1 material=M_YuanjieSteps wake=0")
+        near=line(2,"JC_YUANJIE far=0 material=MID_M_HuitanSteps_0 wake=0")
+        landing=line(3,"JC_TABO slot=0 warning=0 wet=1 active=1 bound=1")
+        route=far+near+landing+far
+        check.inspect_yuanjie("court",route)
+        for invalid in ("",far+landing,near+landing+far,far+near+far+landing,
+                        route.replace("wake=0","wake=1"),route.replace("slot=0","slot=1"),
+                        route.replace("HuitanSteps","YuanjieSteps"),route+far,far+near+landing):
+            with self.assertRaisesRegex(ValueError,"浅水"):
+                check.inspect_yuanjie("court",invalid)
+
     def test_stair_refraction(self):
         message=line(2,"JC_QIANJIE material=M_QianjieWater pool=M_DiluWater")
         check.inspect_qianjie("clear",message)

@@ -5,8 +5,9 @@ E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
 ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 case "${1:---qianjie}" in
     --qianjie) series=Qianjie; study=(-JinCiQianjieStudy -JinCiOldHuitan) ;;
-    --huitan) series=Huitan; study=(-JinCiHuitanStudy) ;;
-    *) echo 'Use --qianjie or --huitan'; exit 2 ;;
+    --huitan) series=Huitan; study=(-JinCiHuitanStudy -JinCiOldYuanjie) ;;
+    --yuanjie) series=Yuanjie; study=(-JinCiYuanjieStudy) ;;
+    *) echo 'Use --qianjie, --huitan or --yuanjie'; exit 2 ;;
 esac
 base=Saved/$series
 mkdir -p "$base"/{before,after}
@@ -23,11 +24,16 @@ for side in after before; do
         '-ini:Engine:[DevOptions.Shaders]:bAllowCompilingThroughWorkers=False' \
         -RenderOffscreen -windowed -ResX=1280 -ResY=800 \
         -JinCiPortraits "${args[@]}" -benchmark -fps=30 -seconds=18 >"$log" 2>&1
-    grep 'JC_TABO_END' "$log"
+    if [[ $series == Yuanjie ]]; then grep 'JC_YUANJIE_END' "$log"; else grep 'JC_TABO_END' "$log"; fi
     if grep -Eq 'JC_FAIL|Fatal error:|: Error:|Failed to compile Material|missing usage flag' "$log"; then exit 1; fi
 done
-python3 -B Tools/tabo_check.py "${1:---qianjie}"
-if [[ $series == Huitan ]]; then node Tools/huitan_motion.mjs; else node Tools/qianjie_motion.mjs; fi
+if [[ $series == Yuanjie ]]; then
+    python3 -B Tools/yuanjie_check.py
+    node Tools/yuanjie_motion.mjs
+else
+    python3 -B Tools/tabo_check.py "${1:---qianjie}"
+    if [[ $series == Huitan ]]; then node Tools/huitan_motion.mjs; else node Tools/qianjie_motion.mjs; fi
+fi
 take=$(mktemp -d "$base/movie-XXXXXX")
 xcrun swiftc -O Tools/mire_reel.swift -o "$base/encode"
 "$base/encode" "$base/after" "$take/movie.mp4" "$series" 270
@@ -35,6 +41,10 @@ mv "$take/movie.mp4" "$base/$series.mp4"
 if [[ $series == Huitan ]]; then
     "$base/encode" "$base/after" "$take/compare.mp4" "$series" 270 --compare "$base/before" \
         '1.89　浅阶　·　调整前' '1.90　洄滩　·　调整后'
+    mv "$take/compare.mp4" "$base/compare.mp4"
+elif [[ $series == Yuanjie ]]; then
+    "$base/encode" "$base/after" "$take/compare.mp4" "$series" 270 --compare "$base/before" \
+        '1.90　洄滩　·　全程折射' '1.91　远阶　·　按距离切换'
     mv "$take/compare.mp4" "$base/compare.mp4"
 fi
 rmdir "$take"

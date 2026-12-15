@@ -2,6 +2,33 @@
 
 打开 `/Game/Maps/L_JinCi_Surface`。在内容浏览器的 `Courtyard` 下查看 Geometry、Materials、Textures。材质和贴图均已存入 UE 资源包，试玩不需要 Blender、Python 或 Saved 中的缓存。原始白盒、第一版建筑地图和展示用 .blend 与 .glb 保持原样。
 
+## 1.91 远阶 · 浅水远近切换
+
+从献殿门内望向对岸，鱼沼两端的水下石阶在屏幕上只占很小的区域。[远景材质](../Content/Yuanjie/M_YuanjieSteps.uasset)沿用洄滩的静水波纹、岸影、透光和散射，省去像素法线折射与四道交互波。主池保持原样，任一交互波仍活跃时，两侧踏步都使用近景材质。两组水面都随退水隐藏，不投影、不碰撞、不参与寻路。
+
+[距离判断](../Source/JinCi/PondRange.h)量取相机到两块 250 × 840 厘米水面的最近距离，计入当前水位，再乘以水平视角一半的正切值。90° 视角下，离开到 12.4 米以外切远景，回到 10.4 米以内恢复近景。窄视角会在更远处保留完整折射。两条线之间保持已有状态，避免来回切换。
+
+### 切换连续性
+
+初版在进入西阶近景的第 77 帧露出干石阶。仅预先绑定两组材质后，问题仍在。现在[场景代码](../Source/JinCi/Court.cpp)提前准备近景和远景平面，恢复近景时让远景水面多显示一帧，随后关闭。近景转到远景时直接切换。此策略在本机 Metal 上验证，其他平台还需确认交接帧有无双重透光。
+
+逐帧比较 1.90 与 1.91 的 8 位灰度画面。第 77 帧与全程折射版相差至少 6 级的像素由修复前的 11,174 个降至 185 个，浅水保持可见。第 243 帧开始拉远切换，差异集中在水线。第 100 至 230 帧近景段的全画面平均绝对差最大为 0.00098。远处的水下踏步轮廓会比开启折射时更直。数值只衡量画面变化，不用于评价整体画质。
+
+### 本地复拍
+
+Mac 上构建精细版，关闭编辑器后先只读检查材质。仅当材质缺失时，在 UE 命令中加入 `-JinCiYuanjieApply` 生成。需保留洄滩的三个材质和之前的贴图。复拍依赖 Python 3、Node.js 的 sharp 和 Xcode 的 Swift 编译器。
+
+```bash
+E="/Users/Shared/Epic Games/UE_5.9/Engine"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+    -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail \
+    -run=pythonscript -script="$PWD/Tools/yuanjie_import.py" \
+    -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+bash Tools/qianjie_study.sh --yuanjie
+```
+
+对照组加 `-JinCiOldYuanjie` 保持全程折射。两组各 270 帧，1280 × 800，30 FPS。前 30 帧为献殿玩家机位，接着以 72° 水平视角推近西阶 120 帧，再切到东阶拉远 120 帧。原帧在 `Saved/Yuanjie/before` 和 `after`，单画面为 `Yuanjie.mp4`，并排对照为 `compare.mp4`。短片中的切镜由复拍脚本控制。详见[材质和机位检查](../Tools/yuanjie_check.py)、[逐帧比较](../Tools/yuanjie_motion.mjs)及[入口性能](Performance.md)。
+
 ## 1.90 洄滩 · 飞梁两端的水线与倒影
 
 在 1.89 中，从池中回看飞梁两端，水下石阶已经可见，但墙面倒影、接触阴影和回波仍沿原矩形池岸通过台阶入口，留下笔直的黑带。现在[岸线计算](../Tools/huitan.py)沿东西两端各宽 840 厘米的开口向内延伸。近岸波纹取决于水面到岸角、侧壁和当前踏步的距离。每级高 30 厘米、进深 50 厘米，在前后两级交替露出时平滑移动水线。池面退至桥面下方后恢复原池壁。

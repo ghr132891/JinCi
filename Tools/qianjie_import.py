@@ -47,7 +47,7 @@ float3 sun=float3(.011,.019,.014)*highlight*highlight*(1.-smoothstep(.4,.86,Leng
 return Image+seal*layer*(jade+sun);
 """
 
-def configure(folder=folder,name=name,tide=tabo.tide):
+def configure(folder=folder,name=name,tide=tabo.tide,*,refract=True):
     g.M=folder
     g.folder='/Game/Courtyard'
     g.start(name)
@@ -57,8 +57,9 @@ def configure(folder=folder,name=name,tide=tabo.tide):
     mat.set_editor_property('translucency_lighting_mode',u.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING)
     mat.set_editor_property('translucency_pass',u.MaterialTranslucencyPass.MTP_BEFORE_DOF)
     mat.set_editor_property('tangent_space_normal',True)
-    mat.set_editor_property('refraction_method',u.RefractionMode.RM_PIXEL_NORMAL_OFFSET)
-    mat.set_editor_property('refraction_depth_bias',2.)
+    mat.set_editor_property('refraction_method',u.RefractionMode.RM_PIXEL_NORMAL_OFFSET if refract else u.RefractionMode.RM_NONE)
+    if refract:
+        mat.set_editor_property('refraction_depth_bias',2.)
     shore=u.load_asset('/Game/Taiting/T_TaitingShore')
     contact=u.load_asset('/Game/Yihe/T_YiheContact')
     assert shore and contact
@@ -75,8 +76,9 @@ def configure(folder=folder,name=name,tide=tabo.tide):
     p=g.node('WorldPosition',-1050,1130)
     g.output(g.code('Depth transmission and shore seal',opacity,-546,1310,1,
                     P=p,Eye=eye,NormalWS=normal,Length01=length),'OPACITY')
-    g.output(g.code('Shallow normal offset',bend,-541,1824,1,
-                    P=p,Length01=length),'REFRACTION')
+    if refract:
+        g.output(g.code('Shallow normal offset',bend,-541,1824,1,
+                        P=p,Length01=length),'REFRACTION')
     mirror=g.mel.get_material_property_input_node(mat,u.MaterialProperty.MP_EMISSIVE_COLOR)
     time=g.node('Time',-1070,2040)
     g.output(g.code('Scattering over submerged treads',scatter,-320,-686,3,

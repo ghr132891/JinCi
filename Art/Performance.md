@@ -2110,7 +2110,7 @@ set -e
 export JINCI_BENCH_OFFSCREEN=0
 for view in Entry Near; do
     old=oldhuitan
-    new=court
+    new=oldyuanjie
     if [[ $view == Near ]]; then
         old=oldsteps
         new=steps
@@ -2124,5 +2124,33 @@ for view in Entry Near; do
         base="Saved/Refine/$label$variant"
         python3 -B Tools/frame_report.py --fixed-view --pool "${base}1.csv" "${base}2.csv"
     done
+done
+```
+
+## 1.91 远阶 · 献殿入口
+
+UE 5.9.0 Mac Development，苹果 M4、24 GB，Metal，1920 × 1080 窗口。玩家停在献殿入口，HUD、机位、光照、远景岸草和睡莲保持一致。关闭输入、存档、垂直同步和帧率上限。1.90 对照组在两侧踏步保留折射，1.91 进入远景水面。两组都使用相同的主池材料。按旧、新、新、旧顺序各两轮，记录 520 帧，丢弃预热的 120 帧。合并后每个版本保留 800 帧。
+
+| 入口版本 | 平均帧时（毫秒） | FPS | P95（毫秒） | GPU（毫秒） | 超过 16.67 毫秒的帧数 | 最长帧（毫秒） |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1.90 全程折射 | 18.29 | 54.68 | 18.85 | 17.72 | 799 | 20.56 |
+| 1.91 远阶 | 17.90 | 55.86 | 19.00 | 17.52 | 783 | 19.96 |
+
+新版本两轮平均帧时分别为 17.89、17.92 毫秒，旧版本分别为 18.30、18.27 毫秒。合并后平均帧时降低约 0.39 毫秒，GPU 时间减少 0.20 毫秒。新版 P95 增加 0.15 毫秒，两轮 P95 分别是 18.41 和 19.15 毫秒。较慢帧仍有波动，尚未达到稳定 60 FPS。
+
+此处测量远景稳定后的成本。镜头移动时的远近切换另见[逐帧画面对照](Surfaces.md)。本机首次切回近景时会短暂缺少折射水面，保留一帧远景覆盖的修复已包含在这组测量中。其他渲染后端尚未验证。
+
+用未占用的采集名复测。
+
+```bash
+set -e
+export JINCI_BENCH_OFFSCREEN=0
+bash Tools/benchmark.sh YuanjieRepeatOld1 oldyuanjie
+bash Tools/benchmark.sh YuanjieRepeatNew1 court
+bash Tools/benchmark.sh YuanjieRepeatNew2 court
+bash Tools/benchmark.sh YuanjieRepeatOld2 oldyuanjie
+for variant in Old New; do
+    base="Saved/Refine/YuanjieRepeat$variant"
+    python3 -B Tools/frame_report.py --fixed-view --pool "${base}1.csv" "${base}2.csv"
 done
 ```

@@ -1,6 +1,7 @@
 #include "../../Source/JinCi/PondRange.h"
 #include <cassert>
 #include <cstdio>
+#include <initializer_list>
 
 int main()
 {
@@ -29,5 +30,31 @@ int main()
     check(-950,-2600,140,90,125,false,true);
     check(-1100,-2600,140,90,125,false,true);
     check(-1250,-2600,140,90,125,false,false);
-    std::puts("PASS pond ranges: camera, tide, zoom, independent hysteresis");
+    for (double Sign : {-1.,1.})
+    {
+        const auto steps = [&](double X,double Y,double Z,double Fov,bool Wake,bool Far)
+        {
+            const bool WasFar=Range.StairsFar;
+            Range.Update(Sign*X,Y,Z,Fov,125,Wake);
+            assert(Range.StairsFar==Far);
+            assert(Range.RestoringSteps==(WasFar && !Far));
+        };
+        steps(4594,84,674,90,false,true);
+        steps(4400,0,125,90,false,true);
+        steps(4250,0,125,90,false,false);
+        steps(4400,0,125,90,false,false);
+        steps(4500,0,125,90,false,true);
+        steps(4500,0,125,45,false,false);
+        steps(3125,1680,125,90,false,true);
+        steps(3125,1450,125,90,false,false);
+        steps(3125,0,1380,90,false,true);
+        steps(2600,307,418,64,false,false);
+        steps(0,0,125,90,false,true);
+        steps(0,0,125,90,true,false);
+        steps(0,0,125,90,true,false);
+        assert(!Range.RestoringSteps);
+        steps(0,0,125,90,false,true);
+        steps(0,0,125,18,false,false);
+    }
+    std::puts("PASS pond ranges: camera, tide, zoom, stairs, wakes, independent hysteresis");
 }

@@ -488,6 +488,28 @@ def inspect_stairs(name,log, *, enabled=True):
     require(actual==(wanted if enabled else []),f"{name} 鱼沼踏步水面缺失、尺寸或碰撞异常")
 
 
+def inspect_yuanjie(name,log):
+    # The two keyboard routes enter from the hall, cross the warning band
+    # on foot, fall in and return to the hall. No far material during a wake.
+    far=False
+    switches=0
+    landing=False
+    for record in re.findall(r"\bJC_(?:YUANJIE|TABO) [^\r\n]+",log):
+        if record.startswith("JC_YUANJIE "):
+            if far:
+                require(re.fullmatch(r"JC_YUANJIE far=0 material=MID_M_HuitanSteps_\d+ wake=[01]",record),
+                        f"{name} 浅水未恢复近景折射")
+            else:
+                require(record=="JC_YUANJIE far=1 material=M_YuanjieSteps wake=0",
+                        f"{name} 浅水远景材质或波纹状态异常")
+            far=not far
+            switches+=1
+        elif "active=1" in record:
+            require(switches>=2 and not far,f"{name} 浅水交互前未切回折射")
+            landing=landing or "slot=0 " in record
+    require(landing and switches>=3,f"{name} 浅水缺少远近切换、入水或返回")
+
+
 def inspect_wake(name,log, *, rendered=True):
     records=re.findall(r"\bJC_TABO slot=(-?\d+) warning=([01]) wet=([01]) tide=([-\d.]+) x=([-\d.]+) y=([-\d.]+) z=([-\d.]+) active=([01]) bound=([01])",log)
     require(records and len(records)==log.count("JC_TABO "),f"{name} 鱼沼波纹记录缺失")
@@ -615,6 +637,7 @@ def main(*, scene_only=False):
         inspect_court_shadows(name,log,travel=True)
         inspect_grove(name,log,travel=True)
         inspect_wake(name,log)
+        inspect_yuanjie(name,log)
         inspect_stairs(name,log)
         arrivals = re.findall(r"JC_WELL splash=1 t=(\d+\.\d+)", log)
         require(len(arrivals) == 1 and 1.244 <= float(arrivals[0]) <= 1.28 and

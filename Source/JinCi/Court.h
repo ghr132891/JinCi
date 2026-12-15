@@ -88,13 +88,15 @@ private:
     JinCiGarden::FPondRange PondRange;
     JinCi::FPondWake WaterContact;
     TWeakObjectPtr<UStaticMeshComponent> PoolSurface;
-    TArray<TWeakObjectPtr<UStaticMeshComponent>> StairWater;
+    TArray<TWeakObjectPtr<UStaticMeshComponent>> StairWater,FarStairs;
     UPROPERTY(Transient)
     TObjectPtr<UMaterialInterface> StillPool;
     UPROPERTY(Transient)
     TObjectPtr<class UMaterialInstanceDynamic> MovingPool;
     UPROPERTY(Transient)
     TObjectPtr<class UMaterialInstanceDynamic> StairFinish;
+    UPROPERTY(Transient)
+    TObjectPtr<UMaterialInterface> DistantSteps;
     void UpdateWaterContact(float Dt,bool Open);
     void RefreshPond(bool Visible);
     TWeakObjectPtr<class UMaterialInstanceDynamic> BankFinish;

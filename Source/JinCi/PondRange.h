@@ -10,8 +10,10 @@ namespace JinCiGarden
     {
         bool BankFar=false;
         bool PadsFar=false;
+        bool StairsFar=false;
+        bool RestoringSteps=false;
 
-        void Update(double X, double Y, double Z, double Fov, double Tide)
+        void Update(double X, double Y, double Z, double Fov, double Tide, bool Wake=false)
         {
             const auto Sq=[](double D){ return D*D; };
             const auto Outside=[](double D,double Span){ return D>Span ? D-Span : 0.; };
@@ -19,6 +21,16 @@ namespace JinCiGarden
             const double Ring=std::fmax(std::abs(X),std::abs(Y));
             const double BankD2=Sq(Outside(std::abs(Ring-3000.),190.))+Sq(Outside(std::abs(Z-130.),215.));
             BankFar=BankD2*Sq(Scale)>Sq(BankFar ? 660. : 780.);
+
+            // Both 250 x 840 cm stair surfaces share a single material.
+            // Measure the nearest point of either surface, including zoom.
+            const double StairsD2=Sq(Outside(std::abs(std::abs(X)-3125.),125.))
+                +Sq(Outside(std::abs(Y),420.))+Sq(Z-Tide);
+            const bool Distant=!Wake && StairsD2*Sq(Scale)>Sq(StairsFar ? 1040. : 1240.);
+            // The distortion pass can start one render frame after the near
+            // proxy is shown. Keep the unwarped water for this frame only.
+            RestoringSteps=StairsFar && !Distant;
+            StairsFar=Distant;
 
             // Boxes bound the ten drifts of tingying_lilies.py, including
             // leaves outside the centres. They move with the water only.

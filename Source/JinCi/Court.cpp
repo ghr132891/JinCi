@@ -427,6 +427,8 @@ void ACourtRunner::BeginPlay()
                         Spring=Calm;
                         Ripples=Wake;
                         Clear=Steps;
+                        if (JinCiGarden::Variant().Yuanjie)
+                            DistantSteps=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Yuanjie/M_YuanjieSteps.M_YuanjieSteps"));
                     }
                 }
                 if (!Ripples) Ripples=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Tabo/M_TaboWater.M_TaboWater"));
@@ -462,16 +464,30 @@ void ACourtRunner::BeginPlay()
                                 }
                             }
                         }
-                        for (int Side : {-1,1})
+                        auto MakeSteps=[&](int Side,UMaterialInterface* Surface)
                         {
                             auto* Shallow=PondDisplay(Water,Sheet,true);
                             Shallow->SetCastShadow(false);
                             Shallow->SetAffectDistanceFieldLighting(false);
                             Shallow->SetRelativeLocation(FVector(Side*3125./60.,0.,50.));
                             Shallow->SetWorldScale3D(FVector(2.5,8.4,1.));
-                            Shallow->SetMaterial(0,StairFinish ? static_cast<UMaterialInterface*>(StairFinish.Get()) : Spring);
+                            Shallow->SetMaterial(0,Surface);
+                            Shallow->PrecachePSOs();
+                            return Shallow;
+                        };
+                        for (int Side : {-1,1})
+                        {
+                            auto* Shallow=MakeSteps(Side,StairFinish ? static_cast<UMaterialInterface*>(StairFinish.Get()) : Spring);
                             StairWater.Add(Shallow);
-                            CourtDecor.Add(Shallow);
+                            if (DistantSteps && StairFinish)
+                            {
+                                // Keep the near surface ready. Replacing its material during
+                                // the approach could uncover a dry tread for one frame.
+                                auto* Low=MakeSteps(Side,DistantSteps.Get());
+                                Low->SetVisibility(false);
+                                FarStairs.Add(Low);
+                            }
+                            else CourtDecor.Add(Shallow);
                             UE_LOG(LogTemp,Display,TEXT("JC_TABO_STAIR x=%.1f half=%.1f width=%.1f collision=%d"),
                                 Shallow->GetComponentLocation().X,Shallow->Bounds.BoxExtent.X,
                                 2.*Shallow->Bounds.BoxExtent.Y,int(Shallow->GetCollisionEnabled()));
@@ -531,7 +547,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiHuitanStudy")) ? 441 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiYuanjieStudy")) ? 442 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiHuitanStudy")) ? 441 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiQianjieStudy")) ? 440 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiTaboStudy")) ? 439 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiBaixiStudy")) ? 437 :
@@ -917,6 +934,8 @@ void ACourtRunner::Sync()
                 for (auto& RefStep:StairWater)
                     if (auto* Sheet=RefStep.Get())
                         Sheet->SetHiddenInGame(Tide<=0.);
+                for (auto& RefStep:FarStairs)
+                    if (auto* Sheet=RefStep.Get()) Sheet->SetHiddenInGame(Tide<=0.);
                 if (auto* Distant=FarLilies.Get()) Distant->SetHiddenInGame(Leaves->bHiddenInGame);
 #if !UE_BUILD_SHIPPING
                 if ((Testing || Capturing) && (T==0.f || T==1.f))
@@ -1949,13 +1968,28 @@ void ACourtRunner::RefreshPond(bool Visible)
         {
             const auto Eye=PC->PlayerCameraManager->GetCameraLocation();
             const auto Prev=PondRange;
-            PondRange.Update(Eye.X,Eye.Y,Eye.Z,PC->PlayerCameraManager->GetFOVAngle(),WaterLilies->GetComponentLocation().Z);
-            if (CourtVisible && Prev.BankFar==PondRange.BankFar && Prev.PadsFar==PondRange.PadsFar) return;
+            PondRange.Update(Eye.X,Eye.Y,Eye.Z,PC->PlayerCameraManager->GetFOVAngle(),WaterLilies->GetComponentLocation().Z,WaterContact.Active());
+            const bool ChangeSteps=!FarStairs.IsEmpty() && Prev.StairsFar!=PondRange.StairsFar;
+            const bool FinishRestore=!FarStairs.IsEmpty() && Prev.RestoringSteps;
+            if (CourtVisible && !ChangeSteps && !FinishRestore && Prev.BankFar==PondRange.BankFar && Prev.PadsFar==PondRange.PadsFar) return;
 #if !UE_BUILD_SHIPPING
+            if (ChangeSteps && (FixedView || Testing || Capturing))
+            {
+                UMaterialInterface* Finish=PondRange.StairsFar ? DistantSteps.Get() : static_cast<UMaterialInterface*>(StairFinish.Get());
+                UE_LOG(LogTemp,Display,TEXT("JC_YUANJIE far=%d material=%s wake=%d"),
+                    int(PondRange.StairsFar),*Finish->GetName(),int(WaterContact.Active()));
+            }
             if (FixedView)
                 UE_LOG(LogTemp,Display,TEXT("JC_CHENGTING_RANGE bank=%d pads=%d"),int(PondRange.BankFar),int(PondRange.PadsFar));
 #endif
         }
+    }
+    if (!FarStairs.IsEmpty())
+    {
+        for (auto& Step:StairWater)
+            if (Step.IsValid()) Step->SetVisibility(Visible && !PondRange.StairsFar);
+        for (auto& Step:FarStairs)
+            if (Step.IsValid()) Step->SetVisibility(Visible && (PondRange.StairsFar || PondRange.RestoringSteps));
     }
     NearBank->SetVisibility(Visible && !PondRange.BankFar);
     FarBank->SetVisibility(Visible && PondRange.BankFar);
@@ -2367,6 +2401,53 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
 #if !UE_BUILD_SHIPPING
+    if (Stage==442)
+    {
+        const int32 Frame=TestInput++;
+        auto* PC=CastChecked<APlayerController>(Controller);
+        const bool Enabled=JinCiGarden::Variant().Yuanjie;
+        const FString Folder=FPaths::ProjectSavedDir()/(Enabled ? TEXT("Yuanjie/after") : TEXT("Yuanjie/before"));
+        if (Frame>=336)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_YUANJIE_END frames=270"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        // Original player view, approach the west bank, then leave the east.
+        int32 At=Frame-30;
+        if (Frame>=60)
+        {
+            const bool East=Frame>=198;
+            const int32 Tick=Frame-(East ? 198 : 60);
+            const double T=FMath::SmoothStep(0.,119.,double(Tick-18));
+            const FVector Target(East ? 3090 : -3070,0,100);
+            const FVector Begin=East ? FVector(2660,375,452) : FVector(-1250,-653,835);
+            const FVector End=East ? FVector(1210,618,761) : FVector(-2600,-307,418);
+            const FVector Location=FMath::Lerp(Begin,End,T);
+            if (!Tick)
+            {
+                if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+                ArtCamera(Location,Target,72);
+            }
+            else CastChecked<ACameraActor>(PC->GetViewTarget())->SetActorLocationAndRotation(Location,(Target-Location).Rotation());
+            if (Tick<18) return;
+            At=(East ? 150 : 30)+Tick-18;
+        }
+        if (At<0) return;
+        const bool Distant=Enabled && PondRange.StairsFar;
+        if (!StairFinish || StairWater.Num()!=2 || FarStairs.Num()!=(Enabled ? 2 : 0))
+            UE_LOG(LogTemp,Error,TEXT("JC_FAIL missing stair water"));
+        for (auto& RefStep:StairWater)
+            if (!RefStep.IsValid() || RefStep->IsVisible()==Distant || RefStep->GetMaterial(0)!=StairFinish.Get())
+                UE_LOG(LogTemp,Error,TEXT("JC_FAIL close stair material"));
+        for (auto& RefStep:FarStairs)
+            if (!RefStep.IsValid() || RefStep->IsVisible()!=(Distant || PondRange.RestoringSteps) || RefStep->GetMaterial(0)!=DistantSteps.Get() ||
+                RefStep->GetCollisionEnabled()!=ECollisionEnabled::NoCollision || RefStep->CastShadow)
+                UE_LOG(LogTemp,Error,TEXT("JC_FAIL distant stair material"));
+        UE_LOG(LogTemp,Display,TEXT("JC_YUANJIE_VIEW frame=%d far=%d"),At,int(Distant));
+        FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("Yuanjie_%04d.png"),At),false,false);
+        return;
+    }
     if (Stage>=439 && Stage<=441)
     {
         const bool Stairs=Stage!=439;
