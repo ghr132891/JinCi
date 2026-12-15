@@ -7,6 +7,41 @@
 - **南院**　草穗和浅色花灌木集中于水岸，三座小池外围用山石收边。两杯、石拱门与三块刻度碑前保留操作空间。
 - **主庭院**　以既有古柏为主，只为献殿台脚、廊下与池沿补少量地被，避开桥面和退水区域。
 
+## 1.62 青露 · 柏下长草与苔缘
+
+山门、北院和南院的 41 处树下种植带共有 2,870 片长叶。保留原来的叶根、叶尖和种植种子，每片长叶从两道中间截面增加到六道。叶脊略微隆起，叶片沿生长方向逐渐侧转，向外伸出的部分弯向石面。狭长的水边蒲草也调整了弧线和收尖方式，保留原来的分段数。
+
+沿原土坡与石面的交线取样，每处种植带生成一圈高低、宽窄不一的苔缘和 12 小簇细草。苔缘两侧压进地面，苔面固定。细草的分布用独立随机种子，读档时不改变树木和花丛的位置。新增网格不参与碰撞和导航。
+
+[地被材质](../Content/Qinglu/M_QingluGrass.uasset) 从泉庭的双面叶材质单独生成。叶面细纹沿叶脊走向排列，在远处逐渐淡出。叶身提高粗糙度，叶尖轻微泛黄，风动按距叶根的权重平方衰减。只给山门和两院的 10 组地被换材质，主庭院、灌木与树冠保持原样。程序化植被总计 40 组，增加 73,472 个三角面。[同机位性能记录](Performance.md)
+
+### 实机对照
+
+开发版加 `-JinCiOldQinglu` 可回看苔根版。按以下顺序复拍，避免同时运行多个编辑器实例。
+
+```bash
+bash Tools/quanting_study.sh before --qinglu
+bash Tools/quanting_study.sh after --qinglu
+bash Tools/quanting_study.sh serial --qinglu
+node Tools/qingbo_compare.mjs --qinglu --check
+bash Tools/qingbo_reel.sh --qinglu
+node Tools/suhen_motion.mjs --qinglu
+python3 -B Prep/UE59/test_garden.py
+```
+
+在 `Saved/ArtReview` 打开 `JinCi-Qinglu-1.62.html` 和 `JinCi-Qinglu-1.62.mp4`。14 组画面中，先看 `Fibres` 的向阳草叶、`Moss` 的背光苔面和 `Slate` 的蒲草，再看两院通行视线。串行与并行生成的 40 组网格记录一致。新旧版之间只有地被网格发生变化。第 90 至 179 帧为固定机位，检查画面连续性时使用压缩前的帧序列。这个检查无法区分叶尖风动与其他画面变化。向阳根部的几片落叶仍有尖角，`Verge` 的独立土斑边缘仍较规则。
+
+### 重建材质
+
+[材质脚本](../Tools/qinglu_grass.py) 默认只读核验。若工程副本缺失青露材质，确认已有 `/Game/Quanting/M_QuantingLeaf`，在 `-JinCiDetail` 后加 `-JinCiQingluApply` 创建缺失副本。已有材质不会自动改写。
+
+```bash
+E="/Users/Shared/Epic Games/UE_5.9/Engine"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+    -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail \
+    -run=pythonscript -script="$PWD/Tools/qinglu_grass.py" -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+```
+
 ## 1.61 苔根 · 浅渠与两院古柏
 
 从山门左侧走向第二道浅渠，沿水面朝墙看，石沿与树根之间露出了一段铺石。在南院沿三座浅池走到最东侧，可以看到另一株古柏与水池压顶之间的间隔。此前两处旧模型的粗根都穿过了石沿。新位置是按游戏建筑和树冠比例调整的，未按晋祠现场测绘复原。

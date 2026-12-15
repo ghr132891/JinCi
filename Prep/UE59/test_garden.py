@@ -17,7 +17,7 @@ def line(frame, body):
 APPROACH = line(1, "JC_LIGHT region=approach sun=9.05")
 COURT = line(824, "JC_LIGHT region=court sun=9.05")
 INTERIOR = line(981, "JC_LIGHT region=original sun=6.78")
-WALK = line(1, "JC_GARDEN_ZONE zone=walk batches=40 triangles=938658 ready=1 build_ms=23.017")
+WALK = line(1, "JC_GARDEN_ZONE zone=walk batches=40 triangles=1012130 ready=1 build_ms=23.017")
 BEDS = line(824, "JC_GARDEN_ZONE zone=court batches=8 triangles=75156 ready=1 build_ms=2.256")
 CYPRESS = line(0, "JC_QINIAN ready=1 meshes=3 collision=0 original=0")
 COLUMNS = line(0, "JC_CHILONG meshes=8 collision=0 original=0 preserved=1")
@@ -29,6 +29,7 @@ PREPARED = (line(1, "JC_LINTING_BARK material=M_LintingBark")
 SPRINGS = (TREES + PREPARED + line(1, "JC_QUANTING_POOLS count=9 material=M_HanfangWater")
            + line(1, "JC_QUANTING_LILIES count=45 mesh=SM_QuantingLily collision=0")
            + line(1, "JC_QUANTING_ZONE zone=walk workers=1 material=M_QuantingLeaf"))
+GRASS = line(1, 'JC_QINGLU beds=41 blades=2870 batches=10 material=M_QingluGrass')
 ROOTS = line(1, "JC_TAIGEN trees=20 faces=23280 invalid=0") + line(1,"JC_TAIGEN_ANCHORS materials=3")
 STREAMS = line(1, "JC_SUHEN channels=3 traces=16 material=M_SuhenWater")
 PAVING = (line(1, "JC_QINGJIE strips=10 slabs=1834 triangles=73360")
@@ -230,7 +231,7 @@ class GardenTest(unittest.TestCase):
 
     def log(self, body, rig="JC_PILGRIM mesh=SK_ShenTingMingche collision=0", columns=COLUMNS):
         path = check.PROOF / "route.txt"
-        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + columns + (SPRINGS + PAVING + STREAMS + ROOTS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
+        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + columns + (SPRINGS + PAVING + STREAMS + ROOTS + GRASS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
         return path
 
     def test_walk_preparation(self):
@@ -253,12 +254,23 @@ class GardenTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             check.inspect_crossing("sneak",note+start+end)
 
+    def test_grass(self):
+        check.inspect_grass("walk", ROOTS + GRASS)
+        for bad in ("", GRASS*2, GRASS.replace("41 ", "40 "), GRASS.replace("2870", "2800"),
+                    GRASS.replace("10 ", "9 "), GRASS.replace("M_QingluGrass", "M_QuantingLeaf")):
+            with self.assertRaises(ValueError):
+                check.inspect_grass("walk", ROOTS + bad)
+        previous = (CYPRESS + ROUTE).replace("1012130", "938658")
+        check.inspect_garden("old", previous, ("walk","court"), old_grass=True)
+        with self.assertRaises(ValueError):
+            check.inspect_garden("mixed", previous, ("walk","court"))
+
     def test_root_beds(self):
         check.inspect_roots("walk",PAVING+ROOTS)
         for bad in ("",ROOTS*2,ROOTS.replace("20 ","19 "),ROOTS.replace("materials=3","materials=2"),ROOTS.replace("invalid=0","invalid=1")):
             with self.assertRaises(ValueError):
                 check.inspect_roots("walk",PAVING+bad)
-        previous=(CYPRESS+ROUTE).replace("938658","915378")
+        previous=(CYPRESS+ROUTE).replace("1012130","915378")
         check.inspect_garden("old",previous,("walk","court"),old_roots=True)
         with self.assertRaises(ValueError):
             check.inspect_garden("mixed",previous,("walk","court"))
@@ -453,7 +465,7 @@ class GardenTest(unittest.TestCase):
 
     def test_qingbo_and_previous_garden_are_distinct(self):
         current = CYPRESS + ROUTE
-        previous = current.replace("938658", "291218").replace("75156", "23132")
+        previous = current.replace("1012130", "291218").replace("75156", "23132")
         for old, good, bad in ((True, previous, current), (False, current, previous)):
             with self.subTest(old=old):
                 check.inspect_garden("study", good, ("walk", "court"), old_garden=old)
@@ -461,7 +473,7 @@ class GardenTest(unittest.TestCase):
                     check.inspect_garden("study", bad, ("walk", "court"), old_garden=old)
 
     def test_old_shrubs_require_an_explicit_baseline(self):
-        previous = (CYPRESS+ROUTE).replace("938658","822994").replace("75156","62932")
+        previous = (CYPRESS+ROUTE).replace("1012130","822994").replace("75156","62932")
         check.inspect_garden("old", previous, ("walk","court"), old_shrubs=True)
         for baseline,body in ((False,previous),(True,CYPRESS+ROUTE)):
             with self.assertRaisesRegex(ValueError, "三角面数"):

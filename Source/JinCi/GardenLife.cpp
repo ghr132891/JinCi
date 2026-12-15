@@ -35,7 +35,7 @@ namespace JinCiGarden
         // Cards and bark always supply explicit coordinates.
         double StillUV=0.;
         uint32 RootMask=0;
-        int32 RootFaces=0,BadRoots=0;
+        int32 RootFaces=0,BadRoots=0,Fans=0,Fringes=0;
         void Reserve(int32 Vertices,int32 Indices)
         {
             Section.ProcVertexBuffer.Reserve(Vertices);
@@ -95,11 +95,14 @@ namespace JinCiGarden
         const bool Quanting=Variant().Quanting;
         const bool Linting=Variant().Linting;
         const bool Hanfang=Variant().Hanfang;
-        FBed(FLayers& Scratch,int32 Key): Layer(Scratch),Seed(Key)
+        const bool Qinglu;
+        FBed(FLayers& Scratch,int32 Key,bool Approach=true):
+            Layer(Scratch),Seed(Key),Qinglu(Approach && Variant().Qinglu)
         {
             // Serial builds reuse storage. Concurrent beds each have their own layers.
             for (auto& Batch:Layer)
             {
+                Batch.Fans=Batch.Fringes=0;
                 Batch.RootMask=0;
                 Batch.RootFaces=Batch.BadRoots=0;
                 Batch.StillUV=Qingbo ? -1. : 0.;
@@ -119,19 +122,21 @@ namespace JinCiGarden
             const FVector Sideways=Side(D).GetSafeNormal();
             const double Twist=FMath::Sin(P.X*.123+P.Y*.16+D.X*.61+D.Y*.41);
             const bool Broad=Id==Grove;
-            const FVector Bend=Up*Arch+Sideways*(W*Twist*.82);
-            const FVector RootN=FVector::CrossProduct(D+Bend*4.,Sideways).GetSafeNormal();
+            const bool Narrow=Qinglu && Id==Ground;
+            const FVector Bend=Up*Arch+Sideways*(W*Twist*(Narrow ? 1.22 : .82));
+            const FVector RootN=FVector::CrossProduct(D+Bend*(Narrow ? 2.8 : 4.),Sideways).GetSafeNormal();
             int32 Prev=Out.Vertex(P,RootN,Sideways,C*.37f,.5,1.);
             for (int32 I=1;I<=Rows;++I)
             {
                 const double T=double(I)/(Rows+1);
                 const double Sweep=T*(1.-T);
-                const FVector A=D+Bend*(4.-8.*T);
+                const FVector A=D+Bend*(Narrow ? 2.8-.8*T-7.2*T*T : 4.-8.*T);
                 const FVector N=FVector::CrossProduct(A,Sideways).GetSafeNormal();
-                const FVector Mid=P+D*T+Bend*(4.*Sweep);
+                const FVector Mid=P+D*T+Bend*(4.*Sweep*(Narrow ? .7+.6*T : 1.));
                 const FVector X=(Sideways+N*(Twist*(.97*T-.36))).GetSafeNormal();
                 const FVector Face=FVector::CrossProduct(A,X).GetSafeNormal();
-                const double Width=W*(Broad ? 4.*Sweep*(.83+.28*T) : (1.-T)*(.85+1.16*T));
+                const double Width=W*(Broad ? 4.*Sweep*(.83+.28*T) :
+                    Narrow ? (1.-T)*(.58+1.37*T) : (1.-T)*(.85+1.16*T));
                 const float Light=float(.57+.74*T-.17*T*T);
                 auto Edge=[&](int32 J)
                 {
@@ -145,7 +150,7 @@ namespace JinCiGarden
                 else Out.Quad(Prev,K,K+1,Prev+1);
                 Prev=K;
             }
-            const FVector TipN=(FVector::CrossProduct(D-Bend*4.,Sideways)+Up*W).GetSafeNormal();
+            const FVector TipN=(FVector::CrossProduct(D-Bend*(Narrow ? 5.2 : 4.),Sideways)+Up*W).GetSafeNormal();
             const int32 Tip=Out.Vertex(P+D,TipN,Sideways,C*FLinearColor(1.22f,1.1f,.93f),.5,0.);
             Out.Tri(Prev,Tip,Prev+1);
         }
@@ -1036,6 +1041,98 @@ namespace JinCiGarden
             }
         }
 
+        // Tapered, keeled leaves for the large basal fans. Preserve the tip
+        // and planting seed. Distribute the turn across six rolled sections.
+        void Sedge(FVector P,FVector D,double W,double Arch,FLinearColor C)
+        {
+            auto& Out=Layer[Ground];
+            const FVector S=Side(D).GetSafeNormal();
+            const double Twist=FMath::Sin(P.X*.17+P.Y*.21+D.X*.61+D.Y*.19);
+            const FVector Bend=Up*(Arch*(1.07+.13*Twist))+S*(W*Twist*1.45);
+            const FLinearColor Paint=C*FLinearColor(.82f,.91f,.89f);
+            const FVector RootNormal=FVector::CrossProduct(D+Bend*2.8,S).GetSafeNormal();
+            const int32 Start=Out.Vertex(P,RootNormal,S,Paint*.37f,.5,1.);
+            constexpr int32 Rows=6;
+            for (int32 I=1;I<=Rows;++I)
+            {
+                // f(t)=4t(1-t)(.7+.6t). Slightly off-centre arch,
+                // steeper drop at the tip and little lateral roll at the root.
+                const double T=double(I)/(Rows+1);
+                const double Sweep=4.*T*(1.-T);
+                const FVector A=D+Bend*(2.8-.8*T-7.2*T*T);
+                const FVector Mid=P+D*T+Bend*(Sweep*(.7+.6*T));
+                const FVector N=FVector::CrossProduct(A,S).GetSafeNormal();
+                const FVector X=(S+N*(Twist*(1.23*T-.34))).GetSafeNormal();
+                const FVector Face=FVector::CrossProduct(A,X).GetSafeNormal();
+                const double Half=W*(.68+.08*Twist)*(1.-T)*(.71+2.63*T);
+                const float Light=float(.57+.59*T);
+                for (int32 J=-1;J<=1;++J)
+                {
+                    const FVector Normal=(Face+X*(J*.29)+Up*.18).GetSafeNormal();
+                    const FVector Tangent=FVector::VectorPlaneProject(X,Normal).GetSafeNormal();
+                    const FVector Q=Mid+Half*(X*J+Face*(J ? 0. : .25-.13*T));
+                    Out.Vertex(Q,Normal,Tangent,Paint*Light*(J ? .94f : 1.09f),(J+1)*.5,1.-T);
+                }
+            }
+            const FVector TipN=FVector::CrossProduct(D-Bend*5.2,S).GetSafeNormal();
+            const int32 Tip=Out.Vertex(P+D,TipN,S,Paint*FLinearColor(1.21f,1.09f,.84f),.5,0.);
+            for (int32 J=Start+1;J<Start+3;++J)
+            {
+                Out.Tri(Start,J,J+1);
+                for (int32 K=J;K<J+3*(Rows-1);K+=3) Out.Quad(K,K+3,K+4,K+1);
+                const int32 Last=J+3*(Rows-1);
+                Out.Tri(Last,Tip,Last+1);
+            }
+        }
+
+        // Follow the actual z=0 intersection of the old loam triangles.
+        // The tiny banks die into the stone at both edges, with gaps between
+        // colonies. Keep all added detail in the existing ground draw.
+        void MossEdge(FVector P,int32 Hub,int32 Sectors)
+        {
+            const auto& V=Layer[Grove].Section.ProcVertexBuffer;
+            auto Rim=[&](int32 I)
+            {
+                const int32 K=Hub+2+3*(I%Sectors);
+                const FVector A=V[K].Position,B=V[K+1].Position;
+                return FMath::Lerp(A,B,A.Z/(A.Z-B.Z));
+            };
+            auto& Out=Layer[Ground];
+            const int32 Start=Out.Section.ProcVertexBuffer.Num();
+            const int32 Steps=Sectors*4;
+            FRandomStream Details(int32(P.X)*67+int32(P.Y)*179);
+            for (int32 I=0;I<Steps;++I)
+            {
+                const FVector Q=FMath::Lerp(Rim(I/4),Rim(I/4+1),.25*(I%4));
+                const FVector D=(Q-P).GetSafeNormal2D();
+                const double Phase=.057*Q.X+.034*Q.Y;
+                const double Growth=.5+.5*FMath::Sin(Phase+1.42*FMath::Cos(Phase*.61+I*.28));
+                const double R=4.+9.*Growth+Details.FRand()*6.;
+                const FVector Peak=Q+D*(R*(Details.FRand()*.53-.11))+Up*(.43+Growth*(1.81+Details.FRand()*2.28));
+                const FVector Normal=(Up+D*.38).GetSafeNormal();
+                const auto Hue=Dye(Growth<.38 ? 0x504830 : 0x687738)*float(.68+.54*Details.FRand());
+                Out.Vertex(Q-D*(R*.72)-Up*.4,Up,TangentFor(Up),Hue*.55f,-3,-3);
+                Out.Vertex(Peak,Normal,TangentFor(Normal),Hue,-3,-3);
+                Out.Vertex(Q+D*R-Up*.69,Normal,TangentFor(Normal),Dye(0x353320),-3,-3);
+            }
+            for (int32 I=0;I<Steps;++I)
+            {
+                const int32 A=Start+3*I,B=Start+3*((I+1)%Steps);
+                Out.Quad(A,A+1,B+1,B);
+                Out.Quad(A+1,A+2,B+2,B+1);
+                if (I%8) continue;
+                const FVector Base=Out.Section.ProcVertexBuffer[A+1].Position-Up*1.21;
+                const FVector D=(Base-P).GetSafeNormal2D();
+                for (int32 J=0;J<4;++J)
+                {
+                    const FVector Axis=Rad(I*.71+J*Phyllotaxis);
+                    const double H=5.+Details.FRand()*10.;
+                    Arc(Base+Axis*2.,(D*.47+Axis*.55+Up*(.61+.25*Details.FRand()))*H,
+                        H*.065,H*.31,Dye(J%2 ? 0x718C43 : 0x869B4A),Ground,3);
+                }
+            }
+        }
+
         // A broken moss skirt replaces the abrupt transition from exposed
         // buttresses to paving. Its outer ring sinks below the stone plane.
         void RootBed(FVector P,double R,double A)
@@ -1071,6 +1168,11 @@ namespace JinCiGarden
                 Soil.Quad(J,J+1,K+1,K);
                 Soil.Quad(J+1,J+2,K+2,K+1);
             }
+            if (Qinglu)
+            {
+                MossEdge(P,Hub,Sectors);
+                ++Layer[Ground].Fringes;
+            }
             // Golden-green blades catch transmitted light around the denser,
             // cooler fronds. Plant in broken fans rather than a circular hedge.
             for (int32 I=0;I<10;++I)
@@ -1084,8 +1186,15 @@ namespace JinCiGarden
                 {
                     const FVector D=Rad(T+(J-3)*.56+Pick(-.2,.2));
                     const double Reach=Pick(.33,.93);
-                    Leaf(Base+D*5.,(D*Reach+Up*(1.12-Reach*.91))*H,H*Pick(.045,.084),
-                         H*(.12+.3*Reach),Tint*float(Pick(.64,1.18)));
+                    const FVector Aim=(D*Reach+Up*(1.12-Reach*.91))*H;
+                    const double Width=H*Pick(.045,.084);
+                    const auto Colour=Tint*float(Pick(.64,1.18));
+                    if (Qinglu)
+                    {
+                        Sedge(Base+D*5.,Aim,Width,H*(.12+.3*Reach),Colour);
+                        ++Layer[Ground].Fans;
+                    }
+                    else Leaf(Base+D*5.,Aim,Width,H*(.12+.3*Reach),Colour);
                 }
             }
             Fern(P+Rad(A+2.26)*(R*.79),R*Pick(.44,.61));
@@ -1484,15 +1593,19 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast)
     Requested=true;
     Patches.Reserve(Expected);
     if (Approach) WalkCasters.Reserve(Expected);
-    int32 Triangles=0,RootFaces=0,BadRoots=0;
+    int32 Triangles=0,RootFaces=0,BadRoots=0,Fans=0,Fringes=0,GrassBatches=0;
     uint32 RootMask=0;
     const FTransform Space=GetActorTransform();
     double Generate=0.,Copy=0.,Registration=0.;
     double BedStart=FPlatformTime::Seconds();
     const auto& Style=Variant();
+    auto* Grass=Approach && Style.Qinglu ? LoadObject<UMaterialInterface>(nullptr,
+        TEXT("/Game/Qinglu/M_QingluGrass.M_QingluGrass")) : nullptr;
     const bool MoveBuffers=Style.Parallel && Approach;
     auto Finish=[&](FLayers& Layers,double Height)
     {
+        Fans+=Layers[Ground].Fans;
+        Fringes+=Layers[Ground].Fringes;
         RootMask|=Layers[Bark].RootMask;
         RootFaces+=Layers[Bark].RootFaces;
         BadRoots+=Layers[Bark].BadRoots;
@@ -1519,7 +1632,12 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast)
             Patch->SetCastShadow(Caster && !Fast);
             if (Style.Qingbo && (I==Ground || I==Grove))
                 Patch->SetBoundsScale(1.01f);
-            Patch->SetMaterial(0,Pigments[I==Sprays ? 1 : I==Bark ? 2 : 0]);
+            if (Grass && I==Ground)
+            {
+                Patch->SetMaterial(0,Grass);
+                if (Patch->GetMaterial(0)==Grass) ++GrassBatches;
+            }
+            else Patch->SetMaterial(0,Pigments[I==Sprays ? 1 : I==Bark ? 2 : 0]);
             const double CopyStart=FPlatformTime::Seconds();
             if (MoveBuffers)
             {
@@ -1589,6 +1707,9 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast)
         ZoneName,int(MoveBuffers),*Pigments[0]->GetName());
     if (Approach)
     {
+        if (Style.Qinglu)
+            UE_LOG(LogTemp,Display,TEXT("JC_QINGLU beds=%d blades=%d batches=%d material=%s"),
+                Fringes,Fans,GrassBatches,*GetNameSafe(Grass));
         if (Style.Taigen)
             UE_LOG(LogTemp,Display,TEXT("JC_TAIGEN trees=%d faces=%d invalid=%d"),int(FMath::CountBits(RootMask)),RootFaces,BadRoots);
         UE_LOG(LogTemp,Display,TEXT("JC_BAIYIN_GROVE material=%s"),*Pigments[1]->GetName());
@@ -1597,6 +1718,32 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast)
 #if !UE_BUILD_SHIPPING
     if (Valid && FParse::Param(FCommandLine::Get(),TEXT("JinCiVerifyBeds")))
     {
+        if (Approach && Style.Qinglu)
+        {
+            int32 Invalid=0,Moving=0,Moss=0;
+            for (int32 I=Ground;I<Patches.Num();I+=LayerCount)
+            {
+                const auto& Mesh=*Patches[I]->GetProcMeshSection(0);
+                const auto& V=Mesh.ProcVertexBuffer;
+                if (Mesh.bEnableCollision) ++Invalid;
+                for (const auto& Pt:V)
+                {
+                    if (Pt.UV0.X>=0.) ++Moving;
+                    if (Pt.UV0.X==-3.) ++Moss;
+                    if (Pt.Position.ContainsNaN() || Pt.UV0.ContainsNaN() || !Pt.Normal.IsNormalized() ||
+                        !Pt.Tangent.TangentX.IsNormalized() ||
+                        (Pt.UV0.X>=0. && (Pt.UV0.X>1. || Pt.UV0.Y<0. || Pt.UV0.Y>1.))) ++Invalid;
+                }
+                for (int32 K=0;K<Mesh.ProcIndexBuffer.Num();K+=3)
+                {
+                    const auto* Ids=Mesh.ProcIndexBuffer.GetData()+K;
+                    const FVector A=V[Ids[0]].Position;
+                    if (FVector::CrossProduct(V[Ids[1]].Position-A,V[Ids[2]].Position-A).SizeSquared()<1.e-12)
+                        ++Invalid;
+                }
+            }
+            UE_LOG(LogTemp,Display,TEXT("JC_QINGLU_CHECK moving=%d moss=%d invalid=%d"),Moving,Moss,Invalid);
+        }
         if (Approach && Style.Linting)
         {
             int32 Evergreen=0,Golden=0,Invalid=0;
@@ -1898,7 +2045,8 @@ void AGardenLife::PrepareWalk()
             const auto& Size=Capacities[Slot];
             auto Bed=MakeUnique<FWalkResult>();
             auto& Layers=Bed->Layers;
-            Layers[Ground].Reserve(Size.Blades,3*Size.Blades);
+            const int32 Budget=Size.Blades+(Variant().Qinglu ? 1850*(2+Size.Trees) : 0);
+            Layers[Ground].Reserve(Budget,3*Budget);
             const int32 Shrubs=Variant().Hanfang ? Size.Shrubs*4/3 : Size.Shrubs;
             Layers[Grove].Reserve(Shrubs,3*Shrubs);
             Layers[Sprays].Reserve(5040*Size.Trees,10080*Size.Trees);
@@ -1921,7 +2069,7 @@ void JinCiGarden::PlantCourt(FFinish Finish)
     // galleries. The combat bridge, flooded floor and all movable mechanisms stay bare.
     for (double S:{-1.,1.})
     {
-        FBed Apron(Scratch,S>0 ? 6211 : 6212);
+        FBed Apron(Scratch,S>0 ? 6211 : 6212,false);
         Apron.Seam({-5540,886*S,148},{-3980,886*S,148},11,26);
         Apron.Seam({-3077,614*S,149},{-3077,1680*S,149},10,19);
         Apron.Island({-3770,1250*S,149},.88,true);
@@ -1930,7 +2078,7 @@ void JinCiGarden::PlantCourt(FFinish Finish)
         Apron.Island({-670,4200*S,149},1.14,true);
         Finish(Scratch,0);
 
-        FBed HallEdge(Scratch,S>0 ? 6341 : 6342);
+        FBed HallEdge(Scratch,S>0 ? 6341 : 6342,false);
         HallEdge.Seam({3296,980*S,150},{3296,1718*S,150},6,16);
         HallEdge.Seam({3570,1909*S,149},{5020,1909*S,149},15,20);
         HallEdge.Island({3840,2134*S,149},1.02,true);

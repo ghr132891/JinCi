@@ -13,7 +13,8 @@ DETAIL = ROOT / "Content" / "Maps" / "L_JinCi_Detail.umap"
 LEGACY_GARDEN = {"walk": (40, 291218), "court": (8, 23132)}
 QINGBO_GARDEN = {"walk": (40, 822994), "court": (8, 62932)}
 SUHEN_GARDEN = {"walk": (40, 915378), "court": (8, 75156)}
-GARDEN = {"walk": (40, 938658), "court": (8, 75156)}
+GARDEN = {"walk": (40, 1012130), "court": (8, 75156)}
+TAIGEN_GARDEN = {"walk": (40, 938658), "court": (8, 75156)}
 
 
 def require(ok, message):
@@ -21,8 +22,8 @@ def require(ok, message):
         raise ValueError(message)
 
 
-def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, old_shrubs=False, old_roots=False):
-    geometry = LEGACY_GARDEN if old_garden else QINGBO_GARDEN if old_shrubs else SUHEN_GARDEN if old_roots else GARDEN
+def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, old_shrubs=False, old_roots=False, old_grass=False):
+    geometry = LEGACY_GARDEN if old_garden else QINGBO_GARDEN if old_shrubs else SUHEN_GARDEN if old_roots else TAIGEN_GARDEN if old_grass else GARDEN
     # Pose applies the matching daylight immediately before requesting the visible beds.
     pair = "JC_QINIAN baseline original=1" if old_tree else "JC_QINIAN ready=1 meshes=3 collision=0 original=0"
     require(pair in text, f"{name} 古柏加载或碰撞状态异常")
@@ -49,6 +50,12 @@ def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, ol
         built.append(zone)
     require(tuple(first) == expected, f"{name} 室外区域首次进入顺序应为 {expected}，实际为 {list(first)}")
     require(tuple(built) == expected, f"{name} 植被创建顺序应为 {expected}，实际为 {built}")
+
+
+def inspect_grass(name, text):
+    rows = re.findall(r"JC_QINGLU [^\r\n]+", text)
+    require(rows == ["JC_QINGLU beds=41 blades=2870 batches=10 material=M_QingluGrass"],
+            f"{name} 林下地被数量或草叶材质异常")
 
 
 def inspect_roots(name, text):
@@ -154,6 +161,7 @@ def inspect_log(name, *markers, zones=("walk", "court")):
         inspect_paving(name, text)
         inspect_channels(name, text)
         inspect_roots(name, text)
+        inspect_grass(name, text)
         inspect_springs(name, text)
     if MIRE in markers:
         inspect_newt(name, text)

@@ -371,6 +371,8 @@ void ACourtRunner::BeginPlay()
     {
         Capturing=true;
         Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiTarnStudy")) ? 170 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiQingluStudy")) ? 414 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiQingluReel")) ? 415 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiTaigenStudy")) ? 412 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiTaigenReel")) ? 413 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiSuhenStudy")) ? 410 :
@@ -495,7 +497,9 @@ void ACourtRunner::BeginPlay()
             OpenApproach(false);
             if (auto* PC=Cast<APlayerController>(Controller))
                 if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
-            if (FParse::Param(FCommandLine::Get(),TEXT("JinCiTaigenBench")))
+            if (FParse::Param(FCommandLine::Get(),TEXT("JinCiQingluBench")))
+                ArtCamera({-29041,-1514,3679},{-28942,-1624,3614},58);
+            else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiTaigenBench")))
                 ArtCamera({-29090,-1410,3732},{-28804,-1669,3635},62);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiChannelBench")))
                 ArtCamera({-28048,-166,3728},{-27900,-63,3594},58);
@@ -1953,7 +1957,7 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
 #if !UE_BUILD_SHIPPING
-    if (Stage>=392 && Stage<=413)
+    if (Stage>=392 && Stage<=415)
     {
         // Stay on the playable map. All cameras use the same animated foliage
         // and tide as play. The approach is loaded once after the last pond shot.
@@ -2070,7 +2074,11 @@ void ACourtRunner::TakeProof(float Dt)
         constexpr int32 TaigenViews[]={67,68,69,70,71,72,73,74,75,76,24,18,13,14};
         constexpr int32 TaigenReel[]={67,68,72,73,74};
         const bool Roots=Stage==412 || Stage==413;
-        if (Roots) Order=Movie ? MakeConstArrayView(TaigenReel) : MakeConstArrayView(TaigenViews);
+        constexpr int32 QingluViews[]={68,67,71,69,70,73,75,76,29,30,32,24,13,14};
+        constexpr int32 QingluReel[]={67,68,71,30,32};
+        const bool Blades=Stage==414 || Stage==415;
+        if (Blades) Order=Movie ? MakeConstArrayView(QingluReel) : MakeConstArrayView(QingluViews);
+        else if (Roots) Order=Movie ? MakeConstArrayView(TaigenReel) : MakeConstArrayView(TaigenViews);
         else if (Streams) Order=Movie ? MakeConstArrayView(SuhenReel) : MakeConstArrayView(SuhenViews);
         else if (Stones) Order=Movie ? MakeConstArrayView(QingjieReel) : MakeConstArrayView(QingjieViews);
         else if (Flowers) Order=Movie ? MakeConstArrayView(HanfangReel) : MakeConstArrayView(HanfangViews);
@@ -2094,7 +2102,7 @@ void ACourtRunner::TakeProof(float Dt)
         const auto& V=Views[At];
         if (Offset==-32)
         {
-            if (At==8 || ((Trees || Bankside || Stones || Streams || Roots) && Take==0)) { ReturnToStart(true); OpenApproach(false); }
+            if (At==8 || ((Trees || Bankside || Stones || Streams || Roots || Blades) && Take==0)) { ReturnToStart(true); OpenApproach(false); }
             auto* PC=CastChecked<APlayerController>(Controller);
             if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
             ArtCamera(V.Eye,V.Target,V.Fov);
@@ -2111,14 +2119,18 @@ void ACourtRunner::TakeProof(float Dt)
                 UE_LOG(LogTemp,Display,TEXT("JC_QINGBO_VIEW %s frame=%d tide=%.2f"),V.Label,
                     Offset,WaterLilies.IsValid() ? WaterLilies->GetComponentLocation().Z : -999.);
             FString Name;
-            if (Roots && !Movie) Name=FString::Printf(TEXT("Taigen/study/JinCi_%s.png"),V.Label);
-            else if (Roots)
+            if (Blades && !Movie) Name=FString::Printf(TEXT("Qinglu/study/JinCi_%s.png"),V.Label);
+            else if (Roots && !Movie) Name=FString::Printf(TEXT("Taigen/study/JinCi_%s.png"),V.Label);
+            else if (Roots || Blades)
             {
-                Name=FString::Printf(TEXT("Taigen/reel/Taigen_%04d.png"),Take*Count+Offset);
+                Name=Blades ? FString::Printf(TEXT("Qinglu/reel/Qinglu_%04d.png"),Take*Count+Offset)
+                            : FString::Printf(TEXT("Taigen/reel/Taigen_%04d.png"),Take*Count+Offset);
+                // Fixed close-up separates wind motion from camera movement.
                 auto* PC=CastChecked<APlayerController>(Controller);
                 auto* Dolly=CastChecked<ACameraActor>(PC->GetViewTarget());
                 const FVector D=(V.Target-V.Eye).GetSafeNormal2D();
-                const FVector Delta=FVector::CrossProduct(FVector::UpVector,D)*(At==68 ? 45. : 104.);
+                const double Span=Blades ? (At==68 ? 0. : At==30 ? 22. : At==67 ? 105. : 49.) : (At==68 ? 45. : 104.);
+                const FVector Delta=FVector::CrossProduct(FVector::UpVector,D)*Span;
                 const FVector Eye=V.Eye+Delta*(FMath::SmoothStep(0.,89.,double(Offset))-.5);
                 Dolly->SetActorLocationAndRotation(Eye,(V.Target-Eye).Rotation());
             }
