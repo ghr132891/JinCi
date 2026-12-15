@@ -141,7 +141,8 @@ def inspect_frame(name, started, size=(1400, 850)):
     raise ValueError(f"{name} 缺少 PNG 结束标记")
 
 
-POND = "JC_YUZHAO meshes=5 water=M_YiheWater leaves=12.00 scale=1.00"
+FAR_BANK = "JC_CHENGTING bank=SM_ChengtingBank lilies=SM_ChengtingLilies shared_wet=1"
+POND = "JC_YUZHAO meshes=5 water=M_ChengtingWater leaves=12.00 scale=1.00"
 BANK = "JC_TINGYING bank=SM_YiheBank lilies=SM_YiheLilies wet=1"
 MIRE = "JC_MIRE mesh=SK_Futan bones=25 limbs=4 collision=0 faces=317476"
 CHENYUAN = "JC_MIRE mesh=SK_Chenyuan bones=25 limbs=4 collision=0 faces=324640"
@@ -222,8 +223,8 @@ def inspect_altar(name, text, *, old_altar=False, old_regalia=False, old_lotus=F
 
 
 def inspect_bank(log):
-    parts = re.findall(r"\bJC_(?:TINGYING|YUZHAO) [^\r\n]*", log)
-    require(parts and parts == [BANK, POND] * (len(parts)//2),
+    parts = re.findall(r"\bJC_(?:TINGYING|CHENGTING|YUZHAO) [^\r\n]*", log)
+    require(parts and parts == [BANK, FAR_BANK, POND] * (len(parts)//3),
             "鱼沼模型、水线或水面材质装配异常")
 
 def inspect_pond(log):

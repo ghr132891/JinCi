@@ -9,6 +9,47 @@ UE 5.9 直接打开 `/Game/Maps/L_JinCi_Detail`。建筑、美术材质和新增
 - [国家林草局的晋祠周柏记录](https://www.forestry.gov.cn/lyj/1/dfdt/20260225/660506.html)用于参考殿北古柏南倾、低枝平展的姿态。按游戏空间移动了树根和支撑树的位置，避开屋面跳跃路线。植被不参与碰撞。
 - 灯笼、檐角陶饰的样式和数量是游戏美术设计。建筑尺寸、庭院水位、可开合横桥及两翼高架通道为玩法做过调整。此版采用手工设定的几何和程序纹理，未做现场测绘或文物扫描。
 
+## 1.56 澄汀 · 从献殿望向水面
+
+[远景母版](JinCi_Chengting.blend) · [近景母版](JinCi_Yihe.blend) · [UE 资产](../Content/Chengting) · [网格生成](../Tools/chengting.py) · [水面与导入](../Tools/chengting_import.py) · [切换规则](../Source/JinCi/PondRange.h) · [性能记录](Performance.md)
+
+从献殿门内望向圣母殿，鱼沼里的睡莲只占画面很小一部分。拉近后才逐渐能分辨花丝、叶脉和翻卷的边缘。岸草和水上的睡莲分别选择模型精度。比如在低角度全景中，眼前的岸草保留原模型，对岸的睡莲使用远景模型。开发版使用 `-JinCiOldChengting` 回看漪荷，使用 `-JinCiOldYihe` 回看林汀。
+
+| 可见模型 | 岸景三角面 | 睡莲三角面 | 合计 |
+| --- | ---: | ---: | ---: |
+| 全近景 | 144,546 | 125,970 | 270,516 |
+| 近岸与远处睡莲 | 144,546 | 23,422 | 167,968 |
+| 远岸与近处睡莲 | 101,956 | 125,970 | 227,926 |
+| 全远景 | 101,956 | 23,422 | 125,378 |
+
+面数取自 UE 导入后回读的两个网格，不含水面、桥体、阴影或其他渲染通道。两个远景网格与近景网格一起加载，因此增加了约 5.6 MiB 的磁盘资产和相应的常驻开销。每组同时只显示一个模型。全部退水后两组睡莲都隐藏。近远景共用湿石材质实例，水线跟随同一条曲线。新网格不参与碰撞和导航。
+
+**建模**　按原始种子重新采样，没有改动漪荷母版。远处的芦苇、蕨叶和挂藤减少纵向分段，仍保留根部、中脉折面和叶尖。睡莲保留各层花瓣与花蕊，沿径向抽取叶片轮廓和内部支撑环，保留叶片开口和穿水茎段。石岸仍有 32,884 个三角面。回读 FBX 检查了 72 处池壁和 135 个接水点，茎根最大水平偏差约 0.55 厘米。
+
+**切换**　用镜头到岸边植被带、六个包围十簇睡莲的区域的最近距离，乘以水平视野半角的正切。用改变后的距离判断应显示的模型，拉近视野时能看到更多细节。岸草超过 780 厘米切远，回到 660 厘米内切近。睡莲使用 650 和 530 厘米。中间区间保持原状态。两组整体切换，任何一簇近处睡莲都会使整池睡莲恢复高精度。切换没有淡入淡出。
+
+**水面**　根据一个像素覆盖的水面尺寸，逐步减弱远处倒影受细波法线的扰动。近景高光和叶缘波纹仍用原法线。反射射线落在岸景图有效高度以上时，直接跳过岸图采样和湿石计算。沿用漪荷的岸影、接触图和庭院全景，移动角色仍不会出现在水面倒影中。
+
+**复拍**　从仓库根目录运行以下命令，先准备好漪荷版的资产。Blender 的 `--check` 只核验草稿，`--publish` 仅创建尚不存在的母版。UE 默认只读，首次补建资产才在 `-JinCiDetail` 后加 `-JinCiChengtingApply`。重新生成对照或视频会替换本地同名产物。
+
+```bash
+BL=/Applications/Blender.app/Contents/MacOS/Blender
+"$BL" -b --factory-startup --python-exit-code 1 -P Tools/chengting.py
+"$BL" -b --factory-startup --python-exit-code 1 -P Tools/chengting.py -- --check
+E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
+ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+"$ED" "$PWD/JinCi.uproject" -JinCiDetail -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum \
+  '-ini:Engine:[ConsoleVariables]:Interchange.FeatureFlags.Import.FBX=False' -ModelContextProtocolPort=8611 \
+  -run=pythonscript -script="$PWD/Tools/chengting_import.py" -nullrhi -unattended \
+  -nop4 -nosound -NoSplash -NoShaderCompile -NoLiveCoding -stdout -FullStdOutLogOutput
+bash Tools/qingbo_study.sh before --chengting
+bash Tools/qingbo_study.sh after --chengting
+node Tools/qingbo_compare.mjs --chengting --check
+bash Tools/qingbo_reel.sh --chengting
+```
+
+在 `Saved/ArtReview` 打开 `JinCi-Chengting-1.56.html` 对照 17 组同机位截图。脚本检查机位、两组模型的可见状态、退水高度和庭院八批植被摘要。短片 `JinCi-Chengting-1.56.mp4` 的第 6 至 9 秒连续移向西南角的花簇。这 90 帧内，睡莲在第 25 帧、岸草在第 68 帧分别切近一次。后续回看时可在两处检查叶片轮廓和水面交界。最后 3 秒记录完整退水过程。
+
 ## 1.55 漪荷 · 鱼沼的睡莲与南岸
 
 [可编辑网格](JinCi_Yihe.blend) · [游戏资产](../Content/Yihe) · [睡莲](../Tools/yihe_lilies.py) · [岸草](../Tools/yihe_shore.py) · [叶片材质](../Tools/yihe_import.py) · [水面材质](../Tools/yihe_water.py) · [性能记录](Performance.md)

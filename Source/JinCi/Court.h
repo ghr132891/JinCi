@@ -14,6 +14,7 @@
 #include "Daylight.h"
 #include "WayfarerInput.h"
 #include "InputRecovery.h"
+#include "PondRange.h"
 #include "Court.generated.h"
 
 struct FJinCiJourneyCard
@@ -82,6 +83,9 @@ private:
     TArray<TWeakObjectPtr<UStaticMeshComponent>> CourtDecor;
     TArray<TWeakObjectPtr<UStaticMeshComponent>> Floodable;
     TWeakObjectPtr<UStaticMeshComponent> WaterLilies,CypressTips;
+    TWeakObjectPtr<UStaticMeshComponent> NearBank,FarBank,FarLilies;
+    JinCiGarden::FPondRange PondRange;
+    void RefreshPond(bool Visible);
     TWeakObjectPtr<class UMaterialInstanceDynamic> BankFinish;
     void DressHall(UStaticMeshComponent* Frame,UStaticMeshComponent* Doors,UStaticMeshComponent* Orb);
     void ShowOffering(bool Open);

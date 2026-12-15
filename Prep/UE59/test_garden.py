@@ -62,6 +62,40 @@ class PondArtTest(unittest.TestCase):
         self.assertEqual(stages, [((x,y), 4 if r>=17 else 6 if r>=12 else 8)
                                   for x,y,r in lilies.PADS])
 
+    def test_pond_ranges_preserve_the_planting(self):
+        from chengting import Range
+        import yihe_lilies
+        import yihe_shore
+
+        class Survey:
+            def __init__(self):
+                self.plants = []
+                self.stems = []
+                self.triangles = 0
+
+            def leaf_uv(self, verts, faces, dye, uv):
+                tile = int(min(u for u,v in uv))
+                # Compare the exact root vertex, pigment and texture coordinate.
+                # Both wing tips and the shared rib remain on every blade.
+                self.plants.append((tile,verts[0],dye[0],uv[0],verts[-1] if tile==0 else None))
+                self.triangles += sum(len(face)-2 for face in faces)
+
+            def tube(self, points, radii, *args, **kwargs):
+                self.stems.append((points,radii))
+
+            def add(self, *args, **kwargs):
+                pass
+            ell = add
+
+        for part, module, count in (("Bank",yihe_shore,4319),("Lilies",yihe_lilies,433)):
+            near,far = Survey(),Survey()
+            module.build(near)
+            module.build(Range(far,part))
+            self.assertEqual(len(far.plants),count)
+            self.assertEqual(near.plants,far.plants)
+            self.assertEqual(near.stems,far.stems)
+            self.assertLess(far.triangles,near.triangles)
+
     def test_pond_mask_follows_the_mesh(self):
         from zlib import decompress
         import yihe_water as water
@@ -273,16 +307,21 @@ class GardenTest(unittest.TestCase):
 
     def test_wet_bank_and_water(self):
         wet = line(1, "JC_TINGYING bank=SM_YiheBank lilies=SM_YiheLilies wet=1")
-        pond = line(1, "JC_YUZHAO meshes=5 water=M_YiheWater leaves=12.00 scale=1.00")
+        far = line(1, "JC_CHENGTING bank=SM_ChengtingBank lilies=SM_ChengtingLilies shared_wet=1")
+        pond = line(1, "JC_YUZHAO meshes=5 water=M_ChengtingWater leaves=12.00 scale=1.00")
+        near = wet
+        wet += far
         check.inspect_bank(wet + pond)
         check.inspect_bank((wet + pond) * 2)
         for invalid in ("", pond, wet, pond + wet, wet + pond + pond,
+                        near + pond, far + pond, wet.replace("shared_wet=1","shared_wet=0") + pond,
+                        wet + pond.replace("ChengtingWater","YiheWater"),
                         wet.replace("wet=1", "wet=0") + pond,
                         wet.replace("YiheBank", "TingyingBank") + pond,
                         wet.replace("YiheLilies", "TingyingLilies") + pond,
-                        wet + pond.replace("YiheWater", "QingboWater"),
-                        wet + pond.replace("YiheWater", "YuZhaoWater"),
-                        wet + pond.replace("YiheWater", "TingyingWater"),
+                        wet + pond.replace("ChengtingWater", "QingboWater"),
+                        wet + pond.replace("ChengtingWater", "YuZhaoWater"),
+                        wet + pond.replace("ChengtingWater", "TingyingWater"),
                         wet + pond.replace("12.00", "0.00")):
             with self.subTest(sequence=invalid), self.assertRaisesRegex(ValueError, "鱼沼"):
                 check.inspect_bank(invalid)

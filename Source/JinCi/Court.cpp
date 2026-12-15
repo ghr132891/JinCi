@@ -10,6 +10,7 @@
 #include "SanctumHall.h"
 #include "Sound/SoundWave.h"
 #include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Camera/CameraActor.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -285,6 +286,29 @@ void ACourtRunner::BeginPlay()
             if (YihePond) Leaves->SetCastShadow(false);
             WaterLilies=Leaves;
             CourtDecor.Add(Leaves);
+            if (YihePond && BankFinish.IsValid() && JinCiGarden::Variant().Chengting)
+            {
+                auto* Edge=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Chengting/SM_ChengtingBank.SM_ChengtingBank"));
+                auto* Pads=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Chengting/SM_ChengtingLilies.SM_ChengtingLilies"));
+                auto* SurfaceMat=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Chengting/M_ChengtingWater.M_ChengtingWater"));
+                if (Edge && Pads && SurfaceMat && Edge->GetMaterialIndex(TEXT("Stone"))!=INDEX_NONE)
+                {
+                    // Both banks use the same wet edge. Only one range of
+                    // each plant group can be visible, even on zone changes.
+                    NearBank=Bank;
+                    FarBank=PondDisplay(Deck,Edge);
+                    FarBank->SetVisibility(false);
+                    FarBank->SetBoundsScale(1.005f);
+                    FarBank->SetMaterial(Edge->GetMaterialIndex(TEXT("Stone")),BankFinish.Get());
+                    FarLilies=PondDisplay(Water,Pads,true);
+                    FarLilies->SetVisibility(false);
+                    FarLilies->SetCastShadow(false);
+                    CourtDecor.Remove(Bank);
+                    CourtDecor.Remove(Leaves);
+                    Spring=SurfaceMat;
+                    UE_LOG(LogTemp,Display,TEXT("JC_CHENGTING bank=%s lilies=%s shared_wet=1"),*Edge->GetName(),*Pads->GetName());
+                }
+            }
             Water->SetMaterial(0,Spring);
             UE_LOG(LogTemp,Display,TEXT("JC_YUZHAO meshes=5 water=%s leaves=%.2f scale=%.2f"),
                 *Water->GetMaterial(0)->GetName(),Leaves->GetComponentLocation().Z-Water->GetComponentLocation().Z,
@@ -338,6 +362,8 @@ void ACourtRunner::BeginPlay()
     {
         Capturing=true;
         Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiTarnStudy")) ? 170 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiChengtingReel")) ? 403 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiChengtingStudy")) ? 402 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiYiheStudy")) ? 400 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiYiheReel")) ? 401 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiLintingStudy")) ? 398 :
@@ -597,6 +623,7 @@ void ACourtRunner::Sync()
                     if (auto* Piece=RefMesh.Get())
                         Piece->SetHiddenInGame(Piece->Bounds.GetBox().Max.Z<Tide);
                 Leaves->SetHiddenInGame(Leaves->Bounds.GetBox().Max.Z<-700.);
+                if (auto* Distant=FarLilies.Get()) Distant->SetHiddenInGame(Leaves->bHiddenInGame);
 #if !UE_BUILD_SHIPPING
                 if ((Testing || Capturing) && (T==0.f || T==1.f))
                 {
@@ -1544,11 +1571,36 @@ void ACourtRunner::Controls(APlayerController& PC,float Dt)
         AddMovementInput(Heading.GetSafeNormal2D(),FMath::Min(1.f,float(Heading.Size2D())));
 }
 
+void ACourtRunner::RefreshPond(bool Visible)
+{
+    if (!FarBank.IsValid() || !FarLilies.IsValid() || !NearBank.IsValid() || !WaterLilies.IsValid()) return;
+    if (Visible)
+    {
+        auto* PC=Cast<APlayerController>(Controller);
+        if (PC && PC->PlayerCameraManager)
+        {
+            const auto Eye=PC->PlayerCameraManager->GetCameraLocation();
+            const auto Prev=PondRange;
+            PondRange.Update(Eye.X,Eye.Y,Eye.Z,PC->PlayerCameraManager->GetFOVAngle(),WaterLilies->GetComponentLocation().Z);
+            if (CourtVisible && Prev.BankFar==PondRange.BankFar && Prev.PadsFar==PondRange.PadsFar) return;
+#if !UE_BUILD_SHIPPING
+            if (FixedView)
+                UE_LOG(LogTemp,Display,TEXT("JC_CHENGTING_RANGE bank=%d pads=%d"),int(PondRange.BankFar),int(PondRange.PadsFar));
+#endif
+        }
+    }
+    NearBank->SetVisibility(Visible && !PondRange.BankFar);
+    FarBank->SetVisibility(Visible && PondRange.BankFar);
+    WaterLilies->SetVisibility(Visible && !PondRange.PadsFar);
+    FarLilies->SetVisibility(Visible && PondRange.PadsFar);
+}
+
 void ACourtRunner::Pose(float Dt)
 {
     const bool HomeShot=Hall && Boss.State==SanctumState::Finale && Boss.EndingTime>=7.f;
     const bool Exterior=(!Hall || HomeShot) && !Gallery && !Depth();
     const bool Visible=!WalkIn && (!Hall || HomeShot) && !Gallery && Depth()<2;
+    if (Visible || Visible!=CourtVisible) RefreshPond(Visible);
     if (Visible!=CourtVisible)
     {
         CourtVisible=Visible;
@@ -1871,7 +1923,7 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
 #if !UE_BUILD_SHIPPING
-    if (Stage>=392 && Stage<=401)
+    if (Stage>=392 && Stage<=403)
     {
         // Stay on the playable map. All cameras use the same animated foliage
         // and tide as play. The approach is loaded once after the last pond shot.
@@ -1916,7 +1968,11 @@ void ACourtRunner::TakeProof(float Dt)
             {TEXT("Bud"),{-2302,-2474,170},{-2342,-2528,140},39},
             {TEXT("Reed"),{-2371,-2770,164},{-2291,-2960,170},46},
             {TEXT("Trail"),{-1880,-2780,177},{-1758,-2960,148},43},
-            {TEXT("Veil"),{-2473,-2808,161},{-2434,-2937,146},46}
+            {TEXT("Veil"),{-2473,-2808,161},{-2434,-2937,146},46},
+            {TEXT("Causeway"),{-4593.9233,84,673.6093},{0,84,-136.42},90},
+            {TEXT("Cross"),{0,0,442},{-2380,-2545,130},78},
+            {TEXT("Balcony"),{1740,-860,1340},{-2090,-2660,129},76},
+            {TEXT("Glide"),{-210,310,608},{-2380,-2545,133},72}
         };
         constexpr int32 QingboCount=15;
         constexpr int32 Reel[]={1,3,5,8,12};
@@ -1927,6 +1983,8 @@ void ACourtRunner::TakeProof(float Dt)
         constexpr int32 Banks[]={25,26,27,28,29,30,31,32,33,10,11,13,14,24};
         constexpr int32 BanksReel[]={25,28,30,31,32};
         constexpr int32 YiheViews[]={1,34,35,36,2,37,38,39,3,4,0,5,6,7};
+        constexpr int32 ChengtingViews[]={1,34,35,36,2,37,38,39,3,4,0,40,41,42,5,6,7};
+        constexpr int32 ChengtingReel[]={40,4,43,1,5};
         constexpr int32 YiheReel[]={1,34,37,3,5};
         const bool Movie=(Stage%2)==1;
         const bool Yihe=Stage==400 || Stage==401;
@@ -1934,7 +1992,8 @@ void ACourtRunner::TakeProof(float Dt)
         const bool Trees=Stage==396 || Stage==397;
         const bool Pools=Stage==394 || Stage==395;
         TConstArrayView<int32> Order;
-        if (Yihe) Order=Movie ? MakeConstArrayView(YiheReel) : MakeConstArrayView(YiheViews);
+        if (Stage==402 || Stage==403) Order=Movie ? MakeConstArrayView(ChengtingReel) : MakeConstArrayView(ChengtingViews);
+        else if (Yihe) Order=Movie ? MakeConstArrayView(YiheReel) : MakeConstArrayView(YiheViews);
         else if (Bankside) Order=Movie ? MakeConstArrayView(BanksReel) : MakeConstArrayView(Banks);
         else if (Trees) Order=Movie ? MakeConstArrayView(GroveReel) : MakeConstArrayView(Grove);
         else if (Pools) Order=Movie ? MakeConstArrayView(ShallowsReel) : MakeConstArrayView(Shallows);
@@ -1969,7 +2028,28 @@ void ACourtRunner::TakeProof(float Dt)
                 UE_LOG(LogTemp,Display,TEXT("JC_QINGBO_VIEW %s frame=%d tide=%.2f"),V.Label,
                     Offset,WaterLilies.IsValid() ? WaterLilies->GetComponentLocation().Z : -999.);
             FString Name;
-            if (Yihe && !Movie) Name=FString::Printf(TEXT("Yihe/study/JinCi_%s.png"),V.Label);
+            if (Stage==403)
+            {
+                Name=FString::Printf(TEXT("Chengting/reel/Chengting_%04d.png"),Take*Count+Offset);
+                if (At==43 && FarBank.IsValid() && FarLilies.IsValid())
+                {
+                    auto* PC=CastChecked<APlayerController>(Controller);
+                    auto* Dolly=CastChecked<ACameraActor>(PC->GetViewTarget());
+                    const double T=FMath::SmoothStep(0.,89.,double(Offset));
+                    const FVector Eye=FMath::Lerp(V.Eye,FVector(-2280,-2380,206),T);
+                    Dolly->SetActorLocationAndRotation(Eye,(V.Target-Eye).Rotation());
+                    UE_LOG(LogTemp,Display,TEXT("JC_CHENGTING_MOVE %d bank=%d pads=%d"),Offset,
+                        int(FarBank->IsVisible()),int(FarLilies->IsVisible()));
+                }
+            }
+            else if (Stage==402)
+            {
+                Name=FString::Printf(TEXT("Chengting/study/JinCi_%s.png"),V.Label);
+                UE_LOG(LogTemp,Display,TEXT("JC_CHENGTING_VIEW %s bank=%d pads=%d buried=%d"),V.Label,
+                    int(FarBank.IsValid() && FarBank->IsVisible()),int(FarLilies.IsValid() && FarLilies->IsVisible()),
+                    int(WaterLilies.IsValid() && WaterLilies->bHiddenInGame));
+            }
+            else if (Yihe && !Movie) Name=FString::Printf(TEXT("Yihe/study/JinCi_%s.png"),V.Label);
             else if (Yihe) Name=FString::Printf(TEXT("Yihe/reel/Yihe_%04d.png"),Take*Count+Offset);
             else if (Bankside && !Movie) Name=FString::Printf(TEXT("Linting/study/JinCi_%s.png"),V.Label);
             else if (Bankside) Name=FString::Printf(TEXT("Linting/reel/Linting_%04d.png"),Take*Count+Offset);

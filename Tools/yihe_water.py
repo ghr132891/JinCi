@@ -199,7 +199,7 @@ def _texture(graph, name, apply, mask=False):
     return tex
 
 
-def make_water(apply=False):
+def make_water(apply=False, *, folder=FOLDER, name='YiheWater', tide=_TIDE):
     import unreal as u
     sys.path.insert(0,str(Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))/'Tools'))
     import surface_materials as graph
@@ -207,16 +207,16 @@ def make_water(apply=False):
 
     edge = _texture(graph,'T_YiheShore',apply)
     pad = _texture(graph,'T_YiheContact',apply,mask=True)
-    path = FOLDER+'/M_YiheWater'
+    path = folder+'/M_'+name
     if not graph.al.does_asset_exist(path):
         assert apply, path
         previous = graph.M, graph.folder, getattr(graph,'mat',None)
         try:
-            graph.M, graph.folder = FOLDER, '/Game/Courtyard'
-            graph.start('YiheWater')
+            graph.M, graph.folder = folder, '/Game/Courtyard'
+            graph.start(name)
             graph.mat.set_editor_property('two_sided',False)
             graph.mat.set_editor_property('tangent_space_normal',False)
-            qingbo_water._pond(edge,pad,tide=_TIDE)
+            qingbo_water._pond(edge,pad,tide=tide)
             graph.finish()
         finally:
             graph.M, graph.folder, graph.mat = previous
@@ -232,8 +232,8 @@ def make_water(apply=False):
     sources = [n.get_editor_property('code') for n in nodes if isinstance(n,u.MaterialExpressionCustom)]
     for marker in ('distanceCm','capZ','undersideRGB','soaked'):
         assert any(marker in code for code in sources), marker
-    u.log('JC_YIHE_WATER apply=%d mat=%s reflection=%s pad=%s' %
-          (apply,mat.get_path_name(),edge.get_path_name(),pad.get_path_name()))
+    u.log('JC_%s_WATER apply=%d mat=%s reflection=%s pad=%s' %
+          (folder.rsplit('/',1)[-1].upper(),apply,mat.get_path_name(),edge.get_path_name(),pad.get_path_name()))
     return mat
 
 

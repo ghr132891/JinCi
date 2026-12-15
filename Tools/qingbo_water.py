@@ -130,10 +130,10 @@ slope=slope*(1.-.63*Leaf.r)+az*Leaf.b*(.013*sin(phase)+.037*Leaf.g);
 """,-2510,68,4,P=p,Sec=t,Wide=wide,Fine=fine,Micro=micro,Wash=wash,Leaf=leaf)
     normal = code('World-space normal','return Wave.xyz;',-609,627,Wave=wave)
     output(normal,'NORMAL')
-    ray = code('Single reflected ray for all three distances',"""
+    ray = code('Single reflected ray for all three distances',getattr(tide,'ray',"""
 float3 R=reflect(-Eye,Wave.xyz);
 return float3(R.xy,max(.0001,R.z));
-""",-2190,-225,Eye=eye,Wave=wave)
+"""),-2190,-225,Eye=eye,Wave=wave)
 
     # Intersect the fixed masonry before the outer arcade. Avoid unbounded
     # rays and wrapping from one bank to the adjacent strip near the corners.

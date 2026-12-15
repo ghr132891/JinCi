@@ -9,8 +9,9 @@ case "${1:-}" in
     --quanting) name=Quanting; version=1.52; args=(-JinCiOldBaiyin -JinCiQuantingReel); midpoint=405 ;;
     --baiyin) name=Baiyin; version=1.53; args=(-JinCiOldLinting -JinCiBaiyinReel); midpoint=45 ;;
     --linting) name=Linting; version=1.54; args=(-JinCiOldYihe -JinCiLintingReel); midpoint=135 ;;
-    --yihe) name=Yihe; version=1.55; args=(-JinCiYiheReel); midpoint=45 ;;
-    *) echo "Usage: bash Tools/qingbo_reel.sh [--quanting|--baiyin|--linting|--yihe]" >&2; exit 2 ;;
+    --chengting) name=Chengting; version=1.56; args=(-JinCiChengtingReel); midpoint=135 ;;
+    --yihe) name=Yihe; version=1.55; args=(-JinCiOldChengting -JinCiYiheReel); midpoint=45 ;;
+    *) echo "Usage: bash Tools/qingbo_reel.sh [--quanting|--baiyin|--linting|--yihe|--chengting]" >&2; exit 2 ;;
 esac
 base="Saved/$name"
 frames="$base/reel"
@@ -36,7 +37,7 @@ import sys
 
 text = Path(sys.argv[1]).read_text(errors="replace")
 prefix = sys.argv[2]
-mesh, water = ("Yihe", "M_YiheWater") if prefix == "Yihe" else ("Tingying", "M_QingboWater")
+mesh, water = {"Chengting":("Yihe","M_ChengtingWater"),"Yihe":("Yihe","M_YiheWater")}.get(prefix,("Tingying","M_QingboWater"))
 assert set(re.findall(r"JC_TINGYING bank=[^\r\n]+", text)) == {
     f"JC_TINGYING bank=SM_{mesh}Bank lilies=SM_{mesh}Lilies wet=1"
 }, "鱼沼岸石、睡莲模型或湿痕材质异常"
@@ -44,7 +45,7 @@ assert set(re.findall(r"JC_YUZHAO meshes=[^\r\n]+", text)) == {
     f"JC_YUZHAO meshes=5 water={water} leaves=12.00 scale=1.00"
 }, "鱼沼模型、水面材质或叶面位置异常"
 names = ("Lily", "Glint", "BankFull", "Flowers", "Avenue")
-if prefix == "Yihe":
+if prefix in ("Chengting","Yihe"):
     from Tools.check_playtest import inspect_garden
     inspect_garden("reel", text, ("court",))
     assert re.findall(r"JC_QUANTING_ZONE [^\r\n]+", text) == [
@@ -54,6 +55,14 @@ if prefix == "Yihe":
         "JC_QINGBO_TREES model=SM_BaiyinCypress"
     ], "柏树模型异常"
     names = ("Lily", "Heart", "Reed", "Glint", "BankFull")
+    if prefix=="Chengting":
+        names = ("Causeway","Wide","Glide","Lily","BankFull")
+        moves = re.findall(r"JC_CHENGTING_MOVE (\d+) bank=([01]) pads=([01])",text)
+        assert [int(t) for t,_,_ in moves]==list(range(90))
+        for group in (1,2):
+            flags = [entry[group] for entry in moves]
+            assert flags[0]=="1" and flags[-1]=="0" and flags==sorted(flags,reverse=True)
+            print("JC_CHENGTING_SWITCH",group,flags.index("0"))
 elif prefix in ("Quanting","Baiyin","Linting"):
     from Tools.check_playtest import inspect_garden, inspect_springs
     inspect_springs("reel",text,edition=prefix)

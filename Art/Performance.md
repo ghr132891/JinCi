@@ -1097,3 +1097,32 @@ bash Tools/benchmark.sh YiheOld2 oldyihe
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/YiheOld[12].csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/YiheNew[12].csv
 ```
+
+## 1.56 澄汀 · 鱼沼远景与倒影
+
+2026 年 12 月 15 日，Apple M4、24 GB、Metal、UE 5.9.0 Mac Development。两版使用同一构建和 1920 × 1080 献殿机位，位置 (−4593.9233, 84, 673.6093)，俯角 10°，朝向 +X。按漪荷、澄汀、澄汀、漪荷运行第一批，第二批互换顺序。每次启动独立 UE 进程，记录 520 帧，去掉开头 120 帧，合并每版的 1,600 个有效帧。四次澄汀日志均确认岸草和睡莲使用远景模型。漪荷基准通过 `-JinCiOldChengting` 同时还原近景网格与原水材质。
+
+| 批次 | 版本 | 平均帧时 ms | 帧 / 秒 | P95 ms | GPU ms |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 第一批 | 漪荷 | 20.85 | 47.96 | 27.30 | 20.50 |
+| 第一批 | 澄汀 | 19.17 | 52.16 | 20.40 | 18.89 |
+| 第二批 | 漪荷 | 19.98 | 50.05 | 21.13 | 19.67 |
+| 第二批 | 澄汀 | 19.86 | 50.35 | 21.92 | 19.54 |
+| 全部 | 漪荷 | 20.42 | 48.98 | 24.46 | 20.09 |
+| 全部 | 澄汀 | 19.52 | 51.24 | 21.17 | 19.22 |
+
+合并后平均帧时减少 0.90 毫秒。第一批漪荷首次运行的 P95 达到 28.42 毫秒，对合并结果影响较大。第二批平均帧率只相差 0.30 帧/秒，澄汀的 P95 增加了 0.79 毫秒。现有数据支持这个固定视角下的平均帧时有所缩短，收益会随运行批次波动。没有单独计量水面、网格、移动镜头或战斗的成本。
+
+两组鱼沼模型的可见三角面合计从 270,516 降到 125,378，减少约 53.7%。数据只包含这两组网格。远景模型与近景模型同时加载，GPU 场景实例均值从 367.73 增至 370.78。磁盘上新增约 5.6 MiB 的 UE 资产，未单独测量常驻显存。网格和切换检查见[鱼沼精细版](Detail.md)。
+
+以下是两批测试的顺序。复测时请更换标签前缀以保留已有日志。
+
+```sh
+for run in Old1 New1 New2 Old2 New3 Old3 Old4 New4; do
+    case "$run" in Old*) mode=oldchengting;; New*) mode=court;; esac
+    bash Tools/benchmark.sh "Chengting$run" "$mode"
+done
+for version in Old New; do
+    python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/Chengting${version}[1234].csv
+done
+```

@@ -14,14 +14,27 @@ case "$mode" in
     after) water=M_QingboWater; tree=SM_QingboCypress; walk=822994; court=62932 ;;
     before) water=M_TingyingWater; tree=SM_Cypress; walk=291218; court=23132
             opts+=(-JinCiOldQingbo) ;;
-    *) echo "Usage: bash Tools/qingbo_study.sh [before|after] [--yihe]" >&2; exit 2 ;;
+    *) echo "Usage: bash Tools/qingbo_study.sh [before|after] [--yihe|--chengting]" >&2; exit 2 ;;
 esac
 case "${2:-}" in
+    --chengting)
+        edition=Chengting
+        shots=17
+        dir=Saved/ArtReview/1.56/$mode
+        opts=(-JinCiPortraits -JinCiChengtingStudy -JinCiVerifyBeds)
+        court=62932
+        tree=SM_BaiyinCypress
+        bank=Yihe
+        water=M_ChengtingWater
+        if [[ "$mode" == before ]]; then
+            water=M_YiheWater
+            opts+=(-JinCiOldChengting)
+        fi ;;
     --yihe)
         edition=Yihe
         shots=14
         dir=Saved/ArtReview/1.55/$mode
-        opts=(-JinCiPortraits -JinCiYiheStudy -JinCiVerifyBeds)
+        opts=(-JinCiPortraits -JinCiYiheStudy -JinCiVerifyBeds -JinCiOldChengting)
         court=62932
         tree=SM_BaiyinCypress
         bank=Yihe
@@ -49,7 +62,7 @@ touch "$take/started"
 if grep -E 'JC_FAIL|: Error:|Fatal error:|Failed to compile Material|missing usage flag' "$log"; then exit 1; fi
 grep -F "JC_YUZHAO meshes=5 water=$water leaves=12.00 scale=1.00" "$log"
 grep -F "JC_QINGBO_TREES model=$tree" "$log"
-if [[ "$edition" == Yihe ]]; then
+if [[ "$edition" != Qingbo ]]; then
     grep -F "JC_TINGYING bank=SM_${bank}Bank lilies=SM_${bank}Lilies wet=1" "$log"
 else
     grep -F "JC_GARDEN_ZONE zone=walk batches=40 triangles=$walk ready=1" "$log"
@@ -63,16 +76,18 @@ import re,sys,shutil
 file=Path(sys.argv[1])
 log=file.read_text(errors='replace')
 views='CourtBed Lily Rushes Glint Wide BankFull BankHalf BankDry Flowers Fern Pool Cypress Avenue North South'.split()
-yihe=sys.argv[3]=='Yihe'
+yihe=sys.argv[3]!='Qingbo'
 if yihe:
     views='Lily Heart Pad Bud Rushes Reed Trail Veil Glint Wide CourtBed BankFull BankHalf BankDry'.split()
+if sys.argv[3]=='Chengting':
+    views[-3:-3]=['Causeway','Cross','Balcony']
 assert re.findall(r'Tracing Screenshot "JinCi_(\w+)" taken with size: 1600 x 1000',log)==views
 assert re.findall(r'JC_QINGBO_VIEW (\w+) frame=0 tide=',log)==views
 assert re.findall(r'JC_QINGBO_VIEW Bank\w+ frame=0 tide=(-?[\d.]+)',log)==['125.00','-352.50','-830.00']
 cams=re.findall(r'JC_ART_CAMERA [^\r\n]+',log)
 i=views.index('BankFull')
 assert len(cams)==len(views) and cams[i]==cams[i+1]==cams[i+2]
-src=Path('Saved/Yihe/study' if yihe else 'Saved')
+src=Path('Saved')/sys.argv[3]/'study' if yihe else Path('Saved')
 images=[src/f'JinCi_{name}.png' for name in views]
 assert all(p.stat().st_size>10000 and p.stat().st_mtime>(file.parent/'started').stat().st_mtime for p in images)
 for path in images+[file]:

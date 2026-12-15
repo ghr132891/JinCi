@@ -20,11 +20,12 @@ const args = process.argv.slice(2);
 const quanting = args.includes('--quanting');
 const baiyin = args.includes('--baiyin');
 const linting = args.includes('--linting');
-const yihe = args.includes('--yihe');
-assert([quanting,baiyin,linting,yihe].filter(Boolean).length <= 1, '每次仅能指定一个对照版本');
+const chengting = args.includes('--chengting');
+const yihe = chengting || args.includes('--yihe');
+assert([quanting,baiyin,linting,chengting,args.includes('--yihe')].filter(Boolean).length <= 1, '每次仅能指定一个对照版本');
 const pools = quanting || baiyin || linting;
 const verifyBeds = pools || yihe;
-const [edition, version, name] = yihe ? ['Yihe', '1.55', '漪荷']
+const [edition, version, name] = chengting ? ['Chengting', '1.56', '澄汀'] : yihe ? ['Yihe', '1.55', '漪荷']
   : linting ? ['Linting', '1.54', '林汀'] : baiyin ? ['Baiyin', '1.53', '柏荫']
   : quanting ? ['Quanting', '1.52', '泉汀'] : ['Qingbo', '1.51', '清波'];
 const temporary = join(root, 'Saved', edition, 'page');
@@ -59,6 +60,11 @@ const shots = (yihe ? [
   ['Glint', '鱼沼波光', '水面', '沿岸线看水中倒影，比较近处波纹与远处亮斑的大小。'],
   ['Wide', '庭院全景', '全景', '隔水望向殿前，观察浮叶和岸草在庭院中的分布。'],
   ['CourtBed', '庭中花圃', '中景', '回看石阶旁的花木，检查植株的位置和地面阴影是否一致。'],
+  ...(chengting ? [
+    ['Causeway', '献殿望水', '游玩', '按默认游玩机位看圣母殿倒影，比较远处水纹。'],
+    ['Cross', '水上回望', '游玩', '沿飞梁方向看南岸，观察日光、涟漪和远处花簇。'],
+    ['Balcony', '廊上俯视', '远景', '从高处看水边草丛的轮廓与浮叶的位置。'],
+  ] : []),
   ['BankFull', '满水', '水岸', '看水线在岸石上落在哪里，再切换到退水中的同一机位。'],
   ['BankHalf', '退水中', '水岸', '对照石缝、垂藤和湿痕，留意水位下降后露出的岸壁。'],
   ['BankDry', '退水后', '水岸', '沿岸壁看藤叶的落点，检查退水后露出的石脚与池底。'],
@@ -109,15 +115,15 @@ const shots = (yihe ? [
 const ids = shots.map(s => s.id);
 const W = 1600, H = 1000;
 const options = {
-  start: linting ? 'Gold' : baiyin ? 'Avenue' : quanting ? 'Bloom' : ids[0],
-  focus: yihe ? ['Lily', 'Heart', 'Reed', 'Glint', 'BankFull']
+  start: chengting ? 'Causeway' : linting ? 'Gold' : baiyin ? 'Avenue' : quanting ? 'Bloom' : ids[0],
+  focus: chengting ? ['Causeway', 'Wide', 'Cross', 'Balcony', 'Lily'] : yihe ? ['Lily', 'Heart', 'Reed', 'Glint', 'BankFull']
     : linting ? ['Gold', 'Fan', 'Pine', 'Verge', 'Corner']
     : baiyin ? ['Avenue', 'Bough', 'Shade', 'Glade', 'Twin']
     : quanting ? ['Bloom', 'Fern', 'Pool', 'Marker', 'Waterline'] : ['Flowers', 'Cypress', 'Glint'],
   check: false,
 };
 for (const arg of args) {
-  if (arg === '--quanting' || arg === '--baiyin' || arg === '--linting' || arg === '--yihe') continue;
+  if (arg === '--quanting' || arg === '--baiyin' || arg === '--linting' || arg === '--yihe' || arg === '--chengting') continue;
   if (arg === '--check') options.check = true;
   else if (arg.startsWith('--start=')) options.start = arg.slice(8);
   else if (arg.startsWith('--focus=')) options.focus = [...new Set(arg.slice(8).split(',').filter(Boolean))];
@@ -173,10 +179,10 @@ async function cameraLog(side) {
   const log = await readFile(source(side, 'scene.txt'), 'utf8');
   const original = !verifyBeds && side === 'before';
   const tree = original ? 'SM_Cypress' : yihe || linting || (baiyin && side === 'after') ? 'SM_BaiyinCypress' : 'SM_QingboCypress';
-  const water = original ? 'M_TingyingWater' : yihe && side === 'after' ? 'M_YiheWater' : 'M_QingboWater';
+  const water = chengting ? (side === 'before' ? 'M_YiheWater' : 'M_ChengtingWater') : original ? 'M_TingyingWater' : yihe && side === 'after' ? 'M_YiheWater' : 'M_QingboWater';
   assert(log.includes('JC_QINGBO_TREES model=' + tree) && log.includes('JC_YUZHAO meshes=5 water=' + water + ' '), side + ' 树木或水材质不符');
   if (yihe) {
-    const mesh = side === 'before' ? 'Tingying' : 'Yihe';
+    const mesh = !chengting && side === 'before' ? 'Tingying' : 'Yihe';
     assert.deepEqual(log.match(/JC_TINGYING bank=[^\r\n]*/g),
       ['JC_TINGYING bank=SM_' + mesh + 'Bank lilies=SM_' + mesh + 'Lilies wet=1'], side + ' 岸石、睡莲模型或湿痕材质不符');
     assert.deepEqual(log.match(/JC_YUZHAO meshes=[^\r\n]*/g),
@@ -213,8 +219,22 @@ async function cameraLog(side) {
     const key = edition.toLowerCase();
     assert(flags.includes('-jinci' + key + 'study'), side + ' 缺少' + name + '采集参数');
     assert.equal(flags.includes('-jinciold' + key), side === 'before', side + ' 的版本参数不符');
-    if (yihe) assert.deepEqual(flags.filter(f => f.startsWith('-jinciold')),
-      side === 'before' ? ['-jincioldyihe'] : [], side + ' 额外的旧版本参数');
+    if (yihe) {
+      const legacy = flags.filter(f => f.startsWith('-jinciold'));
+      // Early 1.55 captures predate the new range switch.
+      if (!chengting && legacy[0] === '-jincioldchengting') legacy.shift();
+      assert.deepEqual(legacy, side === 'before' ? ['-jinciold' + key] : [], side + ' 额外的旧版本参数');
+    }
+    if (chengting) {
+      const on = side === 'after';
+      const far = new Set(['Causeway', 'Cross', 'Balcony']);
+      assert.equal(log.includes('JC_CHENGTING bank=SM_ChengtingBank lilies=SM_ChengtingLilies shared_wet=1'), on);
+      assert.deepEqual(log.match(/JC_CHENGTING_VIEW [^\r\n]+/g), ids.map(id => {
+        const bank = Number(on && far.has(id));
+        const pads = Number(on && (far.has(id) || id === 'Wide'));
+        return 'JC_CHENGTING_VIEW ' + id + ' bank=' + bank + ' pads=' + pads + ' buried=' + Number(id === 'BankDry');
+      }), side + ' 远景切换或退水隐藏异常');
+    }
   } else if (command && /-JinCiQingboStudy\b/i.test(command))
     assert.equal(/-JinCiOldQingbo\b/i.test(command), side === 'before', side + ' 的版本参数不符');
   return { cameras: map, beds: verifyBeds ? inspectBeds(log, side) : null };
@@ -435,7 +455,7 @@ h2{font-size:18px}
   </div>
   <div class="viewer" id="viewer" tabindex="0" role="slider" aria-label="调整前画面所占宽度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" aria-describedby="tip" aria-busy="true">
     <div id="frames" class="frames"><div class="layer"></div></div>
-    <span class="label was">${yihe ? '林汀 1.54' : '调整前'}</span><span class="label now">${yihe ? '漪荷 1.55' : '调整后'}</span>
+    <span class="label was">${chengting ? '漪荷 1.55' : yihe ? '林汀 1.54' : '调整前'}</span><span class="label now">${chengting ? '澄汀 1.56' : yihe ? '漪荷 1.55' : '调整后'}</span>
     <div class="divider"><span class="knob"><svg width="25" height="20" viewBox="0 0 25 20"><path d="M9 5l-5 5 5 5m7-10 5 5-5 5"/></svg></span></div>
     <div id="err" role="alert"></div>
   </div>

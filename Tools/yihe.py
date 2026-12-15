@@ -15,12 +15,12 @@ out = root / 'Saved/Yihe/mesh'
 study = out / 'study.blend'
 
 
-def generate():
+def generate(edition='Yihe', directory=out, adapt=None):
     from yuzhao import Stonework, geo
     import yihe_shore
     import yihe_lilies
 
-    out.mkdir(exist_ok=True, parents=True)
+    directory.mkdir(exist_ok=True, parents=True)
     for name in ('Stone', 'Leaf', 'Wood'):
         mat = geo.slots['Silk'].copy()
         mat.name = name
@@ -44,14 +44,14 @@ def generate():
 
     g = PondStonework()
     for part, module in (('Bank', yihe_shore), ('Lilies', yihe_lilies)):
-        key = 'Yihe'+part
+        key = edition+part
         corners[key] = {}
         geo.joint(key, (0,0,0))
-        module.build(g)
-    manifest, objects = geo.export_meshes('SM_', out, sharp_angle=.70,
+        module.build(adapt(g,part) if adapt else g)
+    manifest, objects = geo.export_meshes('SM_', directory, sharp_angle=.70,
                                           corner_uv=lambda part,i: corners[part].get(i))
     # The FBX pivot follows the water component in game. Only lift the study.
-    objects['YiheLilies'].location.z = 125
+    objects[edition+'Lilies'].location.z = 125
     for area in bpy.context.screen.areas:
         if area.type == 'VIEW_3D':
             view = area.spaces.active
@@ -59,8 +59,9 @@ def generate():
             view.shading.color_type = 'VERTEX'
             view.region_3d.view_distance = 7900
     bpy.context.preferences.filepaths.save_version = 0
-    bpy.ops.wm.save_as_mainfile(filepath=str(study), compress=True)
-    print('YIHE', sum(m['triangles'] for m in manifest.values()), study)
+    target = directory/'study.blend'
+    bpy.ops.wm.save_as_mainfile(filepath=str(target), compress=True)
+    print(edition.upper(), sum(m['triangles'] for m in manifest.values()), target)
 
 
 def atlas(obj):
