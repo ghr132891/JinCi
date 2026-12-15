@@ -83,7 +83,7 @@ private:
     TArray<TWeakObjectPtr<UStaticMeshComponent>> CourtDecor;
     TArray<TWeakObjectPtr<UStaticMeshComponent>> Floodable;
     TWeakObjectPtr<UStaticMeshComponent> WaterLilies,CypressTips;
-    TWeakObjectPtr<UStaticMeshComponent> NearBank,FarBank,FarLilies;
+    TWeakObjectPtr<UStaticMeshComponent> NearBank,FarBank,FarLilies,Dew;
     JinCiGarden::FPondRange PondRange;
     void RefreshPond(bool Visible);
     TWeakObjectPtr<class UMaterialInstanceDynamic> BankFinish;

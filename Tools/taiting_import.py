@@ -144,6 +144,15 @@ def finish(name,build,apply):
     return mat
 
 
+def bank_parameters():
+    tide=surface_parameters()
+    # Match the more sparsely colonised wall below the high-water mark.
+    tide.shell=tide.shell.replace('soaked*smoothstep(-.45,1.19,weather)',
+                                  'soaked*smoothstep(.16,1.36,weather)')
+    assert 'soaked*smoothstep(.16' in tide.shell
+    return tide
+
+
 def install(apply):
     src=root/'Saved/Taiting/mesh'
     names=['TaitingBank']
@@ -157,11 +166,7 @@ def install(apply):
     agg=bank.get_editor_property('body_setup').get_editor_property('agg_geom')
     for key in ('sphere_elems','box_elems','sphyl_elems','convex_elems'):
         assert not agg.get_editor_property(key)
-    tide=surface_parameters()
-    # Match the more sparsely colonised wall below the high-water mark.
-    tide.shell=tide.shell.replace('soaked*smoothstep(-.45,1.19,weather)',
-                                  'soaked*smoothstep(.16,1.36,weather)')
-    assert 'soaked*smoothstep(.16' in tide.shell
+    tide=bank_parameters()
     yihe_water.make_water(apply,folder=folder,name='TaitingWater',tide=tide,shore='Taiting')
     u.log(f'JC_TAITING_READY apply={int(apply)} collision=0 wet=1')
 

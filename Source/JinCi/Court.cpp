@@ -320,6 +320,20 @@ void ACourtRunner::BeginPlay()
                     CourtDecor.Remove(Bank);
                     CourtDecor.Remove(Leaves);
                     Spring=SurfaceMat;
+                    if (Taiting && JinCiGarden::Variant().Dilu)
+                    {
+                        auto* Drops=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Dilu/SM_Dilu.SM_Dilu"));
+                        auto* Pool=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Dilu/M_DiluWater.M_DiluWater"));
+                        if (Drops && Pool && Drops->GetMaterial(0))
+                        {
+                            Dew=PondDisplay(Water,Drops,true);
+                            Dew->SetCastShadow(false);
+                            Dew->SetBoundsScale(1.002f);
+                            Spring=Pool;
+                            UE_LOG(LogTemp,Display,TEXT("JC_DILU mesh=%s material=%s collision=%d"),
+                                *Drops->GetName(),*Drops->GetMaterial(0)->GetName(),int(Dew->GetCollisionEnabled()));
+                        }
+                    }
                     UE_LOG(LogTemp,Display,TEXT("JC_CHENGTING bank=%s lilies=%s shared_wet=1"),*Edge->GetName(),*Pads->GetName());
                 }
             }
@@ -375,7 +389,9 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiQuandengStudy")) ? 432 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiDiluStudy")) ? 434 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiDiluReel")) ? 435 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiQuandengStudy")) ? 432 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiYejuStudy")) ? 431 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiLiangquanStudy")) ? 430 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiTarnStudy")) ? 170 :
@@ -515,6 +531,13 @@ void ACourtRunner::BeginPlay()
                 if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
             ArtCamera({2540,-476,341},{3168,-266,490},69);
             UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=portico input=0 save=0"));
+        }
+        else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiDiluBench")))
+        {
+            if (auto* PC=Cast<APlayerController>(Controller))
+                if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+            ArtCamera({-2471,-2708,198},{-2377,-2622,125},54);
+            UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=dew input=0 save=0"));
         }
         else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiTaitingBench")))
         {
@@ -715,6 +738,7 @@ void ACourtRunner::Sync()
                     if (auto* Piece=RefMesh.Get())
                         Piece->SetHiddenInGame(Piece->Bounds.GetBox().Max.Z<Tide);
                 Leaves->SetHiddenInGame(Leaves->Bounds.GetBox().Max.Z<-700.);
+                if (auto* Beads=Dew.Get()) Beads->SetHiddenInGame(Tide<=-665.);
                 if (auto* Distant=FarLilies.Get()) Distant->SetHiddenInGame(Leaves->bHiddenInGame);
 #if !UE_BUILD_SHIPPING
                 if ((Testing || Capturing) && (T==0.f || T==1.f))
@@ -1709,6 +1733,7 @@ void ACourtRunner::RefreshPond(bool Visible)
     NearBank->SetVisibility(Visible && !PondRange.BankFar);
     FarBank->SetVisibility(Visible && PondRange.BankFar);
     WaterLilies->SetVisibility(Visible && !PondRange.PadsFar);
+    if (auto* Beads=Dew.Get()) Beads->SetVisibility(Visible && !PondRange.PadsFar);
     FarLilies->SetVisibility(Visible && PondRange.PadsFar);
 }
 
@@ -2267,7 +2292,8 @@ void ACourtRunner::TakeProof(float Dt)
         ++TestInput;
         return;
     }
-    if ((Stage>=392 && Stage<=419) || Stage==422 || Stage==423)
+    const bool Dilu=Stage==434 || Stage==435;
+    if ((Stage>=392 && Stage<=419) || Stage==422 || Stage==423 || Dilu)
     {
         // Stay on the playable map. All cameras use the same animated foliage
         // and tide as play. The approach is loaded once after the last pond shot.
@@ -2408,7 +2434,11 @@ void ACourtRunner::TakeProof(float Dt)
             {TEXT("SouthGold"),{-14210,-4130,3725},{-9945,-4650,3560},52},
             {TEXT("StageGold"),{-23730,875,3714},{-20410,1570,3570},56},
             {TEXT("GateGold"),{-21370,-900,3704},{-27234,-1490,3540},43},
-            {TEXT("FanWater"),{-12390,4290,3777},{-15058,4740,3150},47}
+            {TEXT("FanWater"),{-12390,4290,3777},{-15058,4740,3150},47},
+            {TEXT("Bead"),{-2421,-2666,146},{-2385,-2636,126},39},
+            {TEXT("Rings"),{-2471,-2708,198},{-2377,-2622,125},54},
+            {TEXT("Arcade"),{-2496,-2696,188},{-2439,-2780,125},47},
+            {TEXT("Path"),{-3210,-2540,325},{-2300,-2595,117},72}
         };
         constexpr int32 QingboCount=15;
         constexpr int32 Reel[]={1,3,5,8,12};
@@ -2483,7 +2513,11 @@ void ACourtRunner::TakeProof(float Dt)
         constexpr int32 ShuyingViews[]={25,26,87,88,89,90,29,27,79,80,13,14};
         constexpr int32 CuiyuReel[]={25,26,87,90,89};
         const bool Boughs=Stage==422 || Stage==423;
-        if (Boughs) Order=Movie ? MakeConstArrayView(CuiyuReel) : MakeConstArrayView(ShuyingViews);
+        constexpr int32 Lip=UE_ARRAY_COUNT(Views)-4;
+        constexpr int32 DewViews[]={Lip,Lip+1,Lip+2,Lip+3,1,2,3,4,5,6,7};
+        constexpr int32 DewReel[]={Lip,Lip+1,Lip+2,5};
+        if (Dilu) Order=Movie ? MakeConstArrayView(DewReel) : MakeConstArrayView(DewViews);
+        else if (Boughs) Order=Movie ? MakeConstArrayView(CuiyuReel) : MakeConstArrayView(ShuyingViews);
         else if (AutumnWater) Order=Movie ? MakeConstArrayView(GoldReel) : MakeConstArrayView(GoldPools);
         else if (AutumnStudy) Order=Movie ? MakeConstArrayView(AutumnReel) : MakeConstArrayView(AutumnViews);
         else if (GateWater) Order=Movie ? MakeConstArrayView(GateReel) : MakeConstArrayView(GateViews);
@@ -2537,7 +2571,15 @@ void ACourtRunner::TakeProof(float Dt)
                 UE_LOG(LogTemp,Display,TEXT("JC_QINGBO_VIEW %s frame=%d tide=%.2f"),V.Label,
                     Offset,WaterLilies.IsValid() ? WaterLilies->GetComponentLocation().Z : -999.);
             FString Name;
-            if (Boughs && Movie)
+            if (Dilu)
+            {
+                Name=Movie ? FString::Printf(TEXT("Dilu/reel/Dilu_%04d.png"),Take*Count+Offset)
+                           : FString::Printf(TEXT("Dilu/%s/JinCi_%s.png"),Dew.IsValid() ? TEXT("after") : TEXT("before"),V.Label);
+                if (!Movie || Offset==0 || Offset==Count-1)
+                    UE_LOG(LogTemp,Display,TEXT("JC_DILU_VIEW %s visible=%d time=%.3f"),V.Label,
+                        int(Dew.IsValid() && Dew->IsVisible() && !Dew->bHiddenInGame),GetWorld()->GetTimeSeconds());
+            }
+            else if (Boughs && Movie)
             {
                 Name=FString::Printf(TEXT("Cuiyu/reel/Cuiyu_%04d.png"),Take*Count+Offset);
                 // Hold the close-up for wind. Orbit the two bough views in

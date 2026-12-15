@@ -4,8 +4,8 @@ set -euo pipefail
 set -C  # Also refuse a competing writer that appears after the existence check.
 export LC_ALL=C
 cd "$(dirname "$0")/.."
-if [[ ( $# != 1 && $# != 2 ) || ( ${2:-court} != court && ${2:-court} != quandeng && ${2:-court} != oldquandeng && ${2:-court} != yeju && ${2:-court} != oldyeju && ${2:-court} != liangquan && ${2:-court} != oldliangquan && ${2:-court} != qiuying && ${2:-court} != oldqiuying && ${2:-court} != qiuzhi && ${2:-court} != oldqiuzhi && ${2:-court} != yanbo && ${2:-court} != oldyanbo && ${2:-court} != yunbo && ${2:-court} != oldyunbo && ${2:-court} != lanxiu && ${2:-court} != oldlanxiu && ${2:-court} != puying && ${2:-court} != oldpuying && ${2:-court} != xili && ${2:-court} != oldxili && ${2:-court} != yuyuan && ${2:-court} != oldyuyuan && ${2:-court} != oldyihe && ${2:-court} != oldchengting && ${2:-court} != oldtaiting && ${2:-court} != margin && ${2:-court} != oldmargin && ${2:-court} != baigu && ${2:-court} != oldbaigu && ${2:-court} != cuiyu && ${2:-court} != oldcuiyu && ${2:-court} != shuying && ${2:-court} != oldshuying && ${2:-court} != jianbo && ${2:-court} != oldjianbo && ${2:-court} != qiye && ${2:-court} != oldqiye && ${2:-court} != qinglu && ${2:-court} != oldqinglu && ${2:-court} != taigen && ${2:-court} != oldtaigen && ${2:-court} != suhen && ${2:-court} != oldsuhen && ${2:-court} != qingjie && ${2:-court} != hanfang && ${2:-court} != linting && ${2:-court} != baiyin && ${2:-court} != springs && ${2:-court} != oldsprings && ${2:-court} != oldqingbo && ${2:-court} != oldtingying && ${2:-court} != oldyun && ${2:-court} != oldlan && ${2:-court} != oldyanqing && ${2:-court} != oldzhaolin && ${2:-court} != oldqingheng && ${2:-court} != oldlingxiao && ${2:-court} != oldhuaijin && ${2:-court} != oldlangyu && ${2:-court} != oldjiyue && ${2:-court} != oldheng && ${2:-court} != sanctuary && ${2:-court} != oldqiguang && ${2:-court} != oldxuanbo && ${2:-court} != oldzhaoying && ${2:-court} != oldlotus && ${2:-court} != oldaltar && ${2:-court} != oldregalia && ${2:-court} != cypress && ${2:-court} != oldtree && ${2:-court} != cistern && ${2:-court} != oldmire && ${2:-court} != oldchenyuan && ${2:-court} != oldhanguang && ${2:-court} != olddeep && ${2:-court} != oldabyss && ${2:-court} != oldtarn && ${2:-court} != oldcourt && ${2:-court} != columns && ${2:-court} != oldcolumns && ${2:-court} != theatre && ${2:-court} != oldtheatre && ${2:-court} != well && ${2:-court} != oldwell && ${2:-court} != gallery && ${2:-court} != oldlangying && ${2:-court} != oldqiansi && ${2:-court} != oldloft && ${2:-court} != oldnuo ) || ! ${1:-} =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ]]; then
-    echo "Usage: bash Tools/benchmark.sh LABEL [court|quandeng|oldquandeng|yeju|oldyeju|liangquan|oldliangquan|qiuying|oldqiuying|qiuzhi|oldqiuzhi|yanbo|oldyanbo|yunbo|oldyunbo|lanxiu|oldlanxiu|puying|oldpuying|xili|oldxili|yuyuan|oldyuyuan|margin|oldmargin|oldtaiting|oldchengting|oldyihe|baigu|oldbaigu|cuiyu|oldcuiyu|shuying|oldshuying|jianbo|oldjianbo|qiye|oldqiye|qinglu|oldqinglu|taigen|oldtaigen|suhen|oldsuhen|qingjie|hanfang|linting|baiyin|springs|oldsprings|oldqingbo|oldtingying|oldyanqing|oldzhaolin|oldqingheng|oldlingxiao|oldhuaijin|oldlangyu|oldjiyue|oldheng|oldlan|oldyun|sanctuary|oldqiguang|oldxuanbo|oldzhaoying|oldlotus|oldaltar|oldregalia|cypress|oldtree|cistern|oldchenyuan|oldmire|oldhanguang|olddeep|oldabyss|oldtarn|oldcourt|columns|oldcolumns|theatre|oldtheatre|well|oldwell|gallery|oldlangying|oldqiansi|oldloft|oldnuo] (1-64 letters, digits, _ or -, start with a letter or digit)" >&2
+if [[ ( $# != 1 && $# != 2 ) || ( ${2:-court} != court && ${2:-court} != dilu && ${2:-court} != olddilu && ${2:-court} != quandeng && ${2:-court} != oldquandeng && ${2:-court} != yeju && ${2:-court} != oldyeju && ${2:-court} != liangquan && ${2:-court} != oldliangquan && ${2:-court} != qiuying && ${2:-court} != oldqiuying && ${2:-court} != qiuzhi && ${2:-court} != oldqiuzhi && ${2:-court} != yanbo && ${2:-court} != oldyanbo && ${2:-court} != yunbo && ${2:-court} != oldyunbo && ${2:-court} != lanxiu && ${2:-court} != oldlanxiu && ${2:-court} != puying && ${2:-court} != oldpuying && ${2:-court} != xili && ${2:-court} != oldxili && ${2:-court} != yuyuan && ${2:-court} != oldyuyuan && ${2:-court} != oldyihe && ${2:-court} != oldchengting && ${2:-court} != oldtaiting && ${2:-court} != margin && ${2:-court} != oldmargin && ${2:-court} != baigu && ${2:-court} != oldbaigu && ${2:-court} != cuiyu && ${2:-court} != oldcuiyu && ${2:-court} != shuying && ${2:-court} != oldshuying && ${2:-court} != jianbo && ${2:-court} != oldjianbo && ${2:-court} != qiye && ${2:-court} != oldqiye && ${2:-court} != qinglu && ${2:-court} != oldqinglu && ${2:-court} != taigen && ${2:-court} != oldtaigen && ${2:-court} != suhen && ${2:-court} != oldsuhen && ${2:-court} != qingjie && ${2:-court} != hanfang && ${2:-court} != linting && ${2:-court} != baiyin && ${2:-court} != springs && ${2:-court} != oldsprings && ${2:-court} != oldqingbo && ${2:-court} != oldtingying && ${2:-court} != oldyun && ${2:-court} != oldlan && ${2:-court} != oldyanqing && ${2:-court} != oldzhaolin && ${2:-court} != oldqingheng && ${2:-court} != oldlingxiao && ${2:-court} != oldhuaijin && ${2:-court} != oldlangyu && ${2:-court} != oldjiyue && ${2:-court} != oldheng && ${2:-court} != sanctuary && ${2:-court} != oldqiguang && ${2:-court} != oldxuanbo && ${2:-court} != oldzhaoying && ${2:-court} != oldlotus && ${2:-court} != oldaltar && ${2:-court} != oldregalia && ${2:-court} != cypress && ${2:-court} != oldtree && ${2:-court} != cistern && ${2:-court} != oldmire && ${2:-court} != oldchenyuan && ${2:-court} != oldhanguang && ${2:-court} != olddeep && ${2:-court} != oldabyss && ${2:-court} != oldtarn && ${2:-court} != oldcourt && ${2:-court} != columns && ${2:-court} != oldcolumns && ${2:-court} != theatre && ${2:-court} != oldtheatre && ${2:-court} != well && ${2:-court} != oldwell && ${2:-court} != gallery && ${2:-court} != oldlangying && ${2:-court} != oldqiansi && ${2:-court} != oldloft && ${2:-court} != oldnuo ) || ! ${1:-} =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ]]; then
+    echo "Usage: bash Tools/benchmark.sh LABEL [court|dilu|olddilu|quandeng|oldquandeng|yeju|oldyeju|liangquan|oldliangquan|qiuying|oldqiuying|qiuzhi|oldqiuzhi|yanbo|oldyanbo|yunbo|oldyunbo|lanxiu|oldlanxiu|puying|oldpuying|xili|oldxili|yuyuan|oldyuyuan|margin|oldmargin|oldtaiting|oldchengting|oldyihe|baigu|oldbaigu|cuiyu|oldcuiyu|shuying|oldshuying|jianbo|oldjianbo|qiye|oldqiye|qinglu|oldqinglu|taigen|oldtaigen|suhen|oldsuhen|qingjie|hanfang|linting|baiyin|springs|oldsprings|oldqingbo|oldtingying|oldyanqing|oldzhaolin|oldqingheng|oldlingxiao|oldhuaijin|oldlangyu|oldjiyue|oldheng|oldlan|oldyun|sanctuary|oldqiguang|oldxuanbo|oldzhaoying|oldlotus|oldaltar|oldregalia|cypress|oldtree|cistern|oldchenyuan|oldmire|oldhanguang|olddeep|oldabyss|oldtarn|oldcourt|columns|oldcolumns|theatre|oldtheatre|well|oldwell|gallery|oldlangying|oldqiansi|oldloft|oldnuo] (1-64 letters, digits, _ or -, start with a letter or digit)" >&2
     exit 2
 fi
 E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
@@ -69,6 +69,10 @@ elif [[ $room == jianbo || $room == oldjianbo || $room == qiye || $room == oldqi
     if [[ $room == springs ]]; then scene+=(-JinCiOldBaiyin); fi
     if [[ $room == oldsprings ]]; then scene+=(-JinCiOldQuanting); fi
     expected='JC_BENCH point=springs input=0 save=0'
+elif [[ $room == dilu || $room == olddilu ]]; then
+    scene+=(-JinCiDiluBench)
+    if [[ $room == olddilu ]]; then scene+=(-JinCiOldDilu); fi
+    expected='JC_BENCH point=dew input=0 save=0'
 elif [[ $room == margin || $room == oldmargin ]]; then
     scene+=(-JinCiTaitingBench -JinCiOldHanfang)
     if [[ $room == oldmargin ]]; then scene+=(-JinCiOldTaiting); fi
@@ -335,14 +339,14 @@ else:
         if "JC_HERON morphs=2 bones=21 collision=0" not in text:
             raise SystemExit(f"{log}: expected expressive hero {hero}")
     mode=sys.argv[2]
-    epochs=("court","oldtaiting","margin","oldmargin","oldchengting")
+    epochs=("court","dilu","olddilu","oldtaiting","margin","oldmargin","oldchengting")
     if mode in epochs+("oldqingbo","oldtingying","oldyanqing","oldyihe"):
-        water={"oldtingying":"M_YuZhaoWater","oldqingbo":"M_TingyingWater",
+        water={"court":"M_DiluWater","dilu":"M_DiluWater","oldtingying":"M_YuZhaoWater","oldqingbo":"M_TingyingWater",
                "oldyihe":"M_QingboWater","oldchengting":"M_YiheWater",
                "oldtaiting":"M_ChengtingWater","oldmargin":"M_ChengtingWater"}.get(mode,"M_TaitingWater")
         if mode in epochs+("oldyihe",):
             lilies="Tingying" if mode=="oldyihe" else "Yihe"
-            bank="Taiting" if mode in ("court","margin") else lilies
+            bank="Taiting" if mode in ("court","margin","dilu","olddilu") else lilies
             if f"JC_TINGYING bank=SM_{bank}Bank lilies=SM_{lilies}Lilies wet=1" not in text:
                 raise SystemExit(f"{log}: expected {bank} bank and {lilies} lilies")
         if mode in epochs:
@@ -352,6 +356,14 @@ else:
             states=[line.partition("JC_CHENGTING_RANGE ")[2] for line in text.splitlines() if "JC_CHENGTING_RANGE " in line]
             if mode in ("court","oldtaiting") and (not states or states[-1]!="bank=1 pads=1"):
                 raise SystemExit(f"{log}: distant view has wrong ranges {states}")
+            if mode in ("court","dilu","olddilu"):
+                bead="JC_DILU mesh=SM_Dilu material=M_DiluBead collision=0"
+                if (bead in text)!=(mode!="olddilu"):
+                    raise SystemExit(f"{log}: unexpected dew mesh")
+            if mode in ("dilu","olddilu"):
+                pose="JC_ART_CAMERA eye=X=-2471.000 Y=-2708.000 Z=198.000 target=X=-2377.000 Y=-2622.000 Z=125.000 fov=54.0"
+                if pose not in text or (states and states[-1]!="bank=0 pads=0"):
+                    raise SystemExit(f"{log}: incorrect dew pose or ranges {states}")
             if mode in ("margin","oldmargin"):
                 pose="JC_ART_CAMERA eye=X=-2370.000 Y=-2625.000 Z=213.500 target=X=-2046.000 Y=-2950.000 Z=171.000 fov=56.0"
                 if pose not in text or (states and states[-1]!="bank=0 pads=0"):

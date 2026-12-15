@@ -346,7 +346,8 @@ def inspect_frame(name, started, size=(1400, 850)):
 
 
 FAR_BANK = "JC_CHENGTING bank=SM_ChengtingBank lilies=SM_ChengtingLilies shared_wet=1"
-POND = "JC_YUZHAO meshes=5 water=M_TaitingWater leaves=12.00 scale=1.00"
+DEW = "JC_DILU mesh=SM_Dilu material=M_DiluBead collision=0"
+POND = "JC_YUZHAO meshes=5 water=M_DiluWater leaves=12.00 scale=1.00"
 BANK = "JC_TINGYING bank=SM_TaitingBank lilies=SM_YiheLilies wet=1"
 MIRE = "JC_MIRE mesh=SK_Futan bones=25 limbs=4 collision=0 faces=317476"
 CHENYUAN = "JC_MIRE mesh=SK_Chenyuan bones=25 limbs=4 collision=0 faces=324640"
@@ -427,8 +428,8 @@ def inspect_altar(name, text, *, old_altar=False, old_regalia=False, old_lotus=F
 
 
 def inspect_bank(log):
-    parts = re.findall(r"\bJC_(?:TINGYING|CHENGTING|YUZHAO) [^\r\n]*", log)
-    require(parts and parts == [BANK, FAR_BANK, POND] * (len(parts)//3),
+    parts = re.findall(r"\bJC_(?:TINGYING|DILU|CHENGTING|YUZHAO) [^\r\n]*", log)
+    require(parts and parts == [BANK, DEW, FAR_BANK, POND] * (len(parts)//4),
             "鱼沼模型、水线或水面材质装配异常")
 
 def inspect_pond(log):

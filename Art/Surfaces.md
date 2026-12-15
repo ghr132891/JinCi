@@ -2,6 +2,31 @@
 
 打开 `/Game/Maps/L_JinCi_Surface`。在内容浏览器的 `Courtyard` 下查看 Geometry、Materials、Textures。材质和贴图均已存入 UE 资源包，试玩不需要 Blender、Python 或 Saved 中的缓存。原始白盒、第一版建筑地图和展示用 .blend 与 .glb 保持原样。
 
+## 1.83 滴露 · 鱼沼睡莲
+
+从献殿沿南廊向鱼沼看，留意花丛边缘的水纹。靠近水面时能看清水珠在卷起的叶尖聚拢、离开叶片、落进水中，红柱和树冠的倒影随之弯曲。开发版可加 `-JinCiOldDilu` 单独关闭本轮水珠和圈波。使用当前游玩地图 `/Game/Maps/L_JinCi_Detail`。
+
+- [落点和时序](../Tools/dilu.py) 从现有睡莲网格读取翻折边，在十丛睡莲各挑一个朝向开阔水面的叶尖。沿叶缘向外约 1.8 厘米是落点。水珠各自按 5.31 至 8.13 秒的周期生成，同一丛的节奏固定。它是环境细节，和机关、天气及玩家输入无关。
+- [水珠](../Tools/dilu_beads.py) 合为一个网格，共 1,360 个三角面、一个材质槽。顶点按叶尖高度和自由落体时长移动，表面以天空亮斑和叶色近似透光。只在睡莲近景显示，跟随水面一起下降。无独立碰撞、导航或动态投影。
+- [材质](../Tools/dilu_import.py) 复用苔汀岸石和现有睡莲接触图。落水后的 1.76 秒内，圈波沿水面扩散并随距离衰减，遇到叶片减弱。改变的是参与倒影、浅水焦散和光照计算的法线。水体网格高度仍由退水机关控制。水位降至 −665 厘米时水珠和圈波都已关闭，睡莲继续跟随原来的退水规则。
+
+### 同机位复拍
+
+在工程根目录运行 `bash Tools/dilu_study.sh`。脚本要求编译后的 JinCiEditor、Node.js 的 sharp 模块和 macOS Swift。采集 11 组前后对照，另录 360 帧、30 fps 的四段实机画面，生成 `Saved/Dilu/Dilu.mp4`。各段依次展示卷边水珠、花丛圈波、廊柱倒影、整个退水过程。静帧的 `Path` 在岸上，`Bead` 和 `Rings` 是专门复核细节的贴水机位。
+
+[装配与显隐检查](../Tools/dilu_check.py) 校验远近切换、满水、半水和池底露出时的画面、水位与相机参数。[逐帧检查](../Tools/dilu_motion.mjs) 追踪水珠高光和落水前后的局部变化，另对比干池和同机位安静区域。[帧时间记录](Performance.md) 使用花丛近景。
+
+### 资产重建
+
+仓库已有可用的 `Content/Dilu`。只读复核使用以下第二条命令。需要在已有苔汀、漪荷资源的工程中补建缺失资源时，先用 Blender 导出，再为第二条命令加 `-JinCiDiluApply`。已有资源只校验，不覆盖。
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 -P Tools/dilu_beads.py
+"/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+    -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail \
+    -run=pythonscript -script="$PWD/Tools/dilu_import.py" -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+```
+
 ## 取材范围
 
 [中国天气网山西站的晋祠介绍](https://shanxi.weather.com.cn/sxsy/tygjmls/09/1976422.shtml)记录了圣母殿的黄绿琉璃剪边和木雕盘龙。[《祠庙典范》圣母殿条目](https://szzy.7lue.cn/read/5ebd4b9a643351f42e005f050ce1eaab/Text-chapter5.xhtml)描述了拱眼的旋纹、卷草和花卉。[故宫博物院收录的研究](https://www.dpm.org.cn/Uploads/File/pdf/ac/b0/93/acb0938e00ab2543a36eef5f22a7c910.pdf)涉及圣母殿外檐拱眼壁彩画。根据这些特征，用青绿、土朱和赭金重新组织了适合游戏尺寸的卷草花带，应用于斗拱和梁枋。配色、图案、磨损和植被均为原创近似，未对文物逐件测色或扫描。

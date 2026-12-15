@@ -559,22 +559,26 @@ class GardenTest(unittest.TestCase):
     def test_wet_bank_and_water(self):
         wet = line(1, "JC_TINGYING bank=SM_TaitingBank lilies=SM_YiheLilies wet=1")
         far = line(1, "JC_CHENGTING bank=SM_ChengtingBank lilies=SM_ChengtingLilies shared_wet=1")
-        pond = line(1, "JC_YUZHAO meshes=5 water=M_TaitingWater leaves=12.00 scale=1.00")
+        pond = line(1, "JC_YUZHAO meshes=5 water=M_DiluWater leaves=12.00 scale=1.00")
         near = wet
-        wet += far
+        drops = line(1, "JC_DILU mesh=SM_Dilu material=M_DiluBead collision=0")
+        wet += drops + far
         check.inspect_bank(wet + pond)
         check.inspect_bank((wet + pond) * 2)
         for invalid in ("", pond, wet, pond + wet, wet + pond + pond,
                         near + pond, far + pond, wet.replace("shared_wet=1","shared_wet=0") + pond,
-                        wet + pond.replace("TaitingWater","YiheWater"),
+                        wet + pond.replace("DiluWater","YiheWater"),
+                        wet + pond.replace("DiluWater","TaitingWater"),
+                        near + far + pond, wet.replace("collision=0","collision=1") + pond,
+                        wet.replace("DiluBead","Spring") + pond,
                         wet.replace("wet=1", "wet=0") + pond,
                         wet.replace("TaitingBank","YiheBank") + pond,
                         wet.replace("TaitingBank", "TingyingBank") + pond,
-                        wet + pond.replace("TaitingWater","ChengtingWater"),
+                        wet + pond.replace("DiluWater","ChengtingWater"),
                         wet.replace("YiheLilies", "TingyingLilies") + pond,
-                        wet + pond.replace("TaitingWater", "QingboWater"),
-                        wet + pond.replace("TaitingWater", "YuZhaoWater"),
-                        wet + pond.replace("TaitingWater", "TingyingWater"),
+                        wet + pond.replace("DiluWater", "QingboWater"),
+                        wet + pond.replace("DiluWater", "YuZhaoWater"),
+                        wet + pond.replace("DiluWater", "TingyingWater"),
                         wet + pond.replace("12.00", "0.00")):
             with self.subTest(sequence=invalid), self.assertRaisesRegex(ValueError, "鱼沼"):
                 check.inspect_bank(invalid)

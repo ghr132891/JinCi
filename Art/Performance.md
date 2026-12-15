@@ -1913,3 +1913,35 @@ for mode in Window Off; do
 done
 unset JINCI_BENCH_OFFSCREEN
 ```
+
+## 1.83 滴露 · 鱼沼睡莲近景
+
+UE 5.9.0 Mac Development，Apple M4、24 GB、Metal，1920 × 1080。使用 `Rings` 机位，从 (−2471, −2708, 198) 厘米看向 (−2377, −2622, 125)，水平视野 54°。画面大部分由鱼沼水面覆盖。窗口和离屏分别按旧、新、新、旧的顺序采集，关闭输入、存档、HUD、垂直同步和帧率上限。每轮 520 帧，去掉前 120 帧，每行合并两轮的 800 帧。
+
+| 模式与版本 | 平均帧时（毫秒） | 平均 FPS | P95（毫秒） | GPU（毫秒） | 游戏线程（毫秒） | 超过 16.67 毫秒的帧数 | 最大帧时（毫秒） |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 窗口 1.82 | 15.65 | 63.90 | 17.18 | 15.05 | 1.43 | 111 | 19.78 |
+| 窗口 1.83 | 15.68 | 63.79 | 17.08 | 15.07 | 1.43 | 95 | 22.04 |
+| 离屏 1.82 | 15.07 | 66.35 | 16.97 | 14.56 | 1.44 | 60 | 19.61 |
+| 离屏 1.83 | 14.81 | 67.53 | 16.65 | 14.31 | 1.44 | 40 | 18.21 |
+
+窗口平均帧时增加 0.03 毫秒，小于旧版两轮间的 0.10 毫秒差距。离屏平均帧时减少 0.26 毫秒，也小于旧版两轮的差距。现有样本不足以判断性能变化的方向。GPU 场景实例从 377 增至 378。新版窗口仍有约 12% 的帧超过 16.67 毫秒，最慢一帧用时 22.04 毫秒。这个结果只覆盖固定近景，不能推算整条游玩路线的最低帧率。
+
+另用 `bash Tools/benchmark.sh DiluCourt1 court` 和 `DiluCourt2` 复核献殿入口的固定游玩视角。两轮均进入远景档，合并 800 帧，平均 42.79 FPS、23.37 毫秒，P95 为 25.19 毫秒，GPU 为 22.91 毫秒。入口未达到 60 FPS，后续应先拆分远处建筑、植被阴影和水面的 GPU 成本。入口仅测了新版，不能从这组数值推断新增效果的开销。
+
+[水面、网格和实机检查](Surfaces.md) · 复测请使用未占用的采集名。
+
+```bash
+set -e
+for mode in Window Off; do
+    if [[ "$mode" == Off ]]; then export JINCI_BENCH_OFFSCREEN=1; else export JINCI_BENCH_OFFSCREEN=0; fi
+    name="DiluRepeat${mode}"
+    bash Tools/benchmark.sh "${name}Old1" olddilu
+    bash Tools/benchmark.sh "${name}New1" dilu
+    bash Tools/benchmark.sh "${name}New2" dilu
+    bash Tools/benchmark.sh "${name}Old2" olddilu
+    for variant in Old New; do
+        python3 -B Tools/frame_report.py --fixed-view --pool "Saved/Refine/${name}${variant}1.csv" "Saved/Refine/${name}${variant}2.csv"
+    done
+done
+```
