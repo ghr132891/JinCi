@@ -1,0 +1,61 @@
+#pragma once
+#include <algorithm>
+#include <cmath>
+
+namespace JinCi
+{
+    // Centimetres in the fish pond, capsule centre Z. Keep the original
+    // 5 cm contact tolerance on the 90 cm half-height capsule.
+    struct FPondWake
+    {
+        struct FRing
+        {
+            float X=0, Y=0, Age=-1, Power=0;
+        };
+        FRing Rings[4]{};
+        bool Immersed=false, Warning=false;
+        int Next=1;
+        double LastX=0, LastY=0;
+
+        static double Surface(double T)
+        {
+            return 125.-955.*T*T*(3.-2.*T);
+        }
+
+        bool Active() const
+        {
+            for (const auto& R:Rings) if (R.Age>=0) return true;
+            return false;
+        }
+
+        // Return the emitted slot for diagnostics. A landing has its own
+        // lifetime so rapid strides cannot erase its outward crest.
+        int Update(double X,double Y,double Z,double Level,bool Grounded,bool Open,float Dt)
+        {
+            if (!Open) { *this=FPondWake{}; return -1; }
+            if (Dt<=0) return -1;
+            for (auto& R:Rings)
+                if (R.Age>=0 && (R.Age+=Dt)>=1.2f) R=FRing{};
+            const double Edge=std::max(std::abs(X),std::abs(Y));
+            const bool In=Edge<3000. && Z-85.<Level;
+            // The west stair descends below the pool top while still on
+            // dry ground. Keep the warning up to the actual water boundary.
+            const bool Near=!In && Grounded && Edge>=3000. && Edge<=(Warning ? 3400. : 3360.)
+                && Z>=Level-50. && Z<=Level+172.;
+            const bool Impact=In && !Immersed;
+            const bool Approach=Near && !Warning;
+            Immersed=In;
+            Warning=Near;
+            if (!Near && !In) return -1;
+            const double DX=X-LastX, DY=Y-LastY;
+            if (!Impact && !Approach && (!In || DX*DX+DY*DY<82.*82.)) return -1;
+            const int Slot=Impact ? 0 : Next;
+            if (!Impact) Next=Next%3+1;
+            const double Scale=Approach ? 2888./Edge : 1.;
+            Rings[Slot]={float(X*Scale),float(Y*Scale),0.f,Impact ? 1.35f : Approach ? .48f : .83f};
+            LastX=X;
+            LastY=Y;
+            return Slot;
+        }
+    };
+}

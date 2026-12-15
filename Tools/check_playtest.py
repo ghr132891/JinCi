@@ -466,6 +466,28 @@ def inspect_bank(log):
     require(parts and parts == [BANK, DEW, FAR_BANK, POND] * (len(parts)//4),
             "鱼沼模型、水线或水面材质装配异常")
 
+def inspect_wake(name,log, *, rendered=True):
+    records=re.findall(r"\bJC_TABO slot=(-?\d+) warning=([01]) wet=([01]) tide=([-\d.]+) x=([-\d.]+) y=([-\d.]+) z=([-\d.]+) active=([01]) bound=([01])",log)
+    require(records and len(records)==log.count("JC_TABO "),f"{name} 鱼沼波纹记录缺失")
+    warning=impact=stride=clear=False
+    for slot,warn,wet,level,x,y,z,active,bound in records:
+        edge=max(abs(float(x)),abs(float(y)))
+        require((bound=="1")==(rendered and active=="1"),f"{name} 鱼沼波纹材质切换异常")
+        if warn=="1":
+            require(edge>=3000 and wet=="0" and ((slot in ("1","2","3") and active=="1") or
+                    (slot=="-1" and active=="0" and warning)),f"{name} 鱼沼岸边提前计时")
+            warning=True
+        if wet=="1":
+            require(edge<3000 and float(z)-85<float(level)+.06,f"{name} 鱼沼离水后仍在计时")
+            if slot=="0":
+                impact=impact or warning
+            elif slot in ("1","2","3"):
+                stride=stride or impact
+        elif stride and active=="0":
+            clear=True
+    require(warning and impact and stride and clear,f"{name} 鱼沼缺少预警、入水、行进或复位")
+
+
 def inspect_pond(log):
     water = re.findall(r"JC_POND tide=(-?[0-9.]+) submerged=(\d+) lilies=(\d+)", log)
     high, low = ("125.00", "3", "1"), ("-830.00", "0", "0")
@@ -570,6 +592,7 @@ def main(*, scene_only=False):
         inspect_bank(log)
         inspect_court_shadows(name,log,travel=True)
         inspect_grove(name,log,travel=True)
+        inspect_wake(name,log)
         arrivals = re.findall(r"JC_WELL splash=1 t=(\d+\.\d+)", log)
         require(len(arrivals) == 1 and 1.244 <= float(arrivals[0]) <= 1.28 and
                 log.index(WELL) < log.index("JC_WELL splash=1") < log.index("JC_RAFTERS_COMPLETE"),

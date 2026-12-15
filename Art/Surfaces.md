@@ -2,6 +2,31 @@
 
 打开 `/Game/Maps/L_JinCi_Surface`。在内容浏览器的 `Courtyard` 下查看 Geometry、Materials、Textures。材质和贴图均已存入 UE 资源包，试玩不需要 Blender、Python 或 Saved 中的缓存。原始白盒、第一版建筑地图和展示用 .blend 与 .glb 保持原样。
 
+## 1.87 踏波 · 鱼沼的深水预警和退水
+
+[关卡策划](../Design/README.md)要求在岸上提前提示危险。角色走近高水位鱼沼，先看到一圈轻波和金色预警。站在岸上不扣时间。脚进入池内的水下才会出现红色倒计时。离开水体即清零，连续浸水超过 3 秒后返回安全点。靠近机关时保留交互提示。
+
+[接触判定](../Source/JinCi/PondWake.h)与[鱼沼水面](../Source/JinCi/Court.cpp)共用 3.5 秒退水曲线，水位从 125 厘米降至 −830 厘米。角色胶囊半高 90 厘米，保留 5 厘米容差。高水位入水阈值仍为角色中心低于 210 厘米，退水时随水面下降。清除先前退水中站在干桥面仍然计时的情况。桥面活动、机关、退水和旅程数据继续走原来的游戏逻辑。波纹只保存在当前运行时，不写入旅程。
+
+[材质生成](../Tools/tabo_import.py)沿用滴露水面的倒影、睡莲和水珠。一次落水单独保留一道波，另外三道循环记录脚步，间隔约 82 厘米。各道波向外传播，波峰之后附带细小波列。静止后 1.2 秒内衰减，自动换回常态水面。波纹通过法线扰动反射，未模拟水花颗粒或衣物湿润。
+
+### 生成和验证
+
+从工程根目录运行。第一条 UE 命令只核查已保存的材质。首次创建缺失材质时追加 `-JinCiTaboApply`。随后使用开发版、Node.js 的 sharp 和 Xcode 的 Swift 编码工具复拍。
+
+```bash
+E="/Users/Shared/Epic Games/UE_5.9/Engine"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+    -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail \
+    -run=pythonscript -script="$PWD/Tools/tabo_import.py" \
+    -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+bash Tools/tabo_study.sh
+xcrun --sdk macosx clang++ -std=c++17 -Wall -Wextra -Werror -pedantic Prep/UE59/test_pond.cpp -o Saved/Tabo/pond
+Saved/Tabo/pond
+```
+
+`Saved/Tabo/Tabo.mp4` 为 1280 × 800、30 帧每秒、时长 9 秒的开发版演示。先用角色移动组件从献殿走下石阶，拍摄入水和超时返回。随后把角色放到淹没的桥面，触发正常退水流程。[对照检查](../Tools/tabo_check.py)核对开关特效时全部 270 帧的位置、时间和机位，[画面检查](../Tools/tabo_motion.mjs)抽查水波与平息后的差异。第 26 至 43 帧显示岸上预警，第 44 帧开始计时，第 133 帧为整 3 秒，第 134 帧已返回。第二段退水第 0.80 秒，脚底脱离判定范围，计时清零。帧号从 0 开始。另用独立 C++ 测试覆盖 30、60、120 帧每秒下的退水边界。
+
 ## 1.83 滴露 · 鱼沼睡莲
 
 从献殿沿南廊向鱼沼看，留意花丛边缘的水纹。靠近水面时能看清水珠在卷起的叶尖聚拢、离开叶片、落进水中，红柱和树冠的倒影随之弯曲。开发版可加 `-JinCiOldDilu` 单独关闭本轮水珠和圈波。使用当前游玩地图 `/Game/Maps/L_JinCi_Detail`。

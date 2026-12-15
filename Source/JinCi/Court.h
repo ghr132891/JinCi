@@ -15,6 +15,7 @@
 #include "WayfarerInput.h"
 #include "InputRecovery.h"
 #include "PondRange.h"
+#include "PondWake.h"
 #include "Court.generated.h"
 
 struct FJinCiJourneyCard
@@ -85,6 +86,13 @@ private:
     TWeakObjectPtr<UStaticMeshComponent> WaterLilies,CypressTips;
     TWeakObjectPtr<UStaticMeshComponent> NearBank,FarBank,FarLilies,Dew;
     JinCiGarden::FPondRange PondRange;
+    JinCi::FPondWake WaterContact;
+    TWeakObjectPtr<UStaticMeshComponent> PoolSurface;
+    UPROPERTY(Transient)
+    TObjectPtr<UMaterialInterface> StillPool;
+    UPROPERTY(Transient)
+    TObjectPtr<class UMaterialInstanceDynamic> MovingPool;
+    void UpdateWaterContact(float Dt,bool Open);
     void RefreshPond(bool Visible);
     TWeakObjectPtr<class UMaterialInstanceDynamic> BankFinish;
     void DressHall(UStaticMeshComponent* Frame,UStaticMeshComponent* Doors,UStaticMeshComponent* Orb);

@@ -1,4 +1,5 @@
 #include "FishPondRules.h"
+#include "../../Source/JinCi/PondWake.h"
 #include <cstdio>
 using namespace JinCi;
 using A = PondAction;
@@ -8,6 +9,40 @@ using P = PondPhase;
 int main()
 {
     int checks = 0;
+    FPondWake flow;
+    CHECK(flow.Surface(0)==125 && flow.Surface(.5)==-352.5 && flow.Surface(1)==-830);
+    auto step=[&](double x,double y,double z,double tide=125.,bool grounded=true,float dt=.05f)
+    {
+        return flow.Update(x,y,z,tide,grounded,true,dt);
+    };
+    CHECK(step(-3401,0,242)==-1 && !flow.Warning && !flow.Immersed);
+    CHECK(step(-3130,0,242)==1 && flow.Warning && !flow.Immersed && flow.Active());
+    CHECK(flow.Rings[1].X==-2888 && flow.Rings[1].Y==0);
+    CHECK(step(-3390,0,242)==-1 && flow.Warning);
+    CHECK(step(-3002,0,92)==-1 && flow.Warning && !flow.Immersed);
+    CHECK(step(-2950,0,242,125,false)==-1 && !flow.Warning && !flow.Immersed);
+    CHECK(step(-2950,0,210)==-1 && !flow.Immersed);
+    CHECK(step(-2950,0,209,125,false)==0 && flow.Immersed);
+    CHECK(step(-2800,0,92,125,true,0)==-1 && flow.Rings[0].Age==0.f);
+    CHECK(step(-2870,0,92)==-1 && flow.Immersed);
+    CHECK(step(-2868,0,92)==2 && step(-2786,0,92)==3 && step(-2704,0,92)==1);
+    CHECK(flow.Rings[0].Age>0 && flow.Rings[0].X==-2950);
+    CHECK(step(-2704,0,92,7.01)==-1 && flow.Immersed);
+    CHECK(step(-2704,0,92,7.)==-1 && !flow.Immersed && !flow.Warning);
+    CHECK(step(-2704,0,92,-100,true,1.3f)==-1 && !flow.Active());
+    CHECK(step(-3100,0,992)==-1 && !flow.Warning);
+    CHECK(step(0,3100,242)==2 && flow.Warning && flow.Rings[2].Y==2888);
+    CHECK(flow.Update(0,0,0,125,true,false,0)==-1 && !flow.Immersed && !flow.Warning && !flow.Active());
+    for (int fps : {30,60,120})
+    {
+        int wetFrames=0;
+        for (int f=0; f<=fps*3.5; ++f)
+        {
+            step(0,0,92,flow.Surface(f/(fps*3.5)),true,1.f/fps);
+            if (flow.Immersed) ++wetFrames;
+        }
+        CHECK(wetFrames>.74*fps && wetFrames<.82*fps && !flow.Active());
+    }
     PondProgress pond;
     CHECK(!Routes(pond).CrossCourt);
     CHECK(!Apply(pond, A::NorthWinch));

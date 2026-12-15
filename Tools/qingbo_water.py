@@ -127,7 +127,8 @@ slope=Wash.xy+slope*(1.-.29*Wash.z);
 float phase=.112*P.x-.147*P.y-Sec*2.45+2.*Leaf.b;
 slope=slope*(1.-.63*Leaf.r)+az*Leaf.b*(.013*sin(phase)+.037*Leaf.g);
 """) + """return float4(normalize(float3(slope,1.)),footprint);
-""",-2510,68,4,P=p,Sec=t,Wide=wide,Fine=fine,Micro=micro,Wash=wash,Leaf=leaf)
+""",-2510,68,4,P=p,Sec=t,Wide=wide,Fine=fine,Micro=micro,Wash=wash,Leaf=leaf,
+        **(tide.wake_inputs() if hasattr(tide,'wake_inputs') else {}))
     normal = code('World-space normal','return Wave.xyz;',-609,627,Wave=wave)
     output(normal,'NORMAL')
     ray = code('Single reflected ray for all three distances',getattr(tide,'ray',"""

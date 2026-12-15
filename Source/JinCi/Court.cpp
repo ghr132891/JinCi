@@ -412,6 +412,15 @@ void ACourtRunner::BeginPlay()
                 }
             }
             Water->SetMaterial(0,Spring);
+            if (Dew.IsValid() && JinCiGarden::Variant().Tabo)
+            {
+                if (auto* Ripples=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Tabo/M_TaboWater.M_TaboWater")))
+                {
+                    PoolSurface=Water;
+                    StillPool=Spring;
+                    MovingPool=UMaterialInstanceDynamic::Create(Ripples,this);
+                }
+            }
             UE_LOG(LogTemp,Display,TEXT("JC_YUZHAO meshes=5 water=%s leaves=%.2f scale=%.2f"),
                 *Water->GetMaterial(0)->GetName(),Leaves->GetComponentLocation().Z-Water->GetComponentLocation().Z,
                 Leaves->GetComponentScale().X);
@@ -463,7 +472,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiBaixiStudy")) ? 437 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiTaboStudy")) ? 439 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiBaixiStudy")) ? 437 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiBaixiReel")) ? 438 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiXianjingStudy")) ? 436 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiDiluStudy")) ? 434 :
@@ -809,8 +819,8 @@ void ACourtRunner::Sync()
         if (!A) continue;
         if (A->ActorHasTag("Water"))
         {
-            const float T = FMath::SmoothStep(0.f,Court::Duration,Drain);
-            A->SetActorLocation(FVector(0,0,113-955*T));
+            const double T=FMath::Clamp(double(Drain)/Court::Duration,0.,1.);
+            A->SetActorLocation(FVector(0,0,FPondWake::Surface(T)-12.));
             A->SetActorEnableCollision(false);
             // The pond is opaque. Drop submerged draw calls independently of
             // zone visibility. The bridge collision always belongs to the map.
@@ -889,7 +899,7 @@ void ACourtRunner::ReturnToStart(bool Reset)
     Locked=-1;
     Reading=Quiet=Measuring=false;
     InGust = false;
-    Wet = 0;
+    UpdateWaterContact(0,false);
     GetCharacterMovement()->StopMovementImmediately();
     const bool Mid = Progress.Phase==PondPhase::CrossingOpen;
     SetActorLocationAndRotation(Mid ? Court::South+FVector(0,0,100) : FVector(-4200,0,520),
@@ -1128,7 +1138,7 @@ FString ACourtRunner::Prompt() const
     case Action::Unknot: return TEXT("站定长按 E    解开悬索");
     case Action::Pillar: return TEXT("E    布置盘龙柱");
     case Action::Enter: return Won ? TEXT("E    回望莲座  ·  独立重演") : TEXT("E    进入圣母殿");
-    default: return {};
+    default: return WaterContact.Warning ? TEXT("前方深水  ·  入水后 3 秒内离开") : FString{};
     }
 }
 
@@ -1490,6 +1500,44 @@ void ACourtRunner::BeginMotion(MoveKind K,FVector Heading)
     UE_LOG(LogTemp,Display,TEXT("JC_MOTION %d aim=%d"),int(K),Aim);
 }
 
+void ACourtRunner::UpdateWaterContact(float Dt,bool Open)
+{
+    const auto At=GetActorLocation();
+    const double Seconds=Progress.Phase==PondPhase::Draining ? Drain+Dt : Drain;
+    const double Level=FPondWake::Surface(FMath::Min(1.,Seconds/Court::Duration));
+    const bool WasActive=WaterContact.Active();
+    const bool WasWet=WaterContact.Immersed;
+    const int Slot=WaterContact.Update(At.X,At.Y,At.Z,Level,GetCharacterMovement()->IsMovingOnGround(),Open,Dt);
+    Wet=WaterContact.Immersed ? Wet+Dt : 0;
+    const bool Active=WaterContact.Active();
+    auto* SurfaceMesh=PoolSurface.Get();
+    if (MovingPool && SurfaceMesh && (Active || WasActive))
+    {
+        if (Active)
+        {
+            static const FName Params[]={TEXT("Landing"),TEXT("StrideA"),TEXT("StrideB"),TEXT("StrideC")};
+            for (int I=0; I<4; ++I)
+            {
+                const auto& R=WaterContact.Rings[I];
+                MovingPool->SetVectorParameterValue(Params[I],FLinearColor(R.X,R.Y,R.Age,R.Power));
+            }
+        }
+        if (Active!=WasActive)
+            SurfaceMesh->SetMaterial(0,Active ? static_cast<UMaterialInterface*>(MovingPool.Get()) : StillPool.Get());
+    }
+#if !UE_BUILD_SHIPPING
+    if ((Testing || Capturing) && (Slot>=0 || WasWet!=WaterContact.Immersed || WasActive!=Active))
+    {
+        UE_LOG(LogTemp,Display,TEXT("JC_TABO slot=%d warning=%d wet=%d tide=%.2f x=%.1f y=%.1f z=%.1f active=%d bound=%d"),
+            Slot,int(WaterContact.Warning),int(WaterContact.Immersed),Level,At.X,At.Y,At.Z,int(Active),
+            int(SurfaceMesh && MovingPool && SurfaceMesh->GetMaterial(0)==MovingPool.Get()));
+    }
+#else
+    (void)Slot;
+    (void)WasWet;
+#endif
+}
+
 void ACourtRunner::Advance(float Dt)
 {
     Time+=Dt;
@@ -1501,13 +1549,14 @@ void ACourtRunner::Advance(float Dt)
     Reduce(FlashFor); Reduce(Turning); Reduce(WaveGap);
     if (Hall && (!Boss.Fighting() || AskExit || Passage>0))
     {
+        if (WaterContact.Active() || WaterContact.Warning || WaterContact.Immersed) UpdateWaterContact(0,false);
         Reduce(Passage);
         BattleStep(Dt,false);
         return;
     }
     const auto Pos=GetActorLocation();
     const bool InPond=FMath::Abs(Pos.X)<3000 && FMath::Abs(Pos.Y)<3000;
-    Wet=InPond && Pos.Z<210 && !Routes(Progress).MainGate ? Wet+Dt : 0;
+    UpdateWaterContact(Dt,!WalkIn && !Hall && !Gallery && !Routes(Progress).MainGate);
     if (IsDeepWaterFatal(Progress,int32(Wet*1000)) || Pos.Z<Palace::Third.Z-400)
     {
         ReturnToStart(false);
@@ -1530,7 +1579,7 @@ void ACourtRunner::Advance(float Dt)
         {
             HoldCrossing=AboveDeck;
             Apply(Progress,PondAction::FinishDrain);
-            Wet=0;
+            UpdateWaterContact(0,false);
             UE_LOG(LogTemp,Display,TEXT("JC_DRAINED"));
         }
         Sync();
@@ -2224,6 +2273,50 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
 #if !UE_BUILD_SHIPPING
+    if (Stage==439)
+    {
+        // Replay a real approach, fall and rescue. Then place the capsule on
+        // the submerged deck and run the normal drain through its feet.
+        const int Frame=TestInput++;
+        auto* PC=CastChecked<APlayerController>(Controller);
+        if (Frame==0)
+        {
+            SetActorLocationAndRotation({-3440,0,245},FRotator::ZeroRotator,false,nullptr,ETeleportType::TeleportPhysics);
+            GetCharacterMovement()->StopMovementImmediately();
+            PC->SetControlRotation(FRotator(-24,0,0));
+        }
+        if (Frame>=30 && Frame<83) AddMovementInput(FVector::ForwardVector);
+        if (Frame==63)
+        {
+            if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+            ArtCamera({-2590,-556,485},{-2730,0,128},61);
+        }
+        if (Frame==147) PC->SetViewTarget(this);
+        if (Frame==164)
+        {
+            if (GetActorLocation().X>-4000 || Wet>0)
+                UE_LOG(LogTemp,Error,TEXT("JC_FAIL missing deep water recovery"));
+            Progress.Phase=PondPhase::Draining;
+            GetCharacterMovement()->StopMovementImmediately();
+            SetActorLocation({-2480,0,93},false,nullptr,ETeleportType::TeleportPhysics);
+            ArtCamera({-1800,-770,634},{-2400,0,0},65);
+        }
+        if (Frame<12) return;
+        if (Frame>=282)
+        {
+            if (Progress.Phase!=PondPhase::Exposed || Wet>0 || WaterContact.Active() || GetActorLocation().X<-4000)
+                UE_LOG(LogTemp,Error,TEXT("JC_FAIL dry bridge state"));
+            UE_LOG(LogTemp,Display,TEXT("JC_TABO_END frames=270 active=%d"),int(MovingPool!=nullptr));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        const FString Folder=FPaths::ProjectSavedDir()/
+            (JinCiGarden::Variant().Tabo ? TEXT("Tabo/after") : TEXT("Tabo/before"));
+        UE_LOG(LogTemp,Display,TEXT("JC_TABO_VIEW frame=%d x=%.2f z=%.2f warning=%d wet=%.3f drain=%.3f"),
+            Frame-12,GetActorLocation().X,GetActorLocation().Z,int(WaterContact.Warning),Wet,Drain);
+        FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("Tabo_%04d.png"),Frame-12),false,false);
+        return;
+    }
     if (Stage==437 || Stage==438)
     {
         struct FView { const TCHAR* Name; FVector Eye,Target; float Fov; };

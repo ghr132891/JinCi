@@ -556,6 +556,23 @@ class GardenTest(unittest.TestCase):
             with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "巨鲵"):
                 check.inspect_newt("cistern", invalid)
 
+    def test_wake_contact(self):
+        def event(slot,warning,wet,x,z,active):
+            return line(2,f"JC_TABO slot={slot} warning={warning} wet={wet} tide=125.00 x={x}.0 y=0.0 z={z}.0 active={active} bound={active}")
+        approach=event(1,1,0,-3250,242,1)
+        splash=event(0,0,1,-2996,92,1)
+        walk=event(2,0,1,-2900,92,1)
+        dry=event(-1,0,0,-2700,92,0)
+        log=approach+splash+walk+dry
+        check.inspect_wake("walk",log)
+        check.inspect_wake("linger",log+approach+event(-1,1,0,-3230,242,0))
+        check.inspect_wake("old",log.replace("bound=1","bound=0"),rendered=False)
+        for bad in ("",log+line(2,"JC_TABO broken"),splash+walk+dry,approach+splash+dry,
+                    log.replace("bound=1","bound=0"),log.replace("x=-3250","x=-2999"),
+                    log.replace("tide=125","tide=-112"),approach+walk+splash+dry):
+            with self.assertRaisesRegex(ValueError,"鱼沼"):
+                check.inspect_wake("walk",bad)
+
     def test_baixi_grove(self):
         records = [line(1,f"JC_BAIXI tile={i}_{j} tips=M_BaixiTips shade=SM_BaixiShade_{i}_{j} collision=0 old=0")
                    for i in range(3) for j in range(2)]
