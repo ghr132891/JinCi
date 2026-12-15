@@ -559,6 +559,8 @@ class GardenTest(unittest.TestCase):
     def test_baixi_grove(self):
         records = [line(1,f"JC_BAIXI tile={i}_{j} tips=M_BaixiTips shade=SM_BaixiShade_{i}_{j} collision=0 old=0")
                    for i in range(3) for j in range(2)]
+        records += [line(1,f"JC_XIUZHI tile={k} collision=0 shadow={int(not k.startswith('Ridge_'))} old=0")
+                    for k in ("South","Ridge_N","West_0","West_1","Ridge_E0","Ridge_E1")]
         tiles = "".join(reversed(records))
         check.inspect_grove("legacy","",legacy=True)
         travel = "".join(line(2,f"JC_{label}_SHADE visible={v} active={v*n}")
@@ -568,7 +570,8 @@ class GardenTest(unittest.TestCase):
             check.inspect_grove("legacy",tiles,legacy=True)
         for bad in (tiles+records[0],tiles.replace(records[2],""),tiles.replace("collision=0","collision=1"),
                     tiles.replace("old=0","old=1"),tiles.replace("Shade_2_1","Shade_1_1"),
-                    tiles.replace("M_BaixiTips","M_Spray")):
+                    tiles.replace("M_BaixiTips","M_Spray"),tiles.replace("shadow=0","shadow=1"),
+                    tiles.replace(records[-1],""),tiles+records[-1]):
             with self.assertRaisesRegex(ValueError,"柏林"):
                 check.inspect_grove("court",bad)
         for bad in ("",travel.replace("active=6","active=5"),travel.replace("GROVE_SHADE visible=0 active=0","GROVE_SHADE visible=0 active=6")):

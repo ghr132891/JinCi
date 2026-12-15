@@ -141,6 +141,22 @@ void ACourtRunner::BeginPlay()
         if (Part->GetStaticMesh() && Part->GetStaticMesh()->GetPathName().StartsWith(TEXT("/Game/Detail/Geometry/")))
         {
             const FString MeshName=Part->GetStaticMesh()->GetName();
+            if (JinCiGarden::Variant().Xiuzhi && Part->IsVisible() &&
+                MeshName.StartsWith(TEXT("SM_Grove_")) && !MeshName.StartsWith(TEXT("SM_Grove_Court_")))
+            {
+                const FString Key=MeshName.RightChop(9);
+                if (auto* TrimmedGrove=LoadObject<UStaticMesh>(nullptr,*(TEXT("/Game/Xiuzhi/SM_Xiuzhi_")+Key)))
+                {
+                    auto* View=PondDisplay(Part,TrimmedGrove);
+                    View->SetCastShadow(Part->CastShadow);
+                    Part->SetCastShadow(false);
+                    Part->SetVisibility(false);
+                    CourtDecor.Add(View);
+                    UE_LOG(LogTemp,Display,TEXT("JC_XIUZHI tile=%s collision=%d shadow=%d old=%d"),
+                        *Key,int(View->GetCollisionEnabled()),int(View->CastShadow),int(Part->IsVisible()));
+                    continue;
+                }
+            }
             // Only the six interior tiles share this topology. Preserve the
             // map owner, UVs, transforms and all original collision settings.
             if (JinCiGarden::Variant().Baixi && Part->IsVisible() && Part->CastShadow &&

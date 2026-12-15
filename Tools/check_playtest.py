@@ -450,6 +450,10 @@ def inspect_grove(name, log, *, legacy=False, travel=False):
                 for k in keys]
     rows = re.findall(r"\bJC_BAIXI [^\r\n]+",log)
     require(not rows if legacy else sorted(rows)==expected, f"{name} 柏林分区、材质或碰撞异常")
+    border = [f"JC_XIUZHI tile={k} collision=0 shadow={int(not k.startswith('Ridge_'))} old=0"
+              for k in ("Ridge_E0","Ridge_E1","Ridge_N","South","West_0","West_1")]
+    outside = re.findall(r"\bJC_XIUZHI [^\r\n]+",log)
+    require(not outside if legacy else sorted(outside)==border, f"{name} 外圈柏林修枝、投影或碰撞异常")
     if travel:
         states = re.findall(r"\bJC_GROVE_SHADE [^\r\n]+",log)
         wanted = [s.replace("JC_COURT_SHADE","JC_GROVE_SHADE").replace("active=5","active=6")

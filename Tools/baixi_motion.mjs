@@ -26,3 +26,20 @@ for(const name of ['Play','Fork','Needles','Fan','Ridge','Top','Tiles','Floor','
   if(name==='Floor')assert(delta>.25 && delta<20,'Ground shadow coverage');
   console.log(name,delta.toFixed(3));
 }
+
+// Follow the small patch of west wall that was pierced by a low bough.
+const darkWall=async (name,t)=>{
+  const region={left:Math.round(525-37*t),top:Math.round(425+17*t),width:54,height:35};
+  const pixels=await sharp('Saved/Baixi/'+name+'.png').extract(region).greyscale().raw().toBuffer();
+  return pixels.filter(v=>v<44).length;
+};
+const oldWall=await darkWall('before/Walk',0);
+const newWall=await darkWall('after/Walk',0);
+assert(oldWall>=35 && newWall<=3,'West wall clearance');
+let worst=0;
+for(let i=180;i<270;i++){
+  const t=(i-180)/89;
+  worst=Math.max(worst,await darkWall('reel/Baixi_'+String(i).padStart(4,'0'),t*t*(3-2*t)));
+}
+assert(worst<=3,'Bough appears during the approach');
+console.log('West wall, dark pixels before / after / worst of 90',oldWall,newWall,worst);

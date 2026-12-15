@@ -7,6 +7,26 @@
 - **南院**　草穗和浅色花灌木集中于水岸，三座小池外围用山石收边。两杯、石拱门与三块刻度碑前保留操作空间。
 - **主庭院**　以既有古柏为主，只为献殿台脚、廊下与池沿补少量地被，避开桥面和退水区域。
 
+## 1.86 修枝 · 外圈与白墙
+
+从回廊向西走，旧版白墙中央有一截枝叶。追溯到 `West_0` 第五株柏树，低枝抵达 X = −5782 厘米，比西墙内表面（X = −5880 厘米）向院内伸出约 98 厘米。修整后墙面连续，檐下可以看到完整的墙头和越过屋瓦的树冠。
+
+[外圈导出](../Tools/grove_tiles.py)使用 [修枝算法](../Tools/xiuzhi.py)，按每面墙的朝向收拢低枝。西侧两个分区各调整 1 株，南侧 6 株，北侧 8 株，东侧两区分别 3 株和 1 株。120 株外圈柏树共调整 20 株，保留所有树根、纹理坐标、顶点色和 149,760 个三角形。对外圈全部 72,240 个原始多边形逐面检查，每个面要么整体高于 900 厘米，要么所有顶点在同一侧墙内表面以外至少 50 厘米。该检查针对静态网格，风动另用实机复拍检查。
+
+[导入脚本](../Tools/xiuzhi_import.py)在独立目录核对三角形数、材质槽和碰撞，首次创建时追加 `-JinCiXiuzhiApply`。运行时保留西、南两侧原有投影，北、东侧 83 株远树仍关闭投影。开发参数 `-JinCiOldXiuzhi` 只关闭外圈修整，`-JinCiOldBaixi` 同时关闭内圈细化。
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup Art/JinCi_Detail.blend --python-exit-code 1 -P Tools/grove_tiles.py -- --xiuzhi
+E="/Users/Shared/Epic Games/UE_5.9/Engine"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+    -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail \
+    -run=pythonscript -script="$PWD/Tools/xiuzhi_import.py" \
+    -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+bash Tools/baixi_study.sh
+```
+
+在 `Saved/Baixi` 对照 `before/Walk.png` 和 `after/Walk.png`，再检查短片最后 90 帧。[图像检查](../Tools/baixi_motion.mjs)跟随镜头取白墙上 54 × 35 像素的区域。固定机位中灰度低于 44 的像素由 87 个降至 0 个，推进过程中单帧最多 0 个。这是当前机位和日照的局部检查。
+
 ## 1.85 柏隙 · 鱼沼柏林
 
 从献殿向屋脊看，叶丛之间可以看到天光和粗枝。走进廊下，枝梢迎风，枝根留在木质分叉上。原场景的 191 株柏树中，这一版重做鱼沼内圈的 71 株，外圈 120 株沿用原有模型。
