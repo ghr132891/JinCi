@@ -1826,3 +1826,28 @@ bash Tools/benchmark.sh QiuyingOld2 oldqiuying
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/QiuyingOld{1,2}.csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/QiuyingNew{1,2}.csv
 ```
+
+## 1.80 量泉 · 南院双杯
+
+UE 5.9.0 Mac Development，Apple M4、24 GB、Metal，1920 × 1080。机位位于 (−16105, −5510, 4030) 厘米，朝向 (−16100, −5934, 3785)，水平视野 51°。关闭输入、存档、HUD、垂直同步与帧率上限。静态版和连续引水版使用同一庭院、植被及阴影设置。新版每轮演示结束后自动开始下一轮，在同一机位测量填充、流动及停流过程。采集时不输出截图。
+
+每轮采集 520 帧，预热 120 帧。依次测量旧版、新版、新版、旧版，每种状态合并 800 帧。
+
+| 场景 | 平均帧时（毫秒） | 平均 FPS | P95（毫秒） | GPU（毫秒） | 游戏线程（毫秒） |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1.79 静态铜杯 | 11.67 | 85.68 | 13.26 | 11.05 | 1.24 |
+| 1.80 连续引水 | 11.74 | 85.19 | 13.31 | 11.10 | 1.50 |
+
+游戏线程均值增加 0.26 毫秒。旧版两轮的平均帧时分别为 11.73、11.61 毫秒，新版为 11.78、11.70 毫秒。两组合并帧时差 0.07 毫秒，小于旧版两轮的差值。该结果仅适用于南院近景，不能据此估算整条路线的帧率。新版第一轮第 282 帧的 GPU 场景实例计数为 0，帧时 11.64 毫秒，GPU 时间 11.09 毫秒。保留此帧，其余 1,599 帧的实例计数均为 4,886。
+
+[双杯玩法与实机机位](Liangquan.md) · 复测时请使用未占用的采集名。
+
+```bash
+set -e
+bash Tools/benchmark.sh LiangquanOld1 oldliangquan
+bash Tools/benchmark.sh LiangquanNew1 liangquan
+bash Tools/benchmark.sh LiangquanNew2 liangquan
+bash Tools/benchmark.sh LiangquanOld2 oldliangquan
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/LiangquanOld{1,2}.csv
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/LiangquanNew{1,2}.csv
+```

@@ -991,10 +991,11 @@ void ATempleWalk::Build()
     Box({-16100,-5967,41},{510,205,82},SlateTrim);
     Box({-16100,-5967,88},{534,234,18},Chalk);
     Solid({-16100,-5967,48},{522,217,96});
+    if (Style.Liangquan) BuildMeasure();
     for (double S : {-1.,1.})
     {
-        const double Size=S<0 ? 1.51 : 1.03;
-        Place(Vessel,{-16100+S*111,-5934,97},FVector(Size),Turn(90));
+        if (!MeasureSurface)
+            Place(Vessel,{-16100+S*111,-5934,97},FVector(S<0 ? 1.51 : 1.03),Turn(90));
         Place(Lamp,{-16100+S*350,-5998,0},FVector(.97));
     }
     Light({-16100,-5830,289},Cool,1530,503);

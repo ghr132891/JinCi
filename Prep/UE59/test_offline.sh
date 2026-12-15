@@ -10,6 +10,8 @@ xcrun --sdk macosx clang++ -std=c++17 -Wall -Wextra -Werror -pedantic test_pond.
 "$work/pond"
 xcrun --sdk macosx clang++ -std=c++17 -Wall -Wextra -Werror -pedantic test_resonance.cpp -o "$work/pond"
 "$work/pond"
+xcrun --sdk macosx clang++ -std=c++17 -Wall -Wextra -Werror -pedantic test_spring_lesson.cpp -o "$work/pond"
+"$work/pond"
 xcrun --sdk macosx clang++ -std=c++17 -Wall -Wextra -Werror -pedantic test_undercurrent.cpp -o "$work/pond"
 "$work/pond"
 xcrun --sdk macosx clang++ -std=c++17 -Wall -Wextra -Werror -pedantic test_canopy.cpp -o "$work/pond"

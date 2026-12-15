@@ -58,7 +58,7 @@ private:
     friend class ACourtHUD;
     enum class Action { None, Lift, Switch, Lower, Up, Wedge, Pillar, Enter, Unbind, Rotate, Cups,
         FirstDown, FirstUp, SecondDown, SecondUp, Pump, Raise, Descend, SideDoor, LeaveSide, Plunge,
-        Gallery, LeaveGallery, Unknot, QuietBird, Unseal, Latch, FlushTile, WaitFlow, ToCourt, ToWalk, Rubbing };
+        Gallery, LeaveGallery, Unknot, QuietBird, Unseal, Latch, FlushTile, WaitFlow, ToCourt, ToWalk, Rubbing, Measure };
     Action Nearby() const;
     FString Prompt() const;
     FString Objective() const;
@@ -247,6 +247,7 @@ private:
     UPROPERTY()
     TArray<TObjectPtr<class UStaticMeshComponent>> Pieces;
 #if !UE_BUILD_SHIPPING
+    bool MeasureBench=false;
     bool WaterPair=false,ShadowPair=false,CanopyPair=false,PaperPair=false,RoofPair=false,TrackPair=false,ProfileTrim=false;
 #endif
     int32 Stage=0, TestInput=0;

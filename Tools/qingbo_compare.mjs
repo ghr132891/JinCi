@@ -557,6 +557,7 @@ async function cameraLog(side) {
     if (yihe || modern) {
       const legacy = flags.filter(f => f.startsWith('-jinciold'));
       // Early 1.55 captures predate the new range switch.
+      if (qiuying && legacy[0] === '-jincioldliangquan') legacy.shift();
       if (qiuzhi && !qiuying && legacy[0] === '-jincioldqiuying') legacy.shift();
       if (yanbo && !qiuzhi && legacy[0] === '-jincioldqiuzhi') legacy.shift();
       if (yunbo && !yanbo && legacy[0] === '-jincioldyanbo') legacy.shift();

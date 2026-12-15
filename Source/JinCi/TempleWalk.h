@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "SpringLesson.h"
 #include "TempleWalk.generated.h"
 
 class UStaticMesh;
@@ -18,6 +19,11 @@ public:
     ATempleWalk();
     void Build();
     bool Ready() const;
+    bool HasMeasures() const { return MeasureSurface!=nullptr; }
+    bool NearMeasures(FVector Position) const;
+    bool StartMeasure() { return MeasureSurface && Demo.Begin(); }
+    bool AdvanceMeasure(float Dt);
+    const JinCi::SpringLesson& Measure() const { return Demo; }
     void ReflectPaper(const FTransform& Pose);
     void UpdateApron(FVector Position,bool Grounded,float Dt);
 #if !UE_BUILD_SHIPPING
@@ -26,6 +32,11 @@ public:
 #endif
 
 private:
+    JinCi::SpringLesson Demo;
+    void BuildMeasure();
+    void DrawMeasure();
+    UPROPERTY(Transient)
+    TObjectPtr<class UProceduralMeshComponent> MeasureSurface;
     UPROPERTY()
     TArray<TObjectPtr<UStaticMesh>> Shapes;
     UPROPERTY()

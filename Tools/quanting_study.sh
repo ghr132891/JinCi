@@ -15,7 +15,7 @@ case "${2:-}:$side" in
     --qiuying:before|--qiuying:after|--qiuying:serial)
         edition=Qiuying; version=1.79
         tree=SM_BaiyinCypress; grove=M_LintingGrove; water=M_QiuyingWater
-        opts+=(-JinCiQiuyingStudy)
+        opts+=(-JinCiOldLiangquan -JinCiQiuyingStudy)
         if [[ $side == before ]]; then
             opts+=(-JinCiOldQiuying); water=M_YanboWater
             if [[ ${JINCI_BAKE_TREES:-0} == 1 ]]; then

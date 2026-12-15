@@ -100,7 +100,9 @@ void ACourtRunner::LessonStep(float Dt,bool Hit)
         if (FMath::Abs(Loc.Y-Y)<780 && Loc.X>=-16950 && Loc.X<=-8450 && Intro.Learn(Id))
         {
             Sound(Cue::Chime,Loc);
-            Flash(Id ? TEXT("南院  ·  互倒到杯空或杯满才停") : TEXT("北院  ·  按住 Ctrl 缓行，瓦声更轻"),3.6f);
+            Flash(Id ? (WalkIn && WalkIn->HasMeasures() ?
+                TEXT("南院  ·  两只铜杯，试试泉水何时停") : TEXT("南院  ·  互倒到杯空或杯满才停")) :
+                TEXT("北院  ·  按住 Ctrl 缓行，瓦声更轻"),3.6f);
             UE_LOG(LogTemp,Display,TEXT("JC_YARD id=%d"),Id);
         }
     }
@@ -109,6 +111,7 @@ void ACourtRunner::LessonStep(float Dt,bool Hit)
 FString ACourtRunner::ApproachGoal() const
 {
     const auto At=GetActorLocation();
+    if (WalkIn && WalkIn->NearMeasures(At)) return TEXT("观察双杯水位，或沿院墙继续前行");
     if (At.X<-28300) return TEXT("循石道前行，查看渠尺");
     if (At.X<-23600) return TEXT("跨过三道浅渠，前往水镜台");
     if (At.X<-20600) return TEXT("沿石道靠近青衣纸偶");
@@ -180,9 +183,18 @@ void ACourtRunner::WalkTest(float Dt)
     case 4: Walk(-19760,0); break;
     case 5: Walk(-16100,0); break;
     case 6: Walk(-16100,Y); break;
-    case 7: Walk(-9200,Y); break;
+    case 7:
+        if (SneakTest && WalkIn->HasMeasures() && !WalkIn->Measure().Played)
+        {
+            if (Nearby()!=Action::Measure) { Fail(); return; }
+            Use();
+            if (!WalkIn->Measure().Busy) { Fail(); return; }
+        }
+        Walk(-9200,Y);
+        break;
     case 8: Walk(-9200,0); break;
     case 9:
+        if (SneakTest && WalkIn->HasMeasures() && (WalkIn->Measure().Busy || WalkIn->Measure().Small!=3.)) { Fail(); return; }
         if (Reach(-7060,0) && Nearby()==Action::ToCourt) { Use(); Next(); }
         break;
     case 10:

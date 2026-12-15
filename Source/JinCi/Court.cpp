@@ -1,4 +1,5 @@
 #include "Court.h"
+#include "InputKeyEventArgs.h"
 #include "WaterPalace.h"
 #include "RafterGallery.h"
 #include "GateProcession.h"
@@ -374,7 +375,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiTarnStudy")) ? 170 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiLiangquanStudy")) ? 430 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiTarnStudy")) ? 170 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiCuiyuReel")) ? 423 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiShuyingStudy")) ? 422 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiQiuyingStudy")) ? 418 :
@@ -533,6 +535,11 @@ void ACourtRunner::BeginPlay()
             if (TrackPair)
             {
                 UE_LOG(LogTemp,Display,TEXT("JC_TRACK paper frames=100"));
+            }
+            else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiLiangquanBench")))
+            {
+                MeasureBench=WalkIn && WalkIn->HasMeasures();
+                ArtCamera({-16105,-5510,4030},{-16100,-5934,3785},51);
             }
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiQiuyingBench")))
                 ArtCamera({-12390,4290,3777},{-15058,4740,3150},47);
@@ -783,6 +790,8 @@ ACourtRunner::Action ACourtRunner::Nearby() const
     if (WalkIn)
     {
         if (NearPage()>=0) return Action::Rubbing;
+        if (WalkIn->NearMeasures(GetActorLocation()) && GetCharacterMovement()->IsMovingOnGround())
+            return Action::Measure;
         return GetCharacterMovement()->IsMovingOnGround() &&
             FVector::Dist(GetActorLocation(),River::Exit+FVector(0,0,90))<265 ? Action::ToCourt : Action::None;
     }
@@ -866,6 +875,13 @@ void ACourtRunner::Use()
     switch (Act)
     {
     case Action::Rubbing: CollectPage(); return;
+    case Action::Measure:
+        if (WalkIn->StartMeasure())
+        {
+            Sound(Cue::Splash,GetActorLocation(),.65f);
+            UE_LOG(LogTemp,Display,TEXT("JC_LIANGQUAN_START large=%d"),WalkIn->Measure().Start);
+        }
+        return;
     case Action::ToCourt:
         CloseApproach();
         Pass(River::Home,0,TEXT("献殿  ·  沿左侧青色风场登廊"));
@@ -972,6 +988,12 @@ FString ACourtRunner::Prompt() const
     case Action::Cups: return TEXT("E    双杯引水");
     case Action::ToWalk: return TEXT("E    回访水镜台与两院");
     case Action::ToCourt: return TEXT("E    进入献殿");
+    case Action::Measure:
+    {
+        const auto& Cups=WalkIn->Measure();
+        if (Cups.Busy) return FString::Printf(TEXT("引泉中    大杯 %.1f / 5    小杯 %.1f / 3"),Cups.Large,Cups.Small);
+        return Cups.Played ? TEXT("E    换个水量再试") : TEXT("E    试引泉水");
+    }
     case Action::Rubbing:
     {
         const int Id=NearPage();
@@ -1424,6 +1446,16 @@ void ACourtRunner::Advance(float Dt)
     {
         Reduce(Passage);
         LessonStep(Dt,Impact && Spirit.Aim==23);
+        if (WalkIn->AdvanceMeasure(Dt))
+        {
+            const auto& Cups=WalkIn->Measure();
+            if (WalkIn->NearMeasures(GetActorLocation()))
+            {
+                Sound(Cue::Clear,GetActorLocation(),.55f);
+                Flash(Cups.TargetSmall==3 ? TEXT("小杯已满，泉流自止") : TEXT("大杯已空，泉流自止"),2.2f);
+            }
+            UE_LOG(LogTemp,Display,TEXT("JC_LIANGQUAN_STOP large=%d small=%d"),Cups.TargetLarge,Cups.TargetSmall);
+        }
         if (Locked>=0 && !CanSee(Locked,850)) Locked=-1;
         if (Sliding && Spirit.Ready()) Move->StopMovementImmediately();
         return;
@@ -1758,6 +1790,8 @@ void ACourtRunner::Tick(float Dt)
     if (FixedView) PC->SetControlRotation(FRotator(-10,0,0));
     else if ((!Testing || ArchiveTest || GamepadTest) && !Capturing) Controls(*PC,Dt);
 #if !UE_BUILD_SHIPPING
+    if (FixedView && MeasureBench && WalkIn && !WalkIn->Measure().Busy)
+        WalkIn->StartMeasure();
     if (FixedView && WalkIn && (WaterPair || ShadowPair || CanopyPair || PaperPair || RoofPair))
     {
         if (TrackPair)
@@ -2056,6 +2090,60 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
 #if !UE_BUILD_SHIPPING
+    if (Stage==430)
+    {
+        const int Frame=TestInput++;
+        const bool Old=FParse::Param(FCommandLine::Get(),TEXT("JinCiOldLiangquan"));
+        auto* PC=CastChecked<APlayerController>(Controller);
+        if (!Frame)
+        {
+            ReturnToStart(true);
+            OpenApproach(false);
+            SetActorLocation({-16100,-5560,3692.15},false,nullptr,ETeleportType::TeleportPhysics);
+            PC->SetControlRotation(FRotator(-15,-90,0));
+        }
+        if (!WalkIn)
+        {
+            UE_LOG(LogTemp,Error,TEXT("JC_FAIL south court"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        const auto Folder=FPaths::ProjectSavedDir()/(Old ? TEXT("Liangquan/before") : TEXT("Liangquan/after"));
+        if (Frame==30) FScreenshotRequest::RequestScreenshot(Folder/TEXT("Play.png"),false,false);
+        if (Frame==34)
+        {
+            if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+            SetActorHiddenInGame(true);
+            ArtCamera({-16105,-5510,4030},{-16100,-5934,3785},51);
+        }
+        if (Frame==184) ArtCamera({-15950,-5630,3980},{-16090,-5934,3780},60);
+        if (!Old)
+        {
+            if (PC->WasInputKeyJustPressed(EKeys::E)) Controls(*PC,Dt);
+            if (Frame==56 || Frame==92 || Frame==189)
+                PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::E,IE_Pressed,1.f));
+            if (Frame==57 || Frame==93 || Frame==190)
+                PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::E,IE_Released,0.f));
+            const auto& Cups=WalkIn->Measure();
+            if ((Frame==178 && (Cups.Busy || Cups.Large!=2. || Cups.Small!=3.)) ||
+                (Frame==314 && (Cups.Busy || Cups.Large!=0. || Cups.Small!=2.)) ||
+                Puzzle.Large || Puzzle.Small || Measuring)
+            {
+                UE_LOG(LogTemp,Error,TEXT("JC_FAIL measure frame=%d action=%d large=%.2f small=%.2f"),
+                       Frame,int(Nearby()),Cups.Large,Cups.Small);
+                FPlatformMisc::RequestExit(false);
+                return;
+            }
+        }
+        if (Frame>=50 && Frame<320 && (!Old || Frame==114 || Frame==242))
+            FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("Flow_%04d.png"),Frame-50),false,false);
+        if (Frame==324)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_LIANGQUAN_PROOF old=%d clue=%d"),int(Old),int(Intro.Knows(1)));
+            FPlatformMisc::RequestExit(false);
+        }
+        return;
+    }
     if (Stage==420)
     {
         // Bake only the upper hemisphere. The extra two degrees on each side

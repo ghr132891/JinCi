@@ -509,6 +509,12 @@ def main(*, scene_only=False):
                           f"JC_PALACE_COMPLETE plunge={dive}", "JC_RAFTERS_COMPLETE order=" + order,
                           f"JC_ENDING_LOAD used={used} prepared=3", "JC_PRIOR_JOURNAL versions=1,2,3",
                           "JC_PASS full court traversal")
+        if name=="sneak":
+            start = log.find("JC_LIANGQUAN_START large=5")
+            stop = log.find("JC_LIANGQUAN_STOP large=2 small=3")
+            require(0 < start < stop < log.index("JC_WALK_COMPLETE") and
+                    log.count("JC_LIANGQUAN_START")==log.count("JC_LIANGQUAN_STOP")==1,
+                    "南院引泉未正常停流，或离开双杯后反复触发")
         inspect_crossing(name, log)
         inspect_walk_shadows(name, log)
         inspect_canopies(name, log)
