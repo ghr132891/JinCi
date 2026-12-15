@@ -490,6 +490,12 @@ def inspect_stairs(name,log, *, enabled=True):
     require(actual==(wanted if enabled else []),f"{name} 鱼沼踏步水面缺失、尺寸或碰撞异常")
 
 
+def inspect_yurun(name, log, *, enabled=True):
+    bound = re.findall(r"\bJC_YURUN [^\r\n]+",log)
+    expected = ["JC_YURUN surfaces=3 material=M_YurunStone"] if enabled else []
+    require(bound==expected, f"{name} 飞梁石材实例绑定异常")
+
+
 def inspect_zhijin(name, log, *, enabled=True, travel=False, hud=None):
     signs = re.findall(r"\bJC_ZHIJIN [^\r\n]+", log)
     expected = ["JC_ZHIJIN seals=3 triangles=2728 collision=0"] if enabled else []
@@ -696,6 +702,7 @@ def main(*, scene_only=False):
         inspect_yindeng(name,log)
         inspect_fenting(name,log)
         inspect_zhijin(name,log,travel=True)
+        inspect_yurun(name,log)
         inspect_stairs(name,log)
         arrivals = re.findall(r"JC_WELL splash=1 t=(\d+\.\d+)", log)
         require(len(arrivals) == 1 and 1.244 <= float(arrivals[0]) <= 1.28 and
@@ -739,6 +746,7 @@ def main(*, scene_only=False):
     inspect_yindeng("proof",proof)
     inspect_fenting("proof",proof)
     inspect_zhijin("proof",proof,hud=[0])
+    inspect_yurun("proof",proof)
     inspect_court_shadows("proof",proof,travel=True)
     inspect_grove("proof",proof,travel=True)
     view = re.search(r"JC_LOFT_VIEW eye_x=([\d.]+) player_x=([\d.]+)", proof)

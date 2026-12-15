@@ -2306,3 +2306,29 @@ for variant in Old New; do
     python3 -B Tools/frame_report.py --fixed-view --pool "${base}1.csv" "${base}2.csv"
 done
 ```
+
+## 1.97 余润 · 飞梁石材
+
+苹果 M4、24 GB，UE 5.9 Mac Development，Metal，1920 × 1080 窗口。桥心低水位固定机位朝向正殿，保留桥卫、铜嵌和方向针。只切换飞梁石材。每轮关闭输入、存档、垂直同步和帧率上限，取 520 帧中的后 400 帧。按旧、新、新、旧采集，每组 800 帧。该机位只反映退水后的绘制成本。[退水过程的逐帧核对](Surfaces.md)另列。
+
+| 飞梁石材 | 平均帧时（毫秒） | FPS | P95（毫秒） | GPU（毫秒） | 超过 16.67 毫秒的帧数 | 最长帧（毫秒） |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1.96 固定高度着色 | 18.20 | 54.94 | 18.62 | 17.66 | 800 | 20.85 |
+| 1.97 余润 | 18.20 | 54.93 | 18.64 | 17.66 | 800 | 19.78 |
+
+两轮原版平均帧时分别为 18.26 和 18.14 毫秒，新版为 18.24 和 18.17 毫秒。合并后两组平均帧时和 GPU 时间在两位小数精度下相同，新版 P95 高 0.02 毫秒。该机位仍未达到稳定 60 FPS，不能据此推断移动镜头或其他机器的帧率。
+
+复测时用未占用的采集名。
+
+```bash
+set -e
+export JINCI_BENCH_OFFSCREEN=0
+bash Tools/benchmark.sh YurunRepeatOld1 oldyurun
+bash Tools/benchmark.sh YurunRepeatNew1 yurun
+bash Tools/benchmark.sh YurunRepeatNew2 yurun
+bash Tools/benchmark.sh YurunRepeatOld2 oldyurun
+for variant in Old New; do
+    base="Saved/Refine/YurunRepeat$variant"
+    python3 -B Tools/frame_report.py --fixed-view --pool "${base}1.csv" "${base}2.csv"
+done
+```

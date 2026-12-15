@@ -11,8 +11,9 @@ case "${1:---qianjie}" in
     --taijing) series=Taijing; study=(-JinCiTaijingStudy -JinCiOldYindeng) ;;
     --yindeng) series=Yindeng; study=(-JinCiYindengStudy -JinCiOldFenting) ;;
     --fenting) series=Fenting; study=(-JinCiFentingStudy -JinCiOldZhijin) ;;
-    --zhijin) series=Zhijin; study=(-JinCiZhijinStudy) ;;
-    *) echo 'Use --qianjie, --huitan, --yuanjie, --fengsui, --taijing, --yindeng, --fenting or --zhijin'; exit 2 ;;
+    --zhijin) series=Zhijin; study=(-JinCiZhijinStudy -JinCiOldYurun) ;;
+    --yurun) series=Yurun; study=(-JinCiYurunStudy) ;;
+    *) echo 'Use --qianjie, --huitan, --yuanjie, --fengsui, --taijing, --yindeng, --fenting, --zhijin or --yurun'; exit 2 ;;
 esac
 base=Saved/$series
 mkdir -p "$base"/{before,after}
@@ -31,6 +32,7 @@ for side in after before; do
         -JinCiPortraits "${args[@]}" -benchmark -fps=30 -seconds=18 >"$log" 2>&1
     case "$series" in
         Yuanjie) grep 'JC_YUANJIE_END' "$log" ;;
+        Yurun) grep 'JC_YURUN_END' "$log" ;;
         Zhijin) grep 'JC_ZHIJIN_END' "$log" ;;
         Fenting) grep 'JC_FENTING_END' "$log" ;;
         Yindeng) grep 'JC_YINDENG_END' "$log" ;;
@@ -40,7 +42,10 @@ for side in after before; do
     esac
     if grep -Eq 'JC_FAIL|Fatal error:|: Error:|Failed to compile Material|missing usage flag' "$log"; then exit 1; fi
 done
-if [[ $series == Zhijin ]]; then
+if [[ $series == Yurun ]]; then
+    python3 -B Tools/yurun_check.py
+    node Tools/yurun_motion.mjs
+elif [[ $series == Zhijin ]]; then
     python3 -B Tools/zhijin_check.py
     node Tools/zhijin_guide.mjs
 elif [[ $series == Fenting ]]; then
@@ -89,6 +94,10 @@ elif [[ $series == Yindeng ]]; then
 elif [[ $series == Fenting ]]; then
     "$base/encode" "$base/after" "$take/compare.mp4" "$series" 270 --compare "$base/before" \
         '1.94　整院地被' '1.95　分庭'
+    mv "$take/compare.mp4" "$base/compare.mp4"
+elif [[ $series == Yurun ]]; then
+    "$base/encode" "$base/after" "$take/compare.mp4" "$series" 270 --compare "$base/before" \
+        '1.96　原飞梁' '1.97　余润'
     mv "$take/compare.mp4" "$base/compare.mp4"
 elif [[ $series == Zhijin ]]; then
     "$base/encode" "$base/after" "$take/compare.mp4" "$series" 270 --compare "$base/before" \

@@ -556,6 +556,16 @@ class GardenTest(unittest.TestCase):
             with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "巨鲵"):
                 check.inspect_newt("cistern", invalid)
 
+    def test_bridge_tide(self):
+        stone = line(0, "JC_YURUN surfaces=3 material=M_YurunStone")
+        check.inspect_yurun("new", stone)
+        check.inspect_yurun("old", "", enabled=False)
+        for broken in ("", stone.replace("=3", "=2"), stone + stone, stone.replace("Yurun", "YuZhao")):
+            with self.assertRaises(ValueError):
+                check.inspect_yurun("broken", broken)
+        with self.assertRaises(ValueError):
+            check.inspect_yurun("old", stone, enabled=False)
+
     def test_bridge_guide(self):
         seals = line(0, "JC_ZHIJIN seals=3 triangles=2728 collision=0")
         show = line(2, "JC_ZHIJIN_SHOW visible=1 open=1")

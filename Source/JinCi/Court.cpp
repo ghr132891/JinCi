@@ -396,6 +396,26 @@ void ACourtRunner::BeginPlay()
             Floodable.Add(PondDisplay(Rails,Lattice));
             Floodable.Add(PondDisplay(Deck,Paving));
             CourtDecor.Append(Floodable);
+            if (JinCiGarden::Variant().Yurun)
+            {
+                // All three meshes retain their own wood, paint and bronze slots.
+                auto* Stone=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Yurun/M_YurunStone.M_YurunStone"));
+                if (Stone)
+                {
+                    auto* Film=UMaterialInstanceDynamic::Create(Stone,this);
+                    int32 Bound=0;
+                    for (auto& RefMesh:Floodable)
+                        if (auto* Piece=RefMesh.Get())
+                        {
+                            const int32 Slot=Piece->GetMaterialIndex(TEXT("Stone"));
+                            if (Slot==INDEX_NONE) continue;
+                            Piece->SetMaterial(Slot,Film);
+                            if (Piece->GetMaterial(Slot)==Film) ++Bound;
+                        }
+                    BridgeFinish=Film;
+                    UE_LOG(LogTemp,Display,TEXT("JC_YURUN surfaces=%d material=%s"),Bound,*Stone->GetName());
+                }
+            }
             auto* Bank=PondDisplay(Deck,Shore);
             if (YihePond) Bank->SetBoundsScale(1.005f);
             CourtDecor.Add(Bank);
@@ -585,7 +605,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiZhijinStudy")) ? 447 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiYurunStudy")) ? 448 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiZhijinStudy")) ? 447 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiFentingStudy")) ? 446 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiYindengStudy")) ? 445 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiTaijingStudy")) ? 444 :
@@ -989,6 +1010,7 @@ void ACourtRunner::Sync()
             {
                 const double Tide=Leaves->GetComponentLocation().Z;
                 if (auto* Finish=BankFinish.Get()) Finish->SetScalarParameterValue(TEXT("Waterline"),float(Tide));
+                if (auto* Finish=BridgeFinish.Get()) Finish->SetScalarParameterValue(TEXT("Waterline"),float(Tide));
                 for (auto& RefMesh:Floodable)
                     if (auto* Piece=RefMesh.Get())
                         Piece->SetHiddenInGame(Piece->Bounds.GetBox().Max.Z<Tide);
@@ -2487,6 +2509,46 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
 #if !UE_BUILD_SHIPPING
+    if (Stage==448)
+    {
+        const int Frame=TestInput++,Shot=Frame/120,TickInShot=Frame%120;
+        auto* PC=CastChecked<APlayerController>(Controller);
+        const bool Fitted=JinCiGarden::Variant().Yurun;
+        if (Shot>=3)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_YURUN_END frames=270"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        if (!TickInShot)
+        {
+            Progress.Phase=PondPhase::Exposed;
+            Drain=Shot==2 ? 0. : Court::Duration;
+            Sync();
+            SetActorLocationAndRotation(Shot ? FVector(-4200,0,505) : FVector(0,0,100),
+                FRotator::ZeroRotator,false,nullptr,ETeleportType::TeleportPhysics);
+            GetCharacterMovement()->StopMovementImmediately();
+            if (Shot)
+                if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+            if (Shot==1) ArtCamera({617,-182,118},{1152,23,0},62);
+            if (Shot==2) ArtCamera({-1213,-1220,260},{-1110,-268,-331},59);
+        }
+        const double T=FMath::Clamp(double(TickInShot-30)/89.,0.,1.);
+        if (!Shot) PC->SetControlRotation(FRotator(-13-16*FMath::SmoothStep(0.,1.,T),0,0));
+        if (Shot==2)
+        {
+            Drain=Court::Duration*T;
+            Sync();
+        }
+        if (TickInShot<30) return;
+        const int At=Shot*90+TickInShot-30;
+        UE_LOG(LogTemp,Display,TEXT("JC_YURUN_VIEW frame=%d shot=%d tide=%.2f material=%.2f"),
+            At,Shot,WaterLilies.IsValid() ? WaterLilies->GetComponentLocation().Z : -9999.,
+            BridgeFinish.IsValid() ? BridgeFinish->K2_GetScalarParameterValue(TEXT("Waterline")) : -9999.f);
+        const FString Folder=FPaths::ProjectSavedDir()/(Fitted ? TEXT("Yurun/after") : TEXT("Yurun/before"));
+        FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("Yurun_%04d.png"),At),false,false);
+        return;
+    }
     if (Stage==447)
     {
         const int Frame=TestInput++,Shot=Frame/120,TickInShot=Frame%120;
