@@ -556,6 +556,17 @@ class GardenTest(unittest.TestCase):
             with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "巨鲵"):
                 check.inspect_newt("cistern", invalid)
 
+    def test_descent_lighting(self):
+        lights = line(1, "JC_YINDENG lamps=2 arches=2 mouth=39.0 passage=178.0")
+        check.inspect_yindeng("old", "", enabled=False)
+        check.inspect_yindeng("new", lights + line(2, "JC_YINDENG_VIEW frame=0"))
+        with self.assertRaisesRegex(ValueError, "水宫入口"):
+            check.inspect_yindeng("old", lights, enabled=False)
+        for bad in ("", lights * 2, lights.replace("39.0", "650.0"), lights.replace("arches=2", "arches=1"),
+                    lights + line(2, "JC_YINDENG_SKIP original lights not found")):
+            with self.assertRaisesRegex(ValueError, "水宫入口"):
+                check.inspect_yindeng("invalid", bad)
+
     def test_fengsui(self):
         pair=line(1,"JC_FENGSUI site=0 triangles=15816 collision=0 material=M_Fengsui")
         pair+=line(1,"JC_FENGSUI site=1 triangles=14976 collision=0 material=M_Fengsui")

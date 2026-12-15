@@ -1,5 +1,7 @@
 #include "WaterPalace.h"
 #include "Undercurrent.h"
+#include "Engine/PointLight.h"
+#include "EngineUtils.h"
 #include "Components/PoseableMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Resonance.h"
@@ -475,9 +477,57 @@ void AWaterPalace::BuildCistern()
     Glow(O+FVector(0,-1130,295),Teal,2440,956);
 }
 
-void AWaterPalace::Build()
+void AWaterPalace::LightDescent()
+{
+    // Only the two map lights nearest the open stair. Leave the altar and
+    // puzzle lighting alone. Resolve both positions before changing either.
+    UPointLightComponent* Mouth=nullptr;
+    UPointLightComponent* Passage=nullptr;
+    for (TActorIterator<APointLight> It(GetWorld());It;++It)
+    {
+        auto* L=It->FindComponentByClass<UPointLightComponent>();
+        if (!L || L->Mobility!=EComponentMobility::Movable) continue;
+        const FVector P=L->GetComponentLocation();
+        if (P.Equals(FVector(0,-2950,-220),.1)) Mouth=L;
+        if (P.Equals(FVector(0,-3650,-220),.1)) Passage=L;
+    }
+    if (!Mouth || !Passage)
+    {
+        UE_LOG(LogTemp,Warning,TEXT("JC_YINDENG_SKIP original lights not found"));
+        return;
+    }
+
+    Mouth->SetIntensity(39.f);
+    Mouth->SetLightColor(FLinearColor(1.f,.71f,.43f));
+    Mouth->SetAttenuationRadius(532.f);
+    Passage->SetIntensity(178.f);
+    Passage->SetLightColor(FLinearColor(.61f,.81f,1.f));
+    Passage->SetAttenuationRadius(581.f);
+
+    // Dress the two existing door frames. Decor(Arch) would add another
+    // camera blocker. Keep the original passage width and collision owners.
+    for (double Y : {-2950.,-3650.})
+    {
+        auto* DoorFrame=Make(Arch);
+        DoorFrame->SetWorldTransform(FTransform(FRotator(0,90,0),FVector(0,Y,-700),FVector(.94,1.02,1.25)));
+        DoorFrame->SetCastShadow(false);
+    }
+    // Place the foot on tread 20 (80 cm run, 28 cm drop). Limit each pool
+    // of light to the stair, well below the top of the retaining wall.
+    for (int Sign : {-1,1})
+    {
+        const FVector Foot(Sign*238.,-2640.,-560.);
+        Decor(Lantern,Foot,90,.83);
+        Glow(Foot+FVector(-Sign*29.,0,100),Honey,154,327);
+    }
+    UE_LOG(LogTemp,Display,TEXT("JC_YINDENG lamps=2 arches=2 mouth=%.1f passage=%.1f"),
+        Mouth->Intensity,Passage->Intensity);
+}
+
+void AWaterPalace::Build(bool GuideDescent)
 {
     BuildShrine();
+    if (GuideDescent) LightDescent();
     BuildingFloor=2;
     BuildGallery();
     BuildingFloor=3;

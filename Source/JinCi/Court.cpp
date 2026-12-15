@@ -521,7 +521,7 @@ void ACourtRunner::BeginPlay()
         CollisionPosts.Add(Post);
     }
     PalaceActor=GetWorld()->SpawnActor<AWaterPalace>();
-    PalaceActor->Build();
+    PalaceActor->Build(Frame && Deck && JinCiGarden::Variant().Yindeng);
     Surface=GetWorld()->SpawnActor<AGateProcession>();
     Surface->Build();
     NotesActor=GetWorld()->SpawnActor<ARiverNotes>();
@@ -548,7 +548,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiTaijingStudy")) ? 444 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiYindengStudy")) ? 445 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiTaijingStudy")) ? 444 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiFengsuiStudy")) ? 443 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiYuanjieStudy")) ? 442 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiHuitanStudy")) ? 441 :
@@ -692,6 +693,16 @@ void ACourtRunner::BeginPlay()
                 ArtCamera({2250,3630,4720},{3050,4010,4190},78);
             else ArtCamera({1860,3840,4620},{2900,3950,4800},54);
             UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=rafters ready=%d input=0 save=0"),int(Gallery && Gallery->Ready()));
+        }
+        else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiYindengBench")))
+        {
+            Progress.Phase=PondPhase::Exposed;
+            Drain=Court::Duration;
+            Sync();
+            if (auto* PC=Cast<APlayerController>(Controller))
+                if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+            ArtCamera({143,-2090,-174},{-48,-2910,-512},67);
+            UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=descent open=%d input=0 save=0"),int(Routes(Progress).MainGate));
         }
         else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiColumnsBench")))
         {
@@ -2417,6 +2428,49 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
 #if !UE_BUILD_SHIPPING
+    if (Stage==445)
+    {
+        const int Frame=TestInput++,Shot=Frame/120,TickInShot=Frame%120;
+        auto* PC=CastChecked<APlayerController>(Controller);
+        if (Shot>=3)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_YINDENG_END frames=270"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        if (!TickInShot)
+        {
+            if (!Shot)
+            {
+                Progress.Phase=PondPhase::Exposed;
+                Drain=Court::Duration;
+                Sync();
+                SetActorLocationAndRotation({0,-1620,-101},FRotator(0,-90,0),false,nullptr,ETeleportType::TeleportPhysics);
+                PC->SetControlRotation(FRotator(-23,-90,0));
+            }
+            if (Shot==1)
+            {
+                if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+                SetActorLocation({-4200,0,505},false,nullptr,ETeleportType::TeleportPhysics);
+                for (TActorIterator<ACameraActor> It(GetWorld());It;++It)
+                    if (It->GetActorLocation().Equals(FVector(-3650,-1120,2510),.1)) PC->SetViewTarget(*It);
+            }
+            if (Shot==2)
+            {
+                ArtCamera({143,-2090,-174},{-48,-2910,-512},67);
+            }
+            GetCharacterMovement()->StopMovementImmediately();
+        }
+        if (TickInShot<30) return;
+        const int At=Shot*90+TickInShot-30;
+        const bool Fitted=JinCiGarden::Variant().Yindeng;
+        UE_LOG(LogTemp,Display,TEXT("JC_YINDENG_VIEW frame=%d shot=%d open=%d depth=%d x=%.1f y=%.1f z=%.1f"),
+               At,Shot,int(Routes(Progress).MainGate),Depth(),
+               GetActorLocation().X,GetActorLocation().Y,GetActorLocation().Z);
+        const FString Folder=FPaths::ProjectSavedDir()/(Fitted ? TEXT("Yindeng/after") : TEXT("Yindeng/before"));
+        FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("Yindeng_%04d.png"),At),false,false);
+        return;
+    }
     if (Stage==444)
     {
         const int Frame=TestInput++,Shot=Frame/120,TickInShot=Frame%120;

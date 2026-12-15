@@ -4,8 +4,8 @@ set -euo pipefail
 set -C  # Also refuse a competing writer that appears after the existence check.
 export LC_ALL=C
 cd "$(dirname "$0")/.."
-if [[ ( $# != 1 && $# != 2 ) || ( ${2:-court} != court && ${2:-court} != oldtabo && ${2:-court} != oldtaijing && ${2:-court} != oldfengsui && ${2:-court} != oldyuanjie && ${2:-court} != oldhuitan && ${2:-court} != steps && ${2:-court} != oldsteps && ${2:-court} != oldqianjie && ${2:-court} != crowns && ${2:-court} != oldcrowns && ${2:-court} != oldbaixi && ${2:-court} != oldxianjing && ${2:-court} != dilu && ${2:-court} != olddilu && ${2:-court} != quandeng && ${2:-court} != oldquandeng && ${2:-court} != yeju && ${2:-court} != oldyeju && ${2:-court} != liangquan && ${2:-court} != oldliangquan && ${2:-court} != qiuying && ${2:-court} != oldqiuying && ${2:-court} != qiuzhi && ${2:-court} != oldqiuzhi && ${2:-court} != yanbo && ${2:-court} != oldyanbo && ${2:-court} != yunbo && ${2:-court} != oldyunbo && ${2:-court} != lanxiu && ${2:-court} != oldlanxiu && ${2:-court} != puying && ${2:-court} != oldpuying && ${2:-court} != xili && ${2:-court} != oldxili && ${2:-court} != yuyuan && ${2:-court} != oldyuyuan && ${2:-court} != oldyihe && ${2:-court} != oldchengting && ${2:-court} != oldtaiting && ${2:-court} != margin && ${2:-court} != oldmargin && ${2:-court} != baigu && ${2:-court} != oldbaigu && ${2:-court} != cuiyu && ${2:-court} != oldcuiyu && ${2:-court} != shuying && ${2:-court} != oldshuying && ${2:-court} != jianbo && ${2:-court} != oldjianbo && ${2:-court} != qiye && ${2:-court} != oldqiye && ${2:-court} != qinglu && ${2:-court} != oldqinglu && ${2:-court} != taigen && ${2:-court} != oldtaigen && ${2:-court} != suhen && ${2:-court} != oldsuhen && ${2:-court} != qingjie && ${2:-court} != hanfang && ${2:-court} != linting && ${2:-court} != baiyin && ${2:-court} != springs && ${2:-court} != oldsprings && ${2:-court} != oldqingbo && ${2:-court} != oldtingying && ${2:-court} != oldyun && ${2:-court} != oldlan && ${2:-court} != oldyanqing && ${2:-court} != oldzhaolin && ${2:-court} != oldqingheng && ${2:-court} != oldlingxiao && ${2:-court} != oldhuaijin && ${2:-court} != oldlangyu && ${2:-court} != oldjiyue && ${2:-court} != oldheng && ${2:-court} != sanctuary && ${2:-court} != oldqiguang && ${2:-court} != oldxuanbo && ${2:-court} != oldzhaoying && ${2:-court} != oldlotus && ${2:-court} != oldaltar && ${2:-court} != oldregalia && ${2:-court} != cypress && ${2:-court} != oldtree && ${2:-court} != cistern && ${2:-court} != oldmire && ${2:-court} != oldchenyuan && ${2:-court} != oldhanguang && ${2:-court} != olddeep && ${2:-court} != oldabyss && ${2:-court} != oldtarn && ${2:-court} != oldcourt && ${2:-court} != columns && ${2:-court} != oldcolumns && ${2:-court} != theatre && ${2:-court} != oldtheatre && ${2:-court} != well && ${2:-court} != oldwell && ${2:-court} != gallery && ${2:-court} != oldlangying && ${2:-court} != oldqiansi && ${2:-court} != oldloft && ${2:-court} != oldnuo ) || ! ${1:-} =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ]]; then
-    echo "Usage: bash Tools/benchmark.sh LABEL [court|oldtaijing|oldfengsui|oldyuanjie|oldhuitan|steps|oldsteps|oldqianjie|oldtabo|crowns|oldcrowns|oldbaixi|oldxianjing|dilu|olddilu|quandeng|oldquandeng|yeju|oldyeju|liangquan|oldliangquan|qiuying|oldqiuying|qiuzhi|oldqiuzhi|yanbo|oldyanbo|yunbo|oldyunbo|lanxiu|oldlanxiu|puying|oldpuying|xili|oldxili|yuyuan|oldyuyuan|margin|oldmargin|oldtaiting|oldchengting|oldyihe|baigu|oldbaigu|cuiyu|oldcuiyu|shuying|oldshuying|jianbo|oldjianbo|qiye|oldqiye|qinglu|oldqinglu|taigen|oldtaigen|suhen|oldsuhen|qingjie|hanfang|linting|baiyin|springs|oldsprings|oldqingbo|oldtingying|oldyanqing|oldzhaolin|oldqingheng|oldlingxiao|oldhuaijin|oldlangyu|oldjiyue|oldheng|oldlan|oldyun|sanctuary|oldqiguang|oldxuanbo|oldzhaoying|oldlotus|oldaltar|oldregalia|cypress|oldtree|cistern|oldchenyuan|oldmire|oldhanguang|olddeep|oldabyss|oldtarn|oldcourt|columns|oldcolumns|theatre|oldtheatre|well|oldwell|gallery|oldlangying|oldqiansi|oldloft|oldnuo] (1-64 letters, digits, _ or -, start with a letter or digit)" >&2
+if [[ ( $# != 1 && $# != 2 ) || ( ${2:-court} != court && ${2:-court} != oldtabo && ${2:-court} != oldyindengcourt && ${2:-court} != oldyindeng && ${2:-court} != yindeng && ${2:-court} != oldtaijing && ${2:-court} != oldfengsui && ${2:-court} != oldyuanjie && ${2:-court} != oldhuitan && ${2:-court} != steps && ${2:-court} != oldsteps && ${2:-court} != oldqianjie && ${2:-court} != crowns && ${2:-court} != oldcrowns && ${2:-court} != oldbaixi && ${2:-court} != oldxianjing && ${2:-court} != dilu && ${2:-court} != olddilu && ${2:-court} != quandeng && ${2:-court} != oldquandeng && ${2:-court} != yeju && ${2:-court} != oldyeju && ${2:-court} != liangquan && ${2:-court} != oldliangquan && ${2:-court} != qiuying && ${2:-court} != oldqiuying && ${2:-court} != qiuzhi && ${2:-court} != oldqiuzhi && ${2:-court} != yanbo && ${2:-court} != oldyanbo && ${2:-court} != yunbo && ${2:-court} != oldyunbo && ${2:-court} != lanxiu && ${2:-court} != oldlanxiu && ${2:-court} != puying && ${2:-court} != oldpuying && ${2:-court} != xili && ${2:-court} != oldxili && ${2:-court} != yuyuan && ${2:-court} != oldyuyuan && ${2:-court} != oldyihe && ${2:-court} != oldchengting && ${2:-court} != oldtaiting && ${2:-court} != margin && ${2:-court} != oldmargin && ${2:-court} != baigu && ${2:-court} != oldbaigu && ${2:-court} != cuiyu && ${2:-court} != oldcuiyu && ${2:-court} != shuying && ${2:-court} != oldshuying && ${2:-court} != jianbo && ${2:-court} != oldjianbo && ${2:-court} != qiye && ${2:-court} != oldqiye && ${2:-court} != qinglu && ${2:-court} != oldqinglu && ${2:-court} != taigen && ${2:-court} != oldtaigen && ${2:-court} != suhen && ${2:-court} != oldsuhen && ${2:-court} != qingjie && ${2:-court} != hanfang && ${2:-court} != linting && ${2:-court} != baiyin && ${2:-court} != springs && ${2:-court} != oldsprings && ${2:-court} != oldqingbo && ${2:-court} != oldtingying && ${2:-court} != oldyun && ${2:-court} != oldlan && ${2:-court} != oldyanqing && ${2:-court} != oldzhaolin && ${2:-court} != oldqingheng && ${2:-court} != oldlingxiao && ${2:-court} != oldhuaijin && ${2:-court} != oldlangyu && ${2:-court} != oldjiyue && ${2:-court} != oldheng && ${2:-court} != sanctuary && ${2:-court} != oldqiguang && ${2:-court} != oldxuanbo && ${2:-court} != oldzhaoying && ${2:-court} != oldlotus && ${2:-court} != oldaltar && ${2:-court} != oldregalia && ${2:-court} != cypress && ${2:-court} != oldtree && ${2:-court} != cistern && ${2:-court} != oldmire && ${2:-court} != oldchenyuan && ${2:-court} != oldhanguang && ${2:-court} != olddeep && ${2:-court} != oldabyss && ${2:-court} != oldtarn && ${2:-court} != oldcourt && ${2:-court} != columns && ${2:-court} != oldcolumns && ${2:-court} != theatre && ${2:-court} != oldtheatre && ${2:-court} != well && ${2:-court} != oldwell && ${2:-court} != gallery && ${2:-court} != oldlangying && ${2:-court} != oldqiansi && ${2:-court} != oldloft && ${2:-court} != oldnuo ) || ! ${1:-} =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ]]; then
+    echo "Usage: bash Tools/benchmark.sh LABEL [court|oldyindengcourt|yindeng|oldyindeng|oldtaijing|oldfengsui|oldyuanjie|oldhuitan|steps|oldsteps|oldqianjie|oldtabo|crowns|oldcrowns|oldbaixi|oldxianjing|dilu|olddilu|quandeng|oldquandeng|yeju|oldyeju|liangquan|oldliangquan|qiuying|oldqiuying|qiuzhi|oldqiuzhi|yanbo|oldyanbo|yunbo|oldyunbo|lanxiu|oldlanxiu|puying|oldpuying|xili|oldxili|yuyuan|oldyuyuan|margin|oldmargin|oldtaiting|oldchengting|oldyihe|baigu|oldbaigu|cuiyu|oldcuiyu|shuying|oldshuying|jianbo|oldjianbo|qiye|oldqiye|qinglu|oldqinglu|taigen|oldtaigen|suhen|oldsuhen|qingjie|hanfang|linting|baiyin|springs|oldsprings|oldqingbo|oldtingying|oldyanqing|oldzhaolin|oldqingheng|oldlingxiao|oldhuaijin|oldlangyu|oldjiyue|oldheng|oldlan|oldyun|sanctuary|oldqiguang|oldxuanbo|oldzhaoying|oldlotus|oldaltar|oldregalia|cypress|oldtree|cistern|oldchenyuan|oldmire|oldhanguang|olddeep|oldabyss|oldtarn|oldcourt|columns|oldcolumns|theatre|oldtheatre|well|oldwell|gallery|oldlangying|oldqiansi|oldloft|oldnuo] (1-64 letters, digits, _ or -, start with a letter or digit)" >&2
     exit 2
 fi
 E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
@@ -24,10 +24,16 @@ mkdir -p Saved/Refine
 room=${2:-court}
 scene=(-JinCiCourt)
 expected='JC_BENCH point=court pitch=-10 yaw=0 input=0 save=0'
+if [[ $room == oldyindengcourt ]]; then scene+=(-JinCiOldYindeng); fi
+if [[ $room == yindeng || $room == oldyindeng ]]; then
+    scene+=(-JinCiYindengBench)
+    if [[ $room == oldyindeng ]]; then scene+=(-JinCiOldYindeng); fi
+    expected='JC_BENCH point=descent open=1 input=0 save=0'
+fi
 if [[ $room == oldtaijing ]]; then scene+=(-JinCiOldTaijing); fi
 if [[ $room == oldfengsui ]]; then scene+=(-JinCiOldFengsui); fi
 if [[ $room == oldyuanjie ]]; then scene+=(-JinCiOldYuanjie); fi
-if [[ $room != court && $room != steps && $room != oldyuanjie && $room != oldfengsui && $room != oldtaijing ]]; then scene+=(-JinCiOldHuitan); fi
+if [[ $room != court && $room != steps && $room != oldyuanjie && $room != oldfengsui && $room != oldtaijing && $room != yindeng && $room != oldyindeng && $room != oldyindengcourt ]]; then scene+=(-JinCiOldHuitan); fi
 if [[ $room == steps || $room == oldsteps ]]; then
     scene+=(-JinCiHuitanBench)
     expected='JC_BENCH point=steps waves=4 input=0 save=0'
@@ -361,6 +367,20 @@ else:
         inspect_court_shadows(log.stem,text)
         if "JC_ART_CAMERA eye=X=2250.000 Y=-1580.000 Z=1860.000 target=X=3870.000 Y=-2530.000 Z=1770.000 fov=66.0" not in text:
             raise SystemExit(f"{log}: incorrect canopy view")
+    if mode in ("court","oldyindengcourt"):
+        from Tools.check_playtest import inspect_yindeng
+        inspect_yindeng(log.stem,text,enabled=mode=="court")
+        mode="court"
+    if mode in ("yindeng","oldyindeng"):
+        from Tools.check_playtest import inspect_yindeng, inspect_fengsui, inspect_court_shadows, inspect_grove, inspect_bank, inspect_stairs
+        inspect_yindeng(log.stem,text,enabled=mode=="yindeng")
+        inspect_fengsui(log.stem,text)
+        inspect_court_shadows(log.stem,text)
+        inspect_grove(log.stem,text)
+        inspect_bank(text,huitan=True)
+        inspect_stairs(log.stem,text)
+        if "JC_ART_CAMERA eye=X=143.000 Y=-2090.000 Z=-174.000 target=X=-48.000 Y=-2910.000 Z=-512.000 fov=67.0" not in text:
+            raise SystemExit(f"{log}: incorrect descent camera")
     if mode=="oldtaijing":
         mode="court"
     if mode in ("court","oldfengsui"):
@@ -434,7 +454,7 @@ else:
     if sys.argv[2] in ("oldcolumns","columns") and "JC_ART_CAMERA eye=X=2540.000 Y=-476.000 Z=341.000" not in text:
         raise SystemExit(f"{log}: unexpected column camera")
     inspect_garden(log.stem, text, ("court",), old_tree=sys.argv[2]=="oldtree", old_garden=sys.argv[2]=="oldqingbo",
-                   taijing=sys.argv[2] in ("court","steps"),
+                   taijing=sys.argv[2] in ("court","steps","yindeng","oldyindeng","oldyindengcourt"),
                    old_shrubs=mode in ("oldyihe","oldchengting","oldtaiting","margin","oldmargin"))
     if sys.argv[2] in ("oldtree","cypress") and "JC_ART_CAMERA eye=X=2890.000 Y=3490.000 Z=433.000" not in text:
         raise SystemExit(f"{log}: expected cypress camera")

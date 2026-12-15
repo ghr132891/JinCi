@@ -8,8 +8,9 @@ case "${1:---qianjie}" in
     --huitan) series=Huitan; study=(-JinCiHuitanStudy -JinCiOldYuanjie) ;;
     --yuanjie) series=Yuanjie; study=(-JinCiYuanjieStudy -JinCiOldFengsui) ;;
     --fengsui) series=Fengsui; study=(-JinCiFengsuiStudy -JinCiOldTaijing) ;;
-    --taijing) series=Taijing; study=(-JinCiTaijingStudy) ;;
-    *) echo 'Use --qianjie, --huitan, --yuanjie, --fengsui or --taijing'; exit 2 ;;
+    --taijing) series=Taijing; study=(-JinCiTaijingStudy -JinCiOldYindeng) ;;
+    --yindeng) series=Yindeng; study=(-JinCiYindengStudy) ;;
+    *) echo 'Use --qianjie, --huitan, --yuanjie, --fengsui, --taijing or --yindeng'; exit 2 ;;
 esac
 base=Saved/$series
 mkdir -p "$base"/{before,after}
@@ -28,13 +29,17 @@ for side in after before; do
         -JinCiPortraits "${args[@]}" -benchmark -fps=30 -seconds=18 >"$log" 2>&1
     case "$series" in
         Yuanjie) grep 'JC_YUANJIE_END' "$log" ;;
+        Yindeng) grep 'JC_YINDENG_END' "$log" ;;
         Taijing) grep 'JC_TAIJING_END' "$log" ;;
         Fengsui) grep 'JC_FENGSUI_END' "$log" ;;
         *) grep 'JC_TABO_END' "$log" ;;
     esac
     if grep -Eq 'JC_FAIL|Fatal error:|: Error:|Failed to compile Material|missing usage flag' "$log"; then exit 1; fi
 done
-if [[ $series == Taijing ]]; then
+if [[ $series == Yindeng ]]; then
+    python3 -B Tools/yindeng_check.py
+    node Tools/yindeng_light.mjs
+elif [[ $series == Taijing ]]; then
     python3 -B Tools/taijing_check.py
     node Tools/taijing_motion.mjs
 elif [[ $series == Fengsui ]]; then
@@ -66,6 +71,10 @@ elif [[ $series == Fengsui ]]; then
 elif [[ $series == Taijing ]]; then
     "$base/encode" "$base/after" "$take/compare.mp4" "$series" 270 --compare "$base/before" \
         '1.92　风穗' '1.93　苔径'
+    mv "$take/compare.mp4" "$base/compare.mp4"
+elif [[ $series == Yindeng ]]; then
+    "$base/encode" "$base/after" "$take/compare.mp4" "$series" 270 --compare "$base/before" \
+        '1.93　原入口' '1.94　引灯'
     mv "$take/compare.mp4" "$base/compare.mp4"
 fi
 rmdir "$take"

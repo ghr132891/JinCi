@@ -2198,11 +2198,47 @@ done
 set -e
 export JINCI_BENCH_OFFSCREEN=0
 bash Tools/benchmark.sh TaijingRepeatOld1 oldtaijing
-bash Tools/benchmark.sh TaijingRepeatNew1 court
-bash Tools/benchmark.sh TaijingRepeatNew2 court
+bash Tools/benchmark.sh TaijingRepeatNew1 oldyindengcourt
+bash Tools/benchmark.sh TaijingRepeatNew2 oldyindengcourt
 bash Tools/benchmark.sh TaijingRepeatOld2 oldtaijing
 for variant in Old New; do
     base="Saved/Refine/TaijingRepeat$variant"
     python3 -B Tools/frame_report.py --fixed-view --pool "${base}1.csv" "${base}2.csv"
+done
+```
+
+## 1.94 引灯 · 水宫下阶和献殿入口
+
+苹果 M4、24 GB，UE 5.9 Mac Development，Metal，1920 × 1080 窗口。每处都按旧、新、新、旧顺序采集，关闭输入、存档、垂直同步和帧率限制。每轮 520 帧剔除前 120 帧，每个版本和机位各合并 800 帧。固定镜头分别检查水宫入口近景，以及高水位时看不到石灯的献殿入口。
+
+| 机位及版本 | 平均帧时（毫秒） | FPS | P95（毫秒） | GPU（毫秒） | 超过 16.67 毫秒的帧数 | 最长帧（毫秒） |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 水宫下阶 1.93 | 10.29 | 97.13 | 10.73 | 9.95 | 0 | 11.47 |
+| 水宫下阶 1.94 | 10.95 | 91.34 | 11.50 | 10.62 | 0 | 12.43 |
+| 献殿入口 1.93 | 18.37 | 54.42 | 19.27 | 17.97 | 800 | 20.59 |
+| 献殿入口 1.94 | 18.41 | 54.31 | 19.13 | 18.01 | 800 | 20.52 |
+
+水宫下阶采用[实机对照](Detail.md)的第三个镜头，正对灯座、门框和前殿机关，关闭 HUD。近景中 GPU 场景实例由 630 增至 634，平均帧时增加 0.66 毫秒，GPU 平均耗时增加 0.67 毫秒。两轮新版平均帧时分别为 10.86 和 11.03 毫秒。
+
+献殿入口保留玩家视角与 HUD。新版两轮平均帧时为 18.49 和 18.34 毫秒。合并后与旧版相差 0.04 毫秒，小于两轮之间的差异。当前高水位入口尚未达到 60 FPS，仍需单独优化。
+
+复测时使用未占用的采集名。
+
+```bash
+set -e
+export JINCI_BENCH_OFFSCREEN=0
+for place in Descent Court; do
+    old=oldyindeng
+    new=yindeng
+    if [[ $place == Court ]]; then old=oldyindengcourt; new=court; fi
+    tag="YindengRepeat$place"
+    bash Tools/benchmark.sh "${tag}Old1" "$old"
+    bash Tools/benchmark.sh "${tag}New1" "$new"
+    bash Tools/benchmark.sh "${tag}New2" "$new"
+    bash Tools/benchmark.sh "${tag}Old2" "$old"
+    for variant in Old New; do
+        base="Saved/Refine/$tag$variant"
+        python3 -B Tools/frame_report.py --fixed-view --pool "${base}1.csv" "${base}2.csv"
+    done
 done
 ```

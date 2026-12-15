@@ -33,7 +33,7 @@ class AWaterPalace : public AActor
     GENERATED_BODY()
 public:
     AWaterPalace();
-    void Build();
+    void Build(bool GuideDescent);
     void Refresh(int Floor, bool Exposed, bool Collected, const JinCi::Shrine& Puzzle,
                  const JinCi::Undercurrent& Sounds, float Now, float Flow, float CarHeight);
     bool Ready() const;
@@ -53,6 +53,7 @@ private:
     void Glow(FVector Place,FLinearColor Tint,float Power,float Range);
     void Room(int Floor,int HalfX,int HalfY);
     void Balcony(FVector Center,float Height);
+    void LightDescent();
     void BuildShrine();
     void BuildGallery();
     void BuildCistern();
