@@ -106,7 +106,7 @@ private:
     void InstallBridgeInlays();
     void UpdateWaterContact(float Dt,bool Open);
     void RefreshPond(bool Visible);
-    TWeakObjectPtr<class UMaterialInstanceDynamic> BankFinish, BridgeFinish;
+    TWeakObjectPtr<class UMaterialInstanceDynamic> BankFinish, BridgeFinish, BedFinish;
     void DressHall(UStaticMeshComponent* Frame,UStaticMeshComponent* Doors,UStaticMeshComponent* Orb);
     void ShowOffering(bool Open);
     TWeakObjectPtr<UStaticMeshComponent> Votive,Backcloth,Knockers;

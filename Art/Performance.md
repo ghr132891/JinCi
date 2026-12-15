@@ -2332,3 +2332,38 @@ for variant in Old New; do
     python3 -B Tools/frame_report.py --fixed-view --pool "${base}1.csv" "${base}2.csv"
 done
 ```
+
+## 1.98 泽脉 · 退水后桥下近景
+
+苹果 M4、24 GB，UE 5.9 Mac Development，Metal，1920 × 1080 窗口。低水位下从东南白阶前朝桥心取景，镜头在池底上方 131 厘米，视场角 72°。保留飞梁湿痕，隐藏界面，只切换池底材质。每轮关闭输入、存档、垂直同步和帧率上限，取 520 帧中的后 400 帧。首批按旧、新、新、旧采集，复测按新、旧、旧、新采集，每个版本共 1,600 帧。该机位只反映退水后的绘制成本。[退水过程的逐帧核对](Surfaces.md)另列。
+
+| 批次与版本 | 帧数 | 平均帧时（毫秒） | FPS | P95（毫秒） | GPU（毫秒） | 超过 16.67 毫秒的帧数 | 最长帧（毫秒） |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 首批 1.97 | 800 | 12.36 | 80.87 | 12.70 | 11.93 | 0 | 13.82 |
+| 首批 1.98 | 800 | 13.12 | 76.24 | 15.31 | 12.68 | 1 | 16.89 |
+| 复测 1.97 | 800 | 12.47 | 80.16 | 12.78 | 12.04 | 2 | 35.07 |
+| 复测 1.98 | 800 | 12.48 | 80.15 | 12.83 | 12.03 | 0 | 14.06 |
+| 合并 1.97 | 1,600 | 12.42 | 80.52 | 12.75 | 11.98 | 2 | 35.07 |
+| 合并 1.98 | 1,600 | 12.80 | 78.15 | 14.92 | 12.36 | 1 | 16.89 |
+
+首批新版第二轮平均帧时达 13.80 毫秒，按每 100 帧分段均在 13.67–13.88 毫秒。其余三轮新版为 12.43、12.52、12.43 毫秒。反向复测时未重现持续偏慢的情况，旧版也出现了一次 35.07 毫秒的长帧。保留全部采集，合并后新版平均帧时增加 0.38 毫秒，P95 增加 2.17 毫秒。现有数据不足以确定持续波动的原因。
+
+复测时用未占用的采集名。
+
+```bash
+set -e
+export JINCI_BENCH_OFFSCREEN=0
+bash Tools/benchmark.sh ZemaiRepeatOld1 oldzemai
+bash Tools/benchmark.sh ZemaiRepeatNew1 zemai
+bash Tools/benchmark.sh ZemaiRepeatNew2 zemai
+bash Tools/benchmark.sh ZemaiRepeatOld2 oldzemai
+bash Tools/benchmark.sh ZemaiCheckRepeatNew1 zemai
+bash Tools/benchmark.sh ZemaiCheckRepeatOld1 oldzemai
+bash Tools/benchmark.sh ZemaiCheckRepeatOld2 oldzemai
+bash Tools/benchmark.sh ZemaiCheckRepeatNew2 zemai
+for variant in Old New; do
+    base="Saved/Refine/ZemaiRepeat$variant"
+    extra="Saved/Refine/ZemaiCheckRepeat$variant"
+    python3 -B Tools/frame_report.py --fixed-view --pool "${base}1.csv" "${base}2.csv" "${extra}1.csv" "${extra}2.csv"
+done
+```

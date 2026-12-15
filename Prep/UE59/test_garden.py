@@ -556,6 +556,17 @@ class GardenTest(unittest.TestCase):
             with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "巨鲵"):
                 check.inspect_newt("cistern", invalid)
 
+    def test_pond_bed(self):
+        bed = line(0, "JC_ZEMAI bed=M_ZemaiBed top=-700.0 walkable=1 bound=1")
+        check.inspect_zemai("new", bed)
+        check.inspect_zemai("old", "", enabled=False)
+        for broken in ("", bed.replace("-700", "-710"), bed + bed, bed.replace("=1", "=0"),
+                       bed.replace("M_ZemaiBed", "M_Silt")):
+            with self.assertRaises(ValueError):
+                check.inspect_zemai("broken", broken)
+        with self.assertRaises(ValueError):
+            check.inspect_zemai("old", bed, enabled=False)
+
     def test_bridge_tide(self):
         stone = line(0, "JC_YURUN surfaces=3 material=M_YurunStone")
         check.inspect_yurun("new", stone)

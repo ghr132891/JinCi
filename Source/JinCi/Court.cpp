@@ -221,6 +221,20 @@ void ACourtRunner::BeginPlay()
         }
         if (!Part->GetStaticMesh() || Part->GetStaticMesh()->GetPathName()!=TEXT("/Engine/BasicShapes/Cube.Cube")) continue;
         const auto At=It->GetActorLocation();
+        // The pond floor is a single 60 m map cube. Keep its gameplay surface
+        // and collision intact. Ignore the original whitebox and surface maps.
+        if (JinCiGarden::Variant().Zemai && At.Equals(FVector(0,0,-740),.1) &&
+            It->GetActorScale3D().Equals(FVector(60,60,.8),.001) && Part->GetMaterial(0) &&
+            Part->GetMaterial(0)->GetPathName()==TEXT("/Game/Detail/Materials/M_Silt.M_Silt"))
+        {
+            if (auto* Bed=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Zemai/M_ZemaiBed.M_ZemaiBed")))
+            {
+                BedFinish=Part->CreateDynamicMaterialInstance(0,Bed);
+                UE_LOG(LogTemp,Display,TEXT("JC_ZEMAI bed=%s top=%.1f walkable=%d bound=%d"),
+                    *Bed->GetName(),Part->Bounds.GetBox().Max.Z,int(Part->IsQueryCollisionEnabled()),
+                    int(BedFinish.IsValid() && BedFinish.Get()==Part->GetMaterial(0)));
+            }
+        }
         for (const auto& Center : {Court::Wind,Court::South,Court::North,Court::Vent,Court::Wedge,Court::Pillar})
             if (FVector::Dist2D(At,Center)<1 && At.Z-Center.Z>=79 && At.Z-Center.Z<=209
                 && It->GetActorScale3D().Equals(FVector(.38),.001))
@@ -605,7 +619,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiYurunStudy")) ? 448 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiZemaiStudy")) ? 449 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiYurunStudy")) ? 448 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiZhijinStudy")) ? 447 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiFentingStudy")) ? 446 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiYindengStudy")) ? 445 :
@@ -753,6 +768,16 @@ void ACourtRunner::BeginPlay()
                 ArtCamera({2250,3630,4720},{3050,4010,4190},78);
             else ArtCamera({1860,3840,4620},{2900,3950,4800},54);
             UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=rafters ready=%d input=0 save=0"),int(Gallery && Gallery->Ready()));
+        }
+        else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiZemaiBench")))
+        {
+            Progress.Phase=PondPhase::Exposed;
+            Drain=Court::Duration;
+            Sync();
+            if (auto* PC=Cast<APlayerController>(Controller))
+                if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+            ArtCamera({980,-1050,-569},{52,15,-672},72);
+            UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=bed open=%d input=0 save=0"),int(Routes(Progress).MainGate));
         }
         else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiZhijinBench")))
         {
@@ -1011,6 +1036,7 @@ void ACourtRunner::Sync()
                 const double Tide=Leaves->GetComponentLocation().Z;
                 if (auto* Finish=BankFinish.Get()) Finish->SetScalarParameterValue(TEXT("Waterline"),float(Tide));
                 if (auto* Finish=BridgeFinish.Get()) Finish->SetScalarParameterValue(TEXT("Waterline"),float(Tide));
+                if (auto* Finish=BedFinish.Get()) Finish->SetScalarParameterValue(TEXT("Waterline"),float(Tide));
                 for (auto& RefMesh:Floodable)
                     if (auto* Piece=RefMesh.Get())
                         Piece->SetHiddenInGame(Piece->Bounds.GetBox().Max.Z<Tide);
@@ -2509,6 +2535,46 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
 #if !UE_BUILD_SHIPPING
+    if (Stage==449)
+    {
+        const int Frame=TestInput++,Shot=Frame/120,TickInShot=Frame%120;
+        auto* PC=CastChecked<APlayerController>(Controller);
+        const bool Fitted=JinCiGarden::Variant().Zemai;
+        if (Shot>=3)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_ZEMAI_END frames=270"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        if (!TickInShot)
+        {
+            Progress.Phase=PondPhase::Exposed;
+            Drain=Court::Duration;
+            Sync();
+            SetActorLocationAndRotation(Shot ? FVector(-4200,0,505) : FVector(1980,-1960,-600),
+                FRotator(0,135,0),false,nullptr,ETeleportType::TeleportPhysics);
+            GetCharacterMovement()->StopMovementImmediately();
+            if (Shot)
+                if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+            if (Shot==1) ArtCamera({980,-1050,-569},{52,15,-672},72);
+            if (Shot==2) ArtCamera({2680,-2410,660},{1220,-1210,-680},63);
+        }
+        const double T=FMath::Clamp(double(TickInShot-30)/89.,0.,1.);
+        if (!Shot) PC->SetControlRotation(FRotator(-23,128+22*FMath::SmoothStep(0.,1.,T),0));
+        if (Shot==2)
+        {
+            Drain=Court::Duration*(.68+.32*T);
+            Sync();
+        }
+        if (TickInShot<30) return;
+        const int At=Shot*90+TickInShot-30;
+        UE_LOG(LogTemp,Display,TEXT("JC_ZEMAI_VIEW frame=%d shot=%d tide=%.2f yaw=%.2f material=%.2f"),
+            At,Shot,WaterLilies.IsValid() ? WaterLilies->GetComponentLocation().Z : -9999.,
+            PC->GetControlRotation().Yaw,BedFinish.IsValid() ? BedFinish->K2_GetScalarParameterValue(TEXT("Waterline")) : -9999.f);
+        const FString Folder=FPaths::ProjectSavedDir()/(Fitted ? TEXT("Zemai/after") : TEXT("Zemai/before"));
+        FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("Zemai_%04d.png"),At),false,false);
+        return;
+    }
     if (Stage==448)
     {
         const int Frame=TestInput++,Shot=Frame/120,TickInShot=Frame%120;
