@@ -916,3 +916,29 @@ bash Tools/benchmark.sh FutanOld2 oldchenyuan
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/FutanOld[12].csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/FutanNew[12].csv
 ```
+
+## 1.49 鱼沼飞梁 · 汀影
+
+2026 年 12 月 15 日，Apple M4、24 GB，UE 5.9 Mac Development，Metal，1920 × 1080。献殿望向满水的鱼沼，机位（−4593.92，84，673.61），俯角 10°，偏航 0°。两版均为砚青沈汀和精细庭院光影。按旧、新、新、旧次序独立启动，每次记录 520 帧，舍弃最初的 120 帧。
+
+| 版本与轮次 | 帧数 | 平均帧时 ms | 帧/秒 | 第 95 百分位 ms | GPU ms | 游戏线程 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| TingyingOld1 | 400 | 20.94 | 47.76 | 22.58 | 20.63 | 1.41 |
+| TingyingOld2 | 400 | 21.05 | 47.51 | 22.65 | 20.62 | 1.41 |
+| 原鱼沼合并 | 800 | 20.99 | 47.63 | 22.64 | 20.63 | 1.41 |
+| TingyingNew1 | 400 | 21.03 | 47.56 | 22.55 | 20.65 | 1.41 |
+| TingyingNew2 | 400 | 20.91 | 47.82 | 22.32 | 20.56 | 1.42 |
+| 汀影合并 | 800 | 20.97 | 47.69 | 22.46 | 20.61 | 1.42 |
+
+新岸与睡莲比原来多 105,994 个三角面，仍合成两件显示网格。GPU 场景实例的平均数量从 362.34 变为 363.28。合并帧时相差 0.02 毫秒，小于旧版两轮的 0.11 和新版两轮的 0.12 毫秒。本次只测满水固定视角，不能据此推断退水瞬间或全程帧率。
+
+从工程根目录复测，已用过的标签需要整组换名。
+
+```sh
+bash Tools/benchmark.sh TingyingOld1 oldtingying
+bash Tools/benchmark.sh TingyingNew1 court
+bash Tools/benchmark.sh TingyingNew2 court
+bash Tools/benchmark.sh TingyingOld2 oldtingying
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/TingyingOld[12].csv
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/TingyingNew[12].csv
+```

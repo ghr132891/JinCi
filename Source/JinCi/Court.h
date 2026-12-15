@@ -82,6 +82,7 @@ private:
     TArray<TWeakObjectPtr<UStaticMeshComponent>> CourtDecor;
     TArray<TWeakObjectPtr<UStaticMeshComponent>> Floodable;
     TWeakObjectPtr<UStaticMeshComponent> WaterLilies,CypressTips;
+    TWeakObjectPtr<class UMaterialInstanceDynamic> BankFinish;
     void DressHall(UStaticMeshComponent* Frame,UStaticMeshComponent* Doors,UStaticMeshComponent* Orb);
     void ShowOffering(bool Open);
     TWeakObjectPtr<UStaticMeshComponent> Votive,Backcloth,Knockers;

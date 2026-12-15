@@ -180,6 +180,19 @@ class GardenTest(unittest.TestCase):
             with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "巨鲵"):
                 check.inspect_newt("cistern", invalid)
 
+    def test_wet_bank_and_water(self):
+        wet = line(1, "JC_TINGYING bank=SM_TingyingBank lilies=SM_TingyingLilies wet=1")
+        pond = line(1, "JC_YUZHAO meshes=5 water=M_TingyingWater leaves=12.00 scale=1.00")
+        check.inspect_bank(wet + pond)
+        check.inspect_bank((wet + pond) * 2)
+        for invalid in ("", pond, wet, pond + wet, wet + pond + pond,
+                        wet.replace("wet=1", "wet=0") + pond,
+                        wet.replace("TingyingBank", "YuZhaoBank") + pond,
+                        wet + pond.replace("TingyingWater", "YuZhaoWater"),
+                        wet + pond.replace("12.00", "0.00")):
+            with self.subTest(sequence=invalid), self.assertRaisesRegex(ValueError, "鱼沼"):
+                check.inspect_bank(invalid)
+
     def test_drained_bridge_and_refill(self):
         high = line(5, "JC_POND tide=125.00 submerged=3 lilies=1")
         low = line(10, "JC_POND tide=-830.00 submerged=0 lilies=0")

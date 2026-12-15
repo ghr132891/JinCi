@@ -9,6 +9,38 @@ UE 5.9 直接打开 `/Game/Maps/L_JinCi_Detail`。建筑、美术材质和新增
 - [国家林草局的晋祠周柏记录](https://www.forestry.gov.cn/lyj/1/dfdt/20260225/660506.html)用于参考殿北古柏南倾、低枝平展的姿态。按游戏空间移动了树根和支撑树的位置，避开屋面跳跃路线。植被不参与碰撞。
 - 灯笼、檐角陶饰的样式和数量是游戏美术设计。建筑尺寸、庭院水位、可开合横桥及两翼高架通道为玩法做过调整。此版采用手工设定的几何和程序纹理，未做现场测绘或文物扫描。
 
+## 1.49 鱼沼飞梁 · 汀影
+
+[晋祠博物馆访谈](https://paper.people.com.cn/rmrbhwb/html/2024-10/08/content_26083990.htm)记载方池、十字飞梁与 34 根小八角石柱。游戏保留 1.12 的柱位、桥板、朱栏与四处梯口。水面升降、南廊下的睡莲和菖蒲、池壁石块数量及其苔痕是本作的场景设计。桥翼与通道的取舍见下方 1.12 记录。
+
+**南岸**　第一版 Reeds 近景中，石沿像一道平直的灰线，两丛水草之间大段留空。现在几株带穗的菖蒲从压顶石缝间伸出来，两边压低叶片，给廊柱倒影留空。退水后露出九层错缝石、落在石沿下的藤叶和旧水线。石材的 Waterline 参数随浮叶轴点的世界高度更新。紧贴水面的石头更暗，粗糙度降低。旧水位保留一道不连续的浅色钙痕。
+
+**水中**　十簇睡莲共有 122 片浮叶、6 朵花和 7 个花苞。近景叶片在叶脉之间补了两道弧线，叶缘卷起，叶脉和花瓣从面色改为顶点间渐变。共享布局生成 2048 × 2048 的线性遮罩，分别记录叶下遮光、贴水亮边和外圈渐变。水面沿用双向流动法线与庭院全景贴图。反射线先检查近端压顶石，再按两侧廊柱位置估算柱脚、朱漆和箍带的倒影。它能跟视角和波纹移动，无法反映经过的沈汀与怪物。
+
+**接入 UE**　[汀影源文件](JinCi_Tingying.blend)只含新岸景与浮叶。岸景 94,866 面，浮叶花簇 76,000 面。连同原梁柱、桥面与栏杆，五件共 345,438 个三角面。仅在精细地图进入游戏时挂接，物理碰撞沿用地图。满水隐藏三件桥体，水退至池底以下时隐藏睡莲。开发构建可加 `-JinCiOldTingying` 回看 1.48。旧岸景、睡莲和旧水面也用作整组回退。新资产在 `/Game/Tingying`，保留 `/Game/Yuzhao` 的支承、栏杆、桥板和木材。
+
+### 汀影复验
+
+以下命令在工程根目录运行。Blender 首次导出到 Saved。发布新工程源文件时再单独运行生成脚本并追加 `-- --publish`，已发布文件不会被覆盖。UE 默认只读，首次补建缺失资源才加 `-JinCiTingyingApply`。录制和截图单独运行，先留存已有的同名对照和视频。
+
+```bash
+BL=/Applications/Blender.app/Contents/MacOS/Blender
+"$BL" -b --factory-startup --python-exit-code 1 -P Tools/tingying.py
+"$BL" -b --factory-startup --python-exit-code 1 -P Tools/tingying_check.py
+"$BL" -b --disable-autoexec Art/JinCi_YuZhao.blend --python-exit-code 1 -P Tools/yuzhao_check.py
+E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
+ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+"$ED" "$PWD/JinCi.uproject" -JinCiTingying -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum \
+  '-ini:Engine:[ConsoleVariables]:Interchange.FeatureFlags.Import.FBX=False' -ModelContextProtocolPort=8611 \
+  -run=pythonscript -script="$PWD/Tools/tingying_import.py" -nullrhi -unattended \
+  -nop4 -nosound -NoSplash -NoShaderCompile -NoLiveCoding -stdout -FullStdOutLogOutput
+bash Tools/tingying_study.sh old
+bash Tools/tingying_study.sh new
+bash Tools/tingying_reel.sh
+```
+
+检查 72 处池壁、135 处植株接水点、退化面、材质槽及两条轴线的净空。重导的 FBX 中，135 个植株基点到最近水面交线采样点的最大水平距离为 0.55 厘米。离桥心两轴最近的岸景和浮叶顶点分别相距 843 和 740 厘米。退水结束时花簇最高处为 −807.56 厘米，低于池底 −700 厘米。实机对照见[美术复核](CharacterReview.md)，性能见[固定视角测试](Performance.md)。
+
 ## 1.22 圣母殿 · 八龙绕柱
 
 [独立 Blender 模型](JinCi_ChiLong.blend)　·　[UE 分级网格与材质](../Content/ChiLong)　·　[盘绕和石础](../Tools/chilong.py)　·　[龙首](../Tools/chilong_head.py)　·　[攀柱姿态](../Tools/chilong_feet.py)　·　[几何检查](../Tools/chilong_check.py)　·　[导入](../Tools/chilong_import.py)

@@ -102,7 +102,8 @@ def inspect_frame(name, started, size=(1400, 850)):
     raise ValueError(f"{name} 缺少 PNG 结束标记")
 
 
-POND = "JC_YUZHAO meshes=5 water=M_YuZhaoWater leaves=12.00 scale=1.00"
+POND = "JC_YUZHAO meshes=5 water=M_TingyingWater leaves=12.00 scale=1.00"
+BANK = "JC_TINGYING bank=SM_TingyingBank lilies=SM_TingyingLilies wet=1"
 MIRE = "JC_MIRE mesh=SK_Futan bones=25 limbs=4 collision=0 faces=317476"
 CHENYUAN = "JC_MIRE mesh=SK_Chenyuan bones=25 limbs=4 collision=0 faces=324640"
 DEEP = "JC_MIRE mesh=SK_Deep bones=25 limbs=4 collision=0 faces=314108"
@@ -181,6 +182,11 @@ def inspect_altar(name, text, *, old_altar=False, old_regalia=False, old_lotus=F
     require("JC_LIGHT region=sanctuary" in text, f"{name} 缺少内殿光照")
 
 
+def inspect_bank(log):
+    parts = re.findall(r"\bJC_(?:TINGYING|YUZHAO) [^\r\n]*", log)
+    require(parts and parts == [BANK, POND] * (len(parts)//2),
+            "鱼沼模型、水线或水面材质装配异常")
+
 def inspect_pond(log):
     water = re.findall(r"JC_POND tide=(-?[0-9.]+) submerged=(\d+) lilies=(\d+)", log)
     high, low = ("125.00", "3", "1"), ("-830.00", "0", "0")
@@ -208,6 +214,7 @@ def inspect_portico(log, views):
 def portraits():
     log = inspect_log("portraits", POND, PORTICO, MIRE, "JC_PORTRAIT_STEP", "landed=1",
                       "JC_RAFTERS ready=1", WELL, XIANYIN, LINGGUANG, REGALIA, zones=("court",))
+    inspect_bank(log)
     inspect_pond(log)
     require("JC_LIGHT region=cistern" in log, "听水潭光照未切换")
     require("JC_LIGHT region=sanctuary" in log, "正殿光照未切换")
@@ -272,6 +279,7 @@ def main():
                           f"JC_PALACE_COMPLETE plunge={dive}", "JC_RAFTERS_COMPLETE order=" + order,
                           f"JC_ENDING_LOAD used={used} prepared=3", "JC_PRIOR_JOURNAL versions=1,2,3",
                           "JC_PASS full court traversal")
+        inspect_bank(log)
         arrivals = re.findall(r"JC_WELL splash=1 t=(\d+\.\d+)", log)
         require(len(arrivals) == 1 and 1.244 <= float(arrivals[0]) <= 1.28 and
                 log.index(WELL) < log.index("JC_WELL splash=1") < log.index("JC_RAFTERS_COMPLETE"),

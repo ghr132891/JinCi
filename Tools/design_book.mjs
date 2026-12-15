@@ -215,7 +215,7 @@ const scene = (frame,caption) => `<figure class="game-frame">${frame}<figcaption
 const gallery = (items, folder = 'DetailProof') => items.map(([name,caption]) =>
   scene(image('art-'+name,folder+'/JinCi_'+name+'.png',caption),caption)).join('');
 const pond = gallery([
-  ['Reeds', '满水　·　石岸压入水面，睡莲漂在南廊旁。'],
+  ['Reeds', '满水　·　睡莲漂在南廊的柱影间。菖蒲下方的石缝标出水线。'],
   ['Crossing', '退水　·　与封面同一机位。朱栏显露，桥面通向圣母殿。'],
   ['Lattice', '桥上　·　沿莲纹看向殿前，四向开口留给玩家转身。'],
   ['Corbel', '桥下　·　八角石柱与承梁。可从梯道下到池底找拓片。'],

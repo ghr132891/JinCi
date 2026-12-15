@@ -23,6 +23,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
 #include "UnrealClient.h"
 #include "Misc/Paths.h"
@@ -223,9 +224,24 @@ void ACourtRunner::BeginPlay()
         auto* Support=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Yuzhao/SM_YuZhaoPiers.SM_YuZhaoPiers"));
         auto* Lattice=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Yuzhao/SM_YuZhaoRails.SM_YuZhaoRails"));
         auto* Paving=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Yuzhao/SM_YuZhaoDeck.SM_YuZhaoDeck"));
-        auto* Shore=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Yuzhao/SM_YuZhaoBank.SM_YuZhaoBank"));
-        auto* Petals=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Yuzhao/SM_YuZhaoLilies.SM_YuZhaoLilies"));
-        auto* Spring=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Yuzhao/M_YuZhaoWater.M_YuZhaoWater"));
+        UStaticMesh *Shore=nullptr, *Petals=nullptr;
+        UMaterialInterface* Spring=nullptr;
+#if !UE_BUILD_SHIPPING
+        if (!FParse::Param(FCommandLine::Get(),TEXT("JinCiOldTingying")))
+#endif
+        {
+            Shore=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Tingying/SM_TingyingBank.SM_TingyingBank"));
+            Petals=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Tingying/SM_TingyingLilies.SM_TingyingLilies"));
+            Spring=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Tingying/M_TingyingWater.M_TingyingWater"));
+            if (!Shore || !Petals || !Spring) UE_LOG(LogTemp,Warning,TEXT("JC_TINGYING missing pond art"));
+        }
+        const bool Tingying=Shore && Petals && Spring;
+        if (!Tingying)
+        {
+            Shore=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Yuzhao/SM_YuZhaoBank.SM_YuZhaoBank"));
+            Petals=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Yuzhao/SM_YuZhaoLilies.SM_YuZhaoLilies"));
+            Spring=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Yuzhao/M_YuZhaoWater.M_YuZhaoWater"));
+        }
         if (Support && Lattice && Paving && Shore && Petals && Spring)
         {
             for (auto* Original:{Piers,Rails,Deck})
@@ -237,7 +253,15 @@ void ACourtRunner::BeginPlay()
             Floodable.Add(PondDisplay(Rails,Lattice));
             Floodable.Add(PondDisplay(Deck,Paving));
             CourtDecor.Append(Floodable);
-            CourtDecor.Add(PondDisplay(Deck,Shore));
+            auto* Bank=PondDisplay(Deck,Shore);
+            CourtDecor.Add(Bank);
+            if (Tingying)
+            {
+                const int32 Slot=Bank->GetMaterialIndex(TEXT("Stone"));
+                if (Slot!=INDEX_NONE) BankFinish=Bank->CreateDynamicMaterialInstance(Slot);
+                UE_LOG(LogTemp,Display,TEXT("JC_TINGYING bank=%s lilies=%s wet=%d"),
+                    *Shore->GetName(),*Petals->GetName(),int(BankFinish.IsValid()));
+            }
             auto* Leaves=PondDisplay(Water,Petals,true);
             WaterLilies=Leaves;
             CourtDecor.Add(Leaves);
@@ -294,6 +318,8 @@ void ACourtRunner::BeginPlay()
     {
         Capturing=true;
         Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiTarnStudy")) ? 170 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiTingyingStudy")) ? 390 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiTingyingReel")) ? 391 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiTarnReel")) ? 170 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiFutanReel")) ? 170 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiHanguangReel")) ? 170 :
@@ -527,6 +553,7 @@ void ACourtRunner::Sync()
             if (auto* Leaves=WaterLilies.Get())
             {
                 const double Tide=Leaves->GetComponentLocation().Z;
+                if (auto* Finish=BankFinish.Get()) Finish->SetScalarParameterValue(TEXT("Waterline"),float(Tide));
                 for (auto& RefMesh:Floodable)
                     if (auto* Piece=RefMesh.Get())
                         Piece->SetHiddenInGame(Piece->Bounds.GetBox().Max.Z<Tide);
@@ -1805,6 +1832,55 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
 #if !UE_BUILD_SHIPPING
+    if (Stage==390 || Stage==391)
+    {
+        const bool Movie=Stage==391;
+        const int Count=Movie ? 90 : 1;
+        const int Take=TestInput/(Count+30), Offset=TestInput%(Count+30)-30;
+        if (Take==(Movie ? 4 : 6))
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_TINGYING_END shots=%d"),Take*Count);
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        struct Detail { const TCHAR* Name; FVector A,B,Target; float Fov; };
+        static const Detail Views[]={
+            {TEXT("Lily"),{-2540,-2442,179},{-2420,-2358,231},{-2376,-2550,134},51},
+            {TEXT("Rushes"),{-2475,-2710,205},{-2265,-2540,222},{-2046,-2950,171},56},
+            {TEXT("Glint"),{-2180,-1540,247},{-1580,-1670,261},{-1740,-2890,169},65},
+            {TEXT("BankFull"),{-1560,-1850,462},{-1560,-1850,462},{-2090,-2978,20},62}
+        };
+        static const TCHAR* Names[]={TEXT("BankFull"),TEXT("BankHalf"),TEXT("BankDry")};
+        const auto& V=Views[FMath::Min(Take,3)];
+        const TCHAR* Label=Take>=3 ? Names[Take-3] : V.Name;
+        const double Mix=Movie ? FMath::SmoothStep(0.,89.,double(Offset)) : .5;
+        const FVector Eye=FMath::Lerp(V.A,V.B,Mix);
+        auto* PC=CastChecked<APlayerController>(Controller);
+        if (!TestInput)
+            if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+        if (Offset==-30) ArtCamera(Eye,V.Target,V.Fov);
+        else if (Movie)
+            if (auto* Camera=Cast<ACameraActor>(PC->GetViewTarget()))
+                Camera->SetActorLocationAndRotation(Eye,(V.Target-Eye).Rotation());
+        if (Take>=3 && (Offset==-30 || (Movie && Offset>=0)))
+        {
+            // Sample the real tide curve without changing a player's puzzle progress.
+            const float Fraction=Movie ? FMath::Max(Offset,0)/89.f : (Take-3)*.5f;
+            Drain=Court::Duration*Fraction;
+            Sync();
+        }
+        if (Offset>=0)
+        {
+            if (Offset==0 || Offset==Count-1)
+                UE_LOG(LogTemp,Display,TEXT("JC_TINGYING_VIEW %s frame=%d tide=%.2f"),
+                    Label,Offset,WaterLilies.IsValid() ? WaterLilies->GetComponentLocation().Z : -999.);
+            const FString Name=Movie ? FString::Printf(TEXT("Tingying/reel/Tingying_%04d.png"),Take*90+Offset)
+                                     : FString::Printf(TEXT("JinCi_%s.png"),Label);
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/Name,false,false);
+        }
+        ++TestInput;
+        return;
+    }
     if (Stage==250 || ((Stage==251 || Stage==350 || Stage==351) && TestInput==0))
     {
         if (auto* HUD=CastChecked<APlayerController>(Controller)->GetHUD()) HUD->bShowHUD=false;
