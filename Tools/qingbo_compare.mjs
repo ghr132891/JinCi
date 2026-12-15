@@ -26,7 +26,8 @@ const suhen = args.includes('--suhen');
 const taigen = args.includes('--taigen');
 const qinglu = args.includes('--qinglu');
 const qiye = args.includes('--qiye');
-const shuying = args.includes('--shuying');
+const cuiyu = args.includes('--cuiyu');
+const shuying = cuiyu || args.includes('--shuying');
 const lianjing = args.includes('--lianjing');
 const jianbo = shuying || lianjing || args.includes('--jianbo');
 const blades = jianbo || qiye || qinglu;
@@ -36,10 +37,10 @@ const modern = hanfang || paving;
 const taiting = args.includes('--taiting');
 const chengting = taiting || args.includes('--chengting');
 const yihe = chengting || args.includes('--yihe');
-assert([quanting,baiyin,linting,hanfang,qingjie,suhen,taigen,qinglu,qiye,shuying,lianjing,args.includes('--jianbo'),taiting,args.includes('--chengting'),args.includes('--yihe')].filter(Boolean).length <= 1, '每次仅能指定一个对照版本');
+assert([quanting,baiyin,linting,hanfang,qingjie,suhen,taigen,qinglu,qiye,cuiyu,args.includes('--shuying'),lianjing,args.includes('--jianbo'),taiting,args.includes('--chengting'),args.includes('--yihe')].filter(Boolean).length <= 1, '每次仅能指定一个对照版本');
 const pools = modern || quanting || baiyin || linting;
 const verifyBeds = pools || yihe;
-const [edition, version, name] = shuying ? ['Shuying', '1.66', '疏影'] : lianjing ? ['Lianjing', '1.65', '敛景'] : jianbo ? ['Jianbo', '1.64', '鉴波'] : qiye ? ['Qiye', '1.63', '栖叶'] : qinglu ? ['Qinglu', '1.62', '青露'] : taigen ? ['Taigen', '1.61', '苔根'] : suhen ? ['Suhen', '1.60', '溯痕'] : qingjie ? ['Qingjie', '1.59', '青阶'] : hanfang ? ['Hanfang', '1.58', '含芳'] : taiting ? ['Taiting', '1.57', '苔汀']
+const [edition, version, name] = cuiyu ? ['Cuiyu', '1.67', '翠羽'] : shuying ? ['Shuying', '1.66', '疏影'] : lianjing ? ['Lianjing', '1.65', '敛景'] : jianbo ? ['Jianbo', '1.64', '鉴波'] : qiye ? ['Qiye', '1.63', '栖叶'] : qinglu ? ['Qinglu', '1.62', '青露'] : taigen ? ['Taigen', '1.61', '苔根'] : suhen ? ['Suhen', '1.60', '溯痕'] : qingjie ? ['Qingjie', '1.59', '青阶'] : hanfang ? ['Hanfang', '1.58', '含芳'] : taiting ? ['Taiting', '1.57', '苔汀']
   : chengting ? ['Chengting', '1.56', '澄汀'] : yihe ? ['Yihe', '1.55', '漪荷']
   : linting ? ['Linting', '1.54', '林汀'] : baiyin ? ['Baiyin', '1.53', '柏荫']
   : quanting ? ['Quanting', '1.52', '泉汀'] : ['Qingbo', '1.51', '清波'];
@@ -65,11 +66,11 @@ const poolShots = [
 ];
 const shots = (shuying ? [
   ['Pine','池畔小柏','游玩','看树冠下沿、横伸枝条和浅池之间的留白。'],
-  ['Needle','柏叶近看','近景','沿左下方伸向水面的枝梢看分叉，再看右侧叶片的卷曲。'],
+  ['Needle','柏叶近看','近景',cuiyu ? '沿右侧向光的小枝，观察叶翼从根部向外翻卷的形态。' : '沿左下方伸向水面的枝梢看分叉，再看右侧叶片的卷曲。'],
   ['Crook','侧枝分岔','近景','观察枝条从主干伸出时的弧度和树皮的纹理走向。'],
   ['Canopy','叶冠内侧','近景','在树下看叶簇的层次与背光面。'],
   ['ShadeTree','南院石路','游玩','对照步道上的树影和树冠轮廓。'],
-  ['Rim','向光枝梢','中景','从另一侧观察树梢和外墙间的轮廓。'],
+  ['Rim','向光枝梢','中景',cuiyu ? '沿天空和屋角查看逆光的短梢、叶隙和枝端轮廓。' : '从另一侧观察树梢和外墙间的轮廓。'],
   ['Trunk','根部','近景','对照树干下部的曲线与接地位置。'],
   ['Gold','北院黄叶','中景','确认原有金色树冠与庭院背景保持一致。'],
   ['StageMirror','水镜台','游玩','看纸偶两侧的树冠和通往献殿的石路。'],
@@ -233,15 +234,15 @@ const shots = (shuying ? [
 const ids = shots.map(s => s.id);
 const W = 1600, H = 1000;
 const options = {
-  start: shuying ? 'Needle' : lianjing ? 'StageMirror' : jianbo ? 'Echo' : qiye ? 'Litter' : qinglu ? 'Fibres' : taigen ? 'Trough' : suhen ? 'InkPair' : qingjie ? 'GateRoad' : hanfang ? 'Flowers' : taiting ? 'Ivy' : chengting ? 'Causeway' : linting ? 'Gold' : baiyin ? 'Avenue' : quanting ? 'Bloom' : ids[0],
-  focus: shuying ? ['Needle','Crook','Pine','Canopy','ShadeTree'] : lianjing ? ['StageMirror','ReturnStage','North','South','Twin'] : jianbo ? ['StageMirror','Echo','Apron','Lip','ReturnStage'] : qiye ? ['Litter','Fibres','Buttress','PoolEdge','Verge'] : qinglu ? ['Fibres','Buttress','Moss','Verge','Slate'] : taigen ? ['Buttress','Trough','Creek','Moss','Landing'] : suhen ? ['InkPair', 'Stream', 'OnBank', 'Five', 'Nine'] : qingjie ? ['GateRoad', 'Sill', 'Channel', 'Junction', 'Crossway'] : hanfang ? ['CourtBed', 'Flowers', 'Anthers', 'Ripple', 'Waterline'] : taiting ? ['Ivy', 'Veil', 'Coping', 'BankHalf', 'Masonry'] : chengting ? ['Causeway', 'Wide', 'Cross', 'Balcony', 'Lily'] : yihe ? ['Lily', 'Heart', 'Reed', 'Glint', 'BankFull']
+  start: cuiyu ? 'Rim' : shuying ? 'Needle' : lianjing ? 'StageMirror' : jianbo ? 'Echo' : qiye ? 'Litter' : qinglu ? 'Fibres' : taigen ? 'Trough' : suhen ? 'InkPair' : qingjie ? 'GateRoad' : hanfang ? 'Flowers' : taiting ? 'Ivy' : chengting ? 'Causeway' : linting ? 'Gold' : baiyin ? 'Avenue' : quanting ? 'Bloom' : ids[0],
+  focus: cuiyu ? ['Rim','Needle','Canopy','Pine','ShadeTree'] : shuying ? ['Needle','Crook','Pine','Canopy','ShadeTree'] : lianjing ? ['StageMirror','ReturnStage','North','South','Twin'] : jianbo ? ['StageMirror','Echo','Apron','Lip','ReturnStage'] : qiye ? ['Litter','Fibres','Buttress','PoolEdge','Verge'] : qinglu ? ['Fibres','Buttress','Moss','Verge','Slate'] : taigen ? ['Buttress','Trough','Creek','Moss','Landing'] : suhen ? ['InkPair', 'Stream', 'OnBank', 'Five', 'Nine'] : qingjie ? ['GateRoad', 'Sill', 'Channel', 'Junction', 'Crossway'] : hanfang ? ['CourtBed', 'Flowers', 'Anthers', 'Ripple', 'Waterline'] : taiting ? ['Ivy', 'Veil', 'Coping', 'BankHalf', 'Masonry'] : chengting ? ['Causeway', 'Wide', 'Cross', 'Balcony', 'Lily'] : yihe ? ['Lily', 'Heart', 'Reed', 'Glint', 'BankFull']
     : linting ? ['Gold', 'Fan', 'Pine', 'Verge', 'Corner']
     : baiyin ? ['Avenue', 'Bough', 'Shade', 'Glade', 'Twin']
     : quanting ? ['Bloom', 'Fern', 'Pool', 'Marker', 'Waterline'] : ['Flowers', 'Cypress', 'Glint'],
   check: false,
 };
 for (const arg of args) {
-  if (arg === '--quanting' || arg === '--baiyin' || arg === '--linting' || arg === '--yihe' || arg === '--chengting' || arg === '--taiting' || arg === '--hanfang' || arg === '--qingjie' || arg === '--suhen' || arg === '--taigen' || arg === '--qinglu' || arg === '--qiye' || arg === '--jianbo' || arg === '--lianjing' || arg === '--shuying') continue;
+  if (arg === '--quanting' || arg === '--baiyin' || arg === '--linting' || arg === '--yihe' || arg === '--chengting' || arg === '--taiting' || arg === '--hanfang' || arg === '--qingjie' || arg === '--suhen' || arg === '--taigen' || arg === '--qinglu' || arg === '--qiye' || arg === '--jianbo' || arg === '--lianjing' || arg === '--shuying' || arg === '--cuiyu') continue;
   if (arg === '--check') options.check = true;
   else if (arg.startsWith('--start=')) options.start = arg.slice(8);
   else if (arg.startsWith('--focus=')) options.focus = [...new Set(arg.slice(8).split(',').filter(Boolean))];
@@ -262,7 +263,8 @@ function inspectPools(log, side, courtCount) {
     assert(log.includes('JC_BAIYIN_GROVE material=' + grove), side + ' 树冠材质不符');
     assert(log.includes('JC_LINTING_BARK material=' + (current ? 'M_LintingBark' : 'M_Bark')), side + ' 树皮材质不符');
     assert(log.includes('JC_BAIYIN_TREES count=20 nonblocking=20'), side + ' 柏树数量或碰撞异常');
-    if (current) assert(log.includes('JC_LINTING_CROWN evergreen=10920 gold=6720 invalid=0'), side + ' 叶簇检查失败');
+    const evergreen = cuiyu && side !== 'before' ? 14560 : 10920;
+    if (current) assert(log.includes('JC_LINTING_CROWN evergreen=' + evergreen + ' gold=6720 invalid=0'), side + ' 叶簇检查失败');
     assert.equal(log.includes('JC_LINTING_WALK jobs=10 '), modern ? side !== 'serial' : side === 'after', side + ' 预生成标记不符');
   }
   assert(log.includes('JC_QUANTING_POOLS count=9 material=' + water), side + ' 浅池材质不符');
@@ -276,7 +278,7 @@ function inspectPools(log, side, courtCount) {
 function inspectBeds(log, side) {
   const litter = jianbo || (qiye && side !== 'before');
   if (shuying) {
-    assert.deepEqual(log.match(/JC_SHUYING [^\r\n]+/g) || [], side === 'before' ? [] :
+    assert.deepEqual(log.match(/JC_SHUYING [^\r\n]+/g) || [], !cuiyu && side === 'before' ? [] :
       ['JC_SHUYING bark=111960 invalid=0']);
     assert(log.includes('JC_LIANJING trim=1') && !log.includes('JC_LIANJING trim=0'));
   }
@@ -327,7 +329,7 @@ function inspectBeds(log, side) {
       +bed[3] > 0 && +bed[4] > 0 && +bed[4] % 3 === 0 && +bed[8] > 0, side + ' 植被分区异常 ' + text);
     triangles += Number(bed[4]) / 3;
   }
-  if (paving) assert.equal(triangles, shuying && side !== 'before' ? 1080444 : jianbo ? 1041522 : qiye ? (litter ? 1041522 : 1012130) : qinglu ? (side === 'before' ? 938658 : 1012130) : taigen && side !== 'before' ? 938658 : 915378);
+  if (paving) assert.equal(triangles, cuiyu && side !== 'before' ? 1153244 : shuying && (cuiyu || side !== 'before') ? 1080444 : jianbo ? 1041522 : qiye ? (litter ? 1041522 : 1012130) : qinglu ? (side === 'before' ? 938658 : 1012130) : taigen && side !== 'before' ? 938658 : 915378);
   if (yihe) assert.equal(triangles, 62932, side + ' 庭院植被三角面总数不符');
   if (hanfang) {
     const old = side === 'before';
@@ -387,11 +389,12 @@ async function cameraLog(side) {
   if (verifyBeds) {
     const flags = command?.toLowerCase().split(/\s+/) ?? [];
     const key = edition.toLowerCase();
-    assert(flags.includes('-jinci' + (lianjing ? 'jianbo' : key) + 'study'), side + ' 缺少' + name + '采集参数');
+    assert(flags.includes('-jinci' + (cuiyu ? 'shuying' : lianjing ? 'jianbo' : key) + 'study'), side + ' 缺少' + name + '采集参数');
     assert.equal(flags.includes('-jinciold' + key), side === 'before', side + ' 的版本参数不符');
     if (yihe || modern) {
       const legacy = flags.filter(f => f.startsWith('-jinciold'));
       // Early 1.55 captures predate the new range switch.
+      if (shuying && !cuiyu && legacy[0] === '-jincioldcuiyu') legacy.shift();
       if (lianjing && legacy[0] === '-jincioldshuying') legacy.shift();
       if (jianbo && !shuying && !lianjing && legacy[0] === '-jincioldlianjing') legacy.shift();
       if (qiye && legacy[0] === '-jincioldjianbo') legacy.shift();
@@ -444,8 +447,8 @@ async function assemble() {
     for (const [i, section] of newBeds.entries()) {
       if (shuying) {
         // Bed four contains only a deciduous tree. All other beds change
-        // exclusively in the evergreen sprays and branch sections.
-        if (i % 4 >= 2 && Math.floor(i / 4) !== 4) assert.notEqual(section, oldBeds[i], '柏树未更新 ' + i);
+        // exclusively in sprays for Cuiyu, in both sprays and bark for Shuying.
+        if ((i % 4 === 2 || (!cuiyu && i % 4 === 3)) && Math.floor(i / 4) !== 4) assert.notEqual(section, oldBeds[i], '柏树未更新 ' + i);
         else assert.equal(section, oldBeds[i], '柏树以外植被变化 ' + i);
         continue;
       }
@@ -685,7 +688,7 @@ h2{font-size:18px}
   </div>
   <div class="viewer" id="viewer" tabindex="0" role="slider" aria-label="调整前画面所占宽度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" aria-describedby="tip" aria-busy="true">
     <div id="frames" class="frames"><div class="layer"></div></div>
-    <span class="label was">${shuying ? '敛景 1.65' : lianjing ? '鉴波 1.64' : jianbo ? '栖叶 1.63' : qiye ? '青露 1.62' : qinglu ? '苔根 1.61' : taigen ? '溯痕 1.60' : suhen ? '青阶 1.59' : qingjie ? '含芳 1.58' : hanfang ? '苔汀 1.57' : taiting ? '澄汀 1.56' : chengting ? '漪荷 1.55' : yihe ? '林汀 1.54' : '调整前'}</span><span class="label now">${taigen ? '苔根 1.61' : suhen ? '溯痕 1.60' : qingjie ? '青阶 1.59' : hanfang ? '含芳 1.58' : taiting ? '苔汀 1.57' : chengting ? '澄汀 1.56' : yihe ? '漪荷 1.55' : '调整后'}</span>
+    <span class="label was">${cuiyu ? '疏影 1.66' : shuying ? '敛景 1.65' : lianjing ? '鉴波 1.64' : jianbo ? '栖叶 1.63' : qiye ? '青露 1.62' : qinglu ? '苔根 1.61' : taigen ? '溯痕 1.60' : suhen ? '青阶 1.59' : qingjie ? '含芳 1.58' : hanfang ? '苔汀 1.57' : taiting ? '澄汀 1.56' : chengting ? '漪荷 1.55' : yihe ? '林汀 1.54' : '调整前'}</span><span class="label now">${taigen ? '苔根 1.61' : suhen ? '溯痕 1.60' : qingjie ? '青阶 1.59' : hanfang ? '含芳 1.58' : taiting ? '苔汀 1.57' : chengting ? '澄汀 1.56' : yihe ? '漪荷 1.55' : '调整后'}</span>
     <div class="divider"><span class="knob"><svg width="25" height="20" viewBox="0 0 25 20"><path d="M9 5l-5 5 5 5m7-10 5 5-5 5"/></svg></span></div>
     <div id="err" role="alert"></div>
   </div>
@@ -705,7 +708,7 @@ h2{font-size:18px}
   <nav id="index" aria-label="选择机位"></nav>
 </aside>
 </main>
-<footer><span>UE 5.9 实拍　·　${shots.length} 组同机位对照　·　1600 × 1000 无损画面</span><span>${shuying ? '小柏树使用弯曲的实体枝条和折叠叶簇，近景仍能看出部分叶片边缘。' : lianjing ? '两侧植被网格相同，右侧按投影距离决定远处草木是否投影。' : jianbo ? '水镜台使用本地静态环境倒影，不包含纸偶和玩家。' : suhen ? '浅渠倒影近似表现古柏、院墙与天空，不含动态角色。' : pools ? '浅池倒影由静态岸景近似生成，不包含走动的人物。' : '草叶随风摆动，水波与光斑位置可能不同。'}</span></footer>
+<footer><span>UE 5.9 实拍　·　${shots.length} 组同机位对照　·　1600 × 1000 无损画面</span><span>${cuiyu ? '两侧使用同一柏叶材质。右侧的叶簇增加了弯曲中脊和斜生短梢。' : shuying ? '小柏树使用弯曲的实体枝条和折叠叶簇，近景仍能看出部分叶片边缘。' : lianjing ? '两侧植被网格相同，右侧按投影距离决定远处草木是否投影。' : jianbo ? '水镜台使用本地静态环境倒影，不包含纸偶和玩家。' : suhen ? '浅渠倒影近似表现古柏、院墙与天空，不含动态角色。' : pools ? '浅池倒影由静态岸景近似生成，不包含走动的人物。' : '草叶随风摆动，水波与光斑位置可能不同。'}</span></footer>
 <!-- pictures -->
 <script>
 'use strict';

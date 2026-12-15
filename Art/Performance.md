@@ -1454,3 +1454,42 @@ python3 -B Tools/frame_report.py --fixed-view Saved/Refine/Pine{Old,New}{1..4}.c
 python3 -B Tools/frame_report.py --pool --fixed-view Saved/Refine/PineOld{1..4}.csv
 python3 -B Tools/frame_report.py --pool --fixed-view Saved/Refine/PineNew{1..4}.csv
 ```
+
+## 1.67 翠羽 · 柏叶侧面与斜生短梢
+
+2026 年 12 月 15 日，Apple M4、24 GB、UE 5.9.0 Mac Development、Metal。沿用「柏叶近看」机位 (−15322, −4976, 3788) 厘米，朝向 (−15058, −4740, 3810)，水平视野 43°。精细模式，1920 × 1080 窗口，关闭垂直同步、帧率上限和 HUD，关闭输入与存档。两版的镜头、光照、树皮、叶材质及水面相同。旧版使用疏影的两排叶片，新版使用翠羽的三排弯曲叶片和斜生短梢。
+
+八次独立启动，按旧、新、新、旧和新、旧、旧、新的顺序采集。每次 520 帧，先排除开头的 120 帧，每版共 1,600 个有效样本。时间单位为毫秒。各批 P95 和合并 P95 均从对应的原始帧耗计算。
+
+| 批次 | 版本 | 平均帧耗 | 平均帧率 | P95 | GPU 时间 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 正序 | 疏影 | 22.38 | 44.69 | 25.33 | 22.00 |
+| 正序 | 翠羽 | 23.06 | 43.36 | 26.05 | 22.68 |
+| 倒序 | 疏影 | 22.89 | 43.69 | 25.82 | 22.52 |
+| 倒序 | 翠羽 | 23.59 | 42.38 | 27.34 | 23.20 |
+| 合并 | 疏影 | 22.63 | 44.18 | 25.57 | 22.26 |
+| 合并 | 翠羽 | 23.33 | 42.87 | 26.67 | 22.94 |
+
+| 疏影 1 | 翠羽 1 | 翠羽 2 | 疏影 2 | 翠羽 3 | 疏影 3 | 疏影 4 | 翠羽 4 |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 22.86 | 23.06 | 23.06 | 21.89 | 22.12 | 22.78 | 22.99 | 25.07 |
+
+两批均显示新叶簇增加了帧耗。合并平均增加约 0.70 毫秒，GPU 时间增加约 0.68 毫秒，P95 增加 1.10 毫秒。八次的投影组数均为 13。翠羽第 4 次采集的第 121 帧场景实例计数为零，其余采样帧均为 4,184，表内统计保留该帧。以上是开发版固定近景结果，不能据此推算完整路线的帧率。
+
+步道植被多出 72,800 个三角面，约增加 6.74%。下一步优先评估远处叶簇简化的收益，切换时要检查树冠轮廓、透光和影子有无突然变化。保留 `-JinCiOldCuiyu` 作为旧版对照开关。
+
+### 复测方法
+
+每次选用新的标签前缀，避免覆盖既有采样。以下命令在工程根目录用 Bash 运行。
+
+```bash
+set -e
+for label in Old1 New1 New2 Old2 New3 Old3 Old4 New4; do
+    mode=cuiyu
+    if [[ $label == Old* ]]; then mode=oldcuiyu; fi
+    bash Tools/benchmark.sh "Foliage$label" "$mode"
+done
+python3 -B Tools/frame_report.py --fixed-view Saved/Refine/Foliage{Old,New}{1..4}.csv
+python3 -B Tools/frame_report.py --pool --fixed-view Saved/Refine/FoliageOld{1..4}.csv
+python3 -B Tools/frame_report.py --pool --fixed-view Saved/Refine/FoliageNew{1..4}.csv
+```

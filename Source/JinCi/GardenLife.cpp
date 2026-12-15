@@ -96,10 +96,10 @@ namespace JinCiGarden
         const bool Quanting=Variant().Quanting;
         const bool Linting=Variant().Linting;
         const bool Hanfang=Variant().Hanfang;
-        const bool Qinglu,Qiye,Shuying;
+        const bool Qinglu,Qiye,Shuying,Cuiyu;
         FBed(FLayers& Scratch,int32 Key,bool Approach=true):
             Layer(Scratch),Seed(Key),Qinglu(Approach && Variant().Qinglu),Qiye(Approach && Variant().Qiye),
-            Shuying(Approach && Variant().Shuying)
+            Shuying(Approach && Variant().Shuying),Cuiyu(Approach && Variant().Cuiyu)
         {
             // Serial builds reuse storage. Concurrent beds each have their own layers.
             for (auto& Batch:Layer)
@@ -297,6 +297,48 @@ namespace JinCiGarden
             }
         }
 
+        // Three rows along the woody midrib. V=1 is stationary in the grove
+        // material, V=.5 receives a quarter of the displacement at the tip.
+        void ScaleFan(FVector Root,FVector Step,FVector Across,double Width,
+                      FLinearColor Tint,double Curl,double Twist)
+        {
+            auto& Leaves=Layer[Sprays];
+            const FVector Dir=Step.GetSafeNormal();
+            FVector Wing=(Across-Dir*FVector::DotProduct(Across,Dir)).GetSafeNormal();
+            if (Wing.IsNearlyZero()) Wing=TangentFor(Dir);
+            const FVector Face=FVector::CrossProduct(Dir,Wing).GetSafeNormal();
+            const FVector Bow=(Face*(.11+.064*Curl)+Wing*(.074*Twist))*Step.Size();
+            const int32 First=Leaves.Section.ProcVertexBuffer.Num();
+            for (int32 Row=0;Row<3;++Row)
+            {
+                const double T=.5*Row;
+                const FVector Spine=Root+Step*T+Bow*(4.*T*(1.-T));
+                const FVector Along=(Step+Bow*(4.-8.*T)).GetSafeNormal();
+                const FVector Sweep=Wing+Face*((T-.35)*Twist*.86);
+                const FVector SideAxis=(Sweep-Along*FVector::DotProduct(Sweep,Along)).GetSafeNormal();
+                const FVector N=FVector::CrossProduct(Along,SideAxis);
+                const double Spread=Row==0 ? .31 : Row==1 ? .46 : .33;
+                const double Fold=Row==0 ? .07 : Row==1 ? .17 : .105;
+                const double Retreat=Row==0 ? -.055 : Row==1 ? .04 : .11;
+                for (int32 Col=-1;Col<=1;++Col)
+                {
+                    const double Edge=FMath::Abs(Col);
+                    const double Reach=Col*Spread*(1.+.13*Curl*Col);
+                    const FVector Position=Spine+Width*(SideAxis*Reach+N*(Edge*Fold*(1.+.39*Col*Twist)))
+                        -Step*(Edge*Retreat);
+                    const FVector Normal=(N*.73-SideAxis*(Col*.35)+Up*.54+Along*(.26*T-.08)).GetSafeNormal();
+                    const FVector Tangent=(SideAxis-Normal*FVector::DotProduct(SideAxis,Normal)).GetSafeNormal();
+                    const FLinearColor Light=Tint*float(.46+.72*T+.09*Edge+.055*Col*Twist);
+                    Leaves.Vertex(Position,Normal,Tangent,Light,.5+.5*Col,1.-T,255);
+                }
+            }
+            for (const int32 Index:{0,1,3,4})
+            {
+                const int32 K=First+Index;
+                Leaves.Quad(K,K+3,K+4,K+1);
+            }
+        }
+
         // A short wooden spur carries three folded shoots. The six wood faces
         // and twelve leaf faces replace the old pair of large sprays and tip leaf.
         void Fork(FVector P,FVector D,double W,FLinearColor C,double Roll,bool Pine)
@@ -354,6 +396,24 @@ namespace JinCiGarden
                 const FVector Face=FVector::CrossProduct(Dir,Span).GetSafeNormal();
                 const double Width=FMath::Min(.88*Length,W)*(Centre ? .73 : .63+.052*J);
                 const float Light=float((Centre ? 1.05 : .85+.1*Bias*J)*(1.+.13*Dir.Z));
+                if (Cuiyu && Pine)
+                {
+                    const double Wave=FMath::Sin(.071*P.X-.18*P.Z+J*1.97+.13*P.Y);
+                    const double Twist=.65*Wave+.35*Roll;
+                    const double Reach=.96+.085*Wave;
+                    ScaleFan(Origin,Step*Reach,Span,Width*(.92+.07*Bias),Tint*Light,Bias,Twist);
+                    if (Centre)
+                    {
+                        // An independent short shoot leaves the same woody end,
+                        // crossing the main fan out of plane towards the sky.
+                        const double Sign=Wave<0. ? -1. : 1.;
+                        const FVector Spur=Length*(Dir*.31+Face*(.224+.055*Bias)+
+                            Span*(.134*Sign)+Up*.062);
+                        ScaleFan(End,Spur,Span*.58+Face*Sign,Width*.49,
+                            Tint*FLinearColor(1.09f,1.05f,.86f)*Light,-Wave,-Twist);
+                    }
+                    continue;
+                }
                 const int32 StartLeaf=Leaves.Section.ProcVertexBuffer.Num();
                 for (int32 Row=0;Row<2;++Row)
                 {
@@ -1941,20 +2001,47 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast)
             {
                 const auto& Mesh=*Patches[I]->GetProcMeshSection(0);
                 const auto& Vertices=Mesh.ProcVertexBuffer;
-                if (Vertices.Num()%6 || Mesh.ProcIndexBuffer.Num()!=2*Vertices.Num()) ++Invalid;
-                for (int32 K=0;K+5<Vertices.Num();K+=6)
+                int32 Indices=0;
+                for (int32 K=0;K<Vertices.Num();)
                 {
                     const uint8 Alpha=Vertices[K].Color.A;
+                    const bool Arched=Alpha==255 && Style.Cuiyu;
+                    const int32 Rows=Arched ? 3 : 2;
+                    const int32 Count=3*Rows;
+                    if (K+Count>Vertices.Num()) { ++Invalid; break; }
                     if (Alpha==255) ++Evergreen;
                     else if (!Alpha) ++Golden;
                     else ++Invalid;
-                    for (int32 J=0;J<6;++J)
+                    for (int32 J=0;J<Count;++J)
                     {
                         const auto& V=Vertices[K+J];
                         if (V.Color.A!=Alpha || V.Position.ContainsNaN() || !V.Normal.IsNormalized() ||
-                            V.UV0!=FVector2D(.5*(J%3),J<3 ? 1. : 0.)) ++Invalid;
+                            !V.Tangent.TangentX.IsNormalized() ||
+                            V.UV0!=FVector2D(.5*(J%3),1.-double(J/3)/(Rows-1))) ++Invalid;
                     }
+                    if (Arched)
+                    {
+                        const FVector Centre=Vertices[K+4].Position;
+                        const FVector Mid=(Vertices[K+1].Position+Vertices[K+7].Position)*.5;
+                        if ((Centre-Mid).SizeSquared()<.01) ++Invalid;
+                    }
+                    const int32 Until=Indices+12*(Rows-1);
+                    if (Until>Mesh.ProcIndexBuffer.Num()) { ++Invalid; break; }
+                    for (;Indices<Until;Indices+=3)
+                    {
+                        const auto* Id=Mesh.ProcIndexBuffer.GetData()+Indices;
+                        if (Id[0]<K || Id[0]>=K+Count || Id[1]<K || Id[1]>=K+Count || Id[2]<K || Id[2]>=K+Count)
+                        {
+                            ++Invalid;
+                            continue;
+                        }
+                        const FVector A=Vertices[Id[0]].Position;
+                        if (FVector::CrossProduct(Vertices[Id[1]].Position-A,Vertices[Id[2]].Position-A).SizeSquared()<1.e-12)
+                            ++Invalid;
+                    }
+                    K+=Count;
                 }
+                if (Indices!=Mesh.ProcIndexBuffer.Num()) ++Invalid;
             }
             if (Style.Shuying)
             {
@@ -2201,7 +2288,7 @@ namespace JinCiGarden
             FLayers Scratch;
             Scratch[Ground].Reserve(56600,170400);
             Scratch[Grove].Reserve(40100,121600);
-            Scratch[Sprays].Reserve(11000,25200);
+            Scratch[Sprays].Reserve(Variant().Cuiyu ? 30240 : 11000,Variant().Cuiyu ? 80640 : 25200);
             Scratch[Bark].Reserve(4900,12000);
             for (int32 Slot=0;Slot<WalkBeds;++Slot)
             {
@@ -2259,7 +2346,8 @@ void AGardenLife::PrepareWalk()
             Layers[Ground].Reserve(Budget,3*Budget);
             const int32 Shrubs=Variant().Hanfang ? Size.Shrubs*4/3 : Size.Shrubs;
             Layers[Grove].Reserve(Shrubs,3*Shrubs);
-            Layers[Sprays].Reserve(5040*Size.Trees,10080*Size.Trees);
+            const bool Curved=Variant().Cuiyu;
+            Layers[Sprays].Reserve((Curved ? 10080 : 5040)*Size.Trees,(Curved ? 26880 : 10080)*Size.Trees);
             Layers[Bark].Reserve(3200*Size.Trees,9200*Size.Trees);
             PlantBed(Slot,Layers);
             for (auto& Batch:Layers) Batch.Centre();

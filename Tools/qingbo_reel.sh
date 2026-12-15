@@ -9,6 +9,7 @@ case "${1:-}" in
     --quanting) name=Quanting; version=1.52; args=(-JinCiOldBaiyin -JinCiQuantingReel); midpoint=405 ;;
     --baiyin) name=Baiyin; version=1.53; args=(-JinCiOldLinting -JinCiBaiyinReel); midpoint=45 ;;
     --linting) name=Linting; version=1.54; args=(-JinCiOldYihe -JinCiLintingReel); midpoint=135 ;;
+    --cuiyu) name=Cuiyu; version=1.67; args=(-JinCiCuiyuReel -JinCiVerifyBeds); midpoint=315 ;;
     --jianbo) name=Jianbo; version=1.64; args=(-JinCiOldLianjing -JinCiJianboReel); midpoint=135 ;;
     --qiye) name=Qiye; version=1.63; args=(-JinCiOldJianbo -JinCiQiyeReel); midpoint=135 ;;
     --qinglu) name=Qinglu; version=1.62; args=(-JinCiOldQiye -JinCiQingluReel); midpoint=135 ;;
@@ -19,7 +20,7 @@ case "${1:-}" in
     --taiting) name=Taiting; version=1.57; args=(-JinCiOldHanfang -JinCiTaitingReel); midpoint=45 ;;
     --chengting) name=Chengting; version=1.56; args=(-JinCiOldTaiting -JinCiChengtingReel); midpoint=135 ;;
     --yihe) name=Yihe; version=1.55; args=(-JinCiOldChengting -JinCiYiheReel); midpoint=45 ;;
-    *) echo "Usage: bash Tools/qingbo_reel.sh [--quanting|--baiyin|--linting|--yihe|--chengting|--taiting|--hanfang|--qingjie|--suhen|--taigen|--qinglu|--qiye|--jianbo]" >&2; exit 2 ;;
+    *) echo "Usage: bash Tools/qingbo_reel.sh [--quanting|--baiyin|--linting|--yihe|--chengting|--taiting|--hanfang|--qingjie|--suhen|--taigen|--qinglu|--qiye|--jianbo|--cuiyu]" >&2; exit 2 ;;
 esac
 base="Saved/$name"
 frames="$base/reel"
@@ -45,8 +46,8 @@ import sys
 
 text = Path(sys.argv[1]).read_text(errors="replace")
 prefix = sys.argv[2]
-mesh, water = {"Jianbo":("Yihe","M_TaitingWater"),"Qiye":("Yihe","M_TaitingWater"),"Qinglu":("Yihe","M_TaitingWater"),"Taigen":("Yihe","M_TaitingWater"),"Suhen":("Yihe","M_TaitingWater"),"Qingjie":("Yihe","M_TaitingWater"),"Hanfang":("Yihe","M_TaitingWater"),"Taiting":("Yihe","M_TaitingWater"),"Chengting":("Yihe","M_ChengtingWater"),"Yihe":("Yihe","M_YiheWater")}.get(prefix,("Tingying","M_QingboWater"))
-bank = "Taiting" if prefix in ("Taiting","Hanfang","Qingjie","Suhen","Taigen","Qinglu","Qiye","Jianbo") else mesh
+mesh, water = {"Cuiyu":("Yihe","M_TaitingWater"),"Jianbo":("Yihe","M_TaitingWater"),"Qiye":("Yihe","M_TaitingWater"),"Qinglu":("Yihe","M_TaitingWater"),"Taigen":("Yihe","M_TaitingWater"),"Suhen":("Yihe","M_TaitingWater"),"Qingjie":("Yihe","M_TaitingWater"),"Hanfang":("Yihe","M_TaitingWater"),"Taiting":("Yihe","M_TaitingWater"),"Chengting":("Yihe","M_ChengtingWater"),"Yihe":("Yihe","M_YiheWater")}.get(prefix,("Tingying","M_QingboWater"))
+bank = "Taiting" if prefix in ("Cuiyu","Taiting","Hanfang","Qingjie","Suhen","Taigen","Qinglu","Qiye","Jianbo") else mesh
 assert set(re.findall(r"JC_TINGYING bank=[^\r\n]+", text)) == {
     f"JC_TINGYING bank=SM_{bank}Bank lilies=SM_{mesh}Lilies wet=1"
 }, "鱼沼岸石、睡莲模型或湿痕材质异常"
@@ -54,7 +55,15 @@ assert set(re.findall(r"JC_YUZHAO meshes=[^\r\n]+", text)) == {
     f"JC_YUZHAO meshes=5 water={water} leaves=12.00 scale=1.00"
 }, "鱼沼模型、水面材质或叶面位置异常"
 names = ("Lily", "Glint", "BankFull", "Flowers", "Avenue")
-if prefix in ("Qingjie","Suhen","Taigen","Qinglu","Qiye","Jianbo"):
+if prefix=="Cuiyu":
+    from Tools.check_playtest import inspect_garden, inspect_apron, inspect_springs
+    inspect_garden("reel", text, ("walk",))
+    inspect_springs("reel",text,edition="Hanfang")
+    inspect_apron("reel",text)
+    assert "JC_LINTING_CROWN evergreen=14560 gold=6720 invalid=0" in text
+    assert "JC_SHUYING bark=111960 invalid=0" in text
+    names = ("Pine","Needle","Crook","Rim","ShadeTree")
+elif prefix in ("Qingjie","Suhen","Taigen","Qinglu","Qiye","Jianbo"):
     from Tools.check_playtest import inspect_garden, inspect_springs
     inspect_garden("reel", text, ("walk",),old_boughs=True,old_roots=prefix not in ("Taigen","Qinglu","Qiye","Jianbo"),old_grass=prefix not in ("Qinglu","Qiye","Jianbo"),old_litter=prefix not in ("Qiye","Jianbo"))
     inspect_springs("reel", text)

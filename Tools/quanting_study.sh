@@ -12,10 +12,16 @@ tree=SM_QingboCypress
 grove=M_Spray
 workers=1
 case "${2:-}:$side" in
+    --cuiyu:before|--cuiyu:after|--cuiyu:serial)
+        edition=Cuiyu; version=1.67
+        tree=SM_BaiyinCypress; grove=M_LintingGrove; water=M_HanfangWater
+        opts+=(-JinCiShuyingStudy)
+        if [[ $side == before ]]; then opts+=(-JinCiOldCuiyu); fi
+        if [[ $side == serial ]]; then opts+=(-JinCiSerialBeds); workers=0; fi ;;
     --shuying:before|--shuying:after|--shuying:serial)
         edition=Shuying; version=1.66
         tree=SM_BaiyinCypress; grove=M_LintingGrove; water=M_HanfangWater
-        opts+=(-JinCiShuyingStudy)
+        opts+=(-JinCiOldCuiyu -JinCiShuyingStudy)
         if [[ $side == before ]]; then opts+=(-JinCiOldShuying); fi
         if [[ $side == serial ]]; then opts+=(-JinCiSerialBeds); workers=0; fi ;;
     --lianjing:before|--lianjing:after|--lianjing:serial)
@@ -91,7 +97,7 @@ case "${2:-}:$side" in
         elif [[ $side == serial ]]; then
             opts+=(-JinCiSerialBeds); workers=0
         fi ;;
-    *) echo "Usage: bash Tools/quanting_study.sh [before|after|serial] [--baiyin|--linting|--hanfang|--qingjie|--suhen|--taigen|--qinglu|--qiye|--jianbo|--lianjing|--shuying]"; exit 2 ;;
+    *) echo "Usage: bash Tools/quanting_study.sh [before|after|serial] [--baiyin|--linting|--hanfang|--qingjie|--suhen|--taigen|--qinglu|--qiye|--jianbo|--lianjing|--shuying|--cuiyu]"; exit 2 ;;
 esac
 out="Saved/ArtReview/$version/$side"
 mkdir -p "Saved/$edition/study" "$out"
@@ -113,26 +119,29 @@ grep -F "JC_BAIYIN_TREES count=20 nonblocking=20" "$log"
 grep -F "JC_BAIYIN_GROVE material=$grove" "$log"
 if [[ $grove == M_LintingGrove ]]; then
     grep -F "JC_LINTING_BARK material=M_LintingBark" "$log"
-    grep -F "JC_LINTING_CROWN evergreen=10920 gold=6720 invalid=0" "$log"
+    evergreen=10920
+    if [[ $edition == Cuiyu && $side != before ]]; then evergreen=14560; fi
+    grep -F "JC_LINTING_CROWN evergreen=$evergreen gold=6720 invalid=0" "$log"
     if [[ $workers == 1 ]]; then grep -F "JC_LINTING_WALK jobs=10 " "$log"; fi
 fi
 if [[ $water != M_Spring ]]; then grep -F "JC_QUANTING_LILIES count=45 mesh=SM_QuantingLily collision=0" "$log"; fi
 grep -F "JC_QUANTING_ZONE zone=walk workers=$workers material=$leaf" "$log"
-if [[ $edition == Shuying || $edition == Lianjing || $edition == Jianbo && $side != before ]]; then
+if [[ $edition == Cuiyu || $edition == Shuying || $edition == Lianjing || $edition == Jianbo && $side != before ]]; then
     grep -F 'JC_JIANBO material=M_JianboWater size=796x1008 collision=0' "$log"
 elif grep -F 'JC_JIANBO material=' "$log"; then exit 1; fi
-if [[ $edition == Taigen || $edition == Qinglu || $edition == Qiye || $edition == Shuying || $edition == Lianjing || $edition == Jianbo ]]; then
+if [[ $edition == Taigen || $edition == Qinglu || $edition == Qiye || $edition == Cuiyu || $edition == Shuying || $edition == Lianjing || $edition == Jianbo ]]; then
     walk=938658
     roots=23280
     moss=11808
     grass=M_QingluGrass
-    if [[ $edition == Shuying || $edition == Lianjing || $edition == Jianbo || $edition == Qiye || ( $edition == Qinglu && $side != before ) ]]; then
+    if [[ $edition == Cuiyu || $edition == Shuying || $edition == Lianjing || $edition == Jianbo || $edition == Qiye || ( $edition == Qinglu && $side != before ) ]]; then
         walk=1012130
-        if [[ $edition == Shuying || $edition == Lianjing || $edition == Jianbo || ( $edition == Qiye && $side != before ) ]]; then
+        if [[ $edition == Cuiyu || $edition == Shuying || $edition == Lianjing || $edition == Jianbo || ( $edition == Qiye && $side != before ) ]]; then
             roots=29760
             walk=1041522
-            if [[ $edition == Shuying && $side != before ]]; then
+            if [[ $edition == Cuiyu || ( $edition == Shuying && $side != before ) ]]; then
                 walk=1080444
+                if [[ $edition == Cuiyu && $side != before ]]; then walk=1153244; fi
                 grep -E "JC_SHUYING bark=[0-9]+ invalid=0" "$log"
             elif grep -F "JC_SHUYING bark=" "$log"; then exit 1; fi
             moss=25668
@@ -190,7 +199,7 @@ from pathlib import Path
 import re,sys,shutil
 file=Path(sys.argv[1])
 log=file.read_text(errors='replace')
-if sys.argv[3]=='Shuying':
+if sys.argv[3] in ('Cuiyu','Shuying'):
     views='Pine Needle Crook Canopy ShadeTree Rim Trunk Gold StageMirror Echo North South'.split()
     source=Path('Saved/Shuying/study')
     zones=[('walk',40)]

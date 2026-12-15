@@ -371,6 +371,7 @@ void ACourtRunner::BeginPlay()
     {
         Capturing=true;
         Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiTarnStudy")) ? 170 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiCuiyuReel")) ? 423 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiShuyingStudy")) ? 422 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiJianboStudy")) ? 418 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiJianboReel")) ? 419 :
@@ -2037,7 +2038,7 @@ void ACourtRunner::TakeProof(float Dt)
         ++TestInput;
         return;
     }
-    if ((Stage>=392 && Stage<=419) || Stage==422)
+    if ((Stage>=392 && Stage<=419) || Stage==422 || Stage==423)
     {
         // Stay on the playable map. All cameras use the same animated foliage
         // and tide as play. The approach is loaded once after the last pond shot.
@@ -2178,8 +2179,9 @@ void ACourtRunner::TakeProof(float Dt)
         constexpr int32 JianboReel[]={79,80,81,82,86};
         const bool Theatre=Stage==418 || Stage==419;
         constexpr int32 ShuyingViews[]={25,26,87,88,89,90,29,27,79,80,13,14};
-        const bool Boughs=Stage==422;
-        if (Boughs) Order=MakeConstArrayView(ShuyingViews);
+        constexpr int32 CuiyuReel[]={25,26,87,90,89};
+        const bool Boughs=Stage==422 || Stage==423;
+        if (Boughs) Order=Movie ? MakeConstArrayView(CuiyuReel) : MakeConstArrayView(ShuyingViews);
         else if (Theatre) Order=Movie ? MakeConstArrayView(JianboReel) : MakeConstArrayView(JianboViews);
         else if (Litter) Order=Movie ? MakeConstArrayView(QiyeReel) : MakeConstArrayView(QiyeViews);
         else if (Blades) Order=Movie ? MakeConstArrayView(QingluReel) : MakeConstArrayView(QingluViews);
@@ -2224,7 +2226,22 @@ void ACourtRunner::TakeProof(float Dt)
                 UE_LOG(LogTemp,Display,TEXT("JC_QINGBO_VIEW %s frame=%d tide=%.2f"),V.Label,
                     Offset,WaterLilies.IsValid() ? WaterLilies->GetComponentLocation().Z : -999.);
             FString Name;
-            if (Boughs) Name=FString::Printf(TEXT("Shuying/study/JinCi_%s.png"),V.Label);
+            if (Boughs && Movie)
+            {
+                Name=FString::Printf(TEXT("Cuiyu/reel/Cuiyu_%04d.png"),Take*Count+Offset);
+                // Hold the close-up for wind. Orbit the two bough views in
+                // opposite directions, with a wider sweep on the stone path.
+                if (At!=26)
+                {
+                    constexpr double Degrees[]={16.,0.,-21.,17.,-11.};
+                    const double T=FMath::SmoothStep(0.,89.,double(Offset));
+                    const FVector Eye=V.Target+(V.Eye-V.Target).RotateAngleAxis(Degrees[Take]*T,FVector::UpVector);
+                    auto* PC=CastChecked<APlayerController>(Controller);
+                    auto* Dolly=CastChecked<ACameraActor>(PC->GetViewTarget());
+                    Dolly->SetActorLocationAndRotation(Eye,(V.Target-Eye).Rotation());
+                }
+            }
+            else if (Boughs) Name=FString::Printf(TEXT("Shuying/study/JinCi_%s.png"),V.Label);
             else if (Theatre && !Movie) Name=FString::Printf(TEXT("Jianbo/study/JinCi_%s.png"),V.Label);
             else if (Litter && !Movie) Name=FString::Printf(TEXT("Qiye/study/JinCi_%s.png"),V.Label);
             else if (Blades && !Movie) Name=FString::Printf(TEXT("Qinglu/study/JinCi_%s.png"),V.Label);
