@@ -122,3 +122,53 @@ E="/Users/Shared/Epic Games/UE_5.9/Engine"
     -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail \
     -run=pythonscript -script="$PWD/Tools/suhen_water.py" -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
 ```
+
+## 1.64 鉴波 · 水镜台前的浅池
+
+沿山门中轴走到戏台，先在池外观察两侧的柱影，再走向纸偶，斜看金环外侧的水纹和池底石缝。走到右侧拓印架前，水面能映出红柱和灯窗。从台下回望山门时，能看到来路和天光。水镜台前的可涉水浅池属于游戏的纸偶教学空间，尺寸和水深服务于玩法。
+
+### 反射和浅水
+
+- [水镜台](../Source/JinCi/TempleWalk.cpp) 的浅池中心为 (−19695, 0, 3603.9) 厘米，水面大小为 796 × 1008 厘米。沿用原有水面网格与石道碰撞。水面不参与碰撞和导航，不新增支撑。山门三渠、九座镶边池、鱼沼和退水机关保持原样。
+- 从池心上方 6.1 厘米处采集朝向东、西、南、北和天顶的五幅 UE 实景。每幅 1536 × 1536，视场角为 94°。采集时排除教学道具、提示圈和拓片。将相邻方向的重叠区在线性空间混合，得到 4096 × 1024 的[上半球环境纹理](../Content/Jianbo/T_JianboDome.uasset)。游戏中按观察方向、局部水面法线、戏台立面和两侧院墙估算反射位置。门洞内部向远景过渡。
+- [水面材质](../Tools/jianbo_water.py) 用两组不同尺度、不同方向的法线表现水纹，在岸石前叠加短波与接触阴影。水下石板由矿物纹理和错缝图案生成，斜视时通过折射方向偏移采样。近岸露出浅色石面，中间偏青绿，远处逐渐减弱细纹。
+- 玩家踩入池内、落地或在水中水平移动约 88 厘米时产生波纹。每道波以约 164 厘米每秒向外扩散，约 0.94 秒后消退。材质只保留最近两个波源。暂停时停止推进波源年龄，离开山门段后随场景释放。这个视觉反馈不写入存档，也不参与锁定、回响或闪避判定。
+
+静态环境倒影不包含玩家、纸偶、教学环和实时树叶风动。门洞边缘和贴近池角时可能看到投影位置偏差。水深为着色近似，与角色行走高度分开。若调整戏台、灯笼、树位或日照，应复核环境纹理。侧看纸偶仍可见纸片状轮廓。
+
+### 同机位复核
+
+开发版加 `-JinCiOldJianbo` 回看栖叶版。依次采集旧版、新版与串行生成画面，检查植被位置和网格一致性，再生成对照页与短片。
+
+```bash
+bash Tools/quanting_study.sh before --jianbo
+bash Tools/quanting_study.sh after --jianbo
+bash Tools/quanting_study.sh serial --jianbo
+node Tools/qingbo_compare.mjs --jianbo --check
+bash Tools/qingbo_reel.sh --jianbo
+node Tools/suhen_motion.mjs --jianbo
+python3 -B Prep/UE59/test_garden.py
+```
+
+在 `Saved/ArtReview` 打开 `JinCi-Jianbo-1.64.html` 和 `JinCi-Jianbo-1.64.mp4`。12 组同机位对照中，`StageMirror` 看中轴进场，`Echo` 和 `Apron` 核对金环、柱影与池底，`Lip` 和 `Carving` 核对岸线与倒字，`ReturnStage` 回看山门。短片第 90 至 179 帧采用固定机位。对金环外的水面区域采样，60 对相隔一秒的帧平均灰度绝对差为 3.549（范围 0 至 255）。这段实拍展示自然波动。两条通关路线另从日志核对玩家趟水波源的范围与交替顺序。[性能记录](Performance.md)
+
+两次带界面的完整复拍还可以生成 `JinCi-Jianbo-Play-1.64.html`。用栖叶版和鉴波版分别运行 `bash Tools/jinci.sh proof`，两次之间先将旧版的 `Saved/DetailProof` 保存在另一目录。以下命令读取旧版、新版两个目录中的日志和截图，生成可拖动的离线对照页。
+
+```bash
+python3 -B Tools/jianbo_play.py Saved/Jianbo/previous Saved/DetailProof
+```
+
+- **走近戏台**　从正常第三人称机位看远处金环轮廓和左右柱影。正面看池水的中间区域仍比较平静。
+- **锁定纸偶**　检查施印后的青色回响圈和金环能否与背景分开。本次正面路线记录到 16 次波源更新，潜行路线为 9 次。自动路线使用无渲染模式核对触发，尚未单独录制脚步入水过程。
+
+### 重建环境纹理和材质
+
+工程已包含烘焙结果。需要重建时，先编译开发版，在项目根目录运行 [采集脚本](../Tools/jianbo_probe.sh)。脚本调用 [投影工具](../Tools/jianbo_dome.py)，需要 Python 3、NumPy 和 Pillow，输出在 `Saved/Jianbo`。下列 UE 命令默认只读检查材质。若副本中没有对应资产，在 `-JinCiDetail` 后添加 `-JinCiJianboApply` 创建缺失资产，不自动覆盖已存在的纹理或材质。
+
+```bash
+bash Tools/jianbo_probe.sh
+E="/Users/Shared/Epic Games/UE_5.9/Engine"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+    -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail \
+    -run=pythonscript -script="$PWD/Tools/jianbo_water.py" -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+```

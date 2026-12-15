@@ -371,6 +371,9 @@ void ACourtRunner::BeginPlay()
     {
         Capturing=true;
         Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiTarnStudy")) ? 170 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiJianboStudy")) ? 418 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiJianboReel")) ? 419 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiJianboProbe")) ? 420 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiQiyeStudy")) ? 416 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiQiyeReel")) ? 417 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiQingluStudy")) ? 414 :
@@ -499,7 +502,9 @@ void ACourtRunner::BeginPlay()
             OpenApproach(false);
             if (auto* PC=Cast<APlayerController>(Controller))
                 if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
-            if (FParse::Param(FCommandLine::Get(),TEXT("JinCiQingluBench")))
+            if (FParse::Param(FCommandLine::Get(),TEXT("JinCiJianboBench")))
+                ArtCamera({-20125,-244,3710},{-19785,15,3613},65);
+            else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiQingluBench")))
                 ArtCamera({-29041,-1514,3679},{-28942,-1624,3614},58);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiTaigenBench")))
                 ArtCamera({-29090,-1410,3732},{-28804,-1669,3635},62);
@@ -1661,6 +1666,7 @@ void ACourtRunner::Pose(float Dt)
     UpdatePieces();
     if (Gallery) Gallery->Refresh(Crown,Time,WeightTime);
     Surface->Refresh(Watch,Time,Routes(Progress).MainGate && !Gallery && !Hall && !WalkIn,Sluice);
+    if (WalkIn) WalkIn->UpdateApron(GetActorLocation(),GetCharacterMovement()->IsMovingOnGround(),Dt);
     if (NotesActor) NotesActor->Refresh(Intro,WalkIn!=nullptr,Routes(Progress).MainGate,Time);
 }
 
@@ -1959,7 +1965,37 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
 #if !UE_BUILD_SHIPPING
-    if (Stage>=392 && Stage<=417)
+    if (Stage==420)
+    {
+        // Bake only the upper hemisphere. The extra two degrees on each side
+        // allow matching adjacent views across their shared edges.
+        const int32 Face=TestInput/49,Offset=TestInput%49;
+        const FVector Origin(-19695,0,3610);
+        const FVector Rays[]={{1,0,0},{0,1,0},{-1,0,0},{0,-1,0},{0,0,1}};
+        if (Face==UE_ARRAY_COUNT(Rays))
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_JIANBO_PROBE faces=5"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        if (TestInput==0)
+        {
+            ReturnToStart(true);
+            OpenApproach(false);
+            if (auto* HUD=CastChecked<APlayerController>(Controller)->GetHUD()) HUD->bShowHUD=false;
+            // Keep the old cypresses, exclude the lesson and collectible props.
+            TInlineComponentArray<UStaticMeshComponent*> Props(NotesActor.Get());
+            for (auto* Part:Props)
+                if (!GetNameSafe(Part->GetStaticMesh()).Contains(TEXT("Cypress"))) Part->SetHiddenInGame(true);
+        }
+        if (!Offset) ArtCamera(Origin,Origin+Rays[Face]*100.,94);
+        if (Offset==48)
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(
+                TEXT("Jianbo/probe/JinCi_Dome%d.png"),Face),false,false);
+        ++TestInput;
+        return;
+    }
+    if (Stage>=392 && Stage<=419)
     {
         // Stay on the playable map. All cameras use the same animated foliage
         // and tide as play. The approach is loaded once after the last pond shot.
@@ -2043,7 +2079,15 @@ void ACourtRunner::TakeProof(float Dt)
             {TEXT("Landing"),{-15520,-6794,3721},{-15191,-6865,3622},62},
             {TEXT("Lantern"),{-15340,3305,3760},{-15119,3626,3636},69},
             {TEXT("Litter"),{-29032,-1560,3634},{-28991,-1608,3601},50},
-            {TEXT("PoolEdge"),{-12912,-5846,3631},{-12867,-5949,3603},44}
+            {TEXT("PoolEdge"),{-12912,-5846,3631},{-12867,-5949,3603},44},
+            {TEXT("StageMirror"),{-20730,-56,3780},{-18990,0,3764},69},
+            {TEXT("Echo"),{-20125,-244,3710},{-19785,15,3613},65},
+            {TEXT("Apron"),{-20038,223,3696},{-19777,268,3604},51},
+            {TEXT("Lip"),{-19905,324,3661},{-19752,492,3605},52},
+            {TEXT("Carving"),{-19843,833,3830},{-19374,595,3615},64},
+            {TEXT("SideStage"),{-19690,-1020,3792},{-19642,37,3644},69},
+            {TEXT("Overhang"),{-20146,310,3670},{-19478,73,3720},68},
+            {TEXT("ReturnStage"),{-19090,162,3788},{-19778,26,3664},73}
         };
         constexpr int32 QingboCount=15;
         constexpr int32 Reel[]={1,3,5,8,12};
@@ -2084,7 +2128,11 @@ void ACourtRunner::TakeProof(float Dt)
         constexpr int32 QiyeViews[]={77,68,67,71,69,70,73,75,76,29,78,30,32,24,13,14};
         constexpr int32 QiyeReel[]={67,68,77,78,30};
         const bool Litter=Stage==416 || Stage==417;
-        if (Litter) Order=Movie ? MakeConstArrayView(QiyeReel) : MakeConstArrayView(QiyeViews);
+        constexpr int32 JianboViews[]={79,80,81,82,83,84,85,86,32,24,13,14};
+        constexpr int32 JianboReel[]={79,80,81,82,86};
+        const bool Theatre=Stage==418 || Stage==419;
+        if (Theatre) Order=Movie ? MakeConstArrayView(JianboReel) : MakeConstArrayView(JianboViews);
+        else if (Litter) Order=Movie ? MakeConstArrayView(QiyeReel) : MakeConstArrayView(QiyeViews);
         else if (Blades) Order=Movie ? MakeConstArrayView(QingluReel) : MakeConstArrayView(QingluViews);
         else if (Roots) Order=Movie ? MakeConstArrayView(TaigenReel) : MakeConstArrayView(TaigenViews);
         else if (Streams) Order=Movie ? MakeConstArrayView(SuhenReel) : MakeConstArrayView(SuhenViews);
@@ -2110,7 +2158,7 @@ void ACourtRunner::TakeProof(float Dt)
         const auto& V=Views[At];
         if (Offset==-32)
         {
-            if (At==8 || ((Trees || Bankside || Stones || Streams || Roots || Blades || Litter) && Take==0)) { ReturnToStart(true); OpenApproach(false); }
+            if (At==8 || ((Trees || Bankside || Stones || Streams || Roots || Blades || Litter || Theatre) && Take==0)) { ReturnToStart(true); OpenApproach(false); }
             auto* PC=CastChecked<APlayerController>(Controller);
             if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
             ArtCamera(V.Eye,V.Target,V.Fov);
@@ -2127,19 +2175,22 @@ void ACourtRunner::TakeProof(float Dt)
                 UE_LOG(LogTemp,Display,TEXT("JC_QINGBO_VIEW %s frame=%d tide=%.2f"),V.Label,
                     Offset,WaterLilies.IsValid() ? WaterLilies->GetComponentLocation().Z : -999.);
             FString Name;
-            if (Litter && !Movie) Name=FString::Printf(TEXT("Qiye/study/JinCi_%s.png"),V.Label);
+            if (Theatre && !Movie) Name=FString::Printf(TEXT("Jianbo/study/JinCi_%s.png"),V.Label);
+            else if (Litter && !Movie) Name=FString::Printf(TEXT("Qiye/study/JinCi_%s.png"),V.Label);
             else if (Blades && !Movie) Name=FString::Printf(TEXT("Qinglu/study/JinCi_%s.png"),V.Label);
             else if (Roots && !Movie) Name=FString::Printf(TEXT("Taigen/study/JinCi_%s.png"),V.Label);
-            else if (Roots || Blades || Litter)
+            else if (Roots || Blades || Litter || Theatre)
             {
-                Name=Litter ? FString::Printf(TEXT("Qiye/reel/Qiye_%04d.png"),Take*Count+Offset)
+                Name=Theatre ? FString::Printf(TEXT("Jianbo/reel/Jianbo_%04d.png"),Take*Count+Offset)
+                            : Litter ? FString::Printf(TEXT("Qiye/reel/Qiye_%04d.png"),Take*Count+Offset)
                             : Blades ? FString::Printf(TEXT("Qinglu/reel/Qinglu_%04d.png"),Take*Count+Offset)
                             : FString::Printf(TEXT("Taigen/reel/Taigen_%04d.png"),Take*Count+Offset);
                 // Fixed close-up separates wind motion from camera movement.
                 auto* PC=CastChecked<APlayerController>(Controller);
                 auto* Dolly=CastChecked<ACameraActor>(PC->GetViewTarget());
                 const FVector D=(V.Target-V.Eye).GetSafeNormal2D();
-                const double Span=Litter ? (At==68 ? 0. : At==77 ? 18. : At==67 ? 105. : 36.) : Blades ? (At==68 ? 0. : At==30 ? 22. : At==67 ? 105. : 49.) : (At==68 ? 45. : 104.);
+                const double Span=Theatre ? (At==80 ? 0. : At==82 ? 44. : At==81 ? 83. : 216.) :
+                    Litter ? (At==68 ? 0. : At==77 ? 18. : At==67 ? 105. : 36.) : Blades ? (At==68 ? 0. : At==30 ? 22. : At==67 ? 105. : 49.) : (At==68 ? 45. : 104.);
                 const FVector Delta=FVector::CrossProduct(FVector::UpVector,D)*Span;
                 const FVector Eye=V.Eye+Delta*(FMath::SmoothStep(0.,89.,double(Offset))-.5);
                 Dolly->SetActorLocationAndRotation(Eye,(V.Target-Eye).Rotation());

@@ -142,6 +142,40 @@ bool ATempleWalk::Ready() const
     return true;
 }
 
+// Cosmetic displacement only. Pausing and leaving the approach do not
+// create a new footfall or write any progress to the player's journal.
+void ATempleWalk::UpdateApron(FVector Position,bool Grounded,float Dt)
+{
+    if (!ApronWater || Dt<=0) return;
+    const FVector2D Here(Position.X-ApronCentre.X,Position.Y-ApronCentre.Y);
+    const bool Wet=Grounded && FMath::Abs(Here.X)<ApronSpan.X-5. && FMath::Abs(Here.Y)<ApronSpan.Y-5.;
+    const bool Emit=Wet && (!InApron || FVector2D::DistSquared(LastStep,Here)>=88.*88.);
+    InApron=Wet;
+    if (!Emit && Wake[0].B<0 && Wake[1].B<0) return;
+    static const FName StepNames[]={TEXT("StepA"),TEXT("StepB")};
+    for (int32 I=0;I<2;++I)
+    {
+        auto& Wave=Wake[I];
+        if (Emit && NextWake==I)
+        {
+            Wave=FLinearColor(Here.X,Here.Y,0.f,0.f);
+            LastStep=Here;
+#if !UE_BUILD_SHIPPING
+            static const bool Verify=FParse::Param(FCommandLine::Get(),TEXT("JinCiTest"));
+            if (Verify) UE_LOG(LogTemp,Display,TEXT("JC_JIANBO_STEP slot=%d x=%.1f y=%.1f"),I,Here.X,Here.Y);
+#endif
+        }
+        else if (Wave.B>=0)
+        {
+            Wave.B+=Dt;
+            if (Wave.B>=.94f) Wave.B=-1.f;
+        }
+        else continue;
+        ApronWater->SetVectorParameterValue(StepNames[I],Wave);
+    }
+    if (Emit) NextWake=1-NextWake;
+}
+
 void ATempleWalk::Build()
 {
     using namespace WalkGarden;
@@ -188,10 +222,12 @@ void ATempleWalk::Build()
         L->SetCastShadows(false);
         L->RegisterComponent();
     };
-    // Channels have a separate current. The paper lesson keeps its original surface.
+    const auto& Style=JinCiGarden::Variant();
+    // The paper lesson has its own shallow surface, independent of the channels.
+    auto* MirrorSurface=Style.Jianbo ? LoadObject<UMaterialInterface>(nullptr,
+        TEXT("/Game/Jianbo/M_JianboWater.M_JianboWater")) : nullptr;
     // Only the nine rimmed pools have local depth, lilies and bank reflections.
     auto* PoolSurface=Surfaces[Spring].Get();
-    const auto& Style=JinCiGarden::Variant();
     if (Style.Quanting)
     {
         const TCHAR* WaterPath=Style.Taigen ? TEXT("/Game/Taigen/M_HanfangWater.M_HanfangWater") :
@@ -241,6 +277,16 @@ void ATempleWalk::Build()
                 ++Pools;
             }
         }
+        else if (Marks==0 && MirrorSurface)
+        {
+            ApronWater=Sheet->CreateDynamicMaterialInstance(0,MirrorSurface);
+            if (ApronWater)
+            {
+                ApronCentre=FVector2D(P.X,P.Y);
+                ApronSpan=FVector2D(X*.5,Y*.5);
+                ApronWater->SetVectorParameterValue(TEXT("Apron"),FLinearColor(P.X,P.Y,X*.5,Y*.5));
+            }
+        }
         Sheet->SetRelativeTransform(FTransform(FQuat::Identity,Base+P-Up*4,FVector(X,Y,8)*.01).GetRelativeTransform(Space));
         Sheet->SetCanEverAffectNavigation(false);
         Sheet->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -248,6 +294,9 @@ void ATempleWalk::Build()
         Sheet->SetCastShadow(false);
         Sheet->RegisterComponent();
         Parts.Add(Sheet);
+        if (Style.Jianbo && !Rimmed && Marks==0)
+            UE_LOG(LogTemp,Display,TEXT("JC_JIANBO material=%s size=%.0fx%.0f collision=%d"),
+                *GetNameSafe(ApronWater ? MirrorSurface : nullptr),X,Y,int(Sheet->GetCollisionEnabled()));
         return Flowing;
     };
     auto Ramp=[&](FVector A,FVector B,double Width,Tint Stone)

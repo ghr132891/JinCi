@@ -18,12 +18,21 @@ public:
     ATempleWalk();
     void Build();
     bool Ready() const;
+    void UpdateApron(FVector Position,bool Grounded,float Dt);
 
 private:
     UPROPERTY()
     TArray<TObjectPtr<UStaticMesh>> Shapes;
     UPROPERTY()
     TArray<TObjectPtr<UMaterialInterface>> Surfaces;
+    UPROPERTY(Transient)
+    TObjectPtr<class UMaterialInstanceDynamic> ApronWater;
+    FVector2D ApronCentre=FVector2D::ZeroVector;
+    FVector2D ApronSpan=FVector2D::ZeroVector;
+    FVector2D LastStep=FVector2D::ZeroVector;
+    FLinearColor Wake[2]={FLinearColor(0,0,-1,0),FLinearColor(0,0,-1,0)};
+    int32 NextWake=0;
+    bool InApron=false;
     TArray<UPrimitiveComponent*> Parts;
     int32 GroundCount=0;
     bool Built=false;

@@ -1,5 +1,5 @@
 // Inspect a still-camera shot before video compression.
-// Run after Tools/qingbo_reel.sh with the same --suhen, --qinglu or --qiye flag.
+// Run after Tools/qingbo_reel.sh with the same --suhen, --qinglu, --qiye or --jianbo flag.
 import {createRequire} from 'node:module';
 import {homedir} from 'node:os';
 import {join} from 'node:path';
@@ -22,11 +22,11 @@ function region(a,b,x,y,w,h) {
   }
   return delta/(w*h);
 }
-const leaves=[], tips=[], paving=[];
+const leaves=[], tips=[], paving=[], water=[];
 const steps=[], spans=[], window=[];
 const edition = process.argv[2] ?? '--suhen';
-assert(['--suhen','--qinglu','--qiye'].includes(edition));
-const [name, start] = edition === '--qiye' ? ['Qiye',90] : edition === '--qinglu' ? ['Qinglu',90] : ['Suhen',180];
+assert(['--suhen','--qinglu','--qiye','--jianbo'].includes(edition));
+const [name, start] = edition === '--jianbo' ? ['Jianbo',90] : edition === '--qiye' ? ['Qiye',90] : edition === '--qinglu' ? ['Qinglu',90] : ['Suhen',180];
 for (let frame=start;frame<start+90;frame++) {
   const file='Saved/'+name+'/reel/'+name+'_'+String(frame).padStart(4,'0')+'.png';
   const {data,info}=await sharp(file).greyscale().raw().toBuffer({resolveWithObject:true});
@@ -37,8 +37,9 @@ for (let frame=start;frame<start+90;frame++) {
   if(window.length===30) {
     const prev=window.shift();
     spans.push(difference(data,prev));
+    if(name==='Jianbo') water.push(region(data,prev,800,583,410,175));
     // Same Fibres camera in both editions. Use nearby stone as the noise floor.
-    if(name!=='Suhen') {
+    if(name==='Qiye'||name==='Qinglu') {
       leaves.push(region(data,prev,305,625,231,150));
       tips.push(region(data,prev,548,348,140,112));
       paving.push(region(data,prev,60,677,185,88));
@@ -57,4 +58,9 @@ if(leaves.length) {
               leaves.length,mean(leaves).toFixed(3),mean(tips).toFixed(3),mean(paving).toFixed(3));
   assert(mean(leaves)<2*mean(paving)+.1 && mean(tips)>2*mean(leaves),
          '请检查铺石落叶是否随风滑动、草尖是否停止摆动');
+}
+
+if(water.length) {
+  console.log('ECHO pairs=%d water=%s',water.length,mean(water).toFixed(3));
+  assert(mean(water)>.25,'水镜台池面缺少波动');
 }

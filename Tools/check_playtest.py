@@ -75,6 +75,19 @@ def inspect_roots(name, text, *, old_litter=False):
     require(rows == [f"JC_TAIGEN trees=20 faces={faces} invalid=0"], f"{name} 古柏根系、苔垫或几何验证异常")
 
 
+def inspect_apron(name, text, *, crossing=False):
+    count = text.count("JC_TEMPLE_WALK pieces=")
+    rows = re.findall(r"JC_JIANBO [^\r\n]+", text)
+    require(count and rows == ["JC_JIANBO material=M_JianboWater size=796x1008 collision=0"] * count,
+            f"{name} 水镜台浅水材质、大小或碰撞异常")
+    if crossing:
+        steps = re.findall(r"JC_JIANBO_STEP slot=(\d+) x=([-\d.]+) y=([-\d.]+)", text)
+        require(len(steps) == text.count("JC_JIANBO_STEP ") and len(steps) >= 2, f"{name} 缺少趟水波纹")
+        for i,(slot,x,y) in enumerate(steps):
+            require(int(slot)==i%2 and abs(float(x))<=393. and abs(float(y))<=499.,
+                    f"{name} 趟水波纹位置或更新顺序异常")
+
+
 def inspect_channels(name, text):
     count = len(re.findall(r"JC_TEMPLE_WALK pieces=", text))
     rows = re.findall(r"JC_SUHEN [^\r\n]+", text)
@@ -170,6 +183,7 @@ def inspect_log(name, *markers, zones=("walk", "court")):
     if "walk" in zones:
         inspect_paving(name, text)
         inspect_channels(name, text)
+        inspect_apron(name, text, crossing=name in ("run","sneak"))
         inspect_roots(name, text)
         inspect_grass(name, text)
         inspect_springs(name, text)

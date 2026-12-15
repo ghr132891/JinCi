@@ -29,6 +29,7 @@ PREPARED = (line(1, "JC_LINTING_BARK material=M_LintingBark")
 SPRINGS = (TREES + PREPARED + line(1, "JC_QUANTING_POOLS count=9 material=M_HanfangWater")
            + line(1, "JC_QUANTING_LILIES count=45 mesh=SM_QuantingLily collision=0")
            + line(1, "JC_QUANTING_ZONE zone=walk workers=1 material=M_QuantingLeaf"))
+APRON = line(1, "JC_JIANBO material=M_JianboWater size=796x1008 collision=0")
 LITTER = line(1, "JC_QIYE leaves=1148 seams=36")
 GRASS = LITTER + line(1, 'JC_QINGLU beds=41 blades=2870 batches=10 material=M_QiyeLeaf')
 ROOTS = line(1, "JC_TAIGEN trees=20 faces=29760 invalid=0") + line(1,"JC_TAIGEN_ANCHORS materials=3")
@@ -232,7 +233,7 @@ class GardenTest(unittest.TestCase):
 
     def log(self, body, rig="JC_PILGRIM mesh=SK_ShenTingMingche collision=0", columns=COLUMNS):
         path = check.PROOF / "route.txt"
-        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + columns + (SPRINGS + PAVING + STREAMS + ROOTS + GRASS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
+        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + columns + (SPRINGS + PAVING + STREAMS + ROOTS + GRASS + APRON if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
         return path
 
     def test_walk_preparation(self):
@@ -254,6 +255,18 @@ class GardenTest(unittest.TestCase):
                 check.inspect_crossing("run",bad)
         with self.assertRaises(ValueError):
             check.inspect_crossing("sneak",note+start+end)
+
+    def test_apron(self):
+        first = line(2, "JC_JIANBO_STEP slot=0 x=-388.1 y=-48.1")
+        second = line(3, "JC_JIANBO_STEP slot=1 x=-293.4 y=-48.1")
+        check.inspect_apron("still", PAVING + APRON)
+        check.inspect_apron("play", PAVING + APRON + first + second, crossing=True)
+        for bad in ("", APRON*2, APRON.replace("collision=0","collision=1"), APRON.replace("M_JianboWater","M_Spring")):
+            with self.assertRaises(ValueError):
+                check.inspect_apron("still", PAVING + bad)
+        for bad in ("", first, second + first, first + first, first + second.replace("-48.1", "501.2")):
+            with self.assertRaises(ValueError):
+                check.inspect_apron("play", PAVING + APRON + bad, crossing=True)
 
     def test_litter(self):
         old = GRASS.replace(LITTER, "").replace("M_QiyeLeaf", "M_QingluGrass")
