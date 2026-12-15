@@ -7,6 +7,36 @@
 - **南院**　草穗和浅色花灌木集中于水岸，三座小池外围用山石收边。两杯、石拱门与三块刻度碑前保留操作空间。
 - **主庭院**　以既有古柏为主，只为献殿台脚、廊下与池沿补少量地被，避开桥面和退水区域。
 
+## 1.74 蒲影 · 浅池沿岸的长叶和褐穗
+
+从南院三池的岸边俯看，近处水草要能从水色中分出根脚，远处保留水碑、睡莲和池边通道的视线。沿用[晋祠水院的实景参考](Detail.md)和既有种植点。褐穗借用香蒲的形态，植株数量与品种属于场景设计。
+
+[水草几何](../Source/JinCi/GardenLife.cpp) 只改九座浅池的湿生草束。225 丛共 2,475 片长叶、900 片短叶鞘与 165 支褐穗。每片长叶沿横向有五个采样点，中央起脊，边缘上卷。挺直内叶保留六排截面，向外垂落的长叶增加到十二排，短叶鞘包在根部。圆茎与穗头用八边截面，交界处两圈顶点共用位置和风动权重。
+
+[双面叶材质](../Tools/puying_import.py) 从栖叶材质复制。UV0 的 U 在 2 至 3、4 至 5、6 至 7 时分别控制长叶及叶鞘、茎秆和褐穗。V 从根部的 1 过渡到尖端的 0。下部颜色压暗，叶缘透光，穗头保留较粗糙的表面。风场随世界坐标变化，根部保持静止。水面沿用溪砾版，根部没有随风新增动态涟漪。
+
+步道植被保持 40 批，三角面由 1,173,524 增至 1,359,704。开发版加 `-JinCiOldPuying` 可回看溪砾版。23 组同机位复拍中，只有第 4、8、16、20、24、28、36 批地被的网格校验值改变。碰撞仍全部关闭。新版串行和并行生成的网格一致，581,355 个参与风动的顶点通过检查。新增四个近景在两种生成方式下均未发现任一 RGB 通道相差超过 8 级的像素。[固定机位性能记录](Performance.md)
+
+### 复拍与检查
+
+在工程根目录依次执行。材质脚本默认只读，缺失资产时在 `-JinCiDetail` 后加 `-JinCiPuyingApply` 创建副本。页面和风动检查使用 sharp，页面交互检查另需 Playwright。
+
+```bash
+set -e
+E="/Users/Shared/Epic Games/UE_5.9/Engine"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+    -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail \
+    -run=pythonscript -script="$PWD/Tools/puying_import.py" -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+for side in before after serial; do
+    bash Tools/quanting_study.sh "$side" --puying
+done
+node Tools/qingbo_compare.mjs --puying --check
+bash Tools/qingbo_reel.sh --puying
+node Tools/puying_motion.mjs
+```
+
+离线对照页 `Saved/ArtReview/JinCi-Puying-1.74.html` 从「隔叶看水」开始。切到「叶片折脊」查看侧面轮廓，切到「褐穗迎光」查看穗头与茎秆。短片 `Saved/ArtReview/JinCi-Puying-1.74.mp4` 共 15 秒，依次拍摄岸边草丛、褐穗、长叶、叶鞘和岸石。第二镜的 90 张原始帧中，近处褐穗的上缘与下缘分别上下移动了 4 和 6 像素。穗底与下方茎秆的横向相对偏移变化为 2 像素，未检测到超过 2 行像素的空隙。该检查只覆盖镜头中央偏右的一支褐穗。极近处仍可看出短叶鞘的弯折和穗头边缘的分段。
+
 ## 1.69 柏骨 · 池岸枝干与树皮
 
 从南院池边走到小柏树下，先看草缝里外展的树根，再沿主干看向伸到水面上方的粗枝。形态参考沿用[晋祠古柏的实景记录](Detail.md)，取低枝平展、主干偏斜和树根外展的特点。场景里的小柏树按步道尺度设计，圣母殿北侧的周柏、撑天柏和沿线 20 株大柏树仍使用原模型。

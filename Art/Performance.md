@@ -1666,3 +1666,28 @@ bash Tools/benchmark.sh XiliOld2 oldxili
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/XiliOld{1,2}.csv
 python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/XiliNew{1,2}.csv
 ```
+
+## 1.74 蒲影 · 浅池水草与穗头
+
+UE 5.9.0 Mac Development，Apple M4、24 GB、Metal，1920 × 1080，关闭垂直同步与帧率上限。沿用溪砾版南院三池机位 (−15420, −5870, 3802) 厘米，看向 (−12500, −7300, 3660)，水平视野 68°。对照版加 `-JinCiOldPuying`。两版均保留溪砾的水面、岸石和池底，6 批远景叶冠、12 批植被投影与 4,884 个 GPU 场景实例。步道植被仍为 40 批，新版增加 186,180 个三角面。
+
+四次独立启动，依次为旧、新、新、旧。每次采集 520 帧，去掉前 120 帧后每版合并 800 帧。时间单位为毫秒。
+
+| 版本 | 平均帧时 | 平均帧率 | 帧时 P95 | GPU 时间 |
+| --- | ---: | ---: | ---: | ---: |
+| 溪砾 1.73 | 11.08 | 90.23 | 11.73 | 10.67 |
+| 蒲影 1.74 | 11.36 | 88.03 | 12.08 | 10.98 |
+
+旧版两轮平均帧时为 10.87 和 11.30 毫秒，新版为 11.20 和 11.52 毫秒。新版合并平均帧时增加 0.28 毫秒，P95 增加 0.35 毫秒。两轮之间的平均帧时波动分别为 0.43 和 0.32 毫秒。此组数据只覆盖南院固定游玩视角，未测贴近叶丛时的峰值。步道首次生成耗时旧版为 57.75 和 44.85 毫秒，新版为 58.48 和 46.45 毫秒，未计入稳定帧时。
+
+[建模与同机位对照](GardenLife.md) · 复测时请使用未占用的采集名。
+
+```bash
+set -e
+bash Tools/benchmark.sh PuyingOld1 oldpuying
+bash Tools/benchmark.sh PuyingNew1 puying
+bash Tools/benchmark.sh PuyingNew2 puying
+bash Tools/benchmark.sh PuyingOld2 oldpuying
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/PuyingOld{1,2}.csv
+python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/PuyingNew{1,2}.csv
+```

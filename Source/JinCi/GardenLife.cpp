@@ -37,7 +37,7 @@ namespace JinCiGarden
         // Cards and bark always supply explicit coordinates.
         double StillUV=0.;
         uint32 RootMask=0;
-        int32 RootFaces=0,BadRoots=0,Fans=0,Fringes=0,Litter=0,Seams=0;
+        int32 RootFaces=0,BadRoots=0,Fans=0,Fringes=0,Litter=0,Seams=0,Rushes=0,Heads=0;
         void Reserve(int32 Vertices,int32 Indices)
         {
             Section.ProcVertexBuffer.Reserve(Vertices);
@@ -140,16 +140,16 @@ namespace JinCiGarden
         const bool Quanting=Variant().Quanting;
         const bool Linting=Variant().Linting;
         const bool Hanfang=Variant().Hanfang;
-        const bool Qinglu,Qiye,Shuying,Cuiyu,Baigu;
+        const bool Qinglu,Qiye,Shuying,Cuiyu,Baigu,Puying;
         FBed(FLayers& Scratch,int32 Key,bool Approach=true):
             Layer(Scratch),Seed(Key),Qinglu(Approach && Variant().Qinglu),Qiye(Approach && Variant().Qiye),
             Shuying(Approach && Variant().Shuying),Cuiyu(Approach && Variant().Cuiyu),
-            Baigu(Approach && Variant().Baigu)
+            Baigu(Approach && Variant().Baigu),Puying(Approach && Variant().Puying)
         {
             // Serial builds reuse storage. Concurrent beds each have their own layers.
             for (auto& Batch:Layer)
             {
-                Batch.Fans=Batch.Fringes=Batch.Litter=Batch.Seams=0;
+                Batch.Fans=Batch.Fringes=Batch.Litter=Batch.Seams=Batch.Rushes=Batch.Heads=0;
                 Batch.RootMask=0;
                 Batch.RootFaces=Batch.BadRoots=0;
                 Batch.StillUV=Qingbo ? -1. : 0.;
@@ -752,10 +752,108 @@ namespace JinCiGarden
             if (Qiye && Seam) VergeSeam(P,Start,N);
         }
 
+        // A folded blade casts a thin shadow even when viewed along the edge.
+        // Keep the same root, wind mask and seeded silhouette as the bank grass.
+        void RushBlade(FVector P,FVector D,double W,double Arch,FLinearColor C,double Fold,int32 Rows,bool Sheath=false)
+        {
+            FBatch& Out=Layer[Ground];
+            const FVector L=Side(D).GetSafeNormal();
+            const FVector Bend=Up*Arch+L*(W*Fold*1.22);
+            int32 Prev=0;
+            for (int32 I=0;I<Rows;++I)
+            {
+                // Spend more rows at the turning point of the drooping outer leaves.
+                const double Spline=double(I)/Rows;
+                const double T=Spline+.46*Spline*(1.-Spline);
+                const FVector Mid=P+D*T+Bend*(4.*T*(1.-T)*(.7+.6*T));
+                const FVector A=D+Bend*(2.8-.8*T-7.2*T*T);
+                const FVector N=FVector::CrossProduct(A,L).GetSafeNormal();
+                const FVector X=(L+N*(Fold*(1.32*T-.49))).GetSafeNormal();
+                const FVector Face=FVector::CrossProduct(A,X).GetSafeNormal();
+                const double Width=W*(1.-T)*(.67+1.39*T);
+                const double Roll=(Sheath ? .88 : .61)*(1.-T)+.21;
+                const int32 Row=Out.Section.ProcVertexBuffer.Num();
+                for (int32 J=-2;J<=2;++J)
+                {
+                    const bool Rim=FMath::Abs(J)==2;
+                    const double S=J*.5;
+                    const double Ridge=J==0 ? .39 : Rim ? Roll : .04;
+                    const double Slope=Rim ? 1.7*Roll : -.22;
+                    const FVector Normal=(Face-X*(S*Slope)).GetSafeNormal();
+                    const FVector Tangent=(X+Face*(S*Slope)).GetSafeNormal();
+                    auto Tint=C*float(.55+.63*T);
+                    if (Rim) Tint*=FLinearColor(1.36f,1.13f,.84f);
+                    Out.Vertex(Mid+(X*S+Face*Ridge)*Width,Normal,Tangent,Tint,2.5+.5*S,1.-T);
+                }
+                if (I) for (int32 J=0;J<4;++J) Out.Quad(Prev+J,Row+J,Row+J+1,Prev+J+1);
+                Prev=Row;
+            }
+            const FVector TipNormal=FVector::CrossProduct(D-Bend*5.2,L).GetSafeNormal();
+            const int32 Tip=Out.Vertex(P+D,TipNormal,L,C*1.19f,2.5,0.);
+            for (int32 J=0;J<4;++J) Out.Tri(Prev+J,Tip,Prev+J+1);
+        }
+
+        // Closed rings share a seam and identical wind weights at the collar.
+        void ReedHead(FVector P,FVector Tip,FVector D,double Size)
+        {
+            FBatch& Out=Layer[Ground];
+            ++Out.Heads;
+            const FVector Axis=(Tip-P).GetSafeNormal();
+            const FVector X=Side(D),Y=FVector::CrossProduct(Axis,X);
+            const double Length=Size*.19, Width=FMath::Clamp(Size*.022,1.12,1.83);
+            constexpr int32 Sides=8;
+            int32 Prev=INDEX_NONE;
+            auto Ring=[&](FVector Centre,double R,double Slope,double V,FLinearColor C,bool Head)
+            {
+                const int32 Row=Out.Section.ProcVertexBuffer.Num();
+                for (int32 J=0;J<=Sides;++J)
+                {
+                    const double T=double(J)/Sides;
+                    const FVector Radial=X*FMath::Cos(T*Turn)+Y*FMath::Sin(T*Turn);
+                    const FVector Normal=(Radial+Axis*Slope).GetSafeNormal();
+                    const float Fleck=float(1.+.14*FMath::Sin(T*Turn*3.+V*57.));
+                    Out.Vertex(Centre+Radial*R,Normal,FVector::CrossProduct(Axis,Radial),
+                        C*Fleck,(Head ? 6. : 4.)+T,V);
+                }
+                if (Prev!=INDEX_NONE)
+                    for (int32 J=0;J<Sides;++J) Out.Quad(Prev+J,Prev+J+1,Row+J+1,Row+J);
+                Prev=Row;
+            };
+            for (int32 I=0;I<=5;++I)
+            {
+                const double T=I*.2;
+                Ring(I==5 ? Tip : P+(Tip-P)*T,.68-.26*T,0.,1.-.85*T,Dye(0x969559)*float(.47+.65*T),false);
+            }
+            const auto Husk=Dye(0x794123);
+            Prev=INDEX_NONE;
+            Ring(Tip,.42,-1.,.15,Husk,true);
+            Ring(Tip+Axis*.52,Width*.81,-.76,.144,Husk,true);
+            for (int32 I=1;I<=6;++I)
+            {
+                const double T=I*.147;
+                Ring(Tip+Axis*(T*Length),Width*(1.01+.059*FMath::Sin(9.*T)),0.,.15*(1.-T),
+                    Husk*float(.86+.39*T),true);
+            }
+            Ring(Tip+Axis*Length,Width*.59,.91,.012,Dye(0x976039),true);
+            Ring(Tip+Axis*(Length+.41),.19,1.3,.008,Dye(0xBA8749),true);
+            const int32 End=Out.Vertex(Tip+Axis*(Length+2.6),Axis,X,Dye(0xD4AE65),6.5,0.);
+            for (int32 J=0;J<Sides;++J) Out.Tri(Prev+J,Prev+J+1,End);
+        }
+
         // Fountain grass near paving, rushes along the wet side of a rim.
         void Tuft(FVector P,double Size,bool Wet=false)
         {
             const double Angle=Pick(0,Turn);
+            if (Puying && Wet)
+            {
+                ++Layer[Ground].Rushes;
+                for (int32 J=0;J<4;++J)
+                {
+                    const FVector D=Rad(Angle+J*Phyllotaxis);
+                    RushBlade(P+D*(Size*.027)-Up*3.,(D*(.073+.043*J)+Up*(.39-.092*J))*Size,
+                        Size*.029,Size*.067,Dye(J<2 ? 0x91924D : 0xB4874C),FMath::Sin(Angle+J),5,true);
+                }
+            }
             const FLinearColor C=Dye(Wet ? 0x769352 : (Pick(0,1)<.55 ? 0x70874C : 0x4B713F));
             for (int32 I=0;I<11;++I)
             {
@@ -782,7 +880,10 @@ namespace JinCiGarden
                         const bool Dry=I>6 && Fold<-.36;
                         const auto Colour=Tint*(Dry ? FLinearColor(1.43f,.88f,.64f) :
                             FLinearColor(.84f,.94f,.83f));
-                        Arc(Root,Tip-Root+Lean+Drift,W*(Wet ? .51 : .61),
+                        if (Wet && Puying)
+                            RushBlade(Root,Tip-Root+Lean+Drift,W*.51,Reach*(1.06+.29*Fold),Colour,Fold,
+                                I<4 ? 6 : I<7 ? 9 : 12);
+                        else Arc(Root,Tip-Root+Lean+Drift,W*(Wet ? .51 : .61),
                             Reach*(1.06+.29*Fold),Colour,Ground,Wet ? 8 : 5);
                     }
                     else Arc(Foot,Tip-Foot+Lean,W*(Wet ? .58 : .72),Reach,Tint,Ground,Wet ? 8 : 5);
@@ -793,6 +894,7 @@ namespace JinCiGarden
             {
                 const FVector D=Rad(Angle);
                 const FVector Tip=P+(Up*1.08+D*.22)*Size;
+                if (Puying) { ReedHead(P,Tip,D,Size); return; }
                 Stem(P,Tip,.64,.42,Dye(0x989054),Ground,3);
                 if (Qingbo)
                 {
@@ -1959,17 +2061,20 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast)
     Requested=true;
     Patches.Reserve(Expected);
     if (Approach) WalkCasters.Reserve(Expected);
-    int32 Triangles=0,RootFaces=0,BadRoots=0,Fans=0,Fringes=0,Litter=0,Seams=0,GrassBatches=0;
+    int32 Triangles=0,RootFaces=0,BadRoots=0,Fans=0,Fringes=0,Litter=0,Seams=0,Rushes=0,Heads=0,GrassBatches=0;
     uint32 RootMask=0;
     const FTransform Space=GetActorTransform();
     double Generate=0.,Copy=0.,Registration=0.;
     double BedStart=FPlatformTime::Seconds();
     const auto& Style=Variant();
     auto* Grass=Approach && Style.Qinglu ? LoadObject<UMaterialInterface>(nullptr,
+        Style.Puying ? TEXT("/Game/Puying/M_PuyingLeaf.M_PuyingLeaf") :
         Style.Qiye ? TEXT("/Game/Qiye/M_QiyeLeaf.M_QiyeLeaf") : TEXT("/Game/Qinglu/M_QingluGrass.M_QingluGrass")) : nullptr;
     const bool MoveBuffers=Style.Parallel && Approach;
     auto Finish=[&](FLayers& Layers,double Height)
     {
+        Rushes+=Layers[Ground].Rushes;
+        Heads+=Layers[Ground].Heads;
         Fans+=Layers[Ground].Fans;
         Fringes+=Layers[Ground].Fringes;
         Litter+=Layers[Ground].Litter;
@@ -2094,6 +2199,9 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast)
         ZoneName,int(MoveBuffers),*Pigments[0]->GetName());
     if (Approach)
     {
+        if (Style.Puying)
+            UE_LOG(LogTemp,Display,TEXT("JC_PUYING tufts=%d blades=%d sheaths=%d heads=%d"),
+                Rushes,Rushes*11,Rushes*4,Heads);
         if (Style.Qiye)
             UE_LOG(LogTemp,Display,TEXT("JC_QIYE leaves=%d seams=%d"),Litter,Seams);
         if (Style.Qinglu)
@@ -2124,9 +2232,11 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast)
                         ++DryVertices;
                         if (Pt.UV0.X<-.901 || Pt.UV0.X>-.099 || Pt.UV0.Y<0. || Pt.UV0.Y>1.) ++Invalid;
                     }
+                    const double U=Pt.UV0.X;
+                    const bool Rush=Style.Puying && ((U>=2. && U<=3.) || (U>=4. && U<=5.) || (U>=6. && U<=7.));
                     if (Pt.Position.ContainsNaN() || Pt.UV0.ContainsNaN() || !Pt.Normal.IsNormalized() ||
                         !Pt.Tangent.TangentX.IsNormalized() ||
-                        (Pt.UV0.X>=0. && (Pt.UV0.X>1. || Pt.UV0.Y<0. || Pt.UV0.Y>1.))) ++Invalid;
+                        (U>=0. && ((!Rush && U>1.) || Pt.UV0.Y<0. || Pt.UV0.Y>1.))) ++Invalid;
                 }
                 for (int32 K=0;K<Mesh.ProcIndexBuffer.Num();K+=3)
                 {

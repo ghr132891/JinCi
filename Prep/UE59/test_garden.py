@@ -236,7 +236,9 @@ class GardenTest(unittest.TestCase):
 
     def log(self, body, rig="JC_PILGRIM mesh=SK_ShenTingMingche collision=0", columns=COLUMNS):
         path = check.PROOF / "route.txt"
-        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + columns + (SHOAL + PAVING + STREAMS + ROOTS + GRASS + APRON + ROOFS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
+        body = body.replace("1173524", "1359704")
+        reeds = GRASS.replace("M_QiyeLeaf", "M_PuyingLeaf") + line(1, "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=165")
+        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + columns + (SHOAL + PAVING + STREAMS + ROOTS + reeds + APRON + ROOFS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
         return path
 
     def test_previous_trunk(self):
@@ -360,6 +362,13 @@ class GardenTest(unittest.TestCase):
         check.inspect_garden("old", previous, ("walk","court"), old_litter=True)
         with self.assertRaises(ValueError):
             check.inspect_garden("mixed", previous, ("walk","court"))
+
+    def test_wet_reeds(self):
+        current = GRASS.replace("M_QiyeLeaf", "M_PuyingLeaf") + line(1, "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=165")
+        check.inspect_grass("current", current, puying=True)
+        for bad in (GRASS, current.replace("165", "164"), current.replace("M_PuyingLeaf", "M_QiyeLeaf")):
+            with self.assertRaises(ValueError):
+                check.inspect_grass("mixed", bad, puying=True)
 
     def test_grass(self):
         check.inspect_grass("walk", ROOTS + GRASS)
