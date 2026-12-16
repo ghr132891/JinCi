@@ -245,6 +245,30 @@ bool ATempleWalk::ProfileApron(int32 Frame,bool Shadows)
     return ProfileWater(Frame,ApronSheet,Control,ApronWater.Get());
 }
 
+void ATempleWalk::ProfileTiles(int32 Frame)
+{
+    if (!TilePanel || PlainTiles.Num()!=(JinCiGarden::Variant().Tongqin ? 1 : 3))
+    {
+        if (!Frame) UE_LOG(LogTemp,Error,TEXT("JC_FAIL incomplete tile comparison"));
+        return;
+    }
+    // Use the same clock and CSV tags as the other paired captures.
+    auto* Fixed=TilePanel->GetMaterial(0);
+    const bool Detailed=ProfileWater(Frame,TilePanel,Fixed,Fixed);
+    if (!Frame || TilePanel->IsVisible()!=Detailed)
+    {
+        TilePanel->SetVisibility(Detailed);
+        for (auto* Piece:PlainTiles) Piece->SetVisibility(!Detailed);
+    }
+    if (Frame>=120 && Frame<920 && (Frame-120)%100==0)
+    {
+        int32 Plain=0;
+        for (auto* Piece:PlainTiles) if (Piece->IsVisible()) Plain+=Piece->GetInstanceCount();
+        UE_LOG(LogTemp,Display,TEXT("JC_TINGWA_PAIR plain=%d detailed=%d"),
+            Plain,TilePanel->IsVisible() ? TilePanel->GetInstanceCount() : 0);
+    }
+}
+
 bool ATempleWalk::ProfileWater(int32 Frame,UStaticMeshComponent* Sheet,
                                UMaterialInterface* Control,UMaterialInterface* Candidate)
 {
@@ -968,24 +992,54 @@ void ATempleWalk::Build()
     // optional pair of ramps leads to the timber lookout on the far side.
     Place(Inscription,{-16104,6260,0},FVector(.84),Turn(-90));
     Solid({-16104,6260,159},{306,58,320});
+    auto TileGroup=[this](UStaticMesh* Geometry)
+    {
+        auto* Group=NewObject<UInstancedStaticMeshComponent>(this);
+        Group->SetupAttachment(RootComponent);
+        Group->SetMobility(EComponentMobility::Movable);
+        Group->SetCanEverAffectNavigation(false);
+        Group->SetGenerateOverlapEvents(false);
+        Group->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Group->SetStaticMesh(Geometry);
+        Group->SetCastShadow(true);
+        return Group;
+    };
     UInstancedStaticMeshComponent* Listening=nullptr;
+    const TCHAR* Original=TEXT("/Game/Tingwa/SM_Tingwa.SM_Tingwa");
     if (Style.Tingwa)
     {
-        auto* Plate=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Tingwa/SM_Tingwa.SM_Tingwa"));
+        auto* Plate=Style.Tongqin ? LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Tongqin/SM_Tongqin.SM_Tongqin")) : nullptr;
+        if (!Plate) Plate=LoadObject<UStaticMesh>(nullptr,Original);
         auto* TapSound=LoadObject<USoundWave>(nullptr,TEXT("/Game/Tingwa/S_Tingwa.S_Tingwa"));
         if (Plate && TapSound)
         {
             TileVoice=TapSound;
-            Listening=NewObject<UInstancedStaticMeshComponent>(this);
-            Listening->SetupAttachment(RootComponent);
-            Listening->SetMobility(EComponentMobility::Movable);
-            Listening->SetCanEverAffectNavigation(false);
-            Listening->SetGenerateOverlapEvents(false);
-            Listening->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-            Listening->SetStaticMesh(Plate);
-            Listening->SetCastShadow(true);
+            Listening=TileGroup(Plate);
         }
     }
+    bool IncludeBlocks=!Listening;
+#if !UE_BUILD_SHIPPING
+    if (Listening && FParse::Param(FCommandLine::Get(),TEXT("JinCiTingwaPair")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiBench")))
+    {
+        TilePanel=Listening;
+        if (Style.Tongqin)
+        {
+            if (auto* Control=LoadObject<UStaticMesh>(nullptr,Original)) PlainTiles.Add(TileGroup(Control));
+        }
+        else
+        {
+            // Isolate the old stone, inlay and stud from all other courtyard batches.
+            IncludeBlocks=true;
+            for (const Tint Finish:{SlateTrim,InlaidJade,Brass})
+            {
+                auto* Piece=TileGroup(Shapes[Finish==Brass ? RoundPost : Block]);
+                Piece->SetMaterial(0,Surfaces[Finish]);
+                PlainTiles.Add(Piece);
+            }
+        }
+    }
+#endif
     for (int I=-2;I<=2;++I)
     {
         for (int J=0;J<4;++J)
@@ -997,16 +1051,35 @@ void ATempleWalk::Build()
                 const int Seed=(I+2)*7+J*3;
                 const double Yaw=(Seed%2)*180.+(Seed%5-2)*.22;
                 const FTransform Pose(Turn(Yaw),Base+FVector(X,Y,-.08*(Seed%6)));
-                Listening->AddInstance(Pose.GetRelativeTransform(Space));
-                continue;
+                const auto LocalPose=Pose.GetRelativeTransform(Space);
+                Listening->AddInstance(LocalPose);
+#if !UE_BUILD_SHIPPING
+                if (PlainTiles.Num()==1) PlainTiles[0]->AddInstance(LocalPose);
+#endif
             }
+            if (!IncludeBlocks) continue;
             Box({X,Y,5},{66,93,10},SlateTrim);
             Box({X,Y,12},{16,77,6},InlaidJade);
             Place(RoundPost,{X,Y-38,13},{.18,.18,.06},FRotator(0,0,90).Quaternion(),Brass);
+#if !UE_BUILD_SHIPPING
+            if (TilePanel)
+            {
+                PlainTiles[0]->AddInstance(Batch[Block*TintCount+SlateTrim].Pop(EAllowShrinking::No));
+                PlainTiles[1]->AddInstance(Batch[Block*TintCount+InlaidJade].Pop(EAllowShrinking::No));
+                PlainTiles[2]->AddInstance(Batch[RoundPost*TintCount+Brass].Pop(EAllowShrinking::No));
+            }
+#endif
         }
     }
     if (Listening)
     {
+#if !UE_BUILD_SHIPPING
+        for (auto* Piece:PlainTiles)
+        {
+            Piece->SetVisibility(false);
+            Piece->RegisterComponent();
+        }
+#endif
         Listening->RegisterComponent();
         Parts.Add(Listening);
         UE_LOG(LogTemp,Display,TEXT("JC_TINGWA tiles=%d mesh=%s voice=%s slots=%d collision=%d"),

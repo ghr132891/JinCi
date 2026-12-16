@@ -835,6 +835,10 @@ class GardenTest(unittest.TestCase):
         tiles=line(1,"JC_TINGWA tiles=20 mesh=SM_Tingwa voice=S_Tingwa slots=3 collision=0")
         check.inspect_tingwa("old",walk,enabled=False)
         check.inspect_tingwa("visit",(tiles+walk)*2)
+        aged=tiles.replace("SM_Tingwa","SM_Tongqin").replace("slots=3","slots=1")
+        check.inspect_tingwa("aged",(aged+walk)*2,tongqin=True)
+        with self.assertRaises(ValueError):
+            check.inspect_tingwa("missing",tiles+walk,tongqin=True)
         for bad in ("",walk,tiles+walk*2,tiles*2+walk,
                     tiles.replace("tiles=20","tiles=19")+walk,
                     tiles.replace("S_Tingwa","None")+walk,

@@ -119,7 +119,7 @@ if [[ $room == oldtabo ]]; then scene+=(-JinCiOldTabo); fi
 if [[ $room == oldbaixi || $room == oldcrowns ]]; then scene+=(-JinCiOldBaixi); fi
 if [[ $room == oldxianjing || $room == dilu || $room == quandeng ]]; then scene+=(-JinCiOldXianjing); fi
 if [[ $room == tingwa || $room == oldtingwa ]]; then
-    scene=(-JinCiCourt -JinCiQuantingBench -JinCiTingwaBench)
+    scene=(-JinCiCourt -JinCiQuantingBench -JinCiTingwaBench -JinCiOldTongqin)
     if [[ $room == oldtingwa ]]; then scene+=(-JinCiOldTingwa); fi
     expected='JC_BENCH point=springs input=0 save=0'
 elif [[ $room == rongtai || $room == oldrongtai ]]; then

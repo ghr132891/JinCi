@@ -9,6 +9,34 @@ import water_pair as pair
 
 
 class PairedCaptureTests(unittest.TestCase):
+    def test_listening_tiles(self):
+        log='LogInit: Command Line: -JinCiBench -JinCiQuantingBench -JinCiTingwaBench -JinCiTingwaPair -csvGpuStats\n'
+        for i,mode in enumerate(pair.ORDER):
+            log+=f'JC_WATER_PAIR block={i} mode={mode} bound=1 material=M_Limestone\n'
+            log+=f'JC_TINGWA_PAIR plain={60*(1-mode)} detailed={20*mode}\n'
+        pair.verify_tiles(log)
+        pair.verify_tiles(log.replace('-csvGpuStats','-JinCiFrameOnly'))
+        paired=log.replace('-csvGpuStats','-csvGpuStats -JinCiTongqinBench').replace('plain=60','plain=20')
+        self.assertTrue(pair.verify_tiles(paired))
+        self.assertFalse(pair.verify_tiles(log.replace('-csvGpuStats','-csvGpuStats -JinCiOldTongqin')))
+        for wrong in (paired.replace('plain=20','plain=60'),paired.replace('-csvGpuStats','-csvGpuStats -JinCiOldTongqin')):
+            with self.assertRaises(AssertionError):
+                pair.verify_tiles(wrong)
+        for bad in ('-JinCiOldTingwa','-JinCiRoofPair','-csvGpuStats -JinCiFrameOnly'):
+            with self.assertRaises(AssertionError):
+                pair.verify_tiles(log.replace('-csvGpuStats',bad))
+        for a,b in (('plain=0','plain=60'),('detailed=20','detailed=19'),('bound=1','bound=0'),
+                    ('block=4','block=3'),('TingwaBench','RongtaiBench')):
+            with self.assertRaises(AssertionError):
+                pair.verify_tiles(log.replace(a,b,1))
+        pose=[-16308.,5600.,3784.,.511,.7371,-.4422,.252,.3634,.8969]
+        pair.verify_views([[pose]*72 for _ in pair.ORDER],False,tiles=True)
+        for axis in (1,4):
+            pose[axis]+=1
+            with self.assertRaises(AssertionError):
+                pair.verify_views([[pose]*72 for _ in pair.ORDER],False,tiles=True)
+            pose[axis]-=1
+
     def test_matching_motion_and_drift(self):
         def sample(i):
             return [-20651.924+8*i, -49, 3863.609, 1., 0., 0., 0., 0., 1.]

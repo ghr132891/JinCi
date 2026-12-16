@@ -194,6 +194,23 @@ def verify_switches(text):
     return track
 
 
+def verify_tiles(text):
+    match=re.search(r'LogInit: Command Line: (.*)',text)
+    assert match
+    cmd=match[1].split()
+    assert all(k in cmd for k in ('-JinCiQuantingBench','-JinCiTingwaBench','-JinCiTingwaPair','-JinCiBench'))
+    assert ('-JinCiFrameOnly' in cmd)!=('-csvGpuStats' in cmd)
+    aged='-JinCiTongqinBench' in cmd
+    assert not any((k.startswith('-JinCiOld') and (aged or k!='-JinCiOldTongqin')) or
+                   (k.endswith('Pair') and k!='-JinCiTingwaPair') for k in cmd)
+    modes=re.findall(r'JC_WATER_PAIR block=(\d+) mode=(\d) bound=(\d)',text)
+    visible=re.findall(r'JC_TINGWA_PAIR plain=(\d+) detailed=(\d+)',text)
+    assert modes==[(str(i),str(mode),'1') for i,mode in enumerate(ORDER)],modes
+    count='20' if aged else '60'
+    assert visible==[('0','20') if mode else (count,'0') for mode in ORDER],visible
+    return aged
+
+
 def load(path):
     text = path.with_suffix('.log').read_text(errors='replace')
     mirror = '-JinCiMirrorPair' in text
@@ -210,7 +227,17 @@ def load(path):
     wind = '-JinCiQingwuPair' in text
     trimmed = '-JinCiYinlinPair' in text
     east = trimmed or '-JinCiDongbaiPair' in text
-    if crest or wind or east:
+    tiles='-JinCiTingwaPair' in text
+    if tiles:
+        from check_playtest import inspect_tingwa,inspect_garden,inspect_range
+        aged=verify_tiles(text)
+        inspect_tingwa('paired',text,tongqin=aged)
+        inspect_range('paired',text)
+        inspect_garden('paired',text,('walk',),yeju=True,baishao=True,rongtai=True)
+        assert 'JC_BENCH point=springs input=0 save=0' in text
+        assert 'JC_LIGHT region=approach sun=9.05 yaw=34.0 csm=14600 ao=68' in text
+        assert 'JC_ART_CAMERA eye=X=-16308.000 Y=5600.000 Z=3784.000 target=X=-16100.000 Y=5900.000 Z=3604.000 fov=58.0' in text
+    elif crest or wind or east:
         from check_playtest import inspect_bank,inspect_stairs,inspect_court_shadows
         if east:
             from check_playtest import inspect_grove,inspect_outer_crowns
@@ -267,7 +294,7 @@ def load(path):
         assert f'JC_JIANBO material={mat} size=796x1008 collision=0' in text
         assert 'JC_LIGHT region=approach sun=9.05 yaw=34.0 csm=14600 ao=68' in text
     assert 'LogExit: Exiting.' in text and not re.search(r'JC_FAIL|: Error:|Failed to compile Material',text)
-    track = verify_switches(text)
+    track = False if tiles else verify_switches(text)
     csv.field_size_limit(32*1024*1024)
     with path.open(encoding='utf-8-sig', newline='') as stream:
         header,*rows=csv.reader(stream)
@@ -298,16 +325,19 @@ def load(path):
             data[block].append(row)
     # Check pose at each measured phase against all seven other camera passes.
     views = [read_view(columns, rows[:WARMUP] + block) for block in data]
-    verify_views(views, track, mirror, bed or bank, margin, west or crest or wind or east, cezhi, genpan, xiye, yunbai)
+    verify_views(views, track, mirror, bed or bank, margin, west or crest or wind or east, cezhi, genpan, xiye, yunbai,tiles)
     return columns, data
 
 
-def verify_views(views,track,mirror=False,bed=False,margin=False,west=False,cezhi=False,genpan=False,xiye=False,yunbai=False):
+def verify_views(views,track,mirror=False,bed=False,margin=False,west=False,cezhi=False,genpan=False,xiye=False,yunbai=False,tiles=False):
     assert len(views) == len(ORDER) and all(len(block) == 72 for block in views)
     for phase, poses in enumerate(zip(*views)):
         assert not view_drift(poses), (phase,view_drift(poses))
         pose=poses[0]
-        if track:
+        if tiles:
+            expected=(-16308.,5600.,3784.)
+            assert math.dist(pose[3:6],(.511,.7371,-.4422))<.001
+        elif track:
             expected=(-20651.924+8*phase,-49,3863.609)
         elif yunbai:
             expected=(-5350,-3400,964)

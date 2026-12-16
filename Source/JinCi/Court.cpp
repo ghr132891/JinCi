@@ -1375,6 +1375,7 @@ void ACourtRunner::BeginPlay()
             OpenApproach(false);
             if (auto* PC=Cast<APlayerController>(Controller))
                 if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+            TilePair=FParse::Param(FCommandLine::Get(),TEXT("JinCiTingwaPair"));
             WaterPair=FParse::Param(FCommandLine::Get(),TEXT("JinCiWaterPair"));
             ShadowPair=FParse::Param(FCommandLine::Get(),TEXT("JinCiShadowPair"));
             CanopyPair=FParse::Param(FCommandLine::Get(),TEXT("JinCiCanopyPair"));
@@ -3029,6 +3030,7 @@ void ACourtRunner::Tick(float Dt)
     }
     else if (FixedView && MirrorSamples.Num()==2)
         ATempleWalk::ProfileWater(TestInput++,ProfileSheet.Get(),MirrorSamples[0].Get(),MirrorSamples[1].Get());
+    if (FixedView && TilePair && WalkIn) WalkIn->ProfileTiles(TestInput++);
     if (FixedView && MeasureBench && WalkIn && !WalkIn->Measure().Busy)
         WalkIn->StartMeasure();
     if (FixedView && WalkIn && (WaterPair || ShadowPair || CanopyPair || PaperPair || RoofPair))
@@ -3834,14 +3836,17 @@ void ACourtRunner::TakeProof(float Dt)
         }
         if (Frame<0) return;
         const int32 Shot=Frame/122,Step=Frame%122;
-        const bool New=JinCiGarden::Variant().Tingwa;
-        if (!WalkIn || WalkIn->HasListeningTiles()!=New)
+        const bool Finish=FParse::Param(FCommandLine::Get(),TEXT("JinCiTongqinStudy"));
+        const auto& Edition=JinCiGarden::Variant();
+        const bool New=Finish ? Edition.Tongqin : Edition.Tingwa;
+        const TCHAR* Series=Finish ? TEXT("Tongqin") : TEXT("Tingwa");
+        if (!WalkIn || WalkIn->HasListeningTiles()!=Edition.Tingwa)
         {
             UE_LOG(LogTemp,Error,TEXT("JC_FAIL listening tile setup"));
             FPlatformMisc::RequestExit(false);
             return;
         }
-        const FString Folder=FPaths::ProjectSavedDir()/(New ? TEXT("Tingwa/after") : TEXT("Tingwa/before"));
+        const FString Folder=FPaths::ProjectSavedDir()/Series/(New ? TEXT("after") : TEXT("before"));
         if (Shot==4 && Step>32)
         {
             UE_LOG(LogTemp,Display,TEXT("JC_TINGWA_END frames=360 control=1"));
@@ -3881,7 +3886,7 @@ void ACourtRunner::TakeProof(float Dt)
         if (Step<32) return;
         if (Step==32)
             UE_LOG(LogTemp,Display,TEXT("JC_TINGWA_VIEW shot=%d eye=%s"),Shot,*PC->PlayerCameraManager->GetCameraLocation().ToString());
-        const FString File=Shot==4 ? FString(TEXT("North.png")) : FString::Printf(TEXT("Tingwa_%04d.png"),Shot*90+Step-32);
+        const FString File=Shot==4 ? FString(TEXT("North.png")) : FString::Printf(TEXT("%s_%04d.png"),Series,Shot*90+Step-32);
         FScreenshotRequest::RequestScreenshot(Folder/File,false,false);
         return;
     }

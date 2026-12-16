@@ -31,6 +31,7 @@ public:
     void UpdateApron(FVector Position,bool Grounded,float Dt);
 #if !UE_BUILD_SHIPPING
     void ProfileRoofs(bool Simplify);
+    void ProfileTiles(int32 Frame);
     bool ProfileApron(int32 Frame,bool Shadows);
     static bool ProfileWater(int32 Frame,class UStaticMeshComponent* Sheet,
                              UMaterialInterface* Control,UMaterialInterface* Candidate);
@@ -55,6 +56,8 @@ private:
     TObjectPtr<class UMaterialInstanceDynamic> ApronControl;
 #if !UE_BUILD_SHIPPING
     TArray<class UInstancedStaticMeshComponent*> RoofBodies,RoofProxies;
+    class UInstancedStaticMeshComponent* TilePanel=nullptr;
+    TArray<class UInstancedStaticMeshComponent*> PlainTiles;
     int32 PaperFrames=0;
     class UStaticMeshComponent* ApronSheet=nullptr;
 #endif

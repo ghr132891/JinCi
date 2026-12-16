@@ -4,27 +4,31 @@ from math import cos, sin, pi, exp
 import array
 import json
 import random
+import sys
 import wave
 
 import bpy
 import numpy as np
 
-out=Path(__file__).resolve().parents[1]/'Saved/Tingwa/mesh'
+aged='--tongqin' in sys.argv
+out=Path(__file__).resolve().parents[1]/'Saved'/('Tongqin' if aged else 'Tingwa')/'mesh'
 out.mkdir(exist_ok=True,parents=True)
 bpy.context.scene.unit_settings.scale_length=.01  # one Blender unit per centimetre
 verts,faces,tints,indices,uv=[],[],[],[],[]
-slots=['Limestone','Glaze','Gilt']
+slots=['Tongqin'] if aged else ['Limestone','Glaze','Gilt']
 rng=random.Random(625)
 tau=2*pi
 
 
 def face(ids,material,c,gain):
     faces.append(ids)
-    indices.append(material)
+    indices.append(0 if aged else material)
+    # Alpha separates the three finishes and carries a local exposure mask within each band.
+    mask=.39*material+.20*min(1.,max(0.,(gain-.33)/.79)) if aged else 1.
     for k in ids:
         x,y,z=verts[k]
         uv.append(((x+.41*z)/117.,(y+.25*z)/117.))
-        tints.append(tuple(min(1.,(v/255.)**2.2*gain) for v in c)+(1.,))
+        tints.append(tuple(min(1.,(v/255.)**2.2*gain) for v in c)+(mask,))
 
 
 def tiers(outline,rings,material,col,cap=True,origin=(0.,0.)):
@@ -86,7 +90,7 @@ for s in (-1,1):
         tiers(circle(2.27,12),[(1.,2.68,.38),(.82,3.27,1.),(.58,3.36,.87)],2,bronze,
               True,(20.2*t,31.2*s))
 
-name='SM_Tingwa'
+name='SM_Tongqin' if aged else 'SM_Tingwa'
 mesh=bpy.data.meshes.new(name)
 mesh.from_pydata(verts,[],faces)
 mesh.update()
@@ -110,18 +114,19 @@ assert bpy.ops.export_scene.fbx(filepath=str(out/(name+'.fbx')),use_selection=Tr
     object_types={'MESH'},axis_forward='-Y',axis_up='Z',colors_type='LINEAR',
     mesh_smooth_type='FACE',use_triangles=True)=={'FINISHED'}
 (out/'parts.json').write_text(json.dumps({name:spec}))
-print('JC_TINGWA_EXPORT',spec)
+print('JC_TONGQIN_EXPORT' if aged else 'JC_TINGWA_EXPORT',spec)
 
-# Short contact noise and inharmonic modes of a fired tile, 48 kHz mono.
-samples=[]
-noise=random.Random(731)
-for i in range(21600):
-    t=i/48000.
-    signal=sum(gain*sin(tau*hz*t)*exp(-decay*t) for hz,gain,decay in
-               [(167,.43,46),(489,.69,15),(806,.34,24),(1384,.21,35),(2431,.13,62)])
-    samples.append((signal+.56*noise.uniform(-1.,1.)*exp(-210*t))*
-                   (1.-exp(-2100*t))*min(1.,(.45-t)*52.))
-scale=25200./max(map(abs,samples))
-with wave.open(str(out/'S_Tingwa.wav'),'wb') as stream:
-    stream.setparams((1,2,48000,len(samples),'NONE','not compressed'))
-    stream.writeframes(array.array('h',(round(x*scale) for x in samples)).tobytes())
+if not aged:
+    # Short contact noise and inharmonic modes of a fired tile, 48 kHz mono.
+    samples=[]
+    noise=random.Random(731)
+    for i in range(21600):
+        t=i/48000.
+        signal=sum(gain*sin(tau*hz*t)*exp(-decay*t) for hz,gain,decay in
+                   [(167,.43,46),(489,.69,15),(806,.34,24),(1384,.21,35),(2431,.13,62)])
+        samples.append((signal+.56*noise.uniform(-1.,1.)*exp(-210*t))*
+                       (1.-exp(-2100*t))*min(1.,(.45-t)*52.))
+    scale=25200./max(map(abs,samples))
+    with wave.open(str(out/'S_Tingwa.wav'),'wb') as stream:
+        stream.setparams((1,2,48000,len(samples),'NONE','not compressed'))
+        stream.writeframes(array.array('h',(round(x*scale) for x in samples)).tobytes())
