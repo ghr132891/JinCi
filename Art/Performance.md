@@ -2393,3 +2393,29 @@ for variant in Old New; do
     python3 -B Tools/frame_report.py --fixed-view --pool "${base}1.csv" "${base}2.csv"
 done
 ```
+
+## 1.100 汀蒲 · 东南白阶水草近景
+
+苹果 M4、24 GB，UE 5.9 Mac Development，Metal，1920 × 1080 窗口。低水位下朝东南阶侧取景，镜头在池底上方 96 厘米，视场角 64°。关闭界面，保留白阶、飞梁湿痕和池底浅水，仅切换四组阶脚水草与卵石。每轮关闭输入、存档、垂直同步和帧率上限，取 520 帧中的后 400 帧。按旧、新、新、旧采集，每组 800 帧。该机位只反映退水后的绘制成本。[模型与退水复拍](GardenLife.md)另列。
+
+| 阶脚版本 | 平均帧时（毫秒） | FPS | P95（毫秒） | GPU（毫秒） | GPU 场景实例数 | 最长帧（毫秒） |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1.99 原阶脚 | 12.34 | 81.07 | 12.70 | 11.90 | 545 | 13.80 |
+| 1.100 汀蒲 | 12.61 | 79.29 | 13.20 | 12.18 | 549 | 14.62 |
+
+旧版两轮平均帧时为 12.34 和 12.33 毫秒，新版为 12.67 和 12.55 毫秒。合并后平均帧时增加 0.27 毫秒，P95 增加 0.50 毫秒，GPU 场景实例增加 4 个。两版各 800 帧均未超过 16.67 毫秒。该固定机位的结果不能代表整院移动视角。
+
+复测时用未占用的采集名。
+
+```bash
+set -e
+export JINCI_BENCH_OFFSCREEN=0
+bash Tools/benchmark.sh TingpuRepeatOld1 oldtingpu
+bash Tools/benchmark.sh TingpuRepeatNew1 tingpu
+bash Tools/benchmark.sh TingpuRepeatNew2 tingpu
+bash Tools/benchmark.sh TingpuRepeatOld2 oldtingpu
+for variant in Old New; do
+    base="Saved/Refine/TingpuRepeat$variant"
+    python3 -B Tools/frame_report.py --fixed-view --pool "${base}1.csv" "${base}2.csv"
+done
+```

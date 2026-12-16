@@ -493,6 +493,30 @@ void ACourtRunner::BeginPlay()
                     UE_LOG(LogTemp,Display,TEXT("JC_BAIJIE flights=%d aligned=%d"),ReturnFlights.Num(),Aligned);
                 }
             }
+            if (JinCiGarden::Variant().Tingpu && ReturnFlights.Num()==4)
+            {
+                // Four different groups share the deck pivot and the bridge's wet stone.
+                // Keep per-flight bounds for culling and for the last few cm of ebb.
+                TArray<UStaticMesh*,TInlineAllocator<4>> Groups;
+                for (int32 Index=0; Index<4; ++Index)
+                {
+                    auto* Group=LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Tingpu/SM_Tingpu%d"),Index));
+                    if (!Group || Group->GetMaterialIndex(TEXT("Stone"))==INDEX_NONE ||
+                        Group->GetMaterialIndex(TEXT("Leaf"))==INDEX_NONE) break;
+                    Groups.Add(Group);
+                }
+                if (Groups.Num()==4)
+                    for (auto* Group:Groups)
+                    {
+                        auto* Patch=PondDisplay(Deck,Group);
+                        Patch->SetMaterial(Patch->GetMaterialIndex(TEXT("Stone")),BridgeFinish.Get());
+                        Patch->SetBoundsScale(1.014f);
+                        BedWeeds.Add(Patch);
+                        CourtDecor.Add(Patch);
+                        UE_LOG(LogTemp,Display,TEXT("JC_TINGPU mesh=%s top=%.2f collision=%d"),
+                            *Group->GetName(),Patch->Bounds.GetBox().Max.Z,int(Patch->GetCollisionEnabled()));
+                    }
+            }
             auto* Bank=PondDisplay(Deck,Shore);
             if (YihePond) Bank->SetBoundsScale(1.005f);
             CourtDecor.Add(Bank);
@@ -682,7 +706,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiBaijieStudy")) ? 450 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiTingpuStudy")) ? 451 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiBaijieStudy")) ? 450 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiZemaiStudy")) ? 449 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiYurunStudy")) ? 448 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiZhijinStudy")) ? 447 :
@@ -834,14 +859,17 @@ void ACourtRunner::BeginPlay()
             UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=rafters ready=%d input=0 save=0"),int(Gallery && Gallery->Ready()));
         }
         else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiZemaiBench")) ||
-                 FParse::Param(FCommandLine::Get(),TEXT("JinCiBaijieBench")))
+                 FParse::Param(FCommandLine::Get(),TEXT("JinCiBaijieBench")) ||
+                 FParse::Param(FCommandLine::Get(),TEXT("JinCiTingpuBench")))
         {
             Progress.Phase=PondPhase::Exposed;
             Drain=Court::Duration;
             Sync();
             if (auto* PC=Cast<APlayerController>(Controller))
                 if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
-            if (FParse::Param(FCommandLine::Get(),TEXT("JinCiBaijieBench")))
+            if (FParse::Param(FCommandLine::Get(),TEXT("JinCiTingpuBench")))
+                ArtCamera({1970,-1830,-604},{1700,-1470,-669},64);
+            else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiBaijieBench")))
                 ArtCamera({1900,-2130,-490},{1440,-1570,-558},67);
             else ArtCamera({980,-1050,-569},{52,15,-672},72);
             UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=bed open=%d input=0 save=0"),int(Routes(Progress).MainGate));
@@ -1109,6 +1137,8 @@ void ACourtRunner::Sync()
                         Piece->SetHiddenInGame(Piece->Bounds.GetBox().Max.Z<Tide);
                 for (auto& FlightRef:ReturnFlights)
                     if (auto* Stair=FlightRef.Get()) Stair->SetHiddenInGame(Stair->Bounds.GetBox().Max.Z<Tide);
+                for (auto& PatchRef:BedWeeds)
+                    if (auto* Patch=PatchRef.Get()) Patch->SetHiddenInGame(Patch->Bounds.GetBox().Max.Z<Tide);
                 Leaves->SetHiddenInGame(Leaves->Bounds.GetBox().Max.Z<-700.);
                 if (auto* Beads=Dew.Get()) Beads->SetHiddenInGame(Tide<=-665.);
                 for (auto& RefStep:StairWater)
@@ -2604,16 +2634,18 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
 #if !UE_BUILD_SHIPPING
-    if (Stage==449 || Stage==450)
+    if (Stage==449 || Stage==450 || Stage==451)
     {
         const int Frame=TestInput++,Shot=Frame/120,TickInShot=Frame%120;
         auto* PC=CastChecked<APlayerController>(Controller);
-        const bool Stairs=Stage==450;
-        const bool Fitted=Stairs ? JinCiGarden::Variant().Baijie : JinCiGarden::Variant().Zemai;
-        const TCHAR* Study=Stairs ? TEXT("Baijie") : TEXT("Zemai");
+        const bool Weeds=Stage==451,Stairs=Stage==450;
+        const auto& Edition=JinCiGarden::Variant();
+        const bool Fitted=Weeds ? Edition.Tingpu : Stairs ? Edition.Baijie : Edition.Zemai;
+        const TCHAR* Study=Weeds ? TEXT("Tingpu") : Stairs ? TEXT("Baijie") : TEXT("Zemai");
+        const TCHAR* Tag=Weeds ? TEXT("TINGPU") : Stairs ? TEXT("BAIJIE") : TEXT("ZEMAI");
         if (Shot>=3)
         {
-            UE_LOG(LogTemp,Display,TEXT("JC_%s_END frames=270"),Stairs ? TEXT("BAIJIE") : TEXT("ZEMAI"));
+            UE_LOG(LogTemp,Display,TEXT("JC_%s_END frames=270"),Tag);
             FPlatformMisc::RequestExit(false);
             return;
         }
@@ -2628,7 +2660,8 @@ void ACourtRunner::TakeProof(float Dt)
             if (Shot)
                 if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
             if (Shot==1 && Stairs) ArtCamera({1900,-2130,-490},{1440,-1570,-558},67);
-            if (Shot==1 && !Stairs) ArtCamera({980,-1050,-569},{52,15,-672},72);
+            if (Shot==1 && Weeds) ArtCamera({1970,-1830,-604},{1700,-1470,-669},64);
+            if (Shot==1 && !Stairs && !Weeds) ArtCamera({980,-1050,-569},{52,15,-672},72);
             if (Shot==2) ArtCamera({2680,-2410,660},{1220,-1210,-680},63);
         }
         const double T=FMath::Clamp(double(TickInShot-30)/89.,0.,1.);
@@ -2647,8 +2680,16 @@ void ACourtRunner::TakeProof(float Dt)
                 if (Ref.IsValid() && Ref->IsVisible() && !Ref->bHiddenInGame) ++Shown;
             UE_LOG(LogTemp,Display,TEXT("JC_BAIJIE_SHOW frame=%d visible=%d"),At,Shown);
         }
+        if (Weeds)
+        {
+            int32 Mask=0;
+            for (int32 Index=0;Index<BedWeeds.Num();++Index)
+                if (auto* Patch=BedWeeds[Index].Get(); Patch && Patch->IsVisible() && !Patch->bHiddenInGame)
+                    Mask|=1<<Index;
+            UE_LOG(LogTemp,Display,TEXT("JC_TINGPU_SHOW frame=%d mask=%d"),At,Mask);
+        }
         UE_LOG(LogTemp,Display,TEXT("JC_%s_VIEW frame=%d shot=%d tide=%.2f yaw=%.2f material=%.2f"),
-            Stairs ? TEXT("BAIJIE") : TEXT("ZEMAI"),At,Shot,WaterLilies.IsValid() ? WaterLilies->GetComponentLocation().Z : -9999.,
+            Tag,At,Shot,WaterLilies.IsValid() ? WaterLilies->GetComponentLocation().Z : -9999.,
             PC->GetControlRotation().Yaw,BedFinish.IsValid() ? BedFinish->K2_GetScalarParameterValue(TEXT("Waterline")) : -9999.f);
         const FString Folder=FPaths::ProjectSavedDir()/Study/(Fitted ? TEXT("after") : TEXT("before"));
         FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("%s_%04d.png"),Study,At),false,false);

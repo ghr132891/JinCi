@@ -556,6 +556,17 @@ class GardenTest(unittest.TestCase):
             with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "巨鲵"):
                 check.inspect_newt("cistern", invalid)
 
+    def test_ebb_plants(self):
+        plants = "".join(line(0, f"JC_TINGPU mesh=SM_Tingpu{i} top=-64{i}.40 collision=0") for i in range(4))
+        self.assertEqual(check.inspect_tingpu("new", plants), [-640.4,-641.4,-642.4,-643.4])
+        self.assertEqual(check.inspect_tingpu("old", "", enabled=False), [])
+        for broken in ("", plants.replace("pu2", "pu1"), plants.replace("-643", "-800"),
+                       plants.replace("collision=0", "collision=1"), plants+plants):
+            with self.assertRaises(ValueError):
+                check.inspect_tingpu("broken", broken)
+        with self.assertRaises(ValueError):
+            check.inspect_tingpu("old", plants, enabled=False)
+
     def test_return_stairs(self):
         stairs = line(0, "JC_BAIJIE flights=4 aligned=100")
         check.inspect_baijie("new", stairs)
