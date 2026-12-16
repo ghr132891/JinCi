@@ -111,7 +111,15 @@ class PairedCaptureTests(unittest.TestCase):
         with self.assertRaises(AssertionError):
             pair.verify_views(views,False,west=True,cezhi=True)
 
-    def test_xiye_pair(self):
+    def test_zhiya_pair(self):
+        log=self.shrub_log().replace('-JinCiCourt','-JinCiCourt -JinCiZhiyaPair').replace('point=xiye','point=zhiya')
+        self.assertFalse(pair.verify_switches(log))
+        for old,new in [('-JinCiXiyePair',''),('point=zhiya','point=xiye'),
+                        ('-JinCiCourt','-JinCiOldZhiya'),('-JinCiGenpanPair','')]:
+            with self.assertRaises(AssertionError):
+                pair.verify_switches(log.replace(old,new,1))
+
+    def shrub_log(self):
         log = ('LogInit: Command Line: -JinCiGenpanPair -JinCiXiyePair -JinCiCourt -ResX=1920 '
                '-ResY=1080 -novsync -JinCiFrameOnly -ExecCmds="t.MaxFPS 0"\n'
                'JC_BENCH point=xiye input=0 save=0\n'
@@ -120,6 +128,10 @@ class PairedCaptureTests(unittest.TestCase):
         for i,m in enumerate(pair.ORDER):
             log+=f'JC_WATER_PAIR block={i} mode={m} bound=1 material=M_Limestone\n'
             log+=f'JC_WEST_PAIR whole={3*(1-m)} sectors={3*m} shadows=6\n'
+        return log
+
+    def test_xiye_pair(self):
+        log=self.shrub_log()
         self.assertFalse(pair.verify_switches(log))
         for old,new in [('sectors=3','sectors=2'),('fov=41','fov=52'),('M_Limestone','M_Bark'),
                         ('-JinCiCourt','-JinCiOldXiye'),('-JinCiGenpanPair','')]:

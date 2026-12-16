@@ -7,6 +7,41 @@
 - **南院**　草穗和浅色花灌木集中于水岸，三座小池外围用山石收边。两杯、石拱门与三块刻度碑前保留操作空间。
 - **主庭院**　以既有古柏为主，只为献殿台脚、廊下与池沿补少量地被，避开桥面和退水区域。
 
+## 1.115 枝桠 · 献殿西廊的灌木枝梢
+
+西廊原有 17 株灌木。每株有 12 根主枝，每根主枝长出 5 条三棱柱小枝，6 片叶子等距排在每条小枝上。固定镜头靠近柏树时，叶片已经有弧度，但枝条笔直，主枝顶端还有很明显的平切口。
+
+[枝条生成脚本](../Tools/zhiya.py)从原始网格的截面和叶面索引中找回每一组枝条。用 9 个六边形截面连接主枝，入土端下沉 4 厘米，末端变细。每条侧枝由 7 个四边形截面连接，枝条从主枝向外弯曲，节间长短和垂度各异。6,120 片原有叶子随各自的节位移动，保留风动权重。侧枝尖端留在原位，与原有花朵相接。每根主枝末节增加 3 片朝向不同的嫩叶，越靠近顶部越短、越直立。
+
+| 分区 | 主枝 | 侧枝 | 新增嫩叶 | 细叶三角面 | 枝桠三角面 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 西北 | 96 | 480 | 288 | 66,439 | 97,351 |
+| 西侧中段 | 48 | 240 | 144 | 26,984 | 42,440 |
+| 西南 | 60 | 300 | 180 | 49,980 | 69,300 |
+| 合计 | 204 | 1,020 | 612 | 143,403 | 209,091 |
+
+[叶面材质](../Tools/xiye_material.py)读取正反面方向，降低背面暖色和透射亮度。新旧版本各自保留材质。三个分区沿用五个材质槽，继续关闭碰撞和独立投影。缺少任意一块或专用叶材质绑定不符时，整组回退到细叶。开发参数 `-JinCiOldZhiya` 可单独关闭本次改动。
+
+### 重建与复拍
+
+在工程根目录执行。Blender 向 `Saved/Zhiya/mesh` 输出临时 FBX 和清单。首次创建缺失资产时把第二条命令的 `-JinCiZhiya` 改为 `-JinCiZhiyaApply`。已存在的资产只读核验。
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --disable-autoexec Art/JinCi_Detail.blend --python-exit-code 1 -P Tools/fenting.py -- --zhiya
+E="/Users/Shared/Epic Games/UE_5.9/Engine"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+    -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail -JinCiZhiya \
+    -run=pythonscript -script="$PWD/Tools/fenting_import.py" \
+    -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+bash Tools/qianjie_study.sh --zhiya
+```
+
+实机视频在本地 `Saved/Zhiya/Zhiya.mp4`，左右对比在 `Saved/Zhiya/compare.mp4`。每版拍摄 270 帧，分辨率 1280 × 800。核对鱼沼转身、西廊灌木固定近景和沿廊横移三段镜头的逐帧机位。固定机位间隔半秒的画面中，灰度差至少 10 级的像素均值由 3.107% 变为 2.517%，两版都有叶面风动。
+
+[复拍检查脚本](../Tools/xibai_check.py)从固定镜头第 90 帧至第 179 帧每隔三帧取样，共 30 帧。以左上角为原点，取横坐标 350 至 789、纵坐标 110 至 619 的灌木区域。按 8 位 RGB 计，暖色亮斑（R > 171，G > 154，G − B > 29）占比从 1.728% 降至 0.019%，绿色区域（G − R > 10，G − B > 12）占比从 34.55% 增至 38.46%。这些数值用于检查该机位下的高光变化，枝叶位置和材质都会影响结果。画面靠近树干处的枝条仍偏暗，沿廊横移时远景树冠轮廓仍有重复。
+
+[近景性能实测](Performance.md)单列。
+
 ## 1.114 细叶 · 西廊灌木和草丛
 
 柏树下的灌木原先没有独立的叶面风动，每片叶子由四个三角面组成。沿用根盘的三个地被分区，[叶片生成脚本](../Tools/xiye.py)在原母版中按拓扑和材质筛出灌木的绿叶，保留叶柄、叶尖和枝干位置。长叶沿叶脉排三段横截面，短叶用两段，改变左右边缘的卷曲、叶面拱高和从根到尖的扭角。导出前逐面检查投影方向，排除局部翻折。原有花瓣、蕨叶和落叶不参与这次重建。

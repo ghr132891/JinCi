@@ -9,9 +9,10 @@ sys.path.insert(0,str(root/'Tools'))
 from mesh_io import import_mesh
 
 flags=u.SystemLibrary.get_command_line().lower().split()
-xiye='-jincixiye' in flags or '-jincixiyeapply' in flags
+zhiya='-jincizhiya' in flags or '-jincizhiyaapply' in flags
+xiye=zhiya or '-jincixiye' in flags or '-jincixiyeapply' in flags
 genpan=xiye or '-jincigenpan' in flags or '-jincigenpanapply' in flags
-series='Xiye' if xiye else 'Genpan' if genpan else 'Fenting'
+series='Zhiya' if zhiya else 'Xiye' if xiye else 'Genpan' if genpan else 'Fenting'
 apply=('-jinci'+series.lower()+'apply') in flags
 src=root/'Saved'/series
 if genpan: src=src/'mesh'
@@ -29,13 +30,13 @@ for name in ['SM_Undergrowth','SM_Garden_Layers']:
 manifest=json.loads((src/('parts.json' if genpan else 'tiles.json')).read_text())
 if genpan:
     assert set(manifest)=={f'SM_{series}_{i}' for i in range(3)}
-    total=143403 if xiye else 104819
+    total=209091 if zhiya else 143403 if xiye else 104819
     assert sum(s['triangles'] for s in manifest.values())==total
 else:
     assert set(manifest)=={f'SM_Fenting_{i}' for i in range(9) if i!=4}
 if xiye:
     from xiye_material import leaf
-    materials['Leaf']=leaf(apply)
+    materials['Leaf']=leaf(apply,zhiya)
 pending=[]
 for name,spec in manifest.items():
     path=folder+'/'+name
@@ -52,7 +53,7 @@ for name,spec in manifest.items():
     assert 0<=spec['triangles']-count<20 and mesh.get_num_sections(0)==len(slots)
     assert set(slots)==set(spec['slots'])
     if genpan:
-        prior='Genpan' if xiye else 'Fenting'
+        prior='Xiye' if zhiya else 'Genpan' if xiye else 'Fenting'
         old=u.load_asset('/Game/'+prior+'/'+name.replace(series,prior))
         assert old.get_num_sections(0)==len(slots)==5
         assert set(slots)=={str(s.material_slot_name) for s in old.static_materials}

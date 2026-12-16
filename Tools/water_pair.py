@@ -27,6 +27,8 @@ def verify_switches(text):
     margin = bank and '-JinCiTaitingBench' in command
     genpan = '-JinCiGenpanPair' in command
     xiye = '-JinCiXiyePair' in command
+    zhiya = '-JinCiZhiyaPair' in command
+    assert not zhiya or (xiye and '-JinCiOldZhiya' not in command)
     assert not xiye or (genpan and '-JinCiOldXiye' not in command)
     west = '-JinCiWestPair' in command
     assert not genpan or '-JinCiOldGenpan' not in command
@@ -40,7 +42,8 @@ def verify_switches(text):
     assert 't.MaxFPS 0' in text
     if genpan:
         if xiye:
-            assert 'JC_BENCH point=xiye input=0 save=0' in text
+            point='zhiya' if zhiya else 'xiye'
+            assert f'JC_BENCH point={point} input=0 save=0' in text
             assert ('JC_ART_CAMERA eye=X=-4090.000 Y=-4300.000 Z=246.000 '
                     'target=X=-4340.000 Y=-4515.000 Z=238.000 fov=41.0') in text
         else:
@@ -163,7 +166,7 @@ def load(path):
     xiye = '-JinCiXiyePair' in text
     if west or genpan:
         from check_playtest import inspect_bank,inspect_west,inspect_grove,inspect_fenting
-        inspect_fenting('court',text,genpan=genpan,xiye=xiye)
+        inspect_fenting('court',text,genpan=genpan,xiye=xiye,zhiya='-JinCiZhiyaPair' in text)
         inspect_west('court',text,cezhi=cezhi or genpan)
         inspect_grove('court',text)
         inspect_bank(text,huitan=True,split=True)

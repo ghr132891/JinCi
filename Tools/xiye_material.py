@@ -58,15 +58,30 @@ return C*float3(.085,.12,.145)*step(40.,UV.x);
 """
 
 
-def leaf(apply):
-    folder='/Game/Xiye'
-    path=folder+'/M_XiyeLeaf'
+# The reverse side carries a cooler, less reflective bloom.
+back="""
+float live=step(40.,UV.x)*step(UV.x,41.);
+float underside=live*saturate(-Facing);
+return C*lerp(float3(1.,1.,1.),float3(.68,.82,.74),underside);
+"""
+filtered="""
+float live=step(40.,UV.x)*step(UV.x,41.);
+float amount=lerp(.08,.43,step(40.,UV.x));
+return C*lerp(float3(.71,.85,.46),float3(.47,.71,.29),live)*amount;
+"""
+
+
+def leaf(apply,zhiya=False):
+    series='Zhiya' if zhiya else 'Xiye'
+    folder='/Game/'+series
+    path=folder+'/M_'+series+'Leaf'
+    transmission=filtered if zhiya else transmit
     foliage=next(getattr(u.MaterialShadingModel,k) for k in dir(u.MaterialShadingModel)
                  if k.replace('_','').upper()=='MSMTWOSIDEDFOLIAGE')
     if not g.al.does_asset_exist(path):
         assert apply,path
         g.M=folder
-        g.start('XiyeLeaf')
+        g.start(series+'Leaf')
         g.mat.set_editor_property('shading_model',foliage)
         g.mat.set_editor_property('blend_mode',u.BlendMode.BLEND_MASKED)
         g.mat.set_editor_property('opacity_mask_clip_value',.50)
@@ -75,19 +90,24 @@ def leaf(apply):
         sec=g.node('Time',-1550,420)
         pos=g.node('WorldPosition',-1550,620)
         c=g.code('Filtered midrib and secondary veins',colour,-1020,-440,Dye=dye,UV=uv)
+        if zhiya:
+            facing=g.node('TwoSidedSign',-980,-650)
+            c=g.code('Cool wax on leaf underside',back,-695,-580,C=c,UV=uv,Facing=facing)
         g.output(c,'BASE_COLOR')
         g.output(g.code('Soft serrated margin',edge,-1120,-810,1,UV=uv),'OPACITY_MASK')
-        g.output(g.code('Transmission through the lamina',transmit,-570,-230,C=c,UV=uv),'SUBSURFACE_COLOR')
+        g.output(g.code('Transmission through the lamina',transmission,-570,-230,C=c,UV=uv),'SUBSURFACE_COLOR')
         g.output(g.code('Sky under the canopy',ambient,-570,20,C=c,UV=uv),'EMISSIVE_COLOR')
         g.output(g.code('Pinned leaves, sedges and still litter',wind,-840,380,
                         P=pos,Sec=sec,Weight=(dye,'A'),UV=uv),'WORLD_POSITION_OFFSET')
         g.scalar(.788,'ROUGHNESS',770)
-        g.scalar(.128,'SPECULAR',900)
+        g.scalar(.044 if zhiya else .128,'SPECULAR',900)
         g.finish()
     m=u.load_asset(path)
     assert m and m.get_editor_property('two_sided') and m.get_editor_property('shading_model')==foliage
     graph=[n.get_editor_property('code') for n in g.mel.get_material_expressions(m)
            if isinstance(n,u.MaterialExpressionCustom)]
     assert m.get_editor_property('blend_mode')==u.BlendMode.BLEND_MASKED
-    assert sorted(graph)==sorted((colour,wind,transmit,ambient,edge))
+    expected=[colour,wind,transmission,ambient,edge]
+    if zhiya: expected.append(back)
+    assert sorted(graph)==sorted(expected)
     return m

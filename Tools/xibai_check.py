@@ -7,10 +7,11 @@ import numpy as np
 from PIL import Image
 import check_playtest as qa
 
-xiye='--xiye' in sys.argv
+zhiya='--zhiya' in sys.argv
+xiye=zhiya or '--xiye' in sys.argv
 genpan='--genpan' in sys.argv or xiye
 cezhi='--cezhi' in sys.argv or genpan
-series='Xiye' if xiye else 'Genpan' if genpan else 'Cezhi' if cezhi else 'Xibai'
+series='Zhiya' if zhiya else 'Xiye' if xiye else 'Genpan' if genpan else 'Cezhi' if cezhi else 'Xibai'
 base=Path(__file__).resolve().parents[1]/'Saved'/series
 poses=[]
 for side in ('before','after'):
@@ -21,7 +22,7 @@ for side in ('before','after'):
     assert 'JC_LIGHT region=court sun=9.05 yaw=34.0 csm=13800 ao=68' in log
     qa.inspect_grove(side,log)
     qa.inspect_west(side,log,enabled=cezhi or side=='after',cezhi=genpan or (cezhi and side=='after'))
-    qa.inspect_fenting(side,log,genpan=xiye or (genpan and side=='after'),xiye=xiye and side=='after')
+    qa.inspect_fenting(side,log,genpan=xiye or (genpan and side=='after'),xiye=zhiya or (xiye and side=='after'),zhiya=zhiya and side=='after')
     qa.inspect_court_shadows(side,log)
     qa.inspect_bank(log,huitan=True,split=True)
     rows=re.findall(r'JC_XIBAI_VIEW frame=(\d+) pos=X=([-\d.]+) Y=([-\d.]+) Z=([-\d.]+) yaw=([-\d.]+)',log)
@@ -49,6 +50,24 @@ def read(side,i):
         return np.asarray(im.convert('L'),dtype=np.int16)
 
 
+def shrub_light(side):
+    # Interior of the same foreground shrub in the 41-degree close shot.
+    # Report the warm highlights alongside visible green to catch darkening.
+    stats=[]
+    for i in range(90,180,3):
+        with Image.open(base/side/f'{series}_{i:04d}.png') as im:
+            patch=np.asarray(im.convert('RGB'),np.int16)[110:620,350:790]
+        r,g,b=patch.transpose(2,0,1)
+        stats.append([((r>171)&(g>154)&(b+29<g)).mean(),((g>r+10)&(g>b+12)).mean()])
+    return np.mean(stats,axis=0)
+
+
+if zhiya:
+    prior,updated=map(shrub_light,('before','after'))
+    print('warm highlights and green coverage',prior,updated)
+    assert 0<prior[0] and updated[0]<prior[0] and updated[1]>.90*prior[1]>0
+
+
 for j,shot in enumerate(('turn','leaves' if xiye else 'roots' if genpan else 'fork','gallery')):
     values=[]
     for i in range(j*90,j*90+90):
@@ -69,7 +88,7 @@ for j,shot in enumerate(('turn','leaves' if xiye else 'roots' if genpan else 'fo
         for side in ('before','after'):
             motion=np.array([(abs(read(side,i)-read(side,i+15))>=10).mean() for i in range(90,165,5)])
             print(side,'15-frame motion',motion.mean(),motion.max())
-            if side=='after': assert motion.mean()>.004 and motion.max()<.65
+            if zhiya or side=='after': assert motion.mean()>.004 and motion.max()<.65
     elif shot=='roots':
         assert .03<a[:,1].mean()<.85 and a[:,0].max()<65
         for side in ('before','after'):
@@ -83,5 +102,5 @@ for j,shot in enumerate(('turn','leaves' if xiye else 'roots' if genpan else 'fo
             assert 16<still.mean()<145 and still.std()>12
     else:
         assert .001<a[:,1].mean()<.32 and a[:,0].max()<21
-for side in (('after',) if xiye else ('before','after')):
+for side in (('after',) if xiye and not zhiya else ('before','after')):
     assert (abs(read(side,90)-read(side,160))>=10).mean()>.001

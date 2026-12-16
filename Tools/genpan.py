@@ -98,10 +98,13 @@ class Bed:
                 self.colors.append((*[min(1,c*gain) for c in dye],ao))
                 self.uv.append(uv[i])
 
-    def chunk(self,shrub=False):
+    def chunk(self,shrub=False,wood=False):
         a=lambda x:np.array(x,np.float32)
         xyz=a(self.xyz)
-        if shrub:
+        if wood:
+            assert set(self.slots)=={1} and xyz[:,0].max()<-2350
+            assert 141<xyz[:,2].min()<150 and xyz[:,2].max()<365
+        elif shrub:
             assert set(self.slots)=={2} and xyz[:,0].max()<-2350
             assert xyz[:,2].min()>150 and xyz[:,2].max()<365
         else:

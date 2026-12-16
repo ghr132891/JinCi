@@ -707,6 +707,18 @@ class GardenTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check.inspect_zhijin("bad", bad, travel=True, hud=[0,1])
 
+    def test_west_shrub_stems(self):
+        ready=line(1,"JC_FENTING tiles=8 collision=0 originals=0")
+        beds=[line(1,f"JC_GENPAN mesh=SM_Zhiya_{i} cast=0 collision=0") for i in range(3)]
+        log=ready+''.join(beds)
+        check.inspect_fenting("west",log,zhiya=True)
+        for bad in (log.replace("Zhiya","Xiye",1),log.replace("collision=0","collision=1"),
+                    log.replace(beds[1],''),log+beds[0]):
+            with self.assertRaises(ValueError):
+                check.inspect_fenting("west",bad,zhiya=True)
+        with self.assertRaises(ValueError):
+            check.inspect_fenting("old",log,xiye=True)
+
     def test_west_shrub_leaves(self):
         ready=line(1,"JC_FENTING tiles=8 collision=0 originals=0")
         beds=[line(1,f"JC_GENPAN mesh=SM_Xiye_{i} cast=0 collision=0") for i in range(3)]
