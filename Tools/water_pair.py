@@ -25,6 +25,8 @@ def verify_switches(text):
     bed = '-JinCiBedPair' in command
     bank = '-JinCiBankPair' in command
     xilan = '-JinCiXilanPair' in command
+    vines = '-JinCiChuimanPair' in command
+    assert not vines or (xilan and '-JinCiOldChuiman' not in command)
     assert not xilan or '-JinCiOldXilan' not in command
     margin = xilan or (bank and '-JinCiTaitingBench' in command)
     genpan = '-JinCiGenpanPair' in command
@@ -95,11 +97,17 @@ def verify_switches(text):
         visible=re.findall(r'JC_BANK_PAIR whole=(\d+) shown=(\d+) far=(\d+)',text)
         assert visible==[(str(1-m),str(8*m),'0') for m in ORDER],visible
         assert len({name for _,_,name in switches})==1
+    if vines:
+        visible=re.findall(r'JC_VINE_PAIR old=(\d+) new=(\d+) far=(\d+)',text)
+        assert visible==[(str(8*(1-m)),str(8*m),'0') for m in ORDER],visible
+        assert len({name for _,_,name in switches})==1
     for _,mode,name in switches:
         if genpan:
             assert name=='M_Limestone'
         elif west or yunbai:
             assert name=='M_Bark'
+        elif vines:
+            assert name.startswith('MID_M_TaitingStone_')
         elif xilan:
             assert name==('M_XilanPool' if int(mode) else 'M_HuitanPool')
         elif bank:
@@ -191,7 +199,7 @@ def load(path):
             assert 'JC_CHENGTING_RANGE bank=1 pads=1' in text
     elif xilan:
         from check_playtest import inspect_bank,inspect_stairs
-        inspect_bank(text,huitan=True,split=True,xilan=True)
+        inspect_bank(text,huitan=True,split=True,xilan=True,chuiman='-JinCiChuimanPair' in text)
         inspect_stairs('xilan',text)
         assert 'JC_LIGHT region=court sun=9.05 yaw=34.0 csm=13800 ao=68' in text
         assert not re.search(r'JC_CHENGTING_RANGE (?:bank=1|bank=0 pads=1)',text)

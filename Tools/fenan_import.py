@@ -7,15 +7,25 @@ root=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))
 sys.path.insert(0,str(root/'Tools'))
 from mesh_io import sculpture_manifest,check_sculpture
 
-apply='-jincifenanapply' in u.SystemLibrary.get_command_line().lower().split()
-folder='/Game/Fenan'
-src=root/'Saved/Fenan/mesh'
-names=['Fenan'+str(i) for i in range(8)]
+args=u.SystemLibrary.get_command_line().lower().split()
+vines=any(flag in args for flag in ('-jincichuimanapply','-jincichuiman'))
+edition='Chuiman' if vines else 'Fenan'
+apply='-jinci'+edition.lower()+'apply' in args
+folder='/Game/'+edition
+src=root/'Saved'/edition/'mesh'
+names=[edition+str(i) for i in range(8)]
 info=sculpture_manifest(src,folder,names,apply)
 original=u.load_asset('/Game/Taiting/SM_TaitingBank')
 mats={str(slot.material_slot_name):original.get_material(i) for i,slot in enumerate(original.static_materials)}
 assert set(mats)=={'Stone','Leaf','Wood'} and all(mats.values())
-check_sculpture(src,folder,names,mats,info,apply,'JC_FENAN')
+if vines:
+    import taiting_import as bank
+    leaf=bank.finish('M_ChuimanLeaf',bank.leaf,apply,destination=folder,vines=True)
+    code=[n.get_editor_property('code') for n in u.MaterialEditingLibrary.get_material_expressions(leaf)
+          if isinstance(n,u.MaterialExpressionCustom)]
+    assert any('wind+=ivy' in s for s in code) and any('float veins=' in s for s in code)
+    mats['Leaf']=leaf
+check_sculpture(src,folder,names,mats,info,apply,'JC_'+edition.upper())
 total=0
 for name in names:
     mesh=u.load_asset(folder+'/SM_'+name)
@@ -26,5 +36,6 @@ for name in names:
     for key in ('sphere_elems','box_elems','sphyl_elems','convex_elems'):
         assert not agg.get_editor_property(key)
     total+=mesh.get_num_triangles(0)
-assert total==original.get_num_triangles(0),(total,original.get_num_triangles(0))
-u.log(f'JC_FENAN_OK apply={int(apply)} pieces=8 triangles={total} collision=0')
+expected=225074 if vines else original.get_num_triangles(0)
+assert total==expected,(total,expected)
+u.log(f'JC_{edition.upper()}_OK apply={int(apply)} pieces=8 triangles={total} collision=0')

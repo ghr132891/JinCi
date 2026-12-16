@@ -126,6 +126,21 @@ class PairedCaptureTests(unittest.TestCase):
             with self.assertRaises(AssertionError):
                 pair.verify_switches(log.replace(old,new,1))
 
+    def test_chuiman_pair(self):
+        log=('LogInit: Command Line: -JinCiXilanPair -JinCiChuimanPair -ResX=1920 '
+             '-ResY=1080 -novsync -JinCiFrameOnly -ExecCmds="t.MaxFPS 0"\n'
+             'JC_BENCH point=xilan input=0 save=0\n'
+             'JC_ART_CAMERA eye=X=-2370.000 Y=-2625.000 Z=213.500 '
+             'target=X=-2046.000 Y=-2950.000 Z=171.000 fov=56.0\n')
+        for i,m in enumerate(pair.ORDER):
+            log+=f'JC_WATER_PAIR block={i} mode={m} bound=1 material=MID_M_TaitingStone_1\n'
+            log+=f'JC_VINE_PAIR old={8*(1-m)} new={8*m} far=0\n'
+        self.assertFalse(pair.verify_switches(log))
+        for old,new in [('new=8','new=7'),('old=0','old=8'),('far=0','far=1'),
+                        ('Stone_1','Stone_2'),('-JinCiXilanPair','-JinCiOldChuiman')]:
+            with self.assertRaises(AssertionError):
+                pair.verify_switches(log.replace(old,new,1))
+
     def test_yunbai_pair(self):
         log = ('LogInit: Command Line: -JinCiYunbaiPair -JinCiCourt -ResX=1920 '
                '-ResY=1080 -novsync -JinCiFrameOnly -ExecCmds="t.MaxFPS 0"\n'

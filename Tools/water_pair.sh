@@ -9,7 +9,8 @@ ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 out=Saved/Lianjing
 view=(-JinCiQuantingBench -JinCiJianboBench)
 case "${2:-water}" in
-    xilan|xilan-frame) args=(); view=(-JinCiXilanPair); out=Saved/Xilan ;;
+    chuiman|chuiman-frame) args=(-JinCiChuimanPair); view=(-JinCiXilanPair); out=Saved/Chuiman ;;
+    xilan|xilan-frame) args=(-JinCiOldChuiman); view=(-JinCiXilanPair); out=Saved/Xilan ;;
     yunbai|yunbai-frame) args=(-JinCiOldXilan); view=(-JinCiYunbaiPair); out=Saved/Yunbai ;;
     zhiya|zhiya-frame) args=(-JinCiXiyePair -JinCiZhiyaPair -JinCiOldYunbai); view=(-JinCiGenpanPair); out=Saved/Zhiya ;;
     xiye|xiye-frame) args=(-JinCiXiyePair -JinCiOldZhiya); view=(-JinCiGenpanPair); out=Saved/Xiye ;;
@@ -29,11 +30,11 @@ case "${2:-water}" in
     avenue) args=(-JinCiRoofPair -JinCiTrackPair); out=Saved/Yanying ;;
     paper) args=(-JinCiPaperPair); out=Saved/Yingling ;;
     crossing) args=(-JinCiPaperPair -JinCiTrackPair); out=Saved/Yingling ;;
-    *) echo 'Use xilan, xilan-frame, yunbai, yunbai-frame, zhiya, zhiya-frame, xiye, xiye-frame, genpan, genpan-frame, cezhi, cezhi-frame, west, west-frame, bank, bank-frame, margin, margin-frame, bed, bed-frame, mirror, water, shadows, track, canopy, walk, paper, crossing, roof or avenue'; exit 2 ;;
+    *) echo 'Use chuiman, chuiman-frame, xilan, xilan-frame, yunbai, yunbai-frame, zhiya, zhiya-frame, xiye, xiye-frame, genpan, genpan-frame, cezhi, cezhi-frame, west, west-frame, bank, bank-frame, margin, margin-frame, bed, bed-frame, mirror, water, shadows, track, canopy, walk, paper, crossing, roof or avenue'; exit 2 ;;
 esac
 if [[ $out == Saved/Yingling ]]; then args+=(-JinCiOldYanying)
 elif [[ $out == Saved/Yanying ]]; then args+=(-JinCiOldYuyuan)
-elif [[ $out != Saved/Shoulan && $out != Saved/Qianhen && $out != Saved/Fenan && $out != Saved/Xibai && $out != Saved/Cezhi && $out != Saved/Genpan && $out != Saved/Xiye && $out != Saved/Zhiya && $out != Saved/Yunbai && $out != Saved/Xilan ]]; then args+=(-JinCiOldYingling)
+elif [[ $out != Saved/Shoulan && $out != Saved/Qianhen && $out != Saved/Fenan && $out != Saved/Xibai && $out != Saved/Cezhi && $out != Saved/Genpan && $out != Saved/Xiye && $out != Saved/Zhiya && $out != Saved/Yunbai && $out != Saved/Xilan && $out != Saved/Chuiman ]]; then args+=(-JinCiOldYingling)
 fi
 if [[ ${2:-water} == *-frame ]]; then args+=(-JinCiFrameOnly); else args+=(-csvGpuStats); fi
 mkdir -p "$out"

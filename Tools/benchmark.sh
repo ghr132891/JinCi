@@ -549,7 +549,7 @@ else:
         raise SystemExit(f"{log}: incorrect west stair camera")
     if mode in ("court","oldyuanjie","oldhuitan","steps","oldsteps","oldqianjie"):
         from Tools.check_playtest import inspect_bank, inspect_qianjie
-        inspect_bank(text,huitan=recessed,split=sys.argv[2]=="court",xilan=sys.argv[2]=="court")
+        inspect_bank(text,huitan=recessed,split=sys.argv[2]=="court",xilan=sys.argv[2]=="court",chuiman=sys.argv[2]=="court")
         inspect_qianjie(log.stem,text,enabled=mode in ("oldhuitan","oldsteps"))
         mode="court"
     if mode in ("court","oldtabo"):
@@ -572,7 +572,7 @@ else:
         if mode in epochs+("oldyihe",):
             lilies="Tingying" if mode=="oldyihe" else "Yihe"
             bank="Taiting" if mode in ("court","margin","dilu","olddilu") else lilies
-            mesh="SM_Fenan0" if sys.argv[2]=="court" else f"SM_{bank}Bank"
+            mesh="SM_Chuiman0" if sys.argv[2]=="court" else f"SM_{bank}Bank"
             if f"JC_TINGYING bank={mesh} lilies=SM_{lilies}Lilies wet=1" not in text:
                 raise SystemExit(f"{log}: expected {bank} bank and {lilies} lilies")
         if mode in epochs:

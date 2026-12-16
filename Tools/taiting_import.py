@@ -57,11 +57,17 @@ return clamp(.73+.12*(R-.5)+.081*Wet.y-.37*Wet.x-.085*Wet.z,.29,.89);
     g.scalar(.32,'SPECULAR',390)
 
 
-def leaf():
+def leaf(vines=False):
     uv=g.node('TextureCoordinate',-1670,-69)
     dye=g.node('VertexColor',-1670,-452)
     pos=g.node('WorldPosition',-1670,173)
     time=g.node('Time',-1670,456)
+    flutter="""
+float toss=.16*sin(dot(P.xy,float2(.17,.12))+.09*P.z+Sec*3.4);
+float3 wind=float3(.91,.42,-.067)*gust*swing;
+wind+=ivy*float3(toss+.107*gust,-.77*toss+.086*gust,.68*toss);
+return wind*t*t;
+""" if vines else 'return float3(.88,.39,-.078)*gust*t*t*swing;'
     g.output(g.code('Reed tips, fern flutter and anchored ivy',"""
 float t=saturate(1.-UV.y);
 float blade=1.-step(.6,abs(UV.x-.5));
@@ -70,8 +76,7 @@ float fern=1.-step(.6,abs(UV.x-4.5));
 float gust=sin(dot(P.xy,float2(.012,.018))+Sec*1.71);
 gust+=.34*sin(dot(P.xy,float2(.042,-.055))+P.z*.057+Sec*2.9);
 float swing=blade*(.16+1.13*smoothstep(153.,214.,P.z))+.19*ivy+.39*fern;
-return float3(.88,.39,-.078)*gust*t*t*swing;
-""",-955,602,UV=uv,P=pos,Sec=time),'WORLD_POSITION_OFFSET')
+"""+flutter,-955,602,UV=uv,P=pos,Sec=time),'WORLD_POSITION_OFFSET')
     coords=g.code('Mottling scale', 'return (P.xy+float2(.72,-.41)*P.z)*.058;',-1400,-780,2,P=pos)
     fleck=g.sample('Limestone_C',-1230,-534,coords)
     rgb=g.code('Branching ribs, olive tips and moss cushions',"""
@@ -107,6 +112,21 @@ float age=smoothstep(.47,1.,d)*smoothstep(.07,.249,bits+.096*grain);
 float3 worn=lerp(float3(1.03,.96,1.),float3(1.93,.78,.51),age*(1.-blade));
 return saturate(col*tint*worn*(1.+sheen+lines*float3(1.42,1.,.68)));
 """,-1020,-230,Dye=dye,UV=uv,P=pos,Speckle=fleck)
+    if vines:
+        rgb=g.code('Ivy fan veins and bronze margins',"""
+float2 fw=fwidth(UV);
+float detail=1.-smoothstep(.027,.135,max(fw.x,fw.y));
+if(abs(UV.x-2.5)>.51) return Tint.rgb;
+float t=saturate(1.-UV.y);
+float d=abs(UV.x*2.-5.);
+float rib=1.-smoothstep(.014,.053+fw.x,d);
+float run=3.8*t-(.91-.39*t)*d+.091*sin(9.*t+d*4.);
+float minor=abs(frac(run+.5)-.5);
+float veins=(1.-smoothstep(.012,.077+fw.y,minor))*(1.-smoothstep(.62,1.,d));
+float freckle=smoothstep(.54,.93,d)*smoothstep(.58,.71,Speckle.g);
+float3 sun=lerp(float3(.83,.96,1.08),float3(1.63,.94,.56),freckle);
+return saturate(Tint.rgb*sun*(1.+detail*(.52*rib+.28*veins)*float3(1.46,1.,.54)));
+""",-736,-498,Tint=rgb,UV=uv,Speckle=fleck)
     g.output(rgb,'BASE_COLOR')
     g.output(g.code('Thin margins in sunlight',"""
 float moss=1.-step(.6,abs(UV.x-6.5));
@@ -120,18 +140,22 @@ return abs(UV.x-6.5)<.6 ? .84 : abs(UV.x-2.5)<.6 ? .46 : .58;
     g.scalar(.2,'SPECULAR',426)
 
 
-def finish(name,build,apply):
-    path=folder+'/'+name
+def finish(name,build,apply,*,destination=folder,vines=False):
+    path=destination+'/'+name
     foliage=build==leaf
     model=next(getattr(u.MaterialShadingModel,k) for k in dir(u.MaterialShadingModel)
                if k.replace('_','').upper()=='MSMTWOSIDEDFOLIAGE')
     if not g.al.does_asset_exist(path):
         assert apply,path
-        g.mat=g.tools.create_asset(name,folder,u.Material,u.MaterialFactoryNew())
+        g.mat=g.tools.create_asset(name,destination,u.Material,u.MaterialFactoryNew())
         if foliage:
             g.mat.set_editor_property('two_sided',True)
             g.mat.set_editor_property('shading_model',model)
-        build()
+        if vines:
+            assert foliage
+            build(vines=True)
+        else:
+            build()
         assert g.al.save_loaded_asset(g.mat,False)
     mat=g.al.load_asset(path)
     assert mat.get_editor_property('two_sided')==foliage

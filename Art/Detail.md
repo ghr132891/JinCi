@@ -9,6 +9,33 @@ UE 5.9 直接打开 `/Game/Maps/L_JinCi_Detail`。建筑、美术材质和新增
 - [国家林草局的晋祠周柏记录](https://www.forestry.gov.cn/lyj/1/dfdt/20260225/660506.html)用于参考殿北古柏南倾、低枝平展的姿态。按游戏空间移动了树根和支撑树的位置，避开屋面跳跃路线。植被不参与碰撞。
 - 灯笼、檐角陶饰的样式和数量是游戏美术设计。建筑尺寸、庭院水位、可开合横桥及两翼高架通道为玩法做过调整。此版采用手工设定的几何和程序纹理，未做现场测绘或文物扫描。
 
+## 1.118 垂蔓 · 鱼沼南岸藤叶
+
+沿南廊俯身看鱼沼，先看菖蒲下方垂到水边的叶片，再看水位下降后贴着石缝伸展的藤梢。旧版藤叶的肩部和叶尖轮廓相近。新版沿用原有 105 条藤茎和 1,050 个叶柄端点。每株有一组主要叶形，越靠近梢端，叶片越窄。359 片心形叶、273 片浅裂叶和 418 片窄叶各自有不同的叶肩、扭转角度、中脉拱度和卷边。幼叶偏浅，成熟叶较深，部分老叶呈黄褐色。这些形态是关卡美术设计。
+
+[建模脚本](../Tools/chuiman.py)沿用苔汀的石壁、菖蒲、蕨叶和苔团生成过程，新的随机序列只作用于藤叶。[可编辑母版](JinCi_Chuiman.blend)与回读 FBX 均为 225,074 个三角面，较分岸增加 10,134 个。石材仍占 32,884 个三角面。72 处池壁检查通过，未发现退化三角形，最近顶点离通行中轴约 8.41 米。
+
+双面材质沿中脉和侧脉加强叶色变化，在叶缘加入小块褐斑。细脉随距离淡出。叶柄保持固定，叶尖沿风向摆动并轻微上下翻动。沿用原有的八段近岸、三种材质槽和远岸切换距离，无新增碰撞。运行时缺少任一近岸网格会整组回退到分岸。开发版可用 `-JinCiOldChuiman` 查看旧版。沿用细澜水面和苔汀静态岸影，倒影中的植被轮廓不会逐叶跟随摆动。
+
+### 重建与复拍
+
+按顺序运行。已有母版时将 `--publish` 改为 `--check`，仅检查草稿。分段脚本读取 `Art` 下的母版。缺少 UE 资产时将 `-JinCiChuiman` 改为 `-JinCiChuimanApply` 只补建缺件。
+
+```bash
+B=/Applications/Blender.app/Contents/MacOS/Blender
+"$B" -b --factory-startup --python-exit-code 1 -P Tools/chuiman.py
+"$B" -b --factory-startup --python-exit-code 1 -P Tools/chuiman.py -- --publish
+"$B" -b --factory-startup --python-exit-code 1 -P Tools/fenan.py -- --chuiman
+E="/Users/Shared/Epic Games/UE_5.9/Engine"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+    -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail -JinCiChuiman \
+    -run=pythonscript -script="$PWD/Tools/fenan_import.py" \
+    -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+bash Tools/qianjie_study.sh --chuiman
+```
+
+[复拍脚本](../Tools/xilan_check.py)核对新旧版本的帧序、实机镜头、八段近岸、池壁水线和水面材质。每版 270 帧，1280 × 800、30 帧每秒。鱼沼转身时全画面灰度平均绝对差为 0.0017，高水位镜头左下角藤叶区域为 6.43。退水时，上方 315 行的平均差为 2.22，下方 265 行为 0.024。上述数值基于 0 至 255 灰度，只反映变化范围。录像保存在本地 `Saved/Chuiman/Chuiman.mp4` 和 `Saved/Chuiman/compare.mp4`。详见[性能记录](Performance.md)。
+
 ## 1.117 细澜 · 鱼沼石岸回波
 
 从鱼沼南岸看红柱倒影，旧版近岸波纹沿整面墙使用相似的节奏，石块接缝和凸出的压顶石很少影响水线。这次沿用关卡的砌石和退水尺寸，让回波随每层石块的铺法改变。晋祠实景参考和游戏空间调整见下文的「鱼沼南岸与退水石壁」。

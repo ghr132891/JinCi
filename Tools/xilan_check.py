@@ -1,12 +1,15 @@
 """Match the playable turn, high-water reflections and falling tide."""
 from pathlib import Path
 import re
+import sys
 
 import numpy as np
 from PIL import Image
 import check_playtest as qa
 
-base=Path(__file__).resolve().parents[1]/'Saved/Xilan'
+vines='--chuiman' in sys.argv
+series='Chuiman' if vines else 'Xilan'
+base=Path(__file__).resolve().parents[1]/'Saved'/series
 poses=[]
 for side in ('before','after'):
     log=(base/(side+'.log')).read_text(errors='replace')
@@ -19,7 +22,7 @@ for side in ('before','after'):
     qa.inspect_west(side,log,cezhi=True)
     qa.inspect_fenting(side,log,zhiya=True)
     qa.inspect_court_shadows(side,log)
-    qa.inspect_bank(log,huitan=True,split=True,xilan=side=='after')
+    qa.inspect_bank(log,huitan=True,split=True,xilan=vines or side=='after',chuiman=vines and side=='after')
     qa.inspect_stairs(side,log)
     cameras=re.findall(r'JC_ART_CAMERA eye=([^\r\n]+)',log)
     assert cameras==['X=-2370.000 Y=-2625.000 Z=213.500 target=X=-2046.000 Y=-2950.000 Z=171.000 fov=56.0',
@@ -27,7 +30,7 @@ for side in ('before','after'):
     rows=re.findall(r'JC_XILAN_VIEW frame=(\d+) pos=X=([-\d.]+) Y=([-\d.]+) Z=([-\d.]+) yaw=([-\d.]+) tide=([-\d.]+) wet=([-\d.]+) surface=(\S+)',log)
     assert len(rows)==270,(side,len(rows))
     for i,(frame,x,y,z,yaw,tide,wet,surface) in enumerate(rows):
-        assert int(frame)==i and surface==('M_XilanPool' if side=='after' else 'M_HuitanPool'),(side,i,surface)
+        assert int(frame)==i and surface==('M_XilanPool' if vines or side=='after' else 'M_HuitanPool'),(side,i,surface)
         t=(i%90)/89
         t=t*t*(3-2*t)
         expected=((-4200,0,502.15),(-2370,-2625,213.5),(-2210,-2450,380))[i//90]
@@ -38,12 +41,12 @@ for side in ('before','after'):
     poses.append([row[:-1] for row in rows])
     qa.PROOF=base/side
     start=(qa.PROOF/'started').stat().st_mtime_ns
-    assert len({qa.inspect_frame(f'Xilan_{i:04d}',start,(1280,800)) for i in range(270)})==270
+    assert len({qa.inspect_frame(f'{series}_{i:04d}',start,(1280,800)) for i in range(270)})==270
 assert poses[0]==poses[1]
 
 
 def read(side,i):
-    with Image.open(base/side/f'Xilan_{i:04d}.png') as im:
+    with Image.open(base/side/f'{series}_{i:04d}.png') as im:
         return np.asarray(im.convert('L'),dtype=np.int16)
 
 
@@ -54,7 +57,21 @@ for j,shot in enumerate(('turn','high','drain')):
         delta.append([difference.mean(),(difference>=10).mean(),difference[:315].mean(),difference[535:].mean()])
     a=np.array(delta)
     print(shot,'mean, fraction >=10, top, bottom',a.mean(axis=0),'peak',a.max(axis=0))
-    if shot=='high':
+    if vines:
+        if shot=='drain':
+            assert a[:,2].mean()>.6 and a[:,3].mean()<.5
+            for side in ('before','after'):
+                motion=[np.mean(abs(read(side,i)[:315]-read(side,i+15)[:315])) for i in range(210,255,5)]
+                print(side,'leaf 15-frame change',np.mean(motion))
+                assert .03<np.mean(motion)<15
+        elif shot=='high':
+            # At eye level the vine below the first rush occupies the lower left.
+            bank=[abs(read('before',i)-read('after',i))[490:645,:340].mean() for i in range(90,180,5)]
+            print('high bank patch mean',np.mean(bank))
+            assert np.mean(bank)>1 and a[:,2].mean()<.5 and a[:,1].max()<.35
+        else:
+            assert a[:,0].max()<4 and a[:,1].max()<.08
+    elif shot=='high':
         assert a[:,3].mean()>.4 and a[:,2].mean()<.5 and a[:,1].mean()<.37
         for side in ('before','after'):
             assert read(side,135)[535:].std()>8

@@ -1,17 +1,21 @@
 """Partition Taiting along disconnected islands. Do not cut any stone or leaf."""
 import json
+import sys
 from pathlib import Path
 
 import bpy
 import numpy as np
 
 root=Path(__file__).resolve().parents[1]
-out=root/'Saved/Fenan/mesh'
+vines='--chuiman' in sys.argv
+edition='Chuiman' if vines else 'Fenan'
+source='Chuiman' if vines else 'Taiting'
+out=root/'Saved'/edition/'mesh'
 out.mkdir(parents=True,exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.context.scene.unit_settings.scale_length=.01
-with bpy.data.libraries.load(str(root/'Art/JinCi_Taiting.blend'),link=False) as (_,dst):
-    dst.objects=['SM_TaitingBank']
+with bpy.data.libraries.load(str(root/f'Art/JinCi_{source}.blend'),link=False) as (_,dst):
+    dst.objects=[f'SM_{source}Bank']
 bank,=dst.objects
 assert bank.matrix_world.is_identity
 src=bank.data
@@ -53,7 +57,7 @@ for face in src.polygons:
 assert all(sectors[a]==sectors[b] for a,b in (edge.vertices for edge in src.edges))
 manifest={}
 for i,group in enumerate(faces):
-    name='SM_Fenan'+str(i)
+    name='SM_'+edition+str(i)
     used=np.flatnonzero(sectors==i)
     indices=np.zeros(len(xyz),dtype=int)
     indices[used]=np.arange(len(used))
@@ -87,5 +91,6 @@ for i,group in enumerate(faces):
     assert max(np.ptp(points,axis=0))<3600,bounds
     manifest[name]=dict(bounds=bounds,triangles=len(m.loop_triangles),slots=[mat.name for mat in m.materials])
     print('JC_FENAN',name,manifest[name],flush=True)
-assert sum(v['triangles'] for v in manifest.values())==len(src.loop_triangles)==214940
+assert sum(v['triangles'] for v in manifest.values())==len(src.loop_triangles)
+if not vines: assert len(src.loop_triangles)==214940
 (out/'parts.json').write_text(json.dumps(manifest,indent=2))

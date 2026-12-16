@@ -931,6 +931,14 @@ class GardenTest(unittest.TestCase):
         check.inspect_bank(split,huitan=True,split=True,travel=True)
         current=split.replace(check.HUITAN,check.XILAN).replace(check.HUITAN_POND,check.XILAN_POND)
         check.inspect_bank(current,huitan=True,split=True,travel=True,xilan=True)
+        vines=current.replace('SM_Fenan','SM_Chuiman')
+        for i in range(8):
+            vines+=line(1,f'JC_CHUIMAN tile={i} leaf=M_ChuimanLeaf')
+        check.inspect_bank(vines,huitan=True,split=True,travel=True,xilan=True,chuiman=True)
+        for bad in [current,vines.replace('M_ChuimanLeaf','M_TaitingLeaf',1),
+                    vines.replace('SM_Chuiman3','SM_Fenan3'),vines.replace('tile=5','tile=6')]:
+            with self.assertRaises(ValueError):
+                check.inspect_bank(bad,huitan=True,split=True,travel=True,xilan=True,chuiman=True)
         for bad in [split,current.replace('M_XilanPool','M_HuitanPool',1),
                     current.replace('M_XilanWake','M_HuitanWake'),current.replace('M_HuitanSteps','M_XilanPool')]:
             with self.assertRaises(ValueError):

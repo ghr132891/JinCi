@@ -517,15 +517,20 @@ void ACourtRunner::BeginPlay()
                     if (Edition.Fenan)
                     {
                         // No partial shores. Keep the original mesh as a complete fallback.
-                        for (int32 I=0;I<8;++I)
+                        auto LoadBank=[&Sectors](const TCHAR* Name)
                         {
-                            auto* Tile=LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Fenan/SM_Fenan%d"),I));
-                            if (!Tile || Tile->GetMaterialIndex(TEXT("Stone"))!=0 ||
-                                Tile->GetMaterialIndex(TEXT("Leaf"))==INDEX_NONE ||
-                                Tile->GetMaterialIndex(TEXT("Wood"))==INDEX_NONE) break;
-                            Sectors.Add(Tile);
-                        }
-                        if (Sectors.Num()!=8) Sectors.Reset();
+                            for (int32 I=0;I<8;++I)
+                            {
+                                auto* Tile=LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/%s/SM_%s%d"),Name,Name,I));
+                                if (!Tile || Tile->GetMaterialIndex(TEXT("Stone"))!=0 ||
+                                    Tile->GetMaterialIndex(TEXT("Leaf"))==INDEX_NONE ||
+                                    Tile->GetMaterialIndex(TEXT("Wood"))==INDEX_NONE) break;
+                                Sectors.Add(Tile);
+                            }
+                            if (Sectors.Num()!=8) Sectors.Reset();
+                        };
+                        if (Edition.Chuiman) LoadBank(TEXT("Chuiman"));
+                        if (Sectors.IsEmpty()) LoadBank(TEXT("Fenan"));
                     }
                     Shore=Sectors.IsEmpty() ? LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Taiting/SM_TaitingBank.SM_TaitingBank")) : Sectors[0];
                     Spring=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Taiting/M_TaitingWater.M_TaitingWater"));
@@ -709,6 +714,9 @@ void ACourtRunner::BeginPlay()
             for (int32 I=0;I<Sectors.Num();++I)
             {
                 auto* Tile=NearBanks[I].Get();
+                if (JinCiGarden::Variant().Chuiman)
+                    UE_LOG(LogTemp,Display,TEXT("JC_CHUIMAN tile=%d leaf=%s"),I,
+                        *GetNameSafe(Tile->GetMaterial(Tile->GetMaterialIndex(TEXT("Leaf")))));
                 UE_LOG(LogTemp,Display,TEXT("JC_FENAN mesh=%s wet=%d cast=%d collision=%d"),
                     *Tile->GetStaticMesh()->GetName(),int(BankFinish.IsValid() && Tile->GetMaterial(0)==BankFinish.Get()),
                     int(Tile->CastShadow),int(Tile->GetCollisionEnabled()));
@@ -738,6 +746,20 @@ void ACourtRunner::BeginPlay()
                     FarLilies->SetCastShadow(false);
                     for (const auto& Tile:NearBanks) CourtDecor.Remove(Tile);
 #if !UE_BUILD_SHIPPING
+                    if (Sectors.Num()==8 && FParse::Param(FCommandLine::Get(),TEXT("JinCiChuimanPair")) &&
+                        FParse::Param(FCommandLine::Get(),TEXT("JinCiBench")))
+                    {
+                        for (int32 I=0;I<8;++I)
+                        {
+                            auto* Prior=LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Fenan/SM_Fenan%d"),I));
+                            if (!Prior) break;
+                            auto* Tile=PondDisplay(Deck,Prior);
+                            Tile->SetBoundsScale(1.005f);
+                            Tile->SetMaterial(0,BankFinish.Get());
+                            Tile->SetVisibility(false);
+                            OldVines.Add(Tile);
+                        }
+                    }
                     if (Sectors.Num()==8 && FParse::Param(FCommandLine::Get(),TEXT("JinCiBankPair")) &&
                         FParse::Param(FCommandLine::Get(),TEXT("JinCiBench")))
                     {
@@ -956,7 +978,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiXilanStudy")) ? 468 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiChuimanStudy")) ? 469 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiXilanStudy")) ? 468 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiYunbaiStudy")) ? 467 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiZhiyaStudy")) ? 466 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiXiyeStudy")) ? 465 :
@@ -1132,7 +1155,7 @@ void ACourtRunner::BeginPlay()
             ArtCamera({-2370,-2625,213.5},{-2046,-2950,171},56);
 #if !UE_BUILD_SHIPPING
             auto* BasePool=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Huitan/M_HuitanPool.M_HuitanPool"));
-            if (BasePool && PoolSurface.IsValid() && StillPool)
+            if (OldVines.IsEmpty() && BasePool && PoolSurface.IsValid() && StillPool)
             {
                 MirrorSamples.Add(BasePool);
                 MirrorSamples.Add(StillPool.Get());
@@ -2826,6 +2849,23 @@ void ACourtRunner::Tick(float Dt)
             UE_LOG(LogTemp,Display,TEXT("JC_WEST_PAIR whole=%d sectors=%d shadows=%d"),Whole,Shown,Shadows);
         }
     }
+    else if (FixedView && OldVines.Num()==8 && NearBanks.Num()==8)
+    {
+        const int32 Frame=TestInput++;
+        const bool New=ATempleWalk::ProfileWater(Frame,OldVines[0].Get(),BankFinish.Get(),BankFinish.Get());
+        if (!Frame || OldVines[0]->IsVisible()==New || NearBanks[0]->IsVisible()!=New)
+        {
+            for (auto& Tile:OldVines) Tile->SetVisibility(!New);
+            for (auto& Tile:NearBanks) Tile->SetVisibility(New);
+        }
+        if (Frame>=120 && Frame<920 && (Frame-120)%100==0)
+        {
+            int32 Prior=0,Shown=0;
+            for (const auto& Tile:OldVines) Prior+=Tile->IsVisible();
+            for (const auto& Tile:NearBanks) Shown+=Tile->IsVisible();
+            UE_LOG(LogTemp,Display,TEXT("JC_VINE_PAIR old=%d new=%d far=%d"),Prior,Shown,int(FarBank->IsVisible()));
+        }
+    }
     else if (FixedView && WholeBank.IsValid())
     {
         // Reuse the water capture clock with an invariant stone material.
@@ -3625,7 +3665,7 @@ void ACourtRunner::TakeProof(float Dt)
         FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("%s_%04d.png"),Huitan ? TEXT("Huitan") : Stairs ? TEXT("Qianjie") : TEXT("Tabo"),Frame-12),false,false);
         return;
     }
-    if (Stage==468)
+    if (Stage==468 || Stage==469)
     {
         auto* PC=CastChecked<APlayerController>(Controller);
         const int32 Frame=TestInput++-90;
@@ -3665,8 +3705,10 @@ void ACourtRunner::TakeProof(float Dt)
             WaterLilies.IsValid() ? WaterLilies->GetComponentLocation().Z : -9999.,
             BankFinish.IsValid() ? BankFinish->K2_GetScalarParameterValue(TEXT("Waterline")) : -9999.f,
             PoolSurface.IsValid() ? *GetNameSafe(PoolSurface->GetMaterial(0)) : TEXT("Missing"));
-        const FString Folder=FPaths::ProjectSavedDir()/(JinCiGarden::Variant().Xilan ? TEXT("Xilan/after") : TEXT("Xilan/before"));
-        FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("Xilan_%04d.png"),At),false,false);
+        const TCHAR* Series=Stage==469 ? TEXT("Chuiman") : TEXT("Xilan");
+        const bool Current=Stage==469 ? JinCiGarden::Variant().Chuiman : JinCiGarden::Variant().Xilan;
+        const FString Folder=FPaths::ProjectSavedDir()/Series/(Current ? TEXT("after") : TEXT("before"));
+        FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("%s_%04d.png"),Series,At),false,false);
         return;
     }
     if (Stage>=462 && Stage<=467)
