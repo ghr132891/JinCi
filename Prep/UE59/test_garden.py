@@ -238,8 +238,8 @@ class GardenTest(unittest.TestCase):
 
     def log(self, body, rig="JC_PILGRIM mesh=SK_ShenTingMingche collision=0", columns=COLUMNS):
         path = check.PROOF / "route.txt"
-        body = body.replace("1173524", "1559688").replace("75156", "126108")
-        reeds = line(1, "JC_YEJU stems=118 flowers=118 buds=118") + GRASS.replace("M_QiyeLeaf", "M_YejuLeaf") + line(1, "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=165")
+        body = body.replace("1173524", "1572298").replace("75156", "126108")
+        reeds = line(1, "JC_YEJU stems=118 flowers=118 buds=118") + GRASS.replace("M_QiyeLeaf", "M_YejuLeaf").replace("2870","3010") + line(1, "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=165")
         reflection = SHOAL.replace("M_XiliWater", "M_QiuyingWater") + line(1, "JC_QIUYING pools=9 profile=1281x3 material=M_QiuyingWater")
         path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (reflection + PAVING + STREAMS + ROOTS + reeds + APRON + ROOFS + LAMPS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
         return path
@@ -807,6 +807,16 @@ class GardenTest(unittest.TestCase):
                     lights + line(2, "JC_YINDENG_SKIP original lights not found")):
             with self.assertRaisesRegex(ValueError, "水宫入口"):
                 check.inspect_yindeng("invalid", bad)
+
+    def test_rongtai(self):
+        old=(CYPRESS + ROUTE).replace("1173524","1559688")
+        check.inspect_garden("pine",old,("walk","court"),baishao=True)
+        check.inspect_garden("moss",old.replace("1559688","1572298"),("walk","court"),rongtai=True)
+        with self.assertRaises(ValueError):
+            check.inspect_garden("missing",old,("walk","court"),rongtai=True)
+        check.inspect_grass("moss",GRASS.replace("2870","3010"),rongtai=True)
+        with self.assertRaises(ValueError):
+            check.inspect_grass("old",GRASS,rongtai=True)
 
     def test_baishao(self):
         old=(CYPRESS + ROUTE).replace("1173524","1555208")

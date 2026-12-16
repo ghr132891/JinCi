@@ -579,7 +579,21 @@ namespace JinCiGarden
 
         // Broken hummocks merge with the root flare and break up the stone
         // perimeter. The lower fan of blades leans out into the open soil.
-        void Understory(FVector P,double R,double Angle)
+        void GrassPair(FVector Root,FVector Aim,double Width,double Arch,FLinearColor Tint)
+        {
+            const FVector S=Side(Aim).GetSafeNormal();
+            const double Curl=FMath::Sin(Root.X*.81+Root.Y*.69+Aim.X*.33);
+            for (double Hand:{-1.,1.})
+            {
+                const double Reach=.87+.13*Hand*Curl;
+                const FVector Tip=Aim*Reach+S*(Hand*Width*(1.85+.68*Curl))
+                    +Up*(Width*Hand*Curl);
+                Arc(Root+S*(Hand*Width*.27),Tip,Width*(.406+.074*Hand*Curl),
+                    Arch*Reach,Tint*float(.87+.21*Hand*Curl),Ground,8);
+            }
+        }
+
+        void Understory(FVector P,double R,double Angle,bool Fine=false)
         {
             for (int32 I=0;I<8;++I)
             {
@@ -594,7 +608,10 @@ namespace JinCiGarden
                     const double Spread=J*.25;
                     const FVector Along=Rad(A+Phyllotaxis*J);
                     const FVector End=(Along*(.47+.53*Spread)+Up*(1.19-.62*Spread))*H;
-                    Arc(Q+Along*(H*.08)-Up,End,H*.078,H*.27,Tint*float(.83+.17*Spread),Ground,4);
+                    const FVector Root=Q+Along*(H*.08)-Up;
+                    const auto Shade=Tint*float(.83+.17*Spread);
+                    if (Fine) GrassPair(Root,End,H*.078,H*.27,Shade);
+                    else Arc(Root,End,H*.078,H*.27,Shade,Ground,4);
                 }
             }
         }
@@ -890,7 +907,7 @@ namespace JinCiGarden
         }
 
         // Fountain grass near paving, rushes along the wet side of a rim.
-        void Tuft(FVector P,double Size,bool Wet=false)
+        void Tuft(FVector P,double Size,bool Wet=false,bool Fine=false)
         {
             const double Angle=Pick(0,Turn);
             if (Puying && Wet)
@@ -932,6 +949,7 @@ namespace JinCiGarden
                         if (Wet && Puying)
                             RushBlade(Root,Tip-Root+Lean+Drift,W*.51,Reach*(1.06+.29*Fold),Colour,Fold,
                                 I<4 ? 6 : I<7 ? 9 : 12);
+                        else if (Fine) GrassPair(Root,Tip-Root+Lean+Drift,W*.61,Reach*(1.06+.29*Fold),Colour);
                         else Arc(Root,Tip-Root+Lean+Drift,W*(Wet ? .51 : .61),
                             Reach*(1.06+.29*Fold),Colour,Ground,Wet ? 8 : 5);
                     }
@@ -957,7 +975,7 @@ namespace JinCiGarden
         }
 
         // Airy, arching fronds on the shaded side of the stone.
-        void Fern(FVector P,double Size)
+        void Fern(FVector P,double Size,bool Fine=false)
         {
             for (int32 K=0;K<4;++K)
             {
@@ -969,10 +987,11 @@ namespace JinCiGarden
                 if (Qingbo)
                 {
                     FBatch& Out=Layer[Ground];
-                    for (int32 I=0;I<=6;++I)
+                    const int32 Segments=Fine ? 12 : 6;
+                    for (int32 I=0;I<=Segments;++I)
                     {
-                        const double T=I/6.;
-                        const FVector Edge=Side(D)*(.61-.44*T);
+                        const double T=double(I)/Segments;
+                        const FVector Edge=Side(D)*(.61-.44*T)*(Fine ? .67 : 1.);
                         const FVector Face=(Up-D*(1.39-1.98*T)).GetSafeNormal();
                         const int32 V=Out.Vertex(Curve(T)-Edge,Face,Green*.85f);
                         Out.Vertex(Curve(T)+Edge,Face,Green);
@@ -984,6 +1003,25 @@ namespace JinCiGarden
                     const double T=Segment/3.;
                     const FVector From=Curve(T),To=Curve(T+1./3.);
                     Leaf(From,To-From,.91,.027*Length,Green,Ground,false);
+                }
+                if (Fine)
+                {
+                    // Each opposite pair begins on a real vertex of the rachis.
+                    for (int32 I=1;I<12;++I)
+                    {
+                        const double T=I/12.;
+                        const double W=Length*(1.-.78*T)*(.8+.22*FMath::Sin(T*3.14));
+                        for (double Sign:{-1.,1.})
+                        {
+                            const double Curl=FMath::Sin(I*1.73+K*2.45+Sign*.91);
+                            const FVector LeafAxis=D*(.112+.084*T)+Side(D)*(Sign*(.264+.046*Curl))
+                                +Up*(.083-.13*T+.049*Curl);
+                            Arc(Curve(T),LeafAxis*W,W*.035,W*(.044+.017*Curl),
+                                Green*float(.73+.46*T+.118*Curl),Ground,4);
+                        }
+                    }
+                    Arc(Curve(1.),(D*.14-Up*.065)*Length,Length*.017,Length*.013,Green,Ground,4);
+                    continue;
                 }
                 for (int32 I=1;I<=5;++I)
                 {
@@ -1630,10 +1668,78 @@ namespace JinCiGarden
             }
         }
 
+        // Use the crest of the existing moss skirt. Separate random draws keep
+        // the bark, flowers, other islands and tree silhouettes identical.
+        void MossPockets(FVector P,int32 Start,int32 Steps)
+        {
+            auto& Out=Layer[Ground];
+            FRandomStream Local(21731);
+            auto Range=[&](double A,double B){return A+(B-A)*Local.FRand();};
+            for (int32 I=0;I<36;++I)
+            {
+                const int32 Index=int32((I+Range(.04,.96))*Steps/36.);
+                const FVector Crest=Out.Section.ProcVertexBuffer[Start+3*Index+1].Position;
+                const FVector D=(Crest-P).GetSafeNormal2D(),S=Side(D);
+                const double Growth=FMath::Clamp(.22*Crest.Z,.12,1.);
+                const FVector Foot=Crest-Up*Crest.Z;
+                const auto Tone=Dye(Growth>.72 ? 0x708337 : Growth>.42 ? 0x52652F : 0x55472E);
+                for (int32 K=0;K<4;++K)
+                {
+                    const double R=Range(3.,7.)*(.58+Growth);
+                    const double Rise=Range(.65,1.48)+Growth*1.46;
+                    const FVector Base=Foot+S*Range(-6.,6.)+D*(K*3.+Range(-3.,2.));
+                    const double Z=Crest.Z*(1.-.21*K)+Rise;
+                    const auto Shade=Tone*float(Range(.66,1.16));
+                    const int32 Hub=Out.Vertex(Base+Up*Z,Up,S,Shade,-3.,-3.);
+                    for (int32 J=0;J<7;++J)
+                    {
+                        const double Angle=Turn*J/7.+I;
+                        const FVector Dir=S*FMath::Sin(Angle)+D*(.76*FMath::Cos(Angle));
+                        const FVector N=(Up+Dir*.8).GetSafeNormal();
+                        const FVector Spread=Dir*(R*Range(.73,1.2));
+                        Out.Vertex(Base+Spread*.61+Up*(Z*Range(.48,.88)),N,TangentFor(N),
+                            Shade*float(Range(.52,1.16)),-3.,-3.);
+                        Out.Vertex(Base+Spread-Up*.79,N,TangentFor(N),Dye(0x302A22),-3.,-3.);
+                    }
+                    for (int32 J=0;J<7;++J)
+                    {
+                        const int32 A=Hub+1+2*J,B=Hub+1+2*((J+1)%7);
+                        Out.Tri(Hub,A,B);
+                        Out.Quad(A,A+1,B+1,B);
+                    }
+                }
+                // Scattered grit continues onto the stone. Negative UVs pin
+                // the mineral and humus vertices while nearby blades move.
+                for (int32 K=0;K<3;++K)
+                {
+                    const FVector Q=Foot+D*Range(9.,23.)+S*Range(-11.,11.);
+                    const double R=Range(.71,2.68);
+                    const auto Hue=Dye(K==0 ? 0x80715E : 0x565243)*float(Range(.73,1.15));
+                    const int32 Hub=Out.Vertex(Q+Up*(.55*R),Up,S,Hue,-2.,-2.);
+                    for (int32 J=0;J<6;++J)
+                    {
+                        const FVector V=Rad(J*Turn/6.+I);
+                        const FVector N=(Up+V).GetSafeNormal();
+                        Out.Vertex(Q+V*(R*Range(.71,1.46))-Up*.33,N,TangentFor(N),Hue*.45f,-2.,-2.);
+                    }
+                    for (int32 J=0;J<6;++J) Out.Tri(Hub,Hub+1+J,Hub+1+(J+1)%6);
+                }
+                for (int32 J=0;J<7;++J)
+                {
+                    const FVector Dir=Rad(I*1.32+J*Phyllotaxis);
+                    const double H=Range(6.,15.)*(.65+.58*Growth);
+                    const auto Hue=Dye(J==6 ? 0xAE8749 : J%2 ? 0x7C913F : 0x4B6637);
+                    Arc(Foot+Dir*Range(.8,3.)-Up*.34,
+                        (Dir*Range(.32,.91)+D*.39+Up*Range(.34,1.1))*H,
+                        Range(.22,.53),H*.25,Hue,Ground,4);
+                }
+            }
+        }
+
         // Follow the actual z=0 intersection of the old loam triangles.
         // The tiny banks die into the stone at both edges, with gaps between
         // colonies. Keep all added detail in the existing ground draw.
-        void MossEdge(FVector P,int32 Hub,int32 Sectors)
+        void MossEdge(FVector P,int32 Hub,int32 Sectors,bool Fine)
         {
             const auto& V=Layer[Grove].Section.ProcVertexBuffer;
             auto Rim=[&](int32 I)
@@ -1676,11 +1782,12 @@ namespace JinCiGarden
                         H*.065,H*.31,Dye(J%2 ? 0x718C43 : 0x869B4A),Ground,3);
                 }
             }
+            if (Fine) MossPockets(P,Start,Steps);
         }
 
         // A broken moss skirt replaces the abrupt transition from exposed
         // buttresses to paving. Its outer ring sinks below the stone plane.
-        void RootBed(FVector P,double R,double A)
+        void RootBed(FVector P,double R,double A,bool Fine)
         {
             // Keep the original planting stream intact, including the form
             // and position of every later tree in the same bed.
@@ -1715,7 +1822,7 @@ namespace JinCiGarden
             }
             if (Qinglu)
             {
-                MossEdge(P,Hub,Sectors);
+                MossEdge(P,Hub,Sectors,Fine);
                 ++Layer[Ground].Fringes;
             }
             // Golden-green blades catch transmitted light around the denser,
@@ -1734,7 +1841,23 @@ namespace JinCiGarden
                     const FVector Aim=(D*Reach+Up*(1.12-Reach*.91))*H;
                     const double Width=H*Pick(.045,.084);
                     const auto Colour=Tint*float(Pick(.64,1.18));
-                    if (Qinglu)
+                    if (Fine)
+                    {
+                        for (int32 K=-1;K<=1;++K)
+                        {
+                            const double Curl=FMath::Sin(T*2.8+K*2.1+J*1.62);
+                            const double Length=K==0 ? 1. : .78+.16*Curl;
+                            const FVector Root=Base+D*5.+Side(D)*(K*1.38);
+                            const FVector Shoot=Aim*Length+Side(D)*(H*(.15*K+.09*Curl))
+                                +Up*(H*(.06*Curl-.055*FMath::Abs(K)));
+                            const auto TintShift=K==-1 && Curl<-.43 ?
+                                FLinearColor(1.4f,.82f,.55f) : FLinearColor(.82f,.95f,.89f);
+                            Sedge(Root,Shoot,Width*(.34+.063*Curl),H*(.14+.28*Reach)*Length,
+                                Colour*TintShift*float(.87+.19*Curl));
+                            ++Layer[Ground].Fans;
+                        }
+                    }
+                    else if (Qinglu)
                     {
                         Sedge(Base+D*5.,Aim,Width,H*(.12+.3*Reach),Colour);
                         ++Layer[Ground].Fans;
@@ -1742,7 +1865,7 @@ namespace JinCiGarden
                     else Leaf(Base+D*5.,Aim,Width,H*(.12+.3*Reach),Colour);
                 }
             }
-            Fern(P+Rad(A+2.26)*(R*.79),R*Pick(.44,.61));
+            Fern(P+Rad(A+2.26)*(R*.79),R*Pick(.44,.61),Fine);
             for (int32 I=0;I<2;++I)
                 Fleurette(P+Rad(A+3.35+I*.19)*(R*.85),R*Pick(.34,.48),A+I);
             // Loose curled litter lies on the paving beyond the moss.
@@ -1780,7 +1903,7 @@ namespace JinCiGarden
             }
         }
 
-        void Island(FVector P,double Scale,bool Flowers=false,bool Trunk=false)
+        void Island(FVector P,double Scale,bool Flowers=false,bool Trunk=false,bool Fine=false)
         {
             Stone(P,126*Scale,.77,13*Scale,true);
             const double A=Pick(0,Turn);
@@ -1789,15 +1912,15 @@ namespace JinCiGarden
                 const double R=Scale*Pick(21,49);
                 const FVector Q=P+Rad(A+I*1.26)*(Pick(58,94)*Scale);
                 Stone(Q,R,Pick(.65,.87),R*Pick(.39,.9)*(Trunk ? .51 : 1.));
-                Tuft(Q+Rad(A+I*1.26+.6)*R,Scale*Pick(19,47));
+                Tuft(Q+Rad(A+I*1.26+.6)*R,Scale*Pick(19,47),false,Fine);
             }
             // Move understory out of the trunk without perturbing the seed.
             const double Skirt=Trunk ? 1.54 : 1.;
             Shrub(Trunk ? P+Rad(A+.6)*(139*Scale) : P,Scale*Pick(72,109),Flowers);
-            Fern(P+Rad(A+1.)*(77*Scale*Skirt),Scale*52);
-            Fern(P+Rad(A-1.8)*(75*Scale*Skirt),Scale*41);
-            if (Trunk) RootBed(P,154*Scale,A);
-            if (Qingbo) Understory(P,136.*Scale,A);
+            Fern(P+Rad(A+1.)*(77*Scale*Skirt),Scale*52,Fine);
+            Fern(P+Rad(A-1.8)*(75*Scale*Skirt),Scale*41,Fine);
+            if (Trunk) RootBed(P,154*Scale,A,Fine);
+            if (Qingbo) Understory(P,136.*Scale,A,Fine);
         }
 
         // The three original SM_Garden_Layers pockets slope from Z=161 down to
@@ -2315,7 +2438,7 @@ namespace JinCiGarden
                          Dye(I%3 ? 0xBC7129 : 0xD9A838));
                 }
             }
-            Island(P,.94,false,true);
+            Island(P,.94,false,true,SplitTips && Variant().Rongtai);
         }
 
         void Pads(FVector P)

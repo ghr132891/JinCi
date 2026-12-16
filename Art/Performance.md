@@ -3140,3 +3140,23 @@ bash Tools/benchmark.sh BaishaoCourt01 baishao
 bash Tools/benchmark.sh BaishaoCourt02 baishao
 bash Tools/benchmark.sh BaishaoOld02 oldbaishao
 ```
+
+## 1.128 绒苔 · 南院树脚横移起点
+
+2026 年 12 月 16 日，UE 5.9 Mac Development，Metal，1920 × 1080。机位 (−15303, −4910, 3662) 厘米，朝向 (−15058, −4740, 3624)，水平视野 55 度。四次独立启动，固定相机在横移起点。各录制 520 帧，去掉前 120 帧，两版都保留柏梢、承檐和南院三池。切换范围仅为入口小柏脚下的植被与碎石。
+
+| 轮次 | 平均帧时 ms | 帧 / 秒 | P95 ms | GPU ms | 游戏线程 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| RongtaiOld01 | 16.87 | 59.26 | 17.63 | 16.41 | 1.31 |
+| RongtaiCourt01 | 16.93 | 59.08 | 17.67 | 16.46 | 1.28 |
+| RongtaiCourt02 | 16.96 | 58.95 | 17.68 | 16.48 | 1.31 |
+| RongtaiOld02 | 16.86 | 59.31 | 17.60 | 16.39 | 1.31 |
+
+由表内均值计算，原版约 16.87 毫秒，新版约 16.95 毫秒，增加 0.08 毫秒。GPU 平均用时由 16.40 升至 16.47 毫秒。南院地被组件增加 12,540 个顶点、12,610 个三角面。没有增加组件数。当前数据只反映一株小柏的固定近景，不能推算所有院落同时增加细节时的开销。
+
+```bash
+bash Tools/benchmark.sh RongtaiOld01 oldrongtai
+bash Tools/benchmark.sh RongtaiCourt01 rongtai
+bash Tools/benchmark.sh RongtaiCourt02 rongtai
+bash Tools/benchmark.sh RongtaiOld02 oldrongtai
+```

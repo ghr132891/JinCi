@@ -1041,7 +1041,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiBaishaoStudy")) ? 477 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiRongtaiStudy")) ? 478 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiBaishaoStudy")) ? 477 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiChengyanStudy")) ? 476 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiQuanyiStudy")) ? 475 :
               (FParse::Param(FCommandLine::Get(),TEXT("JinCiQingdaiStudy")) ||
@@ -1383,6 +1384,8 @@ void ACourtRunner::BeginPlay()
             {
                 UE_LOG(LogTemp,Display,TEXT("JC_TRACK paper frames=100"));
             }
+            else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiRongtaiBench")))
+                ArtCamera({-15303,-4910,3662},{-15058,-4740,3624},55);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiBaishaoBench")))
                 ArtCamera({-15800,-5310,3790},{-15058,-4740,3840},60);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiQuandengBench")))
@@ -3813,7 +3816,7 @@ void ACourtRunner::TakeProof(float Dt)
         FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("%s_%04d.png"),Huitan ? TEXT("Huitan") : Stairs ? TEXT("Qianjie") : TEXT("Tabo"),Frame-12),false,false);
         return;
     }
-    if (Stage>=475 && Stage<=477)
+    if (Stage>=475 && Stage<=478)
     {
         auto* PC=CastChecked<APlayerController>(Controller);
         const int32 Frame=TestInput++-90;
@@ -3835,10 +3838,13 @@ void ACourtRunner::TakeProof(float Dt)
         const int32 Shot=Frame/122,Step=Frame%122;
         const bool TimberStudy=Stage==476;
         const bool PineStudy=Stage==477;
-        const TCHAR* Series=PineStudy ? TEXT("Baishao") : TimberStudy ? TEXT("Chengyan") : TEXT("Quanyi");
+        const bool BedStudy=Stage==478;
+        const TCHAR* Series=BedStudy ? TEXT("Rongtai") : PineStudy ? TEXT("Baishao") :
+            TimberStudy ? TEXT("Chengyan") : TEXT("Quanyi");
         const FString Tag=FString(Series).ToUpper();
         const auto& Edition=JinCiGarden::Variant();
-        const bool New=PineStudy ? Edition.Baishao : TimberStudy ? Edition.Chengyan : Edition.Quanyi;
+        const bool New=BedStudy ? Edition.Rongtai : PineStudy ? Edition.Baishao :
+            TimberStudy ? Edition.Chengyan : Edition.Quanyi;
         const auto Folder=FPaths::ProjectSavedDir()/Series/(New ? TEXT("after") : TEXT("before"));
         if (Shot==4 && Step>32)
         {
@@ -3850,10 +3856,11 @@ void ACourtRunner::TakeProof(float Dt)
         {
             if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
             SetActorHiddenInGame(true);
-            if (PineStudy)
+            if (PineStudy || BedStudy)
             {
                 if (Shot==1) ArtCamera({-15800,-5310,3790},{-15058,-4740,3840},60);
-                if (Shot==3) ArtCamera({-14820,-5165,3730},{-15058,-4740,3860},60);
+                if (Shot==3 && BedStudy) ArtCamera({-14976,-4962,3644},{-15010,-4856,3617},61);
+                if (Shot==3 && PineStudy) ArtCamera({-14820,-5165,3730},{-15058,-4740,3860},60);
             }
             else
             {
@@ -3864,11 +3871,13 @@ void ACourtRunner::TakeProof(float Dt)
             }
             if (Shot==4) ArtCamera({-14380,3980,3770},{-12300,4120,3550},59);
         }
-        if ((TimberStudy || PineStudy) && Shot==2)
+        if ((TimberStudy || PineStudy || BedStudy) && Shot==2)
         {
             const double T=FMath::SmoothStep(0.,89.,double(Step-32));
-            const FVector Eye=PineStudy ? FVector(-15435,-5020.+450.*T,3847.) : FVector(-14400.+1020.*T,-8050.,4115.);
-            const FVector Aim=PineStudy ? FVector(-15058,-4740,3860)-Eye : FVector(50.,-650.,98.);
+            const FVector Eye=BedStudy ? FVector(-15303,-4910.+310.*T,3662.) :
+                PineStudy ? FVector(-15435,-5020.+450.*T,3847.) : FVector(-14400.+1020.*T,-8050.,4115.);
+            const FVector Aim=BedStudy ? FVector(-15058,-4740,3624)-Eye :
+                PineStudy ? FVector(-15058,-4740,3860)-Eye : FVector(50.,-650.,98.);
             if (!Step) ArtCamera(Eye,Eye+Aim,55);
             CastChecked<ACameraActor>(PC->GetViewTarget())->SetActorLocationAndRotation(Eye,Aim.Rotation());
         }
