@@ -1,4 +1,4 @@
-"""West outer grove. Run from baixi.py with --yunbai in JinCi_Detail.blend."""
+"""Outer groves. Run from baixi.py with --yunbai or --dongbai in JinCi_Detail.blend."""
 from math import cos,sin,tau
 from random import Random
 
@@ -46,9 +46,47 @@ def crown(xyz,seed):
     return gain,width
 
 
+def distant(mesh,face):
+    """Six triangles per scale spray on the second ridge. Fold the two wings
+    around a raised spine and give the lateral tip its own tilted plane."""
+    a=g.starts[face]
+    ids=g.loops[a:a+8]
+    tip,base,right,far=(V(g.points[ids[i]]) for i in (0,3,5,6))
+    root=(base+far)*.5
+    axis=(tip+right)*.5-root
+    wing=far-base
+    w=wing.normalized()
+    n=axis.cross(w).normalized()
+    if n.z<0: n.negate()
+    rand=Random(int(face)+653).uniform
+    span=min(wing.length,axis.length*1.24)*rand(.75,1.05)
+    rgb=V(g.colors[a,:3])*rand(.89,1.11)
+    side=1 if rand(-1,1)>0 else -1
+    joint=root+axis*.42+n*span*rand(.085,.18)
+    apex=root+axis+w*span*rand(-.19,.19)
+    left=joint-w*span*.47-n*span*rand(.09,.26)
+    right=joint+w*span*.48-n*span*rand(.09,.26)
+    # Sharing vertex 2 also shares its wind weight.
+    end=joint+axis*rand(.28,.49)+span*(side*w*rand(.38,.60)+n*rand(-.34,.40))
+    cross=(end-joint).cross(w*side+n*.62).normalized()*(span*.245)
+    mid=joint.lerp(end,.48)
+    pts=[root,left,joint,right,apex,mid-cross,mid+cross,end]
+    assert abs((left-root).dot((joint-root).cross(apex-root)))>.0001,face
+    mesh.add(pts,[(0,1,2),(0,2,3),(1,4,2),(2,4,3),(2,5,6),(6,5,7)],
+             [(.5,.014),(.014,.42),(.487,.42),(.986,.42),(.46,.94),
+              (.18,.63),(.81,.63),(.46,.94)],
+             [(*(rgb*gain),t) for gain,t in ((.67,0),(.8,.18),(.91,.18),(.88,.18),
+                                             (1.18,1),(.92,.48),(1.01,.48),(1.23,.94))])
+
+
 def build(key,pieces,mesh,wood,sprout):
+    east=key.startswith('Ridge_E')
     ranges=[]
+    back=0
     for p,q,_ in pieces:
+        x,y,_=g.points[p.start:p.start+9].mean(axis=0)
+        far=east and (x>8000 or abs(y)>6000)
+        back+=int(far)
         offset=len(mesh.verts)
         assert wood(p,q,mesh,None)==99+17*15
         foliage=np.flatnonzero(g.materials[q])+q.start
@@ -61,7 +99,10 @@ def build(key,pieces,mesh,wood,sprout):
             assert (end-b).length<.005
             fork(mesh,a,b,(b-a).length*.057,g.colors[g.starts[q.start]])
             for face in triplet:
-                sprout(mesh,None,face,layered=j>=33)
+                if far:
+                    distant(mesh,face)
+                else:
+                    sprout(mesh,None,face,layered=j>=33)
         tree=slice(offset,len(mesh.verts))
         ranges.append((tree,None,None))
     xyz=np.asarray(mesh.verts,dtype=np.float32)
@@ -72,12 +113,12 @@ def build(key,pieces,mesh,wood,sprout):
     wall_clearance(key,ranges,xyz,indices,counts)
     for base,(s,_,_) in zip(before,ranges):
         assert np.array_equal(base,xyz[s.start:s.start+9])
-    assert np.isfinite(xyz).all() and np.all(xyz[:,0]<-4700)
+    assert np.isfinite(xyz).all() and np.all(xyz[:,0]*(1 if east else -1)>4700)
     mesh.verts=xyz
-    name='SM_Yunbai_'+key
+    name=('SM_Dongbai_' if east else 'SM_Yunbai_')+key
     count=mesh.export(name,False)
-    assert count==3624*len(pieces),count
+    assert count==3624*(len(pieces)-back)+1860*back,(count,back)
     ue=xyz*(1,-1,1)
-    print("JC_YUNBAI_BAKE",name,len(pieces),count,"growth",np.round(np.ptp(shapes,axis=0),3),flush=True)
+    print("JC_DONGBAI_BAKE" if east else "JC_YUNBAI_BAKE",name,len(pieces),count,"back",back,"growth",np.round(np.ptp(shapes,axis=0),3),flush=True)
     return name,dict(trees=len(pieces),triangles=count,slots=['Bark','Spray'],
                      bounds=[ue.min(axis=0).tolist(),ue.max(axis=0).tolist()])

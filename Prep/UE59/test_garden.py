@@ -719,6 +719,18 @@ class GardenTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             check.inspect_outer_crowns("before",log,False)
 
+    def test_hall_outer_crowns(self):
+        west=''.join(line(1,f"JC_YUNBAI mesh=SM_Yunbai_West_{i} tips=M_BaixiTips shadow=1 collision=0") for i in range(2))
+        tiles=[line(1,f"JC_DONGBAI mesh=SM_Dongbai_Ridge_E{i} tips=M_BaixiTips shadow=0 collision=0") for i in range(2)]
+        east=''.join(tiles)
+        check.inspect_outer_crowns("both",west+east,True,east=True)
+        for bad in (east.replace('shadow=0','shadow=1',1),east.replace('collision=0','collision=1'),
+                    east.replace('M_BaixiTips','M_Spray'),tiles[0],tiles[1]*2,''):
+            with self.assertRaises(ValueError):
+                check.inspect_outer_crowns("bad",west+bad,True,east=True)
+        with self.assertRaises(ValueError):
+            check.inspect_outer_crowns("legacy",west+east,True)
+
     def test_west_shrub_stems(self):
         ready=line(1,"JC_FENTING tiles=8 collision=0 originals=0")
         beds=[line(1,f"JC_GENPAN mesh=SM_Zhiya_{i} cast=0 collision=0") for i in range(3)]

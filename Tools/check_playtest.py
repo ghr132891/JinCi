@@ -454,10 +454,13 @@ def inspect_west(name,log,*,enabled=True,cezhi=False):
     require(sorted(meshes)==(expected if enabled else []),f"{name} 西柏分区、投影或碰撞异常")
 
 
-def inspect_outer_crowns(name,log,enabled):
+def inspect_outer_crowns(name,log,enabled,*,east=False):
     expected=[f"JC_YUNBAI mesh=SM_Yunbai_West_{i} tips=M_BaixiTips shadow=1 collision=0" for i in range(2)]
     rows=re.findall(r"\bJC_YUNBAI [^\r\n]+",log)
     require(sorted(rows)==(expected if enabled else []),f"{name} 西墙树冠分区、材质、投影或碰撞异常")
+    ridge=[f"JC_DONGBAI mesh=SM_Dongbai_Ridge_E{i} tips=M_BaixiTips shadow=0 collision=0" for i in range(2)]
+    rows=re.findall(r"\bJC_DONGBAI [^\r\n]+",log)
+    require(sorted(rows)==(ridge if east else []),f"{name} 殿后柏林分区、材质、投影或碰撞异常")
 
 
 def inspect_grove(name, log, *, legacy=False, travel=False):
@@ -828,7 +831,7 @@ def main(*, scene_only=False):
         inspect_bank(log,huitan=True,split=True,travel=True,xilan=True,chuiman=True,wangchi=True,qingwu=True)
         inspect_court_shadows(name,log,travel=True)
         inspect_grove(name,log,travel=True)
-        inspect_outer_crowns(name,log,True)
+        inspect_outer_crowns(name,log,True,east=True)
         inspect_wake(name,log)
         inspect_yuanjie(name,log)
         inspect_fengsui(name,log,travel=True)
@@ -900,7 +903,7 @@ def main(*, scene_only=False):
     inspect_lianbo("proof",proof)
     inspect_court_shadows("proof",proof,travel=True)
     inspect_grove("proof",proof,travel=True)
-    inspect_outer_crowns("proof",proof,True)
+    inspect_outer_crowns("proof",proof,True,east=True)
     view = re.search(r"JC_LOFT_VIEW eye_x=([\d.]+) player_x=([\d.]+)", proof)
     require(view and 1496 < float(view[1]) < float(view[2])-100, "入场机位被高阁外墙遮挡或过于接近沈汀")
     require(proof.index("JC_LIGHT region=loft") < view.start() <

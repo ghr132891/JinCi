@@ -153,9 +153,11 @@ void ACourtRunner::BeginPlay()
             {
                 const FString Key=MeshName.RightChop(9);
                 UStaticMesh* OuterCrown=nullptr;
-                if (JinCiGarden::Variant().Yunbai && Key.StartsWith(TEXT("West_")))
+                const bool East=JinCiGarden::Variant().Dongbai && Key.StartsWith(TEXT("Ridge_E"));
+                if (East || (JinCiGarden::Variant().Yunbai && Key.StartsWith(TEXT("West_"))))
                 {
-                    OuterCrown=LoadObject<UStaticMesh>(nullptr,*(TEXT("/Game/Yunbai/SM_Yunbai_")+Key));
+                    const TCHAR* Prefix=East ? TEXT("/Game/Dongbai/SM_Dongbai_") : TEXT("/Game/Yunbai/SM_Yunbai_");
+                    OuterCrown=LoadObject<UStaticMesh>(nullptr,*(Prefix+Key));
                     if (OuterCrown && (OuterCrown->GetMaterialIndex(TEXT("Bark"))!=0 || !OuterCrown->GetMaterial(0) ||
                         OuterCrown->GetMaterialIndex(TEXT("Spray"))!=1 || !OuterCrown->GetMaterial(1) ||
                         OuterCrown->GetMaterial(1)->GetPathName()!=TEXT("/Game/Baixi/M_BaixiTips.M_BaixiTips")))
@@ -170,9 +172,10 @@ void ACourtRunner::BeginPlay()
                     {
                         View->SetBoundsScale(1.006f);
 #if !UE_BUILD_SHIPPING
-                        UE_LOG(LogTemp,Display,TEXT("JC_YUNBAI mesh=%s tips=%s shadow=%d collision=%d"),
+                        UE_LOG(LogTemp,Display,TEXT("%s mesh=%s tips=%s shadow=%d collision=%d"),
+                            East ? TEXT("JC_DONGBAI") : TEXT("JC_YUNBAI"),
                             *OuterCrown->GetName(),*OuterCrown->GetMaterial(1)->GetName(),int(View->CastShadow),int(View->GetCollisionEnabled()));
-                        if (FParse::Param(FCommandLine::Get(),TEXT("JinCiYunbaiPair")) &&
+                        if (FParse::Param(FCommandLine::Get(),East ? TEXT("JinCiDongbaiPair") : TEXT("JinCiYunbaiPair")) &&
                             FParse::Param(FCommandLine::Get(),TEXT("JinCiBench")))
                         {
                             if (auto* Previous=LoadTrimmed())
@@ -998,7 +1001,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiQingwuStudy")) ? 471 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiDongbaiStudy")) ? 472 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiQingwuStudy")) ? 471 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiWangchiStudy")) ? 470 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiChuimanStudy")) ? 469 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiXilanStudy")) ? 468 :
@@ -3843,9 +3847,10 @@ void ACourtRunner::TakeProof(float Dt)
         FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("%s_%04d.png"),Series,At),false,false);
         return;
     }
-    if (Stage>=462 && Stage<=467)
+    if ((Stage>=462 && Stage<=467) || Stage==472)
     {
-        // Gameplay turn, close detail, then follow the west gallery.
+        const bool East=Stage==472;
+        // Entrance, close detail, then follow the gallery or the hall eaves.
         // Allow the first courtyard exposure and reflection history to settle
         // after loading the western beds. Keep the other studies frame-exact.
         const int32 Frame=TestInput++-(Stage>=464 ? 90 : 0);
@@ -3863,12 +3868,13 @@ void ACourtRunner::TakeProof(float Dt)
         }
         auto* PC=CastChecked<APlayerController>(Controller);
         const double T=FMath::SmoothStep(0.,89.,double(Step-32));
-        if (!Shot) PC->SetControlRotation(FRotator(-10.,-39.*T,0.));
+        if (!Shot) PC->SetControlRotation(FRotator(-10.,East ? 0. : -39.*T,0.));
         if (Shot==1 && !Step)
         {
             if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
             SetActorHiddenInGame(true);
-            if (Stage==467) ArtCamera({-5350,-3400,964},{-7090,-3550,1360},65);
+            if (East) ArtCamera({5550,-3550,2200},{7150,-3550,2952},68);
+            else if (Stage==467) ArtCamera({-5350,-3400,964},{-7090,-3550,1360},65);
             else if (Stage>=465) ArtCamera({-4090,-4300,246},{-4340,-4515,238},41);
             else if (Stage!=464) ArtCamera({-3840,-1780,868},{-4140,-2402,1080},48);
         }
@@ -3881,7 +3887,8 @@ void ACourtRunner::TakeProof(float Dt)
         }
         if (Shot==2)
         {
-            const FVector Target(-4650,-3440,534),Eye(-2530.-530.*T,-3190,359);
+            const FVector Target=East ? FVector(4700,980,1980) : FVector(-4650,-3440,534);
+            const FVector Eye=East ? FVector(1500,2570.-1230.*T,1610) : FVector(-2530.-530.*T,-3190,359);
             if (!Step) ArtCamera(Eye,Target,71);
             auto* Cam=CastChecked<ACameraActor>(PC->GetViewTarget());
             Cam->SetActorLocationAndRotation(Eye,(Target-Eye).Rotation());
@@ -3889,12 +3896,12 @@ void ACourtRunner::TakeProof(float Dt)
         if (Step<32) return;
         const int32 At=90*Shot+Step-32;
         const auto* Camera=Shot ? CastChecked<ACameraActor>(PC->GetViewTarget()) : nullptr;
-        const FVector Eye=Camera ? Camera->GetActorLocation() : GetActorLocation();
+        const FVector Eye=Camera ? Camera->GetActorLocation() : (East ? PC->PlayerCameraManager->GetCameraLocation() : GetActorLocation());
         UE_LOG(LogTemp,Display,TEXT("JC_XIBAI_VIEW frame=%d pos=%s yaw=%.3f"),At,*Eye.ToString(),PC->GetControlRotation().Yaw);
-        const TCHAR* Series=Stage==467 ? TEXT("Yunbai") :
+        const TCHAR* Series=East ? TEXT("Dongbai") : Stage==467 ? TEXT("Yunbai") :
                             Stage==466 ? TEXT("Zhiya") : Stage==465 ? TEXT("Xiye") : Stage==464 ? TEXT("Genpan") :
                             Stage==463 ? TEXT("Cezhi") : TEXT("Xibai");
-        const bool New=Stage==467 ? JinCiGarden::Variant().Yunbai :
+        const bool New=East ? JinCiGarden::Variant().Dongbai : Stage==467 ? JinCiGarden::Variant().Yunbai :
                        Stage==466 ? JinCiGarden::Variant().Zhiya :
                        Stage==465 ? JinCiGarden::Variant().Xiye : Stage==464 ? JinCiGarden::Variant().Genpan :
                        Stage==463 ? JinCiGarden::Variant().Cezhi : JinCiGarden::Variant().Xibai;

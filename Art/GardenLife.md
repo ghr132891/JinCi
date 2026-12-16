@@ -7,6 +7,47 @@
 - **南院**　草穗和浅色花灌木集中于水岸，三座小池外围用山石收边。两杯、石拱门与三块刻度碑前保留操作空间。
 - **主庭院**　以既有古柏为主，只为献殿台脚、廊下与池沿补少量地被，避开桥面和退水区域。
 
+## 1.121 东柏 · 圣母殿后的树梢
+
+从献殿入口隔着鱼沼望向圣母殿，原先屋脊两侧有许多圆片状的树冠。侧向移动时，有些叶簇只剩一条薄线。沿用[原始场景](JinCi_Detail.blend)中的 63 个树位。这里的东侧指游戏坐标的正 X 方向，树位和高差按场景构图设计。
+
+[网格生成脚本](../Tools/yunbai.py)保留每株树的树根、主干与 17 根主枝。在每根主枝上补 3 根逐渐变细的小枝，承接原来悬空的叶簇。按树的高度和位置调整树冠宽度及偏斜方向。材质沿用 `M_Bark` 和双面透光的 `M_BaixiTips`，枝梢的摆动从贴枝处向末端增强。
+
+- 靠墙的 24 株在树冠上部展开多向侧梢，下部保留卷曲中脊。每株 3,624 个三角面。
+- 树根 X 大于 80 米或 Y 绝对值大于 60 米的 39 株使用简化的折面叶簇。两翼绕中脊下折，斜向侧梢和主叶共用风动连接点。每株 1,860 个三角面。分区依据树位固定，镜头移动不切换模型。
+
+| 分区 | 靠墙 | 远坡 | 原三角面 | 新三角面 |
+| --- | ---: | ---: | ---: | ---: |
+| Ridge_E0 | 15 | 17 | 39,936 | 85,980 |
+| Ridge_E1 | 9 | 22 | 38,688 | 73,536 |
+| 合计 | 24 | 39 | 78,624 | 159,516 |
+
+[净空检查](../Tools/xiuzhi.py)收拢了 4 株低枝，逐面检查 106,425 个多边形。凡有顶点低于 9 米，整个多边形均在至少一面院墙的内表面以外 50 厘米以上。树根第一圈顶点保持原位。两区继续关闭碰撞、导航影响和动态投影。网格或叶材质校验失败时，[运行时](../Source/JinCi/Court.cpp)按区回退到修枝。开发参数 `-JinCiOldDongbai` 可以同时回退两区。
+
+### 重建与核对
+
+从工程根目录执行。首次创建缺失网格时，使用 `-JinCiDongbaiApply` 代替 `-JinCiDongbai`。导入工具会核对已有网格，保留源场景与旧网格。
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --disable-autoexec Art/JinCi_Detail.blend --python-exit-code 1 -P Tools/baixi.py -- --dongbai
+E="/Users/Shared/Epic Games/UE_5.9/Engine"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+    -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail -JinCiDongbai \
+    -run=pythonscript -script="$PWD/Tools/yunbai_import.py" \
+    -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+bash Tools/qianjie_study.sh --dongbai
+```
+
+[逐帧检查](../Tools/dongbai_check.py)对比新旧两版各 270 帧，1280 × 800，30 帧每秒。前三秒保留第三人称入口视角和任务提示，随后三秒从墙头上方观察树冠，最后三秒沿屋脊横移。后两个镜头是验收专用机位。视频在本地 `Saved/Dongbai/Dongbai.mp4` 和 `Saved/Dongbai/compare.mp4`。
+
+### 本次复拍结果
+
+在独立目录重建东、西两侧共 4 份 FBX，与原导出结果逐项比对。顶点位置、逐角顶点索引、面材质索引、贴图坐标和顶点色（含风动权重）全部相同。UE 独立进程回读两侧网格，材质、面数和碰撞检查通过。
+
+使用 0 至 255 的灰度。入口连续 90 帧逐帧对照，屋脊上方区域（横坐标 438 至 783，纵坐标 78 至 139）平均有 41.93% 的像素相差至少 10 级。匾额和水面两个采样区的最大差值均为 0。屋脊横移时，全画面平均有 7.16% 的像素相差至少 10 级。
+
+固定树冠近景每隔 5 帧取样，与本版半秒后的画面比较。灰度相差至少 10 级的像素占比由原来的 0.19% 增至 6.97%。这是该镜头中的运动量指标，包含风动、透光与抗锯齿变化。枝梢比原有圆片更疏透，靠得很近时仍能看到少数木枝的直线折角。[性能记录](Performance.md)另列。
+
 ## 1.116 云柏 · 西墙外的柏林
 
 沿西廊向西望，墙头原来的柏叶像一团团圆片，侧面能看见薄边，部分叶簇与枝干之间还有空隙。这次更新西墙外的 18 株柏树，沿用两组种植位置和原来的树皮材质，其余 102 株外圈树木保持原样。

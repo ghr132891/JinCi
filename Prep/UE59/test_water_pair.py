@@ -168,6 +168,20 @@ class PairedCaptureTests(unittest.TestCase):
             with self.assertRaises(AssertionError):
                 pair.verify_switches(log.replace(old,new,1))
 
+    def test_dongbai_pair(self):
+        log = ('LogInit: Command Line: -JinCiDongbaiPair -JinCiCourt -ResX=1920 '
+               '-ResY=1080 -novsync -JinCiFrameOnly -ExecCmds="t.MaxFPS 0"\n'
+               'JC_BENCH point=court pitch=-10 yaw=0 input=0 save=0\n')
+        for i,m in enumerate(pair.ORDER):
+            log+=f'JC_WATER_PAIR block={i} mode={m} bound=1 material=M_Bark\n'
+            log+=f'JC_WEST_PAIR whole={2*(1-m)} sectors={2*m} shadows=6\n'
+        self.assertFalse(pair.verify_switches(log))
+        for old,new in [('sectors=2','sectors=1'),('whole=0','whole=1'),('M_Bark','M_Spray'),
+                        ('pitch=-10','pitch=0'),('shadows=6','shadows=7'),
+                        ('-JinCiCourt','-JinCiOldDongbai'),('-JinCiCourt','-JinCiYunbaiPair')]:
+            with self.assertRaises(AssertionError):
+                pair.verify_switches(log.replace(old,new,1))
+
     def test_yunbai_pair(self):
         log = ('LogInit: Command Line: -JinCiYunbaiPair -JinCiCourt -ResX=1920 '
                '-ResY=1080 -novsync -JinCiFrameOnly -ExecCmds="t.MaxFPS 0"\n'
