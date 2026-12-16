@@ -9,7 +9,9 @@ ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 out=Saved/Lianjing
 view=(-JinCiQuantingBench -JinCiJianboBench)
 case "${2:-water}" in
-    bed|bed-frame) args=(-JinCiBedPair); view=(-JinCiTingpuBench -JinCiZesuiBench); out=Saved/Qianhen ;;
+    bank|bank-frame) args=(-JinCiBankPair); view=(-JinCiTingpuBench -JinCiZesuiBench); out=Saved/Fenan ;;
+    margin|margin-frame) args=(-JinCiBankPair); view=(-JinCiTaitingBench); out=Saved/Fenan ;;
+    bed|bed-frame) args=(-JinCiBedPair -JinCiOldFenan); view=(-JinCiTingpuBench -JinCiZesuiBench); out=Saved/Qianhen ;;
     mirror) args=(-JinCiMirrorPair); view=(-JinCiLianboBench -JinCiOldGongji); out=Saved/Shoulan ;;
     water) args=(-JinCiWaterPair) ;;
     shadows) args=(-JinCiShadowPair) ;;
@@ -20,13 +22,13 @@ case "${2:-water}" in
     avenue) args=(-JinCiRoofPair -JinCiTrackPair); out=Saved/Yanying ;;
     paper) args=(-JinCiPaperPair); out=Saved/Yingling ;;
     crossing) args=(-JinCiPaperPair -JinCiTrackPair); out=Saved/Yingling ;;
-    *) echo 'Use bed, bed-frame, mirror, water, shadows, track, canopy, walk, paper, crossing, roof or avenue'; exit 2 ;;
+    *) echo 'Use bank, bank-frame, margin, margin-frame, bed, bed-frame, mirror, water, shadows, track, canopy, walk, paper, crossing, roof or avenue'; exit 2 ;;
 esac
 if [[ $out == Saved/Yingling ]]; then args+=(-JinCiOldYanying)
 elif [[ $out == Saved/Yanying ]]; then args+=(-JinCiOldYuyuan)
-elif [[ $out != Saved/Shoulan && $out != Saved/Qianhen ]]; then args+=(-JinCiOldYingling)
+elif [[ $out != Saved/Shoulan && $out != Saved/Qianhen && $out != Saved/Fenan ]]; then args+=(-JinCiOldYingling)
 fi
-if [[ ${2:-water} == bed-frame ]]; then args+=(-JinCiFrameOnly); else args+=(-csvGpuStats); fi
+if [[ ${2:-water} == *-frame ]]; then args+=(-JinCiFrameOnly); else args+=(-csvGpuStats); fi
 mkdir -p "$out"
 log="$out/$1.log"
 csv="$out/$1.csv"

@@ -367,6 +367,7 @@ void ACourtRunner::BeginPlay()
         UStaticMesh *Shore=nullptr, *Petals=nullptr;
         UMaterialInterface* Spring=nullptr;
         bool YihePond=false, Taiting=false;
+        TArray<UStaticMesh*,TInlineAllocator<8>> Sectors;
 #if !UE_BUILD_SHIPPING
         if (!FParse::Param(FCommandLine::Get(),TEXT("JinCiOldTingying")))
 #endif
@@ -377,7 +378,20 @@ void ACourtRunner::BeginPlay()
                 Petals=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Yihe/SM_YiheLilies.SM_YiheLilies"));
                 if (Edition.Taiting)
                 {
-                    Shore=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Taiting/SM_TaitingBank.SM_TaitingBank"));
+                    if (Edition.Fenan)
+                    {
+                        // No partial shores. Keep the original mesh as a complete fallback.
+                        for (int32 I=0;I<8;++I)
+                        {
+                            auto* Tile=LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Fenan/SM_Fenan%d"),I));
+                            if (!Tile || Tile->GetMaterialIndex(TEXT("Stone"))!=0 ||
+                                Tile->GetMaterialIndex(TEXT("Leaf"))==INDEX_NONE ||
+                                Tile->GetMaterialIndex(TEXT("Wood"))==INDEX_NONE) break;
+                            Sectors.Add(Tile);
+                        }
+                        if (Sectors.Num()!=8) Sectors.Reset();
+                    }
+                    Shore=Sectors.IsEmpty() ? LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Taiting/SM_TaitingBank.SM_TaitingBank")) : Sectors[0];
                     Spring=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Taiting/M_TaitingWater.M_TaitingWater"));
                     Taiting=Shore && Spring && Shore->GetMaterialIndex(TEXT("Stone"))!=INDEX_NONE;
                 }
@@ -534,6 +548,7 @@ void ACourtRunner::BeginPlay()
                 if (JinCiGarden::Variant().Shixi && BedWeeds.Num()==4)
                     Install(TEXT("Shixi"),TEXT("SHIXI"),8,BankWeeds);
             }
+            if (!YihePond || !Taiting) Sectors.Reset();
             auto* Bank=PondDisplay(Deck,Shore);
             if (YihePond) Bank->SetBoundsScale(1.005f);
             CourtDecor.Add(Bank);
@@ -544,6 +559,25 @@ void ACourtRunner::BeginPlay()
                 UE_LOG(LogTemp,Display,TEXT("JC_TINGYING bank=%s lilies=%s wet=%d"),
                     *Shore->GetName(),*Petals->GetName(),int(BankFinish.IsValid()));
             }
+            // Every sector uses the same transform, tide and wind as the uncut shore.
+            NearBanks.Add(Bank);
+            for (int32 I=1;I<Sectors.Num();++I)
+            {
+                auto* Tile=PondDisplay(Deck,Sectors[I]);
+                Tile->SetBoundsScale(1.005f);
+                if (BankFinish.IsValid()) Tile->SetMaterial(0,BankFinish.Get());
+                NearBanks.Add(Tile);
+                CourtDecor.Add(Tile);
+            }
+#if !UE_BUILD_SHIPPING
+            for (int32 I=0;I<Sectors.Num();++I)
+            {
+                auto* Tile=NearBanks[I].Get();
+                UE_LOG(LogTemp,Display,TEXT("JC_FENAN mesh=%s wet=%d cast=%d collision=%d"),
+                    *Tile->GetStaticMesh()->GetName(),int(BankFinish.IsValid() && Tile->GetMaterial(0)==BankFinish.Get()),
+                    int(Tile->CastShadow),int(Tile->GetCollisionEnabled()));
+            }
+#endif
             auto* Leaves=PondDisplay(Water,Petals,true);
             // The new water material already occludes light under each pad.
             // A second projected shadow leaves a hard, offset black outline.
@@ -559,7 +593,6 @@ void ACourtRunner::BeginPlay()
                 {
                     // Both banks use the same wet edge. Only one range of
                     // each plant group can be visible, even on zone changes.
-                    NearBank=Bank;
                     FarBank=PondDisplay(Deck,Edge);
                     FarBank->SetVisibility(false);
                     FarBank->SetBoundsScale(1.005f);
@@ -567,7 +600,20 @@ void ACourtRunner::BeginPlay()
                     FarLilies=PondDisplay(Water,Pads,true);
                     FarLilies->SetVisibility(false);
                     FarLilies->SetCastShadow(false);
-                    CourtDecor.Remove(Bank);
+                    for (const auto& Tile:NearBanks) CourtDecor.Remove(Tile);
+#if !UE_BUILD_SHIPPING
+                    if (Sectors.Num()==8 && FParse::Param(FCommandLine::Get(),TEXT("JinCiBankPair")) &&
+                        FParse::Param(FCommandLine::Get(),TEXT("JinCiBench")))
+                    {
+                        if (auto* Full=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Taiting/SM_TaitingBank.SM_TaitingBank")))
+                        {
+                            WholeBank=PondDisplay(Deck,Full);
+                            WholeBank->SetBoundsScale(1.005f);
+                            WholeBank->SetMaterial(0,BankFinish.Get());
+                            WholeBank->SetVisibility(false);
+                        }
+                    }
+#endif
                     CourtDecor.Remove(Leaves);
                     Spring=SurfaceMat;
                     if (Taiting && JinCiGarden::Variant().Dilu)
@@ -764,7 +810,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiQianhenStudy")) ? 460 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiFenanStudy")) ? 461 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiQianhenStudy")) ? 460 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiSuijingStudy")) ? 459 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiZesuiStudy")) ? 458 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiGongjiStudy")) ? 457 :
@@ -2409,7 +2456,7 @@ void ACourtRunner::Controls(APlayerController& PC,float Dt)
 
 void ACourtRunner::RefreshPond(bool Visible)
 {
-    if (!FarBank.IsValid() || !FarLilies.IsValid() || !NearBank.IsValid() || !WaterLilies.IsValid()) return;
+    if (!FarBank.IsValid() || !FarLilies.IsValid() || NearBanks.IsEmpty() || !WaterLilies.IsValid()) return;
     if (Visible)
     {
         auto* PC=Cast<APlayerController>(Controller);
@@ -2440,7 +2487,16 @@ void ACourtRunner::RefreshPond(bool Visible)
         for (auto& Step:FarStairs)
             if (Step.IsValid()) Step->SetVisibility(Visible && (PondRange.StairsFar || PondRange.RestoringSteps));
     }
-    NearBank->SetVisibility(Visible && !PondRange.BankFar);
+    for (auto& Tile:NearBanks)
+        if (Tile.IsValid()) Tile->SetVisibility(Visible && !PondRange.BankFar);
+#if !UE_BUILD_SHIPPING
+    if ((Testing || Capturing) && NearBanks.Num()==8)
+    {
+        int32 Shown=0;
+        for (const auto& Tile:NearBanks) Shown+=Tile.IsValid() && Tile->IsVisible();
+        UE_LOG(LogTemp,Display,TEXT("JC_FENAN_RANGE visible=%d far=%d shown=%d"),int(Visible),int(PondRange.BankFar),Shown);
+    }
+#endif
     FarBank->SetVisibility(Visible && PondRange.BankFar);
     WaterLilies->SetVisibility(Visible && !PondRange.PadsFar);
     if (auto* Beads=Dew.Get()) Beads->SetVisibility(Visible && !PondRange.PadsFar);
@@ -2550,7 +2606,25 @@ void ACourtRunner::Tick(float Dt)
     if (FixedView) PC->SetControlRotation(FRotator(-10,0,0));
     else if ((!Testing || ArchiveTest || GamepadTest) && !Capturing) Controls(*PC,Dt);
 #if !UE_BUILD_SHIPPING
-    if (FixedView && MirrorSamples.Num()==2)
+    if (FixedView && WholeBank.IsValid())
+    {
+        // Reuse the water capture clock with an invariant stone material.
+        const int32 Frame=TestInput++;
+        const bool Split=ATempleWalk::ProfileWater(Frame,WholeBank.Get(),BankFinish.Get(),BankFinish.Get());
+        if (Frame==0 || WholeBank->IsVisible()==Split || NearBanks[0]->IsVisible()!=Split)
+        {
+            WholeBank->SetVisibility(!Split);
+            for (auto& Tile:NearBanks) Tile->SetVisibility(Split);
+        }
+        if (Frame>=120 && Frame<920 && (Frame-120)%100==0)
+        {
+            int32 Shown=0;
+            for (const auto& Tile:NearBanks) Shown+=Tile->IsVisible();
+            UE_LOG(LogTemp,Display,TEXT("JC_BANK_PAIR whole=%d shown=%d far=%d"),
+                int(WholeBank->IsVisible()),Shown,int(FarBank->IsVisible()));
+        }
+    }
+    else if (FixedView && MirrorSamples.Num()==2)
         ATempleWalk::ProfileWater(TestInput++,ProfileSheet.Get(),MirrorSamples[0].Get(),MirrorSamples[1].Get());
     if (FixedView && MeasureBench && WalkIn && !WalkIn->Measure().Busy)
         WalkIn->StartMeasure();
@@ -2901,19 +2975,19 @@ void ACourtRunner::TakeProof(float Dt)
         return;
     }
     if (Stage==452) { StudyCanal(Dt); return; }
-    if (Stage==449 || Stage==450 || Stage==451 || Stage==453 || Stage==457 || Stage==458 || Stage==459 || Stage==460)
+    if (Stage==449 || Stage==450 || Stage==451 || Stage==453 || Stage==457 || Stage==458 || Stage==459 || Stage==460 || Stage==461)
     {
         const int Frame=TestInput++,Shot=Frame/120,TickInShot=Frame%120;
         auto* PC=CastChecked<APlayerController>(Controller);
-        const bool Contact=Stage==460,Ranges=Stage==459,Flowers=Stage==458 || Ranges || Contact;
+        const bool Banks=Stage==461,Contact=Stage==460 || Banks,Ranges=Stage==459,Flowers=Stage==458 || Ranges || Contact;
         const bool Arch=Stage==457,Fringe=Stage==453;
         const bool Weeds=Stage==451 || Arch || Flowers,Stairs=Stage==450;
         const auto& Edition=JinCiGarden::Variant();
-        const bool Fitted=Contact ? Edition.Qianhen : Ranges ? Edition.Suijing : Flowers ? Edition.Zesui : Arch ? Edition.Gongji :
+        const bool Fitted=Banks ? Edition.Fenan : Contact ? Edition.Qianhen : Ranges ? Edition.Suijing : Flowers ? Edition.Zesui : Arch ? Edition.Gongji :
             Fringe ? Edition.Shixi : Weeds ? Edition.Tingpu : Stairs ? Edition.Baijie : Edition.Zemai;
-        const TCHAR* Study=Contact ? TEXT("Qianhen") : Ranges ? TEXT("Suijing") : Flowers ? TEXT("Zesui") : Arch ? TEXT("Gongji") :
+        const TCHAR* Study=Banks ? TEXT("Fenan") : Contact ? TEXT("Qianhen") : Ranges ? TEXT("Suijing") : Flowers ? TEXT("Zesui") : Arch ? TEXT("Gongji") :
             Fringe ? TEXT("Shixi") : Weeds ? TEXT("Tingpu") : Stairs ? TEXT("Baijie") : TEXT("Zemai");
-        const TCHAR* Tag=Contact ? TEXT("QIANHEN") : Ranges ? TEXT("SUIJING") : Flowers ? TEXT("ZESUI") : Arch ? TEXT("GONGJI") :
+        const TCHAR* Tag=Banks ? TEXT("FENAN") : Contact ? TEXT("QIANHEN") : Ranges ? TEXT("SUIJING") : Flowers ? TEXT("ZESUI") : Arch ? TEXT("GONGJI") :
             Fringe ? TEXT("SHIXI") : Weeds ? TEXT("TINGPU") : Stairs ? TEXT("BAIJIE") : TEXT("ZEMAI");
         if (Shot>=3)
         {
@@ -2937,7 +3011,8 @@ void ACourtRunner::TakeProof(float Dt)
             else if (Shot==1 && Weeds) ArtCamera({1970,-1830,-604},{1700,-1470,-669},64);
             if (Shot==1 && Fringe) ArtCamera({1190,2675,-591},{1535,2920,-667},65);
             if (Shot==1 && !Stairs && !Weeds && !Fringe) ArtCamera({980,-1050,-569},{52,15,-672},72);
-            if (Shot==2 && Ranges) ArtCamera({2070,-1750,-399},{1690,-1555,-675},72);
+            if (Shot==2 && Banks) ArtCamera({-2370,-2625,213.5},{-2046,-2950,171},56);
+            else if (Shot==2 && Ranges) ArtCamera({2070,-1750,-399},{1690,-1555,-675},72);
             else if (Shot==2 && Flowers) ArtCamera({2070,-1750,-399},{1690,-1555,-675},51);
             else if (Shot==2 && Fringe) ArtCamera({980,1730,480},{1700,2880,-680},64);
             else if (Shot==2) ArtCamera({2680,-2410,660},{1220,-1210,-680},63);
@@ -2956,7 +3031,7 @@ void ACourtRunner::TakeProof(float Dt)
         }
         else if (Shot==2)
         {
-            Drain=Court::Duration*(Stairs ? T : .68+.32*T);
+            Drain=Court::Duration*(Stairs || Banks ? T : .68+.32*T);
             Sync();
         }
         if (TickInShot<30) return;

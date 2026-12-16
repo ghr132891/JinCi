@@ -10,11 +10,13 @@ mode.add_argument('--gongji',action='store_true')
 mode.add_argument('--zesui',action='store_true')
 mode.add_argument('--suijing',action='store_true')
 mode.add_argument('--qianhen',action='store_true')
+mode.add_argument('--fenan',action='store_true')
 options=parser.parse_args()
-contact=options.qianhen
+banks=options.fenan
+contact=options.qianhen or banks
 ranges=options.suijing
 flowers,arch=options.zesui or ranges or contact,options.gongji
-series='Qianhen' if contact else 'Suijing' if ranges else 'Zesui' if flowers else 'Gongji' if arch else 'Tingpu'
+series='Fenan' if banks else 'Qianhen' if contact else 'Suijing' if ranges else 'Zesui' if flowers else 'Gongji' if arch else 'Tingpu'
 tag=series.upper()
 base=Path(__file__).resolve().parents[1]/'Saved'/series
 records=[]
@@ -31,7 +33,7 @@ for side in ('before','after'):
     qa.inspect_fenting(side,log)
     qa.inspect_zhijin(side,log,hud=[])
     qa.inspect_yurun(side,log)
-    qa.inspect_zemai(side,log,contact=contact and side=='after')
+    qa.inspect_zemai(side,log,contact=banks or (contact and side=='after'))
     qa.inspect_baijie(side,log)
     tops=qa.inspect_tingpu(side,log,enabled=flowers or arch or side=='after',
                           flowers=contact or ranges or (flowers and side=='after'),
@@ -44,7 +46,7 @@ for side in ('before','after'):
         qa.inspect_lianbo(side,log)
     qa.inspect_grove(side,log)
     qa.inspect_court_shadows(side,log)
-    qa.inspect_bank(log,huitan=True)
+    qa.inspect_bank(log,huitan=True,split=banks and side=='after')
     qa.inspect_stairs(side,log)
     views=re.findall(r'JC_ART_CAMERA eye=([^\r\n]+)',log)
     eye=('X=2150.000 Y=-1568.000 Z=-625.000 target=X=1670.000 Y=-1480.000 Z=-654.000 fov=59.0' if arch else
@@ -53,6 +55,8 @@ for side in ('before','after'):
     if flowers:
         eye='X=1925.000 Y=-1792.000 Z=-650.000 target=X=1713.000 Y=-1582.000 Z=-671.000 fov=60.0'
         water='X=2070.000 Y=-1750.000 Z=-399.000 target=X=1690.000 Y=-1555.000 Z=-675.000 fov=51.0'
+    if banks:
+        water='X=-2370.000 Y=-2625.000 Z=213.500 target=X=-2046.000 Y=-2950.000 Z=171.000 fov=56.0'
     if ranges:
         water='X=2070.000 Y=-1750.000 Z=-399.000 target=X=1690.000 Y=-1555.000 Z=-675.000 fov=72.0'
         dolly=re.findall(r'JC_SUIJING_EYE step=(\d+) eye=X=([-\d.]+) Y=([-\d.]+) Z=([-\d.]+)',log)
@@ -70,7 +74,7 @@ for side in ('before','after'):
     poses=[]
     for i,(at,shot,tide,yaw,material) in enumerate(rows):
         f=(i%90)/89
-        t=.68+.32*f if i>=180 and not ranges else 1.
+        t=(f if banks else .68+.32*f) if i>=180 and not ranges else 1.
         level=125-955*t*t*(3-2*t)
         angle=128+22*f*f*(3-2*f) if i<90 else 150
         value=level

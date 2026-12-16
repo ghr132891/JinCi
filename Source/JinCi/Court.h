@@ -88,7 +88,11 @@ private:
     TArray<TWeakObjectPtr<UStaticMeshComponent>> CourtDecor,CourtShadows,GroveShadows;
     TArray<TWeakObjectPtr<UStaticMeshComponent>> Floodable, ReturnFlights, BedWeeds, BankWeeds;
     TWeakObjectPtr<UStaticMeshComponent> WaterLilies,CypressTips,CanalWater;
-    TWeakObjectPtr<UStaticMeshComponent> NearBank,FarBank,FarLilies,Dew;
+    TWeakObjectPtr<UStaticMeshComponent> FarBank,FarLilies,Dew;
+    TArray<TWeakObjectPtr<UStaticMeshComponent>> NearBanks;
+#if !UE_BUILD_SHIPPING
+    TWeakObjectPtr<UStaticMeshComponent> WholeBank;
+#endif
     JinCiGarden::FPondRange PondRange;
     JinCi::FPondWake WaterContact;
     TWeakObjectPtr<UStaticMeshComponent> PoolSurface;

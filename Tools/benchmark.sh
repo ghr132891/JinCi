@@ -23,6 +23,8 @@ done
 mkdir -p Saved/Refine
 room=${2:-court}
 scene=(-JinCiCourt)
+# Keep historical comparisons on their original bank. The courtyard uses the current build.
+if [[ $room != court ]]; then scene+=(-JinCiOldFenan); fi
 expected='JC_BENCH point=court pitch=-10 yaw=0 input=0 save=0'
 if [[ $room == suijing || $room == oldsuijing ]]; then
     scene+=(-JinCiOldQianhen)
@@ -547,7 +549,7 @@ else:
         raise SystemExit(f"{log}: incorrect west stair camera")
     if mode in ("court","oldyuanjie","oldhuitan","steps","oldsteps","oldqianjie"):
         from Tools.check_playtest import inspect_bank, inspect_qianjie
-        inspect_bank(text,huitan=recessed)
+        inspect_bank(text,huitan=recessed,split=sys.argv[2]=="court")
         inspect_qianjie(log.stem,text,enabled=mode in ("oldhuitan","oldsteps"))
         mode="court"
     if mode in ("court","oldtabo"):
@@ -570,7 +572,8 @@ else:
         if mode in epochs+("oldyihe",):
             lilies="Tingying" if mode=="oldyihe" else "Yihe"
             bank="Taiting" if mode in ("court","margin","dilu","olddilu") else lilies
-            if f"JC_TINGYING bank=SM_{bank}Bank lilies=SM_{lilies}Lilies wet=1" not in text:
+            mesh="SM_Fenan0" if sys.argv[2]=="court" else f"SM_{bank}Bank"
+            if f"JC_TINGYING bank={mesh} lilies=SM_{lilies}Lilies wet=1" not in text:
                 raise SystemExit(f"{log}: expected {bank} bank and {lilies} lilies")
         if mode in epochs:
             lod="JC_CHENGTING bank=SM_ChengtingBank lilies=SM_ChengtingLilies shared_wet=1"

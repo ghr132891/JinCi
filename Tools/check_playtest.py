@@ -467,13 +467,22 @@ HUITAN_POND=POND.replace("M_DiluWater","M_HuitanPool")
 HUITAN="JC_HUITAN material=M_HuitanSteps pool=M_HuitanPool wake=M_HuitanWake"
 
 
-def inspect_bank(log, *, huitan=None):
+def inspect_bank(log, *, huitan=None, split=False, travel=False):
     parts = re.findall(r"\bJC_(?:TINGYING|DILU|CHENGTING|YUZHAO) [^\r\n]*", log)
     shoreline=re.findall(r"\bJC_HUITAN [^\r\n]*",log)
     if huitan is None:
         huitan=bool(shoreline)
     pond=HUITAN_POND if huitan else POND
-    require(parts and parts == [BANK, DEW, FAR_BANK, pond] * (len(parts)//4) and
+    bank=BANK.replace('SM_TaitingBank','SM_Fenan0') if split else BANK
+    tiles=re.findall(r"\bJC_FENAN [^\r\n]+",log)
+    expected=[f"JC_FENAN mesh=SM_Fenan{i} wet=1 cast=1 collision=0" for i in range(8)]
+    require(tiles==(expected*(len(parts)//4) if split else []),"鱼沼岸段缺件、水位或投影异常")
+    states=re.findall(r"\bJC_FENAN_RANGE visible=(\d) far=(\d) shown=(\d+)",log)
+    for visible,far,count in states:
+        require(split and count==('8' if visible=='1' and far=='0' else '0'),"鱼沼岸段显隐异常")
+    if travel:
+        require(any(s[0]=='0' for s in states) and any(s[0]=='1' for s in states),"鱼沼岸段缺少出入记录")
+    require(parts and parts == [bank, DEW, FAR_BANK, pond] * (len(parts)//4) and
             shoreline==([HUITAN]*(len(parts)//4) if huitan else []) and
             not (huitan and "JC_QIANJIE " in log),
             "鱼沼模型、水线或水面材质装配异常")
@@ -699,7 +708,7 @@ def inspect_portico(log, views):
 def portraits():
     log = inspect_log("portraits", HUITAN_POND, PORTICO, MIRE, "JC_PORTRAIT_STEP", "landed=1",
                       "JC_RAFTERS ready=1", WELL, XIANYIN, LINGGUANG, REGALIA, zones=("court",))
-    inspect_bank(log)
+    inspect_bank(log,split=True)
     inspect_pond(log)
     require("JC_LIGHT region=cistern" in log, "听水潭光照未切换")
     require("JC_LIGHT region=sanctuary" in log, "正殿光照未切换")
@@ -773,7 +782,7 @@ def main(*, scene_only=False):
         inspect_crossing(name, log)
         inspect_walk_shadows(name, log)
         inspect_canopies(name, log)
-        inspect_bank(log,huitan=True)
+        inspect_bank(log,huitan=True,split=True,travel=True)
         inspect_court_shadows(name,log,travel=True)
         inspect_grove(name,log,travel=True)
         inspect_wake(name,log)
@@ -835,6 +844,7 @@ def main(*, scene_only=False):
     inspect_fenting("proof",proof)
     inspect_zhijin("proof",proof,hud=[0])
     inspect_yurun("proof",proof)
+    inspect_bank(proof,huitan=True,split=True,travel=True)
     inspect_zemai("proof",proof,contact=True)
     inspect_baijie("proof",proof)
     inspect_gongji("proof",proof)

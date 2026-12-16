@@ -857,6 +857,17 @@ class GardenTest(unittest.TestCase):
         check.inspect_bank((wet + pond) * 2)
         opened = wet + line(1,check.HUITAN) + line(1,check.HUITAN_POND)
         check.inspect_bank(opened,huitan=True)
+        split=opened.replace('SM_TaitingBank','SM_Fenan0')
+        for i in range(8):
+            split+=line(1,f'JC_FENAN mesh=SM_Fenan{i} wet=1 cast=1 collision=0')
+        split+=line(2,'JC_FENAN_RANGE visible=0 far=0 shown=0')
+        split+=line(3,'JC_FENAN_RANGE visible=1 far=1 shown=0')
+        split+=line(4,'JC_FENAN_RANGE visible=1 far=0 shown=8')
+        check.inspect_bank(split,huitan=True,split=True,travel=True)
+        for bad in (opened,split.replace('SM_Fenan3','SM_Fenan0'),split.replace('cast=1','cast=0'),
+                    split.replace('far=1 shown=0','far=1 shown=8'),split.replace('shown=8','shown=7')):
+            with self.assertRaisesRegex(ValueError,"鱼沼"):
+                check.inspect_bank(bad,huitan=True,split=True,travel=True)
         check.inspect_bank(opened*2)
         check.inspect_bank(wet+pond,huitan=False)
         for wrong in (wet+pond,opened+line(1,check.HUITAN),opened.replace("M_HuitanWake","M_TaboWater"),

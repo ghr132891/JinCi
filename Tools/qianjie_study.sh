@@ -24,11 +24,12 @@ case "${1:---qianjie}" in
     --gongji) series=Gongji; study=(-JinCiGongjiStudy -JinCiOldZesui) ;;
     --zesui) series=Zesui; study=(-JinCiZesuiStudy -JinCiOldSuijing) ;;
     --suijing) series=Suijing; study=(-JinCiSuijingStudy -JinCiOldQianhen) ;;
-    --qianhen) series=Qianhen; study=(-JinCiQianhenStudy) ;;
-    *) echo 'Use --qianjie, --huitan, --yuanjie, --fengsui, --taijing, --yindeng, --fenting, --zhijin, --yurun, --zemai, --baijie, --tingpu, --yingui, --shixi, --chulan, --lianbo, --shoulan, --gongji, --zesui, --suijing or --qianhen'; exit 2 ;;
+    --qianhen) series=Qianhen; study=(-JinCiQianhenStudy -JinCiOldFenan) ;;
+    --fenan) series=Fenan; study=(-JinCiFenanStudy) ;;
+    *) echo 'Use --qianjie, --huitan, --yuanjie, --fengsui, --taijing, --yindeng, --fenting, --zhijin, --yurun, --zemai, --baijie, --tingpu, --yingui, --shixi, --chulan, --lianbo, --shoulan, --gongji, --zesui, --suijing, --qianhen or --fenan'; exit 2 ;;
 esac
 base=Saved/$series
-if [[ $series == Qianhen ]]; then
+if [[ $series == Qianhen || $series == Fenan ]]; then
     image_python=${JINCI_IMAGE_PYTHON:-python3}
     if [[ -z ${JINCI_IMAGE_PYTHON:-} ]] && ! "$image_python" -B -c 'import numpy, PIL.Image' 2>/dev/null; then
         image_python=/usr/bin/python3
@@ -56,6 +57,7 @@ for side in after before; do
         -JinCiPortraits "${args[@]}" -benchmark -fps=30 -seconds="$seconds" >"$log" 2>&1
     case "$series" in
         Yuanjie) grep 'JC_YUANJIE_END' "$log" ;;
+        Fenan) grep 'JC_FENAN_END' "$log" ;;
         Qianhen) grep 'JC_QIANHEN_END' "$log" ;;
         Suijing) grep 'JC_SUIJING_END' "$log" ;;
         Zesui) grep 'JC_ZESUI_END' "$log" ;;
@@ -78,7 +80,10 @@ for side in after before; do
     esac
     if grep -Eq 'JC_FAIL|Fatal error:|: Error:|Failed to compile Material|missing usage flag' "$log"; then exit 1; fi
 done
-if [[ $series == Qianhen ]]; then
+if [[ $series == Fenan ]]; then
+    python3 -B Tools/tingpu_check.py --fenan
+    "$image_python" -B Tools/fenan_check.py
+elif [[ $series == Qianhen ]]; then
     python3 -B Tools/tingpu_check.py --qianhen
     "$image_python" -B Tools/qianhen_check.py
 elif [[ $series == Suijing ]]; then
@@ -166,6 +171,10 @@ elif [[ $series == Yindeng ]]; then
 elif [[ $series == Fenting ]]; then
     "$base/encode" "$base/after" "$take/compare.mp4" "$series" 270 --compare "$base/before" \
         '1.94　整院地被' '1.95　分庭'
+    mv "$take/compare.mp4" "$base/compare.mp4"
+elif [[ $series == Fenan ]]; then
+    "$base/encode" "$base/after" "$take/compare.mp4" "$series" 270 --compare "$base/before" \
+        '1.109　浅痕' '1.110　分岸'
     mv "$take/compare.mp4" "$base/compare.mp4"
 elif [[ $series == Qianhen ]]; then
     "$base/encode" "$base/after" "$take/compare.mp4" "$series" 270 --compare "$base/before" \

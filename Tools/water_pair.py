@@ -23,13 +23,19 @@ def verify_switches(text):
     roof = '-JinCiRoofPair' in command
     mirror = '-JinCiMirrorPair' in command
     bed = '-JinCiBedPair' in command
-    assert sum((bed, mirror, shadows, canopy, paper, roof, '-JinCiWaterPair' in command)) == 1
+    bank = '-JinCiBankPair' in command
+    margin = bank and '-JinCiTaitingBench' in command
+    assert sum((bank, bed, mirror, shadows, canopy, paper, roof, '-JinCiWaterPair' in command)) == 1
     assert track == ('JC_TRACK paper frames=100' in text) and (not track or shadows or canopy or paper or roof)
     assert all(k in command for k in ('-ResX=1920','-ResY=1080','-novsync'))
     frame_only = '-JinCiFrameOnly' in command
-    assert (not frame_only or bed) and ('-csvGpuStats' in command) != frame_only
+    assert (not frame_only or bed or bank) and ('-csvGpuStats' in command) != frame_only
     assert 't.MaxFPS 0' in text
-    if bed:
+    if margin:
+        assert '-JinCiZesuiBench' not in command
+        assert ('JC_ART_CAMERA eye=X=-2370.000 Y=-2625.000 Z=213.500 '
+                'target=X=-2046.000 Y=-2950.000 Z=171.000 fov=56.0') in text
+    elif bed or bank:
         assert '-JinCiZesuiBench' in command and '-JinCiTingpuBench' in command
         assert ('JC_ART_CAMERA eye=X=1925.000 Y=-1792.000 Z=-650.000 '
                 'target=X=1713.000 Y=-1582.000 Z=-671.000 fov=60.0') in text
@@ -42,8 +48,14 @@ def verify_switches(text):
                 'target=X=-19785.000 Y=15.000 Z=3613.000 fov=65.0') in text
     switches = re.findall(r'JC_WATER_PAIR block=(\d+) mode=(\d+) bound=1 material=(\S+)',text)
     assert [(int(i),int(m)) for i,m,_ in switches] == list(enumerate(ORDER))
+    if bank:
+        visible=re.findall(r'JC_BANK_PAIR whole=(\d+) shown=(\d+) far=(\d+)',text)
+        assert visible==[(str(1-m),str(8*m),'0') for m in ORDER],visible
+        assert len({name for _,_,name in switches})==1
     for _,mode,name in switches:
-        if bed:
+        if bank:
+            assert name.startswith('MID_M_TaitingStone_')
+        elif bed:
             assert name.startswith('MID_M_QianhenBed_' if int(mode) else 'MID_M_ZemaiBed_')
         elif mirror:
             assert name == ('M_Shoulan' if int(mode) else 'M_Lianbo')
@@ -108,7 +120,15 @@ def load(path):
     text = path.with_suffix('.log').read_text(errors='replace')
     mirror = '-JinCiMirrorPair' in text
     bed = '-JinCiBedPair' in text
-    if bed:
+    bank = '-JinCiBankPair' in text
+    margin = bank and '-JinCiTaitingBench' in text
+    if bank:
+        from check_playtest import inspect_bank
+        inspect_bank(text,huitan=True,split=True)
+        assert 'JC_LIGHT region=court sun=9.05 yaw=34.0 csm=13800 ao=68' in text
+        assert ('JC_BENCH point=margin input=0 save=0' if margin else
+                'JC_BENCH point=bed open=1 input=0 save=0') in text
+    elif bed:
         from check_playtest import inspect_zemai, inspect_tingpu
         inspect_zemai('bed',text,contact=True)
         inspect_tingpu('bed',text,ranges=True)
@@ -158,17 +178,19 @@ def load(path):
             data[block].append(row)
     # Check pose at each measured phase against all seven other camera passes.
     views = [read_view(columns, rows[:WARMUP] + block) for block in data]
-    verify_views(views, track, mirror, bed)
+    verify_views(views, track, mirror, bed or bank, margin)
     return columns, data
 
 
-def verify_views(views,track,mirror=False,bed=False):
+def verify_views(views,track,mirror=False,bed=False,margin=False):
     assert len(views) == len(ORDER) and all(len(block) == 72 for block in views)
     for phase, poses in enumerate(zip(*views)):
         assert not view_drift(poses), (phase,view_drift(poses))
         pose=poses[0]
         if track:
             expected=(-20651.924+8*phase,-49,3863.609)
+        elif margin:
+            expected=(-2370,-2625,213.5)
         else:
             expected=(1925,-1792,-650) if bed else (2060,1680,-390) if mirror else (-20125,-244,3710)
         assert math.dist(pose[:3],expected)<0.01, pose

@@ -50,6 +50,26 @@ class PairedCaptureTests(unittest.TestCase):
         self.assertIsNone(pair.gpu_samples(headers,blocks,mirror=True))
         self.assertEqual(len(pair.gpu_samples(headers,blocks)[0]),72)
 
+    def test_split_bank(self):
+        log = ('LogInit: Command Line: -JinCiBankPair -JinCiTaitingBench '
+               '-ResX=1920 -ResY=1080 -novsync -csvGpuStats -ExecCmds="t.MaxFPS 0"\n'
+               'JC_ART_CAMERA eye=X=-2370.000 Y=-2625.000 Z=213.500 '
+               'target=X=-2046.000 Y=-2950.000 Z=171.000 fov=56.0\n')
+        for i,m in enumerate(pair.ORDER):
+            log+=f'JC_WATER_PAIR block={i} mode={m} bound=1 material=MID_M_TaitingStone_0\n'
+            log+=f'JC_BANK_PAIR whole={1-m} shown={8*m} far=0\n'
+        self.assertFalse(pair.verify_switches(log))
+        self.assertFalse(pair.verify_switches(log.replace('-csvGpuStats','-JinCiFrameOnly')))
+        for a,b in [('shown=8','shown=7'),('whole=0','whole=1'),('far=0','far=1'),
+                    ('Stone_0','Stone_1'),('fov=56.0','fov=60.0')]:
+            with self.assertRaises(AssertionError):
+                pair.verify_switches(log.replace(a,b,1))
+        pose=[-2370.,-2625.,213.5,1.,0.,0.,0.,0.,1.]
+        views=[[pose]*72 for _ in pair.ORDER]
+        pair.verify_views(views,False,margin=True)
+        with self.assertRaises(AssertionError):
+            pair.verify_views(views,False,bed=True)
+
     def test_root_contact(self):
         log = ('LogInit: Command Line: -JinCiBedPair -JinCiTingpuBench -JinCiZesuiBench '
                '-ResX=1920 -ResY=1080 -novsync -csvGpuStats -ExecCmds="t.MaxFPS 0"\n'
