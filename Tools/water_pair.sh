@@ -9,7 +9,8 @@ ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 out=Saved/Lianjing
 view=(-JinCiQuantingBench -JinCiJianboBench)
 case "${2:-water}" in
-    genpan|genpan-frame) args=(); view=(-JinCiGenpanPair); out=Saved/Genpan ;;
+    xiye|xiye-frame) args=(-JinCiXiyePair); view=(-JinCiGenpanPair); out=Saved/Xiye ;;
+    genpan|genpan-frame) args=(-JinCiOldXiye); view=(-JinCiGenpanPair); out=Saved/Genpan ;;
     cezhi|cezhi-frame) args=(-JinCiCezhiPair -JinCiOldGenpan); view=(-JinCiWestPair); out=Saved/Cezhi ;;
     west|west-frame) args=(-JinCiOldCezhi); view=(-JinCiWestPair); out=Saved/Xibai ;;
     bank|bank-frame) args=(-JinCiBankPair -JinCiOldXibai); view=(-JinCiTingpuBench -JinCiZesuiBench); out=Saved/Fenan ;;
@@ -25,11 +26,11 @@ case "${2:-water}" in
     avenue) args=(-JinCiRoofPair -JinCiTrackPair); out=Saved/Yanying ;;
     paper) args=(-JinCiPaperPair); out=Saved/Yingling ;;
     crossing) args=(-JinCiPaperPair -JinCiTrackPair); out=Saved/Yingling ;;
-    *) echo 'Use genpan, genpan-frame, cezhi, cezhi-frame, west, west-frame, bank, bank-frame, margin, margin-frame, bed, bed-frame, mirror, water, shadows, track, canopy, walk, paper, crossing, roof or avenue'; exit 2 ;;
+    *) echo 'Use xiye, xiye-frame, genpan, genpan-frame, cezhi, cezhi-frame, west, west-frame, bank, bank-frame, margin, margin-frame, bed, bed-frame, mirror, water, shadows, track, canopy, walk, paper, crossing, roof or avenue'; exit 2 ;;
 esac
 if [[ $out == Saved/Yingling ]]; then args+=(-JinCiOldYanying)
 elif [[ $out == Saved/Yanying ]]; then args+=(-JinCiOldYuyuan)
-elif [[ $out != Saved/Shoulan && $out != Saved/Qianhen && $out != Saved/Fenan && $out != Saved/Xibai && $out != Saved/Cezhi && $out != Saved/Genpan ]]; then args+=(-JinCiOldYingling)
+elif [[ $out != Saved/Shoulan && $out != Saved/Qianhen && $out != Saved/Fenan && $out != Saved/Xibai && $out != Saved/Cezhi && $out != Saved/Genpan && $out != Saved/Xiye ]]; then args+=(-JinCiOldYingling)
 fi
 if [[ ${2:-water} == *-frame ]]; then args+=(-JinCiFrameOnly); else args+=(-csvGpuStats); fi
 mkdir -p "$out"

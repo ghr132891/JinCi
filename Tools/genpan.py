@@ -80,7 +80,8 @@ def finish_layers(src,points,loops,starts,size,materials,colors,roots):
 
 
 class Bed:
-    def __init__(self):
+    def __init__(self,wind=False):
+        self.wind=wind
         self.xyz,self.faces,self.slots,self.colors,self.uv=[],[],[],[],[]
         self.materials=[bpy.data.materials[n] for n in ('Limestone','Bark','Leaf')]
 
@@ -97,11 +98,15 @@ class Bed:
                 self.colors.append((*[min(1,c*gain) for c in dye],ao))
                 self.uv.append(uv[i])
 
-    def chunk(self):
+    def chunk(self,shrub=False):
         a=lambda x:np.array(x,np.float32)
         xyz=a(self.xyz)
-        assert xyz[:,0].max()<-3430 and abs(xyz[:,1]).min()>1800
-        assert xyz[:,2].min()>100 and xyz[:,2].max()<310
+        if shrub:
+            assert set(self.slots)=={2} and xyz[:,0].max()<-2350
+            assert xyz[:,2].min()>150 and xyz[:,2].max()<365
+        else:
+            assert xyz[:,0].max()<-3430 and abs(xyz[:,1]).min()>1800
+            assert xyz[:,2].min()>100 and xyz[:,2].max()<310
         indices=np.array([i for f in self.faces for i in f],np.int32)
         sizes=np.array([len(f) for f in self.faces],np.int32)
         assert len(indices)==len(self.uv)==len(self.colors)
@@ -204,8 +209,11 @@ class Bed:
                     uv.extend([(0,.78),(1,.78)])
                     faces.append((2,3,5,4))
                 n=len(points)
+                if self.wind:
+                    uv=[(44.+u,v) for u,v in uv]
+                    light=[(gain,v*v) for (gain,_),(_,v) in zip(light,uv)]
                 self.add(2,points+[end],faces+[(n-2,n-1,n)],dye,
-                         light+[(r(1.34,1.97),1)],uv+[(.5,1)])
+                         light+[(r(1.34,1.97),1)],uv+[(44.5 if self.wind else .5,1)])
 
         # Fold small asymmetrical fallen scales along a low central vein.
         for i in range(25):

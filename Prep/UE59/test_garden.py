@@ -707,6 +707,18 @@ class GardenTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check.inspect_zhijin("bad", bad, travel=True, hud=[0,1])
 
+    def test_west_shrub_leaves(self):
+        ready=line(1,"JC_FENTING tiles=8 collision=0 originals=0")
+        beds=[line(1,f"JC_GENPAN mesh=SM_Xiye_{i} cast=0 collision=0") for i in range(3)]
+        return_log=ready+''.join(beds)
+        check.inspect_fenting("west",return_log,xiye=True)
+        for bad in [return_log.replace("Xiye","Genpan",1),return_log.replace("cast=0","cast=1"),
+                    return_log.replace(beds[0],''),return_log+beds[2]]:
+            with self.assertRaisesRegex(ValueError,"根盘"):
+                check.inspect_fenting("west",bad,xiye=True)
+        with self.assertRaises(ValueError):
+            check.inspect_fenting("old",return_log,genpan=True)
+
     def test_west_root_beds(self):
         beds=[line(1,f"JC_GENPAN mesh=SM_Genpan_{i} cast=0 collision=0") for i in range(3)]
         ready=line(1,"JC_FENTING tiles=8 collision=0 originals=0")

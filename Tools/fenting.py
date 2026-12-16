@@ -6,12 +6,15 @@ import bpy
 import numpy as np
 
 root=Path(__file__).resolve().parents[1]
-genpan='--genpan' in sys.argv
+xiye='--xiye' in sys.argv
+genpan=xiye or '--genpan' in sys.argv
 if genpan:
     sys.path.insert(0,str(root/'Tools'))
     from genpan import Bed,sites,finish_layers
     roots=sites()
-out=root/('Saved/Genpan/mesh' if genpan else 'Saved/Fenting')
+    beds={i:Bed(wind=xiye) for i in range(3)}
+    if xiye: shrubs={i:Bed() for i in range(3)}
+out=root/('Saved/Xiye/mesh' if xiye else 'Saved/Genpan/mesh' if genpan else 'Saved/Fenting')
 out.mkdir(parents=True,exist_ok=True)
 bpy.ops.object.select_all(action='DESELECT')
 
@@ -52,8 +55,13 @@ def partition(name):
     normals=read(src.corner_normals,'vector',3,np.float32)
     tiles=groups[loops[starts]]
     assert np.array_equal(groups[loops],np.repeat(tiles,size))
+    if xiye:
+        assert uv[:,0].max()<39
     if genpan and name=='SM_Garden_Layers':
         keep=finish_layers(src,points,loops,starts,size,materials,colors,roots)
+        if xiye:
+            from xiye import reshape
+            reshape(shrubs,src,points,loops,starts,size,materials,colors,tiles,keep)
         assert np.all(tiles[~keep]<3)
     for tile in np.unique(tiles):
         faces=tiles==tile
@@ -77,15 +85,15 @@ for source in ('SM_Undergrowth','SM_Garden_Layers'):
         parts.setdefault(tile,[]).append(part)
 
 if genpan:
-    beds={i:Bed() for i in range(3)}
     for i,(center,radius) in roots.items():
         beds[int(np.searchsorted([-2400.,2400.],center.y))].grow(i,center,radius)
     for i,bed in beds.items():
         parts[i].append(bed.chunk())
+        if xiye: parts[i].append(shrubs[i].chunk(shrub=True))
 
 manifest={}
 for tile,chunks in sorted(parts.items()):
-    name=f'SM_Genpan_{tile}' if genpan else f'SM_Fenting_{tile}'
+    name=f'SM_Xiye_{tile}' if xiye else f'SM_Genpan_{tile}' if genpan else f'SM_Fenting_{tile}'
     mesh=bpy.data.meshes.new(name)
     indices=[]
     materials=[]
@@ -137,9 +145,11 @@ for tile,chunks in sorted(parts.items()):
     ue=xyz*np.array([1,-1,1])
     manifest[name]=dict(triangles=len(mesh.loop_triangles),slots=[m.name for m in mesh.materials],
                         bounds=[ue.min(0).tolist(),ue.max(0).tolist()])
-    print('JC_GENPAN' if genpan else 'JC_FENTING',name,len(mesh.loop_triangles),len(mesh.materials),flush=True)
+    print('JC_XIYE' if xiye else 'JC_GENPAN' if genpan else 'JC_FENTING',name,len(mesh.loop_triangles),len(mesh.materials),flush=True)
 total=sum(spec['triangles'] for spec in manifest.values())
-if genpan:
+if xiye:
+    assert len(manifest)==3 and 104819+4*6120<=total<=104819+8*6120,total
+elif genpan:
     assert len(manifest)==3 and total<=105897,total
 else:
     assert total==277691

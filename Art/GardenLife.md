@@ -7,6 +7,37 @@
 - **南院**　草穗和浅色花灌木集中于水岸，三座小池外围用山石收边。两杯、石拱门与三块刻度碑前保留操作空间。
 - **主庭院**　以既有古柏为主，只为献殿台脚、廊下与池沿补少量地被，避开桥面和退水区域。
 
+## 1.114 细叶 · 西廊灌木和草丛
+
+柏树下的灌木原先没有独立的叶面风动，每片叶子由四个三角面组成。沿用根盘的三个地被分区，[叶片生成脚本](../Tools/xiye.py)在原母版中按拓扑和材质筛出灌木的绿叶，保留叶柄、叶尖和枝干位置。长叶沿叶脉排三段横截面，短叶用两段，改变左右边缘的卷曲、叶面拱高和从根到尖的扭角。导出前逐面检查投影方向，排除局部翻折。原有花瓣、蕨叶和落叶不参与这次重建。
+
+| 位置 | 重建叶片 | 原分区三角面 | 新分区三角面 |
+| --- | ---: | ---: | ---: |
+| 西北 | 2,880 | 48,759 | 66,439 |
+| 西侧中段 | 1,440 | 17,688 | 26,984 |
+| 西南 | 1,800 | 38,372 | 49,980 |
+| 总计 | 6,120 | 104,819 | 143,403 |
+
+[双面叶材质](../Tools/xiye_material.py)复用各分区的 Leaf 槽。U 坐标 40 至 41 标记新灌木叶片，44 至 45 标记根际草叶。叶面主脉、侧脉和细齿按屏幕像素覆盖范围衰减。顶点色 Alpha 取沿叶长度比例的平方，叶柄和草根固定，叶尖随风摆动。风向和主频沿用树冠参数，草叶振幅更大。石头、树根与落叶保持静止。三个网格保持无碰撞、无独立投影。缺件或专用叶材质未正确绑定时，运行时整组回退到根盘。开发参数 `-JinCiOldXiye` 只关闭本次处理。
+
+### 重建与复拍
+
+在工程根目录执行。Blender 向 `Saved/Xiye/mesh` 输出临时 FBX 和清单。首次创建缺失资产时把第二条命令的 `-JinCiXiye` 改为 `-JinCiXiyeApply`。已存在的资产只读核验。
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --disable-autoexec Art/JinCi_Detail.blend --python-exit-code 1 -P Tools/fenting.py -- --xiye
+E="/Users/Shared/Epic Games/UE_5.9/Engine"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+    -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail -JinCiXiye \
+    -run=pythonscript -script="$PWD/Tools/fenting_import.py" \
+    -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+bash Tools/qianjie_study.sh --xiye
+```
+
+每版各采集 270 帧，分辨率 1280 × 800。先带界面在鱼沼旁转身 39°，再固定镜头看灌木，最后沿西廊横移 5.3 米。脚本核对前后逐帧机位一致。固定镜头每隔 5 帧取样，将取样帧与半秒后的画面比较。灰度相差至少 10 级的像素比例均值从 0.088% 增至 3.107%。这个指标用于确认画面中存在运动，不能单独衡量真实感。
+
+对比第 135 帧，原先迎光处连片发白的菱形叶片变成能看见叶脉与卷边的叶面。部分叶背仍偏亮，木质小枝过直，下一步可从分枝轮廓和叶背受光继续改善。复拍视频在本地 `Saved/Xiye/Xiye.mp4`，左右对比在 `Saved/Xiye/compare.mp4`。[固定机位帧时](Performance.md)另列。
+
 ## 1.113 根盘 · 献殿西廊的柏树根际
 
 从献殿转向西廊，原来柏树脚下每隔 30° 就有一丛宽叶。靠近时叶片挡住树干与铺地的接缝。新版本处理西侧 16 株树，保留原始树干和树冠。参考[晋祠古柏与林下植被](Detail.md)的外展树根形态，按关卡里每棵树底部九个顶点的位置与半径生成 5 至 7 条有弯折的板根。根脊从树干内侧向外逐渐收低，末端没入地表。石块和草丛按不同方向聚集，露出一侧根系。地面高度取自[庭院铺地](../Tools/build_court.py)的 150 厘米标高。

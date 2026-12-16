@@ -9,12 +9,15 @@ sys.path.insert(0,str(root/'Tools'))
 from mesh_io import import_mesh
 
 flags=u.SystemLibrary.get_command_line().lower().split()
-genpan='-jincigenpan' in flags or '-jincigenpanapply' in flags
-apply=('-jincigenpanapply' if genpan else '-jincifentingapply') in flags
-src=root/('Saved/Genpan/mesh' if genpan else 'Saved/Fenting')
+xiye='-jincixiye' in flags or '-jincixiyeapply' in flags
+genpan=xiye or '-jincigenpan' in flags or '-jincigenpanapply' in flags
+series='Xiye' if xiye else 'Genpan' if genpan else 'Fenting'
+apply=('-jinci'+series.lower()+'apply') in flags
+src=root/'Saved'/series
+if genpan: src=src/'mesh'
 al=u.EditorAssetLibrary
-folder='/Game/Genpan' if genpan else '/Game/Fenting'
-tag='JC_GENPAN_ASSET' if genpan else 'JC_FENTING_ASSET'
+folder='/Game/'+series
+tag='JC_'+series.upper()+'_ASSET'
 materials={}
 total=0
 for name in ['SM_Undergrowth','SM_Garden_Layers']:
@@ -25,11 +28,14 @@ for name in ['SM_Undergrowth','SM_Garden_Layers']:
         assert mat and materials.setdefault(str(slot.material_slot_name),mat)==mat
 manifest=json.loads((src/('parts.json' if genpan else 'tiles.json')).read_text())
 if genpan:
-    assert set(manifest)=={f'SM_Genpan_{i}' for i in range(3)}
-    total=104819
+    assert set(manifest)=={f'SM_{series}_{i}' for i in range(3)}
+    total=143403 if xiye else 104819
     assert sum(s['triangles'] for s in manifest.values())==total
 else:
     assert set(manifest)=={f'SM_Fenting_{i}' for i in range(9) if i!=4}
+if xiye:
+    from xiye_material import leaf
+    materials['Leaf']=leaf(apply)
 pending=[]
 for name,spec in manifest.items():
     path=folder+'/'+name
@@ -46,7 +52,8 @@ for name,spec in manifest.items():
     assert 0<=spec['triangles']-count<20 and mesh.get_num_sections(0)==len(slots)
     assert set(slots)==set(spec['slots'])
     if genpan:
-        old=u.load_asset('/Game/Fenting/'+name.replace('Genpan','Fenting'))
+        prior='Genpan' if xiye else 'Fenting'
+        old=u.load_asset('/Game/'+prior+'/'+name.replace(series,prior))
         assert old.get_num_sections(0)==len(slots)==5
         assert set(slots)=={str(s.material_slot_name) for s in old.static_materials}
     for i,key in enumerate(slots):

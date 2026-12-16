@@ -7,9 +7,10 @@ import numpy as np
 from PIL import Image
 import check_playtest as qa
 
-genpan='--genpan' in sys.argv
+xiye='--xiye' in sys.argv
+genpan='--genpan' in sys.argv or xiye
 cezhi='--cezhi' in sys.argv or genpan
-series='Genpan' if genpan else 'Cezhi' if cezhi else 'Xibai'
+series='Xiye' if xiye else 'Genpan' if genpan else 'Cezhi' if cezhi else 'Xibai'
 base=Path(__file__).resolve().parents[1]/'Saved'/series
 poses=[]
 for side in ('before','after'):
@@ -20,7 +21,7 @@ for side in ('before','after'):
     assert 'JC_LIGHT region=court sun=9.05 yaw=34.0 csm=13800 ao=68' in log
     qa.inspect_grove(side,log)
     qa.inspect_west(side,log,enabled=cezhi or side=='after',cezhi=genpan or (cezhi and side=='after'))
-    qa.inspect_fenting(side,log,genpan=genpan and side=='after')
+    qa.inspect_fenting(side,log,genpan=xiye or (genpan and side=='after'),xiye=xiye and side=='after')
     qa.inspect_court_shadows(side,log)
     qa.inspect_bank(log,huitan=True,split=True)
     rows=re.findall(r'JC_XIBAI_VIEW frame=(\d+) pos=X=([-\d.]+) Y=([-\d.]+) Z=([-\d.]+) yaw=([-\d.]+)',log)
@@ -34,7 +35,7 @@ for side in ('before','after'):
         else:
             expected=(-3840,-1780,868) if i<180 else (-2530-530*t,-3190,359)
             if genpan and i<180:
-                expected=(-3980-180*t,-4210+180*t,267)
+                expected=(-4090,-4300,246) if xiye else (-3980-180*t,-4210+180*t,267)
             assert all(abs(float(a)-b)<.01 for a,b in zip((x,y,z),expected)),(side,i,x,y,z)
     poses.append(rows)
     qa.PROOF=base/side
@@ -48,7 +49,7 @@ def read(side,i):
         return np.asarray(im.convert('L'),dtype=np.int16)
 
 
-for j,shot in enumerate(('turn','roots' if genpan else 'fork','gallery')):
+for j,shot in enumerate(('turn','leaves' if xiye else 'roots' if genpan else 'fork','gallery')):
     values=[]
     for i in range(j*90,j*90+90):
         delta=abs(read('after',i)-read('before',i))
@@ -60,6 +61,15 @@ for j,shot in enumerate(('turn','roots' if genpan else 'fork','gallery')):
     elif shot=='turn':
         # Same unobstructed view through the gate before the player turns.
         assert a[0,1]<.001 and a[:,1].max()<.10
+    elif shot=='leaves':
+        assert .035<a[:,1].mean()<.9 and a[:,0].max()<68
+        for side in ('before','after'):
+            crop=read(side,135)[100:700,250:1030]
+            assert 10<crop.mean()<175 and crop.std()>8
+        for side in ('before','after'):
+            motion=np.array([(abs(read(side,i)-read(side,i+15))>=10).mean() for i in range(90,165,5)])
+            print(side,'15-frame motion',motion.mean(),motion.max())
+            if side=='after': assert motion.mean()>.004 and motion.max()<.65
     elif shot=='roots':
         assert .03<a[:,1].mean()<.85 and a[:,0].max()<65
         for side in ('before','after'):
@@ -73,5 +83,5 @@ for j,shot in enumerate(('turn','roots' if genpan else 'fork','gallery')):
             assert 16<still.mean()<145 and still.std()>12
     else:
         assert .001<a[:,1].mean()<.32 and a[:,0].max()<21
-for side in ('before','after'):
+for side in (('after',) if xiye else ('before','after')):
     assert (abs(read(side,90)-read(side,160))>=10).mean()>.001

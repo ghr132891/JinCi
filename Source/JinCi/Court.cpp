@@ -320,18 +320,24 @@ void ACourtRunner::BeginPlay()
         TArray<UStaticMesh*,TInlineAllocator<8>> Tiles;
         // Replace the three western floor tiles together, since some old
         // rings cross tile boundaries. Never leave half a ring behind.
-        if (JinCiGarden::Variant().Genpan)
+        auto WestBeds=[&](const TCHAR* Set,UMaterialInterface* ExpectedLeaf)
         {
             for (int32 I=0;I<3;++I)
             {
-                auto* Tile=LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Genpan/SM_Genpan_%d"),I));
+                auto* Tile=LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/%s/SM_%s_%d"),Set,Set,I));
                 if (!Tile || Tile->GetStaticMaterials().Num()!=5 ||
-                    Tile->GetMaterialIndex(TEXT("Bark"))==INDEX_NONE ||
-                    Tile->GetMaterialIndex(TEXT("Leaf"))==INDEX_NONE) break;
+                    Tile->GetMaterialIndex(TEXT("Bark"))==INDEX_NONE) break;
+                const int32 Slot=Tile->GetMaterialIndex(TEXT("Leaf"));
+                if (Slot==INDEX_NONE || !Tile->GetMaterial(Slot) ||
+                    (ExpectedLeaf && Tile->GetMaterial(Slot)!=ExpectedLeaf)) break;
                 Tiles.Add(Tile);
             }
             if (Tiles.Num()!=3) Tiles.Reset();
-        }
+        };
+        if (JinCiGarden::Variant().Xiye)
+            if (auto* Leaf=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Xiye/M_XiyeLeaf")))
+                WestBeds(TEXT("Xiye"),Leaf);
+        if (Tiles.IsEmpty() && JinCiGarden::Variant().Genpan) WestBeds(TEXT("Genpan"),nullptr);
         const bool Roots=Tiles.Num()==3;
         for (int32 Index : {0,1,2,3,5,6,7,8})
         {
@@ -358,7 +364,9 @@ void ACourtRunner::BeginPlay()
                     if (FParse::Param(FCommandLine::Get(),TEXT("JinCiGenpanPair")) &&
                         FParse::Param(FCommandLine::Get(),TEXT("JinCiBench")))
                     {
-                        auto* Old=LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Fenting/SM_Fenting_%d"),I));
+                        const TCHAR* Prior=FParse::Param(FCommandLine::Get(),TEXT("JinCiXiyePair")) ?
+                            TEXT("Genpan") : TEXT("Fenting");
+                        auto* Old=LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/%s/SM_%s_%d"),Prior,Prior,I));
                         if (Old)
                         {
                             auto* Control=PondDisplay(Beds,Old);
@@ -904,7 +912,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiGenpanStudy")) ? 464 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiXiyeStudy")) ? 465 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiGenpanStudy")) ? 464 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiCezhiStudy")) ? 463 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiXibaiStudy")) ? 462 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiFenanStudy")) ? 461 :
@@ -1253,8 +1262,16 @@ void ACourtRunner::BeginPlay()
         {
             if (auto* PC=Cast<APlayerController>(Controller))
                 if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
-            ArtCamera({-4070,-4120,267},{-4358,-4435,177},52);
-            UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=genpan input=0 save=0"));
+            if (FParse::Param(FCommandLine::Get(),TEXT("JinCiXiyePair")))
+            {
+                ArtCamera({-4090,-4300,246},{-4340,-4515,238},41);
+                UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=xiye input=0 save=0"));
+            }
+            else
+            {
+                ArtCamera({-4070,-4120,267},{-4358,-4435,177},52);
+                UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=genpan input=0 save=0"));
+            }
         }
         else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiCezhiPair")))
         {
@@ -3537,12 +3554,12 @@ void ACourtRunner::TakeProof(float Dt)
         FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("%s_%04d.png"),Huitan ? TEXT("Huitan") : Stairs ? TEXT("Qianjie") : TEXT("Tabo"),Frame-12),false,false);
         return;
     }
-    if (Stage==462 || Stage==463 || Stage==464)
+    if (Stage>=462 && Stage<=465)
     {
         // Gameplay turn, close detail, then follow the west gallery.
         // Allow the first courtyard exposure and reflection history to settle
         // after loading the western beds. Keep the other studies frame-exact.
-        const int32 Frame=TestInput++-(Stage==464 ? 90 : 0);
+        const int32 Frame=TestInput++-(Stage>=464 ? 90 : 0);
         if (Frame<0)
         {
             CastChecked<APlayerController>(Controller)->SetControlRotation(FRotator(-10.,0.,0.));
@@ -3562,7 +3579,8 @@ void ACourtRunner::TakeProof(float Dt)
         {
             if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
             SetActorHiddenInGame(true);
-            if (Stage!=464) ArtCamera({-3840,-1780,868},{-4140,-2402,1080},48);
+            if (Stage==465) ArtCamera({-4090,-4300,246},{-4340,-4515,238},41);
+            else if (Stage!=464) ArtCamera({-3840,-1780,868},{-4140,-2402,1080},48);
         }
         if (Shot==1 && Stage==464)
         {
@@ -3583,8 +3601,9 @@ void ACourtRunner::TakeProof(float Dt)
         const auto* Camera=Shot ? CastChecked<ACameraActor>(PC->GetViewTarget()) : nullptr;
         const FVector Eye=Camera ? Camera->GetActorLocation() : GetActorLocation();
         UE_LOG(LogTemp,Display,TEXT("JC_XIBAI_VIEW frame=%d pos=%s yaw=%.3f"),At,*Eye.ToString(),PC->GetControlRotation().Yaw);
-        const TCHAR* Series=Stage==464 ? TEXT("Genpan") : Stage==463 ? TEXT("Cezhi") : TEXT("Xibai");
-        const bool New=Stage==464 ? JinCiGarden::Variant().Genpan :
+        const TCHAR* Series=Stage==465 ? TEXT("Xiye") : Stage==464 ? TEXT("Genpan") :
+                            Stage==463 ? TEXT("Cezhi") : TEXT("Xibai");
+        const bool New=Stage==465 ? JinCiGarden::Variant().Xiye : Stage==464 ? JinCiGarden::Variant().Genpan :
                        Stage==463 ? JinCiGarden::Variant().Cezhi : JinCiGarden::Variant().Xibai;
         const FString Folder=FPaths::ProjectSavedDir()/Series/(New ? TEXT("after") : TEXT("before"));
         FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("%s_%04d.png"),Series,At),false,false);
