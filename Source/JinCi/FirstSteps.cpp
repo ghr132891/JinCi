@@ -101,22 +101,53 @@ void ACourtRunner::LessonStep(float Dt,bool Hit)
         {
             Sound(Cue::Chime,Loc);
             Flash(Id ? (WalkIn && WalkIn->HasMeasures() ?
-                TEXT("南院  ·  两只铜杯，试试泉水何时停") : TEXT("南院  ·  互倒到杯空或杯满才停")) :
-                TEXT("北院  ·  按住 Ctrl 缓行，瓦声更轻"),3.6f);
+                TEXT("南院  ·  量泉线索已记入手记") : TEXT("南院  ·  互倒到杯空或杯满才停")) :
+                TEXT("北院  ·  听瓦线索已记入手记"),3.6f);
             UE_LOG(LogTemp,Display,TEXT("JC_YARD id=%d"),Id);
         }
+    }
+}
+
+const TCHAR* ACourtRunner::YardHint(bool Detail) const
+{
+    if (!WalkIn) return nullptr;
+    const FVector At=GetActorLocation();
+    const auto& Cups=WalkIn->Measure();
+    switch (YardAt(At.X,At.Y,WalkIn->HasMeasures(),WalkIn->NearMeasures(At),
+                   Cups.Busy,Cups.Played,Cups.TargetSmall==3))
+    {
+    case YardCue::Listen:
+        return Detail ? TEXT("按住 Ctrl 缓行，听听瓦声的变化    ·    按 Tab 查看线索") :
+            TEXT("沿院墙前行，留意脚下瓦声");
+    case YardCue::SeekCups:
+        return Detail ? TEXT("走近铜杯后按 E 试水    ·    也可沿院墙继续前行") :
+            TEXT("可到石案旁试引泉水");
+    case YardCue::TryCups:
+        return Detail ? TEXT("沿院墙也可直接前往另一侧院门") : TEXT("试一试，泉流何时停止？");
+    case YardCue::Pouring:
+        return Detail ? TEXT("引泉中，请观察两杯水位") : TEXT("观察两杯的水位变化");
+    case YardCue::SmallFull:
+        return Detail ? TEXT("可再次引水，或沿院墙前行") : TEXT("小杯已满，泉流停止");
+    case YardCue::LargeEmpty:
+        return Detail ? TEXT("可再次引水，或沿院墙前行") : TEXT("大杯已空，泉流停止");
+    case YardCue::AlongWall:
+        return Detail ? TEXT("穿过另一侧院门，回到中央石道    ·    按 Tab 查看手记") :
+            TEXT("沿院墙前往另一侧院门");
+    case YardCue::Return:
+        return Detail ? TEXT("回到中央石道后，循金环进入献殿") : TEXT("穿过院门，返回中央石道");
+    default:
+        return nullptr;
     }
 }
 
 FString ACourtRunner::ApproachGoal() const
 {
     const auto At=GetActorLocation();
-    if (WalkIn && WalkIn->NearMeasures(At)) return TEXT("观察双杯水位，或沿院墙继续前行");
+    if (const TCHAR* Hint=YardHint(false)) return Hint;
     if (At.X<-28300) return TEXT("循石道前行，查看渠尺");
     if (At.X<-23600) return TEXT("跨过三道浅渠，前往水镜台");
     if (At.X<-20600) return TEXT("沿石道靠近青衣纸偶");
     if (At.X<-18400) return Intro.Hint()==4 ? TEXT("穿过台门，前往献殿") : TEXT("随纸偶试印，或从台下穿过");
-    if (FMath::Abs(At.Y)>2900) return TEXT("沿院墙到另一端，返回石道");
     if (At.X<-9750) return TEXT("直行至献殿，左右可访两院");
     return TEXT("前往金环，按 E 入献殿");
 }

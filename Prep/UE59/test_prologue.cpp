@@ -10,6 +10,30 @@ using namespace JinCi;
 
 namespace
 {
+void TestYardGuide()
+{
+    for (double Y:{-2930.,0.,2930.})
+        assert(YardAt(-16100,Y,true,false,false,false,false)==YardCue::Outside);
+    for (double X:{-23000.,-18400.,-7800.,-7000.})
+        assert(YardAt(X,-4900,true,false,false,false,false)==YardCue::Outside);
+    for (double Y:{-5600.,5600.})
+    {
+        assert(YardAt(-14700,Y,true,false,false,false,false)==YardCue::AlongWall);
+        assert(YardAt(-9200,Y,true,false,false,false,false)==YardCue::Return);
+    }
+    assert(YardAt(-16100,4900,true,false,false,false,false)==YardCue::Listen);
+    assert(YardAt(-16100,-4900,false,false,false,false,false)==YardCue::AlongWall);
+    assert(YardAt(-16100,-4900,true,false,false,false,false)==YardCue::SeekCups);
+    assert(YardAt(-16100,-4900,true,false,true,true,true)==YardCue::AlongWall);
+    assert(YardAt(-16100,-5560,true,true,false,false,true)==YardCue::TryCups);
+    for (bool Full:{false,true})
+    {
+        assert(YardAt(-16100,-5560,true,true,true,true,Full)==YardCue::Pouring);
+        assert(YardAt(-16100,-5560,true,true,false,true,Full)==
+            (Full ? YardCue::SmallFull : YardCue::LargeEmpty));
+    }
+}
+
 void TestJournal()
 {
     Prologue P;
@@ -173,6 +197,7 @@ void TestRates(int Hz)
 
 int main()
 {
+    TestYardGuide();
     TestJournal();
     TestPractice();
     TestSkipAndResume();

@@ -2549,11 +2549,10 @@ void ACourtRunner::Advance(float Dt)
         if (WalkIn->AdvanceMeasure(Dt))
         {
             const auto& Cups=WalkIn->Measure();
+            // The live objective shows the result until the next pour or departure.
+            // A timed result banner would survive an immediate restart.
             if (WalkIn->NearMeasures(GetActorLocation()))
-            {
                 Sound(Cue::Clear,GetActorLocation(),.55f);
-                Flash(Cups.TargetSmall==3 ? TEXT("小杯已满，泉流自止") : TEXT("大杯已空，泉流自止"),2.2f);
-            }
             UE_LOG(LogTemp,Display,TEXT("JC_LIANGQUAN_STOP large=%d small=%d"),Cups.TargetLarge,Cups.TargetSmall);
         }
         if (Locked>=0 && !CanSee(Locked,850)) Locked=-1;
@@ -4350,15 +4349,17 @@ void ACourtRunner::TakeProof(float Dt)
             FPlatformMisc::RequestExit(false);
             return;
         }
-        const auto Folder=FPaths::ProjectSavedDir()/(Old ? TEXT("Liangquan/before") : TEXT("Liangquan/after"));
+        const bool Guide=FParse::Param(FCommandLine::Get(),TEXT("JinCiYardGuide"));
+        const auto Folder=FPaths::ProjectSavedDir()/(Guide ? TEXT("YardGuide") :
+            Old ? TEXT("Liangquan/before") : TEXT("Liangquan/after"));
         if (Frame==30) FScreenshotRequest::RequestScreenshot(Folder/TEXT("Play.png"),false,false);
-        if (Frame==34)
+        if (!Guide && Frame==34)
         {
             if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
             SetActorHiddenInGame(true);
             ArtCamera({-16105,-5510,4030},{-16100,-5934,3785},51);
         }
-        if (Frame==184) ArtCamera({-15950,-5630,3980},{-16090,-5934,3780},60);
+        if (!Guide && Frame==184) ArtCamera({-15950,-5630,3980},{-16090,-5934,3780},60);
         if (!Old)
         {
             if (PC->WasInputKeyJustPressed(EKeys::E)) Controls(*PC,Dt);
@@ -4377,6 +4378,15 @@ void ACourtRunner::TakeProof(float Dt)
                 return;
             }
         }
+        if (Guide && Frame==210 && MessageFor>0)
+        {
+            UE_LOG(LogTemp,Error,TEXT("JC_FAIL stale yard notice on replay"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        if (Guide && (Frame==30 || Frame==114 || Frame==178 || Frame==210 || Frame==242 || Frame==314))
+            UE_LOG(LogTemp,Display,TEXT("JC_YARD_GUIDE frame=%d goal=%s prompt=%s"),
+                Frame,*ApproachGoal(),*Prompt());
         if (Frame>=50 && Frame<320 && (!Old || Frame==114 || Frame==242))
             FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("Flow_%04d.png"),Frame-50),false,false);
         if (Frame==324)
@@ -6130,7 +6140,9 @@ void ACourtHUD::DrawHUD()
         }
         if (R->Prompt().IsEmpty())
         {
-            const TCHAR* Hint=Lesson ? TEXT("铜环只用来练习，错过不会受伤    ·    也可以直接穿过台门") :
+            const TCHAR* Yard=R->YardHint(true);
+            const TCHAR* Hint=Yard ? Yard :
+                Lesson ? TEXT("铜环只用来练习，错过不会受伤    ·    也可以直接穿过台门") :
                 At.X<-23700 ? TEXT("WASD  沿石道前行    ·    鼠标  转动视角    ·    空格  跨过浅渠") :
                 At.X<-16700 ? TEXT("靠近金色水纹按 E 拓印    ·    按 Tab 翻看手记") :
                 TEXT("左行入南院，右行入北院    ·    沿正中石道直走可到献殿");

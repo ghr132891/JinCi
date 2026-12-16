@@ -194,6 +194,7 @@ private:
     void LessonStep(float Dt,bool Hit);
     void WalkTest(float Dt);
     bool VerifyPriorJournals() const;
+    const TCHAR* YardHint(bool Detail) const;
     FString ApproachGoal() const;
     UPROPERTY()
     TObjectPtr<class ATempleWalk> WalkIn;

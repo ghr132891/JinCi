@@ -4,6 +4,23 @@
 
 namespace JinCi
 {
+// The two optional courtyards feed back into the central walk. Progress in
+// the underground cup puzzle and the player's flask are separate systems.
+enum class YardCue { Outside, Listen, SeekCups, TryCups, Pouring, SmallFull, LargeEmpty, AlongWall, Return };
+
+inline YardCue YardAt(double X,double Y,bool Available,bool Near,bool Busy,bool Played,bool Full)
+{
+    if (X<=-18400. || X>=-7800. || std::abs(Y)<=2930.) return YardCue::Outside;
+    if (X>=-9900.) return YardCue::Return;
+    if (X>=-14700.) return YardCue::AlongWall;
+    if (Y>0.) return YardCue::Listen;
+    if (!Available) return YardCue::AlongWall;
+    if (!Near) return Played ? YardCue::AlongWall : YardCue::SeekCups;
+    if (Busy) return YardCue::Pouring;
+    if (!Played) return YardCue::TryCups;
+    return Full ? YardCue::SmallFull : YardCue::LargeEmpty;
+}
+
 struct PrologueEvent
 {
     bool Changed=false, Reflected=false, Missed=false;
