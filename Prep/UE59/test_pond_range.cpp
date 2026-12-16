@@ -12,7 +12,25 @@ int main()
         assert(Range.BankFar==Bank && Range.PadsFar==Pads);
     };
     check(-4594,84,674,90,125,true,true);
+    assert(Range.HighBank);
+    for (double Level:{124.,121.,117.})
+    {
+        Range.Update(-4594,84,674,90,Level);
+        assert(Range.HighBank);
+    }
+    for (double Level:{116.9,0.,-830.,120.,123.9})
+    {
+        Range.Update(-4594,84,674,90,Level);
+        assert(!Range.HighBank);
+    }
+    Range.Update(-4594,84,674,90,125,true);
+    assert(!Range.HighBank);
+    Range.Update(-4594,84,674,90,125);
+    assert(Range.HighBank);
+    Range.Update(-4594,84,155,90,125);
+    assert(!Range.HighBank);
     check(-2480,-2400,205,51,125,false,false);
+    assert(!Range.HighBank);
     check(-2414,-2492,145,90,-352.5,false,false);
     check(-2414,-2492,145,90,-830,false,true);
     check(-2414,-2492,145,90,125,false,false);

@@ -9,6 +9,7 @@ namespace JinCiGarden
     struct FPondRange
     {
         bool BankFar=false;
+        bool HighBank=false;
         bool PadsFar=false;
         bool StairsFar=false;
         bool RestoringSteps=false;
@@ -21,6 +22,10 @@ namespace JinCiGarden
             const double Ring=std::fmax(std::abs(X),std::abs(Y));
             const double BankD2=Sq(Outside(std::abs(Ring-3000.),190.))+Sq(Outside(std::abs(Z-130.),215.));
             BankFar=BankD2*Sq(Scale)>Sq(BankFar ? 660. : 780.);
+
+            // The shortened bank omits only islands wholly below Z=101.
+            // Return to the full shore before the tide can expose any of them.
+            HighBank=BankFar && Tide>=(HighBank ? 117. : 124.) && Z>Tide+35. && !Wake;
 
             // Both 250 x 840 cm stair surfaces share a single material.
             // Measure the nearest point of either surface, including zoom.

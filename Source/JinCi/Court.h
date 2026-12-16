@@ -88,9 +88,10 @@ private:
     TArray<TWeakObjectPtr<UStaticMeshComponent>> CourtDecor,CourtShadows,GroveShadows;
     TArray<TWeakObjectPtr<UStaticMeshComponent>> Floodable, ReturnFlights, BedWeeds, BankWeeds;
     TWeakObjectPtr<UStaticMeshComponent> WaterLilies,CypressTips,CanalWater;
-    TWeakObjectPtr<UStaticMeshComponent> FarBank,FarLilies,Dew;
+    TWeakObjectPtr<UStaticMeshComponent> FarBank,HighBank,FarLilies,Dew;
     TArray<TWeakObjectPtr<UStaticMeshComponent>> NearBanks;
 #if !UE_BUILD_SHIPPING
+    bool ProfileHighBank=false;
     TWeakObjectPtr<UStaticMeshComponent> WholeBank;
     TArray<TWeakObjectPtr<UStaticMeshComponent>> WestControl,WestSectors;
     TArray<TWeakObjectPtr<UStaticMeshComponent>> OldVines;

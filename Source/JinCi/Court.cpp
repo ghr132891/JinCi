@@ -741,6 +741,21 @@ void ACourtRunner::BeginPlay()
                     FarBank->SetVisibility(false);
                     FarBank->SetBoundsScale(1.005f);
                     FarBank->SetMaterial(Edge->GetMaterialIndex(TEXT("Stone")),BankFinish.Get());
+                    if (JinCiGarden::Variant().Wangchi)
+                    {
+                        auto* Crest=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Wangchi/SM_WangchiBank.SM_WangchiBank"));
+                        if (Crest && Crest->GetMaterialIndex(TEXT("Stone"))==0 &&
+                            Crest->GetMaterial(1)==Edge->GetMaterial(1) && Crest->GetMaterial(2)==Edge->GetMaterial(2))
+                        {
+                            HighBank=PondDisplay(Deck,Crest);
+                            HighBank->SetVisibility(false);
+                            HighBank->SetBoundsScale(1.005f);
+                            HighBank->SetMaterial(0,BankFinish.Get());
+                            UE_LOG(LogTemp,Display,TEXT("JC_WANGCHI mesh=%s wet=%d cast=%d collision=%d"),
+                                *Crest->GetName(),int(HighBank->GetMaterial(0)==BankFinish.Get()),
+                                int(HighBank->CastShadow),int(HighBank->GetCollisionEnabled()));
+                        }
+                    }
                     FarLilies=PondDisplay(Water,Pads,true);
                     FarLilies->SetVisibility(false);
                     FarLilies->SetCastShadow(false);
@@ -978,7 +993,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiChuimanStudy")) ? 469 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiWangchiStudy")) ? 470 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiChuimanStudy")) ? 469 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiXilanStudy")) ? 468 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiYunbaiStudy")) ? 467 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiZhiyaStudy")) ? 466 :
@@ -1374,7 +1390,13 @@ void ACourtRunner::BeginPlay()
             ArtCamera({-3840,-1780,868},{-4140,-2402,1080},48);
             UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=cezhi input=0 save=0"));
         }
-        else UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=court pitch=-10 yaw=0 input=0 save=0"));
+        else
+        {
+#if !UE_BUILD_SHIPPING
+            ProfileHighBank=FParse::Param(FCommandLine::Get(),TEXT("JinCiWangchiPair"));
+#endif
+            UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=court pitch=-10 yaw=0 input=0 save=0"));
+        }
     }
     GamepadTest=Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPad"));
     FString Token;
@@ -2689,7 +2711,8 @@ void ACourtRunner::RefreshPond(bool Visible)
             PondRange.Update(Eye.X,Eye.Y,Eye.Z,PC->PlayerCameraManager->GetFOVAngle(),WaterLilies->GetComponentLocation().Z,WaterContact.Active());
             const bool ChangeSteps=!FarStairs.IsEmpty() && Prev.StairsFar!=PondRange.StairsFar;
             const bool FinishRestore=!FarStairs.IsEmpty() && Prev.RestoringSteps;
-            if (CourtVisible && !ChangeSteps && !FinishRestore && Prev.BankFar==PondRange.BankFar && Prev.PadsFar==PondRange.PadsFar) return;
+            if (CourtVisible && !ChangeSteps && !FinishRestore && Prev.BankFar==PondRange.BankFar &&
+                Prev.HighBank==PondRange.HighBank && Prev.PadsFar==PondRange.PadsFar) return;
 #if !UE_BUILD_SHIPPING
             if (ChangeSteps && (FixedView || Testing || Capturing))
             {
@@ -2719,7 +2742,14 @@ void ACourtRunner::RefreshPond(bool Visible)
         UE_LOG(LogTemp,Display,TEXT("JC_FENAN_RANGE visible=%d far=%d shown=%d"),int(Visible),int(PondRange.BankFar),Shown);
     }
 #endif
-    FarBank->SetVisibility(Visible && PondRange.BankFar);
+    const bool High=HighBank.IsValid() && Visible && PondRange.HighBank;
+    if (HighBank.IsValid()) HighBank->SetVisibility(High);
+    FarBank->SetVisibility(Visible && PondRange.BankFar && !High);
+#if !UE_BUILD_SHIPPING
+    if (HighBank.IsValid() && (FixedView || Testing || Capturing))
+        UE_LOG(LogTemp,Display,TEXT("JC_WANGCHI_RANGE visible=%d high=%d full=%d near=%d"),
+            int(Visible),int(High),int(FarBank->IsVisible()),int(NearBanks[0]->IsVisible()));
+#endif
     WaterLilies->SetVisibility(Visible && !PondRange.PadsFar);
     if (auto* Beads=Dew.Get()) Beads->SetVisibility(Visible && !PondRange.PadsFar);
     FarLilies->SetVisibility(Visible && PondRange.PadsFar);
@@ -2926,6 +2956,18 @@ void ACourtRunner::Tick(float Dt)
     else if (Capturing) TakeProof(Dt);
     if ((!Testing || ArchiveTest) && !Capturing && !FixedView && !Hall && !Paused) Remember();
     if (!Intermission) Pose(Paused ? 0 : Dt);
+#if !UE_BUILD_SHIPPING
+    if (FixedView && ProfileHighBank && HighBank.IsValid() && FarBank.IsValid())
+    {
+        const int32 Frame=TestInput++;
+        const bool Fast=ATempleWalk::ProfileWater(Frame,FarBank.Get(),BankFinish.Get(),BankFinish.Get());
+        FarBank->SetVisibility(!Fast);
+        HighBank->SetVisibility(Fast);
+        if (Frame>=120 && Frame<920 && (Frame-120)%100==0)
+            UE_LOG(LogTemp,Display,TEXT("JC_CREST_PAIR full=%d high=%d near=%d ready=%d"),
+                int(FarBank->IsVisible()),int(HighBank->IsVisible()),int(NearBanks[0]->IsVisible()),int(PondRange.HighBank));
+    }
+#endif
 }
 
 #if !UE_BUILD_SHIPPING
@@ -3665,7 +3707,7 @@ void ACourtRunner::TakeProof(float Dt)
         FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("%s_%04d.png"),Huitan ? TEXT("Huitan") : Stairs ? TEXT("Qianjie") : TEXT("Tabo"),Frame-12),false,false);
         return;
     }
-    if (Stage==468 || Stage==469)
+    if (Stage>=468 && Stage<=470)
     {
         auto* PC=CastChecked<APlayerController>(Controller);
         const int32 Frame=TestInput++-90;
@@ -3687,11 +3729,21 @@ void ACourtRunner::TakeProof(float Dt)
         {
             if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
             SetActorHiddenInGame(true);
-            ArtCamera({-2370,-2625,213.5},{-2046,-2950,171},56);
+            if (Stage==470) ArtCamera({-1280,-1080,805},{-2046,-2950,171},65);
+            else ArtCamera({-2370,-2625,213.5},{-2046,-2950,171},56);
+        }
+        if (Stage==470 && Shot==1)
+        {
+            const FVector Eye=FMath::Lerp(FVector(-1280,-1080,805),FVector(-2370,-2625,213.5),T);
+            CastChecked<ACameraActor>(PC->GetViewTarget())->SetActorLocationAndRotation(Eye,(FVector(-2046,-2950,171)-Eye).Rotation());
         }
         if (Shot==2)
         {
-            if (!Step) ArtCamera({-2210,-2450,380},{-2080,-2900,20},63);
+            if (!Step)
+            {
+                if (Stage==470) ArtCamera({-1280,-1080,805},{-2080,-2900,20},65);
+                else ArtCamera({-2210,-2450,380},{-2080,-2900,20},63);
+            }
             Progress.Phase=PondPhase::Exposed;
             Drain=Court::Duration*T;
             Sync();
@@ -3705,8 +3757,14 @@ void ACourtRunner::TakeProof(float Dt)
             WaterLilies.IsValid() ? WaterLilies->GetComponentLocation().Z : -9999.,
             BankFinish.IsValid() ? BankFinish->K2_GetScalarParameterValue(TEXT("Waterline")) : -9999.f,
             PoolSurface.IsValid() ? *GetNameSafe(PoolSurface->GetMaterial(0)) : TEXT("Missing"));
-        const TCHAR* Series=Stage==469 ? TEXT("Chuiman") : TEXT("Xilan");
-        const bool Current=Stage==469 ? JinCiGarden::Variant().Chuiman : JinCiGarden::Variant().Xilan;
+        if (Stage==470)
+        {
+            RefreshPond(true);
+            UE_LOG(LogTemp,Display,TEXT("JC_CREST_VIEW frame=%d high=%d full=%d near=%d"),At,
+                int(HighBank.IsValid() && HighBank->IsVisible()),int(FarBank->IsVisible()),int(NearBanks[0]->IsVisible()));
+        }
+        const TCHAR* Series=Stage==470 ? TEXT("Wangchi") : Stage==469 ? TEXT("Chuiman") : TEXT("Xilan");
+        const bool Current=Stage==470 ? JinCiGarden::Variant().Wangchi : Stage==469 ? JinCiGarden::Variant().Chuiman : JinCiGarden::Variant().Xilan;
         const FString Folder=FPaths::ProjectSavedDir()/Series/(Current ? TEXT("after") : TEXT("before"));
         FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("%s_%04d.png"),Series,At),false,false);
         return;

@@ -126,6 +126,20 @@ class PairedCaptureTests(unittest.TestCase):
             with self.assertRaises(AssertionError):
                 pair.verify_switches(log.replace(old,new,1))
 
+    def test_wangchi_pair(self):
+        log=('LogInit: Command Line: -JinCiWangchiPair -ResX=1920 -ResY=1080 '
+             '-novsync -JinCiFrameOnly -ExecCmds="t.MaxFPS 0"\n'
+             'JC_BENCH point=court pitch=-10 yaw=0 input=0 save=0\n')
+        for i,m in enumerate(pair.ORDER):
+            log+=f'JC_WATER_PAIR block={i} mode={m} bound=1 material=MID_M_TaitingStone_1\n'
+            log+=f'JC_CREST_PAIR full={1-m} high={m} near=0 ready=1\n'
+        self.assertFalse(pair.verify_switches(log))
+        for old,new in [('high=1','high=0'),('full=0','full=1'),('near=0','near=1'),
+                        ('ready=1','ready=0'),('Stone_1','Stone_2'),('yaw=0','yaw=6'),
+                        ('-JinCiFrameOnly','-JinCiFrameOnly -JinCiOldWangchi')]:
+            with self.assertRaises(AssertionError):
+                pair.verify_switches(log.replace(old,new,1))
+
     def test_chuiman_pair(self):
         log=('LogInit: Command Line: -JinCiXilanPair -JinCiChuimanPair -ResX=1920 '
              '-ResY=1080 -novsync -JinCiFrameOnly -ExecCmds="t.MaxFPS 0"\n'

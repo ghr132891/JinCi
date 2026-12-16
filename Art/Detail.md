@@ -9,6 +9,31 @@ UE 5.9 直接打开 `/Game/Maps/L_JinCi_Detail`。建筑、美术材质和新增
 - [国家林草局的晋祠周柏记录](https://www.forestry.gov.cn/lyj/1/dfdt/20260225/660506.html)用于参考殿北古柏南倾、低枝平展的姿态。按游戏空间移动了树根和支撑树的位置，避开屋面跳跃路线。植被不参与碰撞。
 - 灯笼、檐角陶饰的样式和数量是游戏美术设计。建筑尺寸、庭院水位、可开合横桥及两翼高架通道为玩法做过调整。此版采用手工设定的几何和程序纹理，未做现场测绘或文物扫描。
 
+## 1.119 望池 · 高水位远岸
+
+从献殿望向圣母殿时，旧的远景网格包含九层砌石、苔团和全部岸草，水面下也提交整组几何。[远岸生成脚本](../Tools/fenan.py)读取原有[澄汀母版](JinCi_Chengting.blend)，沿网格边找出互相连接的顶点。只要一组中有顶点达到 101 厘米，就保留整组。省去的 16,592 个顶点最高约为 100.87 厘米。岸线由 101,956 个三角面减至 75,896 个，减少 25.56%。保留部分逐角核对法线、纹理坐标和顶点色。UE 回读核对三个材质槽和无碰撞设置。
+
+[运行时切换](../Source/JinCi/PondRange.h)首先判断距离和视场角。仅当使用远岸、水位达到 124 厘米、相机高出水面 35 厘米以上且没有踩水涟漪时，启用高水位模型。退水低于 117 厘米、相机过低或出现踩水事件时，恢复完整远岸。贴近池壁时切到八段垂蔓。三者使用相同的池壁水位参数。新资源缺失时仍可使用完整远岸。开发参数 `-JinCiOldWangchi` 可关闭这一层切换。
+
+### 复拍
+
+[检查脚本](../Tools/xilan_check.py)核对两组各 270 帧的机位、水位、材质和岸线可见性。0 至 89 帧从献殿转身，90 至 179 帧匀速推近南岸，两版都在第 132 帧切到近岸。第 180 帧切到退水镜头，第 185 帧水位降到 116.30 厘米，新版恢复完整远岸。三段中单帧全画面灰度平均绝对差的最大值分别为 0.00445、0.00237 和 0.00084，灰度范围为 0 至 255。复拍未发现可见断层。结果只覆盖这些机位和水位变化。实机与对照视频分别保存在本地 `Saved/Wangchi/Wangchi.mp4` 和 `Saved/Wangchi/compare.mp4`。
+
+### 重建
+
+在工程根目录依次运行。缺少 UE 网格时将 `-JinCiWangchi` 改为 `-JinCiWangchiApply`。导入工具保留已有资产。
+
+```bash
+B=/Applications/Blender.app/Contents/MacOS/Blender
+"$B" -b --factory-startup --python-exit-code 1 -P Tools/fenan.py -- --wangchi
+E="/Users/Shared/Epic Games/UE_5.9/Engine"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+    -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail -JinCiWangchi \
+    -run=pythonscript -script="$PWD/Tools/wangchi_import.py" \
+    -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+bash Tools/qianjie_study.sh --wangchi
+```
+
 ## 1.118 垂蔓 · 鱼沼南岸藤叶
 
 沿南廊俯身看鱼沼，先看菖蒲下方垂到水边的叶片，再看水位下降后贴着石缝伸展的藤梢。旧版藤叶的肩部和叶尖轮廓相近。新版沿用原有 105 条藤茎和 1,050 个叶柄端点。每株有一组主要叶形，越靠近梢端，叶片越窄。359 片心形叶、273 片浅裂叶和 418 片窄叶各自有不同的叶肩、扭转角度、中脉拱度和卷边。幼叶偏浅，成熟叶较深，部分老叶呈黄褐色。这些形态是关卡美术设计。

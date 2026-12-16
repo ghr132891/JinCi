@@ -1,4 +1,4 @@
-"""Partition Taiting along disconnected islands. Do not cut any stone or leaf."""
+"""Select or partition bank meshes without cutting connected islands."""
 import json
 import sys
 from pathlib import Path
@@ -8,8 +8,10 @@ import numpy as np
 
 root=Path(__file__).resolve().parents[1]
 vines='--chuiman' in sys.argv
-edition='Chuiman' if vines else 'Fenan'
-source='Chuiman' if vines else 'Taiting'
+high='--wangchi' in sys.argv
+assert not (vines and high)
+edition='Wangchi' if high else 'Chuiman' if vines else 'Fenan'
+source='Chengting' if high else 'Chuiman' if vines else 'Taiting'
 out=root/'Saved'/edition/'mesh'
 out.mkdir(parents=True,exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -51,13 +53,23 @@ np.add.at(centres,roots,xyz)
 centre=centres[roots]/np.bincount(roots)[roots,None]
 x,y=centre[:,0],-centre[:,1]
 sectors=np.where(abs(x)>abs(y),4+2*(x>0)+(y>0),2*(y>0)+(x>0))
-faces=[[] for _ in range(8)]
+if high:
+    # Keep the whole island if even its tip can reach the flood surface.
+    # Retain the full coping and a margin below it for wind and tide.
+    peak=np.full(len(xyz),-np.inf)
+    np.maximum.at(peak,roots,xyz[:,2])
+    sectors=np.where(peak[roots]>=101.,0,-1)
+    removed=xyz[sectors<0]
+    assert np.max(removed[:,2])<101. and len(src.loop_triangles)==101956
+    print('JC_WANGCHI_HIDDEN',len(removed),'max_z',float(np.max(removed[:,2])))
+faces=[[] for _ in range(1 if high else 8)]
 for face in src.polygons:
-    faces[sectors[face.vertices[0]]].append(face.index)
+    region=sectors[face.vertices[0]]
+    if region>=0: faces[region].append(face.index)
 assert all(sectors[a]==sectors[b] for a,b in (edge.vertices for edge in src.edges))
 manifest={}
 for i,group in enumerate(faces):
-    name='SM_'+edition+str(i)
+    name='SM_'+edition+('Bank' if high else str(i))
     used=np.flatnonzero(sectors==i)
     indices=np.zeros(len(xyz),dtype=int)
     indices[used]=np.arange(len(used))
@@ -88,9 +100,14 @@ for i,group in enumerate(faces):
     obj.select_set(False)
     points=xyz[used]*[1,-1,1]
     bounds=[points.min(axis=0).tolist(),points.max(axis=0).tolist()]
-    assert max(np.ptp(points,axis=0))<3600,bounds
+    assert max(np.ptp(points,axis=0))<(6300 if high else 3600),bounds
     manifest[name]=dict(bounds=bounds,triangles=len(m.loop_triangles),slots=[mat.name for mat in m.materials])
     print('JC_FENAN',name,manifest[name],flush=True)
-assert sum(v['triangles'] for v in manifest.values())==len(src.loop_triangles)
-if not vines: assert len(src.loop_triangles)==214940
+total=sum(v['triangles'] for v in manifest.values())
+if high:
+    assert total==sum(1 for f in src.loop_triangles if sectors[f.vertices[0]]==0)
+    assert total<80000 and manifest['SM_WangchiBank']['slots']==['Stone','Leaf','Wood']
+else:
+    assert total==len(src.loop_triangles)
+    if not vines: assert total==214940
 (out/'parts.json').write_text(json.dumps(manifest,indent=2))

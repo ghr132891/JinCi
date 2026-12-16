@@ -549,7 +549,7 @@ else:
         raise SystemExit(f"{log}: incorrect west stair camera")
     if mode in ("court","oldyuanjie","oldhuitan","steps","oldsteps","oldqianjie"):
         from Tools.check_playtest import inspect_bank, inspect_qianjie
-        inspect_bank(text,huitan=recessed,split=sys.argv[2]=="court",xilan=sys.argv[2]=="court",chuiman=sys.argv[2]=="court")
+        inspect_bank(text,huitan=recessed,split=sys.argv[2]=="court",xilan=sys.argv[2]=="court",chuiman=sys.argv[2]=="court",wangchi=sys.argv[2]=="court")
         inspect_qianjie(log.stem,text,enabled=mode in ("oldhuitan","oldsteps"))
         mode="court"
     if mode in ("court","oldtabo"):

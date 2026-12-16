@@ -33,11 +33,12 @@ case "${1:---qianjie}" in
     --zhiya) series=Zhiya; study=(-JinCiZhiyaStudy -JinCiOldYunbai) ;;
     --yunbai) series=Yunbai; study=(-JinCiYunbaiStudy -JinCiOldXilan) ;;
     --xilan) series=Xilan; study=(-JinCiXilanStudy -JinCiOldChuiman) ;;
-    --chuiman) series=Chuiman; study=(-JinCiChuimanStudy) ;;
-    *) echo 'Use --qianjie, --huitan, --yuanjie, --fengsui, --taijing, --yindeng, --fenting, --zhijin, --yurun, --zemai, --baijie, --tingpu, --yingui, --shixi, --chulan, --lianbo, --shoulan, --gongji, --zesui, --suijing, --qianhen, --fenan, --xibai, --cezhi, --genpan, --xiye, --zhiya, --yunbai, --xilan or --chuiman'; exit 2 ;;
+    --chuiman) series=Chuiman; study=(-JinCiChuimanStudy -JinCiOldWangchi) ;;
+    --wangchi) series=Wangchi; study=(-JinCiWangchiStudy) ;;
+    *) echo 'Use --qianjie, --huitan, --yuanjie, --fengsui, --taijing, --yindeng, --fenting, --zhijin, --yurun, --zemai, --baijie, --tingpu, --yingui, --shixi, --chulan, --lianbo, --shoulan, --gongji, --zesui, --suijing, --qianhen, --fenan, --xibai, --cezhi, --genpan, --xiye, --zhiya, --yunbai, --xilan, --chuiman or --wangchi'; exit 2 ;;
 esac
 base=Saved/$series
-if [[ $series == Qianhen || $series == Fenan || $series == Xibai || $series == Cezhi || $series == Genpan || $series == Xiye || $series == Zhiya || $series == Yunbai || $series == Xilan || $series == Chuiman ]]; then
+if [[ $series == Qianhen || $series == Fenan || $series == Xibai || $series == Cezhi || $series == Genpan || $series == Xiye || $series == Zhiya || $series == Yunbai || $series == Xilan || $series == Chuiman || $series == Wangchi ]]; then
     image_python=${JINCI_IMAGE_PYTHON:-python3}
     if [[ -z ${JINCI_IMAGE_PYTHON:-} ]] && ! "$image_python" -B -c 'import numpy, PIL.Image' 2>/dev/null; then
         image_python=/usr/bin/python3
@@ -66,7 +67,7 @@ for side in after before; do
     case "$series" in
         Yuanjie) grep 'JC_YUANJIE_END' "$log" ;;
         Xibai|Cezhi|Genpan|Xiye|Zhiya|Yunbai) grep 'JC_XIBAI_END' "$log" ;;
-        Xilan|Chuiman) grep 'JC_XILAN_END' "$log" ;;
+        Xilan|Chuiman|Wangchi) grep 'JC_XILAN_END' "$log" ;;
         Fenan) grep 'JC_FENAN_END' "$log" ;;
         Qianhen) grep 'JC_QIANHEN_END' "$log" ;;
         Suijing) grep 'JC_SUIJING_END' "$log" ;;
@@ -90,7 +91,9 @@ for side in after before; do
     esac
     if grep -Eq 'JC_FAIL|Fatal error:|: Error:|Failed to compile Material|missing usage flag' "$log"; then exit 1; fi
 done
-if [[ $series == Chuiman ]]; then
+if [[ $series == Wangchi ]]; then
+    "$image_python" -B Tools/xilan_check.py --wangchi
+elif [[ $series == Chuiman ]]; then
     "$image_python" -B Tools/xilan_check.py --chuiman
 elif [[ $series == Xilan ]]; then
     "$image_python" -B Tools/xilan_check.py
@@ -197,6 +200,10 @@ elif [[ $series == Yindeng ]]; then
 elif [[ $series == Fenting ]]; then
     "$base/encode" "$base/after" "$take/compare.mp4" "$series" 270 --compare "$base/before" \
         '1.94　整院地被' '1.95　分庭'
+    mv "$take/compare.mp4" "$base/compare.mp4"
+elif [[ $series == Wangchi ]]; then
+    "$base/encode" "$base/after" "$take/compare.mp4" "$series" 270 --compare "$base/before" \
+        '1.118　完整远岸' '1.119　望池'
     mv "$take/compare.mp4" "$base/compare.mp4"
 elif [[ $series == Chuiman ]]; then
     "$base/encode" "$base/after" "$take/compare.mp4" "$series" 270 --compare "$base/before" \
