@@ -808,6 +808,21 @@ class GardenTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "水宫入口"):
                 check.inspect_yindeng("invalid", bad)
 
+    def test_chengyan(self):
+        walk=line(2,"JC_TEMPLE_WALK pieces=4459 supports=136 ready=1")
+        eaves=line(1,"JC_CHENGYAN groups=1 galleries=4 material=M_Timber collision=0 shadow=0")
+        check.inspect_chengyan("old",walk,enabled=False)
+        check.inspect_chengyan("visit",(eaves+walk)*2)
+        for bad in ("",walk,eaves+walk*2,eaves*2+walk,
+                    eaves.replace("galleries=4","galleries=3")+walk,
+                    eaves.replace("M_Timber","M_Stone")+walk,
+                    eaves.replace("collision=0","collision=1")+walk,
+                    eaves.replace("shadow=0","shadow=1")+walk):
+            with self.assertRaisesRegex(ValueError,"回廊承檐"):
+                check.inspect_chengyan("invalid",bad)
+        with self.assertRaises(ValueError):
+            check.inspect_chengyan("old",eaves+walk,enabled=False)
+
     def test_quanyi(self):
         walk=line(2,"JC_TEMPLE_WALK pieces=4455 supports=136 ready=1")
         gauges=line(1,"JC_QUANYI gauges=3 others=6 material=M_QuanyiWater")

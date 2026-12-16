@@ -1151,6 +1151,28 @@ void ATempleWalk::Build()
                 int32(Mesh->GetCollisionEnabled()));
         }
         Mesh->RegisterComponent();
+        if (Type==Colonnade && Style.Chengyan)
+        {
+            // Match the existing roof transforms and reuse its shadow silhouette.
+            if (auto* FrameMesh=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Chengyan/SM_Chengyan.SM_Chengyan")))
+            {
+                auto* Eaves=NewObject<UInstancedStaticMeshComponent>(this);
+                Eaves->SetupAttachment(RootComponent);
+                Eaves->SetMobility(EComponentMobility::Movable);
+                Eaves->SetStaticMesh(FrameMesh);
+                Eaves->SetCanEverAffectNavigation(false);
+                Eaves->SetGenerateOverlapEvents(false);
+                Eaves->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+                Eaves->SetCastShadow(false);
+                Eaves->AddInstances(Group,false,false,false);
+                Eaves->RegisterComponent();
+                Parts.Add(Eaves);
+                Instances+=Eaves->GetInstanceCount();
+                UE_LOG(LogTemp,Display,TEXT("JC_CHENGYAN groups=1 galleries=%d material=%s collision=%d shadow=%d"),
+                    Eaves->GetInstanceCount(),*GetNameSafe(FrameMesh->GetMaterial(0)),
+                    int32(Eaves->GetCollisionEnabled()),int32(Eaves->CastShadow));
+            }
+        }
         if (Type==CopingTile)
         {
             UE_LOG(LogTemp,Display,TEXT("JC_YUYUAN walls=%d modules=%d lime=%s collision=%d shadow=%d"),

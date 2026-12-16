@@ -222,6 +222,14 @@ def inspect_paving(name, text):
             f"{name} 步道支撑或组件注册异常")
 
 
+def inspect_chengyan(name,text,*,enabled=True):
+    builds=text.count("JC_TEMPLE_WALK pieces=")
+    rows=re.findall(r"\bJC_CHENGYAN [^\r\n]+",text)
+    expected="JC_CHENGYAN groups=1 galleries=4 material=M_Timber collision=0 shadow=0"
+    require(builds>0 and rows==([expected]*builds if enabled else []),
+            f"{name} 回廊承檐的数量、材质、碰撞或投影异常")
+
+
 def inspect_quanyi(name,text,*,enabled=True):
     builds=text.count("JC_TEMPLE_WALK pieces=")
     gauges=re.findall(r"\bJC_QUANYI [^\r\n]+",text)
@@ -325,6 +333,7 @@ def inspect_log(name, *markers, zones=("walk", "court")):
         inspect_springs(name, text, edition="Qiuying")
         if name in ("run","sneak","proof"):
             inspect_quanyi(name,text)
+            inspect_chengyan(name,text)
     if MIRE in markers:
         inspect_newt(name, text)
         inspect_tarn(name, text, levels=name in ("portraits","run","sneak"))

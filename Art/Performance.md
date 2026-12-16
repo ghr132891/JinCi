@@ -3100,3 +3100,23 @@ bash Tools/benchmark.sh QuanyiCourt01 quanyi
 bash Tools/benchmark.sh QuanyiCourt02 quanyi
 bash Tools/benchmark.sh QuanyiOld02 oldquanyi
 ```
+
+## 1.126 承檐 · 量泉池看回廊
+
+2026 年 12 月 16 日，UE 5.9 Mac Development，Metal，1920 × 1080。沿用南院三池斜望机位，位置 (−15420, −5870, 3802) 厘米，朝向 (−12500, −7300, 3660)，水平视野 68 度。四次独立启动，只切换四段回廊的承檐组件。每轮采集 520 帧，舍去前 120 帧。两版均保留三池水面、量泉机关和原屋面投影。
+
+| 轮次 | 平均帧时 ms | 帧 / 秒 | P95 ms | GPU ms | 游戏线程 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| ChengyanOld01 | 12.25 | 81.65 | 13.27 | 11.76 | 1.50 |
+| ChengyanCourt01 | 12.24 | 81.68 | 12.94 | 11.75 | 1.47 |
+| ChengyanCourt02 | 12.23 | 81.79 | 12.91 | 11.72 | 1.45 |
+| ChengyanOld02 | 12.18 | 82.12 | 13.20 | 11.66 | 1.50 |
+
+按表中两轮均值，原版约 12.22 毫秒，新版约 12.24 毫秒。差值 0.02 毫秒小于原版两轮间的 0.07 毫秒波动。这个机位未测出明显开销，尚未单独测量廊内仰视或多段回廊同时入镜的帧时。与上一节为不同时间的采样，跨组结果不用于推算优化收益。
+
+```bash
+bash Tools/benchmark.sh ChengyanOld01 oldchengyan
+bash Tools/benchmark.sh ChengyanCourt01 chengyan
+bash Tools/benchmark.sh ChengyanCourt02 chengyan
+bash Tools/benchmark.sh ChengyanOld02 oldchengyan
+```
