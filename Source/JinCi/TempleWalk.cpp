@@ -379,6 +379,9 @@ void ATempleWalk::Build()
     // across the lane and the other gardens keep their original optics.
     auto* GaugeFinish=(Profile && Style.Quanyi) ? LoadObject<UMaterialInterface>(
         nullptr,TEXT("/Game/Quanyi/M_QuanyiWater.M_QuanyiWater")) : nullptr;
+    auto* NorthFinish=(Profile && Style.Xingying) ? LoadObject<UMaterialInterface>(
+        nullptr,TEXT("/Game/Xingying/M_XingyingWater.M_XingyingWater")) : nullptr;
+    int32 NorthCount=0;
     int32 GaugeCount=0;
     const bool Bare=FParse::Param(FCommandLine::Get(),TEXT("JinCiBare"));
     auto* ChannelSurface=Style.Suhen ? LoadObject<UMaterialInterface>(nullptr,
@@ -406,7 +409,9 @@ void ATempleWalk::Build()
         }
         else if (Rimmed)
         {
-            auto* Finish=(Gauge && GaugeFinish) ? GaugeFinish : PoolSurface;
+            const bool NorthPond=P.X==-12650. && P.Y==3970.;
+            auto* Finish=(NorthPond && NorthFinish) ? NorthFinish :
+                (Gauge && GaugeFinish) ? GaugeFinish : PoolSurface;
             if (Finish==Surfaces[Spring]) ++Pools;
             else if (auto* Surface=Sheet->CreateDynamicMaterialInstance(0,Finish))
             {
@@ -419,6 +424,7 @@ void ATempleWalk::Build()
                     {
                         ++Reflections;
                         if (GaugeFinish && Finish==GaugeFinish) ++GaugeCount;
+                        if (NorthFinish && Finish==NorthFinish) ++NorthCount;
                     }
                 }
                 if (Bare) Surface->SetScalarParameterValue(TEXT("Reeds"),0.f);
@@ -1140,6 +1146,8 @@ void ATempleWalk::Build()
             Box({X,-7854,88.+I*42},{174,6,8},InlaidJade);
     }
     Pool({-12650,-4000,0},3810,1460);
+    if (NorthFinish)
+        UE_LOG(LogTemp,Display,TEXT("JC_XINGYING pond=%d material=%s"),NorthCount,*NorthFinish->GetName());
     if (GaugeFinish)
         UE_LOG(LogTemp,Display,TEXT("JC_QUANYI gauges=%d others=%d material=%s"),
             GaugeCount,Pools-GaugeCount,*GaugeFinish->GetName());

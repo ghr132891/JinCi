@@ -25,7 +25,7 @@ case "${2:-water}" in
     margin|margin-frame) args=(-JinCiBankPair -JinCiOldXibai); view=(-JinCiTaitingBench); out=Saved/Fenan ;;
     bed|bed-frame) args=(-JinCiBedPair -JinCiOldFenan); view=(-JinCiTingpuBench -JinCiZesuiBench); out=Saved/Qianhen ;;
     mirror) args=(-JinCiMirrorPair); view=(-JinCiLianboBench -JinCiOldGongji); out=Saved/Shoulan ;;
-    tongqin|tongqin-frame) args=(-JinCiTingwaPair -JinCiTongqinBench); view=(-JinCiQuantingBench -JinCiTingwaBench); out=Saved/Tongqin ;;
+    tongqin|tongqin-frame) args=(-JinCiTingwaPair -JinCiTongqinBench -JinCiOldXingshao); view=(-JinCiQuantingBench -JinCiTingwaBench); out=Saved/Tongqin ;;
     tingwa|tingwa-frame) args=(-JinCiTingwaPair -JinCiOldTongqin); view=(-JinCiQuantingBench -JinCiTingwaBench); out=Saved/TilePair ;;
     water) args=(-JinCiWaterPair) ;;
     shadows) args=(-JinCiShadowPair) ;;

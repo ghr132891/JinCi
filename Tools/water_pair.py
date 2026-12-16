@@ -201,7 +201,7 @@ def verify_tiles(text):
     assert all(k in cmd for k in ('-JinCiQuantingBench','-JinCiTingwaBench','-JinCiTingwaPair','-JinCiBench'))
     assert ('-JinCiFrameOnly' in cmd)!=('-csvGpuStats' in cmd)
     aged='-JinCiTongqinBench' in cmd
-    assert not any((k.startswith('-JinCiOld') and (aged or k!='-JinCiOldTongqin')) or
+    assert not any((k.startswith('-JinCiOld') and k!=('-JinCiOldXingshao' if aged else '-JinCiOldTongqin')) or
                    (k.endswith('Pair') and k!='-JinCiTingwaPair') for k in cmd)
     modes=re.findall(r'JC_WATER_PAIR block=(\d+) mode=(\d) bound=(\d)',text)
     visible=re.findall(r'JC_TINGWA_PAIR plain=(\d+) detailed=(\d+)',text)

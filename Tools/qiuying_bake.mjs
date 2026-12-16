@@ -12,15 +12,18 @@ const runtime=join(homedir(),'.cache/codex-runtimes/codex-primary-runtime/depend
 const sharp=require(require.resolve('sharp',{paths:[process.cwd(),runtime]}));
 const mask=await sharp('Saved/Linting/T_LintingFans.png').raw().toBuffer({resolveWithObject:true});
 assert(mask.info.width===1024 && mask.info.height===1024 && mask.info.channels===4);
-const plants=[[-30870,1530,635],[-27234,-1490,660],[-20410,1570,666],[-16834,7250,642],
+const north=process.argv.includes('--xingying');
+const base=north?'Saved/Xingying':'Saved/Qiuying';
+const allPlants=[[-30870,1530,635],[-27234,-1490,660],[-20410,1570,666],[-16834,7250,642],
               [-15058,4740,706],[-9945,-4650,640],[-8520,-7120,650],[-7730,-1520,610]];
+const plants=north?allPlants.slice(3,5):allPlants;
 // Catch an accidental change to the order of the eight horizontal strips.
 const shader=await readFile('Tools/qiuying_import.py','utf8');
 for (const [row,plant] of plants.entries()) {
-  const tuple=[...plant,row].map(x=>x+'.').join(',');
+  const tuple=[...plant,north?row+3:row].map(x=>x+'.').join(',');
   assert(shader.includes('float4('+tuple+')'),'tree table mismatch at row '+row);
 }
-const N=512, size=N*8, buffer=Buffer.alloc(size*size*4);
+const N=512, size=N*8, height=N*plants.length, buffer=Buffer.alloc(size*height*4);
 const depth=new Float32Array(N*N);
 const bound=t=>Math.min(255,Math.max(0,Math.round(t)));
 function draw(v,a,kind,nx,ny,offset) {
@@ -63,7 +66,7 @@ function draw(v,a,kind,nx,ny,offset) {
   }
 }
 for(const [row,plant] of plants.entries()) {
-  const raw=await readFile('Saved/Qiuying/trees/tree_'+plant[0]+'.bin');
+  const raw=await readFile(base+'/trees/tree_'+plant[0]+'.bin');
   const v=new Float32Array(raw.buffer,raw.byteOffset,raw.length/4);
   assert.deepEqual([...v.slice(0,3)],plant);
   assert(v.every(Number.isFinite));
@@ -75,7 +78,7 @@ for(const [row,plant] of plants.entries()) {
     for (const layer of [0,1,2]) {
       const count=v[p++];
       assert(count>0 && count%3===0 && p+count*8<=v.length);
-      if(layer===1) assert.equal(count,630*14*3);
+      if(layer===1) assert.equal(count,(north && row===1?1750:630)*14*3);
       if(layer===2) assert.equal(count,840*8*3);
       for(let i=0;i<count;i+=3,p+=24)
         draw(v,p,layer,Math.cos(angle),Math.sin(angle),(row*size+k)*N);
@@ -91,11 +94,11 @@ for(const [row,plant] of plants.entries()) {
   assert(Math.min(...coverage)>.04 && Math.max(...coverage)<.65);
   console.log('JC_QIUYING_ROW',row,plant[0],coverage.map(x=>x.toFixed(3)).join(' '));
 }
-const img=sharp(buffer,{raw:{width:size,height:size,channels:4}});
-const result=img.resize(2048,2048,{kernel:'linear'}).png();
-const path='Saved/Qiuying/T_QiuyingTrees.png';
+const img=sharp(buffer,{raw:{width:size,height,channels:4}});
+const result=img.resize(2048,height/2,{kernel:'linear'}).png();
+const path=base+(north?'/T_XingyingTrees.png':'/T_QiuyingTrees.png');
 if(process.argv.includes('--check')) {
   const [actual,expected]=await Promise.all([result.toBuffer(),readFile(path)]);
   assert(actual.equals(expected),'atlas differs from saved bake');
-  console.log('JC_QIUYING_REBAKE_OK views=64 bytes='+actual.length);
+  console.log('JC_QIUYING_REBAKE_OK views='+8*plants.length+' bytes='+actual.length);
 } else await result.toFile(path);

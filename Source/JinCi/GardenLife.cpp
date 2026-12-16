@@ -432,6 +432,25 @@ namespace JinCiGarden
             const auto Tint=C*(Pine ? FLinearColor(.75f,.94f,.74f) : FLinearColor(.86f,.84f,.74f));
             // Alpha selects the species. Each face carries a single value.
             const uint8 Species=Pine ? 255 : 0;
+            const bool Ginkgo=SplitTips && !Pine && Qiuzhi;
+            // A short spur tapers to a bud. Anchor two whorls of separate
+            // blades on the wood rather than on the wind-displaced sprays.
+            const FVector Bud=End+Length*(Axis*(.354+.088*Bias)+Lateral*(.14*Bias)+Top*.087+Up*(.066+.092*Bias));
+            if (Ginkgo)
+            {
+                Stem(End-Axis*.85,Bud,R*.65,.27,Brown,Bark,3);
+                for (int32 LeafId=0;LeafId<6;++LeafId)
+                {
+                    const double Whorl=LeafId<3 ? .42 : 1.;
+                    const double TurnLeaf=LeafId*Phyllotaxis+Roll+Bias;
+                    const FVector Out=Lateral*FMath::Cos(TurnLeaf)+Top*FMath::Sin(TurnLeaf);
+                    const double Fall=FMath::Sin(3.14*Whorl+TurnLeaf*.73+Bias);
+                    const FVector Reach=Axis*(.53+.35*Whorl)+Out*(.94+.24*Bias)+Up*(.27*Fall-.21);
+                    const auto Light=FLinearColor(1.07f,.94f+.16f*float(Fall),.66f)*float(.74+.31*Whorl+.12*Out.Z);
+                    const double Size=FMath::Clamp(Length*(.186+.041*Fall),15.,26.);
+                    FanLeaf(FMath::Lerp(End,Bud,Whorl),Reach.GetSafeNormal()*Size,Tint*Light);
+                }
+            }
             for (int32 J=-1;J<=1;++J)
             {
                 const bool Centre=J==0;
@@ -457,6 +476,19 @@ namespace JinCiGarden
                     const double Twist=.83*Windward+.42*Roll;
                     const FVector Drift=Length*(Up*(.132*Windward-.054)+Span*(.092*Bias));
                     const auto Season=FLinearColor(1.f,.89f+.18f*float(Windward),.72f);
+                    if (Ginkgo)
+                    {
+                        // The split side clusters leave the old spur just above its
+                        // shoulder. The terminal fan follows the new shoot outwards.
+                        const FVector StartLeaf=Centre ? Bud : Base;
+                        const FVector Blade=Centre ? Step*(.49+.057*Bias)+Drift*.62 :
+                            Step*(.87+.078*Windward)+Drift+Top*(Length*.116*J);
+                        const double Breadth=Centre ? .49+.058*Windward : .61+.081*Bias*J;
+                        const FVector Wing=Span+Face*(.52*J+.31*Windward);
+                        const auto Hue=FLinearColor(1.04f,1.09f,.87f)*float(.94+.14*Windward);
+                        ScaleFan(StartLeaf,Blade,Wing,Width*Breadth,Tint*Season*Light*Hue,Bias,Twist,true);
+                        continue;
+                    }
                     ScaleFan(Origin,Step+Drift,Span,Width*(.91+.09*Windward),
                         Tint*Season*Light,Bias,Twist,true);
                     continue;
@@ -2234,7 +2266,8 @@ namespace JinCiGarden
                         float(V.Color.R),float(V.Color.G),float(V.Color.B)});
                 }
             }
-            const FString File=FPaths::ProjectSavedDir()/TEXT("Qiuying/trees")/
+            const bool NorthBake=FParse::Param(FCommandLine::Get(),TEXT("JinCiXingyingBake"));
+            const FString File=FPaths::ProjectSavedDir()/(NorthBake ? TEXT("Xingying/trees") : TEXT("Qiuying/trees"))/
                 FString::Printf(TEXT("tree_%d.bin"),int32(P.X));
             const TArrayView<const uint8> Bytes(reinterpret_cast<const uint8*>(Data.GetData()),Data.Num()*sizeof(float));
             if (!FFileHelper::SaveArrayToFile(Bytes,*File))
@@ -2253,8 +2286,10 @@ namespace JinCiGarden
         {
             const bool Autumn=Qiuzhi && !Pine;
 #if !UE_BUILD_SHIPPING
-            const bool ExportTree=Autumn && !Variant().Parallel &&
-                FParse::Param(FCommandLine::Get(),TEXT("JinCiQiuyingBake"));
+            const bool NorthBake=FParse::Param(FCommandLine::Get(),TEXT("JinCiXingyingBake"));
+            const bool ExportTree=Autumn && !Variant().Parallel && (NorthBake ?
+                Variant().Xingshao && (P.X==-16834. || P.X==-15058.) :
+                !Variant().Xingshao && FParse::Param(FCommandLine::Get(),TEXT("JinCiQiuyingBake")));
             int32 From[LayerCount]={};
             if (ExportTree)
                 for (const ELayer Id:{Bark,Grove,Sprays}) From[Id]=Layer[Id].Section.ProcIndexBuffer.Num();
@@ -2408,6 +2443,9 @@ namespace JinCiGarden
                         const FVector Q=Joint+(Tip-Joint)*Pick(.45,1.0);
                         const FVector Shoot=(D2*Pick(.031,.062)+Up*Pick(-.015,.04))*H;
                         const auto Amber=Dye(K%3 ? 0xC68228 : 0xE5B83F);
+                        // Four new spurs carry eight of the original nine leaves.
+                        // Keep the old random draws for all neighbouring plants.
+                        if (SplitTips && K>0) continue;
                         if (Qiuzhi)
                         {
                             // Three whorls share the curved twig. Consume the old draws
@@ -2438,7 +2476,7 @@ namespace JinCiGarden
                          Dye(I%3 ? 0xBC7129 : 0xD9A838));
                 }
             }
-            Island(P,.94,false,true,SplitTips && Variant().Rongtai);
+            Island(P,.94,false,true,Pine && SplitTips && Variant().Rongtai);
         }
 
         void Pads(FVector P)
@@ -3025,7 +3063,7 @@ namespace JinCiGarden
             Yard.Pond(-12650,S*(North ? 3970 : 4000),North ? 3610 : 3810,North ? 1570 : 1460);
             Yard.CypressIsland(BankId+6,{-15160+S*91,S*3700,0},1.36,true);
             Yard.CypressIsland(BankId+7,{-10210+S*91,S*3700,0},1.22,false);
-            Yard.Tree({-15058,S*4740,0},North ? 706 : 405,!North,!North && Variant().Baishao);
+            Yard.Tree({-15058,S*4740,0},North ? 706 : 405,!North,North ? Variant().Xingshao : Variant().Baishao);
             Yard.Tree({-9945,S*4650,0},North ? 402 : 640,North);
             Yard.Island({-14500,S*4990,0},.92,true);
             Yard.Island({-13340,S*5030,0},1.16);
@@ -3180,12 +3218,14 @@ void AGardenLife::PrepareWalk()
             const int32 Budget=Size.Blades+(Variant().Qinglu ? 1850*(2+Size.Trees) : 0);
             Layers[Ground].Reserve(Budget,3*Budget);
             const int32 Shrubs=Variant().Hanfang ? Size.Shrubs*4/3 : Size.Shrubs;
-            Layers[Grove].Reserve(Shrubs,3*Shrubs);
+            const int32 NewSpurs=Slot==7 && Variant().Xingshao ? 280 : 0;
+            Layers[Grove].Reserve(Shrubs+NewSpurs*68,3*Shrubs+NewSpurs*168);
             const bool Curved=Variant().Cuiyu;
             const int32 ExtraFans=Slot==6 && Variant().Baishao ? 560 : 0;
             Layers[Sprays].Reserve((Curved ? 10080 : 5040)*Size.Trees+ExtraFans*9,
                 (Curved ? 26880 : 10080)*Size.Trees+ExtraFans*24);
-            Layers[Bark].Reserve((Variant().Baigu ? 4300 : 3200)*Size.Trees,(Variant().Baigu ? 14500 : 9200)*Size.Trees);
+            Layers[Bark].Reserve((Variant().Baigu ? 4300 : 3200)*Size.Trees+NewSpurs*8,
+                (Variant().Baigu ? 14500 : 9200)*Size.Trees+NewSpurs*18);
             PlantBed(Slot,Layers);
             for (auto& Batch:Layers) Batch.Centre();
             Layers[Sprays].PrepareCanopy();
