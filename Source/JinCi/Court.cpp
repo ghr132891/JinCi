@@ -178,7 +178,12 @@ void ACourtRunner::BeginPlay()
                 {
                     for (int32 I=0;I<3;++I)
                     {
-                        auto* Piece=LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Xibai/SM_Xibai_%s_%d"),*Key,I));
+                        // Only the eight trees nearest the passage have folded lateral sprays.
+                        UStaticMesh* Piece=nullptr;
+                        if (I==0 && JinCiGarden::Variant().Cezhi)
+                            Piece=LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Cezhi/SM_Cezhi_%s"),*Key));
+                        if (!Piece)
+                            Piece=LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Xibai/SM_Xibai_%s_%d"),*Key,I));
                         if (!Piece || Piece->GetMaterialIndex(TEXT("Bark"))!=0 ||
                             Piece->GetMaterialIndex(TEXT("Spray"))!=1 || !Piece->GetMaterial(0) || !Piece->GetMaterial(1)) break;
                         if (I && (Piece->GetMaterial(0)!=Tiles[0]->GetMaterial(0) ||
@@ -212,19 +217,25 @@ void ACourtRunner::BeginPlay()
                         {
                             UE_LOG(LogTemp,Display,TEXT("JC_XIBAI mesh=%s cast=%d collision=%d"),
                                 *Mesh->GetName(),int(Tree->CastShadow),int(Tree->GetCollisionEnabled()));
-                            if (FParse::Param(FCommandLine::Get(),TEXT("JinCiWestPair"))) WestSectors.Add(Tree);
+                            if (FParse::Param(FCommandLine::Get(),TEXT("JinCiWestPair")) &&
+                                (!FParse::Param(FCommandLine::Get(),TEXT("JinCiCezhiPair")) || Mesh==Tiles[0]))
+                                WestSectors.Add(Tree);
                         }
 #endif
                     }
 #if !UE_BUILD_SHIPPING
                     if (Tiles.Num()==3 && FParse::Param(FCommandLine::Get(),TEXT("JinCiWestPair")) &&
                         FParse::Param(FCommandLine::Get(),TEXT("JinCiBench")))
-                        if (auto* Source=LoadObject<UStaticMesh>(nullptr,*OriginalPath))
+                    {
+                        const FString ControlPath=FParse::Param(FCommandLine::Get(),TEXT("JinCiCezhiPair"))
+                            ? FString::Printf(TEXT("/Game/Xibai/SM_Xibai_%s_0"),*Key) : OriginalPath;
+                        if (auto* Source=LoadObject<UStaticMesh>(nullptr,*ControlPath))
                         {
                             auto* Whole=AddTree(Source);
                             Whole->SetVisibility(false);
                             WestControl.Add(Whole);
                         }
+                    }
 #endif
                     auto* Shade=PondDisplay(Part,Silhouette);
                     Shade->SetAffectDistanceFieldLighting(false);
@@ -856,7 +867,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiXibaiStudy")) ? 462 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiCezhiStudy")) ? 463 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiXibaiStudy")) ? 462 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiFenanStudy")) ? 461 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiQianhenStudy")) ? 460 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiSuijingStudy")) ? 459 :
@@ -1198,6 +1210,13 @@ void ACourtRunner::BeginPlay()
                 if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
             ArtCamera({2890,3490,433},{4600,3620,815},85);
             UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=cypress crown=%d input=0 save=0"),int(CypressTips.IsValid()));
+        }
+        else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiCezhiPair")))
+        {
+            if (auto* PC=Cast<APlayerController>(Controller))
+                if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+            ArtCamera({-3840,-1780,868},{-4140,-2402,1080},48);
+            UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=cezhi input=0 save=0"));
         }
         else UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=court pitch=-10 yaw=0 input=0 save=0"));
     }
@@ -2653,10 +2672,10 @@ void ACourtRunner::Tick(float Dt)
     if (FixedView) PC->SetControlRotation(FRotator(-10,0,0));
     else if ((!Testing || ArchiveTest || GamepadTest) && !Capturing) Controls(*PC,Dt);
 #if !UE_BUILD_SHIPPING
-    if (FixedView && WestControl.Num()==2 && WestSectors.Num()==6)
+    if (FixedView && WestControl.Num()==2 && (WestSectors.Num()==6 || WestSectors.Num()==2))
     {
         const int32 Frame=TestInput++;
-        // Hold the bark material fixed. Only the grouping changes.
+        // Hold the bark material fixed. Only the visible mesh set changes.
         auto* Bark=WestControl[0]->GetMaterial(0);
         const bool Split=ATempleWalk::ProfileWater(Frame,WestControl[0].Get(),Bark,Bark);
         if (!Frame || WestControl[0]->IsVisible()==Split)
@@ -3472,7 +3491,7 @@ void ACourtRunner::TakeProof(float Dt)
         FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("%s_%04d.png"),Huitan ? TEXT("Huitan") : Stairs ? TEXT("Qianjie") : TEXT("Tabo"),Frame-12),false,false);
         return;
     }
-    if (Stage==462)
+    if (Stage==462 || Stage==463)
     {
         // Gameplay camera, a stationary fork, then follow the west gallery.
         const int32 Frame=TestInput++,Shot=Frame/122,Step=Frame%122;
@@ -3503,8 +3522,10 @@ void ACourtRunner::TakeProof(float Dt)
         const auto* Camera=Shot ? CastChecked<ACameraActor>(PC->GetViewTarget()) : nullptr;
         const FVector Eye=Camera ? Camera->GetActorLocation() : GetActorLocation();
         UE_LOG(LogTemp,Display,TEXT("JC_XIBAI_VIEW frame=%d pos=%s yaw=%.3f"),At,*Eye.ToString(),PC->GetControlRotation().Yaw);
-        const FString Folder=FPaths::ProjectSavedDir()/TEXT("Xibai")/(JinCiGarden::Variant().Xibai ? TEXT("after") : TEXT("before"));
-        FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("Xibai_%04d.png"),At),false,false);
+        const TCHAR* Series=Stage==463 ? TEXT("Cezhi") : TEXT("Xibai");
+        const bool New=Stage==463 ? JinCiGarden::Variant().Cezhi : JinCiGarden::Variant().Xibai;
+        const FString Folder=FPaths::ProjectSavedDir()/Series/(New ? TEXT("after") : TEXT("before"));
+        FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("%s_%04d.png"),Series,At),false,false);
         return;
     }
     if (Stage==437 || Stage==438)

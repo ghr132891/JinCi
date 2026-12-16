@@ -69,6 +69,29 @@ class PairedCaptureTests(unittest.TestCase):
         with self.assertRaises(AssertionError):
             pair.verify_views(views,False,margin=True)
 
+    def test_cezhi_pair(self):
+        log = ('LogInit: Command Line: -JinCiWestPair -JinCiCezhiPair -JinCiCourt -ResX=1920 '
+               '-ResY=1080 -novsync -JinCiFrameOnly -ExecCmds="t.MaxFPS 0"\n'
+               'JC_BENCH point=cezhi input=0 save=0\n'
+               'JC_CHENGTING bank=SM_ChengtingBank lilies=SM_ChengtingLilies shared_wet=1\n'
+               'JC_ART_CAMERA eye=X=-3840.000 Y=-1780.000 Z=868.000 '
+               'target=X=-4140.000 Y=-2402.000 Z=1080.000 fov=48.0\n')
+        for i,m in enumerate(pair.ORDER):
+            log+=f'JC_WATER_PAIR block={i} mode={m} bound=1 material=M_Bark\n'
+            log+=f'JC_WEST_PAIR whole={2*(1-m)} sectors={2*m} shadows=6\n'
+        self.assertFalse(pair.verify_switches(log))
+        for far in ['bank=1 pads=0','bank=0 pads=1','bank=1 pads=1']:
+            with self.assertRaises(AssertionError):
+                pair.verify_switches(log+'JC_CHENGTING_RANGE '+far+'\n')
+        for old,new in [('sectors=2','sectors=6'),('fov=48','fov=45'),('-JinCiWestPair',''),
+                        ('-JinCiCourt','-JinCiOldCezhi'),('whole=0','whole=1')]:
+            with self.assertRaises(AssertionError):
+                pair.verify_switches(log.replace(old,new,1))
+        views=[[[-3840,-1780,868,1.,0.,0.,0.,0.,1.]]*72 for _ in pair.ORDER]
+        pair.verify_views(views,False,west=True,cezhi=True)
+        with self.assertRaises(AssertionError):
+            pair.verify_views(views,False,west=True)
+
     def test_split_bank(self):
         log = ('LogInit: Command Line: -JinCiBankPair -JinCiTaitingBench '
                '-ResX=1920 -ResY=1080 -novsync -csvGpuStats -ExecCmds="t.MaxFPS 0"\n'

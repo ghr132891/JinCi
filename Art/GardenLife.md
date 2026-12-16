@@ -7,6 +7,30 @@
 - **南院**　草穗和浅色花灌木集中于水岸，三座小池外围用山石收边。两杯、石拱门与三块刻度碑前保留操作空间。
 - **主庭院**　以既有古柏为主，只为献殿台脚、廊下与池沿补少量地被，避开桥面和退水区域。
 
+## 1.112 侧枝 · 献殿内侧八株柏树
+
+沿廊走到柏树下再抬头，原先的侧梢从正面看很宽，转到侧面容易缩成一条线。现在保留每棵树原有的树干、木质分叉和 384 个梢根，把每束柏叶改成一条扭转的主梢和三条带中脊的侧梢。两条侧梢从主梢约三分之一处向不同方向伸出，第三条在接近三分之二处向下探出。主梢宽度收至原来的 52% 至 69%，枝间留出透光的空隙。
+
+[生成脚本](../Tools/baixi.py)根据原模型面序给每束叶子分配固定种子。分叉对准鳞叶纹理的木质主脉，侧梢根连接主梢的中脊，两者使用相同的顶点坐标与风动权重。每条侧梢的左右边缘独立下弯。末梢保持双面植被材质，极近距离侧看仍可能辨出遮罩边缘。
+
+南北各替换一组，每组 4 株。两组合计从 58,768 增至 89,488 个三角面。其余 25 株西柏沿用原网格。没有新增材质槽、投影网格或碰撞。正对圣母殿时，两组新包围盒分别在视锥南北两侧外约 7.42 米和 0.84 米。开发版的 `-JinCiOldCezhi` 只回退这两组，保留西柏分区。
+
+### 复现
+
+Blender 只向 `Saved/Cezhi/mesh` 导出，UE 先核对西柏再检查侧枝。首次创建缺失网格时将第二条命令的 `-JinCiCezhi` 改成 `-JinCiCezhiApply`，已有的资产只读检查。
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --disable-autoexec Art/JinCi_Detail.blend --python-exit-code 1 -P Tools/baixi.py -- --cezhi
+E="/Users/Shared/Epic Games/UE_5.9/Engine"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+    -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail -JinCiCezhi \
+    -run=pythonscript -script="$PWD/Tools/xibai_import.py" \
+    -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+bash Tools/qianjie_study.sh --cezhi
+```
+
+在 `Saved/Cezhi` 查看 `Cezhi.mp4` 与 `compare.mp4`。沿用西柏的玩家转身、固定枝梢与沿廊移动三个镜头，每个 90 帧。两版同帧灰度相差至少 10 级的像素平均占比分别为 0.03%、55.11% 和 6.25%。这些比例用于定位画面变化范围。检查时重点看风动过程中枝梢连接处，以及转身时左侧风场与廊道的可见性。近景开销见[性能记录](Performance.md)。
+
 ## 1.111 西柏 · 献殿两侧的古柏
 
 从献殿往圣母殿望，廊边的古柏和身后的外墙柏树原先连在同一块网格里。现在南、北两片柏林各拆成三组，UE 可以分组判断可见性。树根距中轴不足 35 米的归入内侧，其余以 X = −37.4 米为界分组。每棵树的树干、枝、梢和叶始终在一起。

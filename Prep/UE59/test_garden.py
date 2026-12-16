@@ -827,6 +827,12 @@ class GardenTest(unittest.TestCase):
         text=''.join(parts)
         check.inspect_west("court",text)
         check.inspect_west("old","",enabled=False)
+        updated=text.replace("SM_Xibai_0_0_0","SM_Cezhi_0_0").replace("SM_Xibai_0_1_0","SM_Cezhi_0_1")
+        check.inspect_west("court",updated,cezhi=True)
+        for bad in [text,updated+parts[0],updated.replace("SM_Cezhi_0_0","SM_Xibai_0_0_0"),
+                    updated.replace("SM_Cezhi_0_1","SM_Cezhi_0_0")]:
+            with self.assertRaises(ValueError):
+                check.inspect_west("court",bad,cezhi=True)
         for bad in ("",text+parts[0],text.replace(parts[0],""),
                     text.replace("cast=0","cast=1"),text.replace("collision=0","collision=1")):
             with self.assertRaises(ValueError):

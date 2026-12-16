@@ -12,8 +12,10 @@ root=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(root/'Tools'))
 import grove_source as g
 
-west='--' in sys.argv and '--west' in sys.argv[sys.argv.index('--')+1:]
-out=root/('Saved/Xibai/mesh' if west else 'Saved/Baixi')
+flags=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
+cezhi='--cezhi' in flags
+west=cezhi or '--west' in flags
+out=root/('Saved/Cezhi/mesh' if cezhi else 'Saved/Xibai/mesh' if west else 'Saved/Baixi')
 out.mkdir(parents=True,exist_ok=True)
 bpy.ops.object.select_all(action='DESELECT')
 manifest={}
@@ -107,7 +109,55 @@ def wood(p,q,live,shade):
     return len(mapping)
 
 
-def sprout(live,shade,face):
+def sprays(live,face,origin,chord,w,n,span,bend,roll,lift,side,rgb,branch,second,width):
+    # The main wood stripe in T_BaiyinScales is off-centre at the two forks.
+    # Sample it on the ridgeline, leaving each side free to fold and curl.
+    rand=Random(43877+int(face)).uniform
+    verts,uv,colors=[],[],[]
+    length=chord.length
+    f=chord.normalized()
+    tint=V((rand(.94,1.14),rand(1.,1.16),rand(.98,1.20)))
+    colour=V([a*b for a,b in zip(rgb,tint)])
+    narrow=span*rand(.52,.69)
+    twist=roll+side*rand(.18,.54)
+    for t,u,v,half in [(0.,.5,.014,.24),(.33,.488,.34,.50),(.64,.476,.62,.40),(1.,.462,.94,.18)]:
+        axis=origin+chord*t+n*(length*lift*sin(t*3.14159))+w*(span*bend*t*t)
+        angle=twist*t
+        arm=w*cos(angle)+n*sin(angle)
+        for sign in (-1,0,1):
+            drop=abs(sign)*narrow*half*rand(.28,.64)
+            verts.append(axis+arm*(sign*narrow*half)-n*drop)
+            uv.append((u if not sign else .5+sign*half,v))
+            colors.append((*(colour*(.68+.48*t+.045*sign)),t*t))
+    live.add(verts,[(i,i+1,i+4,i+3) for i in (0,1,3,4,6,7)],uv,colors)
+
+    def fork(index,direction,size,breadth,tilt):
+        start=verts[index]
+        tip=start+direction*size
+        edge=direction.cross(n).normalized()
+        up=edge.cross(direction).normalized()
+        edge=edge*cos(tilt)+up*sin(tilt)
+        ridge=direction.cross(edge).normalized()
+        mid=start.lerp(tip,rand(.38,.51))+ridge*breadth*rand(.18,.36)
+        left=mid-edge*(breadth*.50)-ridge*(breadth*rand(.13,.27))
+        right=mid+edge*(breadth*.50)-ridge*(breadth*rand(.17,.3))
+        weight=colors[index][-1]
+        free=rand(.76,.99)
+        middle=weight+.42*(free-weight)
+        points=[start,left,mid,right,tip]
+        assert abs((mid-start).dot((left-start).cross(tip-start)))>.0001,face
+        live.add(points,[(0,1,2),(0,2,3),(1,4,2),(2,4,3)],
+                 [(.5,.014),(0.,.405),(.487,.405),(1.,.405),(.46,.93)],
+                 [colors[index],(*(colour*.92),middle),(*(colour*1.06),middle),
+                  (*(colour*.99),middle),(*(colour*1.24),free)])
+    fork(4,branch,second,width*.72,side*rand(.62,1.22))
+    opposite=(f*rand(.51,.85)-w*side*rand(.42,.81)+n*rand(.24,.79)).normalized()
+    fork(4,opposite,length*rand(.42,.62),span*rand(.28,.42),-side*rand(.4,1.1))
+    high=(f*.73+w*rand(-.47,.47)-n*rand(.43,.87)).normalized()
+    fork(7,high,length*rand(.29,.45),span*rand(.18,.31),rand(-1.4,1.4))
+
+
+def sprout(live,shade,face,layered=False):
     # Each original leaf is two folded quads. Blender stores their vertices
     # in the reverse of UE winding. Recover the true axis between both rims;
     # the old centre fold was offset below the woody fork.
@@ -143,7 +193,8 @@ def sprout(live,shade,face):
             verts.append(spine+arm*(sign*span*u)-n*drop)
             st.append((.5+sign*u,.014+.98*t))
             rgba.append((*(rgb*(.64+.41*t+.05*sign)),t*t))
-    live.add(verts,[(j,j+1,j+4,j+3) for j in (0,1,3,4,6,7)],st,rgba)
+    if not layered:
+        live.add(verts,[(j,j+1,j+4,j+3) for j in (0,1,3,4,6,7)],st,rgba)
 
     # A rolled second fan leaves the midrib at a real angle rather than
     # sharing its plane. Pin its base to the same vertex during wind motion.
@@ -153,6 +204,9 @@ def sprout(live,shade,face):
     arm=(cross*.81+axial*.586)
     second=length*pick(.49,.73)
     width=span*pick(.45,.74)
+    if layered:
+        sprays(live,face,origin,chord,w,n,span,bend,roll,lift,side,rgb,branch,second,width)
+        return
     endpt=joint+branch*second
     mid=joint.lerp(endpt,.51)+axial*(.093*second)
     points=[joint,mid-arm*(width*.51),mid+arm*(width*.51),endpt]
@@ -184,23 +238,25 @@ for key,pieces in sorted(g.groups.items()):
         leaves=np.flatnonzero(g.materials[q])+q.start
         assert len(leaves)==768 and np.all(leaves[1::2]==leaves[::2]+1)
         for face in leaves[::2]:
-            sprout(live,shade,face)
+            sprout(live,shade,face,cezhi and sector==0)
             shoots+=1
     suffix=key[6:]
     if west:
         assert sum(counts)==len(pieces) and min(counts)>0
         for i,part in enumerate(sectors):
-            name=f'SM_Xibai_{suffix}_{i}'
+            if cezhi and i: continue
+            name=f'SM_Cezhi_{suffix}' if cezhi else f'SM_Xibai_{suffix}_{i}'
             count=part.export(name,False)
-            assert count==7346*counts[i]
+            assert count==(11186 if cezhi else 7346)*counts[i]
             v=np.asarray(part.verts)*(1,-1,1)
             manifest[name]=dict(trees=counts[i],triangles=count,slots=['Bark','Spray'],
                                 bounds=[v.min(axis=0).tolist(),v.max(axis=0).tolist()])
-            print('JC_XIBAI_BAKE',name,manifest[name],flush=True)
+            print('JC_CEZHI_BAKE' if cezhi else 'JC_XIBAI_BAKE',name,manifest[name],flush=True)
         continue
     bright=live.export('SM_Baixi_'+suffix,False)
     dark=shade.export('SM_BaixiShade_'+suffix,True)
     manifest[suffix]=dict(trees=len(pieces),shoots=shoots,wood=wood_count,visible=bright,shade=dark)
     print('JC_BAIXI_BAKE',suffix,manifest[suffix],flush=True)
-assert len(manifest)==6 and sum(x['trees'] for x in manifest.values())==(33 if west else 71)
+assert len(manifest)==(2 if cezhi else 6)
+assert sum(x['trees'] for x in manifest.values())==(8 if cezhi else 33 if west else 71)
 (out/('parts.json' if west else 'tiles.json')).write_text(json.dumps(manifest,indent=2)+'\n')
