@@ -349,12 +349,17 @@ void ATempleWalk::Build()
         if (Profile) BedWater=Reflection;
     }
     if (BedWater) PoolSurface=BedWater;
+    // Only the three measuring pools receive this material. The long pool
+    // across the lane and the other gardens keep their original optics.
+    auto* GaugeFinish=(Profile && Style.Quanyi) ? LoadObject<UMaterialInterface>(
+        nullptr,TEXT("/Game/Quanyi/M_QuanyiWater.M_QuanyiWater")) : nullptr;
+    int32 GaugeCount=0;
     const bool Bare=FParse::Param(FCommandLine::Get(),TEXT("JinCiBare"));
     auto* ChannelSurface=Style.Suhen ? LoadObject<UMaterialInterface>(nullptr,
         Style.Taigen ? TEXT("/Game/Taigen/M_SuhenWater.M_SuhenWater") :
         TEXT("/Game/Suhen/M_SuhenWater.M_SuhenWater")) : nullptr;
     int32 Pools=0, Channels=0, InkTraces=0;
-    auto Water=[&](FVector P,double X,double Y,bool Rimmed=false,int Marks=0)
+    auto Water=[&](FVector P,double X,double Y,bool Rimmed=false,int Marks=0,bool Gauge=false)
     {
         auto* Sheet=NewObject<UStaticMeshComponent>(this);
         Sheet->SetupAttachment(RootComponent);
@@ -375,15 +380,20 @@ void ATempleWalk::Build()
         }
         else if (Rimmed)
         {
-            if (PoolSurface==Surfaces[Spring]) ++Pools;
-            else if (auto* Surface=Sheet->CreateDynamicMaterialInstance(0,PoolSurface))
+            auto* Finish=(Gauge && GaugeFinish) ? GaugeFinish : PoolSurface;
+            if (Finish==Surfaces[Spring]) ++Pools;
+            else if (auto* Surface=Sheet->CreateDynamicMaterialInstance(0,Finish))
             {
                 // Centimetres. XY is the centre, ZW are the half-extents.
                 Surface->SetVectorParameterValue(TEXT("PoolBox"),FLinearColor(P.X,P.Y,.5*X,.5*Y));
                 if (Profile && PoolSurface==BedWater)
                 {
                     Surface->SetTextureParameterValue(TEXT("RangeProfile"),Profile);
-                    if (Surface->K2_GetTextureParameterValue(TEXT("RangeProfile"))==Profile) ++Reflections;
+                    if (Surface->K2_GetTextureParameterValue(TEXT("RangeProfile"))==Profile)
+                    {
+                        ++Reflections;
+                        if (GaugeFinish && Finish==GaugeFinish) ++GaugeCount;
+                    }
                 }
                 if (Bare) Surface->SetScalarParameterValue(TEXT("Reeds"),0.f);
                 ++Pools;
@@ -825,9 +835,9 @@ void ATempleWalk::Build()
     if (!Lily) PoolSurface=Surfaces[Spring].Get();
     TArray<FTransform> Flowers;
     int32 RimBlocks=0,FinishedPools=0,RimFaces=0;
-    auto Pool=[&](FVector P,double Length,double Span)
+    auto Pool=[&](FVector P,double Length,double Span,bool Gauge=false)
     {
-        Water(P+Up*3.2,Length,Span,true);
+        Water(P+Up*3.2,Length,Span,true,0,Gauge);
         if (BedWater && PoolSurface==BedWater)
         {
             FPaver Rim(17330+FinishedPools);
@@ -1014,12 +1024,15 @@ void ATempleWalk::Build()
     for (int J=-1;J<=1;++J)
     {
         const double X=-12650.+J*1570.;
-        Pool({X,-6940,0},1460,1840);
+        Pool({X,-6940,0},1460,1840,true);
         Place(Inscription,{X,-7890,0},FVector(.95),Turn(90));
         for (int I=0;I<=J+2;++I)
             Box({X,-7854,88.+I*42},{174,6,8},InlaidJade);
     }
     Pool({-12650,-4000,0},3810,1460);
+    if (GaugeFinish)
+        UE_LOG(LogTemp,Display,TEXT("JC_QUANYI gauges=%d others=%d material=%s"),
+            GaugeCount,Pools-GaugeCount,*GaugeFinish->GetName());
     if (Style.Yunbo)
         UE_LOG(LogTemp,Display,TEXT("%s pools=%d profile=%dx%d material=%s"),
             Style.Qiuying ? TEXT("JC_QIUYING") : Style.Yanbo ? TEXT("JC_YANBO") : TEXT("JC_YUNBO"),Reflections,

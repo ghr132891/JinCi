@@ -3080,3 +3080,23 @@ JINCI_OLD_CENGLU=1 bash Tools/benchmark.sh CengluOld02 court
 ```
 
 需要重做 1.123 青带对照时，四次命令都加 `JINCI_OLD_CENGLU=1`，使两边都沿用当时的侧坡。
+
+## 1.125 泉漪 · 南院三池
+
+2026 年 12 月 16 日，UE 5.9 Mac Development 独立游戏模式，Metal，1920 × 1080。相机位于 (−15420, −5870, 3802) 厘米，朝向 (−12500, −7300, 3660)，水平视野 68 度。每次启动独立进程，采集 520 帧，去掉前 120 帧。两版均开启层麓和量泉机关，用同样的光照和植被，单独切换三座刻度池的水面。
+
+| 轮次 | 平均帧时 ms | 帧 / 秒 | P95 ms | GPU ms | 游戏线程 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| QuanyiOld01 | 17.29 | 57.85 | 19.39 | 16.78 | 1.81 |
+| QuanyiCourt01 | 17.68 | 56.55 | 19.37 | 17.12 | 1.78 |
+| QuanyiCourt02 | 17.86 | 55.99 | 20.13 | 17.31 | 1.84 |
+| QuanyiOld02 | 17.52 | 57.09 | 20.58 | 16.98 | 1.91 |
+
+由表中两轮均值计算，原版约 17.41 毫秒，新版约 17.77 毫秒，增加约 0.37 毫秒。GPU 均值由 16.88 毫秒上升到约 17.22 毫秒。三池共用一份新材质，各自绑定原有的远山轮廓纹理。实测仅代表南院固定镜头，无法推算鱼沼或整条路线的表现。
+
+```bash
+bash Tools/benchmark.sh QuanyiOld01 oldquanyi
+bash Tools/benchmark.sh QuanyiCourt01 quanyi
+bash Tools/benchmark.sh QuanyiCourt02 quanyi
+bash Tools/benchmark.sh QuanyiOld02 oldquanyi
+```

@@ -222,6 +222,14 @@ def inspect_paving(name, text):
             f"{name} 步道支撑或组件注册异常")
 
 
+def inspect_quanyi(name,text,*,enabled=True):
+    builds=text.count("JC_TEMPLE_WALK pieces=")
+    gauges=re.findall(r"\bJC_QUANYI [^\r\n]+",text)
+    expected="JC_QUANYI gauges=3 others=6 material=M_QuanyiWater"
+    require(builds>0 and gauges==([expected]*builds if enabled else []),
+            f"{name} 南院量泉池的材质、范围或反射绑定异常")
+
+
 def inspect_springs(name, text, *, edition="Baigu"):
     landscape = edition in ("Yunbo", "Yanbo", "Qiuying")
     shoal = landscape or edition == "Xili"
@@ -315,6 +323,8 @@ def inspect_log(name, *markers, zones=("walk", "court")):
         inspect_roots(name, text)
         inspect_grass(name, text, puying=True, yeju=True)
         inspect_springs(name, text, edition="Qiuying")
+        if name in ("run","sneak","proof"):
+            inspect_quanyi(name,text)
     if MIRE in markers:
         inspect_newt(name, text)
         inspect_tarn(name, text, levels=name in ("portraits","run","sneak"))

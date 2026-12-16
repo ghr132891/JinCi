@@ -1041,7 +1041,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=(FParse::Param(FCommandLine::Get(),TEXT("JinCiQingdaiStudy")) ||
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiQuanyiStudy")) ? 475 :
+              (FParse::Param(FCommandLine::Get(),TEXT("JinCiQingdaiStudy")) ||
                FParse::Param(FCommandLine::Get(),TEXT("JinCiCengluStudy"))) ? 474 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiYinlinStudy")) ? 473 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiDongbaiStudy")) ? 472 :
@@ -3806,6 +3807,52 @@ void ACourtRunner::TakeProof(float Dt)
         UE_LOG(LogTemp,Display,TEXT("JC_TABO_VIEW frame=%d x=%.2f z=%.2f warning=%d wet=%.3f drain=%.3f"),
             Frame-12,GetActorLocation().X,GetActorLocation().Z,int(WaterContact.Warning),Wet,Drain);
         FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("%s_%04d.png"),Huitan ? TEXT("Huitan") : Stairs ? TEXT("Qianjie") : TEXT("Tabo"),Frame-12),false,false);
+        return;
+    }
+    if (Stage==475)
+    {
+        auto* PC=CastChecked<APlayerController>(Controller);
+        const int32 Frame=TestInput++-90;
+        if (Frame==-90)
+        {
+            ReturnToStart(true);
+            OpenApproach(false);
+            SetActorLocationAndRotation({-16100,-4900,3695},FRotator(0,-46,0),false,nullptr,ETeleportType::TeleportPhysics);
+            PC->SetViewTarget(this);
+            PC->SetControlRotation(FRotator(-10,-46,0));
+        }
+        if (Frame<0) return;
+        if (!WalkIn || !WalkIn->HasMeasures())
+        {
+            UE_LOG(LogTemp,Error,TEXT("JC_FAIL south gauges unavailable"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        const int32 Shot=Frame/122,Step=Frame%122;
+        const bool New=JinCiGarden::Variant().Quanyi;
+        const auto Folder=FPaths::ProjectSavedDir()/(New ? TEXT("Quanyi/after") : TEXT("Quanyi/before"));
+        if (Shot==4 && Step>32)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_QUANYI_END frames=360 control=1"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        if (Step==0 && Shot>0)
+        {
+            if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+            SetActorHiddenInGame(true);
+            if (Shot==1) ArtCamera({-15420,-5870,3802},{-12500,-7300,3660},68);
+            if (Shot==2) ArtCamera({-13230,-6800,3720},{-12200,-7000,3440},53);
+            if (Shot==3) ArtCamera({-12472,-6210,3733},{-12291,-6100,3604},57);
+            if (Shot==4) ArtCamera({-14380,3980,3770},{-12300,4120,3550},59);
+        }
+        if (Step<32) return;
+        const int32 At=Shot*90+Step-32;
+        if (Step==32)
+            UE_LOG(LogTemp,Display,TEXT("JC_QUANYI_VIEW shot=%d eye=%s gauges=%d"),Shot,
+                *PC->PlayerCameraManager->GetCameraLocation().ToString(),int(WalkIn->HasMeasures()));
+        const FString File=Shot==4 ? FString(TEXT("North.png")) : FString::Printf(TEXT("Quanyi_%04d.png"),At);
+        FScreenshotRequest::RequestScreenshot(Folder/File,false,false);
         return;
     }
     if (Stage==474)
