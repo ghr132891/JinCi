@@ -503,7 +503,8 @@ void ACourtRunner::BeginPlay()
             if (JinCiGarden::Variant().Tingpu && ReturnFlights.Num()==4)
             {
                 // Keep independent bounds and hide each patch while submerged.
-                auto Install=[&](const TCHAR* Set,const TCHAR* Code,int32 Count,auto& Target)
+                auto Install=[&](const TCHAR* Set,const TCHAR* Code,int32 Count,auto& Target,
+                                 const UMaterialInterface* RequiredLeaf=nullptr)
                 {
                     TArray<UStaticMesh*,TInlineAllocator<8>> Groups;
                     for (int32 Index=0; Index<Count; ++Index)
@@ -511,6 +512,7 @@ void ACourtRunner::BeginPlay()
                         auto* Group=LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/%s/SM_%s%d"),Set,Set,Index));
                         if (!Group || Group->GetMaterialIndex(TEXT("Stone"))==INDEX_NONE ||
                             Group->GetMaterialIndex(TEXT("Leaf"))==INDEX_NONE) break;
+                        if (RequiredLeaf && Group->GetMaterial(Group->GetMaterialIndex(TEXT("Leaf")))!=RequiredLeaf) break;
                         Groups.Add(Group);
                     }
                     if (Groups.Num()==Count)
@@ -525,7 +527,11 @@ void ACourtRunner::BeginPlay()
                                 Code,*Group->GetName(),Patch->Bounds.GetBox().Max.Z,int(Patch->GetCollisionEnabled()));
                         }
                 };
-                Install(TEXT("Tingpu"),TEXT("TINGPU"),4,BedWeeds);
+                // Never mix the two editions if one of the four patches is missing.
+                if (JinCiGarden::Variant().Zesui)
+                    if (auto* Leaf=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Zesui/M_ZesuiLeaf.M_ZesuiLeaf")))
+                        Install(TEXT("Zesui"),TEXT("TINGPU"),4,BedWeeds,Leaf);
+                if (BedWeeds.IsEmpty()) Install(TEXT("Tingpu"),TEXT("TINGPU"),4,BedWeeds);
                 if (JinCiGarden::Variant().Shixi && BedWeeds.Num()==4)
                     Install(TEXT("Shixi"),TEXT("SHIXI"),8,BankWeeds);
             }
@@ -744,7 +750,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiGongjiStudy")) ? 457 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiZesuiStudy")) ? 458 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiGongjiStudy")) ? 457 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiShoulanStudy")) ? 456 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiLianboStudy")) ? 455 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiChulanStudy")) ? 454 :
@@ -938,6 +945,8 @@ void ACourtRunner::BeginPlay()
                 ArtCamera({1190,2675,-591},{1535,2920,-667},65);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiYinguiBench")))
                 ArtCamera({1900,1560,-433},{1380,2190,-537},67);
+            else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiZesuiBench")))
+                ArtCamera({1925,-1792,-650},{1713,-1582,-671},60);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiGongjiBench")))
                 ArtCamera({2150,-1568,-625},{1670,-1480,-654},59);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiTingpuBench")))
@@ -2859,15 +2868,19 @@ void ACourtRunner::TakeProof(float Dt)
         return;
     }
     if (Stage==452) { StudyCanal(Dt); return; }
-    if (Stage==449 || Stage==450 || Stage==451 || Stage==453 || Stage==457)
+    if (Stage==449 || Stage==450 || Stage==451 || Stage==453 || Stage==457 || Stage==458)
     {
         const int Frame=TestInput++,Shot=Frame/120,TickInShot=Frame%120;
         auto* PC=CastChecked<APlayerController>(Controller);
-        const bool Arch=Stage==457,Fringe=Stage==453,Weeds=Stage==451 || Arch,Stairs=Stage==450;
+        const bool Flowers=Stage==458,Arch=Stage==457,Fringe=Stage==453;
+        const bool Weeds=Stage==451 || Arch || Flowers,Stairs=Stage==450;
         const auto& Edition=JinCiGarden::Variant();
-        const bool Fitted=Arch ? Edition.Gongji : Fringe ? Edition.Shixi : Weeds ? Edition.Tingpu : Stairs ? Edition.Baijie : Edition.Zemai;
-        const TCHAR* Study=Arch ? TEXT("Gongji") : Fringe ? TEXT("Shixi") : Weeds ? TEXT("Tingpu") : Stairs ? TEXT("Baijie") : TEXT("Zemai");
-        const TCHAR* Tag=Arch ? TEXT("GONGJI") : Fringe ? TEXT("SHIXI") : Weeds ? TEXT("TINGPU") : Stairs ? TEXT("BAIJIE") : TEXT("ZEMAI");
+        const bool Fitted=Flowers ? Edition.Zesui : Arch ? Edition.Gongji :
+            Fringe ? Edition.Shixi : Weeds ? Edition.Tingpu : Stairs ? Edition.Baijie : Edition.Zemai;
+        const TCHAR* Study=Flowers ? TEXT("Zesui") : Arch ? TEXT("Gongji") :
+            Fringe ? TEXT("Shixi") : Weeds ? TEXT("Tingpu") : Stairs ? TEXT("Baijie") : TEXT("Zemai");
+        const TCHAR* Tag=Flowers ? TEXT("ZESUI") : Arch ? TEXT("GONGJI") :
+            Fringe ? TEXT("SHIXI") : Weeds ? TEXT("TINGPU") : Stairs ? TEXT("BAIJIE") : TEXT("ZEMAI");
         if (Shot>=3)
         {
             UE_LOG(LogTemp,Display,TEXT("JC_%s_END frames=270"),Tag);
@@ -2885,11 +2898,13 @@ void ACourtRunner::TakeProof(float Dt)
             if (Shot)
                 if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
             if (Shot==1 && Stairs) ArtCamera({1900,-2130,-490},{1440,-1570,-558},67);
-            if (Shot==1 && Arch) ArtCamera({2150,-1568,-625},{1670,-1480,-654},59);
+            if (Shot==1 && Flowers) ArtCamera({1925,-1792,-650},{1713,-1582,-671},60);
+            else if (Shot==1 && Arch) ArtCamera({2150,-1568,-625},{1670,-1480,-654},59);
             else if (Shot==1 && Weeds) ArtCamera({1970,-1830,-604},{1700,-1470,-669},64);
             if (Shot==1 && Fringe) ArtCamera({1190,2675,-591},{1535,2920,-667},65);
             if (Shot==1 && !Stairs && !Weeds && !Fringe) ArtCamera({980,-1050,-569},{52,15,-672},72);
-            if (Shot==2 && Fringe) ArtCamera({980,1730,480},{1700,2880,-680},64);
+            if (Shot==2 && Flowers) ArtCamera({2070,-1750,-399},{1690,-1555,-675},51);
+            else if (Shot==2 && Fringe) ArtCamera({980,1730,480},{1700,2880,-680},64);
             else if (Shot==2) ArtCamera({2680,-2410,660},{1220,-1210,-680},63);
         }
         const double T=FMath::Clamp(double(TickInShot-30)/89.,0.,1.);

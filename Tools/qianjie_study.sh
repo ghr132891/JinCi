@@ -21,8 +21,9 @@ case "${1:---qianjie}" in
     --chulan) series=Chulan; study=(-JinCiChulanStudy -JinCiOldLianbo) ;;
     --lianbo) series=Lianbo; study=(-JinCiLianboStudy -JinCiOldShoulan) ;;
     --shoulan) series=Shoulan; study=(-JinCiShoulanStudy -JinCiOldGongji) ;;
-    --gongji) series=Gongji; study=(-JinCiGongjiStudy) ;;
-    *) echo 'Use --qianjie, --huitan, --yuanjie, --fengsui, --taijing, --yindeng, --fenting, --zhijin, --yurun, --zemai, --baijie, --tingpu, --yingui, --shixi, --chulan, --lianbo, --shoulan or --gongji'; exit 2 ;;
+    --gongji) series=Gongji; study=(-JinCiGongjiStudy -JinCiOldZesui) ;;
+    --zesui) series=Zesui; study=(-JinCiZesuiStudy) ;;
+    *) echo 'Use --qianjie, --huitan, --yuanjie, --fengsui, --taijing, --yindeng, --fenting, --zhijin, --yurun, --zemai, --baijie, --tingpu, --yingui, --shixi, --chulan, --lianbo, --shoulan, --gongji or --zesui'; exit 2 ;;
 esac
 base=Saved/$series
 mkdir -p "$base"/{before,after}
@@ -43,6 +44,7 @@ for side in after before; do
         -JinCiPortraits "${args[@]}" -benchmark -fps=30 -seconds="$seconds" >"$log" 2>&1
     case "$series" in
         Yuanjie) grep 'JC_YUANJIE_END' "$log" ;;
+        Zesui) grep 'JC_ZESUI_END' "$log" ;;
         Gongji) grep 'JC_GONGJI_END' "$log" ;;
         Shoulan) grep 'JC_SHOULAN_END' "$log" ;;
         Lianbo) grep 'JC_LIANBO_END' "$log" ;;
@@ -62,7 +64,10 @@ for side in after before; do
     esac
     if grep -Eq 'JC_FAIL|Fatal error:|: Error:|Failed to compile Material|missing usage flag' "$log"; then exit 1; fi
 done
-if [[ $series == Gongji ]]; then
+if [[ $series == Zesui ]]; then
+    python3 -B Tools/tingpu_check.py --zesui
+    node Tools/zesui_motion.mjs
+elif [[ $series == Gongji ]]; then
     python3 -B Tools/tingpu_check.py --gongji
     node Tools/gongji_motion.mjs
 elif [[ $series == Shoulan ]]; then
@@ -141,6 +146,10 @@ elif [[ $series == Yindeng ]]; then
 elif [[ $series == Fenting ]]; then
     "$base/encode" "$base/after" "$take/compare.mp4" "$series" 270 --compare "$base/before" \
         '1.94　整院地被' '1.95　分庭'
+    mv "$take/compare.mp4" "$base/compare.mp4"
+elif [[ $series == Zesui ]]; then
+    "$base/encode" "$base/after" "$take/compare.mp4" "$series" 270 --compare "$base/before" \
+        '1.106　汀蒲' '1.107　泽穗'
     mv "$take/compare.mp4" "$base/compare.mp4"
 elif [[ $series == Gongji ]]; then
     "$base/encode" "$base/after" "$take/compare.mp4" "$series" 270 --compare "$base/before" \

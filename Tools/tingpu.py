@@ -81,7 +81,7 @@ def tuft(x,y,size,flow):
               rng.uniform(1.12,2.72),rng.uniform(-1.5,1.5),age)
 
 
-def rosette(x,y,bearing):
+def rosette(x,y,bearing,*,emit=True):
     # Low cupped leaves on the damp fringe. The central ridge and lifted
     # margins pick up light separately as the player circles a clump.
     for k in range(rng.randint(6,10)):
@@ -94,6 +94,7 @@ def rosette(x,y,bearing):
         width=rng.uniform(2.6,5.2)
         tilt=rng.uniform(-.62,.62)
         dye=geo.colour(rng.choice(('4F804F','799548','8DAB5F','6A9449','598361','A7A552')))
+        if not emit: continue  # retain the layout random stream for later stones and reeds
         verts,faces,uv=[],[],[]
         for j,(t,w) in enumerate(((0,.08),(.35,.33),(.63,.92),(.83,.84),(1.,.07))):
             z=height*(.73*sin(pi*.84*t)+.45*t)
@@ -110,7 +111,7 @@ def rosette(x,y,bearing):
             corners[part][first+j]=[uv[i] for i in face]
 
 
-def pocket(x0,y0,sign,away,depth,scale):
+def pocket(x0,y0,sign,away,depth,scale,understory=None):
     x=x0+sign*(236+away)
     y=y0* (1810-depth)
     for _ in range(11):
@@ -124,23 +125,28 @@ def pocket(x0,y0,sign,away,depth,scale):
         off=rng.uniform(-65,65)*scale
         radius=rng.uniform(34.,51.) if j<2 else rng.uniform(15.,32.)
         tuft(x+sign*rng.uniform(-12,31),y+off,scale*radius,flow)
+    starts=[]
     for j in range(8):
         off=rng.uniform(-93,93)*scale
-        rosette(x+sign*rng.uniform(-22,58),y+off,flow)
+        starts.append((x+sign*rng.uniform(-22,58),y+off))
+        rosette(*starts[-1],flow,emit=understory is None)
+    if understory:
+        understory(starts,x,y,flow,sign,scale)
     # A lighter scatter of washed shoots leaning towards the bridge.
     for j in range(3):
         off=scale*rng.uniform(66.,142.)
         tuft(x+sign*rng.uniform(-17,48),y-y0*off,rng.uniform(12,23),flow)
 
 
-if __name__=='__main__':
-    out=geo.root/'Saved/Tingpu/mesh'
+def build(edition='Tingpu',understory=None):
+    global part
+    out=geo.root/'Saved'/edition/'mesh'
     out.mkdir(parents=True,exist_ok=True)
-    master=geo.root/'Art/JinCi_Tingpu.blend' if '--publish' in sys.argv else out/'study.blend'
+    master=geo.root/'Art'/f'JinCi_{edition}.blend' if '--publish' in sys.argv else out/'study.blend'
     if '--publish' in sys.argv and master.exists():
         raise FileExistsError(master)
     for i,(sx,sy) in enumerate(((-1,-1),(-1,1),(1,-1),(1,1))):
-        part='Tingpu'+str(i)
+        part=edition+str(i)
         corners[part]={}
         geo.joint(part,(0,0,0))
         x=1450*sx
@@ -148,8 +154,8 @@ if __name__=='__main__':
             # Leave room for the rubbing desk at (1720,-1900).
             nearDesk=i==2 and sign==1
             first=199 if nearDesk else rng.uniform(31,139)
-            pocket(x,sy,sign,35,first,rng.uniform(.89,1.12))
-            pocket(x,sy,sign,rng.uniform(27,56),rng.uniform(317,472),rng.uniform(.52,.81))
+            pocket(x,sy,sign,35,first,rng.uniform(.89,1.12),understory)
+            pocket(x,sy,sign,rng.uniform(27,56),rng.uniform(317,472),rng.uniform(.52,.81),understory)
         assert all(abs(px-x)>200 and -718<pz<-607 and hypot(px-1720,py+1900)>140
                    for px,py,pz in geo.verts),part
     manifest,objects=geo.export_meshes('SM_',out,sharp_angle=.87,
@@ -162,3 +168,7 @@ if __name__=='__main__':
             area.spaces.active.region_3d.view_distance=721
     bpy.context.preferences.filepaths.save_version=0
     bpy.ops.wm.save_as_mainfile(filepath=str(master),compress=True)
+
+
+if __name__=='__main__':
+    build()

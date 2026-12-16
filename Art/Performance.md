@@ -2583,3 +2583,31 @@ for variant in Old New; do
     python3 -B Tools/frame_report.py --fixed-view --pool "${base}1.csv" "${base}2.csv"
 done
 ```
+
+## 1.107 泽穗 · 白阶花穗与水草近景
+
+2026-12-16，Apple M4，UE 5.9 Development，Metal，1920 × 1080 窗口。固定相机 (1925, −1792, −650) 朝向 (1713, −1582, −671)，视场角 60°。水已退尽，两版保留四座拱基与岸墙。每轮独立启动，采集 520 帧，排除最初 120 帧，每版合并 800 帧。
+
+| 版本 | 四组总三角面 | 场景实例数 | 平均帧时 ms | FPS | P95 ms | 平均 GPU ms | 最长帧 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1.106 汀蒲 | 83,268 | 571 | 18.00 | 55.57 | 20.18 | 17.45 | 25.92 |
+| 1.107 泽穗 | 114,972 | 571 | 18.99 | 52.67 | 21.68 | 18.41 | 71.44 |
+
+旧、新、新、旧四轮平均帧时依次为 17.62、18.15、19.82、18.37 毫秒。两次新版采集都慢于相邻的旧版，合计平均多 0.99 毫秒，P95 增加 1.50 毫秒。旧版有 698 帧超过 16.67 毫秒，新版有 765 帧。该机位尚未稳定达到 60 FPS。
+
+第二次新版采集的第 244 帧耗时 71.44 毫秒，同帧渲染线程 66.76 毫秒，GPU 31.15 毫秒，游戏线程 3.25 毫秒。该轮有 14 帧超过 25 毫秒，第一次新版采集只有 1 帧。数据包含全部有效帧。各轮单独启动，尚不能从整帧数据确定长帧的具体原因。后续可分别测量几何和叶片着色的影响。[风动和退水复拍](GardenLife.md)使用固定时间步，不参与上表统计。
+
+使用新标签依次采集。
+
+```bash
+set -e
+export JINCI_BENCH_OFFSCREEN=0
+bash Tools/benchmark.sh SprayOld1 oldzesui
+bash Tools/benchmark.sh SprayNew1 zesui
+bash Tools/benchmark.sh SprayNew2 zesui
+bash Tools/benchmark.sh SprayOld2 oldzesui
+for variant in Old New; do
+    base="Saved/Refine/Spray$variant"
+    python3 -B Tools/frame_report.py --fixed-view --pool "${base}1.csv" "${base}2.csv"
+done
+```

@@ -632,6 +632,13 @@ class GardenTest(unittest.TestCase):
         plants = "".join(line(0, f"JC_TINGPU mesh=SM_Tingpu{i} top=-64{i}.40 collision=0") for i in range(4))
         self.assertEqual(check.inspect_tingpu("new", plants), [-640.4,-641.4,-642.4,-643.4])
         self.assertEqual(check.inspect_tingpu("old", "", enabled=False), [])
+        flowering=plants.replace("SM_Tingpu","SM_Zesui")
+        self.assertEqual(check.inspect_tingpu("new",flowering,flowers=True),[-640.4,-641.4,-642.4,-643.4])
+        for broken in (plants,flowering.replace("Zesui2","Tingpu2"),flowering.replace("collision=0","collision=1")):
+            with self.assertRaises(ValueError):
+                check.inspect_tingpu("broken",broken,flowers=True)
+        with self.assertRaises(ValueError):
+            check.inspect_tingpu("baseline",flowering)
         for broken in ("", plants.replace("pu2", "pu1"), plants.replace("-643", "-800"),
                        plants.replace("collision=0", "collision=1"), plants+plants):
             with self.assertRaises(ValueError):
