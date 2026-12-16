@@ -3038,3 +3038,23 @@ bash Tools/benchmark.sh FullCourtCheck court
 关闭实验后的默认版本另用 `YinlinDefault01` 复测，确认载入两块完整东柏。预热后 400 帧平均 21.05 毫秒，约 47.51 帧每秒，P95 为 25.79 毫秒，GPU 平均 20.51 毫秒。该次测量和六轮对照分属不同进程，无法据此计算分组收益。
 
 切换默认设置后，单独使用 `BoughOpt` 标签验证开发对照开关。完整东柏约 52.62 帧每秒，实验分组约 51.89 帧每秒。该次验证独立于上表的六轮测量。
+
+## 1.123 青带 · 献殿入口
+
+2026 年 12 月 16 日，精细地图，用同一版本的 UE 5.9 Mac Development 游戏进程分别测量，窗口 1920 × 1080。入口固定镜头，保留完整东柏。每轮采集 520 帧，去掉前 120 帧，按下表顺序交替使用原入口和青带。对照开关同时恢复原入口文字。
+
+| 轮次 | 平均帧时 ms | 帧 / 秒 | P95 ms | GPU ms | 游戏线程 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| QingdaiOld01 | 19.88 | 50.31 | 23.06 | 19.41 | 1.49 |
+| QingdaiCourt01 | 20.61 | 48.52 | 23.78 | 20.13 | 1.58 |
+| QingdaiCourt02 | 20.76 | 48.17 | 25.66 | 20.22 | 1.73 |
+| QingdaiOld02 | 20.48 | 48.84 | 24.93 | 20.01 | 1.68 |
+
+按两轮均值算，原入口约 20.18 毫秒，青带约 20.69 毫秒，增加约 0.51 毫秒。两轮原入口自身相差 0.60 毫秒，当前样本不足以单独归因于布带。该结果仅覆盖入口静止视角，不能推算飞行或整条路线的帧率。
+
+```bash
+JINCI_OLD_QINGDAI=1 bash Tools/benchmark.sh QingdaiOld01 court
+bash Tools/benchmark.sh QingdaiCourt01 court
+bash Tools/benchmark.sh QingdaiCourt02 court
+JINCI_OLD_QINGDAI=1 bash Tools/benchmark.sh QingdaiOld02 court
+```

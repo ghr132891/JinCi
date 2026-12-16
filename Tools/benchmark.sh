@@ -104,6 +104,7 @@ if [[ $room == yindeng || $room == oldyindeng || $room == fentingdescent ]]; the
 fi
 if [[ $room == oldtaijing ]]; then scene+=(-JinCiOldTaijing); fi
 if [[ $room == oldfengsui ]]; then scene+=(-JinCiOldFengsui); fi
+if [[ $room == court && ${JINCI_OLD_QINGDAI:-0} == 1 ]]; then scene+=(-JinCiOldQingdai); fi
 if [[ $room == oldyuanjie ]]; then scene+=(-JinCiOldYuanjie); fi
 if [[ $room != court && $room != steps && $room != oldyuanjie && $room != oldfengsui && $room != oldtaijing && $room != yindeng && $room != oldyindeng && $room != oldyindengcourt && $room != oldfenting && $room != fentingdescent && $room != zhijin && $room != oldzhijin && $room != yurun && $room != oldyurun && $room != zemai && $room != oldzemai && $room != baijie && $room != oldbaijie && $room != tingpu && $room != oldtingpu && $room != yingui && $room != oldyingui && $room != shixi && $room != oldshixi && $room != chulan && $room != oldchulan && $room != suijing && $room != oldsuijing && $room != zesui && $room != oldzesui && $room != gongji && $room != oldgongji && $room != shoulan && $room != lianbo && $room != oldlianbo ]]; then scene+=(-JinCiOldHuitan); fi
 if [[ $room == steps || $room == oldsteps ]]; then
@@ -285,6 +286,10 @@ from Tools.check_playtest import inspect_altar, inspect_garden, inspect_hero, in
 
 log = Path(sys.argv[1])
 text = log.read_text(errors="replace")
+if sys.argv[2]=="court":
+    import os
+    from Tools.check_playtest import inspect_qingdai
+    inspect_qingdai(log.stem,text,enabled=os.getenv("JINCI_OLD_QINGDAI")!="1")
 if sys.argv[2] in ("quandeng","oldquandeng","yeju","oldyeju","liangquan","oldliangquan","qiuying","oldqiuying","qiuzhi","oldqiuzhi","yanbo","oldyanbo","yunbo","oldyunbo","lanxiu","oldlanxiu","puying","oldpuying","xili","oldxili","yuyuan","oldyuyuan"):
     from Tools.check_playtest import inspect_apron, inspect_paving, inspect_roofs, inspect_walls
     if sys.argv[2] in ("quandeng","oldquandeng"):

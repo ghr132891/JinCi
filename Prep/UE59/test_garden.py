@@ -808,6 +808,21 @@ class GardenTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "水宫入口"):
                 check.inspect_yindeng("invalid", bad)
 
+    def test_qingdai(self):
+        guide=line(1,"JC_QINGDAI tails=3 triangles=6768 collision=0 material=M_Qingdai")
+        show=line(1,"JC_QINGDAI_SHOW visible=1")
+        hide=line(3,"JC_QINGDAI_SHOW visible=0")
+        lift=line(2,"JC_FENGSUI_USE upper=0 seconds=2.25 signs=2")
+        trip=guide+show+lift+hide+show
+        check.inspect_qingdai("old","",enabled=False)
+        check.inspect_qingdai("court",guide+show)
+        check.inspect_qingdai("trip",trip,travel=True)
+        for invalid in (guide+trip,trip.replace("collision=0","collision=1"),
+                        trip.replace("M_Qingdai","DefaultMaterial"),trip.replace("tails=3","tails=2"),
+                        guide+show+hide+lift+show,guide+show+lift+hide,guide+show+hide+show):
+            with self.assertRaises(ValueError):
+                check.inspect_qingdai("invalid",invalid,travel=True)
+
     def test_fengsui(self):
         pair=line(1,"JC_FENGSUI site=0 triangles=15816 collision=0 material=M_Fengsui")
         pair+=line(1,"JC_FENGSUI site=1 triangles=14976 collision=0 material=M_Fengsui")

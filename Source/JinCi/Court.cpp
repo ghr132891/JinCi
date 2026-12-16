@@ -449,6 +449,7 @@ void ACourtRunner::BeginPlay()
         }
     }
     if (Frame && Deck && JinCiGarden::Variant().Fengsui) InstallWindSigns(Court::Wind,Court::Vent);
+    if (Frame && Deck && JinCiGarden::Variant().Qingdai) InstallSilkGuide();
     if (Frame && Deck && JinCiGarden::Variant().Zhijin) InstallBridgeInlays();
     if (Hills && JinCiGarden::Variant().Lanxiu) InstallDistantRange(Hills);
     if (Frame && Doors && Orb) DressHall(Frame,Doors,Orb);
@@ -1023,7 +1024,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiYinlinStudy")) ? 473 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiQingdaiStudy")) ? 474 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiYinlinStudy")) ? 473 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiDongbaiStudy")) ? 472 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiQingwuStudy")) ? 471 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiWangchiStudy")) ? 470 :
@@ -1872,7 +1874,8 @@ void ACourtRunner::Use()
         return;
     case Action::ToCourt:
         CloseApproach();
-        Pass(River::Home,0,TEXT("献殿  ·  沿左侧青色风场登廊"));
+        Pass(River::Home,0,Progress.Phase!=PondPhase::Flooded ? TEXT("献殿  ·  重返鱼沼") :
+             SilkGuide.IsValid() ? TEXT("献殿  ·  循青带出门，向左乘风") : TEXT("献殿  ·  沿左侧青色风场登廊"));
         return;
     case Action::ToWalk: OpenApproach(true); return;
     case Action::Lift: Gust({-3300,-3150,900},2.25f); break;
@@ -2027,7 +2030,11 @@ FString ACourtRunner::Objective() const
     switch (Progress.Phase)
     {
     case PondPhase::Flooded:
-        return Target()==Court::Wind ? TEXT("从左侧青色风场上廊") : TEXT("沿屋面助跑跳跃，启动南机关");
+        if (Target()!=Court::Wind) return TEXT("沿屋面助跑跳跃，启动南机关");
+        if (SilkGuide.IsValid() && Nearby()==Action::Lift) return TEXT("乘风登上南廊");
+        if (SilkGuide.IsValid() && GetActorLocation().X<-3860. && FMath::Abs(GetActorLocation().Y)<820.)
+            return TEXT("循青带出门，向左乘风");
+        return TEXT("从左侧青色风场上廊");
     case PondPhase::CrossingOpen:
         if (!Remaining()) return TEXT("靠近钟楼绞盘放水");
         return FString::Printf(TEXT("北钟楼  ·  解开两座阵卫    %d / 2"),2-Remaining());
@@ -2102,6 +2109,15 @@ void ACourtRunner::RitualPieces()
 
 void ACourtRunner::UpdatePieces()
 {
+    if (auto* Guide=SilkGuide.Get())
+    {
+        const bool Show=!WalkIn && !Hall && !Gallery && !Depth();
+        if (Guide->IsVisible()!=Show)
+        {
+            Guide->SetVisibility(Show);
+            UE_LOG(LogTemp,Display,TEXT("JC_QINGDAI_SHOW visible=%d"),int(Guide->IsVisible()));
+        }
+    }
     auto Place=[&](int Id,bool Show,FVector At,double Yaw=0,double Scale=1,double Pitch=0)
     {
         auto* Part=Pieces[Id].Get();
@@ -3772,6 +3788,72 @@ void ACourtRunner::TakeProof(float Dt)
         UE_LOG(LogTemp,Display,TEXT("JC_TABO_VIEW frame=%d x=%.2f z=%.2f warning=%d wet=%.3f drain=%.3f"),
             Frame-12,GetActorLocation().X,GetActorLocation().Z,int(WaterContact.Warning),Wet,Drain);
         FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("%s_%04d.png"),Huitan ? TEXT("Huitan") : Stairs ? TEXT("Qianjie") : TEXT("Tabo"),Frame-12),false,false);
+        return;
+    }
+    if (Stage==474)
+    {
+        auto* PC=CastChecked<APlayerController>(Controller);
+        const int32 Frame=TestInput++-90;
+        if (Frame<0)
+        {
+            PC->SetControlRotation(FRotator(-10.,0.,0.));
+            return;
+        }
+        const int32 Shot=Frame/122,Step=Frame%122;
+        if (Shot>=3)
+        {
+            // Continue directly from the prompt, including the input
+            // pipeline and physics. Do not re-position the pawn on the roof.
+            if (Step<90)
+            {
+                if (PC->WasInputKeyJustPressed(EKeys::E)) Controls(*PC,Dt);
+                if (Step==0) PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::E,IE_Pressed,1.f));
+                if (Step==1) PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::E,IE_Released,0.f));
+                UE_LOG(LogTemp,Display,TEXT("JC_QINGDAI_FLIGHT frame=%d key=%d gust=%d ground=%d pos=%s"),
+                       Step,int(PC->WasInputKeyJustPressed(EKeys::E)),int(InGust),
+                       int(GetCharacterMovement()->IsMovingOnGround()),*GetActorLocation().ToString());
+                const FString Folder=FPaths::ProjectSavedDir()/TEXT("Qingdai")/
+                    (JinCiGarden::Variant().Qingdai ? TEXT("after") : TEXT("before"));
+                FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("Qingdai_%04d.png"),270+Step),false,false);
+                return;
+            }
+            if (InGust || !GetCharacterMovement()->IsMovingOnGround() || GetActorLocation().Z<940.)
+                UE_LOG(LogTemp,Error,TEXT("JC_FAIL keyboard flight did not land"));
+            UE_LOG(LogTemp,Display,TEXT("JC_QINGDAI_END frames=360"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        if (Shot==1)
+        {
+            const double T=FMath::SmoothStep(0.,89.,double(Step-32));
+            const FVector Eye(-4230,-245.-115.*T,716.-30.*T),Target(-3950,-395,656);
+            if (!Step)
+            {
+                if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+                ArtCamera(Eye,Target,58);
+            }
+            CastChecked<ACameraActor>(PC->GetViewTarget())->SetActorLocationAndRotation(Eye,(Target-Eye).Rotation());
+        }
+        if (Shot==2 && !Step)
+        {
+            PC->SetViewTarget(this);
+            if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=true;
+            SetActorLocationAndRotation({-3280,-717,245},FRotator(0,-78,0),false,nullptr,ETeleportType::TeleportPhysics);
+            PC->SetControlRotation(FRotator(-16,-78,0));
+            GetCharacterMovement()->StopMovementImmediately();
+        }
+        if (Step<32) return;
+        const bool New=JinCiGarden::Variant().Qingdai;
+        const int32 At=90*Shot+Step-32;
+        const FVector Eye=Shot==1 ? PC->GetViewTarget()->GetActorLocation() : PC->PlayerCameraManager->GetCameraLocation();
+        const bool Guide=SilkGuide.IsValid() && SilkGuide->IsVisible();
+        const bool Lift=Nearby()==Action::Lift;
+        if (New!=Guide || Lift!=(Shot==2) || WindSigns.Num()!=2 || !WindSigns[0]->IsVisible() || WindSigns[1]->IsVisible())
+            UE_LOG(LogTemp,Error,TEXT("JC_FAIL entrance guidance or lift"));
+        UE_LOG(LogTemp,Display,TEXT("JC_QINGDAI_VIEW frame=%d shot=%d eye=%s visible=%d lift=%d hint=%s"),
+            At,Shot,*Eye.ToString(),int(Guide),int(Lift),*Objective());
+        const FString Folder=FPaths::ProjectSavedDir()/TEXT("Qingdai")/(New ? TEXT("after") : TEXT("before"));
+        FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("Qingdai_%04d.png"),At),false,false);
         return;
     }
     if (Stage==471)

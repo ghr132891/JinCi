@@ -676,6 +676,20 @@ def inspect_yindeng(name, log, *, enabled=True):
     require(rows == expected, f"{name} 水宫入口灯光或门套异常")
 
 
+def inspect_qingdai(name,log, *, enabled=True, travel=False):
+    rows=re.findall(r"\bJC_QINGDAI [^\r\n]+",log)
+    expected=["JC_QINGDAI tails=3 triangles=6768 collision=0 material=M_Qingdai"]
+    require(rows==(expected if enabled else []),f"{name} 献殿青带的数量、材质或碰撞异常")
+    visible=re.findall(r"\bJC_QINGDAI_SHOW visible=(\d)",log)
+    require(bool(visible)==enabled and (not enabled or visible[0]=='1'),f"{name} 献殿青带显示异常")
+    if travel and enabled:
+        require('0' in visible and '1' in visible[visible.index('0')+1:],f"{name} 青带离开或回访异常")
+        start=log.find('JC_FENGSUI_USE upper=0')
+        require(start>=0,f"{name} 未记录首次乘风")
+        require(log.rfind('JC_QINGDAI_SHOW visible=1',0,start)>log.rfind('JC_QINGDAI_SHOW visible=0',0,start),
+                f"{name} 首次乘风前青带未显示")
+
+
 def inspect_fengsui(name,log, *, enabled=True, travel=False):
     expect=["JC_FENGSUI site=0 triangles=15816 collision=0 material=M_Fengsui",
             "JC_FENGSUI site=1 triangles=14976 collision=0 material=M_Fengsui",
@@ -843,6 +857,7 @@ def main(*, scene_only=False, yinlin=False):
         inspect_wake(name,log)
         inspect_yuanjie(name,log)
         inspect_fengsui(name,log,travel=True)
+        inspect_qingdai(name,log,travel=True)
         inspect_yindeng(name,log)
         inspect_fenting(name,log,zhiya=True)
         inspect_zhijin(name,log,travel=True)
@@ -912,6 +927,7 @@ def main(*, scene_only=False, yinlin=False):
     inspect_court_shadows("proof",proof,travel=True)
     inspect_grove("proof",proof,travel=True)
     inspect_outer_crowns("proof",proof,True,east=True,yinlin=yinlin)
+    inspect_qingdai("proof",proof)
     view = re.search(r"JC_LOFT_VIEW eye_x=([\d.]+) player_x=([\d.]+)", proof)
     require(view and 1496 < float(view[1]) < float(view[2])-100, "入场机位被高阁外墙遮挡或过于接近沈汀")
     require(proof.index("JC_LIGHT region=loft") < view.start() <

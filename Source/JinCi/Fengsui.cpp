@@ -348,3 +348,94 @@ void ACourtRunner::InstallBridgeInlays()
     UE_LOG(LogTemp,Display,TEXT("JC_ZHIJIN seals=3 triangles=%d collision=%d"),
         G.S.ProcIndexBuffer.Num()/3,int(Marks->GetCollisionEnabled()));
 }
+
+// The wind eye sits below and to the left of the landing. From the
+// original entry camera the screen hides it. Tie the same colours to
+// the inside of the southern post; leave the open bay clear.
+void ACourtRunner::InstallSilkGuide()
+{
+    using namespace WindEye;
+    if (WindSigns.Num()!=2 || SilkGuide.IsValid()) return;
+    auto* Finish=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Qingdai/M_Qingdai.M_Qingdai"));
+    if (!Finish) return;
+    FWeave G;
+    const FLinearColor Bronze(.27f,.119f,.036f),Rim(.73f,.406f,.099f),Jade(.035f,.28f,.235f);
+    // Chased bands disappear into the openwork screen at each end.
+    for (int32 I=-1;I<=1;++I)
+        G.Grid(44,6,[&](double U,double V)
+        {
+            const double A=UE_DOUBLE_PI*(.52+.96*U);
+            const double Radius=I ? 32.1+1.05*FMath::Sin(V*UE_DOUBLE_PI) : 31.65+.48*FMath::Cos(24.*A);
+            G.Put(Rad(A)*Radius+Up*(I*7.+(V-.5)*(I?2.4:13.5)),I?Rim:Bronze,40,{U,V});
+        });
+    // Cast eight lobes around an inset stone and thread the cloth
+    // through a vertical ring, just outside the bronze collar.
+    const FVector Rosette(-64.,-12.,0.);
+    const auto Face=[](double A){return FVector(0,FMath::Cos(A),FMath::Sin(A));};
+    G.Grid(48,3,[&](double U,double V)
+    {
+        G.Put(FVector(-50.-15.*V,-12.,0.)+Face(U*Circle)*(10.8+2.2*V),Bronze,40,{U,V});
+    });
+    G.Grid(64,10,[&](double U,double V)
+    {
+        const double A=Circle*U,R=.22+V*(12.+1.6*FMath::Cos(8.*A));
+        const auto P=Rosette+Face(A)*R-FVector(5.4+1.65*FMath::Sin(4.*V*UE_DOUBLE_PI)-5.7*V*V,0,0);
+        G.Put(P,V<.35?Jade:V>.81?Bronze:Rim,40,{U,V});
+    });
+    G.Grid(40,8,[&](double U,double V)
+    {
+        const double A=Circle*U,B=Circle*V;
+        const FVector Ring(0,FMath::Cos(A),FMath::Sin(A));
+        G.Put(FVector(-71.,-12.,-9.)+Ring*(8.7+1.3*FMath::Cos(B))+FVector(1.3*FMath::Sin(B),0,0),
+              Rim,40,{U,V});
+    });
+    G.Grid(24,6,[&](double U,double V)
+    {
+        const double A=U*Circle;
+        G.Put(FVector(-71.,-7.-10.*V,-18.)+FVector(FMath::Cos(A),0,FMath::Sin(A))*
+              (3.15+.5*FMath::Cos(Circle*V*3.)),Rim,40,{U,V});
+    });
+    for (int32 I=0;I<3;++I)
+    {
+        const double Bias=1.-I;
+        const double Span=I==0?133.:I==1?142.:114.;
+        const double Width=I==0?9.5:I==1?4.5:7.;
+        const FLinearColor Dye=I==0?FLinearColor(.022f,.49f,.455f):I==1?
+            FLinearColor(.88f,.51f,.12f):FLinearColor(.025f,.313f,.346f);
+        G.Grid(56,8,[&](double U,double V)
+        {
+            const double W=V*2.-1.;
+            const double Roll=.66*FMath::Sin(12.*U+I*.9)+Bias*.46+.18*FMath::Sin(17.*U+2.*W);
+            const double Sweep=1.-FMath::Exp(-6.*U);
+            const double Length=Span*U+(FMath::Abs(W)-1.)*10.*FMath::Pow(U,14.);
+            const double Edge=Width*W*(.14+.86*Sweep);
+            const double Fold=U*(7.*FMath::Sin(11.*U+.47*I)+2.3*W*W);
+            const double X=-71.-20.*Sweep+Fold+Edge*FMath::Sin(Roll)+Bias*7.*U;
+            const double Y=-12.-3.*Bias-Length;
+            const double Z=-18.-23.*Sweep+Bias*(22.*Sweep+10.*U)+7.*FMath::Sin(U*8.5)
+                -14.*U*U+Edge*FMath::Cos(Roll);
+            const float Shade=.85f+.13f*float(FMath::Cos(10.*U+I*.7+W))+.06f*float(FMath::Sin(W*6.+U*4.));
+            G.Put({X,Y,Z},Dye*Shade,205,{U,V},{I*.57,1.-.095*I});
+        });
+    }
+    G.S.SectionLocalBox+=FVector(-124,-211,-122);
+    G.S.SectionLocalBox+=FVector(8,41,34);
+    auto* Sign=NewObject<UProceduralMeshComponent>(this);
+    Sign->SetupAttachment(RootComponent);
+    Sign->SetAbsolute(true,true,true);
+    Sign->SetWorldLocation({-3890,-307,694});
+    Sign->SetMobility(EComponentMobility::Movable);
+    Sign->SetVisibility(false);
+    Sign->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Sign->SetCanEverAffectNavigation(false);
+    Sign->SetGenerateOverlapEvents(false);
+    Sign->SetReceivesDecals(false);
+    Sign->SetAffectDistanceFieldLighting(false);
+    Sign->SetCastShadow(false);
+    Sign->SetMaterial(0,Finish);
+    Sign->SetProcMeshSection(0,G.S);
+    Sign->RegisterComponent();
+    SilkGuide=Sign;
+    UE_LOG(LogTemp,Display,TEXT("JC_QINGDAI tails=3 triangles=%d collision=%d material=%s"),
+           G.S.ProcIndexBuffer.Num()/3,int(Sign->GetCollisionEnabled()),*Finish->GetName());
+}

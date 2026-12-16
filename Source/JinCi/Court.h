@@ -114,6 +114,8 @@ private:
     UPROPERTY(Transient)
     TObjectPtr<UMaterialInterface> DistantSteps;
     TArray<TWeakObjectPtr<UPrimitiveComponent>> WindSigns;
+    TWeakObjectPtr<UPrimitiveComponent> SilkGuide;
+    void InstallSilkGuide();
     void InstallWindSigns(FVector SouthEye,FVector UpperEye);
     TWeakObjectPtr<UPrimitiveComponent> BridgeInlays;
     void InstallBridgeInlays();

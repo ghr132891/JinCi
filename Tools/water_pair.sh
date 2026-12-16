@@ -9,8 +9,8 @@ ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 out=Saved/Lianjing
 view=(-JinCiQuantingBench -JinCiJianboBench)
 case "${2:-water}" in
-    yinlin|yinlin-frame) args=(); view=(-JinCiYinlinPair); out=Saved/Yinlin ;;
-    dongbai|dongbai-frame) args=(-JinCiOldYinlin); view=(-JinCiDongbaiPair); out=Saved/Dongbai ;;
+    yinlin|yinlin-frame) args=(-JinCiOldQingdai); view=(-JinCiYinlinPair); out=Saved/Yinlin ;;
+    dongbai|dongbai-frame) args=(-JinCiOldYinlin -JinCiOldQingdai); view=(-JinCiDongbaiPair); out=Saved/Dongbai ;;
     qingwu|qingwu-frame) args=(-JinCiOldDongbai); view=(-JinCiQingwuPair); out=Saved/Qingwu ;;
     wangchi|wangchi-frame) args=(-JinCiOldQingwu); view=(-JinCiWangchiPair); out=Saved/Wangchi ;;
     chuiman|chuiman-frame) args=(-JinCiChuimanPair -JinCiOldWangchi); view=(-JinCiXilanPair); out=Saved/Chuiman ;;
