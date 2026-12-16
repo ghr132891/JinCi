@@ -38,6 +38,7 @@ public:
     void UpdateCanal(double Tide,bool InCourt,bool Open);
     FVector CanalEntry() const { return AlignedCanal ? FVector(1450,2130,-700) : Palace::Canal; }
     FVector CanalExit() const { return AlignedCanal ? FVector(1450,1890,-700) : Palace::Canal+FVector(205,0,0); }
+    bool HasCanalShell() const { return IsValid(CanalShell); }
     double CanalRange() const { return AlignedCanal ? 174. : 194.; }
     void Refresh(int Floor, bool Exposed, bool Collected, const JinCi::Shrine& Puzzle,
                  const JinCi::Undercurrent& Sounds, float Now, float Flow, float CarHeight);

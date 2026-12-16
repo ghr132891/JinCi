@@ -490,6 +490,18 @@ def inspect_stairs(name,log, *, enabled=True):
     require(actual==(wanted if enabled else []),f"{name} 鱼沼踏步水面缺失、尺寸或碰撞异常")
 
 
+def inspect_lianbo(name, log, *, enabled=True, travel=False):
+    layer=re.findall(r"\bJC_LIANBO [^\r\n]+",log)
+    expected=["JC_LIANBO sheet=M_Lianbo x=1450.0 y=1925.0 lift=0.75 collision=0"] if enabled else []
+    require(layer==expected,f"{name} 入水倒影位置、材质或碰撞异常")
+    if travel:
+        changes=re.findall(r"\bJC_LIANBO_SHOW active=(\d) tide=([-\d.]+)",log)
+        require(len(changes)>=2 and len(changes)%2==0,f"{name} 缺少倒影启停")
+        for i,(active,height) in enumerate(changes):
+            in_water=-700<float(height)<-219
+            require(int(active)==in_water==(i%2==0),f"{name} 局部倒影与水位不符")
+
+
 def inspect_chulan(name, log, *, enabled=True):
     roofs=re.findall(r"\bJC_CHULAN [^\r\n]+",log)
     expected=["JC_CHULAN roof=SM_Chulan top=-214.13 collision=0"] if enabled else []
@@ -757,6 +769,7 @@ def main(*, scene_only=False):
         inspect_yingui(name,log)
         inspect_shixi(name,log)
         inspect_chulan(name,log)
+        inspect_lianbo(name,log,travel=True)
         inspect_stairs(name,log)
         arrivals = re.findall(r"JC_WELL splash=1 t=(\d+\.\d+)", log)
         require(len(arrivals) == 1 and 1.244 <= float(arrivals[0]) <= 1.28 and
@@ -807,6 +820,7 @@ def main(*, scene_only=False):
     inspect_yingui("proof",proof)
     inspect_shixi("proof",proof)
     inspect_chulan("proof",proof)
+    inspect_lianbo("proof",proof)
     inspect_court_shadows("proof",proof,travel=True)
     inspect_grove("proof",proof,travel=True)
     view = re.search(r"JC_LOFT_VIEW eye_x=([\d.]+) player_x=([\d.]+)", proof)

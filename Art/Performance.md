@@ -2504,3 +2504,31 @@ for variant in Old New; do
     python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/Chulan{A,B}"$variant"{1,2}.csv
 done
 ```
+
+## 1.104 涟波 · 退水中的侧洞灯座
+
+苹果 M4、24 GB，UE 5.9 Mac Development，Metal，1920 × 1080 窗口。镜头在池底上方 310 厘米，以 61° 视场角看向侧洞石灯。两版都将水位固定在 −647.31 厘米，保留门楼、石灯、岸脚、浮叶和原有鱼沼材质，只有新版叠加局部反射。关闭界面、输入、存档、垂直同步和帧率上限。每轮取 520 帧中的后 400 帧，按旧、新、新、旧采集，每版合并 800 帧。[正常退水的同机位检查](Surfaces.md)另列。
+
+初稿对门梁、左右门柱和灯具逐项求交，两次交替顺序采集共 1,600 帧。旧水面平均 16.21 毫秒，初稿平均 17.52 毫秒，分别有 628 和 764 帧超过 16.67 毫秒。初稿两个组的最长帧分别为 94.93 和 208.61 毫秒。后者同时记录到游戏线程 138.49 毫秒、渲染线程 157.21 毫秒和 GPU 21.57 毫秒。线程可能重叠，数据不足以确定长帧原因。下表使用加入分组检测后重新采集的成对数据。
+
+| 灯座近景 | 平均帧时（毫秒） | FPS | P95（毫秒） | GPU（毫秒） | 超过 16.67 毫秒 | 最长帧（毫秒） |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1.103 原水面 | 18.75 | 53.33 | 28.24 | 18.09 | 400 | 37.71 |
+| 1.104 涟波 | 18.92 | 52.87 | 28.05 | 18.32 | 368 | 33.36 |
+
+第一对旧、新版本平均帧时分别为 14.16、15.16 毫秒，第二对新、旧版本为 22.67、23.35 毫秒。最终合并后新版平均帧时高 0.17 毫秒，平均 GPU 耗时高 0.23 毫秒。两版后半段同时变慢，轮间波动大于版本差异，无法据此分离材质本身的开销。最后一组没有重现 90 毫秒以上长帧，不能据此排除偶发卡顿。这个机位两版均未稳定达到 60 FPS。
+
+复测时用未占用的采集名。
+
+```bash
+set -e
+export JINCI_BENCH_OFFSCREEN=0
+bash Tools/benchmark.sh LianboAOld1 oldlianbo
+bash Tools/benchmark.sh LianboANew1 lianbo
+bash Tools/benchmark.sh LianboANew2 lianbo
+bash Tools/benchmark.sh LianboAOld2 oldlianbo
+for variant in Old New; do
+    base="Saved/Refine/LianboA$variant"
+    python3 -B Tools/frame_report.py --fixed-view --pool "${base}1.csv" "${base}2.csv"
+done
+```

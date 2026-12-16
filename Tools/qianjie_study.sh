@@ -18,8 +18,9 @@ case "${1:---qianjie}" in
     --tingpu) series=Tingpu; study=(-JinCiTingpuStudy -JinCiOldYingui) ;;
     --yingui) series=Yingui; study=(-JinCiYinguiStudy -JinCiOldShixi) ;;
     --shixi) series=Shixi; study=(-JinCiShixiStudy -JinCiOldChulan) ;;
-    --chulan) series=Chulan; study=(-JinCiChulanStudy) ;;
-    *) echo 'Use --qianjie, --huitan, --yuanjie, --fengsui, --taijing, --yindeng, --fenting, --zhijin, --yurun, --zemai, --baijie, --tingpu, --yingui, --shixi or --chulan'; exit 2 ;;
+    --chulan) series=Chulan; study=(-JinCiChulanStudy -JinCiOldLianbo) ;;
+    --lianbo) series=Lianbo; study=(-JinCiLianboStudy) ;;
+    *) echo 'Use --qianjie, --huitan, --yuanjie, --fengsui, --taijing, --yindeng, --fenting, --zhijin, --yurun, --zemai, --baijie, --tingpu, --yingui, --shixi, --chulan or --lianbo'; exit 2 ;;
 esac
 base=Saved/$series
 mkdir -p "$base"/{before,after}
@@ -40,6 +41,7 @@ for side in after before; do
         -JinCiPortraits "${args[@]}" -benchmark -fps=30 -seconds="$seconds" >"$log" 2>&1
     case "$series" in
         Yuanjie) grep 'JC_YUANJIE_END' "$log" ;;
+        Lianbo) grep 'JC_LIANBO_END' "$log" ;;
         Chulan) grep 'JC_CHULAN_END' "$log" ;;
         Shixi) grep 'JC_SHIXI_END' "$log" ;;
         Yingui) grep 'JC_YINGUI_END' "$log" ;;
@@ -56,7 +58,10 @@ for side in after before; do
     esac
     if grep -Eq 'JC_FAIL|Fatal error:|: Error:|Failed to compile Material|missing usage flag' "$log"; then exit 1; fi
 done
-if [[ $series == Chulan ]]; then
+if [[ $series == Lianbo ]]; then
+    python3 -B Tools/lianbo_check.py
+    node Tools/lianbo_motion.mjs
+elif [[ $series == Chulan ]]; then
     python3 -B Tools/chulan_check.py
     node Tools/chulan_motion.mjs
 elif [[ $series == Shixi ]]; then
@@ -126,6 +131,10 @@ elif [[ $series == Yindeng ]]; then
 elif [[ $series == Fenting ]]; then
     "$base/encode" "$base/after" "$take/compare.mp4" "$series" 270 --compare "$base/before" \
         '1.94　整院地被' '1.95　分庭'
+    mv "$take/compare.mp4" "$base/compare.mp4"
+elif [[ $series == Lianbo ]]; then
+    "$base/encode" "$base/after" "$take/compare.mp4" "$series" 270 --compare "$base/before" \
+        '1.103　原水面' '1.104　涟波'
     mv "$take/compare.mp4" "$base/compare.mp4"
 elif [[ $series == Chulan ]]; then
     "$base/encode" "$base/after" "$take/compare.mp4" "$series" 270 --compare "$base/before" \

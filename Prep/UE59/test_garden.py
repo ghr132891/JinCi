@@ -556,6 +556,20 @@ class GardenTest(unittest.TestCase):
             with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "巨鲵"):
                 check.inspect_newt("cistern", invalid)
 
+    def test_gate_water(self):
+        layer=line(0,"JC_LIANBO sheet=M_Lianbo x=1450.0 y=1925.0 lift=0.75 collision=0")
+        start=line(10,"JC_LIANBO_SHOW active=1 tide=-225.5")
+        end=line(16,"JC_LIANBO_SHOW active=0 tide=-709.1")
+        log=layer+start+end
+        check.inspect_lianbo("new",log,travel=True)
+        check.inspect_lianbo("old","",enabled=False)
+        for broken in ("",layer,layer+start,layer+end+start,log.replace("-225.5","-212.5"),
+                       log.replace("-709.1","-690.0"),log.replace("0.75","0.15"),log.replace("collision=0","collision=1")):
+            with self.assertRaises(ValueError):
+                check.inspect_lianbo("broken",broken,travel=True)
+        with self.assertRaises(ValueError):
+            check.inspect_lianbo("old",log,enabled=False)
+
     def test_canal_crest(self):
         cap=line(0,"JC_CHULAN roof=SM_Chulan top=-214.13 collision=0")
         check.inspect_chulan("new",cap)

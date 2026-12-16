@@ -687,6 +687,28 @@ void ACourtRunner::BeginPlay()
     PalaceActor->Build(Frame && Deck && JinCiGarden::Variant().Yindeng,
         ReturnFlights.Num()==4 && JinCiGarden::Variant().Yingui,
         JinCiGarden::Variant().Chulan ? BridgeFinish.Get() : nullptr);
+    if (Water && WaterLilies.IsValid() && PalaceActor->HasCanalShell() && JinCiGarden::Variant().Lianbo)
+    {
+        auto* Plane=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Plane.Plane"));
+        auto* Mirror=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Lianbo/M_Lianbo.M_Lianbo"));
+        if (Plane && Mirror)
+        {
+            auto* Film=PondDisplay(Water,Plane,true);
+            Film->SetCastShadow(false);
+            Film->SetAffectDistanceFieldLighting(false);
+            // Anchor to the 60 m pond, 7.5 mm above its opaque surface.
+            Film->SetRelativeLocation(FVector(1450./60.,1925./60.,53.125));
+            Film->SetWorldScale3D(FVector(19.3,20.2,1));
+            Film->SetMaterial(0,Mirror);
+            Film->SetHiddenInGame(true);
+            Film->PrecachePSOs();
+            CanalWater=Film;
+            CourtDecor.Add(Film);
+            UE_LOG(LogTemp,Display,TEXT("JC_LIANBO sheet=%s x=%.1f y=%.1f lift=%.2f collision=%d"),
+                *Mirror->GetName(),Film->GetComponentLocation().X,Film->GetComponentLocation().Y,
+                Film->GetComponentLocation().Z-WaterLilies->GetComponentLocation().Z,int(Film->GetCollisionEnabled()));
+        }
+    }
     Surface=GetWorld()->SpawnActor<AGateProcession>();
     Surface->Build();
     NotesActor=GetWorld()->SpawnActor<ARiverNotes>();
@@ -713,7 +735,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiChulanStudy")) ? 454 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiLianboStudy")) ? 455 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiChulanStudy")) ? 454 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiShixiStudy")) ? 453 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiYinguiStudy")) ? 452 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiTingpuStudy")) ? 451 :
@@ -867,6 +890,17 @@ void ACourtRunner::BeginPlay()
                 ArtCamera({2250,3630,4720},{3050,4010,4190},78);
             else ArtCamera({1860,3840,4620},{2900,3950,4800},54);
             UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=rafters ready=%d input=0 save=0"),int(Gallery && Gallery->Ready()));
+        }
+        else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiLianboBench")))
+        {
+            Progress.Phase=PondPhase::CrossingOpen;
+            Drain=Court::Duration*.72f;
+            Bells[0].Clean(100); Bells[1].Clean(100);
+            Sync();
+            if (auto* PC=Cast<APlayerController>(Controller))
+                if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+            ArtCamera({2060,1680,-390},{1660,2130,-640},61);
+            UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=mirror open=%d input=0 save=0"),int(Routes(Progress).MainGate));
         }
         else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiZemaiBench")) ||
                  FParse::Param(FCommandLine::Get(),TEXT("JinCiBaijieBench")) ||
@@ -1244,6 +1278,18 @@ void ACourtRunner::Sync()
                     if (auto* Patch=PatchRef.Get()) Patch->SetHiddenInGame(Patch->Bounds.GetBox().Max.Z<Tide);
                 for (auto& PatchRef:BankWeeds)
                     if (auto* Patch=PatchRef.Get()) Patch->SetHiddenInGame(Patch->Bounds.GetBox().Max.Z<Tide);
+                if (auto* Film=CanalWater.Get())
+                {
+                    const bool Submerged=Tide>=-219. || Tide<=-700.;
+                    if (Film->bHiddenInGame!=Submerged)
+                    {
+                        Film->SetHiddenInGame(Submerged);
+#if !UE_BUILD_SHIPPING
+                        if (Testing || Capturing)
+                            UE_LOG(LogTemp,Display,TEXT("JC_LIANBO_SHOW active=%d tide=%.2f"),int(!Submerged),Tide);
+#endif
+                    }
+                }
                 Leaves->SetHiddenInGame(Leaves->Bounds.GetBox().Max.Z<-700.);
                 if (auto* Beads=Dew.Get()) Beads->SetHiddenInGame(Tide<=-665.);
                 for (auto& RefStep:StairWater)
@@ -2742,29 +2788,32 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
 #if !UE_BUILD_SHIPPING
-    if (Stage==454)
+    if (Stage==454 || Stage==455)
     {
         const int Frame=TestInput++,Shot=Frame/120,Step=Frame%120;
-        const bool Fitted=JinCiGarden::Variant().Chulan;
+        const bool Mirror=Stage==455;
+        const bool Fitted=Mirror ? JinCiGarden::Variant().Lianbo : JinCiGarden::Variant().Chulan;
+        const TCHAR* Study=Mirror ? TEXT("Lianbo") : TEXT("Chulan");
         auto* PC=CastChecked<APlayerController>(Controller);
         if (Shot>=3)
         {
-            UE_LOG(LogTemp,Display,TEXT("JC_CHULAN_END frames=270"));
+            UE_LOG(LogTemp,Display,TEXT("JC_%s_END frames=270"),Mirror ? TEXT("LIANBO") : TEXT("CHULAN"));
             FPlatformMisc::RequestExit(false);
             return;
         }
         if (!Step)
         {
-            Progress.Phase=Shot==2 ? PondPhase::CrossingOpen : PondPhase::Exposed;
-            Drain=Shot==2 ? 0.f : Court::Duration;
+            Progress.Phase=(Shot==2 || Mirror) ? PondPhase::CrossingOpen : PondPhase::Exposed;
+            Drain=Shot==2 ? 0.f : Mirror ? Court::Duration*(Shot ? .72f : .61f) : Court::Duration;
             Bells[0].Clean(100); Bells[1].Clean(100);
             Sync();
-            SetActorLocationAndRotation(Shot ? FVector(-4200,0,505) : FVector(1450,1655,-542),
+            SetActorLocationAndRotation(Shot ? FVector(-4200,0,505) : Mirror ? FVector(1450,990,-210) : FVector(1450,1655,-542),
                 FRotator(0,90,0),false,nullptr,ETeleportType::TeleportPhysics);
             GetCharacterMovement()->StopMovementImmediately();
             if (Shot)
                 if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
-            if (Shot==1) ArtCamera({1880,1840,-91},{1450,2225,-315},64);
+            if (Shot==1 && Mirror) ArtCamera({2060,1680,-390},{1660,2130,-640},61);
+            else if (Shot==1) ArtCamera({1880,1840,-91},{1450,2225,-315},64);
             if (Shot==2) ArtCamera({1675,1345,235},{1450,2210,-450},58);
         }
         if (!Shot)
@@ -2776,8 +2825,15 @@ void ACourtRunner::TakeProof(float Dt)
         UpdatePieces();
         PalaceActor->TraceCanal(At,WaterLilies.IsValid() ? WaterLilies->GetComponentLocation().Z : -9999.,
                                 Routes(Progress).Underground);
-        const FString Folder=FPaths::ProjectSavedDir()/(Fitted ? TEXT("Chulan/after") : TEXT("Chulan/before"));
-        FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("Chulan_%04d.png"),At),false,false);
+        if (Mirror)
+        {
+            auto* Film=CanalWater.Get();
+            UE_LOG(LogTemp,Display,TEXT("JC_LIANBO_VIEW frame=%d active=%d z=%.2f yaw=%.2f"),
+                At,int(Film && Film->IsVisible() && !Film->bHiddenInGame),
+                Film ? Film->GetComponentLocation().Z : -9999.,PC->GetControlRotation().Yaw);
+        }
+        const FString Folder=FPaths::ProjectSavedDir()/Study/(Fitted ? TEXT("after") : TEXT("before"));
+        FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("%s_%04d.png"),Study,At),false,false);
         return;
     }
     if (Stage==452) { StudyCanal(Dt); return; }

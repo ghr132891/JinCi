@@ -87,7 +87,7 @@ private:
     bool CourtVisible=true,MovementFrozen=false;
     TArray<TWeakObjectPtr<UStaticMeshComponent>> CourtDecor,CourtShadows,GroveShadows;
     TArray<TWeakObjectPtr<UStaticMeshComponent>> Floodable, ReturnFlights, BedWeeds, BankWeeds;
-    TWeakObjectPtr<UStaticMeshComponent> WaterLilies,CypressTips;
+    TWeakObjectPtr<UStaticMeshComponent> WaterLilies,CypressTips,CanalWater;
     TWeakObjectPtr<UStaticMeshComponent> NearBank,FarBank,FarLilies,Dew;
     JinCiGarden::FPondRange PondRange;
     JinCi::FPondWake WaterContact;
