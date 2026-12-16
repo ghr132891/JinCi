@@ -13,12 +13,13 @@ sys.path.insert(0,str(root/'Tools'))
 import grove_source as g
 
 flags=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
-dongbai='--dongbai' in flags
+yinlin='--yinlin' in flags
+dongbai=yinlin or '--dongbai' in flags
 yunbai='--yunbai' in flags
 assert not (yunbai and dongbai)
 cezhi='--cezhi' in flags
 west=cezhi or '--west' in flags
-out=root/('Saved/Dongbai/mesh' if dongbai else 'Saved/Yunbai/mesh' if yunbai else 'Saved/Cezhi/mesh' if cezhi else 'Saved/Xibai/mesh' if west else 'Saved/Baixi')
+out=root/('Saved/Yinlin/mesh' if yinlin else 'Saved/Dongbai/mesh' if dongbai else 'Saved/Yunbai/mesh' if yunbai else 'Saved/Cezhi/mesh' if cezhi else 'Saved/Xibai/mesh' if west else 'Saved/Baixi')
 out.mkdir(parents=True,exist_ok=True)
 bpy.ops.object.select_all(action='DESELECT')
 manifest={}
@@ -229,8 +230,7 @@ for key,pieces in sorted(g.groups.items()):
     if yunbai or dongbai:
         if key in (('Ridge_E0','Ridge_E1') if dongbai else ('West_0','West_1')):
             import yunbai as outer
-            name,spec=outer.build(key,pieces,Mesh(),wood,sprout)
-            manifest[name]=spec
+            manifest.update(outer.build(key,pieces,Mesh(),wood,sprout,yinlin))
         continue
     if not key.startswith('Court_'): continue
     if west and not key.startswith('Court_0_'): continue
@@ -268,6 +268,6 @@ for key,pieces in sorted(g.groups.items()):
     dark=shade.export('SM_BaixiShade_'+suffix,True)
     manifest[suffix]=dict(trees=len(pieces),shoots=shoots,wood=wood_count,visible=bright,shade=dark)
     print('JC_BAIXI_BAKE',suffix,manifest[suffix],flush=True)
-assert len(manifest)==(2 if dongbai or yunbai or cezhi else 6)
+assert len(manifest)==(4 if yinlin else 2 if dongbai or yunbai or cezhi else 6)
 assert sum(x['trees'] for x in manifest.values())==(63 if dongbai else 18 if yunbai else 8 if cezhi else 33 if west else 71)
 (out/('parts.json' if dongbai or yunbai or west else 'tiles.json')).write_text(json.dumps(manifest,indent=2)+'\n')

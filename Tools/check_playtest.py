@@ -454,11 +454,19 @@ def inspect_west(name,log,*,enabled=True,cezhi=False):
     require(sorted(meshes)==(expected if enabled else []),f"{name} 西柏分区、投影或碰撞异常")
 
 
-def inspect_outer_crowns(name,log,enabled,*,east=False):
+def inspect_outer_crowns(name,log,enabled,*,east=False,yinlin=False,travel=False):
     expected=[f"JC_YUNBAI mesh=SM_Yunbai_West_{i} tips=M_BaixiTips shadow=1 collision=0" for i in range(2)]
     rows=re.findall(r"\bJC_YUNBAI [^\r\n]+",log)
     require(sorted(rows)==(expected if enabled else []),f"{name} 西墙树冠分区、材质、投影或碰撞异常")
-    ridge=[f"JC_DONGBAI mesh=SM_Dongbai_Ridge_E{i} tips=M_BaixiTips shadow=0 collision=0" for i in range(2)]
+    if travel and yinlin:
+        states=re.findall(r"\bJC_YINLIN_RANGE ([^\r\n]+)",log)
+        require(set(states)=={"visible=0 hide=0 low=0","visible=1 hide=1 low=0","visible=1 hide=0 low=1"},
+                f"{name} 离开庭院、入口遮挡或低枝恢复异常")
+    series="Yinlin" if yinlin else "Dongbai"
+    low=[f"JC_YINLIN low=SM_Yinlin_Ridge_E{i}_Low shadow=0 collision=0" for i in range(2)]
+    rows=re.findall(r"\bJC_YINLIN [^\r\n]+",log)
+    require(sorted(rows)==(low if yinlin else []) and (east or not yinlin),f"{name} 低枝分区、投影或碰撞异常")
+    ridge=[f"JC_DONGBAI mesh=SM_{series}_Ridge_E{i} tips=M_BaixiTips shadow=0 collision=0" for i in range(2)]
     rows=re.findall(r"\bJC_DONGBAI [^\r\n]+",log)
     require(sorted(rows)==(ridge if east else []),f"{name} 殿后柏林分区、材质、投影或碰撞异常")
 
@@ -810,7 +818,7 @@ def portraits():
     print(f"通过    {len(shots)} 张鱼沼、圣母殿、角色与怪物固定机位、沈汀正侧脸、闭眼、凝神与施印手势、跨阶着地、巨鲵三水位与划水、第三索解开后 {fall[0]} 秒的木伶坠落、邑姜闭目、披帛、落柱及第二潮同机位净水对照")
 
 
-def main(*, scene_only=False):
+def main(*, scene_only=False, yinlin=False):
     for name, walk, dive, order, used in (("run", "15 clues=1 pages=7", 0, "012", 3),
                                           ("sneak", "0 clues=2 pages=0", 1, "210", 2)):
         log = inspect_log(name, QINGWU_POND, PORTICO, "JC_OFFERING reachable=1", MIRE, "JC_WALK_COMPLETE lessons=" + walk,
@@ -831,7 +839,7 @@ def main(*, scene_only=False):
         inspect_bank(log,huitan=True,split=True,travel=True,xilan=True,chuiman=True,wangchi=True,qingwu=True)
         inspect_court_shadows(name,log,travel=True)
         inspect_grove(name,log,travel=True)
-        inspect_outer_crowns(name,log,True,east=True)
+        inspect_outer_crowns(name,log,True,east=True,yinlin=yinlin,travel=True)
         inspect_wake(name,log)
         inspect_yuanjie(name,log)
         inspect_fengsui(name,log,travel=True)
@@ -903,7 +911,7 @@ def main(*, scene_only=False):
     inspect_lianbo("proof",proof)
     inspect_court_shadows("proof",proof,travel=True)
     inspect_grove("proof",proof,travel=True)
-    inspect_outer_crowns("proof",proof,True,east=True)
+    inspect_outer_crowns("proof",proof,True,east=True,yinlin=yinlin)
     view = re.search(r"JC_LOFT_VIEW eye_x=([\d.]+) player_x=([\d.]+)", proof)
     require(view and 1496 < float(view[1]) < float(view[2])-100, "入场机位被高阁外墙遮挡或过于接近沈汀")
     require(proof.index("JC_LIGHT region=loft") < view.start() <
@@ -926,9 +934,9 @@ def main(*, scene_only=False):
 if __name__ == "__main__":
     if sys.argv[1:] == ["--portraits"]:
         portraits()
-    elif sys.argv[1:] == ["--scene"]:
-        main(scene_only=True)
+    elif sys.argv[1:] in (["--scene"],["--scene","--yinlin"]):
+        main(scene_only=True,yinlin="--yinlin" in sys.argv)
     elif not sys.argv[1:]:
         main()
     else:
-        raise SystemExit("Usage: python3 Tools/check_playtest.py [--portraits|--scene]")
+        raise SystemExit("Usage: python3 Tools/check_playtest.py [--portraits|--scene [--yinlin]]")

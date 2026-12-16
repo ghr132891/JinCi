@@ -731,6 +731,25 @@ class GardenTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             check.inspect_outer_crowns("legacy",west+east,True)
 
+    def test_hidden_boughs(self):
+        west=''.join(line(1,f"JC_YUNBAI mesh=SM_Yunbai_West_{i} tips=M_BaixiTips shadow=1 collision=0") for i in range(2))
+        east=''.join(line(1,f"JC_DONGBAI mesh=SM_Yinlin_Ridge_E{i} tips=M_BaixiTips shadow=0 collision=0") for i in range(2))
+        low=[line(1,f"JC_YINLIN low=SM_Yinlin_Ridge_E{i}_Low shadow=0 collision=0") for i in range(2)]
+        log=west+east+''.join(low)
+        check.inspect_outer_crowns("both",log,True,east=True,yinlin=True)
+        route=log+''.join(line(1,f"JC_YINLIN_RANGE visible={v} hide={h} low={l}")
+                          for v,h,l in [(0,0,0),(1,1,0),(1,0,1)])
+        check.inspect_outer_crowns("route",route,True,east=True,yinlin=True,travel=True)
+        with self.assertRaises(ValueError):
+            check.inspect_outer_crowns("route",route.replace('hide=1 low=0','hide=1 low=1'),
+                                       True,east=True,yinlin=True,travel=True)
+        for bad in (log.replace('_Low shadow=0','_Low shadow=1',1),log.replace('_Low shadow=0 collision=0','_Low shadow=0 collision=1',1),
+                    log.replace('SM_Yinlin_','SM_Dongbai_',1),west+east+low[0],log+low[1]):
+            with self.assertRaises(ValueError):
+                check.inspect_outer_crowns("bad",bad,True,east=True,yinlin=True)
+        with self.assertRaises(ValueError):
+            check.inspect_outer_crowns("legacy",log,True,east=True)
+
     def test_west_shrub_stems(self):
         ready=line(1,"JC_FENTING tiles=8 collision=0 originals=0")
         beds=[line(1,f"JC_GENPAN mesh=SM_Zhiya_{i} cast=0 collision=0") for i in range(3)]

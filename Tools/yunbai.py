@@ -79,7 +79,7 @@ def distant(mesh,face):
                                              (1.18,1),(.92,.48),(1.01,.48),(1.23,.94))])
 
 
-def build(key,pieces,mesh,wood,sprout):
+def build(key,pieces,mesh,wood,sprout,yinlin=False):
     east=key.startswith('Ridge_E')
     ranges=[]
     back=0
@@ -116,9 +116,15 @@ def build(key,pieces,mesh,wood,sprout):
     assert np.isfinite(xyz).all() and np.all(xyz[:,0]*(1 if east else -1)>4700)
     mesh.verts=xyz
     name=('SM_Dongbai_' if east else 'SM_Yunbai_')+key
+    expected=3624*(len(pieces)-back)+1860*back
+    if yinlin:
+        assert east
+        from yinlin import trim
+        name='SM_Yinlin_'+key
+        return trim(name,mesh,indices,counts,expected,len(pieces))
     count=mesh.export(name,False)
-    assert count==3624*(len(pieces)-back)+1860*back,(count,back)
+    assert count==expected,(count,expected)
     ue=xyz*(1,-1,1)
     print("JC_DONGBAI_BAKE" if east else "JC_YUNBAI_BAKE",name,len(pieces),count,"back",back,"growth",np.round(np.ptp(shapes,axis=0),3),flush=True)
-    return name,dict(trees=len(pieces),triangles=count,slots=['Bark','Spray'],
-                     bounds=[ue.min(axis=0).tolist(),ue.max(axis=0).tolist()])
+    return {name:dict(trees=len(pieces),triangles=count,slots=['Bark','Spray'],
+                      bounds=[ue.min(axis=0).tolist(),ue.max(axis=0).tolist()])}

@@ -156,12 +156,33 @@ void ACourtRunner::BeginPlay()
                 const bool East=JinCiGarden::Variant().Dongbai && Key.StartsWith(TEXT("Ridge_E"));
                 if (East || (JinCiGarden::Variant().Yunbai && Key.StartsWith(TEXT("West_"))))
                 {
-                    const TCHAR* Prefix=East ? TEXT("/Game/Dongbai/SM_Dongbai_") : TEXT("/Game/Yunbai/SM_Yunbai_");
-                    OuterCrown=LoadObject<UStaticMesh>(nullptr,*(Prefix+Key));
-                    if (OuterCrown && (OuterCrown->GetMaterialIndex(TEXT("Bark"))!=0 || !OuterCrown->GetMaterial(0) ||
-                        OuterCrown->GetMaterialIndex(TEXT("Spray"))!=1 || !OuterCrown->GetMaterial(1) ||
-                        OuterCrown->GetMaterial(1)->GetPathName()!=TEXT("/Game/Baixi/M_BaixiTips.M_BaixiTips")))
-                        OuterCrown=nullptr;
+                    auto LoadCrown=[](const FString& Path)->UStaticMesh*
+                    {
+                        auto* Mesh=LoadObject<UStaticMesh>(nullptr,*Path);
+                        if (!Mesh || Mesh->GetMaterialIndex(TEXT("Bark"))!=0 || !Mesh->GetMaterial(0) ||
+                            Mesh->GetMaterialIndex(TEXT("Spray"))!=1 || !Mesh->GetMaterial(1) ||
+                            Mesh->GetMaterial(1)->GetPathName()!=TEXT("/Game/Baixi/M_BaixiTips.M_BaixiTips"))
+                            return nullptr;
+                        return Mesh;
+                    };
+                    if (East && JinCiGarden::Variant().Yinlin && !Part->CastShadow)
+                    {
+                        const FString Root=TEXT("/Game/Yinlin/SM_Yinlin_")+Key;
+                        auto* Top=LoadCrown(Root);
+                        auto* Bottom=LoadCrown(Root+TEXT("_Low"));
+                        if (Top && Bottom)
+                        {
+                            OuterCrown=Top;
+                            auto* Low=PondDisplay(Part,Bottom);
+                            Low->SetCastShadow(false);
+                            Low->SetBoundsScale(1.02f);
+                            EastLow.Add(Low);
+                            UE_LOG(LogTemp,Display,TEXT("JC_YINLIN low=%s shadow=%d collision=%d"),
+                                *Bottom->GetName(),int(Low->CastShadow),int(Low->GetCollisionEnabled()));
+                        }
+                    }
+                    if (!OuterCrown)
+                        OuterCrown=LoadCrown((East ? TEXT("/Game/Dongbai/SM_Dongbai_") : TEXT("/Game/Yunbai/SM_Yunbai_"))+Key);
                 }
                 auto LoadTrimmed=[&]() { return LoadObject<UStaticMesh>(nullptr,*(TEXT("/Game/Xiuzhi/SM_Xiuzhi_")+Key)); };
                 if (auto* TrimmedGrove=OuterCrown ? OuterCrown : LoadTrimmed())
@@ -175,10 +196,11 @@ void ACourtRunner::BeginPlay()
                         UE_LOG(LogTemp,Display,TEXT("%s mesh=%s tips=%s shadow=%d collision=%d"),
                             East ? TEXT("JC_DONGBAI") : TEXT("JC_YUNBAI"),
                             *OuterCrown->GetName(),*OuterCrown->GetMaterial(1)->GetName(),int(View->CastShadow),int(View->GetCollisionEnabled()));
-                        if (FParse::Param(FCommandLine::Get(),East ? TEXT("JinCiDongbaiPair") : TEXT("JinCiYunbaiPair")) &&
+                        const bool Pair=East && FParse::Param(FCommandLine::Get(),TEXT("JinCiYinlinPair"));
+                        if ((Pair || FParse::Param(FCommandLine::Get(),East ? TEXT("JinCiDongbaiPair") : TEXT("JinCiYunbaiPair"))) &&
                             FParse::Param(FCommandLine::Get(),TEXT("JinCiBench")))
                         {
-                            if (auto* Previous=LoadTrimmed())
+                            if (auto* Previous=Pair ? LoadObject<UStaticMesh>(nullptr,*(TEXT("/Game/Dongbai/SM_Dongbai_")+Key)) : LoadTrimmed())
                             {
                                 auto* Control=PondDisplay(Part,Previous);
                                 Control->SetCastShadow(Part->CastShadow);
@@ -1001,7 +1023,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiDongbaiStudy")) ? 472 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiYinlinStudy")) ? 473 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiDongbaiStudy")) ? 472 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiQingwuStudy")) ? 471 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiWangchiStudy")) ? 470 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiChuimanStudy")) ? 469 :
@@ -2774,11 +2797,36 @@ void ACourtRunner::RefreshPond(bool Visible)
     FarLilies->SetVisibility(Visible && PondRange.PadsFar);
 }
 
+void ACourtRunner::RefreshBoughs(bool Visible)
+{
+    if (EastLow.IsEmpty()) return;
+    bool Hide=false;
+    if (Visible)
+    {
+        auto* PC=Cast<APlayerController>(Controller);
+        if (PC && PC->PlayerCameraManager)
+        {
+            const FVector Eye=PC->PlayerCameraManager->GetCameraLocation();
+            Hide=JinCiGarden::HideEastBoughs(Eye.X,Eye.Y,Eye.Z,LowHidden);
+        }
+    }
+    if (Visible==CourtVisible && Hide==LowHidden) return;
+    LowHidden=Hide;
+    for (auto& Ref:EastLow)
+        if (auto* Mesh=Ref.Get()) Mesh->SetVisibility(Visible && !Hide);
+#if !UE_BUILD_SHIPPING
+    if (FixedView || Testing || Capturing)
+        UE_LOG(LogTemp,Display,TEXT("JC_YINLIN_RANGE visible=%d hide=%d low=%d"),
+            int(Visible),int(Hide),int(EastLow[0]->IsVisible()));
+#endif
+}
+
 void ACourtRunner::Pose(float Dt)
 {
     const bool HomeShot=Hall && Boss.State==SanctumState::Finale && Boss.EndingTime>=7.f;
     const bool Exterior=(!Hall || HomeShot) && !Gallery && !Depth();
     const bool Visible=!WalkIn && (!Hall || HomeShot) && !Gallery && Depth()<2;
+    RefreshBoughs(Visible);
     if (Visible || Visible!=CourtVisible) RefreshPond(Visible);
     if (Visible!=CourtVisible)
     {
@@ -3847,9 +3895,10 @@ void ACourtRunner::TakeProof(float Dt)
         FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("%s_%04d.png"),Series,At),false,false);
         return;
     }
-    if ((Stage>=462 && Stage<=467) || Stage==472)
+    if ((Stage>=462 && Stage<=467) || Stage==472 || Stage==473)
     {
-        const bool East=Stage==472;
+        const bool RangeStudy=Stage==473;
+        const bool East=Stage==472 || RangeStudy;
         // Entrance, close detail, then follow the gallery or the hall eaves.
         // Allow the first courtyard exposure and reflection history to settle
         // after loading the western beds. Keep the other studies frame-exact.
@@ -3887,8 +3936,8 @@ void ACourtRunner::TakeProof(float Dt)
         }
         if (Shot==2)
         {
-            const FVector Target=East ? FVector(4700,980,1980) : FVector(-4650,-3440,534);
-            const FVector Eye=East ? FVector(1500,2570.-1230.*T,1610) : FVector(-2530.-530.*T,-3190,359);
+            const FVector Target=RangeStudy ? FVector(4500,0,1060) : East ? FVector(4700,980,1980) : FVector(-4650,-3440,534);
+            const FVector Eye=RangeStudy ? FVector(-2400.+1730.*T,80,620) : East ? FVector(1500,2570.-1230.*T,1610) : FVector(-2530.-530.*T,-3190,359);
             if (!Step) ArtCamera(Eye,Target,71);
             auto* Cam=CastChecked<ACameraActor>(PC->GetViewTarget());
             Cam->SetActorLocationAndRotation(Eye,(Target-Eye).Rotation());
@@ -3898,10 +3947,16 @@ void ACourtRunner::TakeProof(float Dt)
         const auto* Camera=Shot ? CastChecked<ACameraActor>(PC->GetViewTarget()) : nullptr;
         const FVector Eye=Camera ? Camera->GetActorLocation() : (East ? PC->PlayerCameraManager->GetCameraLocation() : GetActorLocation());
         UE_LOG(LogTemp,Display,TEXT("JC_XIBAI_VIEW frame=%d pos=%s yaw=%.3f"),At,*Eye.ToString(),PC->GetControlRotation().Yaw);
-        const TCHAR* Series=East ? TEXT("Dongbai") : Stage==467 ? TEXT("Yunbai") :
+        if (RangeStudy)
+        {
+            int32 Drawn=0;
+            for (const auto& Leaf:EastLow) Drawn+=Leaf->IsVisible();
+            UE_LOG(LogTemp,Display,TEXT("JC_YINLIN_VIEW frame=%d count=%d shown=%d"),At,EastLow.Num(),Drawn);
+        }
+        const TCHAR* Series=RangeStudy ? TEXT("Yinlin") : East ? TEXT("Dongbai") : Stage==467 ? TEXT("Yunbai") :
                             Stage==466 ? TEXT("Zhiya") : Stage==465 ? TEXT("Xiye") : Stage==464 ? TEXT("Genpan") :
                             Stage==463 ? TEXT("Cezhi") : TEXT("Xibai");
-        const bool New=East ? JinCiGarden::Variant().Dongbai : Stage==467 ? JinCiGarden::Variant().Yunbai :
+        const bool New=RangeStudy ? JinCiGarden::Variant().Yinlin : East ? JinCiGarden::Variant().Dongbai : Stage==467 ? JinCiGarden::Variant().Yunbai :
                        Stage==466 ? JinCiGarden::Variant().Zhiya :
                        Stage==465 ? JinCiGarden::Variant().Xiye : Stage==464 ? JinCiGarden::Variant().Genpan :
                        Stage==463 ? JinCiGarden::Variant().Cezhi : JinCiGarden::Variant().Xibai;

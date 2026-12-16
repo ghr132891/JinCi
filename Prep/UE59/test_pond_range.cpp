@@ -5,6 +5,30 @@
 
 int main()
 {
+    using JinCiGarden::HideEastBoughs;
+    assert(HideEastBoughs(-4594,84,674,false));
+    assert(!HideEastBoughs(5550,-3550,2200,true));
+    for (double sign : {-1.,1.})
+    {
+        assert(HideEastBoughs(-2200,sign*1049,650,false));
+        assert(!HideEastBoughs(-2200,sign*1110,650,false));
+        assert(HideEastBoughs(-2200,sign*1110,650,true));
+        assert(!HideEastBoughs(-2200,sign*1151,650,true));
+    }
+    for (double x : {-5550.,-1350.})
+    {
+        assert(HideEastBoughs(x,0,650,true));
+        assert(!HideEastBoughs(x,0,650,false));
+    }
+    assert(!HideEastBoughs(-5601,0,650,true));
+    assert(!HideEastBoughs(-1299,0,650,true));
+    for (double z : {275.,735.})
+    {
+        assert(HideEastBoughs(-2200,0,z,true));
+        assert(!HideEastBoughs(-2200,0,z,false));
+    }
+    assert(!HideEastBoughs(-2200,0,761,true));
+    assert(!HideEastBoughs(-2200,0,244,true));
     JinCiGarden::FPondRange Range;
     auto check = [&](double X,double Y,double Z,double Fov,double Tide,bool Bank,bool Pads)
     {

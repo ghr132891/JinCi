@@ -25,7 +25,9 @@ def verify_switches(text):
     bed = '-JinCiBedPair' in command
     bank = '-JinCiBankPair' in command
     xilan = '-JinCiXilanPair' in command
-    east = '-JinCiDongbaiPair' in command
+    trimmed = '-JinCiYinlinPair' in command
+    assert not trimmed or ('-JinCiOldYinlin' not in command and '-JinCiDongbaiPair' not in command)
+    east = trimmed or '-JinCiDongbaiPair' in command
     assert not east or '-JinCiOldDongbai' not in command
     wind = '-JinCiQingwuPair' in command
     assert not wind or '-JinCiOldQingwu' not in command
@@ -206,13 +208,17 @@ def load(path):
     yunbai = '-JinCiYunbaiPair' in text
     crest = '-JinCiWangchiPair' in text
     wind = '-JinCiQingwuPair' in text
-    east = '-JinCiDongbaiPair' in text
+    trimmed = '-JinCiYinlinPair' in text
+    east = trimmed or '-JinCiDongbaiPair' in text
     if crest or wind or east:
         from check_playtest import inspect_bank,inspect_stairs,inspect_court_shadows
         if east:
             from check_playtest import inspect_grove,inspect_outer_crowns
             inspect_grove('court',text)
-            inspect_outer_crowns('court',text,True,east=True)
+            inspect_outer_crowns('court',text,True,east=True,yinlin=trimmed)
+            if trimmed:
+                states=re.findall(r'JC_YINLIN_RANGE visible=(\d) hide=(\d) low=(\d)',text)
+                assert states and states[-1]==('1','1','0'),states
         inspect_bank(text,huitan=True,split=True,xilan=True,chuiman=True,wangchi=True,qingwu=wind or east)
         inspect_stairs('wangchi',text)
         inspect_court_shadows('wangchi',text)

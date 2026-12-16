@@ -4,6 +4,15 @@
 
 namespace JinCiGarden
 {
+    // Stay inside the conservative box tested in Tools/yinlin.py, with
+    // room to restore branches before the view clears the solid walls.
+    inline bool HideEastBoughs(double X,double Y,double Z,bool Hidden)
+    {
+        const double Margin=Hidden ? 0. : 100.;
+        return X>=-5600.+Margin && X<=-1300.-Margin && std::abs(Y)<=1150.-Margin &&
+               Z>=245.+Margin && Z<=760.-Margin*.5;
+    }
+
     // Eye and tide are in court cm. Measure the nearest foliage, not the
     // centre of a single 60 m mesh. Keep a dead band when crossing a limit.
     struct FPondRange

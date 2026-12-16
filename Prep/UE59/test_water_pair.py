@@ -176,6 +176,11 @@ class PairedCaptureTests(unittest.TestCase):
             log+=f'JC_WATER_PAIR block={i} mode={m} bound=1 material=M_Bark\n'
             log+=f'JC_WEST_PAIR whole={2*(1-m)} sectors={2*m} shadows=6\n'
         self.assertFalse(pair.verify_switches(log))
+        low=log.replace('-JinCiDongbaiPair','-JinCiYinlinPair')
+        self.assertFalse(pair.verify_switches(low))
+        for invalid in ['-JinCiDongbaiPair','-JinCiOldYinlin','-JinCiOldDongbai']:
+            with self.assertRaises(AssertionError):
+                pair.verify_switches(low.replace('-JinCiCourt',invalid))
         for old,new in [('sectors=2','sectors=1'),('whole=0','whole=1'),('M_Bark','M_Spray'),
                         ('pitch=-10','pitch=0'),('shadows=6','shadows=7'),
                         ('-JinCiCourt','-JinCiOldDongbai'),('-JinCiCourt','-JinCiYunbaiPair')]:

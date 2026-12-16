@@ -89,7 +89,9 @@ private:
     TArray<TWeakObjectPtr<UStaticMeshComponent>> Floodable, ReturnFlights, BedWeeds, BankWeeds;
     TWeakObjectPtr<UStaticMeshComponent> WaterLilies,CypressTips,CanalWater;
     TWeakObjectPtr<UStaticMeshComponent> FarBank,HighBank,FarLilies,Dew;
-    TArray<TWeakObjectPtr<UStaticMeshComponent>> NearBanks;
+    TArray<TWeakObjectPtr<UStaticMeshComponent>> NearBanks,EastLow;
+    bool LowHidden=false;
+    void RefreshBoughs(bool Visible);
 #if !UE_BUILD_SHIPPING
     bool ProfileHighBank=false;
     TWeakObjectPtr<UStaticMeshComponent> WholeBank;

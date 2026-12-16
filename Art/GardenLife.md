@@ -7,6 +7,50 @@
 - **南院**　草穗和浅色花灌木集中于水岸，三座小池外围用山石收边。两杯、石拱门与三块刻度碑前保留操作空间。
 - **主庭院**　以既有古柏为主，只为献殿台脚、廊下与池沿补少量地被，避开桥面和退水区域。
 
+## 1.122 隐林 · 殿后柏枝的遮挡实验
+
+**正常游玩沿用东柏。** 开发版加 `-JinCiYinlin` 可启用实验。复拍和性能对照命令会自动启用。六轮对照中，分组版的平均帧时和 P95 均较高，因此未设为默认，未将实验目录加入强制打包列表。
+
+献殿入口处，主殿和院墙挡住远坡的部分柏枝。两片东柏仍会提交这些枝条。本次实验将每一区分成两份。朝向庭院的部分常显，被墙挡住的整段小枝和叶簇可以按机位一起隐藏。树形、树位、叶片风动和材质沿用东柏。
+
+| 分区 | 常显三角面 | 受遮挡三角面 | 两组之和 |
+| --- | ---: | ---: | ---: |
+| Ridge_E0 | 82,022 | 3,958 | 85,980 |
+| Ridge_E1 | 69,486 | 4,050 | 73,536 |
+| 合计 | 151,508 | 8,008 | 159,516 |
+
+[分组脚本](../Tools/yinlin.py)从重建的东柏原始顶点出发。院墙内侧距中心 58.8 米，墙顶高 8.1 米。低于 7.8 米且整面位于 X 大于 59.3 米区域的枝叶，可以被四面围墙挡住。其余多边形按摄像机到顶点的连线，分别检查[圣母殿后墙和上层窗板](../Tools/jinci_art.py)的遮挡。一个面必须完整落在同一道遮挡物后方，且共用顶点的所有相邻面都满足遮挡条件，才允许隐藏。若以后调整院墙高度、窗板或殿身位置，需要重新核对这些范围。
+
+[几何校验](../Tools/yinlin_verify.py)将两组 FBX 合并后与原东柏 FBX 逐面比对，保留重复面的数量和三角形绕序。159,516 个三角面的顶点位置、贴图坐标、颜色、风动权重、法线与材质索引全部匹配。
+
+[机位判断](../Source/JinCi/PondRange.h)使用厘米。相机位于 X −5500 至 −1400、Y −1050 至 1050、Z 345 至 710 的范围内时，关闭两组低枝。离开稍大的范围（X −5600 至 −1300、Y −1150 至 1150、Z 245 至 760）后恢复。两次判断留出余量，减少边界附近反复切换。两组都关闭碰撞、导航影响和动态投影。[运行时](../Source/JinCi/Court.cpp)按区加载，任意半边缺失时回退到该区的完整东柏。开发参数 `-JinCiOldYinlin` 切回两区完整网格。
+
+### 同机位观察
+
+[验收脚本](../Tools/dongbai_check.py)对照前后各 270 帧。每版依次录制带界面的献殿入口、树冠近景和向圣母殿推进的镜头，每段 3 秒、30 帧每秒、1280 × 800。以 0 为首帧，入口两区低枝隐藏，树冠近景两区恢复。推近从 X −2400 开始，第 235 帧记录到两区低枝已恢复，镜头 X 约为 −1235。
+
+按 0 至 255 的灰度逐帧对比。入口每帧最多有 1 个像素相差至少 10 级，近景和推近均为 0 个。第 234 至 236 帧的全画面平均绝对差依次为 0.00125、0.00120、0.00119。录像在本地 `Saved/Yinlin/Yinlin.mp4` 和 `Saved/Yinlin/compare.mp4`。这些镜头只覆盖本次选定的路径。[入口性能](Performance.md)另列。
+
+### 复现
+
+从工程根目录执行。首条命令生成对照所需的东柏中间文件。导入工具默认只读，缺少隐林网格时将 `-JinCiYinlin` 改为 `-JinCiYinlinApply`。
+
+```bash
+set -e
+B="/Applications/Blender.app/Contents/MacOS/Blender"
+for flag in --dongbai --yinlin
+do
+    "$B" -b --factory-startup --disable-autoexec Art/JinCi_Detail.blend --python-exit-code 1 -P Tools/baixi.py -- "$flag"
+done
+"$B" -b --factory-startup --disable-autoexec --python-exit-code 1 -P Tools/yinlin_verify.py
+E="/Users/Shared/Epic Games/UE_5.9/Engine"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+    -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail -JinCiYinlin \
+    -run=pythonscript -script="$PWD/Tools/yunbai_import.py" \
+    -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+bash Tools/qianjie_study.sh --yinlin
+```
+
 ## 1.121 东柏 · 圣母殿后的树梢
 
 从献殿入口隔着鱼沼望向圣母殿，原先屋脊两侧有许多圆片状的树冠。侧向移动时，有些叶簇只剩一条薄线。沿用[原始场景](JinCi_Detail.blend)中的 63 个树位。这里的东侧指游戏坐标的正 X 方向，树位和高差按场景构图设计。
