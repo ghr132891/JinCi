@@ -3160,3 +3160,31 @@ bash Tools/benchmark.sh RongtaiCourt01 rongtai
 bash Tools/benchmark.sh RongtaiCourt02 rongtai
 bash Tools/benchmark.sh RongtaiOld02 oldrongtai
 ```
+
+## 1.130 听瓦 · 北院碑前近景
+
+2026 年 12 月 16 日，UE 5.9 Mac Development，Metal，1920 × 1080。机位 (−16308, 5600, 3784) 厘米，朝向 (−16100, 5900, 3604)，水平视野 58 度。每轮独立启动，录 520 帧，舍弃最初 120 帧。两组采用相反顺序，每版合计 1,600 个有效帧。机位固定，音频和输入关闭。
+
+| 轮次 | 平均帧时 ms | 帧 / 秒 | P95 ms | GPU ms | 游戏线程 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| TingwaOld01 | 12.89 | 77.61 | 14.10 | 12.38 | 1.32 |
+| TingwaCourt01 | 17.24 | 57.99 | 19.35 | 16.72 | 1.59 |
+| TingwaCourt02 | 16.47 | 60.70 | 20.17 | 15.90 | 1.71 |
+| TingwaOld02 | 12.09 | 82.70 | 12.87 | 11.61 | 1.11 |
+| TingwaCourt03 | 16.09 | 62.17 | 18.49 | 15.55 | 1.45 |
+| TingwaOld03 | 15.94 | 62.75 | 19.51 | 15.41 | 1.41 |
+| TingwaOld04 | 15.06 | 66.39 | 17.28 | 14.57 | 1.35 |
+| TingwaCourt04 | 16.26 | 61.51 | 19.40 | 15.72 | 1.44 |
+
+按原始帧时汇总，旧版平均 13.99 毫秒，新版 16.52 毫秒。第一组差 4.37 毫秒，第二组差 0.67 毫秒。新版第二次采集前 250 帧约 17 至 18 毫秒，最后 100 帧约 13 毫秒。相同机位内波动明显，独立进程均值差不能直接归因于瓦面几何。新版四轮的 P95 均超过 60 帧预算，近景仍有优化空间。
+
+另以 `JINCI_BENCH_GPU=1` 开启 GPU 分项计时，单独比较 TingwaOldGPU 与 TingwaCourtGPU。每版保留 400 帧，整帧均值分别 16.07 和 15.88 毫秒，未合入上表。按帧序对齐并剔除任一侧阴影或基础绘制缺失的时间戳后，396 对样本中 ShadowDepths 为 4.78 / 4.65 毫秒，Basepass 为 1.55 / 1.75 毫秒。暂保留投影。后续优先在同一进程切换两种瓦面，分离基础绘制与整机波动。
+
+复测时每次选择新标签，避免覆盖已有记录。
+
+```bash
+bash Tools/benchmark.sh TingwaOld05 oldtingwa
+bash Tools/benchmark.sh TingwaCourt05 tingwa
+JINCI_BENCH_GPU=1 bash Tools/benchmark.sh TingwaOldGPU2 oldtingwa
+JINCI_BENCH_GPU=1 bash Tools/benchmark.sh TingwaCourtGPU2 tingwa
+```

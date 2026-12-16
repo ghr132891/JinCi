@@ -117,6 +117,20 @@ const TCHAR* ACourtRunner::YardHint(bool Detail) const
                    Cups.Busy,Cups.Played,Cups.TargetSmall==3))
     {
     case YardCue::Listen:
+        if (WalkIn->HasListeningTiles())
+        {
+            if (ListeningTiles::Within(At.X,At.Y))
+            {
+                if (Quiet) return Detail ? TEXT("松开 Ctrl 试试疾步    ·    按 Tab 查看线索") :
+                    TEXT("缓行中，瓦声轻微");
+                return Detail ? TEXT("按住 Ctrl 缓行，放轻脚步    ·    按 Tab 查看线索") :
+                    TEXT("听听脚下的瓦声");
+            }
+            if (At.X>ListeningTiles::X(2)+34.4)
+                return Detail ? TEXT("沿院墙前行    ·    按 Tab 查看线索") : TEXT("穿过另一侧院门");
+            return Detail ? TEXT("走上碑前青瓦，按住 Ctrl 缓行    ·    按 Tab 查看线索") :
+                TEXT("走近碑前青瓦，听脚步回响");
+        }
         return Detail ? TEXT("按住 Ctrl 缓行，听听瓦声的变化    ·    按 Tab 查看线索") :
             TEXT("沿院墙前行，留意脚下瓦声");
     case YardCue::SeekCups:

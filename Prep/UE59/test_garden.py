@@ -830,6 +830,20 @@ class GardenTest(unittest.TestCase):
         self.assertNotIn((10,85120),totals)
         self.assertNotIn((2,29120),totals)
 
+    def test_tingwa(self):
+        walk=line(2,"JC_TEMPLE_WALK pieces=4419 supports=136 ready=1")
+        tiles=line(1,"JC_TINGWA tiles=20 mesh=SM_Tingwa voice=S_Tingwa slots=3 collision=0")
+        check.inspect_tingwa("old",walk,enabled=False)
+        check.inspect_tingwa("visit",(tiles+walk)*2)
+        for bad in ("",walk,tiles+walk*2,tiles*2+walk,
+                    tiles.replace("tiles=20","tiles=19")+walk,
+                    tiles.replace("S_Tingwa","None")+walk,
+                    tiles.replace("collision=0","collision=1")+walk):
+            with self.assertRaisesRegex(ValueError,"北院听瓦"):
+                check.inspect_tingwa("invalid",bad)
+        with self.assertRaises(ValueError):
+            check.inspect_tingwa("old",tiles+walk,enabled=False)
+
     def test_chengyan(self):
         walk=line(2,"JC_TEMPLE_WALK pieces=4459 supports=136 ready=1")
         eaves=line(1,"JC_CHENGYAN groups=1 galleries=4 material=M_Timber collision=0 shadow=0")

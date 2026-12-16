@@ -230,6 +230,14 @@ def inspect_paving(name, text):
             f"{name} 步道支撑或组件注册异常")
 
 
+def inspect_tingwa(name,text,*,enabled=True):
+    builds=text.count("JC_TEMPLE_WALK pieces=")
+    rows=re.findall(r"\bJC_TINGWA [^\r\n]+",text)
+    expected="JC_TINGWA tiles=20 mesh=SM_Tingwa voice=S_Tingwa slots=3 collision=0"
+    require(builds>0 and rows==([expected]*builds if enabled else []),
+            f"{name} 北院听瓦的数量、声音、材质槽或碰撞异常")
+
+
 def inspect_chengyan(name,text,*,enabled=True):
     builds=text.count("JC_TEMPLE_WALK pieces=")
     rows=re.findall(r"\bJC_CHENGYAN [^\r\n]+",text)
@@ -342,6 +350,7 @@ def inspect_log(name, *markers, zones=("walk", "court")):
         if name in ("run","sneak","proof"):
             inspect_quanyi(name,text)
             inspect_chengyan(name,text)
+            inspect_tingwa(name,text)
     if MIRE in markers:
         inspect_newt(name, text)
         inspect_tarn(name, text, levels=name in ("portraits","run","sneak"))

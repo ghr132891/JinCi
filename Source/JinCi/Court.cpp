@@ -1041,7 +1041,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiRongtaiStudy")) ? 478 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiTingwaStudy")) ? 479 :
+            FParse::Param(FCommandLine::Get(),TEXT("JinCiRongtaiStudy")) ? 478 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiBaishaoStudy")) ? 477 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiChengyanStudy")) ? 476 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiQuanyiStudy")) ? 475 :
@@ -1384,6 +1385,8 @@ void ACourtRunner::BeginPlay()
             {
                 UE_LOG(LogTemp,Display,TEXT("JC_TRACK paper frames=100"));
             }
+            else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiTingwaBench")))
+                ArtCamera({-16308,5600,3784},{-16100,5900,3604},58);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiRongtaiBench")))
                 ArtCamera({-15303,-4910,3662},{-15058,-4740,3624},55);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiBaishaoBench")))
@@ -2546,6 +2549,8 @@ void ACourtRunner::Advance(float Dt)
     {
         Reduce(Passage);
         LessonStep(Dt,Impact && Spirit.Aim==23);
+        WalkIn->UpdateTiles(GetActorLocation(),Passage<=0 && Move->IsMovingOnGround(),
+            GetVelocity().SizeSquared2D()>1.,Quiet,Volume,Dt);
         if (WalkIn->AdvanceMeasure(Dt))
         {
             const auto& Cups=WalkIn->Measure();
@@ -3813,6 +3818,71 @@ void ACourtRunner::TakeProof(float Dt)
         UE_LOG(LogTemp,Display,TEXT("JC_TABO_VIEW frame=%d x=%.2f z=%.2f warning=%d wet=%.3f drain=%.3f"),
             Frame-12,GetActorLocation().X,GetActorLocation().Z,int(WaterContact.Warning),Wet,Drain);
         FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("%s_%04d.png"),Huitan ? TEXT("Huitan") : Stairs ? TEXT("Qianjie") : TEXT("Tabo"),Frame-12),false,false);
+        return;
+    }
+    if (Stage==479)
+    {
+        auto* PC=CastChecked<APlayerController>(Controller);
+        const int32 Frame=TestInput++-90;
+        if (Frame==-90)
+        {
+            ReturnToStart(true);
+            OpenApproach(false);
+            SetActorLocationAndRotation({-16100,4900,3695},FRotator(0,78,0),false,nullptr,ETeleportType::TeleportPhysics);
+            PC->SetViewTarget(this);
+            PC->SetControlRotation(FRotator(-9,78,0));
+        }
+        if (Frame<0) return;
+        const int32 Shot=Frame/122,Step=Frame%122;
+        const bool New=JinCiGarden::Variant().Tingwa;
+        if (!WalkIn || WalkIn->HasListeningTiles()!=New)
+        {
+            UE_LOG(LogTemp,Error,TEXT("JC_FAIL listening tile setup"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        const FString Folder=FPaths::ProjectSavedDir()/(New ? TEXT("Tingwa/after") : TEXT("Tingwa/before"));
+        if (Shot==4 && Step>32)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_TINGWA_END frames=360 control=1"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        if (Shot==1 || Shot==2)
+        {
+            auto Key=[PC](FKey Code,bool Down)
+            {
+                PC->InputKey(FInputKeyEventArgs::CreateSimulated(Code,Down ? IE_Pressed : IE_Released,Down ? 1.f : 0.f));
+            };
+            if (Step==0)
+            {
+                GetCharacterMovement()->StopMovementImmediately();
+                SetActorLocationAndRotation({-16480,5869,3694},FRotator::ZeroRotator,false,nullptr,ETeleportType::TeleportPhysics);
+                PC->SetControlRotation(FRotator(-19,0,0));
+                if (Shot==2) Key(EKeys::LeftControl,true);
+            }
+            if (Step==36) Key(EKeys::W,true);
+            if (Step==(Shot==1 ? 74 : 117)) Key(EKeys::W,false);
+            Controls(*PC,Dt);
+            if (Step==121)
+            {
+                UE_LOG(LogTemp,Display,TEXT("JC_TINGWA_WALK shot=%d quiet=%d x=%.1f y=%.1f"),
+                    Shot,int(Quiet),GetActorLocation().X,GetActorLocation().Y);
+                if (Shot==2) Key(EKeys::LeftControl,false);
+            }
+        }
+        if (!Step && Shot==3)
+        {
+            if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+            SetActorHiddenInGame(true);
+            ArtCamera({-16308,5600,3784},{-16100,5900,3604},58);
+        }
+        if (!Step && Shot==4) ArtCamera({-16146,5690,3673},{-16100,5810,3603},48);
+        if (Step<32) return;
+        if (Step==32)
+            UE_LOG(LogTemp,Display,TEXT("JC_TINGWA_VIEW shot=%d eye=%s"),Shot,*PC->PlayerCameraManager->GetCameraLocation().ToString());
+        const FString File=Shot==4 ? FString(TEXT("North.png")) : FString::Printf(TEXT("Tingwa_%04d.png"),Shot*90+Step-32);
+        FScreenshotRequest::RequestScreenshot(Folder/File,false,false);
         return;
     }
     if (Stage>=475 && Stage<=478)

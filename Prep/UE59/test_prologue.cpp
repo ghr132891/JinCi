@@ -3,6 +3,7 @@
 #else
 #include "../../Source/JinCi/Prologue.h"
 #endif
+#include "../../Source/JinCi/ListeningTiles.h"
 #include <cassert>
 #include <cstdio>
 
@@ -10,6 +11,41 @@ using namespace JinCi;
 
 namespace
 {
+void TestListeningTiles()
+{
+    using T=ListeningTiles;
+    for (int j=0;j<4;++j)
+        for (int i=-2;i<=2;++i)
+        {
+            assert(T::Contact(T::X(i),T::Y(j))==5*j+i+2);
+            assert(T::Contact(T::X(i)+36,T::Y(j))<0);
+            assert(T::Contact(T::X(i),T::Y(j)+49)<0);
+        }
+    T quiet;
+    assert(quiet.Step(T::X(0),T::Y(0),true,false,.1)<0);
+    assert(quiet.Step(T::X(0),T::Y(0),true,true,.1)<0);
+    assert(quiet.Step(T::X(1),T::Y(0),false,true,.1)<0);
+    assert(quiet.Step(T::X(1),T::Y(0),true,true,.1)==3);
+    assert(quiet.Step(T::X(1)+36,T::Y(0),true,true,.01)<0);
+    assert(quiet.Step(T::X(1),T::Y(0),true,true,.01)<0);
+    assert(T::Within(T::X(1)+36,T::Y(0)));
+    assert(quiet.Step(T::X(1)+36,T::Y(0),true,true,.2)<0);
+    assert(quiet.Step(T::X(1),T::Y(0),true,true,.2)<0);
+    assert(T::Gain(true)<T::Gain(false));
+    for (int fps:{30,60,120})
+        for (double speed:{240.,600.})
+        {
+            T path;
+            int hits=0;
+            for (double x=T::X(-3);x<T::X(3);x+=speed/fps)
+            {
+                const int cell=path.Step(x,T::Y(1),true,true,1./fps);
+                if (cell>=0) { assert(cell==5+hits); ++hits; }
+            }
+            assert(hits==5);
+        }
+}
+
 void TestYardGuide()
 {
     for (double Y:{-2930.,0.,2930.})
@@ -197,6 +233,7 @@ void TestRates(int Hz)
 
 int main()
 {
+    TestListeningTiles();
     TestYardGuide();
     TestJournal();
     TestPractice();

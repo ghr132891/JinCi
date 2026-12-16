@@ -1,4 +1,6 @@
 #include "TempleWalk.h"
+#include "Sound/SoundWave.h"
+#include "Kismet/GameplayStatics.h"
 #include "ProfilingDebugging/CsvProfiler.h"
 #include "GardenEdition.h"
 #include "DistantRange.h"
@@ -966,15 +968,50 @@ void ATempleWalk::Build()
     // optional pair of ramps leads to the timber lookout on the far side.
     Place(Inscription,{-16104,6260,0},FVector(.84),Turn(-90));
     Solid({-16104,6260,159},{306,58,320});
+    UInstancedStaticMeshComponent* Listening=nullptr;
+    if (Style.Tingwa)
+    {
+        auto* Plate=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Tingwa/SM_Tingwa.SM_Tingwa"));
+        auto* TapSound=LoadObject<USoundWave>(nullptr,TEXT("/Game/Tingwa/S_Tingwa.S_Tingwa"));
+        if (Plate && TapSound)
+        {
+            TileVoice=TapSound;
+            Listening=NewObject<UInstancedStaticMeshComponent>(this);
+            Listening->SetupAttachment(RootComponent);
+            Listening->SetMobility(EComponentMobility::Movable);
+            Listening->SetCanEverAffectNavigation(false);
+            Listening->SetGenerateOverlapEvents(false);
+            Listening->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Listening->SetStaticMesh(Plate);
+            Listening->SetCastShadow(true);
+        }
+    }
     for (int I=-2;I<=2;++I)
     {
         for (int J=0;J<4;++J)
         {
-            const double X=-16100.+I*72., Y=5770.+J*99.;
+            const double X=JinCi::ListeningTiles::X(I), Y=JinCi::ListeningTiles::Y(J);
+            if (Listening)
+            {
+                // Alternate the orientation of worn rims and let the stones settle by a few mm.
+                const int Seed=(I+2)*7+J*3;
+                const double Yaw=(Seed%2)*180.+(Seed%5-2)*.22;
+                const FTransform Pose(Turn(Yaw),Base+FVector(X,Y,-.08*(Seed%6)));
+                Listening->AddInstance(Pose.GetRelativeTransform(Space));
+                continue;
+            }
             Box({X,Y,5},{66,93,10},SlateTrim);
             Box({X,Y,12},{16,77,6},InlaidJade);
             Place(RoundPost,{X,Y-38,13},{.18,.18,.06},FRotator(0,0,90).Quaternion(),Brass);
         }
+    }
+    if (Listening)
+    {
+        Listening->RegisterComponent();
+        Parts.Add(Listening);
+        UE_LOG(LogTemp,Display,TEXT("JC_TINGWA tiles=%d mesh=%s voice=%s slots=%d collision=%d"),
+            Listening->GetInstanceCount(),*Listening->GetStaticMesh()->GetName(),*TileVoice->GetName(),
+            Listening->GetNumMaterials(),int(Listening->GetCollisionEnabled()));
     }
     Box({-12650,6830,111},{2620,1360,222},Bank);
     Solid({-12650,6830,111},{2620,1360,222});
@@ -1045,7 +1082,7 @@ void ATempleWalk::Build()
     Solid({-10520,-5600,582},{190,774,156});
     for (double S : {-1.,1.}) Solid({-10520,-5600+S*328,244},{119,118,489});
 
-    int32 Instances=0;
+    int32 Instances=Listening ? Listening->GetInstanceCount() : 0;
     if (Lily)
     {
         auto* Mesh=NewObject<UInstancedStaticMeshComponent>(this);
@@ -1188,4 +1225,18 @@ void ATempleWalk::Build()
     if (Paved) UE_LOG(LogTemp,Display,TEXT("JC_QINGJIE strips=%d slabs=%d triangles=%d"),Strips,Slabs,40*Slabs);
     Built=true;
     UE_LOG(LogTemp,Display,TEXT("JC_TEMPLE_WALK pieces=%d supports=%d ready=%d"),Instances,GroundCount,Ready());
+}
+
+void ATempleWalk::UpdateTiles(FVector Position,bool Grounded,bool Moving,bool Slow,float Gain,float Dt)
+{
+    if (!TileVoice) return;
+    using Tiles=JinCi::ListeningTiles;
+    const int Cell=TileSteps.Step(Position.X,Position.Y,Grounded && FMath::Abs(Position.Z-3692.)<40.,Moving,Dt);
+    if (Cell<0) return;
+    const float Level=Gain*Tiles::Gain(Slow), Pitch=Tiles::Pitch(Cell);
+    if (Level>0.f)
+        UGameplayStatics::PlaySoundAtLocation(this,TileVoice,FVector(Tiles::X(Cell%5-2),Tiles::Y(Cell/5),3604.),Level,Pitch);
+#if !UE_BUILD_SHIPPING
+    UE_LOG(LogTemp,Display,TEXT("JC_TINGWA_STEP cell=%d quiet=%d gain=%.2f pitch=%.3f"),Cell,int(Slow),Level,Pitch);
+#endif
 }
