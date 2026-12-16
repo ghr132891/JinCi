@@ -556,6 +556,17 @@ class GardenTest(unittest.TestCase):
             with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "巨鲵"):
                 check.inspect_newt("cistern", invalid)
 
+    def test_bank_pockets(self):
+        pockets = "".join(line(0,f"JC_SHIXI mesh=SM_Shixi{i} top=-64{i}.10 collision=0") for i in range(8))
+        self.assertEqual(len(check.inspect_shixi("new",pockets)),8)
+        self.assertEqual(check.inspect_shixi("old","",enabled=False),[])
+        for broken in ("",pockets*2,pockets.replace("Shixi6","Shixi1"),
+                       pockets.replace("640.10","710.00"),pockets.replace("collision=0","collision=1")):
+            with self.assertRaises(ValueError):
+                check.inspect_shixi("broken",broken)
+        with self.assertRaises(ValueError):
+            check.inspect_shixi("old",pockets,enabled=False)
+
     def test_side_door_layout(self):
         door = line(0,"JC_YINGUI entry=X=1450.000 Y=2130.000 Z=-700.000 "
                       "exit=X=1450.000 Y=1890.000 Z=-700.000 range=174 "

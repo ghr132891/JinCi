@@ -490,6 +490,17 @@ def inspect_stairs(name,log, *, enabled=True):
     require(actual==(wanted if enabled else []),f"{name} 鱼沼踏步水面缺失、尺寸或碰撞异常")
 
 
+def inspect_shixi(name, log, *, enabled=True):
+    groups = re.findall(r"\bJC_SHIXI [^\r\n]+",log)
+    require(len(groups)==(8 if enabled else 0),f"{name} 岸脚网格装配数量异常")
+    tops=[]
+    for i,row in enumerate(groups):
+        match=re.fullmatch(rf"JC_SHIXI mesh=SM_Shixi{i} top=(-\d+\.\d+) collision=0",row)
+        require(match and -680<float(match[1])<-605,f"{name} 岸脚高度、顺序或碰撞异常")
+        tops.append(float(match[1]))
+    return tops
+
+
 def inspect_yingui(name, log, *, enabled=True):
     groups = re.findall(r"\bJC_YINGUI [^\r\n]+",log)
     layout = ("JC_YINGUI entry=X=1450.000 Y=2130.000 Z=-700.000 "
@@ -738,6 +749,7 @@ def main(*, scene_only=False):
         inspect_baijie(name,log)
         inspect_tingpu(name,log)
         inspect_yingui(name,log)
+        inspect_shixi(name,log)
         inspect_stairs(name,log)
         arrivals = re.findall(r"JC_WELL splash=1 t=(\d+\.\d+)", log)
         require(len(arrivals) == 1 and 1.244 <= float(arrivals[0]) <= 1.28 and
@@ -786,6 +798,7 @@ def main(*, scene_only=False):
     inspect_baijie("proof",proof)
     inspect_tingpu("proof",proof)
     inspect_yingui("proof",proof)
+    inspect_shixi("proof",proof)
     inspect_court_shadows("proof",proof,travel=True)
     inspect_grove("proof",proof,travel=True)
     view = re.search(r"JC_LOFT_VIEW eye_x=([\d.]+) player_x=([\d.]+)", proof)

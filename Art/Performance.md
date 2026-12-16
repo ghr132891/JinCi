@@ -2445,3 +2445,29 @@ for variant in Old New; do
     python3 -B Tools/frame_report.py --fixed-view --pool "${base}1.csv" "${base}2.csv"
 done
 ```
+
+## 1.102 石隙 · 鱼沼低水位岸脚
+
+苹果 M4、24 GB，UE 5.9 Mac Development，Metal，1920 × 1080 窗口。镜头在池底上方 109 厘米，以 65° 视场角斜看东北池壁。保留水宫侧洞、白阶、阶脚水草、飞梁湿痕与池底浅水，只切换八段岸脚。关闭界面、输入、存档、垂直同步和帧率上限。每轮取 520 帧中的后 400 帧，按旧、新、新、旧顺序采集，每版合并 800 帧。[退水与玩家视角复拍](GardenLife.md)另列。
+
+| 岸脚版本 | 平均帧时（毫秒） | FPS | P95（毫秒） | GPU（毫秒） | GPU 场景实例数 | 最长帧（毫秒） |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1.101 原岸脚 | 12.70 | 78.72 | 13.31 | 12.28 | 562 | 14.66 |
+| 1.102 石隙 | 12.85 | 77.80 | 13.20 | 12.43 | 570 | 14.13 |
+
+旧版两轮平均帧时为 12.63 和 12.77 毫秒，新版为 12.85 和 12.86 毫秒。合并后平均帧时和 GPU 帧时均增加 0.15 毫秒，GPU 场景实例增加 8 个。两版各 800 帧均未超过 16.67 毫秒。这个固定近景只覆盖退水后的岸脚，不能据此推算全程帧率。
+
+复测时用未占用的采集名。
+
+```bash
+set -e
+export JINCI_BENCH_OFFSCREEN=0
+bash Tools/benchmark.sh ShixiRepeatOld1 oldshixi
+bash Tools/benchmark.sh ShixiRepeatNew1 shixi
+bash Tools/benchmark.sh ShixiRepeatNew2 shixi
+bash Tools/benchmark.sh ShixiRepeatOld2 oldshixi
+for variant in Old New; do
+    base="Saved/Refine/ShixiRepeat$variant"
+    python3 -B Tools/frame_report.py --fixed-view --pool "${base}1.csv" "${base}2.csv"
+done
+```
