@@ -238,7 +238,7 @@ class GardenTest(unittest.TestCase):
 
     def log(self, body, rig="JC_PILGRIM mesh=SK_ShenTingMingche collision=0", columns=COLUMNS):
         path = check.PROOF / "route.txt"
-        body = body.replace("1173524", "1555208").replace("75156", "126108")
+        body = body.replace("1173524", "1559688").replace("75156", "126108")
         reeds = line(1, "JC_YEJU stems=118 flowers=118 buds=118") + GRASS.replace("M_QiyeLeaf", "M_YejuLeaf") + line(1, "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=165")
         reflection = SHOAL.replace("M_XiliWater", "M_QiuyingWater") + line(1, "JC_QIUYING pools=9 profile=1281x3 material=M_QiuyingWater")
         path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (reflection + PAVING + STREAMS + ROOTS + reeds + APRON + ROOFS + LAMPS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
@@ -807,6 +807,18 @@ class GardenTest(unittest.TestCase):
                     lights + line(2, "JC_YINDENG_SKIP original lights not found")):
             with self.assertRaisesRegex(ValueError, "水宫入口"):
                 check.inspect_yindeng("invalid", bad)
+
+    def test_baishao(self):
+        old=(CYPRESS + ROUTE).replace("1173524","1555208")
+        check.inspect_garden("old",old,("walk","court"),yeju=True)
+        check.inspect_garden("pine",old.replace("1555208","1559688"),("walk","court"),baishao=True)
+        with self.assertRaises(ValueError):
+            check.inspect_garden("missing",old,("walk","court"),baishao=True)
+        totals=check.canopy_totals()
+        self.assertIn((10,87360),totals)
+        self.assertIn((1,14560),totals)
+        self.assertNotIn((10,85120),totals)
+        self.assertNotIn((2,29120),totals)
 
     def test_chengyan(self):
         walk=line(2,"JC_TEMPLE_WALK pieces=4459 supports=136 ready=1")

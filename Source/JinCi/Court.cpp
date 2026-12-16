@@ -1041,7 +1041,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiChengyanStudy")) ? 476 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiBaishaoStudy")) ? 477 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiChengyanStudy")) ? 476 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiQuanyiStudy")) ? 475 :
               (FParse::Param(FCommandLine::Get(),TEXT("JinCiQingdaiStudy")) ||
                FParse::Param(FCommandLine::Get(),TEXT("JinCiCengluStudy"))) ? 474 :
@@ -1382,6 +1383,8 @@ void ACourtRunner::BeginPlay()
             {
                 UE_LOG(LogTemp,Display,TEXT("JC_TRACK paper frames=100"));
             }
+            else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiBaishaoBench")))
+                ArtCamera({-15800,-5310,3790},{-15058,-4740,3840},60);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiQuandengBench")))
                 ArtCamera({-30122,-328,3743},{-30300,-603,3678},53);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiYejuBench")))
@@ -3810,7 +3813,7 @@ void ACourtRunner::TakeProof(float Dt)
         FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("%s_%04d.png"),Huitan ? TEXT("Huitan") : Stairs ? TEXT("Qianjie") : TEXT("Tabo"),Frame-12),false,false);
         return;
     }
-    if (Stage==475 || Stage==476)
+    if (Stage>=475 && Stage<=477)
     {
         auto* PC=CastChecked<APlayerController>(Controller);
         const int32 Frame=TestInput++-90;
@@ -3831,12 +3834,15 @@ void ACourtRunner::TakeProof(float Dt)
         }
         const int32 Shot=Frame/122,Step=Frame%122;
         const bool TimberStudy=Stage==476;
-        const TCHAR* Series=TimberStudy ? TEXT("Chengyan") : TEXT("Quanyi");
-        const bool New=TimberStudy ? JinCiGarden::Variant().Chengyan : JinCiGarden::Variant().Quanyi;
+        const bool PineStudy=Stage==477;
+        const TCHAR* Series=PineStudy ? TEXT("Baishao") : TimberStudy ? TEXT("Chengyan") : TEXT("Quanyi");
+        const FString Tag=FString(Series).ToUpper();
+        const auto& Edition=JinCiGarden::Variant();
+        const bool New=PineStudy ? Edition.Baishao : TimberStudy ? Edition.Chengyan : Edition.Quanyi;
         const auto Folder=FPaths::ProjectSavedDir()/Series/(New ? TEXT("after") : TEXT("before"));
         if (Shot==4 && Step>32)
         {
-            UE_LOG(LogTemp,Display,TEXT("JC_%s_END frames=360 control=1"),TimberStudy ? TEXT("CHENGYAN") : TEXT("QUANYI"));
+            UE_LOG(LogTemp,Display,TEXT("JC_%s_END frames=360 control=1"),*Tag);
             FPlatformMisc::RequestExit(false);
             return;
         }
@@ -3844,24 +3850,32 @@ void ACourtRunner::TakeProof(float Dt)
         {
             if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
             SetActorHiddenInGame(true);
-            if (Shot==1) ArtCamera({-15420,-5870,3802},{-12500,-7300,3660},68);
-            if (Shot==2 && !TimberStudy) ArtCamera({-13230,-6800,3720},{-12200,-7000,3440},53);
-            if (Shot==3 && TimberStudy) ArtCamera({-17000,-8850,4020},{-15100,-8860,4690},70);
-            if (Shot==3 && !TimberStudy) ArtCamera({-12472,-6210,3733},{-12291,-6100,3604},57);
+            if (PineStudy)
+            {
+                if (Shot==1) ArtCamera({-15800,-5310,3790},{-15058,-4740,3840},60);
+                if (Shot==3) ArtCamera({-14820,-5165,3730},{-15058,-4740,3860},60);
+            }
+            else
+            {
+                if (Shot==1) ArtCamera({-15420,-5870,3802},{-12500,-7300,3660},68);
+                if (Shot==2 && !TimberStudy) ArtCamera({-13230,-6800,3720},{-12200,-7000,3440},53);
+                if (Shot==3 && TimberStudy) ArtCamera({-17000,-8850,4020},{-15100,-8860,4690},70);
+                if (Shot==3 && !TimberStudy) ArtCamera({-12472,-6210,3733},{-12291,-6100,3604},57);
+            }
             if (Shot==4) ArtCamera({-14380,3980,3770},{-12300,4120,3550},59);
         }
-        if (TimberStudy && Shot==2)
+        if ((TimberStudy || PineStudy) && Shot==2)
         {
             const double T=FMath::SmoothStep(0.,89.,double(Step-32));
-            const FVector Eye(-14400.+1020.*T,-8050.,4115.);
-            const FVector Aim(50.,-650.,98.);
+            const FVector Eye=PineStudy ? FVector(-15435,-5020.+450.*T,3847.) : FVector(-14400.+1020.*T,-8050.,4115.);
+            const FVector Aim=PineStudy ? FVector(-15058,-4740,3860)-Eye : FVector(50.,-650.,98.);
             if (!Step) ArtCamera(Eye,Eye+Aim,55);
             CastChecked<ACameraActor>(PC->GetViewTarget())->SetActorLocationAndRotation(Eye,Aim.Rotation());
         }
         if (Step<32) return;
         const int32 At=Shot*90+Step-32;
         if (Step==32)
-            UE_LOG(LogTemp,Display,TEXT("JC_%s_VIEW shot=%d eye=%s gauges=%d"),TimberStudy ? TEXT("CHENGYAN") : TEXT("QUANYI"),Shot,
+            UE_LOG(LogTemp,Display,TEXT("JC_%s_VIEW shot=%d eye=%s gauges=%d"),*Tag,Shot,
                 *PC->PlayerCameraManager->GetCameraLocation().ToString(),int(WalkIn->HasMeasures()));
         const FString File=Shot==4 ? FString(TEXT("North.png")) : FString::Printf(TEXT("%s_%04d.png"),Series,At);
         FScreenshotRequest::RequestScreenshot(Folder/File,false,false);

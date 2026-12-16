@@ -28,14 +28,16 @@ def require(ok, message):
 
 def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, old_shrubs=False,
                    old_roots=False, old_grass=False, old_litter=False, old_boughs=False, old_fans=False,
-                   old_bark=False, puying=False, qiuzhi=False, yeju=False, taijing=False):
+                   old_bark=False, puying=False, qiuzhi=False, yeju=False, taijing=False, baishao=False):
     # Replaying an earlier version disables all its successors too.
     versions = ((old_garden, LEGACY_GARDEN), (old_shrubs, QINGBO_GARDEN),
                 (old_roots, SUHEN_GARDEN), (old_grass, TAIGEN_GARDEN),
                 (old_litter, QINGLU_GARDEN), (old_boughs, LIANJING_GARDEN),
                 (old_fans, SHUYING_GARDEN), (old_bark, YUANCUI_GARDEN))
     geometry = next((scene for enabled, scene in versions if enabled), GARDEN)
-    if yeju:
+    if baishao:
+        geometry = {**geometry, "walk": (40, 1559688)}
+    elif yeju:
         geometry = {**geometry, "walk": (40, 1555208)}
     elif puying or qiuzhi:
         geometry = {**geometry, "walk": (40, 1453256 if qiuzhi else 1359704)}
@@ -160,8 +162,11 @@ def canopy_totals():
     # One folded evergreen spray drops four faces, as does a folded gold spray.
     # Each entry is a whole bed, in PlantBed order. Fewer than 2**10 subsets.
     totals = {(0, 0)}
-    for pine, gold in ((1,1),(1,0),(1,1),(1,1),(0,1),(2,0),(2,1),(2,1),(2,1),(1,1)):
-        totals |= {(count+1, saved+pine*4480+gold*3360) for count, saved in totals}
+    beds = ((1,1),(1,0),(1,1),(1,1),(0,1),(2,0),(2,1),(2,1),(2,1),(1,1))
+    for slot, (pine, gold) in enumerate(beds):
+        # The juniper at the south entrance has 560 additional folded sprays.
+        reduction = pine*4480 + gold*3360 + (560*4 if slot == 6 else 0)
+        totals |= {(count+1, saved+reduction) for count, saved in totals}
     return totals
 
 
@@ -318,7 +323,7 @@ def inspect_log(name, *markers, zones=("walk", "court")):
     require("JC_CHILONG meshes=8 collision=0 original=0 preserved=1" in text, f"{name} 盘龙柱显示或碰撞异常")
     inspect_hero(name, text)
     inspect_range(name, text)
-    inspect_garden(name, text, zones, puying=True, qiuzhi=True, yeju=True, taijing=True)
+    inspect_garden(name, text, zones, puying=True, qiuzhi=True, yeju=True, taijing=True, baishao=True)
     if "walk" in zones:
         inspect_paving(name, text)
         inspect_channels(name, text)

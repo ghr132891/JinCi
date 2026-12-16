@@ -3120,3 +3120,23 @@ bash Tools/benchmark.sh ChengyanCourt01 chengyan
 bash Tools/benchmark.sh ChengyanCourt02 chengyan
 bash Tools/benchmark.sh ChengyanOld02 oldchengyan
 ```
+
+## 1.127 柏梢 · 南院石灯旁的小柏
+
+2026 年 12 月 16 日，UE 5.9 Mac Development，Metal，1920 × 1080。机位 (−15800, −5310, 3790) 厘米，朝向 (−15058, −4740, 3840)，水平视野 60 度。四轮独立启动，每轮 520 帧，前 120 帧预热。两版都保留承檐梁架、三池水面和量泉机关，仅切换入口小柏的叶簇。
+
+| 轮次 | 平均帧时 ms | 帧 / 秒 | P95 ms | GPU ms | 游戏线程 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| BaishaoOld01 | 17.23 | 58.04 | 18.15 | 16.79 | 1.19 |
+| BaishaoCourt01 | 17.36 | 57.60 | 18.62 | 16.91 | 1.19 |
+| BaishaoCourt02 | 17.24 | 58.02 | 18.26 | 16.79 | 1.17 |
+| BaishaoOld02 | 17.84 | 56.04 | 19.34 | 17.39 | 1.44 |
+
+原版两轮平均约 17.54 毫秒，新版约 17.30 毫秒。差值小于原版的轮间波动 0.61 毫秒，无法据此判断提速。新版近景增加 4,480 个三角面，约占原步道植被总面数的 0.29%。远景树冠顶点和索引缓冲合计多占 537,600 字节。当前只测了这株小柏正面，全院同时增加侧梢时需要另测。
+
+```bash
+bash Tools/benchmark.sh BaishaoOld01 oldbaishao
+bash Tools/benchmark.sh BaishaoCourt01 baishao
+bash Tools/benchmark.sh BaishaoCourt02 baishao
+bash Tools/benchmark.sh BaishaoOld02 oldbaishao
+```

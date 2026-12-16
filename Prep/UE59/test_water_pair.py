@@ -359,12 +359,13 @@ class PairedCaptureTests(unittest.TestCase):
                 pair.verify_switches(log.replace(old, new, 1))
 
     def test_canopy_route(self):
-        log = ('JC_YUANCUI enabled=1 far=9 beds=10 saved=81760 changed=9 reset=1\n'
-               'JC_YUANCUI enabled=1 far=10 beds=10 saved=85120 changed=1 reset=0\n'
+        # Bring the lone gold bed into far view, then approach the south juniper.
+        log = ('JC_YUANCUI enabled=1 far=9 beds=10 saved=84000 changed=9 reset=1\n'
+               'JC_YUANCUI enabled=1 far=10 beds=10 saved=87360 changed=1 reset=0\n'
                'JC_YUANCUI enabled=1 far=9 beds=10 saved=72800 changed=1 reset=0\n')
         check_playtest.inspect_canopies('run', log)
-        for old, new in [('saved=81760', 'saved=1'), ('changed=1', 'changed=2'),
-                         ('far=10', 'far=8'), ('beds=10', 'beds=9'), ('saved=81760','saved=85120'), ('enabled=1', 'enabled=0')]:
+        for old, new in [('saved=84000', 'saved=1'), ('saved=87360', 'saved=85120'), ('changed=1', 'changed=2'),
+                         ('far=10', 'far=8'), ('beds=10', 'beds=9'), ('saved=84000','saved=87360'), ('enabled=1', 'enabled=0')]:
             with self.assertRaises(ValueError):
                 check_playtest.inspect_canopies('run', log.replace(old, new, 1))
 
