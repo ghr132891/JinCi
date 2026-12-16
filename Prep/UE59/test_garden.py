@@ -633,6 +633,11 @@ class GardenTest(unittest.TestCase):
         self.assertEqual(check.inspect_tingpu("new", plants), [-640.4,-641.4,-642.4,-643.4])
         self.assertEqual(check.inspect_tingpu("old", "", enabled=False), [])
         flowering=plants.replace("SM_Tingpu","SM_Zesui")
+        ranged=plants.replace("SM_Tingpu","SM_Suijing")
+        self.assertEqual(check.inspect_tingpu("ranged",ranged,ranges=True),[-640.4,-641.4,-642.4,-643.4])
+        for broken in (flowering,ranged.replace("Suijing3","Zesui3"),ranged.replace("collision=0","collision=1")):
+            with self.assertRaises(ValueError):
+                check.inspect_tingpu("broken",broken,ranges=True)
         self.assertEqual(check.inspect_tingpu("new",flowering,flowers=True),[-640.4,-641.4,-642.4,-643.4])
         for broken in (plants,flowering.replace("Zesui2","Tingpu2"),flowering.replace("collision=0","collision=1")):
             with self.assertRaises(ValueError):

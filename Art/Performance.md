@@ -2611,3 +2611,33 @@ for variant in Old New; do
     python3 -B Tools/frame_report.py --fixed-view --pool "${base}1.csv" "${base}2.csv"
 done
 ```
+
+## 1.108 穗径 · 白阶水草的自动细节层级
+
+2026-12-16，Apple M4，UE 5.9 Development，Metal，1920 × 1080 窗口。沿用泽穗的退水近景，机位 (1925, −1792, −650) 朝向 (1713, −1582, −671)，视场角 60°。四轮独立启动，每轮采集 520 帧，排除预热的 120 帧，每版合并 800 帧。
+
+| 版本 | 场景实例数 | 平均帧时 ms | FPS | P95 ms | 平均 GPU ms | 最长帧 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1.107 泽穗 | 571 | 16.71 | 59.86 | 19.00 | 16.05 | 90.07 |
+| 1.108 穗径 | 571 | 17.48 | 57.20 | 19.45 | 16.99 | 23.50 |
+
+旧、新、新、旧四轮平均帧时依次为 15.92、17.26、17.71、17.50 毫秒。两轮新版均慢于相邻旧版，合并后平均帧时增加约 0.77 毫秒，P95 增加 0.45 毫秒。超过 16.67 毫秒的帧数从 398 增至 649，近景仍未稳定达到 60 FPS。旧版首轮有一帧超过 90 毫秒，已保留。两轮旧版均值相差 1.58 毫秒，现有采样难以区分进程间波动和网格切换成本。四份 Metal 采集的 `RHI/PrimitivesDrawn` 和 `RHI/DrawCalls` 列均为零，无法据此计算实际绘制量。
+
+[穗径网格表和实机复拍](GardenLife.md)记录了资源面数和拉远过程。四组全部采用中景或远景时，三角面总数分别比近景少 45.1% 和 65.6%。本组固定机位数据只反映近景整帧成本，没有单独记录每组水草的实际细节级别，也未采集远景帧率。
+
+首次导入前，编辑器启动日志出现 13 条自动化断言错误。独立进程回读四份资产时记录了零错误、零警告。首次终战第二种组合的日志中出现 Concert 组件 CreationTimeInTicks 初始化错误，保留首次日志并用相同参数复测后通过，未放宽日志检查。
+
+使用新标签依次采集。
+
+```bash
+set -e
+export JINCI_BENCH_OFFSCREEN=0
+bash Tools/benchmark.sh RangeOld1 oldsuijing
+bash Tools/benchmark.sh RangeNew1 suijing
+bash Tools/benchmark.sh RangeNew2 suijing
+bash Tools/benchmark.sh RangeOld2 oldsuijing
+for variant in Old New; do
+    base="Saved/Refine/Range$variant"
+    python3 -B Tools/frame_report.py --fixed-view --pool "${base}1.csv" "${base}2.csv"
+done
+```

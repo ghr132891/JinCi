@@ -504,7 +504,7 @@ void ACourtRunner::BeginPlay()
             {
                 // Keep independent bounds and hide each patch while submerged.
                 auto Install=[&](const TCHAR* Set,const TCHAR* Code,int32 Count,auto& Target,
-                                 const UMaterialInterface* RequiredLeaf=nullptr)
+                                 const UMaterialInterface* RequiredLeaf=nullptr,int32 MinLODs=1)
                 {
                     TArray<UStaticMesh*,TInlineAllocator<8>> Groups;
                     for (int32 Index=0; Index<Count; ++Index)
@@ -512,6 +512,7 @@ void ACourtRunner::BeginPlay()
                         auto* Group=LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/%s/SM_%s%d"),Set,Set,Index));
                         if (!Group || Group->GetMaterialIndex(TEXT("Stone"))==INDEX_NONE ||
                             Group->GetMaterialIndex(TEXT("Leaf"))==INDEX_NONE) break;
+                        if (MinLODs>1 && Group->GetNumLODs()<MinLODs) break;
                         if (RequiredLeaf && Group->GetMaterial(Group->GetMaterialIndex(TEXT("Leaf")))!=RequiredLeaf) break;
                         Groups.Add(Group);
                     }
@@ -530,7 +531,11 @@ void ACourtRunner::BeginPlay()
                 // Never mix the two editions if one of the four patches is missing.
                 if (JinCiGarden::Variant().Zesui)
                     if (auto* Leaf=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Zesui/M_ZesuiLeaf.M_ZesuiLeaf")))
-                        Install(TEXT("Zesui"),TEXT("TINGPU"),4,BedWeeds,Leaf);
+                    {
+                        if (JinCiGarden::Variant().Suijing)
+                            Install(TEXT("Suijing"),TEXT("TINGPU"),4,BedWeeds,Leaf,3);
+                        if (BedWeeds.IsEmpty()) Install(TEXT("Zesui"),TEXT("TINGPU"),4,BedWeeds,Leaf);
+                    }
                 if (BedWeeds.IsEmpty()) Install(TEXT("Tingpu"),TEXT("TINGPU"),4,BedWeeds);
                 if (JinCiGarden::Variant().Shixi && BedWeeds.Num()==4)
                     Install(TEXT("Shixi"),TEXT("SHIXI"),8,BankWeeds);
@@ -750,7 +755,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiZesuiStudy")) ? 458 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiSuijingStudy")) ? 459 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiZesuiStudy")) ? 458 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiGongjiStudy")) ? 457 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiShoulanStudy")) ? 456 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiLianboStudy")) ? 455 :
@@ -2868,18 +2874,18 @@ void ACourtRunner::TakeProof(float Dt)
         return;
     }
     if (Stage==452) { StudyCanal(Dt); return; }
-    if (Stage==449 || Stage==450 || Stage==451 || Stage==453 || Stage==457 || Stage==458)
+    if (Stage==449 || Stage==450 || Stage==451 || Stage==453 || Stage==457 || Stage==458 || Stage==459)
     {
         const int Frame=TestInput++,Shot=Frame/120,TickInShot=Frame%120;
         auto* PC=CastChecked<APlayerController>(Controller);
-        const bool Flowers=Stage==458,Arch=Stage==457,Fringe=Stage==453;
+        const bool Ranges=Stage==459,Flowers=Stage==458 || Ranges,Arch=Stage==457,Fringe=Stage==453;
         const bool Weeds=Stage==451 || Arch || Flowers,Stairs=Stage==450;
         const auto& Edition=JinCiGarden::Variant();
-        const bool Fitted=Flowers ? Edition.Zesui : Arch ? Edition.Gongji :
+        const bool Fitted=Ranges ? Edition.Suijing : Flowers ? Edition.Zesui : Arch ? Edition.Gongji :
             Fringe ? Edition.Shixi : Weeds ? Edition.Tingpu : Stairs ? Edition.Baijie : Edition.Zemai;
-        const TCHAR* Study=Flowers ? TEXT("Zesui") : Arch ? TEXT("Gongji") :
+        const TCHAR* Study=Ranges ? TEXT("Suijing") : Flowers ? TEXT("Zesui") : Arch ? TEXT("Gongji") :
             Fringe ? TEXT("Shixi") : Weeds ? TEXT("Tingpu") : Stairs ? TEXT("Baijie") : TEXT("Zemai");
-        const TCHAR* Tag=Flowers ? TEXT("ZESUI") : Arch ? TEXT("GONGJI") :
+        const TCHAR* Tag=Ranges ? TEXT("SUIJING") : Flowers ? TEXT("ZESUI") : Arch ? TEXT("GONGJI") :
             Fringe ? TEXT("SHIXI") : Weeds ? TEXT("TINGPU") : Stairs ? TEXT("BAIJIE") : TEXT("ZEMAI");
         if (Shot>=3)
         {
@@ -2903,13 +2909,24 @@ void ACourtRunner::TakeProof(float Dt)
             else if (Shot==1 && Weeds) ArtCamera({1970,-1830,-604},{1700,-1470,-669},64);
             if (Shot==1 && Fringe) ArtCamera({1190,2675,-591},{1535,2920,-667},65);
             if (Shot==1 && !Stairs && !Weeds && !Fringe) ArtCamera({980,-1050,-569},{52,15,-672},72);
-            if (Shot==2 && Flowers) ArtCamera({2070,-1750,-399},{1690,-1555,-675},51);
+            if (Shot==2 && Ranges) ArtCamera({2070,-1750,-399},{1690,-1555,-675},72);
+            else if (Shot==2 && Flowers) ArtCamera({2070,-1750,-399},{1690,-1555,-675},51);
             else if (Shot==2 && Fringe) ArtCamera({980,1730,480},{1700,2880,-680},64);
             else if (Shot==2) ArtCamera({2680,-2410,660},{1220,-1210,-680},63);
         }
         const double T=FMath::Clamp(double(TickInShot-30)/89.,0.,1.);
         if (!Shot) PC->SetControlRotation(FRotator(-23,(Fringe ? 40 : 128)+(Fringe ? 38 : 22)*FMath::SmoothStep(0.,1.,T),0));
-        if (Shot==2)
+        if (Shot==2 && Ranges)
+        {
+            // Keep the same patch in frame as UE selects the mesh detail.
+            const FVector Target(1690,-1555,-675);
+            const FVector Eye=FMath::Lerp(FVector(2070,-1750,-399),FVector(2680,-2410,3170),T);
+            auto* Dolly=CastChecked<ACameraActor>(PC->GetViewTarget());
+            Dolly->SetActorLocationAndRotation(Eye,(Target-Eye).Rotation());
+            if (TickInShot>=30)
+                UE_LOG(LogTemp,Display,TEXT("JC_SUIJING_EYE step=%d eye=%s"),TickInShot-30,*Dolly->GetActorLocation().ToString());
+        }
+        else if (Shot==2)
         {
             Drain=Court::Duration*(Stairs ? T : .68+.32*T);
             Sync();

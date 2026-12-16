@@ -8,9 +8,11 @@ parser=argparse.ArgumentParser(description=__doc__)
 mode=parser.add_mutually_exclusive_group()
 mode.add_argument('--gongji',action='store_true')
 mode.add_argument('--zesui',action='store_true')
+mode.add_argument('--suijing',action='store_true')
 options=parser.parse_args()
-flowers,arch=options.zesui,options.gongji
-series='Zesui' if flowers else 'Gongji' if arch else 'Tingpu'
+ranges=options.suijing
+flowers,arch=options.zesui or ranges,options.gongji
+series='Suijing' if ranges else 'Zesui' if flowers else 'Gongji' if arch else 'Tingpu'
 tag=series.upper()
 base=Path(__file__).resolve().parents[1]/'Saved'/series
 records=[]
@@ -29,7 +31,8 @@ for side in ('before','after'):
     qa.inspect_yurun(side,log)
     qa.inspect_zemai(side,log)
     qa.inspect_baijie(side,log)
-    tops=qa.inspect_tingpu(side,log,enabled=flowers or arch or side=='after',flowers=flowers and side=='after')
+    tops=qa.inspect_tingpu(side,log,enabled=flowers or arch or side=='after',
+                          flowers=ranges or (flowers and side=='after'),ranges=ranges and side=='after')
     if arch or flowers:
         qa.inspect_gongji(side,log,enabled=flowers or side=='after')
         qa.inspect_yingui(side,log)
@@ -47,6 +50,14 @@ for side in ('before','after'):
     if flowers:
         eye='X=1925.000 Y=-1792.000 Z=-650.000 target=X=1713.000 Y=-1582.000 Z=-671.000 fov=60.0'
         water='X=2070.000 Y=-1750.000 Z=-399.000 target=X=1690.000 Y=-1555.000 Z=-675.000 fov=51.0'
+    if ranges:
+        water='X=2070.000 Y=-1750.000 Z=-399.000 target=X=1690.000 Y=-1555.000 Z=-675.000 fov=72.0'
+        dolly=re.findall(r'JC_SUIJING_EYE step=(\d+) eye=X=([-\d.]+) Y=([-\d.]+) Z=([-\d.]+)',log)
+        qa.require(len(dolly)==90,side+' 拉远采样缺帧')
+        for j,(step,x,y,z) in enumerate(dolly):
+            expected=(2070+610*j/89,-1750-660*j/89,-399+3569*j/89)
+            qa.require(int(step)==j and all(abs(float(a)-b)<.01 for a,b in zip((x,y,z),expected)),
+                       f'{side} 拉远位置异常 {j}')
     qa.require(views==[eye,water],
                side+' 阶脚或俯视机位异常')
     rows=re.findall(rf'JC_{tag}_VIEW frame=(\d+) shot=(\d) tide=([-\d.]+) yaw=([-\d.]+) material=([-\d.]+)',log)
@@ -56,7 +67,7 @@ for side in ('before','after'):
     poses=[]
     for i,(at,shot,tide,yaw,material) in enumerate(rows):
         f=(i%90)/89
-        t=.68+.32*f if i>=180 else 1.
+        t=.68+.32*f if i>=180 and not ranges else 1.
         level=125-955*t*t*(3-2*t)
         angle=128+22*f*f*(3-2*f) if i<90 else 150
         value=level
