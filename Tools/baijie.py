@@ -45,8 +45,8 @@ def medallion(x,y,z):
     stone.col(x,y,z+.48,z+1.5,2.8,'B2A37B','Stone',8)
 
 
-def flight():
-    geo.joint('BaijieFlight',(0,0,0))
+def flight(name='BaijieFlight',*,fillets=True):
+    geo.joint(name,(0,0,0))
     for i in range(25):
         y,z=60*i,28*i-672
         # The original 470 x 60 x 70 cm collision cube stays in the level.
@@ -60,6 +60,7 @@ def flight():
             stone.box((x,y+28.8,z-8.1),(34.3,61.4,20.2),'B6AF99','Stone',1.76)
             stone.box((x,y+27,z+2.4),(34.8,59,4.6),'E1D7C3' if step else 'CEC7B6','Stone',1.15)
             if step:medallion(x,y+22,z+4.65)
+            if not fillets: continue
             # A narrow recessed-looking fillet returns along the cheeks.
             stone.box((side*234.5,y+30,z-21),(3,57,4),'676F64','Stone',.54)
             stone.box((side*233.8,y+30,z-61),(4,57,7),'AAA48F','Stone',.93)

@@ -9,7 +9,7 @@ ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 out=Saved/Lianjing
 view=(-JinCiQuantingBench -JinCiJianboBench)
 case "${2:-water}" in
-    mirror) args=(-JinCiMirrorPair); view=(-JinCiLianboBench); out=Saved/Shoulan ;;
+    mirror) args=(-JinCiMirrorPair); view=(-JinCiLianboBench -JinCiOldGongji); out=Saved/Shoulan ;;
     water) args=(-JinCiWaterPair) ;;
     shadows) args=(-JinCiShadowPair) ;;
     track) args=(-JinCiShadowPair -JinCiTrackPair) ;;

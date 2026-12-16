@@ -1,13 +1,19 @@
 """Compare weed visibility, pond height and camera poses across both captures."""
+import argparse
 import re
 from pathlib import Path
 import check_playtest as qa
 
-base=Path(__file__).resolve().parents[1]/'Saved/Tingpu'
+parser=argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--gongji',action='store_true')
+arch=parser.parse_args().gongji
+series='Gongji' if arch else 'Tingpu'
+tag=series.upper()
+base=Path(__file__).resolve().parents[1]/'Saved'/series
 records=[]
 for side in ('before','after'):
     log=(base/(side+'.log')).read_text(errors='replace')
-    qa.require('JC_TINGPU_END frames=270' in log and 'LogExit: Exiting.' in log,side+' 缺结束标记')
+    qa.require(f'JC_{tag}_END frames=270' in log and 'LogExit: Exiting.' in log,side+' 缺结束标记')
     qa.require(not any(tag in log for tag in ('JC_FAIL','Fatal error:',': Error:','Failed to compile Material')),
                side+' 引擎报告错误')
     qa.require('JC_READY 13 linked pieces' in log and
@@ -20,18 +26,26 @@ for side in ('before','after'):
     qa.inspect_yurun(side,log)
     qa.inspect_zemai(side,log)
     qa.inspect_baijie(side,log)
-    tops=qa.inspect_tingpu(side,log,enabled=side=='after')
+    tops=qa.inspect_tingpu(side,log,enabled=arch or side=='after')
+    if arch:
+        qa.inspect_gongji(side,log,enabled=side=='after')
+        qa.inspect_yingui(side,log)
+        qa.inspect_shixi(side,log)
+        qa.inspect_chulan(side,log)
+        qa.inspect_lianbo(side,log)
     qa.inspect_grove(side,log)
     qa.inspect_court_shadows(side,log)
     qa.inspect_bank(log,huitan=True)
     qa.inspect_stairs(side,log)
     views=re.findall(r'JC_ART_CAMERA eye=([^\r\n]+)',log)
-    qa.require(views==['X=1970.000 Y=-1830.000 Z=-604.000 target=X=1700.000 Y=-1470.000 Z=-669.000 fov=64.0',
+    eye=('X=2150.000 Y=-1568.000 Z=-625.000 target=X=1670.000 Y=-1480.000 Z=-654.000 fov=59.0' if arch else
+         'X=1970.000 Y=-1830.000 Z=-604.000 target=X=1700.000 Y=-1470.000 Z=-669.000 fov=64.0')
+    qa.require(views==[eye,
                        'X=2680.000 Y=-2410.000 Z=660.000 target=X=1220.000 Y=-1210.000 Z=-680.000 fov=63.0'],
                side+' 阶脚或俯视机位异常')
-    rows=re.findall(r'JC_TINGPU_VIEW frame=(\d+) shot=(\d) tide=([-\d.]+) yaw=([-\d.]+) material=([-\d.]+)',log)
+    rows=re.findall(rf'JC_{tag}_VIEW frame=(\d+) shot=(\d) tide=([-\d.]+) yaw=([-\d.]+) material=([-\d.]+)',log)
     qa.require(len(rows)==270,side+' 复拍缺帧')
-    visible=re.findall(r'JC_TINGPU_SHOW frame=(\d+) mask=(\d+)',log)
+    visible=re.findall(rf'JC_{tag}_SHOW frame=(\d+) mask=(\d+)',log)
     qa.require(len(visible)==270,side+' 缺少水草可见性读数')
     poses=[]
     for i,(at,shot,tide,yaw,material) in enumerate(rows):
@@ -49,7 +63,7 @@ for side in ('before','after'):
     records.append((views,poses))
     qa.PROOF=base/side
     start=(qa.PROOF/'started').stat().st_mtime_ns
-    frames={qa.inspect_frame(f'Tingpu_{i:04d}',start,(1280,800)) for i in range(270)}
+    frames={qa.inspect_frame(f'{series}_{i:04d}',start,(1280,800)) for i in range(270)}
     qa.require(len(frames)==270,side+' 画面重复')
     print(side,'270 frames, weeds, tide and camera')
 qa.require(records[0]==records[1],'两组机位或水位不同')

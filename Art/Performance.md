@@ -2557,3 +2557,29 @@ bash Tools/water_pair.sh GateB mirror
 bash Tools/water_pair.sh GateC mirror
 python3 -B Tools/water_pair.py Saved/Shoulan/Gate{A,B,C}.csv
 ```
+
+## 1.106 拱基 · 白阶侧面与透水小拱
+
+2026-12-16，Apple M4，UE 5.9 Development，Metal，1920 × 1080 窗口。固定相机 (2150, −1568, −625) 朝向 (1670, −1480, −654)，视场角 59°。低水位，四处白阶和阶边水草已露出。每轮单独启动并采集 520 帧，略过前 120 帧，每版合并 800 帧。仅切换白阶网格。两版均使用收澜材质配置和相同的灯光设置。
+
+| 版本 | 单座三角面 | 场景实例数 | 平均帧时 ms | FPS | P95 ms | 平均 GPU ms | 最大帧时 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1.105 白阶 | 20,616 | 571 | 25.58 | 39.09 | 29.06 | 24.86 | 86.51 |
+| 1.106 拱基 | 18,196 | 571 | 25.31 | 39.52 | 28.92 | 24.68 | 51.17 |
+
+旧、新、新、旧四轮平均帧时依次为 25.23、25.25、25.36、25.93 毫秒。新版平均少 0.27 毫秒，比旧版两次采集之间的差值小。两版均有 799 帧超过 16.67 毫秒，无法认定有稳定提速或解决了偶发长帧。四座合计减少 9,680 个三角面，仍使用各自原来的组件数量和单个材质槽。此表只覆盖拱口近景。画面变化和回访检查见[白阶拱基](Detail.md)。
+
+复测时使用未占用的采集名。
+
+```bash
+set -e
+export JINCI_BENCH_OFFSCREEN=0
+bash Tools/benchmark.sh ArchOld1 oldgongji
+bash Tools/benchmark.sh ArchNew1 gongji
+bash Tools/benchmark.sh ArchNew2 gongji
+bash Tools/benchmark.sh ArchOld2 oldgongji
+for variant in Old New; do
+    base="Saved/Refine/Arch$variant"
+    python3 -B Tools/frame_report.py --fixed-view --pool "${base}1.csv" "${base}2.csv"
+done
+```

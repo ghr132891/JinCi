@@ -556,6 +556,24 @@ class GardenTest(unittest.TestCase):
             with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "巨鲵"):
                 check.inspect_newt("cistern", invalid)
 
+    def test_stair_arch(self):
+        flight=line(0,"JC_GONGJI mesh=SM_GongjiFlight flights=4 aligned=100 collision=0")
+        check.inspect_gongji("current",flight)
+        route=(flight+line(1,"JC_DRAINED")+line(2,"JC_RUBBING id=3 count=4 new=1")+
+               line(2,"JC_RUBBING id=3 count=4 new=0")+line(2,"JC_STEP 28 X=1625.0 Y=-1900.0 Z=-607.85"))
+        check.inspect_gongji("run",route,revisit=True)
+        for a,b in (("JC_DRAINED",""),("new=0","new=1"),("count=4","count=5"),
+                    ("1625.0","1545.0"),("-607.85","-589.1")):
+            with self.assertRaises(ValueError):
+                check.inspect_gongji("run",route.replace(a,b),revisit=True)
+        check.inspect_gongji("original","",enabled=False)
+        for invalid in ("",flight+flight,flight.replace("Gongji","Baijie"),flight.replace("=4","=3"),
+                        flight.replace("100","99"),flight.replace("collision=0","collision=1")):
+            with self.assertRaisesRegex(ValueError,"拱基"):
+                check.inspect_gongji("broken",invalid)
+        with self.assertRaises(ValueError):
+            check.inspect_gongji("original",flight,enabled=False)
+
     def test_gate_water(self):
         layer=line(0,"JC_LIANBO sheet=M_Shoulan x=1450.0 y=1925.0 lift=0.75 collision=0")
         start=line(10,"JC_LIANBO_SHOW active=1 tide=-225.5")

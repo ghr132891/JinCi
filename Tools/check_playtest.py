@@ -539,6 +539,23 @@ def inspect_tingpu(name, log, *, enabled=True):
     return tops
 
 
+def inspect_gongji(name, log, *, enabled=True, revisit=False):
+    installed=re.findall(r"\bJC_GONGJI [^\r\n]+",log)
+    expected=["JC_GONGJI mesh=SM_GongjiFlight flights=4 aligned=100 collision=0"] if enabled else []
+    require(installed==expected,f"{name} 白阶拱基、踏步对齐或碰撞异常")
+    if revisit:
+        # The isolated return test places the runner 95 cm west of the stand.
+        # Check both uses and the actual landing against NearPage's 175 cm range.
+        uses=list(re.finditer(r"\bJC_RUBBING id=3 count=(\d+) new=(\d+)\b",log))
+        require([m.groups() for m in uses]==[('4','1'),('4','0')],f"{name} 飞梁桥墩拓印缺失或重复计数")
+        step=re.search(r"\bJC_STEP 28 X=([-\d.]+) Y=([-\d.]+) Z=([-\d.]+)",log)
+        require(step and 0<=log.find('JC_DRAINED')<uses[0].start()<uses[1].start()<step.start(),
+                f"{name} 飞梁桥墩回访时序异常")
+        x,y,z=map(float,step.groups())
+        require((x-1720)**2+(y+1900)**2+(z+610)**2<175**2 and abs(z+610)<5,
+                f"{name} 白阶拓印落点偏离池底或超出交互范围")
+
+
 def inspect_baijie(name, log, *, enabled=True):
     installed = re.findall(r"\bJC_BAIJIE [^\r\n]+",log)
     expected = ["JC_BAIJIE flights=4 aligned=100"] if enabled else []
@@ -766,6 +783,7 @@ def main(*, scene_only=False):
         inspect_yurun(name,log)
         inspect_zemai(name,log)
         inspect_baijie(name,log)
+        inspect_gongji(name,log,revisit=name=="run")
         inspect_tingpu(name,log)
         inspect_yingui(name,log)
         inspect_shixi(name,log)
@@ -817,6 +835,7 @@ def main(*, scene_only=False):
     inspect_yurun("proof",proof)
     inspect_zemai("proof",proof)
     inspect_baijie("proof",proof)
+    inspect_gongji("proof",proof)
     inspect_tingpu("proof",proof)
     inspect_yingui("proof",proof)
     inspect_shixi("proof",proof)

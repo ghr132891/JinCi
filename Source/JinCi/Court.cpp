@@ -446,7 +446,11 @@ void ACourtRunner::BeginPlay()
             }
             if (JinCiGarden::Variant().Baijie && Walkways && ReturnSteps.Num()==100 && BridgeFinish.IsValid())
             {
-                auto* Flight=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Baijie/SM_BaijieFlight.SM_BaijieFlight"));
+                auto* Flight=JinCiGarden::Variant().Gongji ?
+                    LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Gongji/SM_GongjiFlight.SM_GongjiFlight")) : nullptr;
+                const bool HasArch=Flight && Flight->GetMaterialIndex(TEXT("Stone"))!=INDEX_NONE;
+                if (!HasArch)
+                    Flight=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Baijie/SM_BaijieFlight.SM_BaijieFlight"));
                 auto* Trim=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Baijie/SM_BaijieWalkways.SM_BaijieWalkways"));
                 const int32 StoneSlot=Flight ? Flight->GetMaterialIndex(TEXT("Stone")) : INDEX_NONE;
                 if (Trim && StoneSlot!=INDEX_NONE)
@@ -473,6 +477,9 @@ void ACourtRunner::BeginPlay()
                     // Keep the old visuals unless every tread still matches the map.
                     if (Aligned==100)
                     {
+                        if (HasArch)
+                            UE_LOG(LogTemp,Display,TEXT("JC_GONGJI mesh=%s flights=%d aligned=%d collision=0"),
+                                *Flight->GetName(),ReturnFlights.Num(),Aligned);
                         // The art map also covers each cube with a cap 3.5 cm above the tread.
                         auto* Platforms=PondDisplay(Walkways,Trim);
                         Platforms->SetCastShadow(Walkways->CastShadow);
@@ -737,7 +744,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiShoulanStudy")) ? 456 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiGongjiStudy")) ? 457 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiShoulanStudy")) ? 456 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiLianboStudy")) ? 455 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiChulanStudy")) ? 454 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiShixiStudy")) ? 453 :
@@ -930,6 +938,8 @@ void ACourtRunner::BeginPlay()
                 ArtCamera({1190,2675,-591},{1535,2920,-667},65);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiYinguiBench")))
                 ArtCamera({1900,1560,-433},{1380,2190,-537},67);
+            else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiGongjiBench")))
+                ArtCamera({2150,-1568,-625},{1670,-1480,-654},59);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiTingpuBench")))
                 ArtCamera({1970,-1830,-604},{1700,-1470,-669},64);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiBaijieBench")))
@@ -2849,15 +2859,15 @@ void ACourtRunner::TakeProof(float Dt)
         return;
     }
     if (Stage==452) { StudyCanal(Dt); return; }
-    if (Stage==449 || Stage==450 || Stage==451 || Stage==453)
+    if (Stage==449 || Stage==450 || Stage==451 || Stage==453 || Stage==457)
     {
         const int Frame=TestInput++,Shot=Frame/120,TickInShot=Frame%120;
         auto* PC=CastChecked<APlayerController>(Controller);
-        const bool Fringe=Stage==453,Weeds=Stage==451,Stairs=Stage==450;
+        const bool Arch=Stage==457,Fringe=Stage==453,Weeds=Stage==451 || Arch,Stairs=Stage==450;
         const auto& Edition=JinCiGarden::Variant();
-        const bool Fitted=Fringe ? Edition.Shixi : Weeds ? Edition.Tingpu : Stairs ? Edition.Baijie : Edition.Zemai;
-        const TCHAR* Study=Fringe ? TEXT("Shixi") : Weeds ? TEXT("Tingpu") : Stairs ? TEXT("Baijie") : TEXT("Zemai");
-        const TCHAR* Tag=Fringe ? TEXT("SHIXI") : Weeds ? TEXT("TINGPU") : Stairs ? TEXT("BAIJIE") : TEXT("ZEMAI");
+        const bool Fitted=Arch ? Edition.Gongji : Fringe ? Edition.Shixi : Weeds ? Edition.Tingpu : Stairs ? Edition.Baijie : Edition.Zemai;
+        const TCHAR* Study=Arch ? TEXT("Gongji") : Fringe ? TEXT("Shixi") : Weeds ? TEXT("Tingpu") : Stairs ? TEXT("Baijie") : TEXT("Zemai");
+        const TCHAR* Tag=Arch ? TEXT("GONGJI") : Fringe ? TEXT("SHIXI") : Weeds ? TEXT("TINGPU") : Stairs ? TEXT("BAIJIE") : TEXT("ZEMAI");
         if (Shot>=3)
         {
             UE_LOG(LogTemp,Display,TEXT("JC_%s_END frames=270"),Tag);
@@ -2875,7 +2885,8 @@ void ACourtRunner::TakeProof(float Dt)
             if (Shot)
                 if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
             if (Shot==1 && Stairs) ArtCamera({1900,-2130,-490},{1440,-1570,-558},67);
-            if (Shot==1 && Weeds) ArtCamera({1970,-1830,-604},{1700,-1470,-669},64);
+            if (Shot==1 && Arch) ArtCamera({2150,-1568,-625},{1670,-1480,-654},59);
+            else if (Shot==1 && Weeds) ArtCamera({1970,-1830,-604},{1700,-1470,-669},64);
             if (Shot==1 && Fringe) ArtCamera({1190,2675,-591},{1535,2920,-667},65);
             if (Shot==1 && !Stairs && !Weeds && !Fringe) ArtCamera({980,-1050,-569},{52,15,-672},72);
             if (Shot==2 && Fringe) ArtCamera({980,1730,480},{1700,2880,-680},64);
