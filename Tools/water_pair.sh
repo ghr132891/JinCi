@@ -9,6 +9,7 @@ ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 out=Saved/Lianjing
 view=(-JinCiQuantingBench -JinCiJianboBench)
 case "${2:-water}" in
+    bed|bed-frame) args=(-JinCiBedPair); view=(-JinCiTingpuBench -JinCiZesuiBench); out=Saved/Qianhen ;;
     mirror) args=(-JinCiMirrorPair); view=(-JinCiLianboBench -JinCiOldGongji); out=Saved/Shoulan ;;
     water) args=(-JinCiWaterPair) ;;
     shadows) args=(-JinCiShadowPair) ;;
@@ -19,12 +20,13 @@ case "${2:-water}" in
     avenue) args=(-JinCiRoofPair -JinCiTrackPair); out=Saved/Yanying ;;
     paper) args=(-JinCiPaperPair); out=Saved/Yingling ;;
     crossing) args=(-JinCiPaperPair -JinCiTrackPair); out=Saved/Yingling ;;
-    *) echo 'Use mirror, water, shadows, track, canopy, walk, paper, crossing, roof or avenue'; exit 2 ;;
+    *) echo 'Use bed, bed-frame, mirror, water, shadows, track, canopy, walk, paper, crossing, roof or avenue'; exit 2 ;;
 esac
 if [[ $out == Saved/Yingling ]]; then args+=(-JinCiOldYanying)
 elif [[ $out == Saved/Yanying ]]; then args+=(-JinCiOldYuyuan)
-elif [[ $out != Saved/Shoulan ]]; then args+=(-JinCiOldYingling)
+elif [[ $out != Saved/Shoulan && $out != Saved/Qianhen ]]; then args+=(-JinCiOldYingling)
 fi
+if [[ ${2:-water} == bed-frame ]]; then args+=(-JinCiFrameOnly); else args+=(-csvGpuStats); fi
 mkdir -p "$out"
 log="$out/$1.log"
 csv="$out/$1.csv"
@@ -35,7 +37,7 @@ fi
     -JinCiBench "${args[@]}" -windowed -ResX=1920 -ResY=1080 \
     -novsync "-ExecCmds=t.MaxFPS 0" -nosound -unattended -NoSplash -NoLiveCoding \
     -NoScreenMessages -stdout -FullStdOutLogOutput -ModelContextProtocolPort=8609 \
-    -csvCaptureFrames=928 -csvCompression=0 -csvGpuStats -ExitAfterCsvProfiling >"$log" 2>&1
+    -csvCaptureFrames=928 -csvCompression=0 -ExitAfterCsvProfiling >"$log" 2>&1
 grep -F 'JC_WATER_PAIR' "$log"
 grep -q 'LogExit: Exiting.' "$log"
 if grep -E 'JC_FAIL|: Error:|Fatal error:|Failed to compile Material' "$log"; then exit 1; fi

@@ -50,6 +50,27 @@ class PairedCaptureTests(unittest.TestCase):
         self.assertIsNone(pair.gpu_samples(headers,blocks,mirror=True))
         self.assertEqual(len(pair.gpu_samples(headers,blocks)[0]),72)
 
+    def test_root_contact(self):
+        log = ('LogInit: Command Line: -JinCiBedPair -JinCiTingpuBench -JinCiZesuiBench '
+               '-ResX=1920 -ResY=1080 -novsync -csvGpuStats -ExecCmds="t.MaxFPS 0"\n'
+               'JC_ART_CAMERA eye=X=1925.000 Y=-1792.000 Z=-650.000 '
+               'target=X=1713.000 Y=-1582.000 Z=-671.000 fov=60.0\n')
+        for i,mode in enumerate(pair.ORDER):
+            mat='M_QianhenBed' if mode else 'M_ZemaiBed'
+            log+=f'JC_WATER_PAIR block={i} mode={mode} bound=1 material=MID_{mat}_0\n'
+        self.assertFalse(pair.verify_switches(log))
+        self.assertFalse(pair.verify_switches(log.replace('-csvGpuStats','-JinCiFrameOnly')))
+        for old,new in [('M_QianhenBed','M_ZemaiBed'),('bound=1','bound=0'),('fov=60.0','fov=61.0'),
+                        ('-JinCiZesuiBench',''),('-csvGpuStats',''),('mode=0','mode=1'),
+                        ('-csvGpuStats','-csvGpuStats -JinCiFrameOnly')]:
+            with self.assertRaises(AssertionError):
+                pair.verify_switches(log.replace(old,new,1))
+        pose=[1925.,-1792.,-650.,1.,0.,0.,0.,0.,1.]
+        views=[[pose]*72 for _ in pair.ORDER]
+        pair.verify_views(views,False,bed=True)
+        with self.assertRaises(AssertionError):
+            pair.verify_views(views,False,mirror=True)
+
     def test_canal_reflection(self):
         log = ('LogInit: Command Line: -JinCiMirrorPair -JinCiLianboBench -ResX=1920 '
                '-ResY=1080 -novsync -csvGpuStats -ExecCmds="t.MaxFPS 0"\n'

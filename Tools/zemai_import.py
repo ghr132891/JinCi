@@ -7,10 +7,10 @@ sys.path.insert(0,str(Path(u.Paths.convert_relative_path_to_full(u.Paths.project
 import surface_materials as g
 
 
-def build():
+def build(layout=None):
     assert g.detail,'Use -JinCiDetail for the courtyard panorama'
-    g.M='/Game/Zemai'
-    g.start('ZemaiBed')
+    g.M='/Game/Zemai' if layout is None else '/Game/Qianhen'
+    g.start('ZemaiBed' if layout is None else 'QianhenBed')
     g.mat.set_editor_property('two_sided',False)
     pos=g.node('WorldPosition',-2190,-176)
     level=g.node('ScalarParameter',-1850,-1046,parameter_name='Waterline',default_value=125.)
@@ -27,18 +27,43 @@ def build():
     wave=g.sample('Spring_N',-1350,387,drift)
     # The two axes cross between the bridge piers. The residual film breaks
     # around high grains. Its footprint is fixed even while surface ripples move.
-    bed=g.code('Four shallows, exposed gravel and damp banks',"""
-float2 p=P.xy;
-float lo=(Large.g-.17)*2.7+(L-.43)*.61;
-float grit=(Grain.g-.17)*1.9+(R-.43)*.68;
+    extra={}
+    runoff_inputs={}
+    if layout is not None:
+        coords=g.code('60 m court footprint','return P.xy/6000.+.5;',-1850,-1460,2,P=pos)
+        packed=g.node('TextureSample',-1420,-1350,texture=layout,
+                      sampler_type=u.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+        g.wire(coords,packed,'UVs')
+        extra=dict(Field=packed,Contact=(packed,'A'))
+        runoff_inputs=dict(Field=packed)
+        course="""
+float rim=Field.r*512.-192.+lo*102.+grit*20.;
+float pit=Field.g*2.-1.;
+"""
+        lag='(Field.b*2.-1.)'
+    else:
+        course="""
 float2 drift=sin(p.xx*float2(.0052,.0064)+float2(.31,-.72))*float2(87.,72.);
 float2 bend=sin(p.xx*float2(.014,.012)+p.yy*.003)*26.;
 float2 course=p.yy-p.xx*float2(.76,-.86)-drift-bend;
 float d=min(abs(course.x),abs(course.y))*.78;
 float span=75.+27.*sin(.012*p.y+.0041*p.x)+21.*cos(p.x*.0075-p.y*.013);
 float rim=d-span+lo*102.+grit*20.;
+float pit=sin(.008*p.x+.006*p.y);
+"""
+        lag='sin(.0061*P.x-.0047*P.y)'
+    shade="""
+// Attenuate the wet glint under the pebbles and clustered roots.
+film*=1.-.72*Contact;
+base*=1.-.44*Contact;
+""" if layout is not None else ''
+    bed=g.code('Four shallows, exposed gravel and damp banks',"""
+float2 p=P.xy;
+float lo=(Large.g-.17)*2.7+(L-.43)*.61;
+float grit=(Grain.g-.17)*1.9+(R-.43)*.68;
+"""+course+"""
 float reach=1.-smoothstep(2400.,2980.,max(abs(p.x),abs(p.y))+lo*220.);
-float pocket=1.-smoothstep(-.54,-.24,lo+.12*sin(.008*p.x+.006*p.y));
+float pocket=1.-smoothstep(-.54,-.24,lo+.12*pit);
 float water=max(1.-smoothstep(-17.,4.,rim),pocket*.79)*reach;
 float pebbles=smoothstep(.46,.67,R+Grain.g*.19);
 float film=water*(1.-.79*pebbles);
@@ -47,16 +72,17 @@ float damp=max(water,(1.-smoothstep(-12.,125.,rim))*.85)*reach;
 float3 base=Grain.rgb*float3(.71,.76,.71)*clamp(.99+lo*.59,.62,1.31);
 base*=lerp(float3(1.,1.,1.),float3(.63,.74,.72),damp);
 base+=float3(.078,.065,.042)*bank*reach*pebbles;
+"""+shade+"""
 float3 channel=base*float3(.38,.65,.72)+float3(.013,.051,.052);
 return float4(lerp(base,channel,film),film);
-""",-956,-430,4,P=pos,Grain=fine,R=(fine,'A'),Large=broad,L=(broad,'A'))
+""",-956,-430,4,P=pos,Grain=fine,R=(fine,'A'),Large=broad,L=(broad,'A'),**extra)
     # The engine's opaque pond passes below the flat bed in a single frame.
     # Delay drainage locally until the smaller hollows have released the film.
     runoff=g.code('Last sheet of water',"""
 float height=32.+clamp((.17-Large.g)*191.+(.43-L)*62.+(.41-R)*38.,-25.,44.);
-height+=12.*sin(.0061*P.x-.0047*P.y)+14.*Bed.a;
+height+=12.*"""+lag+"""+14.*Bed.a;
 return 1.-smoothstep(max(0.,height-20.),height+32.,-700.-Level);
-""",-885,-868,1,P=pos,Level=level,Large=broad,L=(broad,'A'),R=(fine,'A'),Bed=bed)
+""",-885,-868,1,P=pos,Level=level,Large=broad,L=(broad,'A'),R=(fine,'A'),Bed=bed,**runoff_inputs)
     g.output(g.code('Bed colour','return lerp(Bed.rgb,float3(.027,.082,.073),Sheet);',
                     -465,-567,Bed=bed,Sheet=runoff),'BASE_COLOR')
     g.output(g.code('Wet film','return lerp(clamp(.14+R,.29,.84),.143,max(Bed.a,Sheet));',

@@ -97,6 +97,7 @@ private:
     TObjectPtr<UMaterialInterface> StillPool;
     UPROPERTY(Transient)
     TArray<TObjectPtr<UMaterialInterface>> MirrorSamples;
+    TWeakObjectPtr<UStaticMeshComponent> ProfileSheet;
     UPROPERTY(Transient)
     TObjectPtr<class UMaterialInstanceDynamic> MovingPool;
     UPROPERTY(Transient)

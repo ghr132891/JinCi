@@ -664,6 +664,11 @@ class GardenTest(unittest.TestCase):
     def test_pond_bed(self):
         bed = line(0, "JC_ZEMAI bed=M_ZemaiBed top=-700.0 walkable=1 bound=1")
         check.inspect_zemai("new", bed)
+        contact = bed.replace("M_ZemaiBed","M_QianhenBed")
+        check.inspect_zemai("contact",contact,contact=True)
+        for broken in (bed, contact.replace("bound=1","bound=0"), contact.replace("walkable=1","walkable=0")):
+            with self.assertRaises(ValueError):
+                check.inspect_zemai("broken",broken,contact=True)
         check.inspect_zemai("old", "", enabled=False)
         for broken in ("", bed.replace("-700", "-710"), bed + bed, bed.replace("=1", "=0"),
                        bed.replace("M_ZemaiBed", "M_Silt")):

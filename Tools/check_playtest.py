@@ -563,9 +563,10 @@ def inspect_baijie(name, log, *, enabled=True):
     require(installed==expected, f"{name} 四处白阶装配或原碰撞对齐异常")
 
 
-def inspect_zemai(name, log, *, enabled=True):
+def inspect_zemai(name, log, *, enabled=True, contact=False):
     bound = re.findall(r"\bJC_ZEMAI [^\r\n]+",log)
-    expected = ["JC_ZEMAI bed=M_ZemaiBed top=-700.0 walkable=1 bound=1"] if enabled else []
+    material = "M_QianhenBed" if contact else "M_ZemaiBed"
+    expected = [f"JC_ZEMAI bed={material} top=-700.0 walkable=1 bound=1"] if enabled else []
     require(bound==expected, f"{name} 鱼沼池底材质、高度或碰撞查询异常")
 
 
@@ -782,7 +783,7 @@ def main(*, scene_only=False):
         inspect_fenting(name,log)
         inspect_zhijin(name,log,travel=True)
         inspect_yurun(name,log)
-        inspect_zemai(name,log)
+        inspect_zemai(name,log,contact=True)
         inspect_baijie(name,log)
         inspect_gongji(name,log,revisit=name=="run")
         inspect_tingpu(name,log,ranges=True)
@@ -834,7 +835,7 @@ def main(*, scene_only=False):
     inspect_fenting("proof",proof)
     inspect_zhijin("proof",proof,hud=[0])
     inspect_yurun("proof",proof)
-    inspect_zemai("proof",proof)
+    inspect_zemai("proof",proof,contact=True)
     inspect_baijie("proof",proof)
     inspect_gongji("proof",proof)
     inspect_tingpu("proof",proof,ranges=True)

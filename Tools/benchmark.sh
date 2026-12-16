@@ -25,6 +25,7 @@ room=${2:-court}
 scene=(-JinCiCourt)
 expected='JC_BENCH point=court pitch=-10 yaw=0 input=0 save=0'
 if [[ $room == suijing || $room == oldsuijing ]]; then
+    scene+=(-JinCiOldQianhen)
     scene+=(-JinCiTingpuBench -JinCiZesuiBench)
     if [[ $room == oldsuijing ]]; then scene+=(-JinCiOldSuijing); fi
     expected='JC_BENCH point=bed open=1 input=0 save=0'

@@ -132,7 +132,8 @@ void ACourtRunner::BeginPlay()
     UStaticMeshComponent *Frame=nullptr,*Doors=nullptr,*Orb=nullptr,*Columns=nullptr;
     UStaticMeshComponent *Beds=nullptr,*GroundCover=nullptr;
     TMap<int32,UStaticMeshComponent*> ReturnSteps;
-    UStaticMeshComponent* Walkways=nullptr;
+    UStaticMeshComponent *Walkways=nullptr,*PondFloor=nullptr;
+    bool HasBedContact=false;
     UStaticMeshComponent *Piers=nullptr,*Rails=nullptr,*Deck=nullptr,*Water=nullptr,*Zhou=nullptr;
     for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It)
     {
@@ -240,15 +241,7 @@ void ACourtRunner::BeginPlay()
         if (JinCiGarden::Variant().Zemai && At.Equals(FVector(0,0,-740),.1) &&
             It->GetActorScale3D().Equals(FVector(60,60,.8),.001) && Part->GetMaterial(0) &&
             Part->GetMaterial(0)->GetPathName()==TEXT("/Game/Detail/Materials/M_Silt.M_Silt"))
-        {
-            if (auto* Bed=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Zemai/M_ZemaiBed.M_ZemaiBed")))
-            {
-                BedFinish=Part->CreateDynamicMaterialInstance(0,Bed);
-                UE_LOG(LogTemp,Display,TEXT("JC_ZEMAI bed=%s top=%.1f walkable=%d bound=%d"),
-                    *Bed->GetName(),Part->Bounds.GetBox().Max.Z,int(Part->IsQueryCollisionEnabled()),
-                    int(BedFinish.IsValid() && BedFinish.Get()==Part->GetMaterial(0)));
-            }
-        }
+            PondFloor=Part;
         for (const auto& Center : {Court::Wind,Court::South,Court::North,Court::Vent,Court::Wedge,Court::Pillar})
             if (FVector::Dist2D(At,Center)<1 && At.Z-Center.Z>=79 && At.Z-Center.Z<=209
                 && It->GetActorScale3D().Equals(FVector(.38),.001))
@@ -536,6 +529,7 @@ void ACourtRunner::BeginPlay()
                             Install(TEXT("Suijing"),TEXT("TINGPU"),4,BedWeeds,Leaf,3);
                         if (BedWeeds.IsEmpty()) Install(TEXT("Zesui"),TEXT("TINGPU"),4,BedWeeds,Leaf);
                     }
+                HasBedContact=BedWeeds.Num()==4;
                 if (BedWeeds.IsEmpty()) Install(TEXT("Tingpu"),TEXT("TINGPU"),4,BedWeeds);
                 if (JinCiGarden::Variant().Shixi && BedWeeds.Num()==4)
                     Install(TEXT("Shixi"),TEXT("SHIXI"),8,BankWeeds);
@@ -684,6 +678,21 @@ void ACourtRunner::BeginPlay()
         }
         else UE_LOG(LogTemp,Warning,TEXT("JC_YUZHAO fallback to original court"));
     }
+    if (PondFloor)
+    {
+        // Contact is baked from the four Zesui patches, also used by Suijing.
+        // Fall back to the analytic bed when the matched planting is absent.
+        const bool Matched=JinCiGarden::Variant().Qianhen && HasBedContact;
+        auto* Bed=Matched ? LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Qianhen/M_QianhenBed.M_QianhenBed")) : nullptr;
+        if (!Bed) Bed=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Zemai/M_ZemaiBed.M_ZemaiBed"));
+        if (Bed)
+        {
+            BedFinish=PondFloor->CreateDynamicMaterialInstance(0,Bed);
+            UE_LOG(LogTemp,Display,TEXT("JC_ZEMAI bed=%s top=%.1f walkable=%d bound=%d"),
+                *Bed->GetName(),PondFloor->Bounds.GetBox().Max.Z,int(PondFloor->IsQueryCollisionEnabled()),
+                int(BedFinish.IsValid() && BedFinish.Get()==PondFloor->GetMaterial(0)));
+        }
+    }
     // Separate blockers are required because character movement ignores its own components.
     for (int I=0; I<6; ++I)
     {
@@ -755,7 +764,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiSuijingStudy")) ? 459 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiQianhenStudy")) ? 460 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiSuijingStudy")) ? 459 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiZesuiStudy")) ? 458 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiGongjiStudy")) ? 457 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiShoulanStudy")) ? 456 :
@@ -929,6 +939,7 @@ void ACourtRunner::BeginPlay()
             {
                 MirrorSamples.Add(LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Lianbo/M_Lianbo.M_Lianbo")));
                 MirrorSamples.Add(CanalWater->GetMaterial(0));
+                ProfileSheet=CanalWater;
             }
 #endif
             UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=mirror open=%d input=0 save=0"),int(Routes(Progress).MainGate));
@@ -960,6 +971,22 @@ void ACourtRunner::BeginPlay()
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiBaijieBench")))
                 ArtCamera({1900,-2130,-490},{1440,-1570,-558},67);
             else ArtCamera({980,-1050,-569},{52,15,-672},72);
+#if !UE_BUILD_SHIPPING
+            if (FParse::Param(FCommandLine::Get(),TEXT("JinCiBedPair")) && PondFloor && BedFinish.IsValid())
+            {
+                auto* Original=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Zemai/M_ZemaiBed.M_ZemaiBed"));
+                if (auto* Baseline=Original ? UMaterialInstanceDynamic::Create(Original,this) : nullptr)
+                {
+                    const float Level=BedFinish->K2_GetScalarParameterValue(TEXT("Waterline"));
+                    Baseline->SetScalarParameterValue(TEXT("Waterline"),Level);
+                    ProfileSheet=PondFloor;
+                    MirrorSamples.Add(Baseline);
+                    MirrorSamples.Add(BedFinish.Get());
+                    UE_LOG(LogTemp,Display,TEXT("JC_BED_PAIR level=%.2f control=%.2f"),Level,
+                        Baseline->K2_GetScalarParameterValue(TEXT("Waterline")));
+                }
+            }
+#endif
             UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=bed open=%d input=0 save=0"),int(Routes(Progress).MainGate));
         }
         else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiZhijinBench")))
@@ -2524,7 +2551,7 @@ void ACourtRunner::Tick(float Dt)
     else if ((!Testing || ArchiveTest || GamepadTest) && !Capturing) Controls(*PC,Dt);
 #if !UE_BUILD_SHIPPING
     if (FixedView && MirrorSamples.Num()==2)
-        ATempleWalk::ProfileWater(TestInput++,CanalWater.Get(),MirrorSamples[0].Get(),MirrorSamples[1].Get());
+        ATempleWalk::ProfileWater(TestInput++,ProfileSheet.Get(),MirrorSamples[0].Get(),MirrorSamples[1].Get());
     if (FixedView && MeasureBench && WalkIn && !WalkIn->Measure().Busy)
         WalkIn->StartMeasure();
     if (FixedView && WalkIn && (WaterPair || ShadowPair || CanopyPair || PaperPair || RoofPair))
@@ -2874,18 +2901,19 @@ void ACourtRunner::TakeProof(float Dt)
         return;
     }
     if (Stage==452) { StudyCanal(Dt); return; }
-    if (Stage==449 || Stage==450 || Stage==451 || Stage==453 || Stage==457 || Stage==458 || Stage==459)
+    if (Stage==449 || Stage==450 || Stage==451 || Stage==453 || Stage==457 || Stage==458 || Stage==459 || Stage==460)
     {
         const int Frame=TestInput++,Shot=Frame/120,TickInShot=Frame%120;
         auto* PC=CastChecked<APlayerController>(Controller);
-        const bool Ranges=Stage==459,Flowers=Stage==458 || Ranges,Arch=Stage==457,Fringe=Stage==453;
+        const bool Contact=Stage==460,Ranges=Stage==459,Flowers=Stage==458 || Ranges || Contact;
+        const bool Arch=Stage==457,Fringe=Stage==453;
         const bool Weeds=Stage==451 || Arch || Flowers,Stairs=Stage==450;
         const auto& Edition=JinCiGarden::Variant();
-        const bool Fitted=Ranges ? Edition.Suijing : Flowers ? Edition.Zesui : Arch ? Edition.Gongji :
+        const bool Fitted=Contact ? Edition.Qianhen : Ranges ? Edition.Suijing : Flowers ? Edition.Zesui : Arch ? Edition.Gongji :
             Fringe ? Edition.Shixi : Weeds ? Edition.Tingpu : Stairs ? Edition.Baijie : Edition.Zemai;
-        const TCHAR* Study=Ranges ? TEXT("Suijing") : Flowers ? TEXT("Zesui") : Arch ? TEXT("Gongji") :
+        const TCHAR* Study=Contact ? TEXT("Qianhen") : Ranges ? TEXT("Suijing") : Flowers ? TEXT("Zesui") : Arch ? TEXT("Gongji") :
             Fringe ? TEXT("Shixi") : Weeds ? TEXT("Tingpu") : Stairs ? TEXT("Baijie") : TEXT("Zemai");
-        const TCHAR* Tag=Ranges ? TEXT("SUIJING") : Flowers ? TEXT("ZESUI") : Arch ? TEXT("GONGJI") :
+        const TCHAR* Tag=Contact ? TEXT("QIANHEN") : Ranges ? TEXT("SUIJING") : Flowers ? TEXT("ZESUI") : Arch ? TEXT("GONGJI") :
             Fringe ? TEXT("SHIXI") : Weeds ? TEXT("TINGPU") : Stairs ? TEXT("BAIJIE") : TEXT("ZEMAI");
         if (Shot>=3)
         {

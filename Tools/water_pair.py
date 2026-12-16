@@ -22,11 +22,18 @@ def verify_switches(text):
     paper = '-JinCiPaperPair' in command
     roof = '-JinCiRoofPair' in command
     mirror = '-JinCiMirrorPair' in command
-    assert sum((mirror, shadows, canopy, paper, roof, '-JinCiWaterPair' in command)) == 1
+    bed = '-JinCiBedPair' in command
+    assert sum((bed, mirror, shadows, canopy, paper, roof, '-JinCiWaterPair' in command)) == 1
     assert track == ('JC_TRACK paper frames=100' in text) and (not track or shadows or canopy or paper or roof)
-    assert all(k in command for k in ('-ResX=1920','-ResY=1080','-novsync','-csvGpuStats'))
+    assert all(k in command for k in ('-ResX=1920','-ResY=1080','-novsync'))
+    frame_only = '-JinCiFrameOnly' in command
+    assert (not frame_only or bed) and ('-csvGpuStats' in command) != frame_only
     assert 't.MaxFPS 0' in text
-    if mirror:
+    if bed:
+        assert '-JinCiZesuiBench' in command and '-JinCiTingpuBench' in command
+        assert ('JC_ART_CAMERA eye=X=1925.000 Y=-1792.000 Z=-650.000 '
+                'target=X=1713.000 Y=-1582.000 Z=-671.000 fov=60.0') in text
+    elif mirror:
         assert '-JinCiLianboBench' in command
         assert ('JC_ART_CAMERA eye=X=2060.000 Y=1680.000 Z=-390.000 '
                 'target=X=1660.000 Y=2130.000 Z=-640.000 fov=61.0') in text
@@ -36,7 +43,9 @@ def verify_switches(text):
     switches = re.findall(r'JC_WATER_PAIR block=(\d+) mode=(\d+) bound=1 material=(\S+)',text)
     assert [(int(i),int(m)) for i,m,_ in switches] == list(enumerate(ORDER))
     for _,mode,name in switches:
-        if mirror:
+        if bed:
+            assert name.startswith('MID_M_QianhenBed_' if int(mode) else 'MID_M_ZemaiBed_')
+        elif mirror:
             assert name == ('M_Shoulan' if int(mode) else 'M_Lianbo')
         elif paper or roof:
             assert name.startswith('MID_M_YinglingWater_' if roof or int(mode) else 'MID_M_JianboWater_')
@@ -98,7 +107,15 @@ def verify_switches(text):
 def load(path):
     text = path.with_suffix('.log').read_text(errors='replace')
     mirror = '-JinCiMirrorPair' in text
-    if mirror:
+    bed = '-JinCiBedPair' in text
+    if bed:
+        from check_playtest import inspect_zemai, inspect_tingpu
+        inspect_zemai('bed',text,contact=True)
+        inspect_tingpu('bed',text,ranges=True)
+        assert 'JC_BENCH point=bed open=1 input=0 save=0' in text
+        assert 'JC_BED_PAIR level=-830.00 control=-830.00' in text
+        assert 'JC_LIGHT region=court sun=9.05 yaw=34.0 csm=13800 ao=68' in text
+    elif mirror:
         from check_playtest import inspect_lianbo
         inspect_lianbo('paired',text)
         assert 'JC_BENCH point=mirror open=0 input=0 save=0' in text
@@ -119,7 +136,9 @@ def load(path):
     assert dict(zip(footer[::2],footer[1::2])).get('[csvmaxfilebytesreached]','0') == '0'
     columns=rows.pop()
     assert columns[:len(header)]==header and len(rows)==928
-    names=FIELDS+('GPU/ShadowDepths','GPU/Basepass','JinCiWater/Block','JinCiWater/Mode','JinCiWater/Phase')
+    names=FIELDS+('JinCiWater/Block','JinCiWater/Mode','JinCiWater/Phase')
+    if '-JinCiFrameOnly' not in text:
+        names+=('GPU/ShadowDepths','GPU/Basepass')
     assert all(columns.count(k)==1 for k in names)
     indices={k:columns.index(k) for k in names}
     markers = [indices['JinCiWater/' + key] for key in ('Block', 'Mode', 'Phase')]
@@ -139,11 +158,11 @@ def load(path):
             data[block].append(row)
     # Check pose at each measured phase against all seven other camera passes.
     views = [read_view(columns, rows[:WARMUP] + block) for block in data]
-    verify_views(views, track, mirror)
+    verify_views(views, track, mirror, bed)
     return columns, data
 
 
-def verify_views(views,track,mirror=False):
+def verify_views(views,track,mirror=False,bed=False):
     assert len(views) == len(ORDER) and all(len(block) == 72 for block in views)
     for phase, poses in enumerate(zip(*views)):
         assert not view_drift(poses), (phase,view_drift(poses))
@@ -151,7 +170,7 @@ def verify_views(views,track,mirror=False):
         if track:
             expected=(-20651.924+8*phase,-49,3863.609)
         else:
-            expected=(2060,1680,-390) if mirror else (-20125,-244,3710)
+            expected=(1925,-1792,-650) if bed else (2060,1680,-390) if mirror else (-20125,-244,3710)
         assert math.dist(pose[:3],expected)<0.01, pose
     assert not view_drift([[0, 0, 0]+pose[3:] for pose in views[0]])
 
@@ -177,8 +196,9 @@ def gpu_samples(columns,blocks,*,mirror=False):
 
 def report(path):
     cols,blocks = load(path)
-    mirror='-JinCiMirrorPair' in path.with_suffix('.log').read_text(errors='replace')
-    passes=gpu_samples(cols,blocks)
+    text=path.with_suffix('.log').read_text(errors='replace')
+    mirror='-JinCiMirrorPair' in text
+    passes=None if '-JinCiFrameOnly' in text else gpu_samples(cols,blocks)
     # Metal can omit translucency timestamps independently of the other
     # passes. Do not thin whole-frame samples or substitute zero for a gap.
     transparency=None
@@ -187,7 +207,8 @@ def report(path):
             transparency=gpu_samples(cols,blocks,mirror=True)
         if transparency is None:
             print('GPU/Translucency unavailable (insufficient matched Metal timestamps)')
-    print(path.stem,'GPU pass samples per mode',len(passes[0])*4)
+    if passes is not None:
+        print(path.stem,'GPU pass samples per mode',len(passes[0])*4)
     def stats(key, data):
         pos=cols.index(key)
         return [float(r[pos]) for group in data for r in group]
@@ -202,7 +223,10 @@ def report(path):
         keys+=('GPU/Translucency',)
     print('metric,mode0,mode1,difference,block_means')
     for key in keys:
-        if key not in cols: continue
+        if key not in cols or (passes is None and key.startswith("GPU/")): continue
+        if key=='RenderThreadTime' and len(set(stats(key,blocks)))==1:
+            print('RenderThreadTime unavailable (constant across all phases)')
+            continue
         means = summary(key)
         a,b=[fmean(m for m,k in zip(means,ORDER) if k==v) for v in (0,1)]
         print(f'{key},{a:.3f},{b:.3f},{b-a:+.3f},'+' '.join(f'{m:.2f}' for m in means))

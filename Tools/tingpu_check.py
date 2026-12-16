@@ -9,10 +9,12 @@ mode=parser.add_mutually_exclusive_group()
 mode.add_argument('--gongji',action='store_true')
 mode.add_argument('--zesui',action='store_true')
 mode.add_argument('--suijing',action='store_true')
+mode.add_argument('--qianhen',action='store_true')
 options=parser.parse_args()
+contact=options.qianhen
 ranges=options.suijing
-flowers,arch=options.zesui or ranges,options.gongji
-series='Suijing' if ranges else 'Zesui' if flowers else 'Gongji' if arch else 'Tingpu'
+flowers,arch=options.zesui or ranges or contact,options.gongji
+series='Qianhen' if contact else 'Suijing' if ranges else 'Zesui' if flowers else 'Gongji' if arch else 'Tingpu'
 tag=series.upper()
 base=Path(__file__).resolve().parents[1]/'Saved'/series
 records=[]
@@ -29,10 +31,11 @@ for side in ('before','after'):
     qa.inspect_fenting(side,log)
     qa.inspect_zhijin(side,log,hud=[])
     qa.inspect_yurun(side,log)
-    qa.inspect_zemai(side,log)
+    qa.inspect_zemai(side,log,contact=contact and side=='after')
     qa.inspect_baijie(side,log)
     tops=qa.inspect_tingpu(side,log,enabled=flowers or arch or side=='after',
-                          flowers=ranges or (flowers and side=='after'),ranges=ranges and side=='after')
+                          flowers=contact or ranges or (flowers and side=='after'),
+                          ranges=contact or (ranges and side=='after'))
     if arch or flowers:
         qa.inspect_gongji(side,log,enabled=flowers or side=='after')
         qa.inspect_yingui(side,log)
