@@ -549,7 +549,7 @@ else:
         raise SystemExit(f"{log}: incorrect west stair camera")
     if mode in ("court","oldyuanjie","oldhuitan","steps","oldsteps","oldqianjie"):
         from Tools.check_playtest import inspect_bank, inspect_qianjie
-        inspect_bank(text,huitan=recessed,split=sys.argv[2]=="court",xilan=sys.argv[2]=="court",chuiman=sys.argv[2]=="court",wangchi=sys.argv[2]=="court")
+        inspect_bank(text,huitan=recessed,split=sys.argv[2]=="court",xilan=sys.argv[2]=="court",chuiman=sys.argv[2]=="court",wangchi=sys.argv[2]=="court",qingwu=sys.argv[2]=="court")
         inspect_qianjie(log.stem,text,enabled=mode in ("oldhuitan","oldsteps"))
         mode="court"
     if mode in ("court","oldtabo"):
@@ -566,7 +566,7 @@ else:
         mode="court"
     epochs=("court","dilu","olddilu","oldtaiting","margin","oldmargin","oldchengting")
     if mode in epochs+("oldqingbo","oldtingying","oldyanqing","oldyihe"):
-        water={"court":"M_XilanPool" if sys.argv[2]=="court" else "M_HuitanPool" if recessed else "M_DiluWater","dilu":"M_DiluWater","oldtingying":"M_YuZhaoWater","oldqingbo":"M_TingyingWater",
+        water={"court":"M_QingwuPool" if sys.argv[2]=="court" else "M_HuitanPool" if recessed else "M_DiluWater","dilu":"M_DiluWater","oldtingying":"M_YuZhaoWater","oldqingbo":"M_TingyingWater",
                "oldyihe":"M_QingboWater","oldchengting":"M_YiheWater",
                "oldtaiting":"M_ChengtingWater","oldmargin":"M_ChengtingWater"}.get(mode,"M_TaitingWater")
         if mode in epochs+("oldyihe",):

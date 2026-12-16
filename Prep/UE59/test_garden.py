@@ -939,6 +939,11 @@ class GardenTest(unittest.TestCase):
         for i,(v,h,f,n) in enumerate(((1,1,0,0),(1,0,0,1),(1,0,1,0),(0,0,0,0))):
             high+=line(i+1,f'JC_WANGCHI_RANGE visible={v} high={h} full={f} near={n}')
         check.inspect_bank(high,huitan=True,split=True,travel=True,xilan=True,chuiman=True,wangchi=True)
+        wind=high.replace('M_Xilan','M_Qingwu')
+        check.inspect_bank(wind,huitan=True,split=True,travel=True,xilan=True,chuiman=True,wangchi=True,qingwu=True)
+        for bad in [high,wind.replace('M_QingwuWake','M_XilanWake'),wind.replace('M_QingwuPool','M_XilanPool',1)]:
+            with self.assertRaises(ValueError):
+                check.inspect_bank(bad,huitan=True,split=True,travel=True,xilan=True,chuiman=True,wangchi=True,qingwu=True)
         for bad in [vines,high.replace('high=1','high=0'),high.replace('full=0','full=1',1),
                     high.replace('SM_WangchiBank','SM_ChengtingBank')]:
             with self.assertRaises(ValueError):

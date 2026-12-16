@@ -247,7 +247,7 @@ float diffuse=(.69+.48*facing+.145*mottle+1.39*Wave.y);
 float floorLight=shallow*facing*(.26*caustic*caustic+.13*mottle);
 float contact=(.41+.59*smoothstep(34.,120.,Wash.w))*(1.-.65*Leaf.r);
 float backing=lerp(1.-.59*Bay.a,.52,Shore.a);
-return water*max(.16,diffuse+floorLight)*contact*backing;
+""" + getattr(tide,'diffuse','') + """return water*max(.16,diffuse+floorLight)*contact*backing;
 """,-715,63,P=p,Eye=eye,Wave=wave,Wash=wash,Leaf=leaf,Shore=shell,Bay=bay)
     output(depth,'BASE_COLOR')
     output(code('Capillary roughness',"""

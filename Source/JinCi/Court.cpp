@@ -816,7 +816,12 @@ void ACourtRunner::BeginPlay()
                 {
                     UMaterialInterface* Calm=nullptr;
                     UMaterialInterface* Wake=nullptr;
-                    if (JinCiGarden::Variant().Xilan)
+                    if (JinCiGarden::Variant().Qingwu)
+                    {
+                        Calm=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Qingwu/M_QingwuPool.M_QingwuPool"));
+                        Wake=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Qingwu/M_QingwuWake.M_QingwuWake"));
+                    }
+                    if ((!Calm || !Wake) && JinCiGarden::Variant().Xilan)
                     {
                         Calm=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Xilan/M_XilanPool.M_XilanPool"));
                         Wake=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Xilan/M_XilanWake.M_XilanWake"));
@@ -993,7 +998,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiWangchiStudy")) ? 470 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiQingwuStudy")) ? 471 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiWangchiStudy")) ? 470 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiChuimanStudy")) ? 469 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiXilanStudy")) ? 468 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiYunbaiStudy")) ? 467 :
@@ -1394,6 +1400,15 @@ void ACourtRunner::BeginPlay()
         {
 #if !UE_BUILD_SHIPPING
             ProfileHighBank=FParse::Param(FCommandLine::Get(),TEXT("JinCiWangchiPair"));
+            if (FParse::Param(FCommandLine::Get(),TEXT("JinCiQingwuPair")) && PoolSurface.IsValid() && StillPool)
+            {
+                if (auto* Old=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Xilan/M_XilanPool.M_XilanPool")))
+                {
+                    MirrorSamples.Add(Old);
+                    MirrorSamples.Add(StillPool.Get());
+                    ProfileSheet=PoolSurface;
+                }
+            }
 #endif
             UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=court pitch=-10 yaw=0 input=0 save=0"));
         }
@@ -3705,6 +3720,65 @@ void ACourtRunner::TakeProof(float Dt)
         UE_LOG(LogTemp,Display,TEXT("JC_TABO_VIEW frame=%d x=%.2f z=%.2f warning=%d wet=%.3f drain=%.3f"),
             Frame-12,GetActorLocation().X,GetActorLocation().Z,int(WaterContact.Warning),Wet,Drain);
         FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("%s_%04d.png"),Huitan ? TEXT("Huitan") : Stairs ? TEXT("Qianjie") : TEXT("Tabo"),Frame-12),false,false);
+        return;
+    }
+    if (Stage==471)
+    {
+        auto* PC=CastChecked<APlayerController>(Controller);
+        const int32 Frame=TestInput++-90;
+        if (Frame<0)
+        {
+            PC->SetControlRotation(FRotator(-10.,0.,0.));
+            return;
+        }
+        const bool Probe=FParse::Param(FCommandLine::Get(),TEXT("JinCiMistProbe"));
+        const int32 Count=Probe ? 16 : 90;
+        const int32 Shot=Frame/(Count+32),Step=Frame%(Count+32);
+        if (Shot>=(Probe ? 4 : 3))
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_QINGWU_END frames=%d"),Probe ? 64 : 270);
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        if (Probe)
+        {
+            // One diagnostic game process. Record the unchanged camera,
+            // then isolate fog, shadows and their combined effect.
+            if (!Step && Shot==1) PC->ConsoleCommand(TEXT("r.Fog 0"),true);
+            if (!Step && Shot==2) PC->ConsoleCommand(TEXT("r.ShadowQuality 0"),true);
+            if (!Step && Shot==3) PC->ConsoleCommand(TEXT("r.Fog 1"),true);
+        }
+        else if (Shot)
+        {
+            const double T=FMath::Clamp(double(Step-32)/89.,0.,1.);
+            const FVector Eye=Shot==1 ? FMath::Lerp(FVector(-3710,0,625),FVector(-2540,0,545),T) : FVector(-3410,-475,770);
+            const FVector Target=Shot==1 ? FVector(2500,0,235) : FVector(1120,840,26);
+            if (!Step)
+            {
+                if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+                SetActorHiddenInGame(true);
+                ArtCamera(Eye,Target,Shot==1 ? 79 : 70);
+            }
+            if (Shot==1)
+                CastChecked<ACameraActor>(PC->GetViewTarget())->SetActorLocationAndRotation(Eye,(Target-Eye).Rotation());
+            else
+            {
+                Progress.Phase=PondPhase::Exposed;
+                Drain=Court::Duration*T;
+                Sync();
+            }
+        }
+        if (Step<32) return;
+        const int32 At=Shot*Count+Step-32;
+        const auto* View=!Probe && Shot ? CastChecked<ACameraActor>(PC->GetViewTarget()) : nullptr;
+        const FVector Eye=View ? View->GetActorLocation() : PC->PlayerCameraManager->GetCameraLocation();
+        UE_LOG(LogTemp,Display,TEXT("JC_QINGWU_VIEW frame=%d shot=%d eye=%s tide=%.2f wet=%.2f surface=%s"),At,Shot,
+            *Eye.ToString(),WaterLilies.IsValid() ? WaterLilies->GetComponentLocation().Z : -9999.,
+            BankFinish.IsValid() ? BankFinish->K2_GetScalarParameterValue(TEXT("Waterline")) : -9999.f,
+            PoolSurface.IsValid() ? *GetNameSafe(PoolSurface->GetMaterial(0)) : TEXT("Missing"));
+        const FString Folder=FPaths::ProjectSavedDir()/TEXT("Qingwu")/
+            (Probe ? TEXT("probe") : JinCiGarden::Variant().Qingwu ? TEXT("after") : TEXT("before"));
+        FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("Qingwu_%04d.png"),At),false,false);
         return;
     }
     if (Stage>=468 && Stage<=470)

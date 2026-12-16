@@ -2,6 +2,45 @@
 
 打开 `/Game/Maps/L_JinCi_Surface`。在内容浏览器的 `Courtyard` 下查看 Geometry、Materials、Textures。材质和贴图均已存入 UE 资源包，试玩不需要 Blender、Python 或 Saved 中的缓存。原始白盒、第一版建筑地图和展示用 .blend 与 .glb 保持原样。
 
+## 1.120 轻舞 · 献殿前的鱼沼风纹
+
+在精细地图 `/Game/Maps/L_JinCi_Detail` 的献殿入口，透过木柱看向圣母殿。原先在睡莲附近有一段接近水平的明暗分界，远处的倒影也比近景平静得多。用同一机位依次观察原光照、关闭雾效、关闭雾效和动态阴影、只关闭动态阴影四种状态。关雾后分界仍在，关阴影后减弱。正式版本保留原本的雾效与动态阴影。
+
+[水面脚本](../Tools/qingwu.py)在池心叠加四组方向和速度不同的波，波长约 1.4 至 4.9 米。利用每个像素覆盖的水面宽度，逐步淡出过小的细节。中远处用少量天光补足水色，减弱水面漫反射对阴影边界的敏感度。距离主池边缘 8.2 米以内开始衰减，3.2 米以内完全退出，避免改动石岸回波和浅阶。睡莲下面和退水末段也减弱风纹。
+
+[导入工具](../Tools/qingwu_import.py)沿用细澜的岸影、石缝轮廓、睡莲接触和滴水。静水和踩水共用风纹函数，踩水保留入水和三道脚步事件。缺少任一新版材质时，整组回退到细澜。开发参数 `-JinCiOldQingwu` 可以单独关闭这轮调整。建筑倒影仍沿用预先生成的庭院全景，不能实时反映所有移动物体。
+
+### 同机位检查
+
+[逐帧校验](../Tools/qingwu_check.py)对比新旧两版各 270 帧。1280 × 800，30 帧每秒。先在献殿入口停留 3 秒，然后沿中轴向池心推进 3 秒，最后固定斜视机位录制 3 秒退水。逐帧核对实际机位、水面材质和池壁湿痕高度，最后一段水位从 125 厘米降至 −830 厘米。
+
+在入口的 90 帧中取横坐标 335 至 799、纵坐标 358 至 416 的水面。灰度范围为 0 至 255。先对 90 帧取平均图，再将第 376 至 393 行的每一行与下方第 8 行逐像素比较，取每行平均绝对差的最大值。
+
+| 入口水面 | 细澜 | 轻舞 |
+| --- | ---: | ---: |
+| 区域平均灰度 | 94.01 | 95.26 |
+| 相隔 8 行的最大平均差 | 11.52 | 9.10 |
+| 相邻帧平均绝对差 | 0.54 | 0.70 |
+| 相邻帧绝对差的第 99 百分位 | 2 | 5 |
+| 相隔半秒的平均绝对差 | 1.04 | 4.55 |
+
+分界减弱约 21%，水波运动更明显。这里测量的是该机位的明暗变化，无法排除其他角度的反光闪烁。帧时见[性能记录](Performance.md)。
+
+### 复现
+
+从工程目录执行。缺少材质时将 `-JinCiQingwu` 改为 `-JinCiQingwuApply`。复拍结果位于本地 `Saved/Qingwu/Qingwu.mp4` 和 `Saved/Qingwu/compare.mp4`。
+
+```bash
+E="/Users/Shared/Epic Games/UE_5.9/Engine"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+    -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail -JinCiQingwu \
+    -run=pythonscript -script="$PWD/Tools/qingwu_import.py" \
+    -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+bash Tools/qianjie_study.sh --qingwu
+```
+
+需要定位光照影响时，另起独立进程，在复拍命令的 `-JinCiQingwuStudy` 后加 `-JinCiOldQingwu -JinCiMistProbe`。该进程每种状态只采集 16 帧，文件保存在 `Saved/Qingwu/probe`，与正常录像分开。
+
 ## 1.105 收澜 · 灯座与门楼的反射计算
 
 [收澜材质](../Content/Shoulan/M_Shoulan.uasset)沿用涟波的波面、颜色、门楼尺寸和灯座轮廓。旧材质在每次找到更近的表面时都计算颜色。新材质先在 3 组共 16 个包围盒中寻找最近交点，保留表面编号、中心、尺寸和穿过表面的距离，最后只求一次局部坐标、颜色和边缘透明度。反射距离达到 880 厘米时权重已降为零，搜索也在这里结束。水面接触波纹独立计算，即使没有命中门楼也能保留。两版共用[生成代码](../Tools/lianbo.py)。

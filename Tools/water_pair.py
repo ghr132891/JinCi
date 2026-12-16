@@ -25,6 +25,8 @@ def verify_switches(text):
     bed = '-JinCiBedPair' in command
     bank = '-JinCiBankPair' in command
     xilan = '-JinCiXilanPair' in command
+    wind = '-JinCiQingwuPair' in command
+    assert not wind or '-JinCiOldQingwu' not in command
     crest = '-JinCiWangchiPair' in command
     assert not crest or '-JinCiOldWangchi' not in command
     vines = '-JinCiChuimanPair' in command
@@ -42,13 +44,16 @@ def verify_switches(text):
     assert not genpan or '-JinCiOldGenpan' not in command
     cezhi = '-JinCiCezhiPair' in command
     assert not cezhi or (west and '-JinCiOldCezhi' not in command)
-    assert sum((crest, xilan, yunbai, genpan, west, bank, bed, mirror, shadows, canopy, paper, roof, '-JinCiWaterPair' in command)) == 1
+    assert sum((wind, crest, xilan, yunbai, genpan, west, bank, bed, mirror, shadows, canopy, paper, roof, '-JinCiWaterPair' in command)) == 1
     assert track == ('JC_TRACK paper frames=100' in text) and (not track or shadows or canopy or paper or roof)
     assert all(k in command for k in ('-ResX=1920','-ResY=1080','-novsync'))
     frame_only = '-JinCiFrameOnly' in command
-    assert (not frame_only or bed or bank or west or genpan or yunbai or xilan or crest) and ('-csvGpuStats' in command) != frame_only
+    assert (not frame_only or bed or bank or west or genpan or yunbai or xilan or crest or wind) and ('-csvGpuStats' in command) != frame_only
     assert 't.MaxFPS 0' in text
-    if crest:
+    if wind:
+        assert 'JC_BENCH point=court pitch=-10 yaw=0 input=0 save=0' in text
+        assert 'JC_CREST_PAIR ' not in text
+    elif crest:
         assert 'JC_BENCH point=court pitch=-10 yaw=0 input=0 save=0' in text
         visible=re.findall(r'JC_CREST_PAIR full=(\d) high=(\d) near=(\d) ready=(\d)',text)
         assert visible==[(str(1-m),str(m),'0','1') for m in ORDER],visible
@@ -113,6 +118,8 @@ def verify_switches(text):
             assert name=='M_Limestone'
         elif west or yunbai:
             assert name=='M_Bark'
+        elif wind:
+            assert name==('M_QingwuPool' if int(mode) else 'M_XilanPool')
         elif vines or crest:
             assert name.startswith('MID_M_TaitingStone_')
         elif xilan:
@@ -193,9 +200,10 @@ def load(path):
     xiye = '-JinCiXiyePair' in text
     yunbai = '-JinCiYunbaiPair' in text
     crest = '-JinCiWangchiPair' in text
-    if crest:
+    wind = '-JinCiQingwuPair' in text
+    if crest or wind:
         from check_playtest import inspect_bank,inspect_stairs,inspect_court_shadows
-        inspect_bank(text,huitan=True,split=True,xilan=True,chuiman=True,wangchi=True)
+        inspect_bank(text,huitan=True,split=True,xilan=True,chuiman=True,wangchi=True,qingwu=wind)
         inspect_stairs('wangchi',text)
         inspect_court_shadows('wangchi',text)
         assert 'JC_LIGHT region=court sun=9.05 yaw=34.0 csm=13800 ao=68' in text
@@ -274,7 +282,7 @@ def load(path):
             data[block].append(row)
     # Check pose at each measured phase against all seven other camera passes.
     views = [read_view(columns, rows[:WARMUP] + block) for block in data]
-    verify_views(views, track, mirror, bed or bank, margin, west or crest, cezhi, genpan, xiye, yunbai)
+    verify_views(views, track, mirror, bed or bank, margin, west or crest or wind, cezhi, genpan, xiye, yunbai)
     return columns, data
 
 
