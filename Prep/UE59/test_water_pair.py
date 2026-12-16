@@ -92,6 +92,25 @@ class PairedCaptureTests(unittest.TestCase):
         with self.assertRaises(AssertionError):
             pair.verify_views(views,False,west=True)
 
+    def test_genpan_pair(self):
+        log = ('LogInit: Command Line: -JinCiGenpanPair -JinCiCourt -ResX=1920 '
+               '-ResY=1080 -novsync -JinCiFrameOnly -ExecCmds="t.MaxFPS 0"\n'
+               'JC_BENCH point=genpan input=0 save=0\n'
+               'JC_ART_CAMERA eye=X=-4070.000 Y=-4120.000 Z=267.000 '
+               'target=X=-4358.000 Y=-4435.000 Z=177.000 fov=52.0\n')
+        for i,m in enumerate(pair.ORDER):
+            log+=f'JC_WATER_PAIR block={i} mode={m} bound=1 material=M_Limestone\n'
+            log+=f'JC_WEST_PAIR whole={3*(1-m)} sectors={3*m} shadows=6\n'
+        self.assertFalse(pair.verify_switches(log))
+        for old,new in [('sectors=3','sectors=2'),('fov=52','fov=49'),('M_Limestone','M_Bark'),
+                        ('-JinCiCourt','-JinCiOldGenpan'),('whole=0','whole=1')]:
+            with self.assertRaises(AssertionError):
+                pair.verify_switches(log.replace(old,new,1))
+        views=[[[-4070,-4120,267,1.,0.,0.,0.,0.,1.]]*72 for _ in pair.ORDER]
+        pair.verify_views(views,False,genpan=True)
+        with self.assertRaises(AssertionError):
+            pair.verify_views(views,False,west=True,cezhi=True)
+
     def test_split_bank(self):
         log = ('LogInit: Command Line: -JinCiBankPair -JinCiTaitingBench '
                '-ResX=1920 -ResY=1080 -novsync -csvGpuStats -ExecCmds="t.MaxFPS 0"\n'

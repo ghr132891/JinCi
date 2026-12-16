@@ -318,8 +318,24 @@ void ACourtRunner::BeginPlay()
         Beds->GetComponentTransform().Equals(GroundCover->GetComponentTransform()))
     {
         TArray<UStaticMesh*,TInlineAllocator<8>> Tiles;
+        // Replace the three western floor tiles together, since some old
+        // rings cross tile boundaries. Never leave half a ring behind.
+        if (JinCiGarden::Variant().Genpan)
+        {
+            for (int32 I=0;I<3;++I)
+            {
+                auto* Tile=LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Genpan/SM_Genpan_%d"),I));
+                if (!Tile || Tile->GetStaticMaterials().Num()!=5 ||
+                    Tile->GetMaterialIndex(TEXT("Bark"))==INDEX_NONE ||
+                    Tile->GetMaterialIndex(TEXT("Leaf"))==INDEX_NONE) break;
+                Tiles.Add(Tile);
+            }
+            if (Tiles.Num()!=3) Tiles.Reset();
+        }
+        const bool Roots=Tiles.Num()==3;
         for (int32 Index : {0,1,2,3,5,6,7,8})
         {
+            if (Roots && Index<3) continue;
             auto* Tile=LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Fenting/SM_Fenting_%d"),Index));
             if (!Tile) break;
             Tiles.Add(Tile);
@@ -327,13 +343,34 @@ void ACourtRunner::BeginPlay()
         if (Tiles.Num()==8)
         {
             int32 Collisions=0;
-            for (auto* Tile : Tiles)
+            for (int32 I=0;I<Tiles.Num();++I)
             {
-                auto* View=PondDisplay(Beds,Tile);
+                auto* View=PondDisplay(Beds,Tiles[I]);
                 View->SetCastShadow(false);
                 View->SetBoundsScale(1.02f);
                 CourtDecor.Add(View);
                 if (View->GetCollisionEnabled()!=ECollisionEnabled::NoCollision) ++Collisions;
+#if !UE_BUILD_SHIPPING
+                if (Roots && I<3)
+                {
+                    UE_LOG(LogTemp,Display,TEXT("JC_GENPAN mesh=%s cast=%d collision=%d"),
+                        *Tiles[I]->GetName(),int(View->CastShadow),int(View->GetCollisionEnabled()));
+                    if (FParse::Param(FCommandLine::Get(),TEXT("JinCiGenpanPair")) &&
+                        FParse::Param(FCommandLine::Get(),TEXT("JinCiBench")))
+                    {
+                        auto* Old=LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Fenting/SM_Fenting_%d"),I));
+                        if (Old)
+                        {
+                            auto* Control=PondDisplay(Beds,Old);
+                            Control->SetCastShadow(false);
+                            Control->SetBoundsScale(1.02f);
+                            Control->SetVisibility(false);
+                            WestControl.Add(Control);
+                            WestSectors.Add(View);
+                        }
+                    }
+                }
+#endif
             }
             for (auto* Original : {Beds,GroundCover})
             {
@@ -867,7 +904,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiCezhiStudy")) ? 463 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiGenpanStudy")) ? 464 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiCezhiStudy")) ? 463 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiXibaiStudy")) ? 462 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiFenanStudy")) ? 461 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiQianhenStudy")) ? 460 :
@@ -1210,6 +1248,13 @@ void ACourtRunner::BeginPlay()
                 if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
             ArtCamera({2890,3490,433},{4600,3620,815},85);
             UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=cypress crown=%d input=0 save=0"),int(CypressTips.IsValid()));
+        }
+        else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiGenpanPair")))
+        {
+            if (auto* PC=Cast<APlayerController>(Controller))
+                if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+            ArtCamera({-4070,-4120,267},{-4358,-4435,177},52);
+            UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=genpan input=0 save=0"));
         }
         else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiCezhiPair")))
         {
@@ -2672,12 +2717,13 @@ void ACourtRunner::Tick(float Dt)
     if (FixedView) PC->SetControlRotation(FRotator(-10,0,0));
     else if ((!Testing || ArchiveTest || GamepadTest) && !Capturing) Controls(*PC,Dt);
 #if !UE_BUILD_SHIPPING
-    if (FixedView && WestControl.Num()==2 && (WestSectors.Num()==6 || WestSectors.Num()==2))
+    if (FixedView && ((WestControl.Num()==2 && (WestSectors.Num()==6 || WestSectors.Num()==2)) ||
+                      (WestControl.Num()==3 && WestSectors.Num()==3)))
     {
         const int32 Frame=TestInput++;
-        // Hold the bark material fixed. Only the visible mesh set changes.
-        auto* Bark=WestControl[0]->GetMaterial(0);
-        const bool Split=ATempleWalk::ProfileWater(Frame,WestControl[0].Get(),Bark,Bark);
+        // Keep the first material fixed. Only the visible mesh set changes.
+        auto* FixedMaterial=WestControl[0]->GetMaterial(0);
+        const bool Split=ATempleWalk::ProfileWater(Frame,WestControl[0].Get(),FixedMaterial,FixedMaterial);
         if (!Frame || WestControl[0]->IsVisible()==Split)
         {
             for (auto& Tree:WestControl) Tree->SetVisibility(!Split);
@@ -3491,10 +3537,18 @@ void ACourtRunner::TakeProof(float Dt)
         FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("%s_%04d.png"),Huitan ? TEXT("Huitan") : Stairs ? TEXT("Qianjie") : TEXT("Tabo"),Frame-12),false,false);
         return;
     }
-    if (Stage==462 || Stage==463)
+    if (Stage==462 || Stage==463 || Stage==464)
     {
-        // Gameplay camera, a stationary fork, then follow the west gallery.
-        const int32 Frame=TestInput++,Shot=Frame/122,Step=Frame%122;
+        // Gameplay turn, close detail, then follow the west gallery.
+        // Allow the first courtyard exposure and reflection history to settle
+        // after loading the western beds. Keep the other studies frame-exact.
+        const int32 Frame=TestInput++-(Stage==464 ? 90 : 0);
+        if (Frame<0)
+        {
+            CastChecked<APlayerController>(Controller)->SetControlRotation(FRotator(-10.,0.,0.));
+            return;
+        }
+        const int32 Shot=Frame/122,Step=Frame%122;
         if (Shot>=3)
         {
             UE_LOG(LogTemp,Display,TEXT("JC_XIBAI_END frames=270 shadows=%d"),GroveShadows.Num());
@@ -3508,7 +3562,14 @@ void ACourtRunner::TakeProof(float Dt)
         {
             if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
             SetActorHiddenInGame(true);
-            ArtCamera({-3840,-1780,868},{-4140,-2402,1080},48);
+            if (Stage!=464) ArtCamera({-3840,-1780,868},{-4140,-2402,1080},48);
+        }
+        if (Shot==1 && Stage==464)
+        {
+            const FVector Target(-4358,-4435,177),Eye(-3980.-180.*T,-4210.+180.*T,267);
+            if (!Step) ArtCamera(Eye,Target,52);
+            auto* Cam=CastChecked<ACameraActor>(PC->GetViewTarget());
+            Cam->SetActorLocationAndRotation(Eye,(Target-Eye).Rotation());
         }
         if (Shot==2)
         {
@@ -3522,8 +3583,9 @@ void ACourtRunner::TakeProof(float Dt)
         const auto* Camera=Shot ? CastChecked<ACameraActor>(PC->GetViewTarget()) : nullptr;
         const FVector Eye=Camera ? Camera->GetActorLocation() : GetActorLocation();
         UE_LOG(LogTemp,Display,TEXT("JC_XIBAI_VIEW frame=%d pos=%s yaw=%.3f"),At,*Eye.ToString(),PC->GetControlRotation().Yaw);
-        const TCHAR* Series=Stage==463 ? TEXT("Cezhi") : TEXT("Xibai");
-        const bool New=Stage==463 ? JinCiGarden::Variant().Cezhi : JinCiGarden::Variant().Xibai;
+        const TCHAR* Series=Stage==464 ? TEXT("Genpan") : Stage==463 ? TEXT("Cezhi") : TEXT("Xibai");
+        const bool New=Stage==464 ? JinCiGarden::Variant().Genpan :
+                       Stage==463 ? JinCiGarden::Variant().Cezhi : JinCiGarden::Variant().Xibai;
         const FString Folder=FPaths::ProjectSavedDir()/Series/(New ? TEXT("after") : TEXT("before"));
         FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("%s_%04d.png"),Series,At),false,false);
         return;

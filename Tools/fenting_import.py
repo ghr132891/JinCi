@@ -8,10 +8,13 @@ root=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))
 sys.path.insert(0,str(root/'Tools'))
 from mesh_io import import_mesh
 
-apply='-jincifentingapply' in u.SystemLibrary.get_command_line().lower().split()
-src=root/'Saved/Fenting'
+flags=u.SystemLibrary.get_command_line().lower().split()
+genpan='-jincigenpan' in flags or '-jincigenpanapply' in flags
+apply=('-jincigenpanapply' if genpan else '-jincifentingapply') in flags
+src=root/('Saved/Genpan/mesh' if genpan else 'Saved/Fenting')
 al=u.EditorAssetLibrary
-folder='/Game/Fenting'
+folder='/Game/Genpan' if genpan else '/Game/Fenting'
+tag='JC_GENPAN_ASSET' if genpan else 'JC_FENTING_ASSET'
 materials={}
 total=0
 for name in ['SM_Undergrowth','SM_Garden_Layers']:
@@ -20,8 +23,13 @@ for name in ['SM_Undergrowth','SM_Garden_Layers']:
     for i,slot in enumerate(obj.static_materials):
         mat=obj.get_material(i)
         assert mat and materials.setdefault(str(slot.material_slot_name),mat)==mat
-manifest=json.loads((src/'tiles.json').read_text())
-assert set(manifest)=={f'SM_Fenting_{i}' for i in range(9) if i!=4}
+manifest=json.loads((src/('parts.json' if genpan else 'tiles.json')).read_text())
+if genpan:
+    assert set(manifest)=={f'SM_Genpan_{i}' for i in range(3)}
+    total=104819
+    assert sum(s['triangles'] for s in manifest.values())==total
+else:
+    assert set(manifest)=={f'SM_Fenting_{i}' for i in range(9) if i!=4}
 pending=[]
 for name,spec in manifest.items():
     path=folder+'/'+name
@@ -34,9 +42,13 @@ for name,spec in manifest.items():
         mesh=u.load_asset(path)
     count=mesh.get_num_triangles(0)
     slots=[str(s.material_slot_name) for s in mesh.static_materials]
-    u.log(f'JC_FENTING_ASSET {name} triangles={count}/{spec["triangles"]} fresh={int(fresh)}')
+    u.log(f'{tag} {name} triangles={count}/{spec["triangles"]} fresh={int(fresh)}')
     assert 0<=spec['triangles']-count<20 and mesh.get_num_sections(0)==len(slots)
     assert set(slots)==set(spec['slots'])
+    if genpan:
+        old=u.load_asset('/Game/Fenting/'+name.replace('Genpan','Fenting'))
+        assert old.get_num_sections(0)==len(slots)==5
+        assert set(slots)=={str(s.material_slot_name) for s in old.static_materials}
     for i,key in enumerate(slots):
         if fresh: mesh.set_material(i,materials[key])
         assert mesh.get_material(i)==materials[key]
@@ -50,4 +62,4 @@ for name,spec in manifest.items():
 assert total==0,total
 for mesh in pending:
     assert al.save_loaded_asset(mesh,False)
-u.log(f'JC_FENTING_ASSET ready=8 new={len(pending)}')
+u.log(f'{tag} ready={len(manifest)} new={len(pending)}')

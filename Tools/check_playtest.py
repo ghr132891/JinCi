@@ -619,7 +619,10 @@ def inspect_zhijin(name, log, *, enabled=True, travel=False, hud=None):
                         f"{name} 任务栏提前显示")
 
 
-def inspect_fenting(name, log, *, enabled=True):
+def inspect_fenting(name, log, *, enabled=True,genpan=False):
+    beds=re.findall(r"\bJC_GENPAN [^\r\n]+",log)
+    tiles=[f"JC_GENPAN mesh=SM_Genpan_{i} cast=0 collision=0" for i in range(3)]
+    require(beds==(tiles if genpan else []),f"{name} 根盘分区、投影或碰撞异常")
     rows = re.findall(r"\bJC_FENTING [^\r\n]+", log)
     expected = ["JC_FENTING tiles=8 collision=0 originals=0"] if enabled else []
     require(rows == expected, f"{name} 庭院地被分区、碰撞或原网格状态异常")
@@ -798,7 +801,7 @@ def main(*, scene_only=False):
         inspect_yuanjie(name,log)
         inspect_fengsui(name,log,travel=True)
         inspect_yindeng(name,log)
-        inspect_fenting(name,log)
+        inspect_fenting(name,log,genpan=True)
         inspect_zhijin(name,log,travel=True)
         inspect_yurun(name,log)
         inspect_zemai(name,log,contact=True)
@@ -850,7 +853,7 @@ def main(*, scene_only=False):
     proof = inspect_log("proof", WELL, XIANYIN, LINGGUANG, REGALIA, "JC_LOCK_LOTUS id=13 pitch=2.", "JC_LIGHT region=approach", "JC_LIGHT region=court",
                         "JC_LIGHT region=original", "JC_LIGHT region=loft", "JC_LIGHT region=cistern", MIRE, zones=("court", "walk"))
     inspect_yindeng("proof",proof)
-    inspect_fenting("proof",proof)
+    inspect_fenting("proof",proof,genpan=True)
     inspect_zhijin("proof",proof,hud=[0])
     inspect_yurun("proof",proof)
     inspect_west("proof",proof,cezhi=True)

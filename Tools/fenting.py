@@ -1,10 +1,17 @@
 """Split the two courtyard floor meshes in Blender without writing the original scene."""
 from pathlib import Path
 import json
+import sys
 import bpy
 import numpy as np
 
-out = Path(__file__).resolve().parents[1]/'Saved/Fenting'
+root=Path(__file__).resolve().parents[1]
+genpan='--genpan' in sys.argv
+if genpan:
+    sys.path.insert(0,str(root/'Tools'))
+    from genpan import Bed,sites,finish_layers
+    roots=sites()
+out=root/('Saved/Genpan/mesh' if genpan else 'Saved/Fenting')
 out.mkdir(parents=True,exist_ok=True)
 bpy.ops.object.select_all(action='DESELECT')
 
@@ -45,8 +52,18 @@ def partition(name):
     normals=read(src.corner_normals,'vector',3,np.float32)
     tiles=groups[loops[starts]]
     assert np.array_equal(groups[loops],np.repeat(tiles,size))
+    if genpan and name=='SM_Garden_Layers':
+        keep=finish_layers(src,points,loops,starts,size,materials,colors,roots)
+        assert np.all(tiles[~keep]<3)
     for tile in np.unique(tiles):
         faces=tiles==tile
+        if genpan:
+            if tile>2: continue
+            if name=='SM_Undergrowth':
+                assert not np.any((tiles>2)&np.isin(np.arange(len(tiles))//952,list(roots)))
+                faces &= ~np.isin(np.arange(len(tiles))//952,list(roots))
+            else:
+                faces &= keep
         corners=np.repeat(faces,size)
         vertices,indices=np.unique(loops[corners],return_inverse=True)
         slots,mat=np.unique(materials[faces],return_inverse=True)
@@ -59,9 +76,16 @@ for source in ('SM_Undergrowth','SM_Garden_Layers'):
     for tile,part in partition(source):
         parts.setdefault(tile,[]).append(part)
 
+if genpan:
+    beds={i:Bed() for i in range(3)}
+    for i,(center,radius) in roots.items():
+        beds[int(np.searchsorted([-2400.,2400.],center.y))].grow(i,center,radius)
+    for i,bed in beds.items():
+        parts[i].append(bed.chunk())
+
 manifest={}
 for tile,chunks in sorted(parts.items()):
-    name=f'SM_Fenting_{tile}'
+    name=f'SM_Genpan_{tile}' if genpan else f'SM_Fenting_{tile}'
     mesh=bpy.data.meshes.new(name)
     indices=[]
     materials=[]
@@ -76,7 +100,8 @@ for tile,chunks in sorted(parts.items()):
         materials.append(lookup[mat])
     def combine(i):
         return np.concatenate([c[i] for c in chunks])
-    xyz,size,colors,uv,normals=map(combine,(0,2,5,6,7))
+    xyz,size,colors,uv=map(combine,(0,2,5,6))
+    normals=np.concatenate([c[7] for c in chunks if c[7] is not None])
     indices=np.concatenate(indices)
     materials=np.concatenate(materials)
     mesh.vertices.add(len(xyz))
@@ -96,8 +121,12 @@ for tile,chunks in sorted(parts.items()):
     assert np.array_equal(read(mesh.loops,'vertex_index'),indices)
     assert np.array_equal(read(mesh.polygons,'material_index'),materials)
     assert np.array_equal(read(mesh.uv_layers['Surface'].data,'uv',2,np.float32),uv)
-    assert np.array_equal(read(mesh.color_attributes['Col'].data,'color',4,np.float32),colors)
-    assert np.allclose(read(mesh.corner_normals,'vector',3,np.float32),normals,atol=1e-5)
+    stored=read(mesh.color_attributes['Col'].data,'color',4,np.float32)
+    assert np.array_equal(stored[:len(normals)],colors[:len(normals)])
+    if genpan:
+        # Only new corners undergo their first linear -> 8-bit sRGB conversion.
+        assert np.allclose(stored[len(normals):],colors[len(normals):],atol=.0045)
+    assert np.allclose(read(mesh.corner_normals,'vector',3,np.float32)[:len(normals)],normals,atol=1e-5)
     obj=bpy.data.objects.new(name,mesh)
     bpy.context.scene.collection.objects.link(obj)
     bpy.context.view_layer.objects.active=obj
@@ -108,6 +137,10 @@ for tile,chunks in sorted(parts.items()):
     ue=xyz*np.array([1,-1,1])
     manifest[name]=dict(triangles=len(mesh.loop_triangles),slots=[m.name for m in mesh.materials],
                         bounds=[ue.min(0).tolist(),ue.max(0).tolist()])
-    print('JC_FENTING',name,len(mesh.loop_triangles),len(mesh.materials),flush=True)
-assert sum(spec['triangles'] for spec in manifest.values())==277691
-(out/'tiles.json').write_text(json.dumps(manifest,indent=2)+'\n')
+    print('JC_GENPAN' if genpan else 'JC_FENTING',name,len(mesh.loop_triangles),len(mesh.materials),flush=True)
+total=sum(spec['triangles'] for spec in manifest.values())
+if genpan:
+    assert len(manifest)==3 and total<=105897,total
+else:
+    assert total==277691
+(out/('parts.json' if genpan else 'tiles.json')).write_text(json.dumps(manifest,indent=2)+'\n')

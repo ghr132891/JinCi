@@ -7,6 +7,39 @@
 - **南院**　草穗和浅色花灌木集中于水岸，三座小池外围用山石收边。两杯、石拱门与三块刻度碑前保留操作空间。
 - **主庭院**　以既有古柏为主，只为献殿台脚、廊下与池沿补少量地被，避开桥面和退水区域。
 
+## 1.113 根盘 · 献殿西廊的柏树根际
+
+从献殿转向西廊，原来柏树脚下每隔 30° 就有一丛宽叶。靠近时叶片挡住树干与铺地的接缝。新版本处理西侧 16 株树，保留原始树干和树冠。参考[晋祠古柏与林下植被](Detail.md)的外展树根形态，按关卡里每棵树底部九个顶点的位置与半径生成 5 至 7 条有弯折的板根。根脊从树干内侧向外逐渐收低，末端没入地表。石块和草丛按不同方向聚集，露出一侧根系。地面高度取自[庭院铺地](../Tools/build_court.py)的 150 厘米标高。
+
+[根盘生成](../Tools/genpan.py)从精细母版读取树干与原始草丛，并核对每株树与原来四块石头的中心位置。替换 16 组草圈，去掉 10 片与新土丘重叠的旧底面。48 块原有苔石保留几何形状，让石材纹理延伸到苔色覆盖的顶部，在相邻面之间共享顶点颜色。高草增加一段弧度，落叶沿凸起的中脉卷起，叶尖压进铺地。地被是静态网格，未增加独立风动、动态投影或碰撞。
+
+| 地被分区 | 原三角面 | 新三角面 |
+| --- | ---: | ---: |
+| 西北 | 49,246 | 48,759 |
+| 西侧中段 | 17,269 | 17,688 |
+| 西南 | 39,382 | 38,372 |
+| 合计 | 105,897 | 104,819 |
+
+[庭院分区](../Tools/fenting.py)保留其余五块地被。三个新分区各用原来的五个材质槽。每组原始地被可能跨越分区边界，因此三块新网格一起启用，缺件时一起退回原版。开发版可用 `-JinCiOldGenpan` 仅关掉这次改动。
+
+### 复现与验收
+
+从工程根目录运行。第一条命令在 `Saved/Genpan/mesh` 生成临时 FBX 和清单，不写回母版。首次创建缺失资产时将第二条命令的 `-JinCiGenpan` 改成 `-JinCiGenpanApply`。已有资产只读核验。
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --disable-autoexec Art/JinCi_Detail.blend --python-exit-code 1 -P Tools/fenting.py -- --genpan
+E="/Users/Shared/Epic Games/UE_5.9/Engine"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+    -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail -JinCiGenpan \
+    -run=pythonscript -script="$PWD/Tools/fenting_import.py" \
+    -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+bash Tools/qianjie_study.sh --genpan
+```
+
+[实机检查](../Tools/xibai_check.py)比对新旧两组各 270 帧。前 90 帧保留角色和界面，转向鱼沼左侧。中段用 52° 镜头横移约 2.55 米，观察树皮、根脊与地面。末段沿廊移动 5.3 米，检查树池轮廓和通道。首次录制出现开场明暗差异，两版在正式取景前都增加了 90 帧预热。最终三段灰度相差至少 10 级的像素平均占比分别为 0.00061%、53.48% 和 3.11%。这些数值用于检查变化范围，不能衡量美术品质。近景仍可看见旧灌木的折角。
+
+在 `Saved/Genpan` 查看 `Genpan.mp4` 和左右并排的 `compare.mp4`。近景帧时见[性能记录](Performance.md)。
+
 ## 1.112 侧枝 · 献殿内侧八株柏树
 
 沿廊走到柏树下再抬头，原先的侧梢从正面看很宽，转到侧面容易缩成一条线。现在保留每棵树原有的树干、木质分叉和 384 个梢根，把每束柏叶改成一条扭转的主梢和三条带中脊的侧梢。两条侧梢从主梢约三分之一处向不同方向伸出，第三条在接近三分之二处向下探出。主梢宽度收至原来的 52% 至 69%，枝间留出透光的空隙。
