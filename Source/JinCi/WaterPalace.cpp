@@ -1,6 +1,7 @@
 #include "WaterPalace.h"
 #include "Undercurrent.h"
 #include "Engine/PointLight.h"
+#include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Components/PoseableMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -168,8 +169,9 @@ void AWaterPalace::RegisterPart(USceneComponent* Part)
 
 UStaticMeshComponent* AWaterPalace::Make(int Kind,int Mat)
 {
-    auto* Part=NewObject<UStaticMeshComponent>(this);
-    Part->SetupAttachment(RootComponent);
+    AActor* Host=BuildingShell ? BuildingShell : this;
+    auto* Part=NewObject<UStaticMeshComponent>(Host);
+    Part->SetupAttachment(Host->GetRootComponent());
     Part->SetMobility(EComponentMobility::Movable);
     Part->SetStaticMesh(Shapes[Kind]);
     if (Mat>=0) Part->SetMaterial(0,Surfaces[Mat]);
@@ -226,15 +228,17 @@ void AWaterPalace::Decor(int Kind,FVector Place,float Yaw,double Scale)
 
 void AWaterPalace::Glow(FVector Place,FLinearColor Tint,float Power,float Range)
 {
-    auto* L=NewObject<UPointLightComponent>(this);
-    L->SetupAttachment(RootComponent);
+    AActor* Host=BuildingShell ? BuildingShell : this;
+    auto* L=NewObject<UPointLightComponent>(Host);
+    L->SetupAttachment(Host->GetRootComponent());
+    if (BuildingShell) CanalLights.Emplace(L,Power);
     L->SetMobility(EComponentMobility::Movable);
-    L->SetWorldLocation(Place);
     L->SetCastShadows(false);
     L->SetLightColor(Tint);
     L->SetIntensity(Power);
     L->SetAttenuationRadius(Range);
     RegisterPart(L);
+    L->SetWorldLocation(Place);
 }
 
 void AWaterPalace::Lamp(FVector Place,double Scale)
@@ -316,10 +320,9 @@ void AWaterPalace::BuildShrine()
         Part->SetWorldTransform(FTransform(FRotator(0,A,0),P,FVector(2.65,.11,.032)));
         Channels.Add(Part);
     }
-    BuildCanal();
 }
 
-void AWaterPalace::BuildCanal()
+void AWaterPalace::BuildCanal(UMaterialInterface* WetStone)
 {
     if (!AlignedCanal)
     {
@@ -332,6 +335,28 @@ void AWaterPalace::BuildCanal()
     // sit beside the gate, clear of the marker and the character's landing.
     const FVector Center=CanalEntry();
     const FVector ArchFoot=Center+FVector(0,95,0);
+    // Keep only the exterior visible through the end of the drain. Reuse
+    // the actual arch and its camera stops so there is no mesh swap on unlock.
+    auto* Cap=WetStone ? LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Chulan/SM_Chulan.SM_Chulan")) : nullptr;
+    if (Cap && Cap->GetMaterialIndex(TEXT("Stone"))!=INDEX_NONE)
+        CanalShell=GetWorld()->SpawnActor<AActor>();
+    TGuardValue<AActor*> DuringAssembly(BuildingShell,CanalShell.Get());
+    if (CanalShell)
+    {
+        auto* Roof=NewObject<UStaticMeshComponent>(CanalShell.Get());
+        CanalShell->SetRootComponent(Roof);
+        Roof->SetMobility(EComponentMobility::Movable);
+        Roof->SetStaticMesh(Cap);
+        Roof->SetMaterial(Cap->GetMaterialIndex(TEXT("Stone")),WetStone);
+        Roof->SetCanEverAffectNavigation(false);
+        Roof->SetGenerateOverlapEvents(false);
+        Roof->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Roof->SetWorldLocation(ArchFoot+FVector(0,0,402));
+        Roof->RegisterComponent();
+        CrestZ=Roof->Bounds.GetBox().Max.Z;
+        UE_LOG(LogTemp,Display,TEXT("JC_CHULAN roof=%s top=%.2f collision=%d"),
+            *Cap->GetName(),CrestZ,int(Roof->GetCollisionEnabled()));
+    }
     Decor(Arch,ArchFoot,-90,.78);
     for (int S : {-1,1})
     {
@@ -350,6 +375,45 @@ void AWaterPalace::BuildCanal()
     UE_LOG(LogTemp,Display,TEXT("JC_YINGUI entry=%s exit=%s range=%.0f arch=%s lamps=2"),
         *Center.ToString(),*CanalExit().ToString(),CanalRange(),*ArchFoot.ToString());
 }
+
+void AWaterPalace::EndPlay(const EEndPlayReason::Type Reason)
+{
+    if (IsValid(CanalShell)) CanalShell->Destroy();
+    Super::EndPlay(Reason);
+}
+
+void AWaterPalace::UpdateCanal(double Tide,bool InCourt,bool Open)
+{
+    if (!IsValid(CanalShell)) return;
+    const bool Show=InCourt && Tide<=CrestZ;
+    if (CanalShell->IsHidden()==Show) CanalShell->SetActorHiddenInGame(!Show);
+    const bool BlockCamera=Show && Open;
+    if (CanalShell->GetActorEnableCollision()!=BlockCamera)
+        CanalShell->SetActorEnableCollision(BlockCamera);
+    if (!Show || Tide==PreviousTide) return;
+    PreviousTide=Tide;
+    // No point light leaking through opaque water before its source emerges.
+    for (const auto& Pair:CanalLights)
+    {
+        auto* Light=Pair.Key;
+        const double Lift=Light->GetComponentLocation().Z-Tide;
+        Light->SetVisibility(Lift>0);
+        Light->SetIntensity(Pair.Value*FMath::SmoothStep(0.,40.,Lift));
+    }
+}
+
+#if !UE_BUILD_SHIPPING
+void AWaterPalace::TraceCanal(int Frame,double Tide,bool Open) const
+{
+    const AActor* Shell=CanalShell ? CanalShell.Get() : this;
+    int Lit=0;
+    for (const auto& Pair:CanalLights)
+        if (!Shell->IsHidden() && Pair.Key->IsVisible() && Pair.Key->Intensity>0) ++Lit;
+    UE_LOG(LogTemp,Display,TEXT("JC_CHULAN_VIEW frame=%d tide=%.2f gate=%d lights=%d camera=%d open=%d mark=%d"),
+        Frame,Tide,int(!Shell->IsHidden()),Lit,int(Shell->GetActorEnableCollision()),int(Open),
+        int(!IsHidden() && Marks[0]->IsVisible() && Indicators[0]->IsVisible()));
+}
+#endif
 
 void AWaterPalace::Balcony(FVector Center,float Height)
 {
@@ -555,10 +619,11 @@ void AWaterPalace::LightDescent()
         Mouth->Intensity,Passage->Intensity);
 }
 
-void AWaterPalace::Build(bool GuideDescent,bool AlignCanal)
+void AWaterPalace::Build(bool GuideDescent,bool AlignCanal,UMaterialInterface* WetStone)
 {
     AlignedCanal=AlignCanal;
     BuildShrine();
+    BuildCanal(WetStone);
     if (GuideDescent) LightDescent();
     BuildingFloor=2;
     BuildGallery();

@@ -2471,3 +2471,36 @@ for variant in Old New; do
     python3 -B Tools/frame_report.py --fixed-view --pool "${base}1.csv" "${base}2.csv"
 done
 ```
+
+## 1.103 出澜 · 水宫侧洞瓦顶近景
+
+苹果 M4、24 GB，UE 5.9 Mac Development，Metal，1920 × 1080 窗口。退水后从侧前方观察门楼，镜头位于池底上方 609 厘米，视场角 64°。两版都保留白阶、岸脚水草、湿石和门前双灯。关闭界面、输入、存档、垂直同步和帧率上限。每轮取 520 帧中的后 400 帧，先按旧、新、新、旧采集，再按新、旧、旧、新复测，保留两组全部样本。固定镜头记录瓦顶出水后的绘制成本。退水过程另见[门楼显隐复拍](Detail.md)。
+
+| 版本 | 样本 | 平均帧时（毫秒） | FPS | P95（毫秒） | GPU（毫秒） | 超过 16.67 毫秒 | 最长帧（毫秒） |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1.102 首组 | 800 | 13.66 | 73.22 | 18.36 | 13.09 | 97 | 95.90 |
+| 1.103 首组 | 800 | 12.26 | 81.57 | 13.87 | 11.79 | 12 | 34.99 |
+| 1.102 复测 | 800 | 12.47 | 80.20 | 13.99 | 12.07 | 1 | 18.33 |
+| 1.103 复测 | 800 | 12.27 | 81.49 | 13.46 | 11.88 | 1 | 25.16 |
+| 1.102 合计 | 1,600 | 13.06 | 76.55 | 17.02 | 12.58 | 98 | 95.90 |
+| 1.103 合计 | 1,600 | 12.27 | 81.53 | 13.57 | 11.84 | 13 | 34.99 |
+
+首组旧版的两轮平均帧时分别为 15.77 和 11.55 毫秒，其中第一轮出现 97 个超过 16.67 毫秒的样本。调换顺序后，新旧版本的平均帧时只相差 0.20 毫秒。组内波动较大，无法据此断言新增瓦顶提高了帧率，也无法推算整院移动时的性能。
+
+复测时用未占用的采集名。
+
+```bash
+set -e
+export JINCI_BENCH_OFFSCREEN=0
+bash Tools/benchmark.sh ChulanAOld1 oldchulan
+bash Tools/benchmark.sh ChulanANew1 chulan
+bash Tools/benchmark.sh ChulanANew2 chulan
+bash Tools/benchmark.sh ChulanAOld2 oldchulan
+bash Tools/benchmark.sh ChulanBNew1 chulan
+bash Tools/benchmark.sh ChulanBOld1 oldchulan
+bash Tools/benchmark.sh ChulanBOld2 oldchulan
+bash Tools/benchmark.sh ChulanBNew2 chulan
+for variant in Old New; do
+    python3 -B Tools/frame_report.py --fixed-view --pool Saved/Refine/Chulan{A,B}"$variant"{1,2}.csv
+done
+```

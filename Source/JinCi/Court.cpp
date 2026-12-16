@@ -685,7 +685,8 @@ void ACourtRunner::BeginPlay()
     }
     PalaceActor=GetWorld()->SpawnActor<AWaterPalace>();
     PalaceActor->Build(Frame && Deck && JinCiGarden::Variant().Yindeng,
-        ReturnFlights.Num()==4 && JinCiGarden::Variant().Yingui);
+        ReturnFlights.Num()==4 && JinCiGarden::Variant().Yingui,
+        JinCiGarden::Variant().Chulan ? BridgeFinish.Get() : nullptr);
     Surface=GetWorld()->SpawnActor<AGateProcession>();
     Surface->Build();
     NotesActor=GetWorld()->SpawnActor<ARiverNotes>();
@@ -712,7 +713,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiShixiStudy")) ? 453 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiChulanStudy")) ? 454 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiShixiStudy")) ? 453 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiYinguiStudy")) ? 452 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiTingpuStudy")) ? 451 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiBaijieStudy")) ? 450 :
@@ -869,6 +871,7 @@ void ACourtRunner::BeginPlay()
         else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiZemaiBench")) ||
                  FParse::Param(FCommandLine::Get(),TEXT("JinCiBaijieBench")) ||
                  FParse::Param(FCommandLine::Get(),TEXT("JinCiTingpuBench")) ||
+                 FParse::Param(FCommandLine::Get(),TEXT("JinCiChulanBench")) ||
                  FParse::Param(FCommandLine::Get(),TEXT("JinCiShixiBench")) ||
                  FParse::Param(FCommandLine::Get(),TEXT("JinCiYinguiBench")))
         {
@@ -877,7 +880,9 @@ void ACourtRunner::BeginPlay()
             Sync();
             if (auto* PC=Cast<APlayerController>(Controller))
                 if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
-            if (FParse::Param(FCommandLine::Get(),TEXT("JinCiShixiBench")))
+            if (FParse::Param(FCommandLine::Get(),TEXT("JinCiChulanBench")))
+                ArtCamera({1880,1840,-91},{1450,2225,-315},64);
+            else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiShixiBench")))
                 ArtCamera({1190,2675,-591},{1535,2920,-667},65);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiYinguiBench")))
                 ArtCamera({1900,1560,-433},{1380,2190,-537},67);
@@ -1725,7 +1730,10 @@ void ACourtRunner::UpdatePieces()
             Post->SetActorEnableCollision(Active);
     }
     const float LiftHeight=Riding ? FMath::SmoothStep(0.f,1.45f,RideTime) : 0.f;
-    const bool PalaceVisible=Low && !WalkIn && !Gallery && !Hall;
+    const bool InCourt=!WalkIn && !Gallery && !Hall;
+    const bool PalaceVisible=Low && InCourt;
+    if (auto* Leaves=WaterLilies.Get())
+        PalaceActor->UpdateCanal(Leaves->GetComponentLocation().Z,InCourt && Depth()<2,Low);
     if (PalaceActor->IsHidden()==PalaceVisible) PalaceActor->SetActorHiddenInGame(!PalaceVisible);
 #if !UE_BUILD_SHIPPING
     // Optional 30 Hz reel captures the live GPU skin and the real drain
@@ -2734,6 +2742,44 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
 #if !UE_BUILD_SHIPPING
+    if (Stage==454)
+    {
+        const int Frame=TestInput++,Shot=Frame/120,Step=Frame%120;
+        const bool Fitted=JinCiGarden::Variant().Chulan;
+        auto* PC=CastChecked<APlayerController>(Controller);
+        if (Shot>=3)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_CHULAN_END frames=270"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        if (!Step)
+        {
+            Progress.Phase=Shot==2 ? PondPhase::CrossingOpen : PondPhase::Exposed;
+            Drain=Shot==2 ? 0.f : Court::Duration;
+            Bells[0].Clean(100); Bells[1].Clean(100);
+            Sync();
+            SetActorLocationAndRotation(Shot ? FVector(-4200,0,505) : FVector(1450,1655,-542),
+                FRotator(0,90,0),false,nullptr,ETeleportType::TeleportPhysics);
+            GetCharacterMovement()->StopMovementImmediately();
+            if (Shot)
+                if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+            if (Shot==1) ArtCamera({1880,1840,-91},{1450,2225,-315},64);
+            if (Shot==2) ArtCamera({1675,1345,235},{1450,2210,-450},58);
+        }
+        if (!Shot)
+            PC->SetControlRotation(FRotator(-12,78+24*FMath::SmoothStep(30.,119.,double(Step)),0));
+        // The normal Advance() clock drives the drain, including FinishDrain.
+        if (Shot==2 && Step==6) Apply(Progress,PondAction::NorthWinch);
+        if (Step<30) return;
+        const int At=Shot*90+Step-30;
+        UpdatePieces();
+        PalaceActor->TraceCanal(At,WaterLilies.IsValid() ? WaterLilies->GetComponentLocation().Z : -9999.,
+                                Routes(Progress).Underground);
+        const FString Folder=FPaths::ProjectSavedDir()/(Fitted ? TEXT("Chulan/after") : TEXT("Chulan/before"));
+        FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("Chulan_%04d.png"),At),false,false);
+        return;
+    }
     if (Stage==452) { StudyCanal(Dt); return; }
     if (Stage==449 || Stage==450 || Stage==451 || Stage==453)
     {

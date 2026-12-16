@@ -33,7 +33,9 @@ class AWaterPalace : public AActor
     GENERATED_BODY()
 public:
     AWaterPalace();
-    void Build(bool GuideDescent,bool AlignCanal);
+    void Build(bool GuideDescent,bool AlignCanal,UMaterialInterface* WetStone);
+    virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+    void UpdateCanal(double Tide,bool InCourt,bool Open);
     FVector CanalEntry() const { return AlignedCanal ? FVector(1450,2130,-700) : Palace::Canal; }
     FVector CanalExit() const { return AlignedCanal ? FVector(1450,1890,-700) : Palace::Canal+FVector(205,0,0); }
     double CanalRange() const { return AlignedCanal ? 174. : 194.; }
@@ -42,6 +44,7 @@ public:
     bool Ready() const;
 #if !UE_BUILD_SHIPPING
     void ShowStudyWater(bool Show);
+    void TraceCanal(int Frame,double Tide,bool Open) const;
 #endif
 private:
     UPROPERTY()
@@ -58,7 +61,14 @@ private:
     void Balcony(FVector Center,float Height);
     void LightDescent();
     void BuildShrine();
-    void BuildCanal();
+    void BuildCanal(UMaterialInterface* WetStone);
+    // Only the entrance belongs to the pond. The markers stay with the puzzle.
+    UPROPERTY()
+    TObjectPtr<AActor> CanalShell;
+    AActor* BuildingShell=nullptr;
+    TArray<TPair<class UPointLightComponent*,float>> CanalLights;
+    double CrestZ=0;
+    double PreviousTide=10000;
     bool AlignedCanal=false;
     void BuildGallery();
     void BuildCistern();

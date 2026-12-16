@@ -556,6 +556,16 @@ class GardenTest(unittest.TestCase):
             with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "巨鲵"):
                 check.inspect_newt("cistern", invalid)
 
+    def test_canal_crest(self):
+        cap=line(0,"JC_CHULAN roof=SM_Chulan top=-214.13 collision=0")
+        check.inspect_chulan("new",cap)
+        check.inspect_chulan("old","",enabled=False)
+        for broken in ("",cap*2,cap.replace("-214.13","-298.00"),cap.replace("collision=0","collision=1")):
+            with self.assertRaises(ValueError):
+                check.inspect_chulan("broken",broken)
+        with self.assertRaises(ValueError):
+            check.inspect_chulan("old",cap,enabled=False)
+
     def test_bank_pockets(self):
         pockets = "".join(line(0,f"JC_SHIXI mesh=SM_Shixi{i} top=-64{i}.10 collision=0") for i in range(8))
         self.assertEqual(len(check.inspect_shixi("new",pockets)),8)
