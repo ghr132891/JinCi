@@ -9,7 +9,7 @@ namespace JinCiGarden
     // Resolve the variant once on the game thread, before launching any bed jobs.
     struct FVariant
     {
-        bool Qingbo=true, Quanting=true, Baiyin=true, Linting=true, Yihe=true, Chengting=true, Taiting=true, Hanfang=true, Qingjie=true, Suhen=true, Taigen=true, Qinglu=true, Qiye=true, Jianbo=true, Lianjing=true, Shuying=true, Cuiyu=true, Yuancui=true, Baigu=true, Yingling=true, Yanying=true, Yuyuan=true, Xili=true, Puying=true, Lanxiu=true, Yunbo=true, Yanbo=true, Qiuzhi=true, Qiuying=true, Liangquan=true, Yeju=true, Quandeng=true, Dilu=true, Xianjing=true, Baixi=true, Xiuzhi=true, Tabo=true, Jinjie=true, Qianjie=true, Huitan=true, Yuanjie=true, Fengsui=true, Taijing=true, Yindeng=true, Fenting=true, Zhijin=true, Yurun=true, Zemai=true, Baijie=true, Tingpu=true, Yingui=true, Shixi=true, Chulan=true, Lianbo=true, Shoulan=true, Gongji=true, Zesui=true, Suijing=true, Qianhen=true, Fenan=true, Xibai=true, Cezhi=true, Genpan=true, Xiye=true, Zhiya=true, Yunbai=true, Xilan=true, Chuiman=true, Wangchi=true, Qingwu=true, Dongbai=true, Qingdai=true, Cenglu=true, Quanyi=true, Chengyan=true, Baishao=true, Rongtai=true, Tingwa=true, Tongqin=true, Xingshao=true, Xingying=true, Yinlin=false, Parallel=true;
+        bool Qingbo=true, Quanting=true, Baiyin=true, Linting=true, Yihe=true, Chengting=true, Taiting=true, Hanfang=true, Qingjie=true, Suhen=true, Taigen=true, Qinglu=true, Qiye=true, Jianbo=true, Lianjing=true, Shuying=true, Cuiyu=true, Yuancui=true, Baigu=true, Yingling=true, Yanying=true, Yuyuan=true, Xili=true, Puying=true, Lanxiu=true, Yunbo=true, Yanbo=true, Qiuzhi=true, Qiuying=true, Liangquan=true, Yeju=true, Quandeng=true, Dilu=true, Xianjing=true, Baixi=true, Xiuzhi=true, Tabo=true, Jinjie=true, Qianjie=true, Huitan=true, Yuanjie=true, Fengsui=true, Taijing=true, Yindeng=true, Fenting=true, Zhijin=true, Yurun=true, Zemai=true, Baijie=true, Tingpu=true, Yingui=true, Shixi=true, Chulan=true, Lianbo=true, Shoulan=true, Gongji=true, Zesui=true, Suijing=true, Qianhen=true, Fenan=true, Xibai=true, Cezhi=true, Genpan=true, Xiye=true, Zhiya=true, Yunbai=true, Xilan=true, Chuiman=true, Wangchi=true, Qingwu=true, Dongbai=true, Qingdai=true, Cenglu=true, Quanyi=true, Chengyan=true, Baishao=true, Rongtai=true, Tingwa=true, Tongqin=true, Xingshao=true, Xingying=true, Anpu=true, Yinlin=false, Parallel=true;
         FVariant()
         {
 #if !UE_BUILD_SHIPPING
@@ -95,6 +95,7 @@ namespace JinCiGarden
             Tongqin=Tingwa && !FParse::Param(Cmd,TEXT("JinCiOldTongqin"));
             Xingshao=Tongqin && !FParse::Param(Cmd,TEXT("JinCiOldXingshao"));
             Xingying=Xingshao && !FParse::Param(Cmd,TEXT("JinCiOldXingying"));
+            Anpu=Xingying && !FParse::Param(Cmd,TEXT("JinCiOldAnpu"));
             // Keep the original two tiles in normal play. The split saved
             // triangles but did not consistently improve frame times.
             Yinlin=Dongbai && !FParse::Param(Cmd,TEXT("JinCiOldYinlin")) &&

@@ -380,7 +380,8 @@ void ATempleWalk::Build()
     auto* GaugeFinish=(Profile && Style.Quanyi) ? LoadObject<UMaterialInterface>(
         nullptr,TEXT("/Game/Quanyi/M_QuanyiWater.M_QuanyiWater")) : nullptr;
     auto* NorthFinish=(Profile && Style.Xingying) ? LoadObject<UMaterialInterface>(
-        nullptr,TEXT("/Game/Xingying/M_XingyingWater.M_XingyingWater")) : nullptr;
+        nullptr,Style.Anpu ? TEXT("/Game/Xingying/M_AnpuWater.M_AnpuWater") :
+            TEXT("/Game/Xingying/M_XingyingWater.M_XingyingWater")) : nullptr;
     int32 NorthCount=0;
     int32 GaugeCount=0;
     const bool Bare=FParse::Param(FCommandLine::Get(),TEXT("JinCiBare"));

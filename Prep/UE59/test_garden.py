@@ -238,7 +238,7 @@ class GardenTest(unittest.TestCase):
 
     def log(self, body, rig="JC_PILGRIM mesh=SK_ShenTingMingche collision=0", columns=COLUMNS):
         path = check.PROOF / "route.txt"
-        body = body.replace("1173524", "1589658").replace("75156", "126108")
+        body = body.replace("1173524", "1608346").replace("75156", "126108")
         reeds = line(1, "JC_YEJU stems=118 flowers=118 buds=118") + GRASS.replace("M_QiyeLeaf", "M_YejuLeaf").replace("2870","3010") + line(1, "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=165")
         reflection = SHOAL.replace("M_XiliWater", "M_QiuyingWater") + line(1, "JC_QIUYING pools=9 profile=1281x3 material=M_QiuyingWater")
         path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (reflection + PAVING + STREAMS + ROOTS + reeds + APRON + ROOFS + LAMPS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
@@ -827,6 +827,18 @@ class GardenTest(unittest.TestCase):
                     asset.replace("M_XingyingWater","M_QiuyingWater")+walk):
             with self.assertRaisesRegex(ValueError,"北池银杏"):
                 check.inspect_xingying("invalid",bad)
+
+    def test_anpu(self):
+        walk=line(2,"JC_TEMPLE_WALK pieces=1")
+        north=line(1,"JC_XINGYING pond=1 material=M_AnpuWater")+walk
+        check.inspect_xingying("bank",north,anpu=True)
+        for wrong in (north.replace("Anpu","Xingying"),north.replace("pond=1","pond=2"),walk):
+            with self.assertRaises(ValueError):
+                check.inspect_xingying("bank",wrong,anpu=True)
+        old=(CYPRESS + ROUTE).replace("1173524","1589658")
+        check.inspect_garden("bank",old.replace("1589658","1608346"),("walk","court"),anpu=True)
+        with self.assertRaises(ValueError):
+            check.inspect_garden("missing",old,("walk","court"),anpu=True)
 
     def test_xingshao(self):
         old=(CYPRESS + ROUTE).replace("1173524","1572298")

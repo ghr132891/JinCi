@@ -1,4 +1,4 @@
-"""Compare the listening court ginkgo from the path, below its crown and across the pool."""
+"""Compare listening court foliage, reflections or the reed fringe from fixed viewpoints."""
 from pathlib import Path
 import argparse
 import re
@@ -7,38 +7,46 @@ from PIL import Image
 import check_playtest as qa
 
 parser=argparse.ArgumentParser()
-parser.add_argument('--xingying',action='store_true')
-pond=parser.parse_args().xingying
-series='Xingying' if pond else 'Xingshao'
+group=parser.add_mutually_exclusive_group()
+group.add_argument('--xingying',action='store_true')
+group.add_argument('--anpu',action='store_true')
+args=parser.parse_args()
+pond,bank=args.xingying,args.anpu
+series='Anpu' if bank else 'Xingying' if pond else 'Xingshao'
 base=Path(__file__).resolve().parents[1]/'Saved'/series
 eyes=[(-16090.682,5617.680,3766.247),(-15759,5510,3841),(-15404,5067,3950),
       (-13550,3860,3780),(-15800,-5310,3790)]
 if pond:
     eyes=[(-11150,4130,3733),(-12390,4290,3777),(-12010,3850,3768),
           (-12900,3840,3750),(-14210,-4130,3725)]
+if bank:
+    eyes=[(-14490.028,5410.557,3884.130),(-13692,4540,3660),(-13326,3466,3690),
+          (-11150,4130,3733),(-14210,-4130,3725)]
 beds={}
 for side in ('before','after'):
-    new=pond or side=='after'
+    new=pond or bank or side=='after'
+    fringe=bank and side=='after'
     log=(base/(side+'.log')).read_text(errors='replace')
     assert f'JC_{series.upper()}_END frames=360 control=1' in log and 'LogExit: Exiting.' in log
     assert not re.search(r'JC_FAIL|: Error:|Fatal error:|Failed to compile Material',log)
     assert 'JC_LIGHT region=approach sun=9.05 yaw=34.0 csm=14600 ao=68' in log
     qa.inspect_tingwa(side,log,tongqin=True)
-    qa.inspect_xingying(side,log,enabled=pond and side=='after')
+    qa.inspect_xingying(side,log,enabled=bank or (pond and side=='after'),anpu=fringe)
     qa.inspect_range(side,log)
     qa.inspect_walls(side,log)
     qa.inspect_springs(side,log,edition='Qiuying')
     qa.inspect_quanyi(side,log)
     qa.inspect_chengyan(side,log)
-    qa.inspect_garden(side,log,('walk',),yeju=True,baishao=True,rongtai=True,xingshao=new)
+    qa.inspect_garden(side,log,('walk',),yeju=True,baishao=True,rongtai=True,xingshao=new,anpu=fringe)
     qa.inspect_grass(side,log,puying=True,yeju=True,rongtai=True)
-    assert 'JC_QINGLU_CHECK moving=600393 moss=27828 invalid=0' in log
+    assert f'JC_QINGLU_CHECK moving={612489 if fringe else 600393} moss=27828 invalid=0' in log
     assert f'JC_SHUYING bark={170352 if new else 168672} invalid=0' in log
     assert 'JC_LINTING_CROWN evergreen=15120 gold=6720 invalid=0' in log
     assert re.search(r'JC_YUANCUI_CHECK beds=10 verts=131040 far=87360 near=174720 .* invalid=0',log)
     mesh=re.findall(r'JC_BED_CHECK walk (\d+) verts=(\d+) indices=(\d+) hash=(\w+) .*collision=0',log)
     beds[side]={int(i):(int(v),int(k),h) for i,v,k,h in mesh}
     assert len(mesh)==40 and set(beds[side])==set(range(40))
+    assert beds[side][28][:2]==((93676,312282) if fringe else (80548,256218))
     assert beds[side][29][:2]==((60187,182364) if new else (41147,135324))
     assert beds[side][30][:2]==(27720,73920)
     assert beds[side][31][:2]==((18575,76032) if new else (16335,70992))
@@ -58,17 +66,30 @@ def read(side,name):
 
 
 changed=[i for i in range(40) if beds['before'][i]!=beds['after'][i]]
-assert changed==([] if pond else [29,30,31]),changed
+assert changed==([28] if bank else [] if pond else [29,30,31]),changed
 print('changed batches',changed)
 assert (abs(read('before','South')-read('after','South')).max(axis=2)>=10).mean()<.001
-labels=('pond','reflection','pan','close') if pond else ('approach','crown','underneath','across')
+labels=('path','waterline','slide','across') if bank else ('pond','reflection','pan','close') if pond else ('approach','crown','underneath','across')
 for shot,label in enumerate(labels):
     diffs=[]
     for index in (5,29,45,61,83):
         frame=f'{series}_{shot*90+index:04d}'
         old,new=(read(side,frame) for side in ('before','after'))
         changed=abs(old-new).max(axis=2)>=10
-        if pond:
+        if bank:
+            if shot==0:
+                assert changed[:130].mean()<.001
+                assert changed[675:].mean()<.001  # Interaction and keyboard hints.
+                assert changed[405:460,445:572].mean()>.05
+            if shot==1:
+                assert changed[57:172,809:876].mean()<.01  # Listening stele.
+                assert changed[434:592,333:756].mean()>.15  # Root contact on the water.
+                assert changed[618:772,783:1122].mean()>.20  # Young pads.
+            if shot==3:
+                assert changed[:290].mean()<.001
+                assert changed[476:722,410:725].mean()<.001  # Central ginkgo reflection.
+                assert changed[423:529,56:293].mean()>.025  # Foreground bank.
+        elif pond:
             if shot==0:
                 assert changed[:380].mean()<.001
                 assert changed[478:750,420:825].mean()>.045
@@ -82,7 +103,9 @@ for shot,label in enumerate(labels):
             assert changed[479:626,269:358].mean()<.005  # Listening stele.
         diffs.append(changed.mean())
     print(label,'changed',np.round(diffs,4))
-    if pond:
+    if bank:
+        assert min(diffs)>(.03 if shot in (1,2) else .0005)
+    elif pond:
         assert min(diffs)>.005
     else:
         assert min(diffs)>(.10 if shot==2 else .01)

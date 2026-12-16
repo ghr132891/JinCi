@@ -28,14 +28,16 @@ def require(ok, message):
 
 def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, old_shrubs=False,
                    old_roots=False, old_grass=False, old_litter=False, old_boughs=False, old_fans=False,
-                   old_bark=False, puying=False, qiuzhi=False, yeju=False, taijing=False, baishao=False, rongtai=False, xingshao=False):
+                   old_bark=False, puying=False, qiuzhi=False, yeju=False, taijing=False, baishao=False, rongtai=False, xingshao=False, anpu=False):
     # Replaying an earlier version disables all its successors too.
     versions = ((old_garden, LEGACY_GARDEN), (old_shrubs, QINGBO_GARDEN),
                 (old_roots, SUHEN_GARDEN), (old_grass, TAIGEN_GARDEN),
                 (old_litter, QINGLU_GARDEN), (old_boughs, LIANJING_GARDEN),
                 (old_fans, SHUYING_GARDEN), (old_bark, YUANCUI_GARDEN))
     geometry = next((scene for enabled, scene in versions if enabled), GARDEN)
-    if xingshao:
+    if anpu:
+        geometry = {**geometry, "walk": (40, 1608346)}
+    elif xingshao:
         geometry = {**geometry, "walk": (40, 1589658)}
     elif rongtai:
         geometry = {**geometry, "walk": (40, 1572298)}
@@ -232,10 +234,11 @@ def inspect_paving(name, text):
             f"{name} 步道支撑或组件注册异常")
 
 
-def inspect_xingying(name,text,*,enabled=True):
+def inspect_xingying(name,text,*,enabled=True,anpu=False):
     builds=text.count("JC_TEMPLE_WALK pieces=")
     rows=re.findall(r"\bJC_XINGYING [^\r\n]+",text)
-    expected="JC_XINGYING pond=1 material=M_XingyingWater"
+    material="Anpu" if anpu else "Xingying"
+    expected=f"JC_XINGYING pond=1 material=M_{material}Water"
     require(builds>0 and rows==([expected]*builds if enabled else []),
             f"{name} 北池银杏倒影材质或作用范围异常")
 
@@ -345,7 +348,7 @@ def inspect_log(name, *markers, zones=("walk", "court")):
     require("JC_CHILONG meshes=8 collision=0 original=0 preserved=1" in text, f"{name} 盘龙柱显示或碰撞异常")
     inspect_hero(name, text)
     inspect_range(name, text)
-    inspect_garden(name, text, zones, puying=True, qiuzhi=True, yeju=True, taijing=True, baishao=True, rongtai=True, xingshao=True)
+    inspect_garden(name, text, zones, puying=True, qiuzhi=True, yeju=True, taijing=True, baishao=True, rongtai=True, xingshao=True, anpu=True)
     if "walk" in zones:
         inspect_paving(name, text)
         inspect_channels(name, text)
@@ -362,7 +365,7 @@ def inspect_log(name, *markers, zones=("walk", "court")):
             inspect_quanyi(name,text)
             inspect_chengyan(name,text)
             inspect_tingwa(name,text,tongqin=True)
-            inspect_xingying(name,text)
+            inspect_xingying(name,text,anpu=True)
     if MIRE in markers:
         inspect_newt(name, text)
         inspect_tarn(name, text, levels=name in ("portraits","run","sneak"))

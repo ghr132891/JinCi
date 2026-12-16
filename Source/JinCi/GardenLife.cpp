@@ -2,6 +2,7 @@
 #include "GardenEdition.h"
 #include "CanopyRange.h"
 #include "CypressSites.h"
+#include "NorthBank.h"
 #include "Tasks/Task.h"
 #include "HAL/PlatformTime.h"
 #if !UE_BUILD_SHIPPING
@@ -2504,6 +2505,57 @@ namespace JinCiGarden
             }
         }
 
+        // Last pass in this bed, with no draws from the trees' random stream.
+        // Progressively lower, amber outer leaves bend towards the water.
+        void WaterFringe(FVector Centre)
+        {
+            FRandomStream Riparian(72019);
+            auto Vary=[&](double A,double B){ return A+(B-A)*Riparian.FRand(); };
+            for (const auto& Site:NorthBank)
+            {
+                const FVector Base=Centre+FVector(Site.X,Site.Y,0.);
+                const FVector Along(Site.Drift,0.,0.),In(0.,Site.Y>0 ? -1. : 1.,0.);
+                const double Phase=Vary(-.5,.5);
+                for (int32 J=-2;J<=2;++J)
+                {
+                    const double T=J*.47+Vary(-.113,.113);
+                    const FVector Root=Base+Along*(Site.Spread*T)+
+                        In*(Vary(-11.,12.)+15.*T*T)-Up*1.5;
+                    const double Size=Site.Height*(1.-.49*T*T-.12*T)*Vary(.83,1.09);
+                    for (int32 K=0;K<7;++K)
+                    {
+                        const double Age=K/6.,Yaw=Phase+K*Phyllotaxis+J*1.41+Vary(-.32,.32);
+                        const double Fold=FMath::Sin(Yaw);
+                        const FVector D=Along*FMath::Cos(Yaw)+In*(.27+.73*Fold);
+                        const FVector Reach=(D*(.18+.55*Age)+In*(.04+.12*Age)+
+                            Up*((1.-Age*Age)*Vary(.76,1.07)+.075))*Size;
+                        const auto C=Dye(K>=5 && Fold<-.14 ? 0xBE9753 : K<3 ? 0x709044 : 0x597635);
+                        RushBlade(Root+D*2.,Reach,Size*Vary(.018,.032),Size*(.042+.24*Age),
+                            C*float(Vary(.74,1.14)),Fold,K<3 ? 5 : K<5 ? 7 : 10);
+                    }
+                    if (J==-2 || J==2) continue;
+                    // Low offshoots fill only the middle of the clump. Separate
+                    // their roots in depth instead of repeating the bank line.
+                    const FVector Shoot=Root+Along*Vary(5.,14.)+In*(J ? 12. : -9.);
+                    for (int32 K=0;K<4;++K)
+                    {
+                        const double Yaw=Phase-J+K*Phyllotaxis;
+                        const FVector D=Along*FMath::Sin(Yaw)+In*FMath::Cos(Yaw);
+                        const double H=Size*Vary(.24,.54);
+                        RushBlade(Shoot,D*(H*.67)+Up*(H*(.84-.2*K)),H*.043,H*.24,
+                            Dye(K==3 ? 0x9B813D : 0x637C33),FMath::Sin(Yaw),4,true);
+                    }
+                }
+                // Three separated young pads in the lee of the tallest blades.
+                for (int32 K=-1;K<=1;++K)
+                {
+                    const FVector P=Base+Along*(Site.Spread*.61+K*29.)+
+                        In*((K ? 76. : 98.)+Vary(-7.,7.))+Up*Vary(3.5,4.);
+                    Pad(P,Vary(9.,14.),Site.Drift*3+K,Dye(K ? 0x597840 : 0x789148));
+                }
+            }
+        }
+
         void Pond(double X,double Y,double Length,double Span)
         {
             // Confine growth to the corners. Preserve the five original flower markers and stone lip.
@@ -3079,6 +3131,7 @@ namespace JinCiGarden
                     Yard.Seam({X+T*334,S*2860,0},{X+T*334,S*5300,0},12,19);
                 Yard.Island({X+(X< -12000 ? -925 : 928),S*4224,0},1.49,true);
             }
+            if (North && Variant().Anpu) Yard.WaterFringe({-12650,3970,0});
         }
         else if (Slot==8)
         {
@@ -3216,7 +3269,8 @@ void AGardenLife::PrepareWalk()
             auto Bed=MakeUnique<FWalkResult>();
             auto& Layers=Bed->Layers;
             const int32 Budget=Size.Blades+(Variant().Qinglu ? 1850*(2+Size.Trees) : 0);
-            Layers[Ground].Reserve(Budget,3*Budget);
+            const int32 Groups=Slot==7 && Variant().Anpu ? UE_ARRAY_COUNT(NorthBank) : 0;
+            Layers[Ground].Reserve(Budget+1641*Groups,3*Budget+7008*Groups);
             const int32 Shrubs=Variant().Hanfang ? Size.Shrubs*4/3 : Size.Shrubs;
             const int32 NewSpurs=Slot==7 && Variant().Xingshao ? 280 : 0;
             Layers[Grove].Reserve(Shrubs+NewSpurs*68,3*Shrubs+NewSpurs*168);
