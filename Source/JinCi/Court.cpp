@@ -152,10 +152,40 @@ void ACourtRunner::BeginPlay()
                 MeshName.StartsWith(TEXT("SM_Grove_")) && !MeshName.StartsWith(TEXT("SM_Grove_Court_")))
             {
                 const FString Key=MeshName.RightChop(9);
-                if (auto* TrimmedGrove=LoadObject<UStaticMesh>(nullptr,*(TEXT("/Game/Xiuzhi/SM_Xiuzhi_")+Key)))
+                UStaticMesh* OuterCrown=nullptr;
+                if (JinCiGarden::Variant().Yunbai && Key.StartsWith(TEXT("West_")))
+                {
+                    OuterCrown=LoadObject<UStaticMesh>(nullptr,*(TEXT("/Game/Yunbai/SM_Yunbai_")+Key));
+                    if (OuterCrown && (OuterCrown->GetMaterialIndex(TEXT("Bark"))!=0 || !OuterCrown->GetMaterial(0) ||
+                        OuterCrown->GetMaterialIndex(TEXT("Spray"))!=1 || !OuterCrown->GetMaterial(1) ||
+                        OuterCrown->GetMaterial(1)->GetPathName()!=TEXT("/Game/Baixi/M_BaixiTips.M_BaixiTips")))
+                        OuterCrown=nullptr;
+                }
+                auto LoadTrimmed=[&]() { return LoadObject<UStaticMesh>(nullptr,*(TEXT("/Game/Xiuzhi/SM_Xiuzhi_")+Key)); };
+                if (auto* TrimmedGrove=OuterCrown ? OuterCrown : LoadTrimmed())
                 {
                     auto* View=PondDisplay(Part,TrimmedGrove);
                     View->SetCastShadow(Part->CastShadow);
+                    if (OuterCrown)
+                    {
+                        View->SetBoundsScale(1.006f);
+#if !UE_BUILD_SHIPPING
+                        UE_LOG(LogTemp,Display,TEXT("JC_YUNBAI mesh=%s tips=%s shadow=%d collision=%d"),
+                            *OuterCrown->GetName(),*OuterCrown->GetMaterial(1)->GetName(),int(View->CastShadow),int(View->GetCollisionEnabled()));
+                        if (FParse::Param(FCommandLine::Get(),TEXT("JinCiYunbaiPair")) &&
+                            FParse::Param(FCommandLine::Get(),TEXT("JinCiBench")))
+                        {
+                            if (auto* Previous=LoadTrimmed())
+                            {
+                                auto* Control=PondDisplay(Part,Previous);
+                                Control->SetCastShadow(Part->CastShadow);
+                                Control->SetVisibility(false);
+                                WestControl.Add(Control);
+                                WestSectors.Add(View);
+                            }
+                        }
+#endif
+                    }
                     Part->SetCastShadow(false);
                     Part->SetVisibility(false);
                     CourtDecor.Add(View);
@@ -916,7 +946,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiZhiyaStudy")) ? 466 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiYunbaiStudy")) ? 467 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiZhiyaStudy")) ? 466 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiXiyeStudy")) ? 465 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiGenpanStudy")) ? 464 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiCezhiStudy")) ? 463 :
@@ -1278,6 +1309,13 @@ void ACourtRunner::BeginPlay()
                 ArtCamera({-4070,-4120,267},{-4358,-4435,177},52);
                 UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=genpan input=0 save=0"));
             }
+        }
+        else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiYunbaiPair")))
+        {
+            if (auto* PC=Cast<APlayerController>(Controller))
+                if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+            ArtCamera({-5350,-3400,964},{-7090,-3550,1360},65);
+            UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=yunbai input=0 save=0"));
         }
         else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiCezhiPair")))
         {
@@ -3560,7 +3598,7 @@ void ACourtRunner::TakeProof(float Dt)
         FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("%s_%04d.png"),Huitan ? TEXT("Huitan") : Stairs ? TEXT("Qianjie") : TEXT("Tabo"),Frame-12),false,false);
         return;
     }
-    if (Stage>=462 && Stage<=466)
+    if (Stage>=462 && Stage<=467)
     {
         // Gameplay turn, close detail, then follow the west gallery.
         // Allow the first courtyard exposure and reflection history to settle
@@ -3585,7 +3623,8 @@ void ACourtRunner::TakeProof(float Dt)
         {
             if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
             SetActorHiddenInGame(true);
-            if (Stage>=465) ArtCamera({-4090,-4300,246},{-4340,-4515,238},41);
+            if (Stage==467) ArtCamera({-5350,-3400,964},{-7090,-3550,1360},65);
+            else if (Stage>=465) ArtCamera({-4090,-4300,246},{-4340,-4515,238},41);
             else if (Stage!=464) ArtCamera({-3840,-1780,868},{-4140,-2402,1080},48);
         }
         if (Shot==1 && Stage==464)
@@ -3607,9 +3646,11 @@ void ACourtRunner::TakeProof(float Dt)
         const auto* Camera=Shot ? CastChecked<ACameraActor>(PC->GetViewTarget()) : nullptr;
         const FVector Eye=Camera ? Camera->GetActorLocation() : GetActorLocation();
         UE_LOG(LogTemp,Display,TEXT("JC_XIBAI_VIEW frame=%d pos=%s yaw=%.3f"),At,*Eye.ToString(),PC->GetControlRotation().Yaw);
-        const TCHAR* Series=Stage==466 ? TEXT("Zhiya") : Stage==465 ? TEXT("Xiye") : Stage==464 ? TEXT("Genpan") :
+        const TCHAR* Series=Stage==467 ? TEXT("Yunbai") :
+                            Stage==466 ? TEXT("Zhiya") : Stage==465 ? TEXT("Xiye") : Stage==464 ? TEXT("Genpan") :
                             Stage==463 ? TEXT("Cezhi") : TEXT("Xibai");
-        const bool New=Stage==466 ? JinCiGarden::Variant().Zhiya :
+        const bool New=Stage==467 ? JinCiGarden::Variant().Yunbai :
+                       Stage==466 ? JinCiGarden::Variant().Zhiya :
                        Stage==465 ? JinCiGarden::Variant().Xiye : Stage==464 ? JinCiGarden::Variant().Genpan :
                        Stage==463 ? JinCiGarden::Variant().Cezhi : JinCiGarden::Variant().Xibai;
         const FString Folder=FPaths::ProjectSavedDir()/Series/(New ? TEXT("after") : TEXT("before"));

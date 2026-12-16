@@ -13,9 +13,10 @@ sys.path.insert(0,str(root/'Tools'))
 import grove_source as g
 
 flags=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
+yunbai='--yunbai' in flags
 cezhi='--cezhi' in flags
 west=cezhi or '--west' in flags
-out=root/('Saved/Cezhi/mesh' if cezhi else 'Saved/Xibai/mesh' if west else 'Saved/Baixi')
+out=root/('Saved/Yunbai/mesh' if yunbai else 'Saved/Cezhi/mesh' if cezhi else 'Saved/Xibai/mesh' if west else 'Saved/Baixi')
 out.mkdir(parents=True,exist_ok=True)
 bpy.ops.object.select_all(action='DESELECT')
 manifest={}
@@ -94,6 +95,7 @@ def wood(p,q,live,shade):
         live.uv.extend(g.uv[s])
         live.colors.extend(g.colors[s])
         live.slots.append(0)
+    if shade is None: return len(mapping)
     # The source trunk has 11 rings of nine vertices. Use the same centre
     # line and radius on six rings; crowns cover the uppermost stem.
     rings=g.points[p.start:p.start+99].reshape(11,9,3)[::2,::2]
@@ -213,6 +215,7 @@ def sprout(live,shade,face,layered=False):
     live.add(points,[(0,1,2),(2,1,3)],[(.5,.005),(0.,.49),(1.,.49),(.5,.995)],
              [(*(rgb*gain),weight) for gain,weight in ((.67,.33**2),(.82,.42),(.91,.42),(1.12,.92))])
 
+    if shade is None: return
     # Broken drop shadows retain a gap under the lowest sprays. Each fan
     # casts a narrow tapered silhouette with a separate, angled spur.
     shade.add([origin+chord*.04,joint-w*(span*.235),joint+w*(span*.204),
@@ -221,6 +224,12 @@ def sprout(live,shade,face,layered=False):
 
 
 for key,pieces in sorted(g.groups.items()):
+    if yunbai:
+        if key in ('West_0','West_1'):
+            import yunbai as outer
+            name,spec=outer.build(key,pieces,Mesh(),wood,sprout)
+            manifest[name]=spec
+        continue
     if not key.startswith('Court_'): continue
     if west and not key.startswith('Court_0_'): continue
     live,shade=Mesh(),Mesh()
@@ -257,6 +266,6 @@ for key,pieces in sorted(g.groups.items()):
     dark=shade.export('SM_BaixiShade_'+suffix,True)
     manifest[suffix]=dict(trees=len(pieces),shoots=shoots,wood=wood_count,visible=bright,shade=dark)
     print('JC_BAIXI_BAKE',suffix,manifest[suffix],flush=True)
-assert len(manifest)==(2 if cezhi else 6)
-assert sum(x['trees'] for x in manifest.values())==(8 if cezhi else 33 if west else 71)
-(out/('parts.json' if west else 'tiles.json')).write_text(json.dumps(manifest,indent=2)+'\n')
+assert len(manifest)==(2 if yunbai or cezhi else 6)
+assert sum(x['trees'] for x in manifest.values())==(18 if yunbai else 8 if cezhi else 33 if west else 71)
+(out/('parts.json' if yunbai or west else 'tiles.json')).write_text(json.dumps(manifest,indent=2)+'\n')

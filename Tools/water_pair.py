@@ -30,15 +30,17 @@ def verify_switches(text):
     zhiya = '-JinCiZhiyaPair' in command
     assert not zhiya or (xiye and '-JinCiOldZhiya' not in command)
     assert not xiye or (genpan and '-JinCiOldXiye' not in command)
+    yunbai = '-JinCiYunbaiPair' in command
+    assert not yunbai or '-JinCiOldYunbai' not in command
     west = '-JinCiWestPair' in command
     assert not genpan or '-JinCiOldGenpan' not in command
     cezhi = '-JinCiCezhiPair' in command
     assert not cezhi or (west and '-JinCiOldCezhi' not in command)
-    assert sum((genpan, west, bank, bed, mirror, shadows, canopy, paper, roof, '-JinCiWaterPair' in command)) == 1
+    assert sum((yunbai, genpan, west, bank, bed, mirror, shadows, canopy, paper, roof, '-JinCiWaterPair' in command)) == 1
     assert track == ('JC_TRACK paper frames=100' in text) and (not track or shadows or canopy or paper or roof)
     assert all(k in command for k in ('-ResX=1920','-ResY=1080','-novsync'))
     frame_only = '-JinCiFrameOnly' in command
-    assert (not frame_only or bed or bank or west or genpan) and ('-csvGpuStats' in command) != frame_only
+    assert (not frame_only or bed or bank or west or genpan or yunbai) and ('-csvGpuStats' in command) != frame_only
     assert 't.MaxFPS 0' in text
     if genpan:
         if xiye:
@@ -52,8 +54,12 @@ def verify_switches(text):
                     'target=X=-4358.000 Y=-4435.000 Z=177.000 fov=52.0') in text
         visible=re.findall(r'JC_WEST_PAIR whole=(\d+) sectors=(\d+) shadows=(\d+)',text)
         assert visible==[(str(3*(1-m)),str(3*m),'6') for m in ORDER],visible
-    elif west:
-        if cezhi:
+    elif west or yunbai:
+        if yunbai:
+            assert 'JC_BENCH point=yunbai input=0 save=0' in text
+            assert ('JC_ART_CAMERA eye=X=-5350.000 Y=-3400.000 Z=964.000 '
+                    'target=X=-7090.000 Y=-3550.000 Z=1360.000 fov=65.0') in text
+        elif cezhi:
             assert 'JC_BENCH point=cezhi input=0 save=0' in text
             # The 48-degree fork shot starts in near range. RefreshPond
             # only logs a transition if the initial near state changes.
@@ -64,7 +70,7 @@ def verify_switches(text):
         else:
             assert 'JC_BENCH point=court pitch=-10 yaw=0 input=0 save=0' in text
         visible=re.findall(r'JC_WEST_PAIR whole=(\d+) sectors=(\d+) shadows=(\d+)',text)
-        assert visible==[(str(2*(1-m)),str((2 if cezhi else 6)*m),'6') for m in ORDER],visible
+        assert visible==[(str(2*(1-m)),str((2 if cezhi or yunbai else 6)*m),'6') for m in ORDER],visible
     elif margin:
         assert '-JinCiZesuiBench' not in command
         assert ('JC_ART_CAMERA eye=X=-2370.000 Y=-2625.000 Z=213.500 '
@@ -89,7 +95,7 @@ def verify_switches(text):
     for _,mode,name in switches:
         if genpan:
             assert name=='M_Limestone'
-        elif west:
+        elif west or yunbai:
             assert name=='M_Bark'
         elif bank:
             assert name.startswith('MID_M_TaitingStone_')
@@ -164,10 +170,12 @@ def load(path):
     cezhi = '-JinCiCezhiPair' in text
     genpan = '-JinCiGenpanPair' in text
     xiye = '-JinCiXiyePair' in text
-    if west or genpan:
-        from check_playtest import inspect_bank,inspect_west,inspect_grove,inspect_fenting
-        inspect_fenting('court',text,genpan=genpan,xiye=xiye,zhiya='-JinCiZhiyaPair' in text)
-        inspect_west('court',text,cezhi=cezhi or genpan)
+    yunbai = '-JinCiYunbaiPair' in text
+    if west or genpan or yunbai:
+        from check_playtest import inspect_bank,inspect_west,inspect_grove,inspect_fenting,inspect_outer_crowns
+        inspect_outer_crowns('court',text,yunbai)
+        inspect_fenting('court',text,genpan=genpan,xiye=xiye,zhiya=yunbai or '-JinCiZhiyaPair' in text)
+        inspect_west('court',text,cezhi=cezhi or genpan or yunbai)
         inspect_grove('court',text)
         inspect_bank(text,huitan=True,split=True)
         assert 'JC_LIGHT region=court sun=9.05 yaw=34.0 csm=13800 ao=68' in text
@@ -231,17 +239,19 @@ def load(path):
             data[block].append(row)
     # Check pose at each measured phase against all seven other camera passes.
     views = [read_view(columns, rows[:WARMUP] + block) for block in data]
-    verify_views(views, track, mirror, bed or bank, margin, west, cezhi, genpan, xiye)
+    verify_views(views, track, mirror, bed or bank, margin, west, cezhi, genpan, xiye, yunbai)
     return columns, data
 
 
-def verify_views(views,track,mirror=False,bed=False,margin=False,west=False,cezhi=False,genpan=False,xiye=False):
+def verify_views(views,track,mirror=False,bed=False,margin=False,west=False,cezhi=False,genpan=False,xiye=False,yunbai=False):
     assert len(views) == len(ORDER) and all(len(block) == 72 for block in views)
     for phase, poses in enumerate(zip(*views)):
         assert not view_drift(poses), (phase,view_drift(poses))
         pose=poses[0]
         if track:
             expected=(-20651.924+8*phase,-49,3863.609)
+        elif yunbai:
+            expected=(-5350,-3400,964)
         elif genpan:
             expected=(-4090,-4300,246) if xiye else (-4070,-4120,267)
         elif west:

@@ -7,6 +7,38 @@
 - **南院**　草穗和浅色花灌木集中于水岸，三座小池外围用山石收边。两杯、石拱门与三块刻度碑前保留操作空间。
 - **主庭院**　以既有古柏为主，只为献殿台脚、廊下与池沿补少量地被，避开桥面和退水区域。
 
+## 1.116 云柏 · 西墙外的柏林
+
+沿西廊向西望，墙头原来的柏叶像一团团圆片，侧面能看见薄边，部分叶簇与枝干之间还有空隙。这次更新西墙外的 18 株柏树，沿用两组种植位置和原来的树皮材质，其余 102 株外圈树木保持原样。
+
+[外圈树冠脚本](../Tools/yunbai.py)在每株原有 17 根主枝上，各补 3 根锥形小枝，连接悬空叶簇与木质分叉。每株 153 组叶簇按高度分层。下部 99 组沿中脊卷起，长出一条侧梢，上部 54 组长出三条向不同方向展开的侧梢。复用[内圈柏树的叶面生成](../Tools/baixi.py)与 `M_BaixiTips`，将风动权重从主梢传给侧梢的连接点。按树调整上部高度、偏向和树冠中段宽度，保留树脚第一圈的全部顶点位置。
+
+| 西墙分区 | 柏树 | 新增木质小枝 | 原三角面 | 新三角面 |
+| --- | ---: | ---: | ---: | ---: |
+| West_0 | 10 | 510 | 12,480 | 36,240 |
+| West_1 | 8 | 408 | 9,984 | 28,992 |
+| 合计 | 18 | 918 | 22,464 | 65,232 |
+
+沿用[西墙净空检查](../Tools/xiuzhi.py)。重建后每区各收拢一株树的低枝，全部 39,834 个多边形逐面检查。只要有一个顶点低于 900 厘米，整个面就必须在某一面墙的内表面以外至少 50 厘米。[运行时](../Source/JinCi/Court.cpp)保留两个分区原有的投影设置，关闭碰撞和导航影响。单区网格或叶材质无效时，该区回退到修枝。开发参数 `-JinCiOldYunbai` 单独关闭本次改动。
+
+### 重建与复拍
+
+从工程根目录运行。首次创建缺失网格时，将第二条命令中的 `-JinCiYunbai` 改成 `-JinCiYunbaiApply`。已存在的网格只读检查。
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --disable-autoexec Art/JinCi_Detail.blend --python-exit-code 1 -P Tools/baixi.py -- --yunbai
+E="/Users/Shared/Epic Games/UE_5.9/Engine"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+    -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail -JinCiYunbai \
+    -run=pythonscript -script="$PWD/Tools/yunbai_import.py" \
+    -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+bash Tools/qianjie_study.sh --yunbai
+```
+
+[镜头检查脚本](../Tools/xibai_check.py)逐帧核对鱼沼转身、墙头固定近景和沿西廊横移的机位。每版 270 帧，1280 × 800，30 帧每秒。固定镜头每 5 帧取样，与半秒后的画面比较，灰度相差至少 10 级的像素平均占比从 0.118% 增至 6.467%。这是检查树冠运动的局部指标。沿廊横移 90 帧，白墙中央 135 × 156 像素区域内，两版均未检出灰度低于 44 的暗斑。极近处仍有几段木枝的转折偏硬。
+
+本地实机视频在 `Saved/Yunbai/Yunbai.mp4`，左右对照在 `Saved/Yunbai/compare.mp4`。[墙头机位帧时](Performance.md)另列。
+
 ## 1.115 枝桠 · 献殿西廊的灌木枝梢
 
 西廊原有 17 株灌木。每株有 12 根主枝，每根主枝长出 5 条三棱柱小枝，6 片叶子等距排在每条小枝上。固定镜头靠近柏树时，叶片已经有弧度，但枝条笔直，主枝顶端还有很明显的平切口。

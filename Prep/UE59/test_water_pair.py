@@ -111,6 +111,25 @@ class PairedCaptureTests(unittest.TestCase):
         with self.assertRaises(AssertionError):
             pair.verify_views(views,False,west=True,cezhi=True)
 
+    def test_yunbai_pair(self):
+        log = ('LogInit: Command Line: -JinCiYunbaiPair -JinCiCourt -ResX=1920 '
+               '-ResY=1080 -novsync -JinCiFrameOnly -ExecCmds="t.MaxFPS 0"\n'
+               'JC_BENCH point=yunbai input=0 save=0\n'
+               'JC_ART_CAMERA eye=X=-5350.000 Y=-3400.000 Z=964.000 '
+               'target=X=-7090.000 Y=-3550.000 Z=1360.000 fov=65.0\n')
+        for i,m in enumerate(pair.ORDER):
+            log+=f'JC_WATER_PAIR block={i} mode={m} bound=1 material=M_Bark\n'
+            log+=f'JC_WEST_PAIR whole={2*(1-m)} sectors={2*m} shadows=6\n'
+        self.assertFalse(pair.verify_switches(log))
+        for old,new in [('sectors=2','sectors=6'),('fov=65','fov=45'),('M_Bark','M_Spray'),
+                        ('-JinCiCourt','-JinCiOldYunbai'),('-JinCiCourt','-JinCiWestPair')]:
+            with self.assertRaises(AssertionError):
+                pair.verify_switches(log.replace(old,new,1))
+        views=[[[-5350,-3400,964,1.,0.,0.,0.,0.,1.]]*72 for _ in pair.ORDER]
+        pair.verify_views(views,False,yunbai=True)
+        with self.assertRaises(AssertionError):
+            pair.verify_views(views,False,west=True)
+
     def test_zhiya_pair(self):
         log=self.shrub_log().replace('-JinCiCourt','-JinCiCourt -JinCiZhiyaPair').replace('point=xiye','point=zhiya')
         self.assertFalse(pair.verify_switches(log))

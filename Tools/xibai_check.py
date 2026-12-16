@@ -7,11 +7,12 @@ import numpy as np
 from PIL import Image
 import check_playtest as qa
 
-zhiya='--zhiya' in sys.argv
+yunbai='--yunbai' in sys.argv
+zhiya=yunbai or '--zhiya' in sys.argv
 xiye=zhiya or '--xiye' in sys.argv
 genpan='--genpan' in sys.argv or xiye
 cezhi='--cezhi' in sys.argv or genpan
-series='Zhiya' if zhiya else 'Xiye' if xiye else 'Genpan' if genpan else 'Cezhi' if cezhi else 'Xibai'
+series='Yunbai' if yunbai else 'Zhiya' if zhiya else 'Xiye' if xiye else 'Genpan' if genpan else 'Cezhi' if cezhi else 'Xibai'
 base=Path(__file__).resolve().parents[1]/'Saved'/series
 poses=[]
 for side in ('before','after'):
@@ -21,8 +22,9 @@ for side in ('before','after'):
     assert 'JC_READY 13 linked pieces' in log
     assert 'JC_LIGHT region=court sun=9.05 yaw=34.0 csm=13800 ao=68' in log
     qa.inspect_grove(side,log)
+    qa.inspect_outer_crowns(side,log,yunbai and side=='after')
     qa.inspect_west(side,log,enabled=cezhi or side=='after',cezhi=genpan or (cezhi and side=='after'))
-    qa.inspect_fenting(side,log,genpan=xiye or (genpan and side=='after'),xiye=zhiya or (xiye and side=='after'),zhiya=zhiya and side=='after')
+    qa.inspect_fenting(side,log,genpan=xiye or (genpan and side=='after'),xiye=zhiya or (xiye and side=='after'),zhiya=yunbai or (zhiya and side=='after'))
     qa.inspect_court_shadows(side,log)
     qa.inspect_bank(log,huitan=True,split=True)
     rows=re.findall(r'JC_XIBAI_VIEW frame=(\d+) pos=X=([-\d.]+) Y=([-\d.]+) Z=([-\d.]+) yaw=([-\d.]+)',log)
@@ -37,6 +39,8 @@ for side in ('before','after'):
             expected=(-3840,-1780,868) if i<180 else (-2530-530*t,-3190,359)
             if genpan and i<180:
                 expected=(-4090,-4300,246) if xiye else (-3980-180*t,-4210+180*t,267)
+            if yunbai and i<180:
+                expected=(-5350,-3400,964)
             assert all(abs(float(a)-b)<.01 for a,b in zip((x,y,z),expected)),(side,i,x,y,z)
     poses.append(rows)
     qa.PROOF=base/side
@@ -62,13 +66,13 @@ def shrub_light(side):
     return np.mean(stats,axis=0)
 
 
-if zhiya:
+if zhiya and not yunbai:
     prior,updated=map(shrub_light,('before','after'))
     print('warm highlights and green coverage',prior,updated)
     assert 0<prior[0] and updated[0]<prior[0] and updated[1]>.90*prior[1]>0
 
 
-for j,shot in enumerate(('turn','leaves' if xiye else 'roots' if genpan else 'fork','gallery')):
+for j,shot in enumerate(('turn','canopy' if yunbai else 'leaves' if xiye else 'roots' if genpan else 'fork','gallery')):
     values=[]
     for i in range(j*90,j*90+90):
         delta=abs(read('after',i)-read('before',i))
@@ -80,6 +84,14 @@ for j,shot in enumerate(('turn','leaves' if xiye else 'roots' if genpan else 'fo
     elif shot=='turn':
         # Same unobstructed view through the gate before the player turns.
         assert a[0,1]<.001 and a[:,1].max()<.10
+    elif shot=='canopy':
+        assert .045<a[:,1].mean()<.95 and a[:,0].max()<90
+        for side in ('before','after'):
+            still=read(side,135)
+            assert 10<still.mean()<220 and still.std()>15
+            motion=np.array([(abs(read(side,i)-read(side,i+15))>=10).mean() for i in range(90,165,5)])
+            print(side,'crown motion',motion.mean(),motion.max())
+            if side=='after': assert .001<motion.mean()<.75
     elif shot=='leaves':
         assert .035<a[:,1].mean()<.9 and a[:,0].max()<68
         for side in ('before','after'):
@@ -104,3 +116,13 @@ for j,shot in enumerate(('turn','leaves' if xiye else 'roots' if genpan else 'fo
         assert .001<a[:,1].mean()<.32 and a[:,0].max()<21
 for side in (('after',) if xiye and not zhiya else ('before','after')):
     assert (abs(read(side,90)-read(side,160))>=10).mean()>.001
+
+if yunbai:
+    # Keep the white wall clear below the new moving crowns throughout the dolly.
+    for side in ('before','after'):
+        gaps=[]
+        for i in range(180,270):
+            wall=read(side,i)[380:536,485:620]
+            gaps.append((wall<44).sum())
+        print(side,'west wall dark pixels, max',max(gaps))
+        assert max(gaps)==0
