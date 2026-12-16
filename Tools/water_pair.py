@@ -21,17 +21,24 @@ def verify_switches(text):
     canopy = '-JinCiCanopyPair' in command
     paper = '-JinCiPaperPair' in command
     roof = '-JinCiRoofPair' in command
-    assert sum((shadows, canopy, paper, roof, '-JinCiWaterPair' in command)) == 1
+    mirror = '-JinCiMirrorPair' in command
+    assert sum((mirror, shadows, canopy, paper, roof, '-JinCiWaterPair' in command)) == 1
     assert track == ('JC_TRACK paper frames=100' in text) and (not track or shadows or canopy or paper or roof)
     assert all(k in command for k in ('-ResX=1920','-ResY=1080','-novsync','-csvGpuStats'))
     assert 't.MaxFPS 0' in text
-    if not track:
+    if mirror:
+        assert '-JinCiLianboBench' in command
+        assert ('JC_ART_CAMERA eye=X=2060.000 Y=1680.000 Z=-390.000 '
+                'target=X=1660.000 Y=2130.000 Z=-640.000 fov=61.0') in text
+    elif not track:
         assert ('JC_ART_CAMERA eye=X=-20125.000 Y=-244.000 Z=3710.000 '
                 'target=X=-19785.000 Y=15.000 Z=3613.000 fov=65.0') in text
     switches = re.findall(r'JC_WATER_PAIR block=(\d+) mode=(\d+) bound=1 material=(\S+)',text)
     assert [(int(i),int(m)) for i,m,_ in switches] == list(enumerate(ORDER))
     for _,mode,name in switches:
-        if paper or roof:
+        if mirror:
+            assert name == ('M_Shoulan' if int(mode) else 'M_Lianbo')
+        elif paper or roof:
             assert name.startswith('MID_M_YinglingWater_' if roof or int(mode) else 'MID_M_JianboWater_')
         elif shadows or canopy or int(mode):
             assert name.startswith('MID_M_JianboWater_')
@@ -90,10 +97,18 @@ def verify_switches(text):
 
 def load(path):
     text = path.with_suffix('.log').read_text(errors='replace')
-    assert 'JC_BENCH point=springs input=0 save=0' in text
-    mat = "M_YinglingWater" if "-JinCiPaperPair" in text or "-JinCiRoofPair" in text else "M_JianboWater"
-    assert f'JC_JIANBO material={mat} size=796x1008 collision=0' in text
-    assert 'JC_LIGHT region=approach sun=9.05 yaw=34.0 csm=14600 ao=68' in text
+    mirror = '-JinCiMirrorPair' in text
+    if mirror:
+        from check_playtest import inspect_lianbo
+        inspect_lianbo('paired',text)
+        assert 'JC_BENCH point=mirror open=0 input=0 save=0' in text
+        assert 'JC_LIGHT region=court sun=9.05 yaw=34.0 csm=13800 ao=68' in text
+        assert re.findall(r'JC_LIANBO_SHOW active=(\d) tide=([-\d.]+)',text)==[('1','-647.31')]
+    else:
+        assert 'JC_BENCH point=springs input=0 save=0' in text
+        mat = "M_YinglingWater" if "-JinCiPaperPair" in text or "-JinCiRoofPair" in text else "M_JianboWater"
+        assert f'JC_JIANBO material={mat} size=796x1008 collision=0' in text
+        assert 'JC_LIGHT region=approach sun=9.05 yaw=34.0 csm=14600 ao=68' in text
     assert 'LogExit: Exiting.' in text and not re.search(r'JC_FAIL|: Error:|Failed to compile Material',text)
     track = verify_switches(text)
     csv.field_size_limit(32*1024*1024)
@@ -124,11 +139,11 @@ def load(path):
             data[block].append(row)
     # Check pose at each measured phase against all seven other camera passes.
     views = [read_view(columns, rows[:WARMUP] + block) for block in data]
-    verify_views(views, track)
+    verify_views(views, track, mirror)
     return columns, data
 
 
-def verify_views(views,track):
+def verify_views(views,track,mirror=False):
     assert len(views) == len(ORDER) and all(len(block) == 72 for block in views)
     for phase, poses in enumerate(zip(*views)):
         assert not view_drift(poses), (phase,view_drift(poses))
@@ -136,35 +151,55 @@ def verify_views(views,track):
         if track:
             expected=(-20651.924+8*phase,-49,3863.609)
         else:
-            expected=(-20125,-244,3710)
+            expected=(2060,1680,-390) if mirror else (-20125,-244,3710)
         assert math.dist(pose[:3],expected)<0.01, pose
     assert not view_drift([[0, 0, 0]+pose[3:] for pose in views[0]])
 
 
-def gpu_samples(columns,blocks):
+def gpu_samples(columns,blocks,*,mirror=False):
     # Metal may omit per-pass timestamps. Discard that phase for all eight
     # blocks for pass means only. Preserve every frame in whole-frame metrics.
-    fields=[columns.index(k) for k in ('GPU/ShadowDepths','GPU/Basepass')]
+    counters=('GPU/ShadowDepths','GPU/Basepass')
+    if mirror:
+        counters+=('GPU/Translucency',)
+    fields=[columns.index(k) for k in counters]
     keep=[]
     for i,rows in enumerate(zip(*blocks)):
         values=[float(r[k]) for r in rows for k in fields]
         assert all(0<=v<math.inf for v in values)
         if min(values)>0:
             keep.append(i)
+    if mirror and len(keep)<0.9*len(blocks[0]):
+        return None
     assert len(keep)>=0.9*len(blocks[0]), 'Too many missing GPU pass timestamps'
     return [[block[i] for i in keep] for block in blocks]
 
 
 def report(path):
     cols,blocks = load(path)
+    mirror='-JinCiMirrorPair' in path.with_suffix('.log').read_text(errors='replace')
     passes=gpu_samples(cols,blocks)
+    # Metal can omit translucency timestamps independently of the other
+    # passes. Do not thin whole-frame samples or substitute zero for a gap.
+    transparency=None
+    if mirror:
+        if 'GPU/Translucency' in cols:
+            transparency=gpu_samples(cols,blocks,mirror=True)
+        if transparency is None:
+            print('GPU/Translucency unavailable (insufficient matched Metal timestamps)')
     print(path.stem,'GPU pass samples per mode',len(passes[0])*4)
     def stats(key, data):
         pos=cols.index(key)
         return [float(r[pos]) for group in data for r in group]
     def summary(key):
-        return [fmean(stats(key,[b])) for b in (passes if key.startswith("GPU/") else blocks)]
+        data=passes if key.startswith("GPU/") else blocks
+        if key=='GPU/Translucency':
+            data=transparency
+        return [fmean(stats(key,[b])) for b in data]
     keys=FIELDS+('GPU/ShadowDepths','GPU/Basepass','GPU/Lights','GPU/Prepass','GPU/SSAO','GPU/Postprocessing')
+    if transparency is not None:
+        print('Matched translucency samples per mode',len(transparency[0])*4)
+        keys+=('GPU/Translucency',)
     print('metric,mode0,mode1,difference,block_means')
     for key in keys:
         if key not in cols: continue
@@ -176,7 +211,7 @@ def report(path):
         times=sorted(stats('FrameTime',rows))
         print('Mode',mode,'samples',len(times),'FPS',round(1000/fmean(times),2),
               'P95',round(times[math.ceil(len(times)*.95)-1],2),
-              'median',round(median(times),2),'slow',sum(x>1000/60 for x in times))
+              'median',round(median(times),2),'slow',sum(x>1000/60 for x in times),'max',round(times[-1],2))
 
 
 if __name__=='__main__':

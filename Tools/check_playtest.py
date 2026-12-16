@@ -490,9 +490,10 @@ def inspect_stairs(name,log, *, enabled=True):
     require(actual==(wanted if enabled else []),f"{name} 鱼沼踏步水面缺失、尺寸或碰撞异常")
 
 
-def inspect_lianbo(name, log, *, enabled=True, travel=False):
+def inspect_lianbo(name, log, *, enabled=True, travel=False, deferred=True):
     layer=re.findall(r"\bJC_LIANBO [^\r\n]+",log)
-    expected=["JC_LIANBO sheet=M_Lianbo x=1450.0 y=1925.0 lift=0.75 collision=0"] if enabled else []
+    variant="Shoulan" if deferred else "Lianbo"
+    expected=[f"JC_LIANBO sheet=M_{variant} x=1450.0 y=1925.0 lift=0.75 collision=0"] if enabled else []
     require(layer==expected,f"{name} 入水倒影位置、材质或碰撞异常")
     if travel:
         changes=re.findall(r"\bJC_LIANBO_SHOW active=(\d) tide=([-\d.]+)",log)

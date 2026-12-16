@@ -7,7 +7,9 @@ cd "$(dirname "$0")/.."
 E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
 ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 out=Saved/Lianjing
+view=(-JinCiQuantingBench -JinCiJianboBench)
 case "${2:-water}" in
+    mirror) args=(-JinCiMirrorPair); view=(-JinCiLianboBench); out=Saved/Shoulan ;;
     water) args=(-JinCiWaterPair) ;;
     shadows) args=(-JinCiShadowPair) ;;
     track) args=(-JinCiShadowPair -JinCiTrackPair) ;;
@@ -17,11 +19,11 @@ case "${2:-water}" in
     avenue) args=(-JinCiRoofPair -JinCiTrackPair); out=Saved/Yanying ;;
     paper) args=(-JinCiPaperPair); out=Saved/Yingling ;;
     crossing) args=(-JinCiPaperPair -JinCiTrackPair); out=Saved/Yingling ;;
-    *) echo 'Use water, shadows, track, canopy, walk, paper, crossing, roof or avenue'; exit 2 ;;
+    *) echo 'Use mirror, water, shadows, track, canopy, walk, paper, crossing, roof or avenue'; exit 2 ;;
 esac
 if [[ $out == Saved/Yingling ]]; then args+=(-JinCiOldYanying)
 elif [[ $out == Saved/Yanying ]]; then args+=(-JinCiOldYuyuan)
-else args+=(-JinCiOldYingling)
+elif [[ $out != Saved/Shoulan ]]; then args+=(-JinCiOldYingling)
 fi
 mkdir -p "$out"
 log="$out/$1.log"
@@ -29,8 +31,8 @@ csv="$out/$1.csv"
 if [[ -e "$log" || -e "$csv" ]] || pgrep -x UnrealEditor >/dev/null; then
     echo 'Choose a fresh label and run one UE session at a time.'; exit 1
 fi
-"$ED" "$PWD/JinCi.uproject" /Game/Maps/L_JinCi_Detail -game -JinCiCourt -JinCiQuantingBench \
-    -JinCiJianboBench -JinCiBench "${args[@]}" -windowed -ResX=1920 -ResY=1080 \
+"$ED" "$PWD/JinCi.uproject" /Game/Maps/L_JinCi_Detail -game -JinCiCourt "${view[@]}" \
+    -JinCiBench "${args[@]}" -windowed -ResX=1920 -ResY=1080 \
     -novsync "-ExecCmds=t.MaxFPS 0" -nosound -unattended -NoSplash -NoLiveCoding \
     -NoScreenMessages -stdout -FullStdOutLogOutput -ModelContextProtocolPort=8609 \
     -csvCaptureFrames=928 -csvCompression=0 -csvGpuStats -ExitAfterCsvProfiling >"$log" 2>&1

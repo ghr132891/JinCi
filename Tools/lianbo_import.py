@@ -8,13 +8,16 @@ sys.path.insert(0,str(root/'Tools'))
 import surface_materials as g
 import lianbo
 
-g.M='/Game/Lianbo'
-path=g.M+'/M_Lianbo'
-apply='-jincilianboapply' in u.SystemLibrary.get_command_line().lower().split()
-shader=lianbo.reflected()
+args=u.SystemLibrary.get_command_line().lower().split()
+deferred='-jincishoulanapply' in args or '-jincishoulancheck' in args
+name='Shoulan' if deferred else 'Lianbo'
+g.M='/Game/'+name
+path=g.M+'/M_'+name
+apply='-jinci'+name.lower()+'apply' in args
+shader=lianbo.reflected(deferred)
 if not g.al.does_asset_exist(path):
     assert apply
-    g.start('Lianbo')
+    g.start(name)
     g.mat.set_editor_property('two_sided',False)
     g.mat.set_editor_property('blend_mode',u.BlendMode.BLEND_TRANSLUCENT)
     g.mat.set_editor_property('shading_model',u.MaterialShadingModel.MSM_UNLIT)
@@ -44,4 +47,4 @@ textures=[n.get_editor_property('texture').get_name() for n in nodes if isinstan
 assert textures==['T_Spring_N']*3
 for pin in ('EMISSIVE_COLOR','OPACITY'):
     assert g.mel.get_material_property_input_node(mat,getattr(u.MaterialProperty,'MP_'+pin))
-u.log('JC_LIANBO_ASSET water=1 bands=3')
+u.log('JC_'+name.upper()+'_ASSET water=1 bands=3')

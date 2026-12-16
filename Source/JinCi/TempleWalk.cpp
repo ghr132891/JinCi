@@ -238,18 +238,30 @@ bool ATempleWalk::ProfileApron(int32 Frame,bool Shadows)
         if (!Frame) UE_LOG(LogTemp,Error,TEXT("JC_FAIL no apron for paired profile"));
         return false;
     }
+    UMaterialInterface* Control=Shadows ? static_cast<UMaterialInterface*>(ApronWater.Get()) :
+        ApronControl ? static_cast<UMaterialInterface*>(ApronControl.Get()) : Surfaces[WalkGarden::Spring].Get();
+    return ProfileWater(Frame,ApronSheet,Control,ApronWater.Get());
+}
+
+bool ATempleWalk::ProfileWater(int32 Frame,UStaticMeshComponent* Sheet,
+                               UMaterialInterface* Control,UMaterialInterface* Candidate)
+{
+    if (!Sheet || !Control || !Candidate)
+    {
+        if (!Frame) UE_LOG(LogTemp,Error,TEXT("JC_FAIL invalid water profile inputs"));
+        return false;
+    }
     // Warm both materials before two counterbalanced ABBA / BAAB blocks.
     constexpr int32 Order[]={0,1,1,0,1,0,0,1};
     const int32 Block=Frame<120 ? -1 : (Frame-120)/100;
     if (Block>=UE_ARRAY_COUNT(Order)) return true;
     const int32 Mode=Block<0 ? int32(Frame>=60) : Order[Block];
-    UMaterialInterface* Surface=(Mode || Shadows) ? static_cast<UMaterialInterface*>(ApronWater.Get()) :
-        ApronControl ? static_cast<UMaterialInterface*>(ApronControl.Get()) : Surfaces[WalkGarden::Spring].Get();
-    if (ApronSheet->GetMaterial(0)!=Surface) ApronSheet->SetMaterial(0,Surface);
+    UMaterialInterface* Surface=Mode ? Candidate : Control;
+    if (Sheet->GetMaterial(0)!=Surface) Sheet->SetMaterial(0,Surface);
     const int32 Phase=Block<0 ? 0 : (Frame-120)%100;
     if (Block>=0 && !Phase)
         UE_LOG(LogTemp,Display,TEXT("JC_WATER_PAIR block=%d mode=%d bound=%d material=%s"),
-            Block,Mode,int32(ApronSheet->GetMaterial(0)==Surface),*GetNameSafe(Surface));
+            Block,Mode,int32(Sheet->GetMaterial(0)==Surface),*GetNameSafe(Surface));
     CSV_CUSTOM_STAT(JinCiWater,Block,Block+1,ECsvCustomStatOp::Set);
     CSV_CUSTOM_STAT(JinCiWater,Phase,Phase,ECsvCustomStatOp::Set);
     CSV_CUSTOM_STAT(JinCiWater,Mode,Mode+1,ECsvCustomStatOp::Set);

@@ -14,7 +14,7 @@ return float3(slope,width);
 
 # The nearest intersected surface wins, including side views. No view-aligned
 # billboard or duplicate actor is used. Limit the ray to the visible part.
-def box(center,half,color):
+def intersect(center,half,hit):
     return """
 {
     float3 c=float3(%s);
@@ -27,12 +27,10 @@ def box(center,half,color):
     if (b>a && a<nearest)
     {
         nearest=a;
-        float3 uv=(q+dir*a-c)/h;
-        mirror=%s;
-        coverage=smoothstep(0.,soft,b-a);
+        %s
     }
 }
-"""%(','.join(map(str,center)),','.join(map(str,half)),color)
+"""%(','.join(map(str,center)),','.join(map(str,half)),hit)
 
 
 def cluster(center,half):
@@ -50,7 +48,19 @@ def cluster(center,half):
 """%(','.join(map(str,center)),','.join(map(str,half)))
 
 
-def reflected():
+def reflected(deferred=False):
+    # Reuse the same hit tests, ordering, and palette for both variants.
+    palette={}
+    def box(center,half,color):
+        if deferred:
+            key=palette.setdefault(color,len(palette)+1)
+            hit=f"hitC=c; hitH=h; span=b-a; surfaceId={key};"
+        else:
+            hit=f"""float3 uv=(q+dir*a-c)/h;
+        mirror={color};
+        coverage=smoothstep(0.,soft,b-a);"""
+        return intersect(center,half,hit)
+
     code="""
 float3 q=P-float3(1450.,2225.,.75);
 float z=q.z;
@@ -80,8 +90,14 @@ rip+=.043*nearBand*sin(phase)*drift/max(1.,length(drift));
 float3 n=normalize(float3(rip*.82,1.));
 float3 dir=reflect(-Eye,n);
 float3 invDir=(step(0.,dir)*2.-1.)/max(abs(dir),.002);
-float nearest=1.e4;
-float soft=clamp(2.+footprint*1.4,2.,13.);
+"""
+    # The distance fade reaches zero at 880 cm.
+    code+="""float nearest=880.;
+float3 hitC=float3(0.,0.,0.),hitH=float3(1.,1.,1.);
+float span=0.;
+int surfaceId=0;
+""" if deferred else "float nearest=1.e4;\n"
+    code+="""float soft=clamp(2.+footprint*1.4,2.,13.);
 float coverage=0.;
 float3 mirror=float3(0.,0.,0.);
 """
@@ -108,6 +124,17 @@ float3 mirror=float3(0.,0.,0.);
             code+=box((207.48*s,58.5*face,-407.5),(13,13,17),"""float3(1.22,.73,.31)*(.51+.49*breakup)*
                 (1.-smoothstep(.5,1.21,length(float2(min(abs(uv.x),abs(uv.y)),uv.z))))""")
         code+="    }\n}\n"
+    if deferred:
+        code+="""
+[branch] if (surfaceId!=0)
+{
+    float3 uv=(q+dir*nearest-hitC)/hitH;
+    coverage=smoothstep(0.,soft,span);
+"""
+        for color,key in palette.items():
+            test='if' if key==1 else 'else if'
+            code+=f"    {test} (surfaceId=={key}) mirror={color};\n"
+        code+="}\n"
     code+="""
 float fall=(1.-smoothstep(456.,880.,nearest))*smoothstep(.018,.26,dir.z);
 float fresnel=pow(1.-saturate(dot(n,Eye)),3.);

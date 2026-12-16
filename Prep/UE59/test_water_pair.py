@@ -39,6 +39,36 @@ class PairedCaptureTests(unittest.TestCase):
         with self.assertRaises(AssertionError):
             pair.gpu_samples(headers, blocks)
 
+    def test_mirror_pass_timestamps(self):
+        headers=['GPU/ShadowDepths','GPU/Basepass','GPU/Translucency']
+        blocks=[[[7.,6.,1.] for _ in range(72)] for _ in pair.ORDER]
+        blocks[2][6][2]=0.
+        self.assertEqual(len(pair.gpu_samples(headers,blocks,mirror=True)[0]),71)
+        self.assertEqual(len(pair.gpu_samples(headers,blocks)[0]),72)
+        for i in range(8):
+            blocks[0][i][2]=0.
+        self.assertIsNone(pair.gpu_samples(headers,blocks,mirror=True))
+        self.assertEqual(len(pair.gpu_samples(headers,blocks)[0]),72)
+
+    def test_canal_reflection(self):
+        log = ('LogInit: Command Line: -JinCiMirrorPair -JinCiLianboBench -ResX=1920 '
+               '-ResY=1080 -novsync -csvGpuStats -ExecCmds="t.MaxFPS 0"\n'
+               'JC_ART_CAMERA eye=X=2060.000 Y=1680.000 Z=-390.000 '
+               'target=X=1660.000 Y=2130.000 Z=-640.000 fov=61.0\n')
+        for i,mode in enumerate(pair.ORDER):
+            mat='M_Shoulan' if mode else 'M_Lianbo'
+            log+=f'JC_WATER_PAIR block={i} mode={mode} bound=1 material={mat}\n'
+        self.assertFalse(pair.verify_switches(log))
+        for old,new in [('M_Shoulan','M_Lianbo'),('bound=1','bound=0'),('fov=61.0','fov=60.0'),
+                        ('-JinCiLianboBench',''),('mode=0','mode=1')]:
+            with self.assertRaises(AssertionError):
+                pair.verify_switches(log.replace(old,new,1))
+        pose=[2060.,1680.,-390.,1.,0.,0.,0.,0.,1.]
+        views=[[pose]*72 for _ in pair.ORDER]
+        pair.verify_views(views,False,mirror=True)
+        with self.assertRaises(AssertionError):
+            pair.verify_views(views,False)
+
     def test_shadow_switches(self):
         log = ('LogInit: Command Line: -JinCiShadowPair -JinCiTrackPair -ResX=1920 '
                '-ResY=1080 -novsync -csvGpuStats -ExecCmds="t.MaxFPS 0"\n'

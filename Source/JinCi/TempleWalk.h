@@ -29,6 +29,8 @@ public:
 #if !UE_BUILD_SHIPPING
     void ProfileRoofs(bool Simplify);
     bool ProfileApron(int32 Frame,bool Shadows);
+    static bool ProfileWater(int32 Frame,class UStaticMeshComponent* Sheet,
+                             UMaterialInterface* Control,UMaterialInterface* Candidate);
 #endif
 
 private:

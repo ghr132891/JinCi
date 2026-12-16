@@ -557,11 +557,17 @@ class GardenTest(unittest.TestCase):
                 check.inspect_newt("cistern", invalid)
 
     def test_gate_water(self):
-        layer=line(0,"JC_LIANBO sheet=M_Lianbo x=1450.0 y=1925.0 lift=0.75 collision=0")
+        layer=line(0,"JC_LIANBO sheet=M_Shoulan x=1450.0 y=1925.0 lift=0.75 collision=0")
         start=line(10,"JC_LIANBO_SHOW active=1 tide=-225.5")
         end=line(16,"JC_LIANBO_SHOW active=0 tide=-709.1")
         log=layer+start+end
         check.inspect_lianbo("new",log,travel=True)
+        original=log.replace("M_Shoulan","M_Lianbo")
+        check.inspect_lianbo("original",original,travel=True,deferred=False)
+        with self.assertRaises(ValueError):
+            check.inspect_lianbo("unexpected fallback",original,travel=True)
+        with self.assertRaises(ValueError):
+            check.inspect_lianbo("wrong baseline",log,deferred=False)
         check.inspect_lianbo("old","",enabled=False)
         for broken in ("",layer,layer+start,layer+end+start,log.replace("-225.5","-212.5"),
                        log.replace("-709.1","-690.0"),log.replace("0.75","0.15"),log.replace("collision=0","collision=1")):

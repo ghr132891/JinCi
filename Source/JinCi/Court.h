@@ -96,6 +96,8 @@ private:
     UPROPERTY(Transient)
     TObjectPtr<UMaterialInterface> StillPool;
     UPROPERTY(Transient)
+    TArray<TObjectPtr<UMaterialInterface>> MirrorSamples;
+    UPROPERTY(Transient)
     TObjectPtr<class UMaterialInstanceDynamic> MovingPool;
     UPROPERTY(Transient)
     TObjectPtr<class UMaterialInstanceDynamic> StairFinish;

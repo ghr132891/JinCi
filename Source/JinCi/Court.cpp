@@ -690,7 +690,9 @@ void ACourtRunner::BeginPlay()
     if (Water && WaterLilies.IsValid() && PalaceActor->HasCanalShell() && JinCiGarden::Variant().Lianbo)
     {
         auto* Plane=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Plane.Plane"));
-        auto* Mirror=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Lianbo/M_Lianbo.M_Lianbo"));
+        auto* Mirror=JinCiGarden::Variant().Shoulan ?
+            LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Shoulan/M_Shoulan.M_Shoulan")) : nullptr;
+        if (!Mirror) Mirror=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Lianbo/M_Lianbo.M_Lianbo"));
         if (Plane && Mirror)
         {
             auto* Film=PondDisplay(Water,Plane,true);
@@ -735,7 +737,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiLianboStudy")) ? 455 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiShoulanStudy")) ? 456 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiLianboStudy")) ? 455 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiChulanStudy")) ? 454 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiShixiStudy")) ? 453 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiYinguiStudy")) ? 452 :
@@ -900,6 +903,13 @@ void ACourtRunner::BeginPlay()
             if (auto* PC=Cast<APlayerController>(Controller))
                 if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
             ArtCamera({2060,1680,-390},{1660,2130,-640},61);
+#if !UE_BUILD_SHIPPING
+            if (FParse::Param(FCommandLine::Get(),TEXT("JinCiMirrorPair")) && CanalWater.IsValid())
+            {
+                MirrorSamples.Add(LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Lianbo/M_Lianbo.M_Lianbo")));
+                MirrorSamples.Add(CanalWater->GetMaterial(0));
+            }
+#endif
             UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=mirror open=%d input=0 save=0"),int(Routes(Progress).MainGate));
         }
         else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiZemaiBench")) ||
@@ -1285,7 +1295,7 @@ void ACourtRunner::Sync()
                     {
                         Film->SetHiddenInGame(Submerged);
 #if !UE_BUILD_SHIPPING
-                        if (Testing || Capturing)
+                        if (Testing || Capturing || FixedView)
                             UE_LOG(LogTemp,Display,TEXT("JC_LIANBO_SHOW active=%d tide=%.2f"),int(!Submerged),Tide);
 #endif
                     }
@@ -2488,6 +2498,8 @@ void ACourtRunner::Tick(float Dt)
     if (FixedView) PC->SetControlRotation(FRotator(-10,0,0));
     else if ((!Testing || ArchiveTest || GamepadTest) && !Capturing) Controls(*PC,Dt);
 #if !UE_BUILD_SHIPPING
+    if (FixedView && MirrorSamples.Num()==2)
+        ATempleWalk::ProfileWater(TestInput++,CanalWater.Get(),MirrorSamples[0].Get(),MirrorSamples[1].Get());
     if (FixedView && MeasureBench && WalkIn && !WalkIn->Measure().Busy)
         WalkIn->StartMeasure();
     if (FixedView && WalkIn && (WaterPair || ShadowPair || CanopyPair || PaperPair || RoofPair))
@@ -2788,16 +2800,16 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
 #if !UE_BUILD_SHIPPING
-    if (Stage==454 || Stage==455)
+    if (Stage==454 || Stage==455 || Stage==456)
     {
         const int Frame=TestInput++,Shot=Frame/120,Step=Frame%120;
-        const bool Mirror=Stage==455;
-        const bool Fitted=Mirror ? JinCiGarden::Variant().Lianbo : JinCiGarden::Variant().Chulan;
-        const TCHAR* Study=Mirror ? TEXT("Lianbo") : TEXT("Chulan");
+        const bool Mirror=Stage!=454;
+        const bool Fitted=Stage==456 ? JinCiGarden::Variant().Shoulan : Mirror ? JinCiGarden::Variant().Lianbo : JinCiGarden::Variant().Chulan;
+        const TCHAR* Study=Stage==456 ? TEXT("Shoulan") : Mirror ? TEXT("Lianbo") : TEXT("Chulan");
         auto* PC=CastChecked<APlayerController>(Controller);
         if (Shot>=3)
         {
-            UE_LOG(LogTemp,Display,TEXT("JC_%s_END frames=270"),Mirror ? TEXT("LIANBO") : TEXT("CHULAN"));
+            UE_LOG(LogTemp,Display,TEXT("JC_%s_END frames=270"),Stage==456 ? TEXT("SHOULAN") : Mirror ? TEXT("LIANBO") : TEXT("CHULAN"));
             FPlatformMisc::RequestExit(false);
             return;
         }

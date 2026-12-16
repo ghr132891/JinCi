@@ -1,13 +1,18 @@
 """Check the local gate reflection against the real pond and portal states."""
 import re
+import argparse
 from pathlib import Path
 import check_playtest as qa
 
-base=Path(__file__).resolve().parents[1]/'Saved/Lianbo'
+parser=argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--shoulan', action='store_true')
+deferred=parser.parse_args().shoulan
+series='Shoulan' if deferred else 'Lianbo'
+base=Path(__file__).resolve().parents[1]/'Saved'/series
 records=[]
 for side in ('before','after'):
     log=(base/(side+'.log')).read_text(errors='replace')
-    qa.require('JC_LIANBO_END frames=270' in log and 'LogExit: Exiting.' in log,side+' 缺结束标记')
+    qa.require(f'JC_{series.upper()}_END frames=270' in log and 'LogExit: Exiting.' in log,side+' 缺结束标记')
     qa.require(not any(tag in log for tag in ('JC_FAIL','Fatal error:',': Error:','Failed to compile Material')),
                side+' 引擎报告错误')
     qa.require('JC_READY 13 linked pieces' in log and
@@ -24,7 +29,8 @@ for side in ('before','after'):
     qa.inspect_yingui(side,log)
     qa.inspect_shixi(side,log)
     qa.inspect_chulan(side,log)
-    qa.inspect_lianbo(side,log,enabled=side=='after')
+    has_film=deferred or side=='after'
+    qa.inspect_lianbo(side,log,enabled=has_film,deferred=deferred and side=='after')
     qa.inspect_grove(side,log)
     qa.inspect_court_shadows(side,log)
     qa.inspect_bank(log,huitan=True)
@@ -50,8 +56,8 @@ for side in ('before','after'):
         qa.require(int(gate)==visible and int(lights)==lit and int(opened)==int(marker)==unlocked
                    and int(camera)==unlocked,f'{side} 门楼、灯光或通行状态异常 {i}')
         frame,active,z,yaw=film[i]
-        enabled=side=='after' and -700<expected<-219
-        height=expected+.75 if side=='after' else -9999.
+        enabled=has_film and -700<expected<-219
+        height=expected+.75 if has_film else -9999.
         f=min(i/89,1.)
         angle=78+24*f*f*(3-2*f)
         qa.require(int(frame)==i and int(active)==enabled and abs(float(z)-height)<.025
@@ -61,7 +67,7 @@ for side in ('before','after'):
     records.append((views,poses))
     qa.PROOF=base/side
     start=(qa.PROOF/'started').stat().st_mtime_ns
-    frames={qa.inspect_frame(f'Lianbo_{i:04d}',start,(1280,800)) for i in range(270)}
+    frames={qa.inspect_frame(f'{series}_{i:04d}',start,(1280,800)) for i in range(270)}
     qa.require(len(frames)==270,side+' 画面重复')
     print(side,'270 frames, water, reflection, lamps, camera and unlock')
 qa.require(records[0]==records[1],'两组机位或水位不同')
