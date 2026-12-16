@@ -92,6 +92,7 @@ private:
     TArray<TWeakObjectPtr<UStaticMeshComponent>> NearBanks;
 #if !UE_BUILD_SHIPPING
     TWeakObjectPtr<UStaticMeshComponent> WholeBank;
+    TArray<TWeakObjectPtr<UStaticMeshComponent>> WestControl,WestSectors;
 #endif
     JinCiGarden::FPondRange PondRange;
     JinCi::FPondWake WaterContact;

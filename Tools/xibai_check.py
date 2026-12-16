@@ -1,0 +1,52 @@
+"""Match gameplay turn, wind and west gallery travel across both UE captures."""
+from pathlib import Path
+import re
+
+import numpy as np
+from PIL import Image
+import check_playtest as qa
+
+base=Path(__file__).resolve().parents[1]/'Saved/Xibai'
+poses=[]
+for side in ('before','after'):
+    log=(base/(side+'.log')).read_text(errors='replace')
+    assert not re.search(r'JC_FAIL|: Error:|Fatal error:|Failed to compile Material',log)
+    assert 'JC_XIBAI_END frames=270 shadows=6' in log and 'LogExit: Exiting.' in log
+    assert 'JC_READY 13 linked pieces' in log
+    assert 'JC_LIGHT region=court sun=9.05 yaw=34.0 csm=13800 ao=68' in log
+    qa.inspect_grove(side,log)
+    qa.inspect_west(side,log,enabled=side=='after')
+    qa.inspect_court_shadows(side,log)
+    qa.inspect_bank(log,huitan=True,split=True)
+    rows=re.findall(r'JC_XIBAI_VIEW frame=(\d+) pos=X=([-\d.]+) Y=([-\d.]+) Z=([-\d.]+) yaw=([-\d.]+)',log)
+    assert len(rows)==270,(side,len(rows))
+    for i,(frame,x,y,z,yaw) in enumerate(rows):
+        assert int(frame)==i
+        t=i%90/89
+        t=t*t*(3-2*t)
+        if i<90:
+            assert abs(float(yaw)+39*t)<.01,(side,i,yaw)
+        else:
+            expected=(-3840,-1780,868) if i<180 else (-2530-530*t,-3190,359)
+            assert all(abs(float(a)-b)<.01 for a,b in zip((x,y,z),expected)),(side,i,x,y,z)
+    poses.append(rows)
+    qa.PROOF=base/side
+    start=(qa.PROOF/'started').stat().st_mtime_ns
+    assert len({qa.inspect_frame(f'Xibai_{i:04d}',start,(1280,800)) for i in range(270)})==270
+assert poses[0]==poses[1]
+
+
+def read(side,i):
+    with Image.open(base/side/f'Xibai_{i:04d}.png') as im:
+        return np.asarray(im.convert('L'),dtype=np.int16)
+
+
+for j,shot in enumerate(('turn','fork','gallery')):
+    values=[]
+    for i in range(j*90,j*90+90):
+        delta=abs(read('after',i)-read('before',i))
+        values.append([delta.mean(),(delta>=10).mean(),(delta>=40).mean()])
+    a=np.asarray(values)
+    print(shot,'mean, fraction >=10, fraction >=40',a.mean(axis=0).round(7),'peak',a.max(axis=0).round(7))
+    assert a[:,0].max()<1. and a[:,1].max()<.015 and a[:,2].max()<.003
+assert (abs(read('after',90)-read('after',160))>=10).mean()>.001

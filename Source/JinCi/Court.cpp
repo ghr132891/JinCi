@@ -170,27 +170,73 @@ void ACourtRunner::BeginPlay()
                 MeshName.StartsWith(TEXT("SM_Grove_Court_")))
             {
                 const FString Key=MeshName.Right(3);
-                auto* GroveMesh=LoadObject<UStaticMesh>(nullptr,*(TEXT("/Game/Baixi/SM_Baixi_")+Key));
+                // Keep each tree whole, including the moving tips. The two
+                // western tiles retain their original, independent shadow meshes.
+                const FString OriginalPath=TEXT("/Game/Baixi/SM_Baixi_")+Key;
+                TArray<UStaticMesh*,TInlineAllocator<3>> Tiles;
+                if (JinCiGarden::Variant().Xibai && Key.StartsWith(TEXT("0_")))
+                {
+                    for (int32 I=0;I<3;++I)
+                    {
+                        auto* Piece=LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Xibai/SM_Xibai_%s_%d"),*Key,I));
+                        if (!Piece || Piece->GetMaterialIndex(TEXT("Bark"))!=0 ||
+                            Piece->GetMaterialIndex(TEXT("Spray"))!=1 || !Piece->GetMaterial(0) || !Piece->GetMaterial(1)) break;
+                        if (I && (Piece->GetMaterial(0)!=Tiles[0]->GetMaterial(0) ||
+                                  Piece->GetMaterial(1)!=Tiles[0]->GetMaterial(1))) break;
+                        Tiles.Add(Piece);
+                    }
+                    if (Tiles.Num()!=3) Tiles.Reset();
+                }
+                if (Tiles.IsEmpty()) Tiles.Add(LoadObject<UStaticMesh>(nullptr,*OriginalPath));
+                auto* GroveMesh=Tiles[0];
                 auto* Silhouette=LoadObject<UStaticMesh>(nullptr,*(TEXT("/Game/Baixi/SM_BaixiShade_")+Key));
                 const int32 SpraySlot=GroveMesh ? GroveMesh->GetMaterialIndex(TEXT("Spray")) : INDEX_NONE;
                 auto* LeafMaterial=SpraySlot!=INDEX_NONE ? GroveMesh->GetMaterial(SpraySlot) : nullptr;
                 if (LeafMaterial && Silhouette)
                 {
-                    auto* Needles=PondDisplay(Part,GroveMesh);
-                    Needles->SetCastShadow(false);
-                    Needles->SetBoundsScale(1.004f);
+                    auto AddTree=[&](UStaticMesh* Mesh)
+                    {
+                        auto* Tree=PondDisplay(Part,Mesh);
+                        Tree->SetCastShadow(false);
+                        Tree->SetBoundsScale(1.004f);
+                        return Tree;
+                    };
+                    int32 Solid=0;
+                    for (auto* Mesh:Tiles)
+                    {
+                        auto* Tree=AddTree(Mesh);
+                        CourtDecor.Add(Tree);
+                        Solid+=int(Tree->GetCollisionEnabled());
+#if !UE_BUILD_SHIPPING
+                        if (Tiles.Num()==3)
+                        {
+                            UE_LOG(LogTemp,Display,TEXT("JC_XIBAI mesh=%s cast=%d collision=%d"),
+                                *Mesh->GetName(),int(Tree->CastShadow),int(Tree->GetCollisionEnabled()));
+                            if (FParse::Param(FCommandLine::Get(),TEXT("JinCiWestPair"))) WestSectors.Add(Tree);
+                        }
+#endif
+                    }
+#if !UE_BUILD_SHIPPING
+                    if (Tiles.Num()==3 && FParse::Param(FCommandLine::Get(),TEXT("JinCiWestPair")) &&
+                        FParse::Param(FCommandLine::Get(),TEXT("JinCiBench")))
+                        if (auto* Source=LoadObject<UStaticMesh>(nullptr,*OriginalPath))
+                        {
+                            auto* Whole=AddTree(Source);
+                            Whole->SetVisibility(false);
+                            WestControl.Add(Whole);
+                        }
+#endif
                     auto* Shade=PondDisplay(Part,Silhouette);
                     Shade->SetAffectDistanceFieldLighting(false);
                     Shade->SetHiddenInGame(true);
                     Shade->SetCastHiddenShadow(true);
                     Shade->SetCastShadow(true);
                     GroveShadows.Add(Shade);
-                    CourtDecor.Add(Needles);
                     Part->SetCastShadow(false);
                     Part->SetVisibility(false);
                     UE_LOG(LogTemp,Display,TEXT("JC_BAIXI tile=%s tips=%s shade=%s collision=%d old=%d"),
                         *Key,*LeafMaterial->GetName(),*Silhouette->GetName(),
-                        int(Needles->GetCollisionEnabled())+int(Shade->GetCollisionEnabled()),int(Part->IsVisible()));
+                        Solid+int(Shade->GetCollisionEnabled()),int(Part->IsVisible()));
                     continue;
                 }
             }
@@ -810,7 +856,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiFenanStudy")) ? 461 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiXibaiStudy")) ? 462 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiFenanStudy")) ? 461 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiQianhenStudy")) ? 460 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiSuijingStudy")) ? 459 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiZesuiStudy")) ? 458 :
@@ -2606,7 +2653,27 @@ void ACourtRunner::Tick(float Dt)
     if (FixedView) PC->SetControlRotation(FRotator(-10,0,0));
     else if ((!Testing || ArchiveTest || GamepadTest) && !Capturing) Controls(*PC,Dt);
 #if !UE_BUILD_SHIPPING
-    if (FixedView && WholeBank.IsValid())
+    if (FixedView && WestControl.Num()==2 && WestSectors.Num()==6)
+    {
+        const int32 Frame=TestInput++;
+        // Hold the bark material fixed. Only the grouping changes.
+        auto* Bark=WestControl[0]->GetMaterial(0);
+        const bool Split=ATempleWalk::ProfileWater(Frame,WestControl[0].Get(),Bark,Bark);
+        if (!Frame || WestControl[0]->IsVisible()==Split)
+        {
+            for (auto& Tree:WestControl) Tree->SetVisibility(!Split);
+            for (auto& Tree:WestSectors) Tree->SetVisibility(Split);
+        }
+        if (Frame>=120 && Frame<920 && (Frame-120)%100==0)
+        {
+            int Whole=0,Shown=0,Shadows=0;
+            for (const auto& Tree:WestControl) Whole+=Tree->IsVisible();
+            for (const auto& Tree:WestSectors) Shown+=Tree->IsVisible();
+            for (const auto& Tree:GroveShadows) Shadows+=Tree->CastShadow;
+            UE_LOG(LogTemp,Display,TEXT("JC_WEST_PAIR whole=%d sectors=%d shadows=%d"),Whole,Shown,Shadows);
+        }
+    }
+    else if (FixedView && WholeBank.IsValid())
     {
         // Reuse the water capture clock with an invariant stone material.
         const int32 Frame=TestInput++;
@@ -3403,6 +3470,41 @@ void ACourtRunner::TakeProof(float Dt)
         UE_LOG(LogTemp,Display,TEXT("JC_TABO_VIEW frame=%d x=%.2f z=%.2f warning=%d wet=%.3f drain=%.3f"),
             Frame-12,GetActorLocation().X,GetActorLocation().Z,int(WaterContact.Warning),Wet,Drain);
         FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("%s_%04d.png"),Huitan ? TEXT("Huitan") : Stairs ? TEXT("Qianjie") : TEXT("Tabo"),Frame-12),false,false);
+        return;
+    }
+    if (Stage==462)
+    {
+        // Gameplay camera, a stationary fork, then follow the west gallery.
+        const int32 Frame=TestInput++,Shot=Frame/122,Step=Frame%122;
+        if (Shot>=3)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_XIBAI_END frames=270 shadows=%d"),GroveShadows.Num());
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        auto* PC=CastChecked<APlayerController>(Controller);
+        const double T=FMath::SmoothStep(0.,89.,double(Step-32));
+        if (!Shot) PC->SetControlRotation(FRotator(-10.,-39.*T,0.));
+        if (Shot==1 && !Step)
+        {
+            if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+            SetActorHiddenInGame(true);
+            ArtCamera({-3840,-1780,868},{-4140,-2402,1080},48);
+        }
+        if (Shot==2)
+        {
+            const FVector Target(-4650,-3440,534),Eye(-2530.-530.*T,-3190,359);
+            if (!Step) ArtCamera(Eye,Target,71);
+            auto* Cam=CastChecked<ACameraActor>(PC->GetViewTarget());
+            Cam->SetActorLocationAndRotation(Eye,(Target-Eye).Rotation());
+        }
+        if (Step<32) return;
+        const int32 At=90*Shot+Step-32;
+        const auto* Camera=Shot ? CastChecked<ACameraActor>(PC->GetViewTarget()) : nullptr;
+        const FVector Eye=Camera ? Camera->GetActorLocation() : GetActorLocation();
+        UE_LOG(LogTemp,Display,TEXT("JC_XIBAI_VIEW frame=%d pos=%s yaw=%.3f"),At,*Eye.ToString(),PC->GetControlRotation().Yaw);
+        const FString Folder=FPaths::ProjectSavedDir()/TEXT("Xibai")/(JinCiGarden::Variant().Xibai ? TEXT("after") : TEXT("before"));
+        FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("Xibai_%04d.png"),At),false,false);
         return;
     }
     if (Stage==437 || Stage==438)

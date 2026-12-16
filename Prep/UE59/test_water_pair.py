@@ -50,6 +50,25 @@ class PairedCaptureTests(unittest.TestCase):
         self.assertIsNone(pair.gpu_samples(headers,blocks,mirror=True))
         self.assertEqual(len(pair.gpu_samples(headers,blocks)[0]),72)
 
+    def test_west_grove(self):
+        log = ('LogInit: Command Line: -JinCiWestPair -JinCiCourt -ResX=1920 -ResY=1080 '
+               '-novsync -csvGpuStats -ExecCmds="t.MaxFPS 0"\n'
+               'JC_BENCH point=court pitch=-10 yaw=0 input=0 save=0\n')
+        for i,m in enumerate(pair.ORDER):
+            log+=f'JC_WATER_PAIR block={i} mode={m} bound=1 material=M_Bark\n'
+            log+=f'JC_WEST_PAIR whole={2*(1-m)} sectors={6*m} shadows=6\n'
+        self.assertFalse(pair.verify_switches(log))
+        self.assertFalse(pair.verify_switches(log.replace('-csvGpuStats','-JinCiFrameOnly')))
+        for a,b in [('sectors=6','sectors=5'),('whole=0','whole=2'),('shadows=6','shadows=5'),
+                    ('M_Bark','M_Spray'),('pitch=-10','pitch=-12')]:
+            with self.assertRaises(AssertionError):
+                pair.verify_switches(log.replace(a,b,1))
+        pose=[-4593.9233,84.,673.6093,1.,0.,0.,0.,0.,1.]
+        views=[[pose]*72 for _ in pair.ORDER]
+        pair.verify_views(views,False,west=True)
+        with self.assertRaises(AssertionError):
+            pair.verify_views(views,False,margin=True)
+
     def test_split_bank(self):
         log = ('LogInit: Command Line: -JinCiBankPair -JinCiTaitingBench '
                '-ResX=1920 -ResY=1080 -novsync -csvGpuStats -ExecCmds="t.MaxFPS 0"\n'

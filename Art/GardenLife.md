@@ -7,6 +7,33 @@
 - **南院**　草穗和浅色花灌木集中于水岸，三座小池外围用山石收边。两杯、石拱门与三块刻度碑前保留操作空间。
 - **主庭院**　以既有古柏为主，只为献殿台脚、廊下与池沿补少量地被，避开桥面和退水区域。
 
+## 1.111 西柏 · 献殿两侧的古柏
+
+从献殿往圣母殿望，廊边的古柏和身后的外墙柏树原先连在同一块网格里。现在南、北两片柏林各拆成三组，UE 可以分组判断可见性。树根距中轴不足 35 米的归入内侧，其余以 X = −37.4 米为界分组。每棵树的树干、枝、梢和叶始终在一起。
+
+| 区域 | 内侧 | 外侧偏西 | 外侧偏东 | 三角面合计 |
+| --- | ---: | ---: | ---: | ---: |
+| 南侧 | 4 株 | 8 株 | 4 株 | 117,536 |
+| 北侧 | 4 株 | 8 株 | 5 株 | 124,882 |
+
+[生成脚本](../Tools/baixi.py)沿用柏隙的随机种子和生长顺序，保留枝梢风动权重、树皮与双面鳞叶材质。[导入检查](../Tools/xibai_import.py)回读 6 份独立网格，逐组核对材质槽、三角面与碰撞，合并后的包围盒各轴与原网格相差不到 1 毫米。庭院仍用原来 6 个独立网格投影，可见柏树不重复投影，也不参与碰撞。任何一侧缺件或材质槽不匹配时，该侧整组回退。开发版加 `-JinCiOldXibai` 可切回两片原网格。
+
+### 复拍和检查
+
+在工程根目录执行。Blender 只导出到 `Saved/Xibai/mesh`。首次创建缺失的 UE 资产时给第二条启动命令加 `-JinCiXibaiApply`，已有资产仅读取检查。
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --disable-autoexec Art/JinCi_Detail.blend --python-exit-code 1 -P Tools/baixi.py -- --west
+E="/Users/Shared/Epic Games/UE_5.9/Engine"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+    -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail \
+    -run=pythonscript -script="$PWD/Tools/xibai_import.py" \
+    -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+bash Tools/qianjie_study.sh --xibai
+```
+
+在 `Saved/Xibai` 查看 `Xibai.mp4` 和并排的 `compare.mp4`。前 3 秒保留角色和界面，从门内向左转 39°。中间 3 秒固定看枝梢风动，末 3 秒沿廊移动 5.3 米。[逐帧检查](../Tools/xibai_check.py)核对新旧两版各 270 帧的机位记录与灰度差。三段的平均绝对灰度差分别为 0.003、0.126 和 0.009，满量程为 255。差异最大的一帧位于枝梢近景，灰度相差至少 10 的像素占 0.712%。这次保留了树形，近看仍能辨出鳞叶薄边，廊边几处树池的轮廓也较相似。详见[同机位性能对照](Performance.md)。
+
 ## 1.110 分岸 · 鱼沼近岸的分段裁剪
 
 从白阶附近看向拱脚时，身后和两侧的岸草大多在画面外。原来四面池壁合成一个包围盒，池内的相机很难排除其中任何一面。现在每面池壁分成两段，各自拥有独立包围盒，UE 可以对每段分别做视野、遮挡和投影裁剪。新旧版本的叶形、苔团和压顶石来自同一份[苔汀母版](JinCi_Taiting.blend)。晋祠实景依据与关卡调整见[鱼沼南岸与退水石壁](Detail.md)。

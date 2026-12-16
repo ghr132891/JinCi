@@ -446,6 +446,12 @@ def inspect_court_shadows(name, log, *, legacy=False, travel=False):
                 f"{name} 庭院投影离场或恢复异常")
 
 
+def inspect_west(name,log,*,enabled=True):
+    meshes=re.findall(r"\bJC_XIBAI [^\r\n]+",log)
+    expected=[f"JC_XIBAI mesh=SM_Xibai_0_{side}_{i} cast=0 collision=0" for side in (0,1) for i in range(3)]
+    require(sorted(meshes)==(expected if enabled else []),f"{name} 西柏分区、投影或碰撞异常")
+
+
 def inspect_grove(name, log, *, legacy=False, travel=False):
     keys = [f"{i}_{j}" for i in range(3) for j in range(2)]
     expected = [f"JC_BAIXI tile={k} tips=M_BaixiTips shade=SM_BaixiShade_{k} collision=0 old=0"
@@ -782,6 +788,7 @@ def main(*, scene_only=False):
         inspect_crossing(name, log)
         inspect_walk_shadows(name, log)
         inspect_canopies(name, log)
+        inspect_west(name,log)
         inspect_bank(log,huitan=True,split=True,travel=True)
         inspect_court_shadows(name,log,travel=True)
         inspect_grove(name,log,travel=True)
@@ -844,6 +851,7 @@ def main(*, scene_only=False):
     inspect_fenting("proof",proof)
     inspect_zhijin("proof",proof,hud=[0])
     inspect_yurun("proof",proof)
+    inspect_west("proof",proof)
     inspect_bank(proof,huitan=True,split=True,travel=True)
     inspect_zemai("proof",proof,contact=True)
     inspect_baijie("proof",proof)

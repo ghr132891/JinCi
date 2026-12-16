@@ -821,6 +821,17 @@ class GardenTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"柏林"):
                 check.inspect_grove("travel",tiles+bad,travel=True)
 
+    def test_west_grove(self):
+        parts=[line(1,f"JC_XIBAI mesh=SM_Xibai_0_{j}_{i} cast=0 collision=0")
+               for j in (1,0) for i in range(3)]
+        text=''.join(parts)
+        check.inspect_west("court",text)
+        check.inspect_west("old","",enabled=False)
+        for bad in ("",text+parts[0],text.replace(parts[0],""),
+                    text.replace("cast=0","cast=1"),text.replace("collision=0","collision=1")):
+            with self.assertRaises(ValueError):
+                check.inspect_west("court",bad)
+
     def test_court_shadow_switch(self):
         pairs = ('ShengMu_Eaves YanyingSkirt','ShengMu_Roof XianjingHall','XianDian_Roof YanyingRoof',
                  'North_Pavilion XianjingNorth','South_Pavilion XianjingSouth')

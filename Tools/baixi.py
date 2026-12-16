@@ -12,7 +12,8 @@ root=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(root/'Tools'))
 import grove_source as g
 
-out=root/'Saved/Baixi'
+west='--' in sys.argv and '--west' in sys.argv[sys.argv.index('--')+1:]
+out=root/('Saved/Xibai/mesh' if west else 'Saved/Baixi')
 out.mkdir(parents=True,exist_ok=True)
 bpy.ops.object.select_all(action='DESELECT')
 manifest={}
@@ -167,9 +168,18 @@ def sprout(live,shade,face):
 
 for key,pieces in sorted(g.groups.items()):
     if not key.startswith('Court_'): continue
+    if west and not key.startswith('Court_0_'): continue
     live,shade=Mesh(),Mesh()
+    # Assign complete trees without changing the original seeded growth order.
+    sectors=[Mesh() for _ in range(3)] if west else []
+    counts=[0]*3
     shoots=wood_count=0
     for p,q,_ in pieces:
+        if west:
+            x,y,_=g.points[p.start:p.start+9].mean(axis=0)
+            sector=0 if abs(y)<3500 else 1 if x<-3740 else 2
+            live=sectors[sector]
+            counts[sector]+=1
         wood_count+=wood(p,q,live,shade)
         leaves=np.flatnonzero(g.materials[q])+q.start
         assert len(leaves)==768 and np.all(leaves[1::2]==leaves[::2]+1)
@@ -177,9 +187,20 @@ for key,pieces in sorted(g.groups.items()):
             sprout(live,shade,face)
             shoots+=1
     suffix=key[6:]
+    if west:
+        assert sum(counts)==len(pieces) and min(counts)>0
+        for i,part in enumerate(sectors):
+            name=f'SM_Xibai_{suffix}_{i}'
+            count=part.export(name,False)
+            assert count==7346*counts[i]
+            v=np.asarray(part.verts)*(1,-1,1)
+            manifest[name]=dict(trees=counts[i],triangles=count,slots=['Bark','Spray'],
+                                bounds=[v.min(axis=0).tolist(),v.max(axis=0).tolist()])
+            print('JC_XIBAI_BAKE',name,manifest[name],flush=True)
+        continue
     bright=live.export('SM_Baixi_'+suffix,False)
     dark=shade.export('SM_BaixiShade_'+suffix,True)
     manifest[suffix]=dict(trees=len(pieces),shoots=shoots,wood=wood_count,visible=bright,shade=dark)
     print('JC_BAIXI_BAKE',suffix,manifest[suffix],flush=True)
-assert len(manifest)==6 and sum(x['trees'] for x in manifest.values())==71
-(out/'tiles.json').write_text(json.dumps(manifest,indent=2)+'\n')
+assert len(manifest)==6 and sum(x['trees'] for x in manifest.values())==(33 if west else 71)
+(out/('parts.json' if west else 'tiles.json')).write_text(json.dumps(manifest,indent=2)+'\n')
