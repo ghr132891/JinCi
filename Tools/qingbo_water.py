@@ -111,7 +111,8 @@ float fringe=1.-smoothstep(35.,241.,bank);
 float train=bank*.129-Sec*1.89+.68*sin(.029*along+Sec*.38);
 slope+=face*fringe*(.013*sin(train)+.006*sin(train*1.75+.04*along));
 """) + """return float4(slope,fringe,bank);
-""",-2930,-1002,4,P=p,Sec=t)
+""",-2930,-1002,4,P=p,Sec=t,
+        **(tide.wash_inputs() if hasattr(tide,'wash_inputs') else {}))
     wave = code('Crests broken by floating leaves',"""
 float footprint=max(length(ddx(P.xy)),length(ddy(P.xy)));
 float nearField=1.-smoothstep(.6,3.6,footprint);

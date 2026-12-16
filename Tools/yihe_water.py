@@ -229,7 +229,9 @@ def make_water(apply=False, *, folder=FOLDER, name='YiheWater', tide=_TIDE, shor
     nodes = graph.mel.get_material_expressions(mat)
     textures = {n.get_editor_property('texture').get_name() for n in nodes
                 if isinstance(n,(u.MaterialExpressionTextureObject,u.MaterialExpressionTextureSample))}
-    assert {bank_name,'T_YiheContact','T_Spring_N','T_Court'}==textures, textures
+    expected={bank_name,'T_YiheContact','T_Spring_N','T_Court'}
+    if hasattr(tide,'wash_inputs'): expected.add('T_XilanAshlar')
+    assert expected==textures,textures
     sources = [n.get_editor_property('code') for n in nodes if isinstance(n,u.MaterialExpressionCustom)]
     for marker in ('distanceCm','capZ','undersideRGB','soaked'):
         assert any(marker in code for code in sources), marker

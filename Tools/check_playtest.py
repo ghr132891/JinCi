@@ -481,12 +481,18 @@ HUITAN_POND=POND.replace("M_DiluWater","M_HuitanPool")
 HUITAN="JC_HUITAN material=M_HuitanSteps pool=M_HuitanPool wake=M_HuitanWake"
 
 
-def inspect_bank(log, *, huitan=None, split=False, travel=False):
+XILAN_POND=POND.replace("M_DiluWater","M_XilanPool")
+XILAN=HUITAN.replace("M_HuitanPool","M_XilanPool").replace("M_HuitanWake","M_XilanWake")
+
+
+def inspect_bank(log, *, huitan=None, split=False, travel=False, xilan=False):
     parts = re.findall(r"\bJC_(?:TINGYING|DILU|CHENGTING|YUZHAO) [^\r\n]*", log)
     shoreline=re.findall(r"\bJC_HUITAN [^\r\n]*",log)
     if huitan is None:
         huitan=bool(shoreline)
-    pond=HUITAN_POND if huitan else POND
+    require(not xilan or huitan,"细澜缺少浅阶衔接")
+    pond=XILAN_POND if xilan else HUITAN_POND if huitan else POND
+    expected_water=XILAN if xilan else HUITAN
     bank=BANK.replace('SM_TaitingBank','SM_Fenan0') if split else BANK
     tiles=re.findall(r"\bJC_FENAN [^\r\n]+",log)
     expected=[f"JC_FENAN mesh=SM_Fenan{i} wet=1 cast=1 collision=0" for i in range(8)]
@@ -497,7 +503,7 @@ def inspect_bank(log, *, huitan=None, split=False, travel=False):
     if travel:
         require(any(s[0]=='0' for s in states) and any(s[0]=='1' for s in states),"鱼沼岸段缺少出入记录")
     require(parts and parts == [bank, DEW, FAR_BANK, pond] * (len(parts)//4) and
-            shoreline==([HUITAN]*(len(parts)//4) if huitan else []) and
+            shoreline==([expected_water]*(len(parts)//4) if huitan else []) and
             not (huitan and "JC_QIANJIE " in log),
             "鱼沼模型、水线或水面材质装配异常")
 
@@ -724,9 +730,9 @@ def inspect_portico(log, views):
 
 
 def portraits():
-    log = inspect_log("portraits", HUITAN_POND, PORTICO, MIRE, "JC_PORTRAIT_STEP", "landed=1",
+    log = inspect_log("portraits", XILAN_POND, PORTICO, MIRE, "JC_PORTRAIT_STEP", "landed=1",
                       "JC_RAFTERS ready=1", WELL, XIANYIN, LINGGUANG, REGALIA, zones=("court",))
-    inspect_bank(log,split=True)
+    inspect_bank(log,split=True,xilan=True)
     inspect_pond(log)
     require("JC_LIGHT region=cistern" in log, "听水潭光照未切换")
     require("JC_LIGHT region=sanctuary" in log, "正殿光照未切换")
@@ -786,7 +792,7 @@ def portraits():
 def main(*, scene_only=False):
     for name, walk, dive, order, used in (("run", "15 clues=1 pages=7", 0, "012", 3),
                                           ("sneak", "0 clues=2 pages=0", 1, "210", 2)):
-        log = inspect_log(name, HUITAN_POND, PORTICO, "JC_OFFERING reachable=1", MIRE, "JC_WALK_COMPLETE lessons=" + walk,
+        log = inspect_log(name, XILAN_POND, PORTICO, "JC_OFFERING reachable=1", MIRE, "JC_WALK_COMPLETE lessons=" + walk,
                           "JC_RAFTERS ready=1", WELL, XIANYIN, LINGGUANG, REGALIA,
                           f"JC_PALACE_COMPLETE plunge={dive}", "JC_RAFTERS_COMPLETE order=" + order,
                           f"JC_ENDING_LOAD used={used} prepared=3", "JC_PRIOR_JOURNAL versions=1,2,3",
@@ -801,7 +807,7 @@ def main(*, scene_only=False):
         inspect_walk_shadows(name, log)
         inspect_canopies(name, log)
         inspect_west(name,log,cezhi=True)
-        inspect_bank(log,huitan=True,split=True,travel=True)
+        inspect_bank(log,huitan=True,split=True,travel=True,xilan=True)
         inspect_court_shadows(name,log,travel=True)
         inspect_grove(name,log,travel=True)
         inspect_outer_crowns(name,log,True)
@@ -865,7 +871,7 @@ def main(*, scene_only=False):
     inspect_zhijin("proof",proof,hud=[0])
     inspect_yurun("proof",proof)
     inspect_west("proof",proof,cezhi=True)
-    inspect_bank(proof,huitan=True,split=True,travel=True)
+    inspect_bank(proof,huitan=True,split=True,travel=True,xilan=True)
     inspect_zemai("proof",proof,contact=True)
     inspect_baijie("proof",proof)
     inspect_gongji("proof",proof)

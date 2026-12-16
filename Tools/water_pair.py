@@ -24,7 +24,9 @@ def verify_switches(text):
     mirror = '-JinCiMirrorPair' in command
     bed = '-JinCiBedPair' in command
     bank = '-JinCiBankPair' in command
-    margin = bank and '-JinCiTaitingBench' in command
+    xilan = '-JinCiXilanPair' in command
+    assert not xilan or '-JinCiOldXilan' not in command
+    margin = xilan or (bank and '-JinCiTaitingBench' in command)
     genpan = '-JinCiGenpanPair' in command
     xiye = '-JinCiXiyePair' in command
     zhiya = '-JinCiZhiyaPair' in command
@@ -36,11 +38,11 @@ def verify_switches(text):
     assert not genpan or '-JinCiOldGenpan' not in command
     cezhi = '-JinCiCezhiPair' in command
     assert not cezhi or (west and '-JinCiOldCezhi' not in command)
-    assert sum((yunbai, genpan, west, bank, bed, mirror, shadows, canopy, paper, roof, '-JinCiWaterPair' in command)) == 1
+    assert sum((xilan, yunbai, genpan, west, bank, bed, mirror, shadows, canopy, paper, roof, '-JinCiWaterPair' in command)) == 1
     assert track == ('JC_TRACK paper frames=100' in text) and (not track or shadows or canopy or paper or roof)
     assert all(k in command for k in ('-ResX=1920','-ResY=1080','-novsync'))
     frame_only = '-JinCiFrameOnly' in command
-    assert (not frame_only or bed or bank or west or genpan or yunbai) and ('-csvGpuStats' in command) != frame_only
+    assert (not frame_only or bed or bank or west or genpan or yunbai or xilan) and ('-csvGpuStats' in command) != frame_only
     assert 't.MaxFPS 0' in text
     if genpan:
         if xiye:
@@ -72,6 +74,7 @@ def verify_switches(text):
         visible=re.findall(r'JC_WEST_PAIR whole=(\d+) sectors=(\d+) shadows=(\d+)',text)
         assert visible==[(str(2*(1-m)),str((2 if cezhi or yunbai else 6)*m),'6') for m in ORDER],visible
     elif margin:
+        if xilan: assert 'JC_BENCH point=xilan input=0 save=0' in text
         assert '-JinCiZesuiBench' not in command
         assert ('JC_ART_CAMERA eye=X=-2370.000 Y=-2625.000 Z=213.500 '
                 'target=X=-2046.000 Y=-2950.000 Z=171.000 fov=56.0') in text
@@ -97,6 +100,8 @@ def verify_switches(text):
             assert name=='M_Limestone'
         elif west or yunbai:
             assert name=='M_Bark'
+        elif xilan:
+            assert name==('M_XilanPool' if int(mode) else 'M_HuitanPool')
         elif bank:
             assert name.startswith('MID_M_TaitingStone_')
         elif bed:
@@ -165,7 +170,8 @@ def load(path):
     mirror = '-JinCiMirrorPair' in text
     bed = '-JinCiBedPair' in text
     bank = '-JinCiBankPair' in text
-    margin = bank and '-JinCiTaitingBench' in text
+    xilan = '-JinCiXilanPair' in text
+    margin = xilan or (bank and '-JinCiTaitingBench' in text)
     west = '-JinCiWestPair' in text
     cezhi = '-JinCiCezhiPair' in text
     genpan = '-JinCiGenpanPair' in text
@@ -183,6 +189,12 @@ def load(path):
             assert 'JC_CHENGTING_RANGE bank=0 pads=1' in text
         elif not cezhi:
             assert 'JC_CHENGTING_RANGE bank=1 pads=1' in text
+    elif xilan:
+        from check_playtest import inspect_bank,inspect_stairs
+        inspect_bank(text,huitan=True,split=True,xilan=True)
+        inspect_stairs('xilan',text)
+        assert 'JC_LIGHT region=court sun=9.05 yaw=34.0 csm=13800 ao=68' in text
+        assert not re.search(r'JC_CHENGTING_RANGE (?:bank=1|bank=0 pads=1)',text)
     elif bank:
         from check_playtest import inspect_bank
         inspect_bank(text,huitan=True,split=True)

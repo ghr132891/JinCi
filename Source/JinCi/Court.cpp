@@ -777,8 +777,18 @@ void ACourtRunner::BeginPlay()
                 UMaterialInterface* Clear=nullptr;
                 if (JinCiGarden::Variant().Huitan)
                 {
-                    auto* Calm=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Huitan/M_HuitanPool.M_HuitanPool"));
-                    auto* Wake=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Huitan/M_HuitanWake.M_HuitanWake"));
+                    UMaterialInterface* Calm=nullptr;
+                    UMaterialInterface* Wake=nullptr;
+                    if (JinCiGarden::Variant().Xilan)
+                    {
+                        Calm=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Xilan/M_XilanPool.M_XilanPool"));
+                        Wake=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Xilan/M_XilanWake.M_XilanWake"));
+                    }
+                    if (!Calm || !Wake)
+                    {
+                        Calm=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Huitan/M_HuitanPool.M_HuitanPool"));
+                        Wake=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Huitan/M_HuitanWake.M_HuitanWake"));
+                    }
                     auto* Steps=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Huitan/M_HuitanSteps.M_HuitanSteps"));
                     if (Calm && Wake && Steps)
                     {
@@ -946,7 +956,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiYunbaiStudy")) ? 467 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiXilanStudy")) ? 468 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiYunbaiStudy")) ? 467 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiZhiyaStudy")) ? 466 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiXiyeStudy")) ? 465 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiGenpanStudy")) ? 464 :
@@ -1113,6 +1124,22 @@ void ACourtRunner::BeginPlay()
                 ArtCamera({2250,3630,4720},{3050,4010,4190},78);
             else ArtCamera({1860,3840,4620},{2900,3950,4800},54);
             UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=rafters ready=%d input=0 save=0"),int(Gallery && Gallery->Ready()));
+        }
+        else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiXilanPair")))
+        {
+            if (auto* PC=Cast<APlayerController>(Controller))
+                if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+            ArtCamera({-2370,-2625,213.5},{-2046,-2950,171},56);
+#if !UE_BUILD_SHIPPING
+            auto* BasePool=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Huitan/M_HuitanPool.M_HuitanPool"));
+            if (BasePool && PoolSurface.IsValid() && StillPool)
+            {
+                MirrorSamples.Add(BasePool);
+                MirrorSamples.Add(StillPool.Get());
+                ProfileSheet=PoolSurface;
+            }
+#endif
+            UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=xilan input=0 save=0"));
         }
         else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiLianboBench")))
         {
@@ -3596,6 +3623,50 @@ void ACourtRunner::TakeProof(float Dt)
         UE_LOG(LogTemp,Display,TEXT("JC_TABO_VIEW frame=%d x=%.2f z=%.2f warning=%d wet=%.3f drain=%.3f"),
             Frame-12,GetActorLocation().X,GetActorLocation().Z,int(WaterContact.Warning),Wet,Drain);
         FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("%s_%04d.png"),Huitan ? TEXT("Huitan") : Stairs ? TEXT("Qianjie") : TEXT("Tabo"),Frame-12),false,false);
+        return;
+    }
+    if (Stage==468)
+    {
+        auto* PC=CastChecked<APlayerController>(Controller);
+        const int32 Frame=TestInput++-90;
+        if (Frame<0)
+        {
+            PC->SetControlRotation(FRotator(-10.,0.,0.));
+            return;
+        }
+        const int32 Shot=Frame/122,Step=Frame%122;
+        if (Shot>=3)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_XILAN_END frames=270"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        const double T=FMath::Clamp(double(Step-32)/89.,0.,1.);
+        if (!Shot) PC->SetControlRotation(FRotator(-10.,-39.*FMath::SmoothStep(0.,1.,T),0.));
+        if (Shot==1 && !Step)
+        {
+            if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+            SetActorHiddenInGame(true);
+            ArtCamera({-2370,-2625,213.5},{-2046,-2950,171},56);
+        }
+        if (Shot==2)
+        {
+            if (!Step) ArtCamera({-2210,-2450,380},{-2080,-2900,20},63);
+            Progress.Phase=PondPhase::Exposed;
+            Drain=Court::Duration*T;
+            Sync();
+        }
+        if (Step<32) return;
+        const int32 At=90*Shot+Step-32;
+        const auto* View=Shot ? CastChecked<ACameraActor>(PC->GetViewTarget()) : nullptr;
+        const FVector Eye=View ? View->GetActorLocation() : GetActorLocation();
+        UE_LOG(LogTemp,Display,TEXT("JC_XILAN_VIEW frame=%d pos=%s yaw=%.3f tide=%.2f wet=%.2f surface=%s"),
+            At,*Eye.ToString(),PC->GetControlRotation().Yaw,
+            WaterLilies.IsValid() ? WaterLilies->GetComponentLocation().Z : -9999.,
+            BankFinish.IsValid() ? BankFinish->K2_GetScalarParameterValue(TEXT("Waterline")) : -9999.f,
+            PoolSurface.IsValid() ? *GetNameSafe(PoolSurface->GetMaterial(0)) : TEXT("Missing"));
+        const FString Folder=FPaths::ProjectSavedDir()/(JinCiGarden::Variant().Xilan ? TEXT("Xilan/after") : TEXT("Xilan/before"));
+        FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("Xilan_%04d.png"),At),false,false);
         return;
     }
     if (Stage>=462 && Stage<=467)
