@@ -676,6 +676,12 @@ def inspect_yindeng(name, log, *, enabled=True):
     require(rows == expected, f"{name} 水宫入口灯光或门套异常")
 
 
+def inspect_cenglu(name,log, *, enabled=True):
+    rows=re.findall(r"\bJC_CENGLU [^\r\n]+",log)
+    expected=["JC_CENGLU mesh=SM_Cenglu slopes=M_LanxiuHills collision=0 original=0"]
+    require(rows==(expected if enabled else []),f"{name} 侧坡显示、材质或碰撞异常")
+
+
 def inspect_qingdai(name,log, *, enabled=True, travel=False):
     rows=re.findall(r"\bJC_QINGDAI [^\r\n]+",log)
     expected=["JC_QINGDAI tails=3 triangles=6768 collision=0 material=M_Qingdai"]
@@ -858,6 +864,7 @@ def main(*, scene_only=False, yinlin=False):
         inspect_yuanjie(name,log)
         inspect_fengsui(name,log,travel=True)
         inspect_qingdai(name,log,travel=True)
+        inspect_cenglu(name,log)
         inspect_yindeng(name,log)
         inspect_fenting(name,log,zhiya=True)
         inspect_zhijin(name,log,travel=True)
@@ -928,6 +935,7 @@ def main(*, scene_only=False, yinlin=False):
     inspect_grove("proof",proof,travel=True)
     inspect_outer_crowns("proof",proof,True,east=True,yinlin=yinlin)
     inspect_qingdai("proof",proof)
+    inspect_cenglu("proof",proof)
     view = re.search(r"JC_LOFT_VIEW eye_x=([\d.]+) player_x=([\d.]+)", proof)
     require(view and 1496 < float(view[1]) < float(view[2])-100, "入场机位被高阁外墙遮挡或过于接近沈汀")
     require(proof.index("JC_LIGHT region=loft") < view.start() <

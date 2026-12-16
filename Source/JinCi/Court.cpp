@@ -331,7 +331,24 @@ void ACourtRunner::BeginPlay()
             if (MeshName==TEXT("SM_YuZhao_StonePiers")) Piers=Part;
             if (MeshName==TEXT("SM_YuZhao_Parapets")) Rails=Part;
             if (MeshName==TEXT("SM_YuZhao_Paving")) Deck=Part;
-            if (MeshName==TEXT("SM_Hills")) Hills=*It;
+            if (MeshName==TEXT("SM_Hills"))
+            {
+                Hills=*It;
+                if (Part->IsVisible() && JinCiGarden::Variant().Cenglu)
+                {
+                    auto* RangeMesh=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Cenglu/SM_Cenglu.SM_Cenglu"));
+                    if (RangeMesh && RangeMesh->GetMaterial(0)==Part->GetMaterial(0) &&
+                        GetNameSafe(RangeMesh->GetMaterial(1))==TEXT("M_LanxiuHills"))
+                    {
+                        auto* Slopes=PondDisplay(Part,RangeMesh);
+                        Slopes->SetCastShadow(Part->CastShadow);
+                        Part->SetVisibility(false);
+                        UE_LOG(LogTemp,Display,TEXT("JC_CENGLU mesh=%s slopes=%s collision=%d original=%d"),
+                            *RangeMesh->GetName(),*RangeMesh->GetMaterial(1)->GetName(),
+                            int(Slopes->GetCollisionEnabled()),int(Part->IsVisible()));
+                    }
+                }
+            }
             else if (Part->IsVisible()) CourtDecor.Add(Part);
             if (MeshName==TEXT("SM_Garden_Layers") || MeshName==TEXT("SM_Undergrowth") ||
                 MeshName==TEXT("SM_Shades") || MeshName==TEXT("SM_Architrave"))
@@ -1024,7 +1041,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiQingdaiStudy")) ? 474 :
+        Stage=(FParse::Param(FCommandLine::Get(),TEXT("JinCiQingdaiStudy")) ||
+               FParse::Param(FCommandLine::Get(),TEXT("JinCiCengluStudy"))) ? 474 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiYinlinStudy")) ? 473 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiDongbaiStudy")) ? 472 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiQingwuStudy")) ? 471 :
@@ -3800,6 +3818,10 @@ void ACourtRunner::TakeProof(float Dt)
             return;
         }
         const int32 Shot=Frame/122,Step=Frame%122;
+        const bool Slopes=FParse::Param(FCommandLine::Get(),TEXT("JinCiCengluStudy"));
+        const TCHAR* Series=Slopes ? TEXT("Cenglu") : TEXT("Qingdai");
+        const bool New=Slopes ? JinCiGarden::Variant().Cenglu : JinCiGarden::Variant().Qingdai;
+        const FString Folder=FPaths::ProjectSavedDir()/Series/(New ? TEXT("after") : TEXT("before"));
         if (Shot>=3)
         {
             // Continue directly from the prompt, including the input
@@ -3812,9 +3834,7 @@ void ACourtRunner::TakeProof(float Dt)
                 UE_LOG(LogTemp,Display,TEXT("JC_QINGDAI_FLIGHT frame=%d key=%d gust=%d ground=%d pos=%s"),
                        Step,int(PC->WasInputKeyJustPressed(EKeys::E)),int(InGust),
                        int(GetCharacterMovement()->IsMovingOnGround()),*GetActorLocation().ToString());
-                const FString Folder=FPaths::ProjectSavedDir()/TEXT("Qingdai")/
-                    (JinCiGarden::Variant().Qingdai ? TEXT("after") : TEXT("before"));
-                FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("Qingdai_%04d.png"),270+Step),false,false);
+                FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("%s_%04d.png"),Series,270+Step),false,false);
                 return;
             }
             if (InGust || !GetCharacterMovement()->IsMovingOnGround() || GetActorLocation().Z<940.)
@@ -3826,7 +3846,8 @@ void ACourtRunner::TakeProof(float Dt)
         if (Shot==1)
         {
             const double T=FMath::SmoothStep(0.,89.,double(Step-32));
-            const FVector Eye(-4230,-245.-115.*T,716.-30.*T),Target(-3950,-395,656);
+            const FVector Eye=Slopes ? FVector(-3450.-1050.*T,-2760.,1930.+310.*T) : FVector(-4230,-245.-115.*T,716.-30.*T);
+            const FVector Target=Slopes ? FVector(-14100,-16100,2100) : FVector(-3950,-395,656);
             if (!Step)
             {
                 if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
@@ -3843,17 +3864,15 @@ void ACourtRunner::TakeProof(float Dt)
             GetCharacterMovement()->StopMovementImmediately();
         }
         if (Step<32) return;
-        const bool New=JinCiGarden::Variant().Qingdai;
         const int32 At=90*Shot+Step-32;
         const FVector Eye=Shot==1 ? PC->GetViewTarget()->GetActorLocation() : PC->PlayerCameraManager->GetCameraLocation();
         const bool Guide=SilkGuide.IsValid() && SilkGuide->IsVisible();
         const bool Lift=Nearby()==Action::Lift;
-        if (New!=Guide || Lift!=(Shot==2) || WindSigns.Num()!=2 || !WindSigns[0]->IsVisible() || WindSigns[1]->IsVisible())
+        if (JinCiGarden::Variant().Qingdai!=Guide || Lift!=(Shot==2) || WindSigns.Num()!=2 || !WindSigns[0]->IsVisible() || WindSigns[1]->IsVisible())
             UE_LOG(LogTemp,Error,TEXT("JC_FAIL entrance guidance or lift"));
         UE_LOG(LogTemp,Display,TEXT("JC_QINGDAI_VIEW frame=%d shot=%d eye=%s visible=%d lift=%d hint=%s"),
             At,Shot,*Eye.ToString(),int(Guide),int(Lift),*Objective());
-        const FString Folder=FPaths::ProjectSavedDir()/TEXT("Qingdai")/(New ? TEXT("after") : TEXT("before"));
-        FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("Qingdai_%04d.png"),At),false,false);
+        FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("%s_%04d.png"),Series,At),false,false);
         return;
     }
     if (Stage==471)

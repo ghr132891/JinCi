@@ -3058,3 +3058,25 @@ bash Tools/benchmark.sh QingdaiCourt01 court
 bash Tools/benchmark.sh QingdaiCourt02 court
 JINCI_OLD_QINGDAI=1 bash Tools/benchmark.sh QingdaiOld02 court
 ```
+
+## 1.124 层麓 · 两侧山坡
+
+2026 年 12 月 16 日，UE 5.9 Mac Development，Metal，精细地图入口，1920 × 1080。保留青带与完整东柏，每次启动独立进程，前 120 帧预热，统计后 400 帧。按原版、新版、新版、原版的顺序测量。
+
+| 轮次 | 平均帧时 ms | 帧 / 秒 | P95 ms | GPU ms | 游戏线程 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| CengluOld01 | 30.07 | 33.25 | 36.73 | 29.42 | 2.28 |
+| CengluCourt01 | 29.27 | 34.16 | 34.34 | 28.55 | 2.17 |
+| CengluCourt02 | 30.46 | 32.83 | 36.12 | 29.84 | 2.06 |
+| CengluOld02 | 28.24 | 35.41 | 33.40 | 27.66 | 1.97 |
+
+用表内数据计算，原版平均约 29.16 毫秒，新版约 29.87 毫秒，增加 0.71 毫秒。原版两轮相差 1.83 毫秒。新网格减少 896 个三角面，增加一个材质槽。未测出稳定的性能收益。两组都比上轮测试慢，跨轮数据不宜直接相减。入口测量不代表飞行中或其他平台上的性能。
+
+```bash
+JINCI_OLD_CENGLU=1 bash Tools/benchmark.sh CengluOld01 court
+bash Tools/benchmark.sh CengluCourt01 court
+bash Tools/benchmark.sh CengluCourt02 court
+JINCI_OLD_CENGLU=1 bash Tools/benchmark.sh CengluOld02 court
+```
+
+需要重做 1.123 青带对照时，四次命令都加 `JINCI_OLD_CENGLU=1`，使两边都沿用当时的侧坡。

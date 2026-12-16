@@ -808,6 +808,17 @@ class GardenTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "水宫入口"):
                 check.inspect_yindeng("invalid", bad)
 
+    def test_cenglu(self):
+        slopes=line(1,"JC_CENGLU mesh=SM_Cenglu slopes=M_LanxiuHills collision=0 original=0")
+        check.inspect_cenglu("old","",enabled=False)
+        check.inspect_cenglu("court",slopes)
+        for invalid in ("",slopes+slopes,slopes.replace("collision=0","collision=1"),
+                        slopes.replace("original=0","original=1"),slopes.replace("M_LanxiuHills","M_Ridge")):
+            with self.assertRaisesRegex(ValueError,"侧坡"):
+                check.inspect_cenglu("invalid",invalid)
+        with self.assertRaises(ValueError):
+            check.inspect_cenglu("old",slopes,enabled=False)
+
     def test_qingdai(self):
         guide=line(1,"JC_QINGDAI tails=3 triangles=6768 collision=0 material=M_Qingdai")
         show=line(1,"JC_QINGDAI_SHOW visible=1")
