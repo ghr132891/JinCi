@@ -2419,3 +2419,29 @@ for variant in Old New; do
     python3 -B Tools/frame_report.py --fixed-view --pool "${base}1.csv" "${base}2.csv"
 done
 ```
+
+## 1.101 引归 · 东北白阶侧洞近景
+
+苹果 M4、24 GB，UE 5.9 Mac Development，Metal，1920 × 1080 窗口。镜头位于池底上方 267 厘米，视场角 67°。退水后从侧前方观察门楼、石灯与交互双圈。两版共用白阶、水草、池底湿痕与庭院光照。关闭界面、输入、存档、垂直同步和帧率上限。每轮取 520 帧中的后 400 帧，按旧、新、新、旧顺序采集，每版合并 800 帧。固定机位仅测侧洞近景，沿阶移动与切换房间另见[往返复拍](Detail.md)。
+
+| 侧洞版本 | 平均帧时（毫秒） | FPS | P95（毫秒） | GPU（毫秒） | GPU 场景实例数 | 最长帧（毫秒） |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1.100 原侧洞 | 11.54 | 86.65 | 11.97 | 11.11 | 549 | 13.25 |
+| 1.101 引归 | 11.75 | 85.11 | 12.07 | 11.24 | 562 | 13.21 |
+
+旧版两轮平均帧时为 11.55 和 11.53 毫秒，新版为 11.74 和 11.76 毫秒。合并后平均帧时增加 0.21 毫秒，P95 增加 0.10 毫秒，GPU 场景实例增加 13 个。两版各 800 帧均未超过 16.67 毫秒。
+
+复测时用未占用的采集名。
+
+```bash
+set -e
+export JINCI_BENCH_OFFSCREEN=0
+bash Tools/benchmark.sh YinguiRepeatOld1 oldyingui
+bash Tools/benchmark.sh YinguiRepeatNew1 yingui
+bash Tools/benchmark.sh YinguiRepeatNew2 yingui
+bash Tools/benchmark.sh YinguiRepeatOld2 oldyingui
+for variant in Old New; do
+    base="Saved/Refine/YinguiRepeat$variant"
+    python3 -B Tools/frame_report.py --fixed-view --pool "${base}1.csv" "${base}2.csv"
+done
+```

@@ -76,7 +76,8 @@ ACourtRunner::Action ACourtRunner::DeepAction() const
     switch (I.Floor)
     {
     case 0:
-        if (FVector::Dist(GetActorLocation(),Palace::Canal+FVector(0,0,90))<194) return Action::SideDoor;
+        if (FVector::Dist(GetActorLocation(),PalaceActor->CanalEntry()+FVector(0,0,90))<PalaceActor->CanalRange())
+            return Action::SideDoor;
         if (Below.Won() && FVector::Dist(GetActorLocation(),Palace::Landing+FVector(0,0,90))<183) return Action::Descend;
         break;
     case 1:
@@ -134,7 +135,7 @@ bool ACourtRunner::DeepUse(Action Act)
     case Action::SideDoor:
         Pass(Palace::First+FVector(318,203,0),-145,TEXT("侧洞  ·  镇水前殿")); break;
     case Action::LeaveSide:
-        Pass(Palace::Canal+FVector(205,0,0),-90,TEXT("桥墩侧洞  ·  沿前方石阶回桥")); break;
+        Pass(PalaceActor->CanalExit(),-90,TEXT("桥墩侧洞  ·  沿前方石阶回桥")); break;
     case Action::Raise:
     case Action::Descend:
         Riding=Act==Action::Raise ? 1 : -1;

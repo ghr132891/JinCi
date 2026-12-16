@@ -15,14 +15,17 @@ case "${1:---qianjie}" in
     --yurun) series=Yurun; study=(-JinCiYurunStudy -JinCiOldZemai) ;;
     --zemai) series=Zemai; study=(-JinCiZemaiStudy -JinCiOldBaijie) ;;
     --baijie) series=Baijie; study=(-JinCiBaijieStudy -JinCiOldTingpu) ;;
-    --tingpu) series=Tingpu; study=(-JinCiTingpuStudy) ;;
-    *) echo 'Use --qianjie, --huitan, --yuanjie, --fengsui, --taijing, --yindeng, --fenting, --zhijin, --yurun, --zemai, --baijie or --tingpu'; exit 2 ;;
+    --tingpu) series=Tingpu; study=(-JinCiTingpuStudy -JinCiOldYingui) ;;
+    --yingui) series=Yingui; study=(-JinCiYinguiStudy) ;;
+    *) echo 'Use --qianjie, --huitan, --yuanjie, --fengsui, --taijing, --yindeng, --fenting, --zhijin, --yurun, --zemai, --baijie, --tingpu or --yingui'; exit 2 ;;
 esac
 base=Saved/$series
 mkdir -p "$base"/{before,after}
 if pgrep -x UnrealEditor >/dev/null; then echo 'Editor already running'; exit 1; fi
 for side in after before; do
     args=("${study[@]}")
+    seconds=18
+    if [[ $series == Yingui ]]; then seconds=21; fi
     if [[ $side == before ]]; then args+=("-JinCiOld$series"); fi
     log="$base/$side.log"
     touch "$base/$side/started"
@@ -32,9 +35,10 @@ for side in after before; do
         '-ini:Engine:[DevOptions.Shaders]:bAllowAsynchronousShaderCompiling=False' \
         '-ini:Engine:[DevOptions.Shaders]:bAllowCompilingThroughWorkers=False' \
         -RenderOffscreen -windowed -ResX=1280 -ResY=800 \
-        -JinCiPortraits "${args[@]}" -benchmark -fps=30 -seconds=18 >"$log" 2>&1
+        -JinCiPortraits "${args[@]}" -benchmark -fps=30 -seconds="$seconds" >"$log" 2>&1
     case "$series" in
         Yuanjie) grep 'JC_YUANJIE_END' "$log" ;;
+        Yingui) grep 'JC_YINGUI_END' "$log" ;;
         Tingpu) grep 'JC_TINGPU_END' "$log" ;;
         Baijie) grep 'JC_BAIJIE_END' "$log" ;;
         Zemai) grep 'JC_ZEMAI_END' "$log" ;;
@@ -48,7 +52,10 @@ for side in after before; do
     esac
     if grep -Eq 'JC_FAIL|Fatal error:|: Error:|Failed to compile Material|missing usage flag' "$log"; then exit 1; fi
 done
-if [[ $series == Tingpu ]]; then
+if [[ $series == Yingui ]]; then
+    python3 -B Tools/yingui_check.py
+    node Tools/yingui_motion.mjs
+elif [[ $series == Tingpu ]]; then
     python3 -B Tools/tingpu_check.py
     node Tools/tingpu_motion.mjs
 elif [[ $series == Baijie ]]; then
@@ -109,6 +116,10 @@ elif [[ $series == Yindeng ]]; then
 elif [[ $series == Fenting ]]; then
     "$base/encode" "$base/after" "$take/compare.mp4" "$series" 270 --compare "$base/before" \
         '1.94　整院地被' '1.95　分庭'
+    mv "$take/compare.mp4" "$base/compare.mp4"
+elif [[ $series == Yingui ]]; then
+    "$base/encode" "$base/after" "$take/compare.mp4" "$series" 270 --compare "$base/before" \
+        '1.100　原侧洞' '1.101　引归'
     mv "$take/compare.mp4" "$base/compare.mp4"
 elif [[ $series == Tingpu ]]; then
     "$base/encode" "$base/after" "$take/compare.mp4" "$series" 270 --compare "$base/before" \

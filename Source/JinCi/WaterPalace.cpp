@@ -316,8 +316,39 @@ void AWaterPalace::BuildShrine()
         Part->SetWorldTransform(FTransform(FRotator(0,A,0),P,FVector(2.65,.11,.032)));
         Channels.Add(Part);
     }
-    for (int S : {-1,1}) Lamp(Palace::Canal+FVector(S*175,0,0),.76);
-    Decor(Arch,Palace::Canal,180,.78);
+    BuildCanal();
+}
+
+void AWaterPalace::BuildCanal()
+{
+    if (!AlignedCanal)
+    {
+        for (int S : {-1,1}) Lamp(Palace::Canal+FVector(S*175,0,0),.76);
+        Decor(Arch,Palace::Canal,180,.78);
+        return;
+    }
+
+    // Line the threshold up with the north-east return flight. Both lamps
+    // sit beside the gate, clear of the marker and the character's landing.
+    const FVector Center=CanalEntry();
+    const FVector ArchFoot=Center+FVector(0,95,0);
+    Decor(Arch,ArchFoot,-90,.78);
+    for (int S : {-1,1})
+    {
+        const FVector Foot=Center+FVector(S*222,-57,0);
+        Box(Foot+FVector(0,0,1),{94,94,10},Stone);
+        Box(Foot+FVector(0,0,7),{82,82,5},Edge);
+        Decor(Lantern,Foot+FVector(0,0,9),90,.81);
+        Glow(Foot+FVector(-S*22,8,106),Honey,184,359);
+        Box(ArchFoot+FVector(S*212,0,1),{106,122,11},Stone);
+        Box(ArchFoot+FVector(S*208,0,8),{87,101,5},Edge);
+        Box(Center+FVector(S*164,0,2),{10,295,6},Edge);
+    }
+    for (int I=-1;I<=1;++I)
+        Box(Center+FVector(I*105,0,-1),{104,291,8},Stone);
+    Glow(Center+FVector(0,40,138),Teal,87,251);
+    UE_LOG(LogTemp,Display,TEXT("JC_YINGUI entry=%s exit=%s range=%.0f arch=%s lamps=2"),
+        *Center.ToString(),*CanalExit().ToString(),CanalRange(),*ArchFoot.ToString());
 }
 
 void AWaterPalace::Balcony(FVector Center,float Height)
@@ -524,8 +555,9 @@ void AWaterPalace::LightDescent()
         Mouth->Intensity,Passage->Intensity);
 }
 
-void AWaterPalace::Build(bool GuideDescent)
+void AWaterPalace::Build(bool GuideDescent,bool AlignCanal)
 {
+    AlignedCanal=AlignCanal;
     BuildShrine();
     if (GuideDescent) LightDescent();
     BuildingFloor=2;
@@ -637,7 +669,7 @@ void AWaterPalace::Refresh(int Floor,bool Exposed,bool Collected,const JinCi::Sh
         Draw(Marks[Index],On,At+FVector(0,0,8),Now*15,1.32*Scale);
         Draw(Indicators[Index],On,At+FVector(0,0,17+68*Phase),-Now*50,(1.15-.72*Phase)*Scale);
     };
-    Marker(0,Exposed,Palace::Canal);
+    Marker(0,Exposed,CanalEntry());
     Marker(1,Floor==1,Palace::First+Palace::Branch,.65);
     Marker(2,Floor==2,Palace::Second+Palace::Upstairs);
     Marker(3,Floor==2 && !Puzzle.Solved(),Palace::Second+Palace::Cups);

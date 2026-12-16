@@ -75,6 +75,7 @@ private:
     void TakeProof(float Dt);
 #if !UE_BUILD_SHIPPING
     void ArtCamera(FVector Eye,FVector Subject,float FieldOfView);
+    void StudyCanal(float Dt);
 #endif
     void Controls(APlayerController& PC, float Dt);
     FWayfarerInput Pad;

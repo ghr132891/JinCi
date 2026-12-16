@@ -679,7 +679,8 @@ void ACourtRunner::BeginPlay()
         CollisionPosts.Add(Post);
     }
     PalaceActor=GetWorld()->SpawnActor<AWaterPalace>();
-    PalaceActor->Build(Frame && Deck && JinCiGarden::Variant().Yindeng);
+    PalaceActor->Build(Frame && Deck && JinCiGarden::Variant().Yindeng,
+        ReturnFlights.Num()==4 && JinCiGarden::Variant().Yingui);
     Surface=GetWorld()->SpawnActor<AGateProcession>();
     Surface->Build();
     NotesActor=GetWorld()->SpawnActor<ARiverNotes>();
@@ -706,7 +707,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiTingpuStudy")) ? 451 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiYinguiStudy")) ? 452 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiTingpuStudy")) ? 451 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiBaijieStudy")) ? 450 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiZemaiStudy")) ? 449 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiYurunStudy")) ? 448 :
@@ -860,14 +862,17 @@ void ACourtRunner::BeginPlay()
         }
         else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiZemaiBench")) ||
                  FParse::Param(FCommandLine::Get(),TEXT("JinCiBaijieBench")) ||
-                 FParse::Param(FCommandLine::Get(),TEXT("JinCiTingpuBench")))
+                 FParse::Param(FCommandLine::Get(),TEXT("JinCiTingpuBench")) ||
+                 FParse::Param(FCommandLine::Get(),TEXT("JinCiYinguiBench")))
         {
             Progress.Phase=PondPhase::Exposed;
             Drain=Court::Duration;
             Sync();
             if (auto* PC=Cast<APlayerController>(Controller))
                 if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
-            if (FParse::Param(FCommandLine::Get(),TEXT("JinCiTingpuBench")))
+            if (FParse::Param(FCommandLine::Get(),TEXT("JinCiYinguiBench")))
+                ArtCamera({1900,1560,-433},{1380,2190,-537},67);
+            else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiTingpuBench")))
                 ArtCamera({1970,-1830,-604},{1700,-1470,-669},64);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiBaijieBench")))
                 ArtCamera({1900,-2130,-490},{1440,-1570,-558},67);
@@ -1096,6 +1101,90 @@ void ACourtRunner::BeginPlay()
         else ListJourneys(false);
     }
 }
+
+#if !UE_BUILD_SHIPPING
+// First two shots share fixed poses. The third begins after the player
+// has actually used both side-door prompts, then walks all the way back.
+void ACourtRunner::StudyCanal(float Dt)
+{
+    const int Frame=TestInput++;
+    auto* PC=CastChecked<APlayerController>(Controller);
+    const bool Aligned=JinCiGarden::Variant().Yingui;
+    auto Place=[&](FVector Center)
+    {
+        SetActorLocationAndRotation(Center,FRotator(0,90,0),false,nullptr,ETeleportType::TeleportPhysics);
+        GetCharacterMovement()->StopMovementImmediately();
+        PC->SetControlRotation(FRotator(-19,90,0));
+    };
+    if (Frame==0)
+    {
+        Progress.Phase=PondPhase::Exposed;
+        Drain=Court::Duration;
+        Bells[0].Clean(100); Bells[1].Clean(100);
+        Sync();
+        Place({1450,1655,-542});
+    }
+    if (Frame<120)
+    {
+        const double T=FMath::SmoothStep(30.,119.,double(Frame));
+        PC->SetControlRotation(FRotator(-19,78+24*T,0));
+    }
+    if (Frame==120)
+    {
+        if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+        Place({-4200,0,505});
+        ArtCamera({1900,1560,-433},{1380,2190,-537},67);
+    }
+    if (Frame>=240)
+    {
+        const int Step=Frame-240;
+        if (!Step)
+        {
+            if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=true;
+            PC->SetViewTarget(this);
+            Place(PalaceActor->CanalEntry()+FVector(0,0,95));
+        }
+        if (Step==29) PC->SetControlRotation(FRotator(-16,37.5,0));
+        // Turn on the bridge and follow the stair centreline back down.
+        // Only the aligned gate should offer an interaction on this line.
+        if (Step==187) PC->SetControlRotation(FRotator(-19,90,0));
+        auto Key=[&](FKey Code,bool Press)
+        {
+            PC->InputKey(FInputKeyEventArgs::CreateSimulated(Code,Press ? IE_Pressed : IE_Released,Press ? 1.f : 0.f));
+        };
+        if (Step==8 || Step==48) Key(EKeys::E,true);
+        if (Step==10 || Step==50) Key(EKeys::E,false);
+        if (Step==30 || Step==77 || Step==190) Key(EKeys::W,true);
+        if (Step==40 || Step==178 || Step==299) Key(EKeys::W,false);
+        if (PC->WasInputKeyJustPressed(EKeys::E))
+            UE_LOG(LogTemp,Display,TEXT("JC_YINGUI_USE step=%d floor=%d enter=%d leave=%d"),
+                Step,Depth(),int(Nearby()==Action::SideDoor),int(Nearby()==Action::LeaveSide));
+        Controls(*PC,Dt);
+        if (Step==24 || Step==44 || Step==74 || Step==177 || Step==249 || Step==314)
+        {
+            const auto P=GetActorLocation();
+            UE_LOG(LogTemp,Display,TEXT("JC_YINGUI_ROUTE step=%d floor=%d x=%.1f y=%.1f z=%.1f grounded=%d enter=%d leave=%d"),
+                Step,Depth(),P.X,P.Y,P.Z,int(GetCharacterMovement()->IsMovingOnGround()),
+                int(Nearby()==Action::SideDoor),int(Nearby()==Action::LeaveSide));
+        }
+        if (Step>=315)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_YINGUI_END frames=270"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+    }
+    const int Shot=Frame<120 ? 0 : Frame<240 ? 1 : 2;
+    const int Offset=Frame-(Shot==0 ? 30 : Shot==1 ? 150 : 300);
+    if (Offset<0 || Offset>=90) return;
+    const int At=Shot*90+Offset;
+    const FVector P=GetActorLocation();
+    UE_LOG(LogTemp,Display,TEXT("JC_YINGUI_VIEW frame=%d shot=%d floor=%d x=%.1f y=%.1f z=%.1f yaw=%.2f"),
+        At,Shot,Depth(),P.X,P.Y,P.Z,PC->GetControlRotation().Yaw);
+    const FString Folder=FPaths::ProjectSavedDir()/(Aligned ? TEXT("Yingui/after") : TEXT("Yingui/before"));
+    FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("Yingui_%04d.png"),At),false,false);
+}
+#endif
 
 void ACourtRunner::EndPlay(const EEndPlayReason::Type Reason)
 {
@@ -2634,6 +2723,7 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
 #if !UE_BUILD_SHIPPING
+    if (Stage==452) { StudyCanal(Dt); return; }
     if (Stage==449 || Stage==450 || Stage==451)
     {
         const int Frame=TestInput++,Shot=Frame/120,TickInShot=Frame%120;

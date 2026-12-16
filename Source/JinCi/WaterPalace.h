@@ -33,7 +33,10 @@ class AWaterPalace : public AActor
     GENERATED_BODY()
 public:
     AWaterPalace();
-    void Build(bool GuideDescent);
+    void Build(bool GuideDescent,bool AlignCanal);
+    FVector CanalEntry() const { return AlignedCanal ? FVector(1450,2130,-700) : Palace::Canal; }
+    FVector CanalExit() const { return AlignedCanal ? FVector(1450,1890,-700) : Palace::Canal+FVector(205,0,0); }
+    double CanalRange() const { return AlignedCanal ? 174. : 194.; }
     void Refresh(int Floor, bool Exposed, bool Collected, const JinCi::Shrine& Puzzle,
                  const JinCi::Undercurrent& Sounds, float Now, float Flow, float CarHeight);
     bool Ready() const;
@@ -55,6 +58,8 @@ private:
     void Balcony(FVector Center,float Height);
     void LightDescent();
     void BuildShrine();
+    void BuildCanal();
+    bool AlignedCanal=false;
     void BuildGallery();
     void BuildCistern();
     void DressCistern();

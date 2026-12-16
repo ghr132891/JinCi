@@ -490,6 +490,14 @@ def inspect_stairs(name,log, *, enabled=True):
     require(actual==(wanted if enabled else []),f"{name} 鱼沼踏步水面缺失、尺寸或碰撞异常")
 
 
+def inspect_yingui(name, log, *, enabled=True):
+    groups = re.findall(r"\bJC_YINGUI [^\r\n]+",log)
+    layout = ("JC_YINGUI entry=X=1450.000 Y=2130.000 Z=-700.000 "
+              "exit=X=1450.000 Y=1890.000 Z=-700.000 range=174 "
+              "arch=X=1450.000 Y=2225.000 Z=-700.000 lamps=2")
+    require(groups==([layout] if enabled else []),f"{name} 侧洞门位、回程落点或交互范围异常")
+
+
 def inspect_tingpu(name, log, *, enabled=True):
     groups = re.findall(r"\bJC_TINGPU [^\r\n]+",log)
     require(len(groups)==(4 if enabled else 0),f"{name} 阶脚水草装配数量异常")
@@ -729,6 +737,7 @@ def main(*, scene_only=False):
         inspect_zemai(name,log)
         inspect_baijie(name,log)
         inspect_tingpu(name,log)
+        inspect_yingui(name,log)
         inspect_stairs(name,log)
         arrivals = re.findall(r"JC_WELL splash=1 t=(\d+\.\d+)", log)
         require(len(arrivals) == 1 and 1.244 <= float(arrivals[0]) <= 1.28 and
@@ -776,6 +785,7 @@ def main(*, scene_only=False):
     inspect_zemai("proof",proof)
     inspect_baijie("proof",proof)
     inspect_tingpu("proof",proof)
+    inspect_yingui("proof",proof)
     inspect_court_shadows("proof",proof,travel=True)
     inspect_grove("proof",proof,travel=True)
     view = re.search(r"JC_LOFT_VIEW eye_x=([\d.]+) player_x=([\d.]+)", proof)
