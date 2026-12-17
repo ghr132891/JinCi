@@ -32,6 +32,13 @@
 #include "UObject/ConstructorHelpers.h"
 #include "UnrealClient.h"
 #include "Misc/Paths.h"
+#if WITH_EDITOR && PLATFORM_MAC
+#include "Components/SkyLightComponent.h"
+#include "AssetCompilingManager.h"
+#include "ShaderCompiler.h"
+#include "StaticMeshCompiler.h"
+#include "TextureCompiler.h"
+#endif
 
 using namespace JinCi;
 
@@ -1628,6 +1635,30 @@ void ACourtRunner::BeginPlay()
             ListJourneys(false);
         }
     }
+#if WITH_EDITOR && PLATFORM_MAC
+    // Standalone frame zero can capture the sky before the first pawn tick.
+    // Give completed assets one normal, time-limited update before that capture.
+    // Never wait for unfinished jobs or override UE's normal recapture policy.
+    static FDelegateHandle FirstFrame;
+    if (WalkIn && NewLight && !GIsEditor && FApp::CanEverRender() && !IsRunningCommandlet() &&
+        GFrameCounter==0 && !FirstFrame.IsValid() && GetWorld()->GetMapName().EndsWith(TEXT("L_JinCi_Detail")) &&
+        !FParse::Param(FCommandLine::Get(),TEXT("JinCiOldChuguang")))
+    {
+        // Use the same sun, fog and fill as Pose before UE collects sky irradiance.
+        Daylight.Apply(GetWorld(),true,true,PerformanceMode,false,false,false);
+        FirstFrame=FCoreDelegates::OnBeginFrame.AddLambda([]()
+        {
+            FCoreDelegates::OnBeginFrame.Remove(FirstFrame);
+            FirstFrame.Reset();
+            if (GFrameCounter!=0 || !USkyLightComponent::HasSkyCapturesToUpdate()) return;
+            const double Start=FPlatformTime::Seconds();
+            const int32 Meshes=FStaticMeshCompilingManager::Get().GetNumRemainingMeshes();
+            FAssetCompilingManager::Get().ProcessAsyncTasks(true);
+            UE_LOG(LogTemp,Display,TEXT("JC_CHUGUANG meshes=%d remaining=%d ms=%.3f"),
+                Meshes,FStaticMeshCompilingManager::Get().GetNumRemainingMeshes(),(FPlatformTime::Seconds()-Start)*1000.);
+        });
+    }
+#endif
 }
 
 #if !UE_BUILD_SHIPPING
@@ -3019,6 +3050,23 @@ void ACourtRunner::Pose(float Dt)
 void ACourtRunner::Tick(float Dt)
 {
     Super::Tick(Dt);
+#if WITH_EDITOR && PLATFORM_MAC
+    static const bool Probe=FParse::Param(FCommandLine::Get(),TEXT("JinCiChuguangProbe"));
+    if (Probe && GFrameCounter<320)
+    {
+        const int Mask=int(USkyLightComponent::HasSkyCapturesToUpdate()) |
+            (int(GShaderCompilingManager && GShaderCompilingManager->IsCompiling())<<1) |
+            (int(FTextureCompilingManager::Get().GetNumRemainingTextures()>0)<<2) |
+            (int(FStaticMeshCompilingManager::Get().GetNumRemainingMeshes()>0)<<3);
+        static int Previous=-1;
+        if (Previous!=Mask)
+        {
+            Previous=Mask;
+            UE_LOG(LogTemp,Display,TEXT("JC_CHUGUANG frame=%llu sky=%d shaders=%d textures=%d meshes=%d"),
+                GFrameCounter,Mask&1,(Mask>>1)&1,(Mask>>2)&1,(Mask>>3)&1);
+        }
+    }
+#endif
     auto* PC=Cast<APlayerController>(GetController());
     if (!PC) return;
     // The fixed-view profile uses the normal real-time clock and rendering,

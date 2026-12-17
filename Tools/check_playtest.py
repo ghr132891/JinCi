@@ -74,11 +74,18 @@ def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, ol
         geometry = {**geometry, "walk": (40, 1453256 if qiuzhi else 1359704)}
     if taijing:
         geometry = {**geometry, "court": (8, 126108)}
-    # Pose applies the matching daylight immediately before requesting the visible beds.
+    # The Mac standalone launch can set daylight before the first pawn tick.
+    # Only that explicit frame-zero update moves the expected walk build to frame one.
     pair = "JC_QINIAN baseline original=1" if old_tree else "JC_QINIAN ready=1 meshes=3 collision=0 original=0"
     require(pair in text, f"{name} 古柏加载或碰撞状态异常")
     first, built = {}, []
     for line in text.splitlines():
+        if "JC_CHUGUANG meshes=" in line:
+            require(first == {"walk": "0"} and not built and
+                    re.search(r"\[\s*0\]LogTemp: Display: JC_CHUGUANG meshes=\d+ remaining=\d+ ms=\d+\.\d+\s*$", line),
+                    f"{name} 山门启动光照准备顺序或帧号异常")
+            first["walk"] = "1"
+            continue
         if "JC_GARDEN_ZONE" not in line and "JC_LIGHT region=" not in line:
             continue
         frame = re.search(r"\[\s*(\d+)\]LogTemp:", line)

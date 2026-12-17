@@ -7,7 +7,7 @@ import sys
 from fenjin_check import check, require
 
 
-def verify_profile(log, profile):
+def verify_profile(log, profile, *, port=8609):
     require(profile in ('Full','Sync','Play'),"Unknown launch profile")
     cmd=re.findall(r'LogInit: Command Line: (.*)',log)
     require(len(cmd)==1,"Missing launch arguments")
@@ -15,7 +15,7 @@ def verify_profile(log, profile):
     require(('-DisablePython' in words)==(profile!='Full'),"Unexpected Python option")
     options=[word for word in words if word.lower().startswith('-assetgathersync')]
     require(options==(['-AssetGatherSync=false'] if profile=='Play' else []),"Unexpected asset scan mode")
-    require('Starting MCP server on port 8609' in log,"Missing MCP listener")
+    require(re.search(rf'Starting MCP server on port {port}\b', log),"Missing MCP listener")
     require("LogAssetRegistry: Completed OnFilesLoaded.Broadcast:" in log,"Incomplete asset scan")
     require("threading support is disabled" not in log,"Scan fell back to synchronous mode")
     skipped="Python disabled via command-line flag '-DisablePython'" in log
