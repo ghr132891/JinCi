@@ -3538,3 +3538,53 @@ bash Tools/benchmark.sh JiebaiRepeatCourt02 jiebai
 bash Tools/benchmark.sh JiebaiRepeatOld02 oldjiebai
 bash Tools/yuyin_entry.sh --jiebai GateRepeat01
 ```
+
+## 1.143 分进 · Mac 山门进场
+
+[Mac 配置](../Config/Mac/MacEngine.ini)将游戏的 `r.AsyncPipelineCompile` 设为 2。预编译请求仍可异步执行，绘制时临时需要的管线状态可直接创建。交互式编辑器的 `SystemSettingsEditor` 保留值 1。未改变材质、植被密度、视距、投影或其他平台的配置。
+
+### 时间线诊断
+
+本机 UE 5.9 的 `Runtime/RHI/Private/PipelineStateCache.cpp` 中，`FCompilePipelineStateTask::GetDesiredThread` 将 Mac 异步管线创建任务送入后台队列。`Runtime/Engine/Private/ShaderCompiler/ShaderCompilerJobCache.cpp` 中的着色器预处理也使用后台工作线程。比较两次 Unreal Insights 记录，均启用 `-trace=cpu,frame,bookmark,log,gpu,task -statnamedevents`。以下计时来自单独的诊断进程，未混入下方性能对照。
+
+| 相对切入帧 | 渲染帧编号 | 原渲染帧长 | 原显式等待 | 新渲染帧长 | 新显式等待 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 第 2 帧 | 122 | 472.95 | 463.18 | 6.95 | 0.49 |
+| 第 6 帧 | 126 | 169.40 | 166.59 | 23.91 | 未记录 |
+
+单位为毫秒。按 `Rendering Frames` 时间段统计渲染线程的 `Explicit wait for tasks` 事件。旧版第 122 渲染帧中，`FScene_UpdateAllPrimitiveSceneInfos` 占 463.55 毫秒，同期两条后台线程执行的 80 个 `ShaderJobTask` 合计约 943 毫秒线程时间。四个 `FCompilePipelineStateTask` 合计仅约 1.31 毫秒。新版该帧仍在做着色器预处理，未记录异步管线创建任务。结果支持后台任务排队拖延了场景更新的判断。不能把不同线程的时间相加当作玩家等待时长。
+
+### 主庭院切入山门
+
+2026 年 12 月 17 日，Mac Development，Metal，1920 × 1080，窗口模式，关闭垂直同步和帧率上限。每次独立启动 UE 的 `-game` 进程，读取实际生效的管线设置。两版都使用 1.142 的柏树、叶映水面和相同的 40 组植被。在主庭院稳定运行后由测试镜头切入山门，不读取玩家存档。使用 UE CSV 的 FrameTime，单位为毫秒，以第 122 个索引为切入帧，核对游戏线程的切换日志和相机位置。
+
+| 轮次 | 切入帧 | 第 2 帧 | 第 6 帧 | 第 1 至 20 帧峰值 | 含切入帧的 21 帧累计 | 后续 77 帧峰值 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 原设置 Old01 | 147.23 | 475.78 | 176.09 | 475.78 | 1279.89 | 35.65 |
+| 分进 Court01 | 147.91 | 7.64 | 24.54 | 25.88 | 593.35 | 28.71 |
+| 分进 Court02 | 200.89 | 7.22 | 25.44 | 25.44 | 643.11 | 44.30 |
+| 原设置 Old02 | 147.39 | 482.49 | 178.44 | 482.49 | 1266.95 | 34.47 |
+
+两次 21 帧累计的均值从 1,273.42 降至 618.23 毫秒，约减少 51%。切入帧本身仍需 148 至 201 毫秒。较快和较慢的两轮均保留。观察结束前没有再次出现约半秒的长帧。
+
+### 直接启动旅程菜单
+
+正常新旅程会在启动时直接创建山门。另用四个独立的用户目录进入旅程选择界面，关闭声音，无输入，保持相同分辨率和帧率设置。每次记录 220 帧。首个 CSV 样本包含引擎启动开销，单列为秒。其余列以毫秒计。
+
+| 轮次 | 起始样本（秒） | 第 1 帧 | 第 2 至 20 帧累计 | 第 21 至 219 帧峰值 | 第 21 至 219 帧中位数 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 原设置 Old01 | 14.14 | 486.78 | 971.14 | 28.81 | 24.79 |
+| 分进 Court01 | 14.60 | 465.71 | 568.50 | 33.93 | 25.19 |
+| 分进 Court02 | 14.65 | 469.86 | 481.56 | 100.98 | 25.61 |
+| 原设置 Old02 | 14.57 | 423.86 | 918.15 | 29.35 | 24.76 |
+
+菜单第 1 帧仍有明显等待。Court02 在第 35 帧还有一次 100.98 毫秒的停顿。无法据此确认整个冷启动加快。按需创建管线也可能在其他场景首次绘制时增加开销。以上测试仅覆盖本机开发环境，未验证打包版本、其他设备和编辑器内播放。
+
+### 复测
+
+使用两个未占用的标签。每组的原设置通过 `-ini:Engine:[SystemSettings]:r.AsyncPipelineCompile=1` 恢复，新设置直接读取项目配置。[检查脚本](../Tools/fenjin_check.py)核对镜头、光照、水面、全量植被和完整帧序列。每次将不含启动元数据的计时另存到 `Saved/Fenjin/标签/*.window.csv`。早先的 `yuyin_entry.sh` 保留原设置，供旧版复测。
+
+```sh
+bash Tools/fenjin_study.sh gate GateRepeat01
+bash Tools/fenjin_study.sh menu MenuRepeat01
+```

@@ -93,24 +93,36 @@ def verify_surfaces(text):
         raise ValueError("Missing lesson assets")
 
 
-def render_frames(text, base, name, *, loading=False):
+def read_capture(text, *, user_dir=None):
     # UE stores its own profile in the user directory. Copy only measured
     # counters for this run, leaving launch metadata out of the report.
     import csv
-    import math
     filename=re.findall(r'Writing CSV to file : .*/CSV/(Profile[a-zA-Z0-9_().-]+\.csv)',text)
     if len(filename)!=1:
         raise ValueError("Missing UE CSV")
-    path=Path.home()/"Library/Application Support/Epic/UnrealEngine/5.9/Saved/Profiling/CSV"/filename[0]
+    root=Path.home()/"Library/Application Support/Epic/UnrealEngine/5.9/Saved"
+    if user_dir is not None:
+        # Mac resolves a relative -UserDir under the UE version directory.
+        if user_dir.is_absolute() or '..' in user_dir.parts:
+            raise ValueError("Expected a relative user directory")
+        root=root.parent/user_dir/'Saved'
+    path=root/'Profiling/CSV'/filename[0]
     csv.field_size_limit(32*1024*1024)
     with path.open(encoding="utf-8-sig",newline="") as stream:
         header,*rows=list(csv.reader(stream))
-    if rows[-1][:2]!=["[HasHeaderRowAtEnd]","1"] or rows[-2][:len(header)]!=header:
+    if len(rows)<2 or rows[-1][:2]!=["[HasHeaderRowAtEnd]","1"] or rows[-2][:len(header)]!=header:
         raise ValueError("Invalid UE CSV footer")
     columns=rows[-2]
     frames=rows[:-2]
     if len(frames)!=220:
         raise ValueError("Incomplete UE frame capture")
+    return columns,frames
+
+
+def render_frames(text, base, name, *, loading=False, capture=None):
+    import csv
+    import math
+    columns,frames=read_capture(text) if capture is None else capture
     ticks=re.findall(r"\[\s*(\d+)\]LogTemp: Display: JC_ENTRY tick=(-?\d+) interval_ms=([\d.]+)",text)
     if [int(t) for _,t,_ in ticks]!=list(range(-10,21)):
         raise ValueError("Expected 31 timed UE frames")
