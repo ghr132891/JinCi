@@ -9,8 +9,10 @@ from mesh_io import sculpture_manifest,check_sculpture
 
 args=u.SystemLibrary.get_command_line().lower().split()
 trim=any(arg in args for arg in ('-jinciyinlin','-jinciyinlinapply'))
-east=trim or any(arg in args for arg in ('-jincidongbai','-jincidongbaiapply'))
-series='Yinlin' if trim else 'Dongbai' if east else 'Yunbai'
+layered=any(arg in args for arg in ('-jincicengbai','-jincicengbaiapply'))
+assert not (layered and trim)
+east=layered or trim or any(arg in args for arg in ('-jincidongbai','-jincidongbaiapply'))
+series='Cengbai' if layered else 'Yinlin' if trim else 'Dongbai' if east else 'Yunbai'
 tag='JC_'+series.upper()+'_ASSET'
 apply='-jinci'+series.lower()+'apply' in args
 folder='/Game/'+series
@@ -29,6 +31,8 @@ for i,key in enumerate(names):
     mesh=u.load_asset(folder+'/SM_'+key)
     assert old and old.get_num_triangles(0)==1248*n
     total=3624*(n-back)+1860*back
+    if layered:
+        total=4614*(n-back)+2382*back
     if trim:
         low=(3958,4050)[i%2]
         assert mesh.get_num_triangles(0)==(low if i>=2 else total-low)

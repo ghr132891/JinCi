@@ -7,22 +7,45 @@ import numpy as np
 from PIL import Image
 import check_playtest as qa
 
+layered=sys.argv[1:2]==["--cengbai"]
 trim='--yinlin' in sys.argv
 series='Yinlin' if trim else 'Dongbai'
 base=Path(__file__).resolve().parents[1]/'Saved'/series
+if layered:
+    from yingbo_check import profile, read_run
+    if (len(sys.argv) not in (3,4) or sys.argv[3:] not in ([],["timing"]) or
+            not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,60}",sys.argv[2]) or not __debug__):
+        raise SystemExit("Usage: python3 Tools/dongbai_check.py --cengbai LABEL [timing]")
+    base=Path("Saved/Cengbai")/sys.argv[2]
+    if len(sys.argv)==4:
+        profile(base,layered=True)
+        sys.exit(0)
+
+
+def capture(side):
+    return base/side/"Saved/Dongbai/after" if layered else base/side
+
+
 poses=[]
 for side in ('before','after'):
-    log=(base/(side+'.log')).read_text(errors='replace')
+    if layered:
+        log,args=read_run(base,side,side=="after",layered=True)
+        qa.require({"-JinCiDongbaiStudy","-JinCiPortraits","-benchmark","-fps=30"}.issubset(args),
+                   "Unexpected crown capture mode")
+    else:
+        log=(base/(side+'.log')).read_text(errors='replace')
     assert not re.search(r'JC_FAIL|: Error:|Fatal error:|Failed to compile Material',log)
     assert 'JC_XIBAI_END frames=270 shadows=6' in log and 'LogExit: Exiting.' in log
     assert 'JC_READY 13 linked pieces' in log
     assert 'JC_LIGHT region=court sun=9.05 yaw=34.0 csm=13800 ao=68' in log
     qa.inspect_grove(side,log)
-    qa.inspect_outer_crowns(side,log,True,east=trim or side=='after',yinlin=trim and side=='after')
+    if not layered:
+        qa.inspect_outer_crowns(side,log,True,east=trim or side=='after',yinlin=trim and side=='after')
     qa.inspect_west(side,log,cezhi=True)
     qa.inspect_fenting(side,log,zhiya=True)
     qa.inspect_court_shadows(side,log)
-    qa.inspect_bank(log,huitan=True,split=True,xilan=True,chuiman=True,wangchi=True,qingwu=True)
+    if not layered:
+        qa.inspect_bank(log,huitan=True,split=True,xilan=True,chuiman=True,wangchi=True,qingwu=True)
     qa.inspect_stairs(side,log)
     cameras=re.findall(r'JC_ART_CAMERA eye=([^\r\n]+)',log)
     assert cameras==['X=5550.000 Y=-3550.000 Z=2200.000 target=X=7150.000 Y=-3550.000 Z=2952.000 fov=68.0',
@@ -50,14 +73,14 @@ for side in ('before','after'):
             assert travel==[0]*split+[2]*(90-split) and 50<=split<=57,split
             print('first full frame',180+split,'X',rows[180+split][1])
     poses.append(rows)
-    qa.PROOF=base/side
+    qa.PROOF=capture(side)
     start=(qa.PROOF/'started').stat().st_mtime_ns
     assert len({qa.inspect_frame(f'{series}_{i:04d}',start,(1280,800)) for i in range(270)})==270
 assert poses[0]==poses[1]
 
 
 def read(side,i):
-    with Image.open(base/side/f'{series}_{i:04d}.png') as im:
+    with Image.open(capture(side)/f'{series}_{i:04d}.png') as im:
         return np.asarray(im.convert('L'),dtype=np.int16)
 
 

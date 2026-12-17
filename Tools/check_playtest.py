@@ -544,7 +544,7 @@ def inspect_west(name,log,*,enabled=True,cezhi=False):
     require(sorted(meshes)==(expected if enabled else []),f"{name} 西柏分区、投影或碰撞异常")
 
 
-def inspect_outer_crowns(name,log,enabled,*,east=False,yinlin=False,travel=False):
+def inspect_outer_crowns(name,log,enabled,*,east=False,yinlin=False,travel=False,cengbai=False):
     expected=[f"JC_YUNBAI mesh=SM_Yunbai_West_{i} tips=M_BaixiTips shadow=1 collision=0" for i in range(2)]
     rows=re.findall(r"\bJC_YUNBAI [^\r\n]+",log)
     require(sorted(rows)==(expected if enabled else []),f"{name} 西墙树冠分区、材质、投影或碰撞异常")
@@ -552,7 +552,8 @@ def inspect_outer_crowns(name,log,enabled,*,east=False,yinlin=False,travel=False
         states=re.findall(r"\bJC_YINLIN_RANGE ([^\r\n]+)",log)
         require(set(states)=={"visible=0 hide=0 low=0","visible=1 hide=1 low=0","visible=1 hide=0 low=1"},
                 f"{name} 离开庭院、入口遮挡或低枝恢复异常")
-    series="Yinlin" if yinlin else "Dongbai"
+    require(not cengbai or (east and not yinlin), f"{name} 层柏分区与隐林版本冲突")
+    series="Cengbai" if cengbai else "Yinlin" if yinlin else "Dongbai"
     low=[f"JC_YINLIN low=SM_Yinlin_Ridge_E{i}_Low shadow=0 collision=0" for i in range(2)]
     rows=re.findall(r"\bJC_YINLIN [^\r\n]+",log)
     require(sorted(rows)==(low if yinlin else []) and (east or not yinlin),f"{name} 低枝分区、投影或碰撞异常")
@@ -957,7 +958,7 @@ def main(*, scene_only=False, yinlin=False):
         inspect_bank(log,huitan=True,split=True,travel=True,xilan=True,chuiman=True,wangchi=True,qingwu=True,shuihen=True,yingbo=True)
         inspect_court_shadows(name,log,travel=True)
         inspect_grove(name,log,travel=True)
-        inspect_outer_crowns(name,log,True,east=True,yinlin=yinlin,travel=True)
+        inspect_outer_crowns(name,log,True,east=True,yinlin=yinlin,travel=True,cengbai=not yinlin)
         inspect_wake(name,log)
         inspect_yuanjie(name,log)
         inspect_fengsui(name,log,travel=True)
@@ -1031,7 +1032,7 @@ def main(*, scene_only=False, yinlin=False):
     inspect_lianbo("proof",proof)
     inspect_court_shadows("proof",proof,travel=True)
     inspect_grove("proof",proof,travel=True)
-    inspect_outer_crowns("proof",proof,True,east=True,yinlin=yinlin)
+    inspect_outer_crowns("proof",proof,True,east=True,yinlin=yinlin,cengbai=not yinlin)
     inspect_qingdai("proof",proof)
     inspect_cenglu("proof",proof)
     view = re.search(r"JC_LOFT_VIEW eye_x=([\d.]+) player_x=([\d.]+)", proof)

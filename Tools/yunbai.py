@@ -28,11 +28,11 @@ def fork(mesh,a,b,r,colour):
         mesh.slots.append(0)
 
 
-def crown(xyz,seed):
+def crown(xyz,seed,original_top=None):
     # Displace the whole connected tree, not individual branch ends.
     # A quadratic lean leaves the base and its initial tangent unchanged.
     root=xyz[:9].mean(axis=0)
-    h=xyz[:,2].max()-root[2]
+    h=(xyz[:,2].max() if original_top is None else original_top)-root[2]
     t=np.clip((xyz[:,2]-root[2]-120)/(h-120),0,1)
     rng=Random(int(seed)+2257)
     width=rng.uniform(.86,1.21)
@@ -79,7 +79,10 @@ def distant(mesh,face):
                                              (1.18,1),(.92,.48),(1.01,.48),(1.23,.94))])
 
 
-def build(key,pieces,mesh,wood,sprout,yinlin=False):
+def build(key,pieces,mesh,wood,sprout,yinlin=False,cengbai=False):
+    if cengbai:
+        from cengbai import spray
+    reference_heights=[]
     east=key.startswith('Ridge_E')
     ranges=[]
     back=0
@@ -87,6 +90,9 @@ def build(key,pieces,mesh,wood,sprout,yinlin=False):
         x,y,_=g.points[p.start:p.start+9].mean(axis=0)
         far=east and (x>8000 or abs(y)>6000)
         back+=int(far)
+        # Use the previous crown height for the lean transform so the
+        # trunk and woody forks stay fixed when only leaf geometry changes.
+        reference=type(mesh)() if cengbai else mesh
         offset=len(mesh.verts)
         assert wood(p,q,mesh,None)==99+17*15
         foliage=np.flatnonzero(g.materials[q])+q.start
@@ -100,14 +106,17 @@ def build(key,pieces,mesh,wood,sprout,yinlin=False):
             fork(mesh,a,b,(b-a).length*.057,g.colors[g.starts[q.start]])
             for face in triplet:
                 if far:
-                    distant(mesh,face)
+                    distant(reference,face)
                 else:
-                    sprout(mesh,None,face,layered=j>=33)
+                    sprout(reference,None,face,layered=j>=33)
+                if cengbai:
+                    spray(mesh,face,far,j>=33)
+        reference_heights.append(np.float32(max(v[2] for v in reference.verts)) if cengbai else None)
         tree=slice(offset,len(mesh.verts))
         ranges.append((tree,None,None))
     xyz=np.asarray(mesh.verts,dtype=np.float32)
     before=[xyz[s.start:s.start+9].copy() for s,_,_ in ranges]
-    shapes=[crown(xyz[s],p.start) for (s,_,_),(p,_,_) in zip(ranges,pieces)]
+    shapes=[crown(xyz[s],p.start,h) for (s,_,_),(p,_,_),h in zip(ranges,pieces,reference_heights)]
     indices=np.fromiter((i for face in mesh.faces for i in face),np.int32)
     counts=np.array([len(f) for f in mesh.faces],dtype=np.int32)
     wall_clearance(key,ranges,xyz,indices,counts)
@@ -117,6 +126,10 @@ def build(key,pieces,mesh,wood,sprout,yinlin=False):
     mesh.verts=xyz
     name=('SM_Dongbai_' if east else 'SM_Yunbai_')+key
     expected=3624*(len(pieces)-back)+1860*back
+    if cengbai:
+        assert east and not yinlin
+        name='SM_Cengbai_'+key
+        expected=4614*(len(pieces)-back)+2382*back
     if yinlin:
         assert east
         from yinlin import trim
@@ -125,6 +138,6 @@ def build(key,pieces,mesh,wood,sprout,yinlin=False):
     count=mesh.export(name,False)
     assert count==expected,(count,expected)
     ue=xyz*(1,-1,1)
-    print("JC_DONGBAI_BAKE" if east else "JC_YUNBAI_BAKE",name,len(pieces),count,"back",back,"growth",np.round(np.ptp(shapes,axis=0),3),flush=True)
+    print("JC_CENGBAI_BAKE" if cengbai else "JC_DONGBAI_BAKE" if east else "JC_YUNBAI_BAKE",name,len(pieces),count,"back",back,"growth",np.round(np.ptp(shapes,axis=0),3),flush=True)
     return {name:dict(trees=len(pieces),triangles=count,slots=['Bark','Spray'],
                       bounds=[ue.min(axis=0).tolist(),ue.max(axis=0).tolist()])}

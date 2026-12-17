@@ -192,6 +192,8 @@ void ACourtRunner::BeginPlay()
                                 *Bottom->GetName(),int(Low->CastShadow),int(Low->GetCollisionEnabled()));
                         }
                     }
+                    if (!OuterCrown && East && JinCiGarden::Variant().Cengbai)
+                        OuterCrown=LoadCrown(TEXT("/Game/Cengbai/SM_Cengbai_")+Key);
                     if (!OuterCrown)
                         OuterCrown=LoadCrown((East ? TEXT("/Game/Dongbai/SM_Dongbai_") : TEXT("/Game/Yunbai/SM_Yunbai_"))+Key);
                 }

@@ -733,6 +733,15 @@ class GardenTest(unittest.TestCase):
         tiles=[line(1,f"JC_DONGBAI mesh=SM_Dongbai_Ridge_E{i} tips=M_BaixiTips shadow=0 collision=0") for i in range(2)]
         east=''.join(tiles)
         check.inspect_outer_crowns("both",west+east,True,east=True)
+        layered=east.replace("SM_Dongbai_", "SM_Cengbai_")
+        check.inspect_outer_crowns("ridge",west+layered,True,east=True,cengbai=True)
+        for bad in (east,layered.replace("SM_Cengbai_", "SM_Dongbai_",1),
+                    layered.replace("shadow=0","shadow=1",1),layered.replace("collision=0","collision=1",1),
+                    layered.replace("M_BaixiTips","M_Bark",1)):
+            with self.assertRaises(ValueError):
+                check.inspect_outer_crowns("ridge",west+bad,True,east=True,cengbai=True)
+        with self.assertRaises(ValueError):
+            check.inspect_outer_crowns("ridge",west+layered,True,east=True,cengbai=True,yinlin=True)
         for bad in (east.replace('shadow=0','shadow=1',1),east.replace('collision=0','collision=1'),
                     east.replace('M_BaixiTips','M_Spray'),tiles[0],tiles[1]*2,''):
             with self.assertRaises(ValueError):

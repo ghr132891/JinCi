@@ -1,4 +1,5 @@
-"""Compare each triangle of the original and split FBX files in Blender."""
+"""Compare the original eastern ridge to a split mesh or new foliage in Blender."""
+import sys
 from pathlib import Path
 import bpy
 import numpy as np
@@ -38,6 +39,20 @@ def packed(rows):
 
 for tile in range(2):
     transform,full=read('Dongbai',tile)
+    if '--cengbai' in sys.argv:
+        m,new=read('Cengbai',tile)
+        assert np.array_equal(transform,m)
+        bark=full[full[:,-1]==0]
+        assert len(bark)==(32,31)[tile]*942
+        assert np.array_equal(packed(bark),packed(new[new[:,-1]==0])),tile
+        leaves=new[new[:,-1]==1,:-1].reshape(-1,3,12)
+        assert np.isfinite(leaves).all()
+        # All coincident twig roots and midribs must move together.
+        corners=leaves.reshape(-1,12)
+        _,first,indices=np.unique(corners[:,:3],axis=0,return_index=True,return_inverse=True)
+        assert np.all(corners[:,8]==corners[first[indices.ravel()],8])
+        print('JC_CENGBAI_MATCH',tile,'bark',len(bark),'leaves',len(leaves))
+        continue
     a,top=read('Yinlin',tile)
     b,low=read('Yinlin',tile,'_Low')
     assert np.array_equal(transform,a) and np.array_equal(transform,b)

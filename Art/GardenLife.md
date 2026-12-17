@@ -7,6 +7,61 @@
 - **南院**　草穗和浅色花灌木集中于水岸，三座小池外围用山石收边。两杯、石拱门与三块刻度碑前保留操作空间。
 - **主庭院**　以既有古柏为主，只为献殿台脚、廊下与池沿补少量地被，避开桥面和退水区域。
 
+## 1.150 层柏 · 圣母殿后的柏林
+
+从献殿门内隔池看圣母殿，远坡柏树的叶簇原先容易连成宽片。移到院墙旁仰视时，几片朝向相近的叶簇会同时收成细线。沿用[晋祠周柏的枝展参考](Detail.md#119-殿北的周柏与撑天柏)，让侧梢长在弯曲的枝脊上，向两侧平展，再由短梢打散边缘。63 株树沿用游戏中的树位和高度关系。殿北单独建模的周柏、院内近树及玩家可走区域均未改动。
+
+### 两次试作
+
+[生成器](../Tools/cengbai.py)以原始枝杈为起点。第一版每簇有一支主梢和两支侧梢，近处的叶面仍然拥挤。第二版收窄近处的叶面，从第一支侧梢上再长一支短梢。靠墙 24 株每簇使用两支各 8 个三角面的长梢、两支各 4 个三角面的短梢。每支在中脊两侧下折，折角、偏转和颜色按固定种子变化。远坡 39 株的上部保留三支，下部减为两支，每支 4 个三角面。分层随树位固定，镜头移动时不切换网格。
+
+| 区域 | 树木 | 原版三角面 | 第一版 | 采用版 |
+|---|---:|---:|---:|---:|
+| Ridge_E0 | 32 | 85,980 | 116,436 | 109,704 |
+| Ridge_E1 | 31 | 73,536 | 102,642 | 93,930 |
+| 合计 | 63 | 159,516 | 219,078 | 203,634 |
+
+[导出时](../Tools/yunbai.py)用原树冠高度计算树形偏斜，保留根部位置。沿用院墙净空检查，共核对 157,887 个多边形，4 株树收拢低枝。[重新读入 FBX](../Tools/yinlin_verify.py)逐面比对，原有 59,346 个木质三角面的顶点、绕序、法线、颜色和纹理坐标均相符。检查所有重合的叶面顶点，风动权重一致。
+
+[场景](../Source/JinCi/Court.cpp)使用 [E0](../Content/Cengbai/SM_Cengbai_Ridge_E0.uasset) 和 [E1](../Content/Cengbai/SM_Cengbai_Ridge_E1.uasset) 两组网格，沿用树皮材质和双面透光的 `M_BaixiTips`。叶缘细节仍用透明遮罩，极近处能看出折面。两组保持无碰撞、无动态投影。水面预先生成的庭院全景图没有重烘。开发版参数 `-JinCiOldCengbai` 切回东柏，隐林实验仍单独使用拆分网格。若新网格或叶材质校验失败，逐区回退到东柏。
+
+### 复拍和性能
+
+Mac UE 5.9，`Pair02`。以每秒 30 帧、1280 × 800 分辨率，对照新旧各 270 帧。前三秒保留玩家视角和任务提示。随后用两个验收机位仰看树冠、沿屋脊横移。逐帧核对机位、两组网格、投影、碰撞、鱼沼材质和截图唯一性。
+
+- 入口取屋脊上方的 346 × 62 像素区域。按 0 至 255 灰度计，平均 35.56% 的像素相差至少 10 级。匾额与水面采样区最大差值分别为 3 和 1。沿屋脊横移时，全画面平均有 6.31% 的像素相差至少 10 级。
+- 树冠近景每隔 5 帧与半秒后对照，变化至少 10 级的像素占比均值由 6.97% 增到 8.23%。这个值包含风动和渲染噪声。
+
+另用 `Profile01` 交替运行 4 次 1920 × 1080 的入口固定镜头。关闭帧率上限和垂直同步，不锁步、不截图。每次采集 220 帧，统计后 160 帧，单位为毫秒。
+
+| 顺序 | 版本 | 帧耗中位数 | 第 95 百分位 | 最大值 | GPU 中位数 |
+|---|---|---:|---:|---:|---:|
+| 01 | 东柏 | 17.76 | 18.41 | 19.23 | 17.32 |
+| 02 | 层柏 | 18.01 | 18.57 | 19.06 | 17.56 |
+| 03 | 层柏 | 17.99 | 18.65 | 24.85 | 17.58 |
+| 04 | 东柏 | 17.76 | 18.81 | 20.47 | 17.33 |
+
+新版两次的帧耗中位数平均增加 0.24 毫秒，约 1.35%。320 帧中，原版 2 帧、新版 3 帧达到或超过 20 毫秒。第三轮最高一帧的渲染线程耗时 24.77 毫秒，GPU 计时 19.83 毫秒，无法据此确定峰值原因。此处只测了本机入口，未测整条路线的帧耗。
+
+### 重建与检查
+
+先按[东柏重建步骤](#1121-东柏--圣母殿后的树梢)生成原版 FBX 供比对。在工程根目录执行下列命令。`-JinCiCengbai` 只读检查现有资产，首次创建缺失的资产时替换为 `-JinCiCengbaiApply`。实机复拍需要编译好的开发版，图像检查使用 Pillow 和 NumPy。每次运行选用新的输出目录名。
+
+```bash
+B=/Applications/Blender.app/Contents/MacOS/Blender
+"$B" -b --factory-startup --disable-autoexec Art/JinCi_Detail.blend --python-exit-code 1 -P Tools/baixi.py -- --cengbai
+"$B" -b --factory-startup --disable-autoexec --python-exit-code 1 -P Tools/yinlin_verify.py -- --cengbai
+E="/Users/Shared/Epic Games/UE_5.9/Engine"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+    -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail -JinCiCengbai \
+    -run=pythonscript -script="$PWD/Tools/yunbai_import.py" \
+    -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+bash Tools/yingbo_study.sh --cengbai PairRepeat01
+python3 -B Tools/dongbai_check.py --cengbai PairRepeat01
+bash Tools/yingbo_study.sh --cengbai ProfileRepeat01 timing
+python3 -B Tools/dongbai_check.py --cengbai ProfileRepeat01 timing
+```
+
 ## 1.142 阶柏 · 北院登亭台阶
 
 从听瓦碑向台阶看，旧版的树冠收在树干上方，下层几根短枝的末端孤立在墙前。沿用[晋祠周柏的低枝姿态参考](Detail.md)，给台阶旁第 18 号柏树添加四条斜出的侧枝。它们在向外伸展时略微下垂，末端上扬，枝条间留出能看见亭檐和瓦墙的空隙。枝展按游戏中的坡道和镜头设计。

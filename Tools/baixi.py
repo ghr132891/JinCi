@@ -14,12 +14,14 @@ import grove_source as g
 
 flags=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
 yinlin='--yinlin' in flags
-dongbai=yinlin or '--dongbai' in flags
+cengbai='--cengbai' in flags
+assert not (cengbai and yinlin)
+dongbai=cengbai or yinlin or '--dongbai' in flags
 yunbai='--yunbai' in flags
 assert not (yunbai and dongbai)
 cezhi='--cezhi' in flags
 west=cezhi or '--west' in flags
-out=root/('Saved/Yinlin/mesh' if yinlin else 'Saved/Dongbai/mesh' if dongbai else 'Saved/Yunbai/mesh' if yunbai else 'Saved/Cezhi/mesh' if cezhi else 'Saved/Xibai/mesh' if west else 'Saved/Baixi')
+out=root/('Saved/Cengbai/mesh' if cengbai else 'Saved/Yinlin/mesh' if yinlin else 'Saved/Dongbai/mesh' if dongbai else 'Saved/Yunbai/mesh' if yunbai else 'Saved/Cezhi/mesh' if cezhi else 'Saved/Xibai/mesh' if west else 'Saved/Baixi')
 out.mkdir(parents=True,exist_ok=True)
 bpy.ops.object.select_all(action='DESELECT')
 manifest={}
@@ -230,7 +232,7 @@ for key,pieces in sorted(g.groups.items()):
     if yunbai or dongbai:
         if key in (('Ridge_E0','Ridge_E1') if dongbai else ('West_0','West_1')):
             import yunbai as outer
-            manifest.update(outer.build(key,pieces,Mesh(),wood,sprout,yinlin))
+            manifest.update(outer.build(key,pieces,Mesh(),wood,sprout,yinlin,cengbai))
         continue
     if not key.startswith('Court_'): continue
     if west and not key.startswith('Court_0_'): continue

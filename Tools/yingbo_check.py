@@ -5,10 +5,11 @@ import re
 import statistics
 import sys
 
-from check_playtest import inspect_bank, require
+from check_playtest import inspect_bank, inspect_outer_crowns, require
 from yuyin_check import read_capture
 
-def read_run(base, name, new):
+
+def read_run(base, name, new, *, layered=False):
     log = (base / f"{name}.log").read_text(errors="replace")
     require("LogExit: Exiting." in log and not re.search(
         r"JC_FAIL|: Error:|Fatal error:|Ensure condition failed|Failed to compile Material", log),
@@ -16,10 +17,12 @@ def read_run(base, name, new):
     cmds = re.findall(r"LogInit: Command Line: (.*)", log)
     require(len(cmds) == 1, "Unexpected UE launches")
     args = cmds[0].split()
-    require(("-JinCiOldYingbo" in args) == (not new) and f"-UserDir={base/name}" in args,
+    switch = "-JinCiOldCengbai" if layered else "-JinCiOldYingbo"
+    require((switch in args) == (not new) and f"-UserDir={base/name}" in args,
             "Wrong material version or user directory")
     inspect_bank(log, huitan=True, split=True, xilan=True, chuiman=True, wangchi=True,
-                 qingwu=True, shuihen=True, yingbo=new)
+                 qingwu=True, shuihen=True, yingbo=layered or new)
+    inspect_outer_crowns(name, log, True, east=True, cengbai=layered and new)
     require("JC_YURUN surfaces=3 material=M_YurunStone" in log, "Missing bridge material")
     return log, args
 
@@ -102,11 +105,11 @@ def images(base):
             "Insufficient reflection contrast or unstable water")
 
 
-def profile(base):
+def profile(base, *, layered=False):
     anchor = None
     print("sample median_ms p95_ms peak_ms GPU_median_ms")
     for name in ("Base01","New02","New03","Base04"):
-        log, args = read_run(base, name, name.startswith("New"))
+        log, args = read_run(base, name, name.startswith("New"), layered=layered)
         require({"-JinCiBench","-JinCiCourt","-ResX=1920","-ResY=1080","-novsync"}.issubset(args)
                 and "JC_BENCH point=court pitch=-10 yaw=0 input=0 save=0" in log
                 and "-benchmark" not in args and "Tracing Screenshot" not in log, "Invalid timing run")
