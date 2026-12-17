@@ -207,7 +207,7 @@ private:
     UPROPERTY()
     TObjectPtr<class ARiverNotes> NotesActor;
     JinCi::Prologue Intro;
-    int WalkStage=0, SelectedPage=-1;
+    int WalkStage=0, SelectedPage=-1, PageNotice=-1;
     bool ShowPages=false,ContinueMenu=false,AskRestart=false,FastStart=false;
     JinCi::GateInput GateSense(int Only=-1) const;
     Action GateAction() const;

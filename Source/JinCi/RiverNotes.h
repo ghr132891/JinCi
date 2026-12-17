@@ -11,6 +11,7 @@ namespace River
     inline const FVector Pages[6]={
         {-28100,-490,3600},{-19350,550,3600},{-4110,436,410},
         {1720,-1900,-700},{370,-5665,-700},{2470,2400,1400}};
+    inline constexpr float Facing[]={90,-90,-90,160,90,-90};
     inline const TCHAR* const Titles[]={TEXT("山门渠尺"),TEXT("水镜台倒字"),TEXT("献殿铜盘"),
         TEXT("飞梁桥墩"),TEXT("前殿壁画"),TEXT("上层风铃")};
     inline const TCHAR* const Notes[]={TEXT("渠尺没动。墨线向上多走了一格。"),
@@ -29,6 +30,7 @@ public:
     ARiverNotes();
     bool Build();
     FTransform PaperPose() const;
+    class UTexture2D* InkAtlas() const { return Prints.Get(); }
 #if WITH_EDITOR
     UStaticMesh* CypressMesh() const { return Shapes.IsValidIndex(2) ? Shapes[2].Get() : nullptr; }
 #endif
@@ -36,6 +38,12 @@ public:
 private:
     UPROPERTY()
     TArray<TObjectPtr<class UStaticMesh>> Shapes;
+    UPROPERTY()
+    TObjectPtr<class UTexture2D> Prints;
+    UPROPERTY()
+    TArray<TObjectPtr<class UMaterialInstanceDynamic>> Ink;
+    int32 Silk=INDEX_NONE;
+    uint8 Printed=0;
     using Part=class UStaticMeshComponent;
     Part* Make(int Model);
     Part *Puppet=nullptr,*Glint=nullptr,*Ring=nullptr,*Wave=nullptr,*Back=nullptr;

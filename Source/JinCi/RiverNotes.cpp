@@ -4,6 +4,8 @@
 #include "Prologue.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
 
 ARiverNotes::ARiverNotes()
@@ -46,11 +48,34 @@ bool ARiverNotes::Build()
     Ring=Make(3);
     Wave=Make(4);
     Back=Make(3);
-    constexpr float Facing[]={90,-90,-90,160,90,-90};
+    if (JinCiGarden::Variant().Liumo)
+    {
+        Silk=Shapes[1]->GetMaterialIndex(TEXT("Silk"));
+        auto* Stamped=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Liumo/M_LiumoPaper.M_LiumoPaper"));
+        Prints=LoadObject<UTexture2D>(nullptr,TEXT("/Game/Liumo/T_Liumo.T_Liumo"));
+        if (Stamped && Prints && Silk!=INDEX_NONE)
+        {
+            for (int Id=0;Id<6;++Id)
+            {
+                auto* Mark=UMaterialInstanceDynamic::Create(Stamped,this);
+                if (!Mark) break;
+                Mark->SetScalarParameterValue(TEXT("Plate"),float(Id));
+                Ink.Add(Mark);
+            }
+        }
+        UE_LOG(LogTemp,Display,TEXT("JC_LIUMO atlas=%d plates=%d silk=%d"),int(Prints!=nullptr),Ink.Num(),Silk);
+    }
     for (int Id=0;Id<6;++Id)
     {
         Paper[Id]=Make(1);
-        Paper[Id]->SetWorldLocationAndRotation(River::Pages[Id],FRotator(0,Facing[Id],0));
+        Paper[Id]->SetWorldLocationAndRotation(River::Pages[Id],FRotator(0,River::Facing[Id],0));
+        if (Ink.Num()==6)
+        {
+            // Bind once, before the first interaction. Revealing a rubbing
+            // must never wait for a replacement material or a new PSO.
+            Paper[Id]->SetMaterial(Silk,Ink[Id]);
+            Paper[Id]->PrecachePSOs();
+        }
         Halo[Id]=Make(3);
     }
     static_assert(UE_ARRAY_COUNT(Trees)==JinCiGarden::CypressCount);
@@ -105,6 +130,15 @@ void ARiverNotes::Refresh(const JinCi::Prologue& Progress,bool Approach,bool Low
     for (int Id=0;Id<6;Id++)
     {
         const bool Visible=(Id<2)==Approach && (Id<3 || Low);
+        // The journal owns the state. A new journey or an earlier save
+        // must remove impressions even on desks which are currently hidden.
+        const uint8 Bit=uint8(1u<<Id);
+        if (Ink.Num()==6 && bool(Printed & Bit)!=Progress.Has(Id))
+        {
+            Ink[Id]->SetScalarParameterValue(TEXT("Printed"),Progress.Has(Id) ? 1.f : 0.f);
+            Printed^=Bit;
+            UE_LOG(LogTemp,Display,TEXT("JC_LIUMO_PAPER id=%d ink=%d visible=%d"),Id,int(Progress.Has(Id)),int(Visible));
+        }
         Show(Paper[Id],Visible);
         Place(Halo[Id],Visible && !Progress.Has(Id),River::Pages[Id]+FVector(0,0,96+4*Rise),
             {0,T*41+36*Id,0},.26);

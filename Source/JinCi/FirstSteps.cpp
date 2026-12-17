@@ -116,6 +116,11 @@ void ACourtRunner::CollectPage()
     SelectedPage=Id;
     Flash(FString::Printf(TEXT("%s  ·  %d / 6    %s"),River::Titles[Id],Intro.Count(),
         Fresh ? TEXT("已拓印，按 Tab 回看") : TEXT("已收录，按 Tab 回看")),2.8f);
+    if (JinCiGarden::Variant().Liumo)
+    {
+        PageNotice=Id;
+        MessageFor=4.2f;
+    }
     if (Fresh) Sound(Cue::Clear,River::Pages[Id]);
     UE_LOG(LogTemp,Display,TEXT("JC_RUBBING id=%d count=%d new=%d"),Id,Intro.Count(),int(Fresh));
 }

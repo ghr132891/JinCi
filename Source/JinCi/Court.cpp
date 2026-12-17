@@ -18,6 +18,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Canvas.h"
+#include "Engine/Texture2D.h"
 #include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
@@ -1083,7 +1084,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiYanjieStudy")) ? 484 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiLiumoStudy")) ? 485 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiYanjieStudy")) ? 484 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiWenjinStudy")) ? 483 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiJinglanStudy")) ? 482 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiShuihenStudy")) ? 481 :
@@ -2385,6 +2387,7 @@ void ACourtRunner::UpdatePieces()
 
 void ACourtRunner::Flash(const FString& Message,float Seconds)
 {
+    PageNotice=-1;
     Notice=Message;
     MessageFor=Seconds;
 }
@@ -3606,6 +3609,73 @@ void ACourtRunner::TakeProof(float Dt)
             PC->GetControlRotation().Yaw,BedFinish.IsValid() ? BedFinish->K2_GetScalarParameterValue(TEXT("Waterline")) : -9999.f);
         const FString Folder=FPaths::ProjectSavedDir()/Study/(Fitted ? TEXT("after") : TEXT("before"));
         FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("%s_%04d.png"),Study,At),false,false);
+        return;
+    }
+    if (Stage==485)
+    {
+        // Isolated plate proof. Use the live interaction twice at the bridge,
+        // then restore journal bits to inspect the six original lecterns.
+        auto* PC=CastChecked<APlayerController>(Controller);
+        const int Frame=TestInput++;
+        auto Shot=[&](const FString& Label)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_LIUMO_VIEW shot=%s pages=%d notice=%d"),*Label,Intro.Rubbings,PageNotice);
+            FScreenshotRequest::RequestScreenshot(Label,false,false);
+        };
+        if (!Frame)
+        {
+            ReturnToStart(true);
+            Progress.Phase=PondPhase::Exposed;
+            Drain=Court::Duration;
+            Sync();
+            Pass(River::Pages[3]+FVector(-131,44,0),-20,TEXT(""));
+            PC->SetViewTarget(this);
+            PC->SetControlRotation(FRotator(-18,-20,0));
+            MessageFor=0;
+        }
+        if (Frame==55) Shot(TEXT("InkBlank"));
+        if (Frame==64 || Frame==102)
+        {
+            if (NearPage()!=3 || Nearby()!=Action::Rubbing)
+            {
+                UE_LOG(LogTemp,Error,TEXT("JC_FAIL unready desk at %s"),*GetActorLocation().ToString());
+                FPlatformMisc::RequestExit(false);
+                return;
+            }
+            Use();
+        }
+        if (Frame==86) Shot(TEXT("InkClaim"));
+        if (Frame==124) Shot(TEXT("InkRead"));
+        if (Frame==132)
+        {
+            Intro.Restore(0,0,0);
+            MessageFor=0;
+            PageNotice=-1;
+        }
+        if (Frame==155) Shot(TEXT("InkClear"));
+        if (Frame>=165 && Frame<435)
+        {
+            const int Id=(Frame-165)/45,Step=(Frame-165)%45;
+            if (!Step)
+            {
+                if (!Id)
+                {
+                    Intro.Restore(63,0,0);
+                    OpenApproach(false);
+                    if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+                }
+                if (Id==2) CloseApproach();
+                const FVector Point=River::Pages[Id]+FVector(0,0,74);
+                const FRotator Rot(0,River::Facing[Id],0);
+                ArtCamera(Point+Rot.RotateVector(FVector(49,0,90)),Point,52);
+            }
+            if (Step==38) Shot(FString::Printf(TEXT("InkDesk%d"),Id));
+        }
+        if (Frame==445)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_LIUMO_END frames=10"));
+            FPlatformMisc::RequestExit(false);
+        }
         return;
     }
     if (Stage==484)
@@ -6673,7 +6743,20 @@ void ACourtHUD::DrawHUD()
     }
     if (R->MessageFor>0)
     {
-        if (R->WalkIn && JinCiGarden::Variant().Yuancui)
+        if (R->Intro.Has(R->PageNotice))
+        {
+            const int Id=R->PageNotice;
+            auto* Plate=R->NotesActor ? R->NotesActor->InkAtlas() : nullptr;
+            const float X=R->WalkIn ? 26.f : W*.5f-250.f;
+            const float Left=X+(Plate ? 118.f : 18.f);
+            Box(X,138,500,78,Ink);
+            Box(X,138,3,78,Gold);
+            if (Plate)
+                DrawTexture(Plate,(X+12)*S,145*S,94*S,64*S,(Id%4)*.25f,(Id/4)*.5f,.25f,.5f,Gold);
+            Text(R->Notice,Left,148,Gold,1.21f);
+            Text(River::Notes[Id],Left,180,Paper,1.24f);
+        }
+        else if (R->WalkIn && JinCiGarden::Variant().Yuancui)
         {
             // Keep the gateway plaque clear and leave the lesson on the right.
             const FString Caption=R->Pad.UsingPad ? R->Pad.Hint(R->Notice) : R->Notice;

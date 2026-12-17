@@ -753,6 +753,30 @@ class GardenTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             check.inspect_baijie("old", stairs, enabled=False)
 
+    def test_ink_plates(self):
+        assets=line(0,"JC_LIUMO atlas=1 plates=6 silk=3")
+        trail=assets+"".join(line(i,f"JC_RUBBING id={i} count={i+1} new=1")+
+                              line(i,f"JC_LIUMO_PAPER id={i} ink=1 visible=1") for i in range(6))
+        check.inspect_liumo("ready",assets)
+        check.inspect_liumo("complete",trail,collect=True)
+        for broken in (trail.replace("atlas=1","atlas=0"),trail.replace("plates=6","plates=5"),
+                       trail.replace("silk=3","silk=-1"),trail.replace("id=4 ink=1","id=4 ink=0"),
+                       trail.replace("visible=1","visible=0"),trail.replace("new=1","new=0"),
+                       assets+line(0,"JC_LIUMO_PAPER id=0 ink=1 visible=1")+trail[len(assets):]):
+            with self.assertRaises(ValueError):
+                check.inspect_liumo("broken",broken,collect=True)
+
+    def test_ink_follows_manual_and_auto(self):
+        archive=line(0,"JC_LIUMO atlas=1 plates=6 silk=3")
+        first=line(61,"JC_LIUMO_PAPER id=0 ink=1 visible=1")
+        second=line(61,"JC_LIUMO_PAPER id=1 ink=1 visible=1")
+        manual=line(181,"JC_LIUMO_PAPER id=1 ink=0 visible=1")
+        resume=line(241,"JC_LIUMO_PAPER id=1 ink=1 visible=1")
+        check.inspect_liumo_restore(archive+first+second+manual+resume)
+        for tail in (resume,manual,manual+manual,manual+first,resume+manual):
+            with self.assertRaises(ValueError):
+                check.inspect_liumo_restore(archive+first+second+tail)
+
     def test_pond_bed(self):
         bed = line(0, "JC_ZEMAI bed=M_ZemaiBed top=-700.0 walkable=1 bound=1")
         check.inspect_zemai("new", bed)

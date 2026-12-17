@@ -737,6 +737,27 @@ def inspect_tingpu(name, log, *, enabled=True, flowers=False, ranges=False, shuy
     return tops
 
 
+def inspect_liumo(name,log,*,collect=False):
+    assets=re.findall(r"\bJC_LIUMO [^\r\n]+",log)
+    require(assets==["JC_LIUMO atlas=1 plates=6 silk=3"],f"{name} 拓印图集或纸面材质未完整装配")
+    if collect:
+        record=log.partition("JC_POSTSCRIPT pages=6 replay=0")[0]
+        for i in range(6):
+            hit=record.find(f"JC_RUBBING id={i} count={i+1} new=1")
+            ink=record.find(f"JC_LIUMO_PAPER id={i} ink=1 visible=1")
+            require(0<=hit<ink,f"{name} 第 {i+1} 处拓印缺失、未显示或早于收集")
+            if i<5:
+                require(ink<record.find(f"JC_RUBBING id={i+1} "),f"{name} 纸面印迹延迟到下一处")
+
+
+def inspect_liumo_restore(log):
+    inspect_liumo("archive-Resume",log)
+    events=re.findall(r"\bJC_LIUMO_PAPER id=(\d+) ink=(\d+) visible=(\d+)",log)
+    # Load the two-page auto slot, then the older one-page manual slot, then F9.
+    require(events[:4]==[('0','1','1'),('1','1','1'),('1','0','1'),('1','1','1')],
+            "自动档、手动档与 F9 切换时纸面印迹未跟随旅程")
+
+
 def inspect_gongji(name, log, *, enabled=True, revisit=False):
     installed=re.findall(r"\bJC_GONGJI [^\r\n]+",log)
     expected=["JC_GONGJI mesh=SM_GongjiFlight flights=4 aligned=100 collision=0"] if enabled else []
@@ -1015,6 +1036,7 @@ def main(*, scene_only=False, yinlin=False):
         inspect_zemai(name,log,arch=True)
         inspect_baijie(name,log)
         inspect_gongji(name,log,revisit=name=="run")
+        inspect_liumo(name,log,collect=name=="run")
         inspect_tingpu(name,log,shuye=True)
         inspect_yingui(name,log)
         inspect_shixi(name,log)
@@ -1037,8 +1059,9 @@ def main(*, scene_only=False, yinlin=False):
                           "JC_POSTSCRIPT pages=6 replay=0"):
                 require(check in log, f"缺少 {check}")
     inspect_log("archive-Write", "JC_ARCHIVE Write keyboard=1 migrated=3 auto=2 manual=1", zones=("walk",))
-    inspect_log("archive-Resume", "JC_ARCHIVE Resume keyboard=1 migrated=1,2,3",
-                "manual=1 auto=2 isolated=1 f9_after_manual=1")
+    archive=inspect_log("archive-Resume", "JC_ARCHIVE Resume keyboard=1 migrated=1,2,3",
+                        "manual=1 auto=2 isolated=1 f9_after_manual=1")
+    inspect_liumo_restore(archive)
     for mask in range(4):
         log = inspect_log(f"end-{mask}", REGALIA, f"JC_SANCTUM_PASS mask={mask} used={mask}",
                           f"JC_ENDING_LOAD used={mask} prepared={mask}", "JC_REPLAY_RETURN",
@@ -1069,6 +1092,7 @@ def main(*, scene_only=False, yinlin=False):
     inspect_zemai("proof",proof,arch=True)
     inspect_baijie("proof",proof)
     inspect_gongji("proof",proof)
+    inspect_liumo("proof",proof)
     inspect_tingpu("proof",proof,shuye=True)
     inspect_yingui("proof",proof)
     inspect_shixi("proof",proof)
