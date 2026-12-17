@@ -1388,6 +1388,8 @@ void ACourtRunner::BeginPlay()
             {
                 UE_LOG(LogTemp,Display,TEXT("JC_TRACK paper frames=100"));
             }
+            else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiJiebaiBench")))
+                ArtCamera({-16210,5490,3790},{-15035,6760,4130},60);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiTingwaBench")))
                 ArtCamera({-16308,5600,3784},{-16100,5900,3604},58);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiRongtaiBench")))
@@ -3919,6 +3921,7 @@ void ACourtRunner::TakeProof(float Dt)
     if ((Stage>=475 && Stage<=478) || Stage==480)
     {
         const bool GinkgoStudy=Stage==480;
+        const bool StairStudy=GinkgoStudy && FParse::Param(FCommandLine::Get(),TEXT("JinCiJiebaiStudy"));
         const bool TrimStudy=GinkgoStudy && FParse::Param(FCommandLine::Get(),TEXT("JinCiJianyeStudy"));
         const bool LayerStudy=GinkgoStudy && FParse::Param(FCommandLine::Get(),TEXT("JinCiXingmuStudy"));
         const bool PadStudy=GinkgoStudy && FParse::Param(FCommandLine::Get(),TEXT("JinCiLianmaiStudy"));
@@ -3931,11 +3934,11 @@ void ACourtRunner::TakeProof(float Dt)
         {
             ReturnToStart(true);
             OpenApproach(false);
-            const FVector Spawn=BankStudy ? FVector(-14240,5100,3695) : GinkgoStudy ? FVector(-15812,5320,3695) : FVector(-16100,-4900,3695);
-            const double Heading=BankStudy ? -39. : GinkgoStudy ? -35. : -46.;
+            const FVector Spawn=StairStudy ? FVector(-16100,4900,3695) : BankStudy ? FVector(-14240,5100,3695) : GinkgoStudy ? FVector(-15812,5320,3695) : FVector(-16100,-4900,3695);
+            const double Heading=StairStudy ? 47. : BankStudy ? -39. : GinkgoStudy ? -35. : -46.;
             SetActorLocationAndRotation(Spawn,FRotator(0,Heading,0),false,nullptr,ETeleportType::TeleportPhysics);
             PC->SetViewTarget(this);
-            PC->SetControlRotation(FRotator(BankStudy ? -13. : GinkgoStudy ? 4. : -10.,Heading,0));
+            PC->SetControlRotation(FRotator(StairStudy ? -9. : BankStudy ? -13. : GinkgoStudy ? 4. : -10.,Heading,0));
             if (ReflectionStudy)
             {
                 if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
@@ -3954,11 +3957,11 @@ void ACourtRunner::TakeProof(float Dt)
         const bool TimberStudy=Stage==476;
         const bool PineStudy=Stage==477;
         const bool BedStudy=Stage==478;
-        const TCHAR* Series=FootStudy ? TEXT("Puji") : PadStudy ? TEXT("Lianmai") : TrimStudy ? TEXT("Jianye") : LayerStudy ? TEXT("Xingmu") : BankStudy ? TEXT("Anpu") : ReflectionStudy ? TEXT("Xingying") : GinkgoStudy ? TEXT("Xingshao") : BedStudy ? TEXT("Rongtai") : PineStudy ? TEXT("Baishao") :
+        const TCHAR* Series=StairStudy ? TEXT("Jiebai") : FootStudy ? TEXT("Puji") : PadStudy ? TEXT("Lianmai") : TrimStudy ? TEXT("Jianye") : LayerStudy ? TEXT("Xingmu") : BankStudy ? TEXT("Anpu") : ReflectionStudy ? TEXT("Xingying") : GinkgoStudy ? TEXT("Xingshao") : BedStudy ? TEXT("Rongtai") : PineStudy ? TEXT("Baishao") :
             TimberStudy ? TEXT("Chengyan") : TEXT("Quanyi");
         const FString Tag=FString(Series).ToUpper();
         const auto& Edition=JinCiGarden::Variant();
-        const bool New=FootStudy ? Edition.Puji : PadStudy ? Edition.Lianmai : TrimStudy ? Edition.Jianye : LayerStudy ? Edition.Xingmu : BankStudy ? Edition.Anpu : ReflectionStudy ? Edition.Xingying : GinkgoStudy ? Edition.Xingshao : BedStudy ? Edition.Rongtai : PineStudy ? Edition.Baishao :
+        const bool New=StairStudy ? Edition.Jiebai : FootStudy ? Edition.Puji : PadStudy ? Edition.Lianmai : TrimStudy ? Edition.Jianye : LayerStudy ? Edition.Xingmu : BankStudy ? Edition.Anpu : ReflectionStudy ? Edition.Xingying : GinkgoStudy ? Edition.Xingshao : BedStudy ? Edition.Rongtai : PineStudy ? Edition.Baishao :
             TimberStudy ? Edition.Chengyan : Edition.Quanyi;
         const auto Folder=FPaths::ProjectSavedDir()/Series/(New ? TEXT("after") : TEXT("before"));
         if (Shot==4 && Step>32)
@@ -3971,7 +3974,13 @@ void ACourtRunner::TakeProof(float Dt)
         {
             if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
             SetActorHiddenInGame(true);
-            if (BankStudy)
+            if (StairStudy)
+            {
+                if (Shot==1) ArtCamera({-16210,5490,3790},{-15035,6760,4130},60);
+                if (Shot==3) ArtCamera({-15210,6170,3734},{-15110,6660,4020},62);
+                if (Shot==4) ArtCamera({-15800,-5310,3790},{-15058,-4740,3840},60);
+            }
+            else if (BankStudy)
             {
                 if (Shot==1) ArtCamera({-13692,4540,3660},{-13855,4697,3623},57);
                 if (Shot==3) ArtCamera({-11150,4130,3733},{-15058,4740,3560},54);
@@ -4007,13 +4016,13 @@ void ACourtRunner::TakeProof(float Dt)
         if ((TimberStudy || PineStudy || BedStudy || GinkgoStudy) && Shot==2)
         {
             const double T=FMath::SmoothStep(0.,89.,double(Step-32));
-            const FVector Eye=PadStudy ? FVector(-13080.+144.*T,3420.,3676.) :
+            const FVector Eye=StairStudy ? FVector(-15760.+920.*T,5960.,3788.) : PadStudy ? FVector(-13080.+144.*T,3420.,3676.) :
                 BankStudy ? FVector(-13326.+516.*T,3466.,3690.) :
                 ReflectionStudy ? FVector(-12010.,3850.+435.*T,3768.) :
                 GinkgoStudy ? FVector(-15404.-80.*T,5067.-231.*T,3950.) :
                 BedStudy ? FVector(-15303,-4910.+310.*T,3662.) :
                 PineStudy ? FVector(-15435,-5020.+450.*T,3847.) : FVector(-14400.+1020.*T,-8050.,4115.);
-            const FVector Aim=PadStudy ? FVector(-13008,3327,3604)-Eye :
+            const FVector Aim=StairStudy ? FVector(-15150,6720,4050)-Eye : PadStudy ? FVector(-13008,3327,3604)-Eye :
                 BankStudy ? FVector(-13064,3240,3622)-Eye :
                 ReflectionStudy ? FVector(-15058,4740,3170)-Eye :
                 GinkgoStudy ? FVector(-15156,4715,4125)-Eye :

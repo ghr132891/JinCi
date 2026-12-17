@@ -8,19 +8,24 @@ series=Yuyin
 mode=--yuyin
 samples=(Old01 Court01 Court02 Old02)
 case "${1:-}" in
+    --jiebai)
+        series=Jiebai
+        mode="$1"
+        shift ;;
     --shoujing|--warm|--fallback)
         series=Shoujing
         mode="$1"
         shift
         if [[ $mode == --fallback ]]; then samples=(Shallow Legacy); fi ;;
 esac
-if [[ $# != 1 || ! $1 =~ ^[a-zA-Z0-9_-]+$ ]]; then echo "Usage: bash Tools/yuyin_entry.sh [--shoujing|--warm|--fallback] LABEL"; exit 2; fi
+if [[ $# != 1 || ! $1 =~ ^[a-zA-Z0-9_-]+$ ]]; then echo "Usage: bash Tools/yuyin_entry.sh [--shoujing|--warm|--fallback|--jiebai] LABEL"; exit 2; fi
 base=Saved/"$series"/"$1"
 mkdir -p "Saved/$series"
 mkdir "$base"
 for sample in "${samples[@]}"; do
     if pgrep -x UnrealEditor >/dev/null; then echo "Editor already running"; exit 1; fi
-    args=(-JinCiCourt -JinCiBench -JinCiEntryProbe -JinCiOldPusui)
+    args=(-JinCiCourt -JinCiBench -JinCiEntryProbe)
+    if [[ $series != Jiebai ]]; then args+=(-JinCiOldPusui); fi
     if [[ $series == Yuyin ]]; then args+=(-JinCiOldShoujing); fi
     if [[ $sample == Old* ]]; then args+=("-JinCiOld$series"); fi
     if [[ $mode == --warm && $sample == Court* ]]; then args+=(-JinCiShoujingWarm); fi

@@ -238,7 +238,7 @@ class GardenTest(unittest.TestCase):
 
     def log(self, body, rig="JC_PILGRIM mesh=SK_ShenTingMingche collision=0", columns=COLUMNS):
         path = check.PROOF / "route.txt"
-        body = body.replace("1173524", "1637794").replace("75156", "126108")
+        body = body.replace("1173524", "1646822").replace("75156", "126108")
         reeds = line(1, "JC_YEJU stems=118 flowers=118 buds=118") + GRASS.replace("M_QiyeLeaf", "M_YejuLeaf").replace("2870","3010") + line(1, "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=174")
         reflection = SHOAL.replace("M_XiliWater", "M_QiuyingWater") + line(1, "JC_QIUYING pools=9 profile=1281x3 material=M_QiuyingWater")
         reflection+=line(1, "JC_JIANYE active=1 beds=10")
@@ -855,6 +855,12 @@ class GardenTest(unittest.TestCase):
         log+="".join(line(122+i,f"JC_ENTRY tick={i} interval_ms={samples.get(i,20)}.000") for i in range(-10,21))
         log+="LogExit: Exiting."
         self.assertEqual(yuyin_check.entry(log,True)[-4:],(20,120,754,1554))
+        bank=log.replace("M_LianmaiWater","M_YeyingWater").replace("heads=165","heads=174")
+        for stairs,faces in ((False,1637794),(True,1646822)):
+            measured=bank.replace("1635706",str(faces))
+            self.assertEqual(yuyin_check.entry(measured,True,stairs=stairs)[-4:],(20,120,754,1554))
+            with self.assertRaises(ValueError):
+                yuyin_check.entry(measured,True,stairs=not stairs)
         for changed in (log.replace("tick=2 ","tick=1 "),log.replace("save=0","save=1"),
                         log.replace("pose_ms=101","pose_ms=151"),log.replace("other_ms=0","other_ms=2"),
                         log.replace("deferred=26","deferred=0"),log.replace("visit=0","visit=1")):
@@ -874,6 +880,24 @@ class GardenTest(unittest.TestCase):
                     log.replace("JC_YUYIN_WAKE","missing"),log.replace("staged=1","staged=0")):
             with self.assertRaises(ValueError):
                 check.inspect_gate_visibility("bad",bad)
+
+    def test_jiebai(self):
+        # Four scaffold limbs and 28 lateral branches include their closed tips.
+        forks=4*7*5
+        fans=forks*6
+        wood=4*(9*9*2+9)+28*(3*4*2+4)+forks*6
+        triangles=1637794+wood+fans*8
+        walk=(CYPRESS+ROUTE).replace("1173524",str(triangles))
+        check.inspect_garden("stairs",walk,("walk","court"),jiebai=True)
+        for missing in (wood,fans*8,wood+fans*8):
+            with self.assertRaises(ValueError):
+                check.inspect_garden("missing",walk.replace(str(triangles),str(triangles-missing)),
+                                     ("walk","court"),jiebai=True)
+        totals=check.canopy_totals(jiebai=True)
+        self.assertIn((10,87360+fans*4),totals)
+        self.assertNotIn((10,87360),totals)
+        self.assertIn((1,12320+fans*4),totals)
+        self.assertIn((1,14560),totals)
 
     def test_pusui(self):
         walk=(CYPRESS+ROUTE).replace("1173524","1637794")

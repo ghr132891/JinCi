@@ -2327,6 +2327,55 @@ namespace JinCiGarden
         }
 #endif
 
+        // Four low limbs beside the listening path. Anchors are ring centres
+        // 10, 11, 13 and 15 in the Baiyin mesh, converted from Blender to UE.
+        void StairBoughs()
+        {
+            constexpr int32 Id=18;
+            const FTransform Tree(FRotator(0,137.51*Id,0),CypressPlace(Id,true)-Up*2.,FVector(CypressScale(Id)));
+            struct FLimb { FVector Joint; double Yaw,Reach,Rise,Bow; };
+            const FLimb Limbs[]={
+                {{74.,3.4,292.9},-1.03,351.,98.,-58.},
+                {{72.9,-3.,344.5},-2.87,438.,126.,65.},
+                {{64.5,-22.9,458.4},-1.92,493.,68.,-81.},
+                {{59.2,-48.2,581.1},-.45,423.,108.,46.}
+            };
+            TGuardValue<FRandomStream> Restore(Seed,FRandomStream(82418));
+            const auto Wood=Dye(0x705038);
+            for (const auto& Limb:Limbs)
+            {
+                const FVector Origin=Tree.TransformPosition(Limb.Joint);
+                const FVector Out=Rad(Limb.Yaw),Across=Side(Out);
+                auto Path=[&](double T)
+                {
+                    const double Bend=FMath::Sin(T*Turn*.5);
+                    const double Lift=Limb.Rise*T-51.*Bend+13.*FMath::Sin(T*Turn);
+                    return Origin+Out*(Limb.Reach*T)+Across*(Limb.Bow*Bend)+Up*Lift;
+                };
+                Bough<9,9>(Path,1.49*Limb.Reach,Wood,Limb.Yaw);
+                for (int32 J=0;J<7;++J)
+                {
+                    // Exact ring positions of the tapered parent, from ring 3 to 9.
+                    const double F=(J+3)/9.;
+                    const FVector Joint=Path(F*(.59+.41*F));
+                    const double A=Limb.Yaw+(J%2 ? 1. : -1.)*Pick(.72,1.35);
+                    const double Span=Pick(101.,178.)*(1.-.18*F);
+                    const FVector Reach=Rad(A)*Span+Up*Pick(19.,85.);
+                    const FVector Sag=Side(Out)*Pick(-24.,24.)-Up*Pick(14.,35.);
+                    auto Spur=[&](double T){ return Joint+Reach*T+Sag*FMath::Sin(T*Turn*.5); };
+                    Bough<3,4>(Spur,Span*3.7,Wood,A);
+                    for (int32 K=0;K<5;++K)
+                    {
+                        const double U=(1+K/2)/3.;
+                        const double Angle=A+(K==4 ? 0. : (K%2 ? 1. : -1.)*Pick(.62,1.39));
+                        const FVector Tip=Rad(Angle)*Pick(62.,101.)+Up*Pick(-28.,46.);
+                        const auto Tint=Dye(0x728B60)*float((.58+.39*U+.16*F)*Pick(.79,1.24));
+                        Spray(Spur(U),Tip,Tip.Size()*.86,Tint,true,true);
+                    }
+                }
+            }
+        }
+
         // Junipers form low, off-centre shelves. A few golden trees frame the courtyard turns.
         void Tree(FVector P,double H,bool Pine,bool SplitTips=false)
         {
@@ -3430,6 +3479,7 @@ namespace JinCiGarden
             Lookout.Island({-14360,7900,0},1.56);
             Lookout.Island({-12430,7890,0},1.45,true);
             Lookout.Island({-10360,7900,0},1.32);
+            if (Variant().Jiebai) Lookout.StairBoughs();
             Lookout.Island({-16527,6515,0},.94,true);
             Lookout.Island({-15742,6370,0},.67);
             for (double X:{-14414.,-13791.,-13120.,-12278.,-11643.,-10911.})
@@ -3563,10 +3613,13 @@ void AGardenLife::PrepareWalk()
             const int32 NewSpurs=Slot==7 && Variant().Xingshao ? 280 : 0;
             Layers[Grove].Reserve(Shrubs+NewSpurs*68+183*Feet,3*Shrubs+NewSpurs*168+972*Feet);
             const bool Curved=Variant().Cuiyu;
-            const int32 ExtraFans=Slot==6 && Variant().Baishao ? 560 : 0;
+            const bool Steps=Slot==8 && Variant().Jiebai;
+            const int32 ExtraFans=Steps ? 840 : Slot==6 && Variant().Baishao ? 560 : 0;
             Layers[Sprays].Reserve((Curved ? 10080 : 5040)*Size.Trees+ExtraFans*9,
                 (Curved ? 26880 : 10080)*Size.Trees+ExtraFans*24);
-            Layers[Bark].Reserve((Variant().Baigu ? 4300 : 3200)*Size.Trees+NewSpurs*8,
+            // The stair bed also contains two sets of buttress roots and closed branch tips.
+            if (Steps) Layers[Bark].Reserve(18100,78000);
+            else Layers[Bark].Reserve((Variant().Baigu ? 4300 : 3200)*Size.Trees+NewSpurs*8,
                 (Variant().Baigu ? 14500 : 9200)*Size.Trees+NewSpurs*18);
             PlantBed(Slot,Layers);
             for (auto& Batch:Layers) Batch.Centre();

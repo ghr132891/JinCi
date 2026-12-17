@@ -6,17 +6,20 @@ import sys
 import check_playtest as qa
 
 
-def entry(text, new, *, fallback=False):
+def entry(text, new, *, fallback=False, stairs=None):
     if re.search(r'JC_FAIL|: Error:|Fatal error:|Ensure condition failed', text):
         raise ValueError("UE reported a failure")
     for marker in ("JC_BENCH point=court pitch=-10 yaw=0 input=0 save=0",
                    "JC_APPROACH ready=1 visit=0", "LogExit: Exiting."):
         if text.count(marker)!=1:
             raise ValueError(marker)
-    qa.inspect_garden("entry",text,("court","walk"),taijing=True,puji=True)
+    # None selects the historical bank. The two stair runs both include Yeying.
+    modern=stairs is not None
+    qa.inspect_garden("entry",text,("court","walk"),taijing=True,puji=True,
+                      pusui=modern,jiebai=bool(stairs))
     if not fallback:
-        qa.inspect_xingying("entry",text,lianmai=True)
-    qa.inspect_grass("entry",text,puying=True,yeju=True,rongtai=True)
+        qa.inspect_xingying("entry",text,lianmai=True,yeying=modern)
+    qa.inspect_grass("entry",text,puying=True,yeju=True,rongtai=True,pusui=modern)
 
     def row(pattern):
         matches=re.findall(pattern,text)
@@ -144,7 +147,7 @@ def render_frames(text, base, name, *, loading=False):
 
 if __name__=="__main__":
     mode=sys.argv[2] if len(sys.argv)==3 else "--yuyin"
-    if len(sys.argv) not in (2,3) or mode not in ("--yuyin","--shoujing","--warm","--fallback"):
+    if len(sys.argv) not in (2,3) or mode not in ("--yuyin","--shoujing","--warm","--fallback","--jiebai"):
         raise ValueError("Unknown comparison")
     loading=mode!="--yuyin"
     base=Path(sys.argv[1])
@@ -154,11 +157,12 @@ if __name__=="__main__":
     for name in names:
         text=(base/(name+".log")).read_text(errors="replace")
         fallback={"Shallow":1,"Legacy":2}.get(name,0)
+        stairs=name.startswith("Court") if mode=="--jiebai" else None
         if loading:
             check_approach(text,mode=="--warm" and name.startswith("Court"))
-            check_water(text,old=name.startswith("Old"),fallback=fallback)
+            check_water(text,old=stairs is None and name.startswith("Old"),fallback=fallback)
             if not fallback:
                 verify_surfaces(text)
-        values=entry(text,loading or name.startswith("Court"),fallback=bool(fallback))
+        values=entry(text,loading or name.startswith("Court"),fallback=bool(fallback),stairs=stairs)
         values+=render_frames(text,base,name,loading=loading)
         print(name,*[f"{x:.2f}" for x in values])

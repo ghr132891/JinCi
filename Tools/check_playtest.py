@@ -28,14 +28,16 @@ def require(ok, message):
 
 def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, old_shrubs=False,
                    old_roots=False, old_grass=False, old_litter=False, old_boughs=False, old_fans=False,
-                   old_bark=False, puying=False, qiuzhi=False, yeju=False, taijing=False, baishao=False, rongtai=False, xingshao=False, anpu=False, lianmai=False, puji=False, pusui=False):
+                   old_bark=False, puying=False, qiuzhi=False, yeju=False, taijing=False, baishao=False, rongtai=False, xingshao=False, anpu=False, lianmai=False, puji=False, pusui=False, jiebai=False):
     # Replaying an earlier version disables all its successors too.
     versions = ((old_garden, LEGACY_GARDEN), (old_shrubs, QINGBO_GARDEN),
                 (old_roots, SUHEN_GARDEN), (old_grass, TAIGEN_GARDEN),
                 (old_litter, QINGLU_GARDEN), (old_boughs, LIANJING_GARDEN),
                 (old_fans, SHUYING_GARDEN), (old_bark, YUANCUI_GARDEN))
     geometry = next((scene for enabled, scene in versions if enabled), GARDEN)
-    if pusui:
+    if jiebai:
+        geometry = {**geometry, "walk": (40, 1646822)}
+    elif pusui:
         geometry = {**geometry, "walk": (40, 1637794)}
     elif puji:
         geometry = {**geometry, "walk": (40, 1635706)}
@@ -172,7 +174,7 @@ def inspect_channels(name, text):
             f"{name} 三道浅渠、墨迹数量或水面材质异常")
 
 
-def canopy_totals():
+def canopy_totals(*, jiebai=False):
     # One folded evergreen spray drops four faces, as does a folded gold spray.
     # Each entry is a whole bed, in PlantBed order. Fewer than 2**10 subsets.
     totals = {(0, 0)}
@@ -180,12 +182,14 @@ def canopy_totals():
     for slot, (pine, gold) in enumerate(beds):
         # The juniper at the south entrance has 560 additional folded sprays.
         reduction = pine*4480 + gold*3360 + (560*4 if slot == 6 else 0)
+        if jiebai and slot == 8:
+            reduction += 840*4
         totals |= {(count+1, saved+reduction) for count, saved in totals}
     return totals
 
 
-def inspect_canopies(name, text):
-    valid = canopy_totals()
+def inspect_canopies(name, text, *, jiebai=False):
+    valid = canopy_totals(jiebai=jiebai)
     rows = re.findall(r"JC_YUANCUI enabled=(\d+) far=(\d+) beds=(\d+) saved=(\d+) changed=(\d+) reset=(\d+)", text)
     require(rows and rows[0][-1] == '1', f"{name} 未初始化远景树冠")
     previous = None
@@ -368,7 +372,7 @@ def inspect_log(name, *markers, zones=("walk", "court")):
     require("JC_CHILONG meshes=8 collision=0 original=0 preserved=1" in text, f"{name} 盘龙柱显示或碰撞异常")
     inspect_hero(name, text)
     inspect_range(name, text)
-    inspect_garden(name, text, zones, puying=True, qiuzhi=True, yeju=True, taijing=True, baishao=True, rongtai=True, xingshao=True, anpu=True, lianmai=True, puji=True, pusui=True)
+    inspect_garden(name, text, zones, puying=True, qiuzhi=True, yeju=True, taijing=True, baishao=True, rongtai=True, xingshao=True, anpu=True, lianmai=True, puji=True, pusui=True, jiebai=True)
     if "walk" in zones:
         inspect_paving(name, text)
         inspect_channels(name, text)
@@ -928,7 +932,7 @@ def main(*, scene_only=False, yinlin=False):
         inspect_crossing(name, log)
         inspect_gate_visibility(name, log)
         inspect_walk_shadows(name, log)
-        inspect_canopies(name, log)
+        inspect_canopies(name, log, jiebai=True)
         inspect_west(name,log,cezhi=True)
         inspect_bank(log,huitan=True,split=True,travel=True,xilan=True,chuiman=True,wangchi=True,qingwu=True)
         inspect_court_shadows(name,log,travel=True)
