@@ -6,7 +6,7 @@ import sys
 import check_playtest as qa
 
 
-def entry(text, new):
+def entry(text, new, *, fallback=False):
     if re.search(r'JC_FAIL|: Error:|Fatal error:|Ensure condition failed', text):
         raise ValueError("UE reported a failure")
     for marker in ("JC_BENCH point=court pitch=-10 yaw=0 input=0 save=0",
@@ -14,7 +14,8 @@ def entry(text, new):
         if text.count(marker)!=1:
             raise ValueError(marker)
     qa.inspect_garden("entry",text,("court","walk"),taijing=True,puji=True)
-    qa.inspect_xingying("entry",text,lianmai=True)
+    if not fallback:
+        qa.inspect_xingying("entry",text,lianmai=True)
     qa.inspect_grass("entry",text,puying=True,yeju=True,rongtai=True)
 
     def row(pattern):
@@ -45,7 +46,51 @@ def entry(text, new):
             timings[10],max(timings[11:]),sum(timings[10:]))
 
 
-def render_frames(text, base, name):
+def check_approach(text, queued, *, settled=True):
+    rows=re.findall(r"JC_SHOUJING requested=(\d+) completed=(\d+) lead_ms=([\d.]+)",text)
+    if len(rows)!=int(queued) or text.count("JC_SHOUJING ")!=len(rows):
+        raise ValueError("Unexpected approach load")
+    if queued:
+        count,loaded,lead=rows[0]
+        if (int(count)!=21 or not 0<=int(loaded)<=21 or (settled and count!=loaded)
+                or float(lead)<=0 or text.index("JC_SHOUJING ")>text.index("JC_TEMPLE_WALK ")):
+            raise ValueError("Approach assets missed the load window")
+
+
+def check_water(text, *, old=False, fallback=0):
+    material=("M_QiuyingWater","M_XiliWater","M_HanfangWater")[fallback]
+    legacy=int(old or fallback==2)
+    shallow=int(old or fallback==1)
+    actual=re.findall(r"JC_POOL_LOAD [^\r\n]+",text)
+    expected=f"JC_POOL_LOAD legacy={legacy} shallow={shallow} fallback={fallback} material={material}"
+    if actual!=[expected]:
+        raise ValueError(f"Unexpected pool load order {actual}")
+    if re.findall(r"JC_QUANTING_POOLS [^\r\n]+",text)!=[f"JC_QUANTING_POOLS count=9 material={material}"]:
+        raise ValueError("Incorrect pool count or active material")
+    if fallback:
+        profile=f"JC_QIUYING pools=0 profile=0x0 material={material}"
+        if ("JC_XINGYING " in text or "JC_QUANYI " in text or
+                re.findall(r"JC_QIUYING [^\r\n]+",text)!=[profile]):
+            raise ValueError("A depth profile survived the fallback")
+        bank="pools=9 stones=714 triangles=39984" if fallback==1 else "pools=0 stones=0 triangles=0"
+        if re.findall(r"JC_XILI [^\r\n]+",text)!=[f"JC_XILI {bank} bank=M_XiliBank"]:
+            raise ValueError("Unexpected bank geometry for fallback material")
+        lilies="JC_QUANTING_LILIES count=45 mesh=SM_QuantingLily collision=0"
+        if re.findall(r"JC_QUANTING_LILIES [^\r\n]+",text)!=[lilies]:
+            raise ValueError("Lost lily instances")
+
+
+def verify_surfaces(text):
+    for inspect in (qa.inspect_roofs,qa.inspect_lamps,qa.inspect_quanyi,qa.inspect_chengyan,
+                    qa.inspect_apron,qa.inspect_channels,qa.inspect_walls):
+        inspect("entry",text)
+    qa.inspect_tingwa("entry",text,tongqin=True)
+    qa.inspect_springs("entry",text,edition="Qiuying")
+    if "JC_LIANGQUAN cups=SM_Liangquan water=M_LiangquanWater" not in text:
+        raise ValueError("Missing lesson assets")
+
+
+def render_frames(text, base, name, *, loading=False):
     # UE stores its own profile in the user directory. Copy only measured
     # counters for this run, leaving launch metadata out of the report.
     import csv
@@ -85,13 +130,35 @@ def render_frames(text, base, name):
         writer.writerow(["tick",*fields])
         writer.writerows(samples)
     peak=max(samples[11:],key=lambda row:row[1])
-    return peak[0],peak[1],peak[5],peak[6]
+    result=(peak[0],peak[1],peak[5],peak[6])
+    if loading:
+        load=re.findall(r"LogLoad: Took ([\d.]+) seconds to LoadMap\(/Game/Maps/L_JinCi_Detail\)",text)
+        if len(load)!=1:
+            raise ValueError("Missing map timing")
+        # Include all frames before the crossing, even those outside the probe.
+        frame_index=columns.index("FrameTime")
+        prior=[float(r[frame_index]) for r in frames[:int(ticks[10][0])]]
+        result+=(1000*float(load[0]),sum(prior),samples[10][7],samples[16][1],samples[16][8])
+    return result
 
 
 if __name__=="__main__":
+    mode=sys.argv[2] if len(sys.argv)==3 else "--yuyin"
+    if len(sys.argv) not in (2,3) or mode not in ("--yuyin","--shoujing","--warm","--fallback"):
+        raise ValueError("Unknown comparison")
+    loading=mode!="--yuyin"
     base=Path(sys.argv[1])
-    print("sample  generate  copy  register  build  pose  pre-median  tick0  peak1-20  sum0-20 | peak_tick frame_ms game_wait_ms render_wait_ms")
-    for name in ("Old01","Court01","Court02","Old02"):
+    print("sample  generate  copy  register  build  pose  pre-median  tick0  peak1-20  sum0-20 | peak_tick frame_ms game_wait_ms render_wait_ms"+
+          (" | map_ms prior_ms flush_ms frame6_ms pso6" if loading else ""))
+    names=("Shallow","Legacy") if mode=="--fallback" else ("Old01","Court01","Court02","Old02")
+    for name in names:
         text=(base/(name+".log")).read_text(errors="replace")
-        values=entry(text,name.startswith("Court"))+render_frames(text,base,name)
+        fallback={"Shallow":1,"Legacy":2}.get(name,0)
+        if loading:
+            check_approach(text,mode=="--warm" and name.startswith("Court"))
+            check_water(text,old=name.startswith("Old"),fallback=fallback)
+            if not fallback:
+                verify_surfaces(text)
+        values=entry(text,loading or name.startswith("Court"),fallback=bool(fallback))
+        values+=render_frames(text,base,name,loading=loading)
         print(name,*[f"{x:.2f}" for x in values])

@@ -32,6 +32,11 @@ class AJinCiMode : public AGameModeBase
     GENERATED_BODY()
 public:
     AJinCiMode();
+    virtual void InitGame(const FString& MapName,const FString& Options,FString& ErrorMessage) override;
+    TSharedPtr<struct FStreamableHandle> TakeApproachAssets();
+private:
+    TSharedPtr<FStreamableHandle> ApproachAssets;
+    double ApproachStart=0.;
 };
 
 UCLASS()

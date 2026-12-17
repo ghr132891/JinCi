@@ -5,14 +5,71 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Engine/World.h"
+#include "Engine/AssetManager.h"
+#include "Engine/StreamableManager.h"
+#include "GardenEdition.h"
 
 using namespace JinCi;
+
+// Queue the current walk finishes before pawn setup. Retain the handle only
+// through the first build. Existing loads still handle late or missing assets.
+void AJinCiMode::InitGame(const FString& MapName,const FString& Options,FString& ErrorMessage)
+{
+    Super::InitGame(MapName,Options,ErrorMessage);
+#if !UE_BUILD_SHIPPING
+    // Experimental only. Moving every load earlier worsened the long render wait.
+    const auto* Cmd=FCommandLine::Get();
+    if (!ErrorMessage.IsEmpty() || !JinCiGarden::Variant().Shoujing || IsRunningCommandlet() ||
+        !UAssetManager::IsInitialized() || !FParse::Param(Cmd,TEXT("JinCiEntryProbe")) ||
+        !FParse::Param(Cmd,TEXT("JinCiShoujingWarm"))) return;
+    TArray<FSoftObjectPath> Paths;
+    for (const TCHAR* Path:{
+        TEXT("/Game/Yingling/M_YinglingWater.M_YinglingWater"),
+        TEXT("/Game/Xili/M_XiliBank.M_XiliBank"),
+        TEXT("/Game/Qiuying/M_QiuyingWater.M_QiuyingWater"),
+        TEXT("/Game/Quanyi/M_QuanyiWater.M_QuanyiWater"),
+        TEXT("/Game/Xingying/M_LianmaiWater.M_LianmaiWater"),
+        TEXT("/Game/Taigen/M_SuhenWater.M_SuhenWater"),
+        TEXT("/Game/Qingjie/M_QingjieRoad.M_QingjieRoad"),
+        TEXT("/Game/Taigen/M_QingjieCourt.M_QingjieCourt"),
+        TEXT("/Game/Yuyuan/SM_YuyuanTiles.SM_YuyuanTiles"),
+        TEXT("/Game/Yuyuan/M_YuyuanLime.M_YuyuanLime"),
+        TEXT("/Game/Quanting/SM_QuantingLily.SM_QuantingLily"),
+        TEXT("/Game/Tongqin/SM_Tongqin.SM_Tongqin"),
+        TEXT("/Game/Tingwa/S_Tingwa.S_Tingwa"),
+        TEXT("/Game/Quandeng/SM_Quandeng.SM_Quandeng"),
+        TEXT("/Game/Quandeng/SM_QuandengShade.SM_QuandengShade"),
+        TEXT("/Game/Chengyan/SM_Chengyan.SM_Chengyan"),
+        TEXT("/Game/Yanying/SM_YanyingRoof.SM_YanyingRoof"),
+        TEXT("/Game/Yanying/SM_YanyingSkirt.SM_YanyingSkirt"),
+        TEXT("/Game/Liangquan/SM_Liangquan.SM_Liangquan"),
+        TEXT("/Game/Liangquan/M_LiangquanWater.M_LiangquanWater"),
+        TEXT("/Game/Yeju/M_YejuLeaf.M_YejuLeaf")})
+        Paths.Emplace(Path);
+    ApproachStart=FPlatformTime::Seconds();
+    ApproachAssets=UAssetManager::GetStreamableManager().RequestAsyncLoad(MoveTemp(Paths));
+#endif
+}
+
+TSharedPtr<FStreamableHandle> AJinCiMode::TakeApproachAssets()
+{
+    if (ApproachAssets)
+    {
+        int32 Completed=0,Requested=0;
+        ApproachAssets->GetLoadedCount(Completed,Requested);
+        UE_LOG(LogTemp,Display,TEXT("JC_SHOUJING requested=%d completed=%d lead_ms=%.3f"),
+            Requested,Completed,(FPlatformTime::Seconds()-ApproachStart)*1000.);
+    }
+    return MoveTemp(ApproachAssets);
+}
 
 void ACourtRunner::OpenApproach(bool AtExit)
 {
     if (Hall || Gallery || !NotesActor) return;
     if (!WalkIn)
     {
+        auto* Mode=GetWorld()->GetAuthGameMode<AJinCiMode>();
+        const auto Assets=Mode ? Mode->TakeApproachAssets() : nullptr;
         if (IsValid(Garden)) Garden->PrepareWalk();
         WalkIn=GetWorld()->SpawnActor<ATempleWalk>();
         if (WalkIn) WalkIn->Build();

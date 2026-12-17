@@ -348,25 +348,43 @@ void ATempleWalk::Build()
         TEXT("/Game/Yingling/M_YinglingWater.M_YinglingWater") : TheatrePath) : nullptr;
     // Only the nine rimmed pools have local depth, lilies and bank reflections.
     auto* PoolSurface=Surfaces[Spring].Get();
-    if (Style.Quanting)
-    {
-        const TCHAR* WaterPath=Style.Taigen ? TEXT("/Game/Taigen/M_HanfangWater.M_HanfangWater") :
-            Style.Hanfang ? TEXT("/Game/Hanfang/M_HanfangWater.M_HanfangWater") :
-            Style.Linting ? TEXT("/Game/Linting/M_LintingWater.M_LintingWater") :
-            Style.Baiyin ? TEXT("/Game/Baiyin/M_BaiyinWater.M_BaiyinWater") :
-            TEXT("/Game/Quanting/M_QuantingWater.M_QuantingWater");
-        if (auto* M=LoadObject<UMaterialInterface>(nullptr,WaterPath)) PoolSurface=M;
-        else if (Style.Hanfang)
-        {
-            if (auto* Prior=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Linting/M_LintingWater.M_LintingWater")))
-                PoolSurface=Prior;
-        }
-    }
     auto* BankStone=Style.Xili ? LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Xili/M_XiliBank.M_XiliBank")) : nullptr;
-    auto* BedWater=BankStone ? LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Xili/M_XiliWater.M_XiliWater")) : nullptr;
+    // Prefer the final water first. Keep the older materials as fallbacks
+    // without loading two unused packages on every first visit.
+    int32 Fallback=0;
+#if !UE_BUILD_SHIPPING
+    if (Style.Shoujing && FParse::Param(FCommandLine::Get(),TEXT("JinCiEntryProbe")))
+        FParse::Value(FCommandLine::Get(),TEXT("JinCiWaterFallback="),Fallback);
+#endif
+    int32 LegacyLoads=0,ShallowLoads=0;
+    auto LegacyPool=[&]()
+    {
+        if (Style.Quanting)
+        {
+            ++LegacyLoads;
+            const TCHAR* WaterPath=Style.Taigen ? TEXT("/Game/Taigen/M_HanfangWater.M_HanfangWater") :
+                Style.Hanfang ? TEXT("/Game/Hanfang/M_HanfangWater.M_HanfangWater") :
+                Style.Linting ? TEXT("/Game/Linting/M_LintingWater.M_LintingWater") :
+                Style.Baiyin ? TEXT("/Game/Baiyin/M_BaiyinWater.M_BaiyinWater") :
+                TEXT("/Game/Quanting/M_QuantingWater.M_QuantingWater");
+            if (auto* M=LoadObject<UMaterialInterface>(nullptr,WaterPath)) PoolSurface=M;
+            else if (Style.Hanfang)
+            {
+                if (auto* Prior=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Linting/M_LintingWater.M_LintingWater")))
+                    PoolSurface=Prior;
+            }
+        }
+    };
+    if (!Style.Shoujing) LegacyPool();
+    auto Shallow=[&]()
+    {
+        ++ShallowLoads;
+        return LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Xili/M_XiliWater.M_XiliWater"));
+    };
+    UMaterialInterface* BedWater=BankStone && !Style.Shoujing ? Shallow() : nullptr;
     UTexture2D* Profile=nullptr;
     int32 Reflections=0;
-    if (BedWater && Style.Yunbo)
+    if ((BedWater || (BankStone && Style.Shoujing)) && Style.Yunbo && !Fallback)
     {
         auto* Reflection=LoadObject<UMaterialInterface>(nullptr,Style.Qiuying ?
             TEXT("/Game/Qiuying/M_QiuyingWater.M_QiuyingWater") : Style.Yanbo ?
@@ -374,7 +392,14 @@ void ATempleWalk::Build()
         if (Reflection) Profile=JinCi::CreateRangeProfile();
         if (Profile) BedWater=Reflection;
     }
+    if (Style.Shoujing && !BedWater)
+    {
+        if (BankStone && Fallback<2) BedWater=Shallow();
+        if (!BedWater) LegacyPool();
+    }
     if (BedWater) PoolSurface=BedWater;
+    UE_LOG(LogTemp,Display,TEXT("JC_POOL_LOAD legacy=%d shallow=%d fallback=%d material=%s"),
+        LegacyLoads,ShallowLoads,Fallback,*GetNameSafe(PoolSurface));
     // Only the three measuring pools receive this material. The long pool
     // across the lane and the other gardens keep their original optics.
     auto* GaugeFinish=(Profile && Style.Quanyi) ? LoadObject<UMaterialInterface>(

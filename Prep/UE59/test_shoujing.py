@@ -1,0 +1,69 @@
+"""Keep mountain gate preloading aligned with the meshes, materials and audio in use."""
+from pathlib import Path
+import re
+import sys
+import unittest
+
+ROOT=Path(__file__).resolve().parents[2]
+sys.path.insert(0,str(ROOT/"Tools"))
+import yuyin_check as entry
+
+
+class ApproachTest(unittest.TestCase):
+    def test_asset_targets(self):
+        code=ROOT/"Source/JinCi"
+        block=(code/"FirstSteps.cpp").read_text().split("void AJinCiMode::InitGame(",1)[1]
+        targets=re.findall(r'TEXT\("(/Game/[^"]+)"\)',block.split("RequestAsyncLoad(",1)[0])
+        self.assertEqual(len(targets),21)
+        self.assertEqual(len(set(targets)),21)
+        consumers="\n".join((code/f).read_text() for f in ("TempleWalk.cpp","MeasureFlow.cpp","GardenLife.cpp"))
+        cook=(ROOT/"Config/DefaultGame.ini").read_text()
+        for target in targets:
+            package,asset=target.rsplit(".",1)
+            with self.subTest(asset=asset):
+                self.assertEqual(package.rsplit("/",1)[1],asset)
+                self.assertIn('"'+target+'"',consumers)
+                self.assertNotIn(asset,("M_XiliWater","M_HanfangWater"))
+                self.assertIn('DirectoriesToAlwaysCook=(Path="'+package.rsplit("/",1)[0]+'")',cook)
+                self.assertTrue((ROOT/"Content"/(package[6:]+".uasset")).is_file())
+
+    def test_pool_loading(self):
+        current=("JC_POOL_LOAD legacy=0 shallow=0 fallback=0 material=M_QiuyingWater\n"
+                 "JC_QUANTING_POOLS count=9 material=M_QiuyingWater\n")
+        entry.check_water(current)
+        entry.check_water(current.replace("=0 shallow=0","=1 shallow=1"),old=True)
+        for changed in (current.replace("shallow=0","shallow=1"),current.replace("legacy=0","legacy=1"),
+                        current.replace("count=9","count=8"),current*2):
+            with self.assertRaises(ValueError):
+                entry.check_water(changed)
+        for level,material in enumerate(("M_XiliWater","M_HanfangWater"),1):
+            flag="shallow" if level==1 else "legacy"
+            water=current.replace(flag+"=0",flag+"=1").replace("fallback=0",f"fallback={level}")
+            water=water.replace("M_QiuyingWater",material)
+            water+=f"JC_QIUYING pools=0 profile=0x0 material={material}\n"
+            water+="JC_QUANTING_LILIES count=45 mesh=SM_QuantingLily collision=0\n"
+            bank="9 stones=714 triangles=39984" if level==1 else "0 stones=0 triangles=0"
+            water+=f"JC_XILI pools={bank} bank=M_XiliBank\n"
+            entry.check_water(water,fallback=level)
+            for changed in (water+"JC_XINGYING pond=1",water.replace("45","44"),water.replace("0x0","1281x3"),
+                            water.replace("stones=","stones=3"),water+"JC_QIUYING pools=9 profile=1281x3",
+                            water+"JC_QUANTING_LILIES count=0"):
+                with self.assertRaises(ValueError):
+                    entry.check_water(changed,fallback=level)
+
+    def test_loading_window(self):
+        build="JC_TEMPLE_WALK pieces=4419 supports=136 ready=1\n"
+        queue="JC_SHOUJING requested=21 completed=21 lead_ms=17.325\n"
+        entry.check_approach(build,False)
+        entry.check_approach(queue+build,True)
+        # A new game can reach the gate immediately. Synchronous fallback
+        # is permitted then, but not in the settled transition benchmark.
+        pending=queue.replace("completed=21","completed=13")+build
+        entry.check_approach(pending,True,settled=False)
+        for bad in (pending,build,queue+queue+build,build+queue,
+                    queue.replace("lead_ms=17.325","lead_ms=0.000")+build,
+                    queue.replace("completed=21","completed=22")+build):
+            with self.assertRaises(ValueError):
+                entry.check_approach(bad,True)
+        with self.assertRaises(ValueError):
+            entry.check_approach(queue+build,False)
