@@ -1,0 +1,31 @@
+"""Build paired open-water materials with the hall panorama."""
+from pathlib import Path
+import sys
+import unreal as u
+
+root=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))
+sys.path.insert(0,str(root/'Tools'))
+import surface_materials as g
+import huitan_import as prior
+import xilan
+from xilan_import import inputs
+import yihe_water
+import yingbo
+
+folder='/Game/Yingbo'
+apply='-jinciyingboapply' in u.SystemLibrary.get_command_line().lower().split()
+for label,base in [('YingboPool',prior.idle),('YingboWake',prior.wake)]:
+    tide=yingbo.water(xilan.finish(base))
+    tide.wash_inputs=inputs
+    water=yihe_water.make_water(apply,folder=folder,name=label,tide=tide,shore='Taiting')
+    nodes=g.mel.get_material_expressions(water)
+    code=[n.get_editor_property('code') for n in nodes if isinstance(n,u.MaterialExpressionCustom)]
+    for source in (tide.backwash,tide.shell,tide.slope,tide.rim,tide.diffuse,tide.arcade):
+        assert sum(source in text for text in code)==1,label
+    events={str(n.get_editor_property('parameter_name')) for n in nodes
+            if isinstance(n,u.MaterialExpressionVectorParameter)}
+    assert events==(set(prior.tabo.names) if base is prior.wake else set())
+    for pin in ('NORMAL','ROUGHNESS','EMISSIVE_COLOR','BASE_COLOR'):
+        assert g.mel.get_material_property_input_node(water,getattr(u.MaterialProperty,'MP_'+pin)),pin
+    u.log(f'JC_YINGBO_ASSET mat={label} events={len(events)} textures=5')
+u.log('JC_YINGBO_OK ready=2')

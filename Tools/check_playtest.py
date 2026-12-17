@@ -588,9 +588,11 @@ XILAN=HUITAN.replace("M_HuitanPool","M_XilanPool").replace("M_HuitanWake","M_Xil
 
 QINGWU_POND=XILAN_POND.replace('M_XilanPool','M_QingwuPool')
 QINGWU=XILAN.replace('M_Xilan','M_Qingwu')
+YINGBO_POND=QINGWU_POND.replace('M_QingwuPool','M_YingboPool')
+YINGBO=QINGWU.replace('M_Qingwu','M_Yingbo')
 
 
-def inspect_bank(log, *, huitan=None, split=False, travel=False, xilan=False, chuiman=False, wangchi=False, qingwu=False, shuihen=None):
+def inspect_bank(log, *, huitan=None, split=False, travel=False, xilan=False, chuiman=False, wangchi=False, qingwu=False, shuihen=None, yingbo=False):
     parts = re.findall(r"\bJC_(?:TINGYING|DILU|CHENGTING|YUZHAO) [^\r\n]*", log)
     shoreline=re.findall(r"\bJC_HUITAN [^\r\n]*",log)
     if shuihen is not None:
@@ -601,8 +603,9 @@ def inspect_bank(log, *, huitan=None, split=False, travel=False, xilan=False, ch
         huitan=bool(shoreline)
     require(not xilan or huitan,"细澜缺少浅阶衔接")
     require(not qingwu or (xilan and wangchi),"轻舞缺少细澜或望池")
-    pond=QINGWU_POND if qingwu else XILAN_POND if xilan else HUITAN_POND if huitan else POND
-    expected_water=QINGWU if qingwu else XILAN if xilan else HUITAN
+    require(not yingbo or qingwu,"映波缺少轻舞风纹")
+    pond=YINGBO_POND if yingbo else QINGWU_POND if qingwu else XILAN_POND if xilan else HUITAN_POND if huitan else POND
+    expected_water=YINGBO if yingbo else QINGWU if qingwu else XILAN if xilan else HUITAN
     require(not chuiman or (split and xilan),"垂蔓缺少分岸或细澜")
     crest=re.findall(r"\bJC_WANGCHI [^\r\n]+",log)
     require(crest==(['JC_WANGCHI mesh=SM_WangchiBank wet=1 cast=1 collision=0']*(len(parts)//4) if wangchi else []),
@@ -873,9 +876,9 @@ def inspect_portico(log, views):
 
 
 def portraits():
-    log = inspect_log("portraits", QINGWU_POND, PORTICO, MIRE, "JC_PORTRAIT_STEP", "landed=1",
+    log = inspect_log("portraits", YINGBO_POND, PORTICO, MIRE, "JC_PORTRAIT_STEP", "landed=1",
                       "JC_RAFTERS ready=1", WELL, XIANYIN, LINGGUANG, REGALIA, zones=("court",))
-    inspect_bank(log,split=True,xilan=True,chuiman=True,wangchi=True,qingwu=True)
+    inspect_bank(log,split=True,xilan=True,chuiman=True,wangchi=True,qingwu=True,shuihen=True,yingbo=True)
     inspect_pond(log)
     require("JC_LIGHT region=cistern" in log, "听水潭光照未切换")
     require("JC_LIGHT region=sanctuary" in log, "正殿光照未切换")
@@ -935,7 +938,7 @@ def portraits():
 def main(*, scene_only=False, yinlin=False):
     for name, walk, dive, order, used in (("run", "15 clues=1 pages=7", 0, "012", 3),
                                           ("sneak", "0 clues=2 pages=0", 1, "210", 2)):
-        log = inspect_log(name, QINGWU_POND, PORTICO, "JC_OFFERING reachable=1", MIRE, "JC_WALK_COMPLETE lessons=" + walk,
+        log = inspect_log(name, YINGBO_POND, PORTICO, "JC_OFFERING reachable=1", MIRE, "JC_WALK_COMPLETE lessons=" + walk,
                           "JC_RAFTERS ready=1", WELL, XIANYIN, LINGGUANG, REGALIA,
                           f"JC_PALACE_COMPLETE plunge={dive}", "JC_RAFTERS_COMPLETE order=" + order,
                           f"JC_ENDING_LOAD used={used} prepared=3", "JC_PRIOR_JOURNAL versions=1,2,3",
@@ -951,7 +954,7 @@ def main(*, scene_only=False, yinlin=False):
         inspect_walk_shadows(name, log)
         inspect_canopies(name, log, jiebai=True)
         inspect_west(name,log,cezhi=True)
-        inspect_bank(log,huitan=True,split=True,travel=True,xilan=True,chuiman=True,wangchi=True,qingwu=True,shuihen=True)
+        inspect_bank(log,huitan=True,split=True,travel=True,xilan=True,chuiman=True,wangchi=True,qingwu=True,shuihen=True,yingbo=True)
         inspect_court_shadows(name,log,travel=True)
         inspect_grove(name,log,travel=True)
         inspect_outer_crowns(name,log,True,east=True,yinlin=yinlin,travel=True)
@@ -1017,7 +1020,7 @@ def main(*, scene_only=False, yinlin=False):
     inspect_zhijin("proof",proof,hud=[0])
     inspect_yurun("proof",proof)
     inspect_west("proof",proof,cezhi=True)
-    inspect_bank(proof,huitan=True,split=True,travel=True,xilan=True,chuiman=True,wangchi=True,qingwu=True,shuihen=True)
+    inspect_bank(proof,huitan=True,split=True,travel=True,xilan=True,chuiman=True,wangchi=True,qingwu=True,shuihen=True,yingbo=True)
     inspect_zemai("proof",proof,contact=True)
     inspect_baijie("proof",proof)
     inspect_gongji("proof",proof)

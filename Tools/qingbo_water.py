@@ -167,7 +167,7 @@ return float4(rgb*(.94-.36*wet)*float3(.81,.96,.89),alpha);
     assert courtyard
     sky = node('TextureObject',-1790,-454,texture=courtyard,
                sampler_type=u.MaterialSamplerType.SAMPLERTYPE_COLOR)
-    arcade = code('Parallax under the eaves',"""
+    arcade = code('Parallax under the eaves',getattr(tide,'arcade',"""
 float2 extent=float2(R.x>0.?3320.:3960.,3490.);
 float2 reach=(extent-sign(R.xy)*P.xy)/max(abs(R.xy),.0001);
 float3 hit=P+min(reach.x,reach.y)*R;
@@ -178,7 +178,8 @@ float3 env=Texture2DSampleLevel(Court,CourtSampler,uv,lod).rgb;
 float high=smoothstep(.22,.43,env.b);
 float3 tint=lerp(float3(1.02,1.05,1.09),float3(.65,1.,1.18),high);
 return float4(tint*env,high);
-""",-1340,-583,4,P=p,R=ray,Wave=wave,Court=sky)
+"""),-1340,-583,4,P=p,R=ray,Wave=wave,Court=sky,
+        **({'Eye':eye,'Leaf':leaf} if hasattr(tide,'arcade') else {}))
 
     # Seven unequal bays per side. Approximate the curved shafts with a
     # signed lateral offset on the post plane and separate square bases.

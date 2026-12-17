@@ -1251,6 +1251,15 @@ class GardenTest(unittest.TestCase):
         finish = line(1, "JC_SHUIHEN stone=M_ShuihenStone dynamic=1")
         opts = dict(huitan=True, split=True, travel=True, xilan=True, chuiman=True, wangchi=True, qingwu=True)
         check.inspect_bank(wind + finish, shuihen=True, **opts)
+        reflected = wind.replace("M_Qingwu", "M_Yingbo") + finish
+        check.inspect_bank(reflected, shuihen=True, yingbo=True, **opts)
+        for bad in (wind + finish, reflected.replace("M_YingboWake", "M_QingwuWake"),
+                    reflected.replace("M_YingboPool", "M_QingwuPool", 1),
+                    reflected.replace("dynamic=1", "dynamic=0")):
+            with self.assertRaises(ValueError):
+                check.inspect_bank(bad, shuihen=True, yingbo=True, **opts)
+        with self.assertRaises(ValueError):
+            check.inspect_bank(reflected, shuihen=True, **opts)
         old = finish.replace("M_ShuihenStone", "M_TaitingStone")
         check.inspect_bank(wind + old, shuihen=False, **opts)
         for wrong in ("", finish * 2, old, finish.replace("dynamic=1", "dynamic=0")):

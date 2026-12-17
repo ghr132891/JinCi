@@ -11,6 +11,8 @@ E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
 ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 JINCI_PLAY_TOOLS=0
 source Tools/standalone.sh
+# Keep both historical wall samples on the same open-water material.
+jinci_standalone_args+=(-JinCiOldYingbo)
 # Measure the bridge without fixed time steps, screenshot capture or archive input.
 if [[ ${2:-} == timing ]]; then
     for sample in Base01 New02 New03 Base04; do

@@ -880,7 +880,13 @@ void ACourtRunner::BeginPlay()
                 {
                     UMaterialInterface* Calm=nullptr;
                     UMaterialInterface* Wake=nullptr;
-                    if (JinCiGarden::Variant().Qingwu)
+                    if (JinCiGarden::Variant().Yingbo)
+                    {
+                        Calm=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Yingbo/M_YingboPool.M_YingboPool"));
+                        Wake=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Yingbo/M_YingboWake.M_YingboWake"));
+                    }
+                    // Never switch to a different reflection model on entry into the water.
+                    if ((!Calm || !Wake) && JinCiGarden::Variant().Qingwu)
                     {
                         Calm=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Qingwu/M_QingwuPool.M_QingwuPool"));
                         Wake=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Qingwu/M_QingwuWake.M_QingwuWake"));
@@ -1073,7 +1079,8 @@ void ACourtRunner::BeginPlay()
                FParse::Param(FCommandLine::Get(),TEXT("JinCiCengluStudy"))) ? 474 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiYinlinStudy")) ? 473 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiDongbaiStudy")) ? 472 :
-              FParse::Param(FCommandLine::Get(),TEXT("JinCiQingwuStudy")) ? 471 :
+              (FParse::Param(FCommandLine::Get(),TEXT("JinCiQingwuStudy")) ||
+               FParse::Param(FCommandLine::Get(),TEXT("JinCiYingboStudy"))) ? 471 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiWangchiStudy")) ? 470 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiChuimanStudy")) ? 469 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiXilanStudy")) ? 468 :
@@ -4242,6 +4249,11 @@ void ACourtRunner::TakeProof(float Dt)
             *Eye.ToString(),WaterLilies.IsValid() ? WaterLilies->GetComponentLocation().Z : -9999.,
             BankFinish.IsValid() ? BankFinish->K2_GetScalarParameterValue(TEXT("Waterline")) : -9999.f,
             PoolSurface.IsValid() ? *GetNameSafe(PoolSurface->GetMaterial(0)) : TEXT("Missing"));
+        if (FParse::Param(FCommandLine::Get(),TEXT("JinCiYingboStudy")))
+        {
+            FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Pond%04d"),At),false,false);
+            return;
+        }
         const FString Folder=FPaths::ProjectSavedDir()/TEXT("Qingwu")/
             (Probe ? TEXT("probe") : JinCiGarden::Variant().Qingwu ? TEXT("after") : TEXT("before"));
         FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("Qingwu_%04d.png"),At),false,false);
