@@ -1957,6 +1957,110 @@ namespace JinCiGarden
             Seed=SavedSeed;
         }
 
+        // Staggered, folded pinnae along an arching spine. The youngest fronds
+        // stand upright, older ones open outwards and curl down over the stones.
+        void LampFern(FVector P,double Reach,double Facing)
+        {
+            auto& Out=Layer[Ground];
+            constexpr int32 Segments=15;
+            for (int32 K=0;K<7;++K)
+            {
+                const double Age=K/6.;
+                const FVector D=Rad(Facing+Phyllotaxis*K+Pick(-.19,.19)),S=Side(D);
+                const double L=Reach*Pick(.77,1.06),Roll=Pick(-.19,.19);
+                const double Span=.43+.56*Age,Lift=Pick(1.34,1.65)-.40*Age,Fall=Lift-(.86-.71*Age);
+                const auto Green=Dye(K<2 ? 0x83A34C : K%2 ? 0x41693D : 0x648044);
+                const int32 Start=Out.Section.ProcVertexBuffer.Num();
+                for (int32 I=0;I<=Segments;++I)
+                {
+                    const double T=double(I)/Segments;
+                    const FVector Joint=P+(D*(Span*T)+S*(Roll*T*T)+Up*(T*(Lift-Fall*T)))*L;
+                    const FVector Axis=D*Span+S*(2.*Roll*T)+Up*(Lift-2.*Fall*T);
+                    const FVector N=FVector::CrossProduct(Axis,S).GetSafeNormal();
+                    const FVector Edge=S*(.58-.48*T);
+                    const auto Tone=Green*float(.46+.61*T);
+                    const int32 V=Out.Vertex(Joint-Edge,N,Tone*.87f);
+                    Out.Vertex(Joint+Edge,N,Tone);
+                    if (I) Out.Quad(V-2,V,V+1,V-1);
+                }
+                for (int32 I=1;I<Segments;++I)
+                {
+                    const double T=double(I)/Segments;
+                    const double Taper=(1.-.78*T)*(.68+.44*FMath::Sin(3.14*T));
+                    for (int32 J=0;J<2;++J)
+                    {
+                        const double Hand=J ? 1. : -1.;
+                        const int32 Index=Start+2*I+J;
+                        const FVector Root=FMath::Lerp(Out.Section.ProcVertexBuffer[Index].Position,
+                            Out.Section.ProcVertexBuffer[Index+2].Position,J ? .36 : .04);
+                        const double Curl=FMath::Sin(Facing+K*1.89+I*2.31+Hand*.63);
+                        const double Width=L*(.033+.006*Curl)*Taper;
+                        const FVector Aim=D*(.115+.086*T+.022*Curl)+
+                            S*(Hand*(.31-.072*T+.023*Curl)+Roll*.26*T)+
+                            Up*(.079-.16*T+.038*Curl-.052*Age);
+                        Arc(Root,Aim*(L*Taper),Width,Width*1.04,Green*float(.58+.59*T+.12*Curl),Ground,5);
+                    }
+                }
+                const FVector Tip=Out.Section.ProcVertexBuffer[Start+2*Segments].Position;
+                Arc(Tip,(D*Span+S*(2.*Roll)+Up*(Lift-2.*Fall))*(L*.09),
+                    L*.012,L*.008,Green,Ground,5);
+            }
+        }
+
+        // Local centimetres measured from the front column line and the centre
+        // of the road. The lamps sit at (-245, +/-695), the columns at 482 and 1060.
+        void GateShade(double Sign)
+        {
+            struct FSite { double X,Y,Radius,Height,FernReach,Angle; };
+            static constexpr FSite North[]={
+                {56,635,65,42,69,2.6},{81,779,88,64,94,3.8},{22,896,71,37,0,.8},
+                {-80,927,65,58,86,4.9},{-158,841,58,29,0,2.2},{-238,802,47,35,58,1.8}};
+            static constexpr FSite South[]={
+                {71,666,73,64,94,3.1},{39,810,84,43,0,1.3},{58,932,56,57,69,3.9},
+                {-52,742,66,49,78,2.3},{-136,621,46,33,55,.4},{-213,583,48,28,0,1.9}};
+#if !UE_BUILD_SHIPPING
+            const int32 First=Layer[Ground].Section.ProcVertexBuffer.Num();
+#endif
+            const auto& Sites=Sign>0 ? North : South;
+            for (const auto& Site:Sites)
+            {
+                const FVector Foot(-29584.+Site.X,Sign*Site.Y,0.);
+                const FVector Axis=Rad(Site.Angle);
+                Stone(Foot,Site.Radius,.82,Pick(9.,15.),true,true);
+                for (int32 I=0;I<3;++I)
+                {
+                    const FVector Q=Foot+Rad(Site.Angle+Phyllotaxis*I)*(Site.Radius*Pick(.28,.59));
+                    Tuft(Q,Site.Height*Pick(.65,1.14),false,true);
+                }
+                if (Site.FernReach>0.) LampFern(Foot-Axis*11.,Site.FernReach,Site.Angle);
+                Fleurette(Foot+Axis*(Site.Radius*.41),Site.Height*Pick(.74,1.12),Site.Angle);
+                Understory(Foot,Site.Radius*1.09,Site.Angle);
+                for (double Offset:{1.3,3.5})
+                    Tuft(Foot+Rad(Site.Angle+Offset)*(Site.Radius*.7),Site.Height*.57);
+            }
+            // Shed leaves collect towards the edge of each bed, clear of the threshold.
+            for (int32 I=0;I<22;++I)
+            {
+                const auto& Site=Sites[I%UE_ARRAY_COUNT(Sites)];
+                const FVector Q=FVector(-29584.+Site.X,Sign*Site.Y,.42)+Rad(Pick(1.84,4.31))*Site.Radius;
+                PavingLeaf(Q,Rad(I*1.04)*Pick(9.,17.)+Up*.48,Pick(2.4,4.2),1.06,Dye(I%4 ? 0x99672B : 0xC19D53));
+            }
+#if !UE_BUILD_SHIPPING
+            if (FParse::Param(FCommandLine::Get(),TEXT("JinCiVerifyBeds")))
+            {
+                const auto& Points=Layer[Ground].Section.ProcVertexBuffer;
+                double Inner=1.e6,Top=0.;
+                for (int32 I=First;I<Points.Num();++I)
+                {
+                    Inner=FMath::Min(Inner,Sign*Points[I].Position.Y);
+                    Top=FMath::Max(Top,Points[I].Position.Z);
+                }
+                UE_LOG(LogTemp,Display,TEXT("JC_JIANSHI_SIDE sign=%d vertices=%d inner=%.2f top=%.2f"),
+                    int32(Sign),Points.Num()-First,Inner,Top);
+            }
+#endif
+        }
+
         // Run each inset parallel to a wall or pool lip. The lane-side
         // clusters are shallower so the stone thresholds stay readable.
         void Verge(FVector P,FVector Axis,double Span,double H)
@@ -3143,6 +3247,8 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
         ZoneName,int(MoveBuffers),*Pigments[0]->GetName());
     if (Approach)
     {
+        if (Style.Jianshi)
+            UE_LOG(LogTemp,Display,TEXT("JC_JIANSHI_BEDS active=1"));
         if (Style.Yeju)
             UE_LOG(LogTemp,Display,TEXT("JC_YEJU stems=%d flowers=%d buds=%d"),Asters,Asters,Asters);
         if (Style.Puying)
@@ -3405,8 +3511,12 @@ namespace JinCiGarden
             for (double X:{-27900.,-26400.,-24900.})
                 for (double D:{-1.,1.})
                     Gate.Seam({X+148*D,S*922,0},{X+148*D,S*2020,0},8,21);
-            Gate.Verge({-29515,S*797,0},{0,1,0},356,S>0 ? 46 : 59);
-            Gate.Verge({-29644,S*960,0},{0,1,0},183,S>0 ? 39 : 33);
+            if (Variant().Jianshi) Gate.GateShade(S);
+            else
+            {
+                Gate.Verge({-29515,S*797,0},{0,1,0},356,S>0 ? 46 : 59);
+                Gate.Verge({-29644,S*960,0},{0,1,0},183,S>0 ? 39 : 33);
+            }
         }
         else if (Slot==1 || Slot==4)
         {
@@ -3629,7 +3739,8 @@ void AGardenLife::PrepareWalk()
             const auto& Size=Capacities[Slot];
             auto Bed=MakeUnique<FWalkResult>();
             auto& Layers=Bed->Layers;
-            const int32 Budget=Size.Blades+(Variant().Qinglu ? 1850*(2+Size.Trees) : 0);
+            const int32 ExtraGround=(Slot==0 || Slot==3) && Variant().Jianshi ? 16000 : 0;
+            const int32 Budget=Size.Blades+ExtraGround+(Variant().Qinglu ? 1850*(2+Size.Trees) : 0);
             const int32 Groups=Slot==7 && Variant().Anpu ? UE_ARRAY_COUNT(NorthBank) : 0;
             const int32 Pads=Variant().Lianmai ? Groups*3 : 0;
             const int32 Feet=Variant().Puji ? Groups*4 : 0;

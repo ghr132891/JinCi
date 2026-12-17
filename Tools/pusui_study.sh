@@ -39,7 +39,7 @@ for side in after before; do
     if pgrep -x UnrealEditor >/dev/null; then echo 'Editor already running'; exit 1; fi
     extra=()
     folder=after
-    if [[ $series == Jiebai ]]; then folder=$side; fi
+    if [[ $series == Jiebai ]]; then folder=$side; extra+=(-JinCiOldJianshi); fi
     if [[ $series == Yeying ]]; then extra+=(-JinCiOldJiebai); fi
     if [[ $series == Suibo ]]; then extra+=(-JinCiOldYeying); fi
     if [[ $series == Pusui ]]; then extra+=(-JinCiOldSuibo); fi

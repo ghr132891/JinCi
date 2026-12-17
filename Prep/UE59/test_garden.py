@@ -238,8 +238,8 @@ class GardenTest(unittest.TestCase):
 
     def log(self, body, rig="JC_PILGRIM mesh=SK_ShenTingMingche collision=0", columns=COLUMNS):
         path = check.PROOF / "route.txt"
-        body = body.replace("1173524", "1646822").replace("75156", "126108")
-        reeds = line(1, "JC_YEJU stems=118 flowers=118 buds=118") + GRASS.replace("M_QiyeLeaf", "M_YejuLeaf").replace("2870","3010") + line(1, "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=174")
+        body = body.replace("1173524", "1673150").replace("75156", "126108")
+        reeds = line(1, "JC_JIANSHI_BEDS active=1") + line(1, "JC_YEJU stems=118 flowers=118 buds=118") + GRASS.replace("M_QiyeLeaf", "M_YejuLeaf").replace("2870","3010") + line(1, "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=174")
         reflection = SHOAL.replace("M_XiliWater", "M_QiuyingWater") + line(1, "JC_QIUYING pools=9 profile=1281x3 material=M_QiuyingWater")
         reflection+=line(1, "JC_JIANYE active=1 beds=10")
         path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (reflection + PAVING + STREAMS + ROOTS + reeds + APRON + ROOFS + LAMPS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
@@ -880,6 +880,17 @@ class GardenTest(unittest.TestCase):
                     log.replace("JC_YUYIN_WAKE","missing"),log.replace("staged=1","staged=0")):
             with self.assertRaises(ValueError):
                 check.inspect_gate_visibility("bad",bad)
+
+    def test_jianshi(self):
+        marker = line(1, "JC_JIANSHI_BEDS active=1")
+        old = (CYPRESS + ROUTE).replace("1173524", "1646822")
+        new = old.replace("1646822", "1673150")
+        zones = ("walk", "court")
+        check.inspect_garden("old", old, zones, jiebai=True)
+        check.inspect_garden("gate", new + marker, zones, jiebai=True, jianshi=True)
+        for wrong in (old, old + marker, new, new + marker * 2):
+            with self.assertRaises(ValueError):
+                check.inspect_garden("gate", wrong, zones, jiebai=True, jianshi=True)
 
     def test_jiebai(self):
         # Four scaffold limbs and 28 lateral branches include their closed tips.

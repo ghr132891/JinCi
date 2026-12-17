@@ -3,6 +3,7 @@
 #include "Camera/CameraTypes.h"
 #include "GameFramework/PlayerController.h"
 #include "InputKeyEventArgs.h"
+#include "UnrealClient.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/Crc.h"
 
@@ -18,7 +19,44 @@ void ACourtRunner::ArchiveStep(APlayerController& PC)
         ArchiveKey=FKey();
     }
     // Leave enough time for the spawn fade and capsule to settle between inputs.
-    if (++ArchiveFrame%60!=0) return;
+    ++ArchiveFrame;
+    // Optional rendered branch of the isolated write fixture. The normal test
+    // still performs the complete keyboard sequence and two-process recovery.
+    if (!ArchiveRead && ArchiveFrame>=155 && FParse::Param(FCommandLine::Get(),TEXT("JinCiGateStudy")))
+    {
+        if (ContinueMenu || CurrentBook!=1 || !WalkIn || !AtRest())
+        {
+            UE_LOG(LogTemp,Error,TEXT("JC_FAIL gate study requires new journey at rest"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        const int32 At=ArchiveFrame-155;
+        if (At<120)
+        {
+            const double Yaw=34.*FMath::SmoothStep(0.,36.,double(At))-
+                68.*FMath::SmoothStep(46.,108.,double(At));
+            PC.SetControlRotation(FRotator(-9.,Yaw,0.));
+        }
+        if (At==120)
+        {
+            if (auto* HUD=PC.GetHUD()) HUD->bShowHUD=false;
+            ArtCamera({-29940,447,3768},{-29635,790,3643},68);
+        }
+        if (At==170) ArtCamera({-29875,-372,3725},{-29630,-730,3640},68);
+        if (At==220) ArtCamera({-29846,920,3690},{-29662,921,3636},52);
+        if (At==0 || At==41 || At==76 || At==116 || At==163 || At==213 || At==263)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_JIANSHI frame=%d yaw=%.2f"),At,PC.GetControlRotation().Yaw);
+            FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Gate%d"),At),false,false);
+        }
+        if (At==271)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_JIANSHI_END frames=7"));
+            FPlatformMisc::RequestExit(false);
+        }
+        return;
+    }
+    if (ArchiveFrame%60!=0) return;
     const int Step=ArchiveFrame/60-1;
     auto Press=[&](FKey Key)
     {
