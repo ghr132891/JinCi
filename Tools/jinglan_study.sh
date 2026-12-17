@@ -15,13 +15,17 @@ elif [[ ${1:-} == --zhuzi ]]; then
     edition=Zhuzi
     flags=(-JinCiOldSuifeng)
     bench=-JinCiZhuziBench
+elif [[ ${1:-} == --yishi ]]; then
+    shift
+    edition=Yishi
+    flags=()
 fi
 case "$edition:${2:-}" in
-    Jinglan:|Wenjin:|*:timing|Jinglan:retry|Wenjin:retry|Wenjin:inlay|Zhuzi:inlay|Zhuzi:low) valid=1 ;;
+    Jinglan:|Wenjin:|Yishi:|Yishi:retry|*:timing|Jinglan:retry|Wenjin:retry|Wenjin:inlay|Zhuzi:inlay|Zhuzi:low) valid=1 ;;
     *) valid=0 ;;
 esac
 [[ $# -ge 1 && $# -le 2 && $valid == 1 && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,60}$ ]] ||
-    { echo "Usage: bash Tools/jinglan_study.sh [--wenjin|--zhuzi] NEW_LABEL [timing|retry|inlay|low]"; exit 2; }
+    { echo "Usage: bash Tools/jinglan_study.sh [--wenjin|--zhuzi|--yishi] NEW_LABEL [timing|retry|inlay|low]"; exit 2; }
 base="Saved/$edition/$1"
 mkdir -p "Saved/$edition"
 mkdir "$base"
@@ -31,8 +35,10 @@ JINCI_PLAY_TOOLS=0
 source Tools/standalone.sh
 if [[ ${2:-} == timing ]]; then
     runs=(Base01 New02 New03 Base04)
+    frames=220
+    if [[ $edition == Yishi ]]; then frames=720; fi
     mode=(-JinCiCourt -JinCiQuantingBench "$bench" -JinCiBench -novsync "-ExecCmds=t.MaxFPS 0"
-          -ResX=1920 -ResY=1080 -csvCaptureFrames=220 -csvCompression=0 -ExitAfterCsvProfiling)
+          -ResX=1920 -ResY=1080 "-csvCaptureFrames=$frames" -csvCompression=0 -ExitAfterCsvProfiling)
     end="JC_BENCH point=springs"
 elif [[ ${2:-} == low ]]; then
     runs=(after before)
@@ -70,6 +76,7 @@ for run in "${runs[@]}"; do
         if [[ ${2:-} != retry ]]; then mkdir -p "$base/$run/Saved/Yingling/reel"; fi
         touch "$base/$run/started"
     fi
+    if [[ $edition == Yishi && ${2:-} == timing ]]; then flags=(-JinCiVerifyBeds); fi
     "$ED" "$PWD/JinCi.uproject" /Game/Maps/L_JinCi_Detail "${jinci_standalone_args[@]}" \
         ${flags[@]+"${flags[@]}"} ${old:+"$old"} "-UserDir=$base/$run" -windowed "${mode[@]}" \
         -nosound -unattended -NoSplash -NoLiveCoding -NoScreenMessages \

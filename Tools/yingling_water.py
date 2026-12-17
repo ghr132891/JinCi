@@ -55,7 +55,8 @@ def plate(side, apply):
     return tex
 
 
-def install(apply, *, folder=FOLDER, label='YinglingWater', wave=theatre.WAVE, bed=theatre.BED, dome=DOME, lesson=False):
+def install(apply, *, folder=FOLDER, label='YinglingWater', wave=theatre.WAVE, bed=theatre.BED, dome=DOME, lesson=False,
+            ray=theatre.RAY, animated_bed=False):
     assert g.detail
     faces=[plate(side,apply) for side in ('Face','Back')]
     def reflection(param):
@@ -70,7 +71,8 @@ def install(apply, *, folder=FOLDER, label='YinglingWater', wave=theatre.WAVE, b
     if not g.al.does_asset_exist(path):
         assert apply, path
         theatre.build(u.load_asset('/Game/Jianbo/T_JianboDome'),folder=folder,
-                      label=label,reflection=reflection,wave_code=wave,bed_code=bed,lesson=lesson)
+                      label=label,reflection=reflection,wave_code=wave,bed_code=bed,lesson=lesson,
+                      ray_code=ray,animated_bed=animated_bed)
     mat=u.load_asset(path)
     assert mat and not mat.get_editor_property('two_sided') and not mat.get_editor_property('tangent_space_normal')
     expected={'Apron','StepA','StepB','PaperFoot','PaperY','PaperZ'}
@@ -79,7 +81,7 @@ def install(apply, *, folder=FOLDER, label='YinglingWater', wave=theatre.WAVE, b
     assert set(map(str,g.mel.get_vector_parameter_names(mat)))==expected
     nodes=g.mel.get_material_expressions(mat)
     sources={n.get_editor_property('code').strip() for n in nodes if isinstance(n,u.MaterialExpressionCustom)}
-    assert all(text.strip() in sources for text in (wave, bed, dome))
+    assert all(text.strip() in sources for text in (wave, bed, dome, ray))
     assets={n.get_editor_property('texture').get_name() for n in nodes
             if isinstance(n,(u.MaterialExpressionTextureSample,u.MaterialExpressionTextureObject))}
     assert assets=={'T_JianboDome','T_Silt_C','T_Spring_N','T_YinglingFace','T_YinglingBack'}

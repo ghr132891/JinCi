@@ -7,7 +7,7 @@ flags=(-JinCiOldZhuzi)
 if [[ ${1:-} == --suifeng ]]; then
     shift
     edition=Suifeng
-    flags=()
+    flags=(-JinCiOldYishi)
 fi
 [[ ( $# == 1 || ( $# == 2 && ( $2 == timing || $2 == steady ) ) ) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,60}$ ]] ||
     { echo "Usage: bash Tools/yanjie_study.sh [--suifeng] NEW_LABEL [timing|steady]"; exit 2; }

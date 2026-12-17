@@ -88,7 +88,15 @@ return env*float3(.93,1.03,1.06)*fres*shade + float3(.82,.96,.89)*(.021*contact+
 """
 
 
-def build(tex, *, folder='/Game/Jianbo', label='JianboWater', reflection=None, wave_code=WAVE, bed_code=BED, lesson=False):
+RAY = """
+float2 gap=Box.zw-abs(P.xy-Box.xy);
+float3 dir=refract(-Eye,Wave.xyz,.7502);
+return P.xy+(.5+11.*smoothstep(0.,88.,min(gap.x,gap.y)))*(dir.xy/max(.52,-dir.z)+2.7*Wave.xy);
+"""
+
+
+def build(tex, *, folder='/Game/Jianbo', label='JianboWater', reflection=None, wave_code=WAVE, bed_code=BED, lesson=False,
+          ray_code=RAY, animated_bed=False):
     g.M=folder
     g.folder='/Game/Courtyard'
     g.start(label)
@@ -110,15 +118,11 @@ def build(tex, *, folder='/Game/Jianbo', label='JianboWater', reflection=None, w
                 StepA=param('StepA',952,(0.,0.,-1.,0.)),StepB=param('StepB',1275,(0.,0.,-1.,0.)),
                 **({'Lesson':param('LessonPulse',1590,(0.,0.,-1.,0.))} if lesson else {}))
     g.output(g.code('World surface normal','return Wave.xyz;',-550,952,Wave=wave),'NORMAL')
-    xy=g.code('Ray to submerged stone',"""
-float2 gap=Box.zw-abs(P.xy-Box.xy);
-float3 dir=refract(-Eye,Wave.xyz,.7502);
-return P.xy+(.5+11.*smoothstep(0.,88.,min(gap.x,gap.y)))*(dir.xy/max(.52,-dir.z)+2.7*Wave.xy);
-""",-2050,350,2,P=p,Box=box,Wave=wave,Eye=eye)
+    xy=g.code('Ray to submerged stone',ray_code,-2050,350,2,P=p,Box=box,Wave=wave,Eye=eye)
     uv=g.code('Bed mineral scale','return Pos/101.;',-1730,658,2,Pos=xy)
     silt=g.sample('Silt_C',-1390,658,uv)
     g.output(g.code('Submerged flagstones',bed_code,-829,92,P=p,Box=box,Eye=eye,Wave=wave,BedXY=xy,
-                    Silt=silt,Dust=(silt,'A')),'BASE_COLOR')
+                    Silt=silt,Dust=(silt,'A'),**({'Sec':sec} if animated_bed else {})),'BASE_COLOR')
     dome=g.node('TextureObject',-1890,-745,texture=tex,sampler_type=u.MaterialSamplerType.SAMPLERTYPE_COLOR)
     if reflection:
         source, extra = reflection(param)

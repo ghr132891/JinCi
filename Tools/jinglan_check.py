@@ -30,7 +30,13 @@ def read_run(base, name, new):
     wenjin=base.parent.name=="Wenjin"
     require((f"-JinCiOld{base.parent.name}" in args) != new and f"-UserDir={base/name}" in args,
             "Wrong water or user directory")
-    if base.parent.name=="Zhuzi":
+    if base.parent.name=="Yishi":
+        qa.inspect_apron(name,log,wenjin=True,zhuzi=True,yishi=new)
+        qa.inspect_garden(name,log,("walk",),jiebai=True,jianshi=True,taihen=True,yanjie=True,suifeng=True)
+        require("JC_TEMPLE_WALK pieces=4412 supports=136 ready=1" in log and
+                "JC_QINGLU_CHECK moving=675576 moss=37520 invalid=0" in log,
+                "Water test has a mismatched garden or stage")
+    elif base.parent.name=="Zhuzi":
         qa.inspect_apron(name,log,wenjin=True,zhuzi=new)
         qa.inspect_garden(name,log,("walk",),jiebai=True,jianshi=True,taihen=True,yanjie=True)
         require("JC_TEMPLE_WALK pieces="+("4412" if new else "4419")+" supports=136 ready=1" in log,
@@ -78,7 +84,7 @@ def inspect(base,side,retry,inlay=False):
     require({"-JinCiPortraits","-JinCiVerifyBeds",flag,"-benchmark","-fps=30"}.issubset(args),
             "Unexpected capture mode")
     if retry or inlay:
-        rows=inlay_views(log) if inlay else timeline(log,new or base.parent.name=="Wenjin")
+        rows=inlay_views(log) if inlay else timeline(log,new or base.parent.name in ("Wenjin","Yishi"))
         ticks=[row[0] for row in rows]
         qa.PROOF=base/side/"Saved/Screenshots/MacEditor"
         prefix="Inlay" if inlay else "Retry"
@@ -123,9 +129,14 @@ def images(base,retry,inlay=False):
             if shot=="glyph":
                 # The mid-stroke of 归 and its neighbouring blank stone.
                 copper.append([pair[1][435:444,625:720].mean(),pair[1][466:492,625:720].mean()])
-            if shot in ("Echo","player"):
+            if shot in ("Echo","player") or (base.parent.name=="Yishi" and shot in ("Apron","Lip")):
                 for samples,frame in zip(echo,pair):
-                    region=frame[500:568,686:805] if inlay else frame[365:750,1010:1240]
+                    if shot=="Apron":
+                        region=frame[485:690,300:800]
+                    elif shot=="Lip":
+                        region=frame[540:725,180:730]
+                    else:
+                        region=frame[500:568,686:805] if inlay else frame[365:750,1010:1240]
                     samples.append(region.copy())
         data=np.array(metrics)
         print(shot,"mean, fraction>=12, top",np.round(data.mean(axis=0),4))
@@ -142,7 +153,11 @@ def images(base,retry,inlay=False):
             require(np.min(contrast[:,0]-contrast[:,1])>18,"Unreadable inlay")
         if retry or shot in ("StageMirror","Echo","ReturnStage","player"):
             require(data[:,2].mean()<1,"Scene or HUD shifted")
-        if shot in ("Echo","player"):
+        if echo[0]:
+            if shot in ("Apron","Lip"):
+                change=np.mean([np.abs(a-b).mean() for a,b in zip(*echo)])
+                print("submerged paving mean difference",round(float(change),3))
+                require(.25<change<25,"Missing bed response or shifted framing")
             for side,frames in zip(("before","after"),echo):
                 a=np.stack(frames)
                 d=abs(np.diff(a,axis=0))
@@ -177,33 +192,36 @@ def timing(base):
     location=base.parent.name
     bench,eye={"Jinglan":("-JinCiJianboBench",CAMERAS[1][:3]),
                "Wenjin":("-JinCiWenjinBench",CAMERAS[0][:3]),
-               "Zhuzi":("-JinCiZhuziBench",(-19555,763,3668))}[location]
-    print("sample median_ms p95_ms peak_ms GPU_median_ms")
+               "Zhuzi":("-JinCiZhuziBench",(-19555,763,3668)),
+               "Yishi":("-JinCiJianboBench",CAMERAS[1][:3])}[location]
+    count,skip=(720,240) if location=="Yishi" else (220,60)
+    print("sample median_ms p95_ms peak_ms GPU_median_ms warm_over50 measured_over50")
     for name in ("Base01","New02","New03","Base04"):
         log,args=read_run(base,name,name.startswith("New"))
         require({"-JinCiBench","-JinCiQuantingBench",bench,"-ResX=1920","-ResY=1080","-novsync"}.issubset(args)
                 and "JC_BENCH point=springs input=0 save=0" in log
                 and "-benchmark" not in args and "Tracing Screenshot" not in log, "Invalid timing run")
-        cols,rows=read_capture(log,user_dir=base/name)
+        cols,rows=read_capture(log,user_dir=base/name,expected_frames=count)
         frames,gpu=[],[]
-        for row in rows[60:]:
+        for row in rows[skip:]:
             pos=tuple(float(row[cols.index("View/Pos"+axis)]) for axis in "XYZ")
             require(math.dist(pos,eye)<1, "Wrong bench camera")
             frames.append(float(row[cols.index("FrameTime")]))
             gpu.append(float(row[cols.index("GPUTime")]))
         require(all(math.isfinite(v) and v>0 for v in frames+gpu),"Invalid frame times")
-        print(name,*(round(n,2) for n in (statistics.median(frames),sorted(frames)[151],
-                                         max(frames),statistics.median(gpu))))
+        print(name,*(round(n,2) for n in (statistics.median(frames),sorted(frames)[math.ceil(.95*len(frames))-1],
+                                         max(frames),statistics.median(gpu))),
+              sum(float(r[cols.index("FrameTime")])>50 for r in rows[:skip]),sum(x>50 for x in frames))
 
 
 if __name__=="__main__":
-    edition={"--wenjin":"Wenjin","--zhuzi":"Zhuzi"}.get(sys.argv[1] if len(sys.argv)>1 else "", "Jinglan")
+    edition={"--wenjin":"Wenjin","--zhuzi":"Zhuzi","--yishi":"Yishi"}.get(sys.argv[1] if len(sys.argv)>1 else "", "Jinglan")
     args=sys.argv[1:] if edition=="Jinglan" else sys.argv[2:]
     modes={"Jinglan":("","timing","retry"),"Wenjin":("","timing","retry","inlay"),
-           "Zhuzi":("timing","inlay","low")}[edition]
+           "Zhuzi":("timing","inlay","low"),"Yishi":("","timing","retry")}[edition]
     if (len(args) not in (1,2) or (args[1] if len(args)==2 else "") not in modes or
             not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,60}",args[0])):
-        raise SystemExit("Usage: python3 Tools/jinglan_check.py [--wenjin|--zhuzi] LABEL [timing|retry|inlay|low]")
+        raise SystemExit("Usage: python3 Tools/jinglan_check.py [--wenjin|--zhuzi|--yishi] LABEL [timing|retry|inlay|low]")
     root=Path("Saved")/edition/args[0]
     if args[1:]==["low"]:
         relief(root)
