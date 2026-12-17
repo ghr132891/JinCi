@@ -8,7 +8,7 @@ flags=(-JinCiOldWenjin)
 if [[ ${1:-} == --wenjin ]]; then
     shift
     edition=Wenjin
-    flags=()
+    flags=(-JinCiOldYanjie)
     bench=-JinCiWenjinBench
 fi
 [[ ( $# == 1 || ( $# == 2 && ( $2 == timing || $2 == retry || ( $edition == Wenjin && $2 == inlay ) ) ) ) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,60}$ ]] ||

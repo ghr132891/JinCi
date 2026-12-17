@@ -93,7 +93,7 @@ def verify_surfaces(text):
         raise ValueError("Missing lesson assets")
 
 
-def read_capture(text, *, user_dir=None):
+def read_capture(text, *, user_dir=None, expected_frames=220):
     # UE stores its own profile in the user directory. Copy only measured
     # counters for this run, leaving launch metadata out of the report.
     import csv
@@ -114,7 +114,7 @@ def read_capture(text, *, user_dir=None):
         raise ValueError("Invalid UE CSV footer")
     columns=rows[-2]
     frames=rows[:-2]
-    if len(frames)!=220:
+    if len(frames)!=expected_frames:
         raise ValueError("Incomplete UE frame capture")
     return columns,frames
 

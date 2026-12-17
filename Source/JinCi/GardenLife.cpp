@@ -1707,7 +1707,7 @@ namespace JinCiGarden
 
         // Tapered, keeled leaves for the large basal fans. Preserve the tip
         // and planting seed. Distribute the turn across six rolled sections.
-        void Sedge(FVector P,FVector D,double W,double Arch,FLinearColor C)
+        void Sedge(FVector P,FVector D,double W,double Arch,FLinearColor C,int32 Rows=6)
         {
             auto& Out=Layer[Ground];
             const FVector S=Side(D).GetSafeNormal();
@@ -1716,7 +1716,6 @@ namespace JinCiGarden
             const FLinearColor Paint=C*FLinearColor(.82f,.91f,.89f);
             const FVector RootNormal=FVector::CrossProduct(D+Bend*2.8,S).GetSafeNormal();
             const int32 Start=Out.Vertex(P,RootNormal,S,Paint*.37f,.5,1.);
-            constexpr int32 Rows=6;
             for (int32 I=1;I<=Rows;++I)
             {
                 // f(t)=4t(1-t)(.7+.6t). Slightly off-centre arch,
@@ -3085,6 +3084,150 @@ namespace JinCiGarden
             }
         }
 
+        // Slim seed stalks share a phase in UV1 with all their attached
+        // spikelets. Weight is quadratic from a stationary foot to a free tip.
+        void ApronSpike(FVector Foot,double H,double A)
+        {
+            auto& V=Layer[Ground].Section.ProcVertexBuffer;
+            const FVector D=Rad(A),S=Side(D);
+            const double Phase=38.+FMath::Sin(A)*2.;
+            const double Power=FMath::Clamp(H/49.,.45,1.1);
+            constexpr double Joints[]={0.,.29,.53,.70,.79,.85,.91,.965,1.};
+            auto At=[&](double T)
+            {
+                return Foot+H*(D*(T*(.09+.36*T))+Up*(T*(1.16-.16*T*T))+
+                    S*(.051*FMath::Sin(T*4.)));
+            };
+            for (int32 J=1;J<UE_ARRAY_COUNT(Joints);++J)
+            {
+                const double T=Joints[J-1],U=Joints[J];
+                const int32 Start=V.Num();
+                Stem(At(T),At(U),.21-.124*T,.21-.124*U,Dye(0x9A9646),Ground,4);
+                const int32 End=V.Num();
+                for (int32 K=Start;K<End;++K)
+                {
+                    const double W=((K-Start)%2) ? U : T;
+                    V[K].UV1=FVector2D(Phase,Power*W*W);
+                }
+                if (J==1 || J==2)
+                    Blade(At(U),(Rad(A+J*2.37)*.24+Up*.12)*H,.52,H*.091,Dye(0x92A545),Ground,true);
+                if (J>=4)
+                {
+                    for (int32 I=0;I<3;++I)
+                    {
+                        const FVector Ray=Rad(A+J*Phyllotaxis+I*Turn/3.);
+                        const double L=H*(.085-.006*(J-4));
+                        const FVector Aim=(D*.52+Up*.62+Ray*(.64-.047*(J-4)))*L;
+                        Blade(At(U),Aim,L*.145,L*.12,Dye(I ? 0xB6AE58 : 0xD1B968),Ground,true);
+                    }
+                }
+                for (int32 K=End;K<V.Num();++K)
+                    V[K].UV1=FVector2D(Phase,Power*U*U);
+            }
+        }
+
+        // Low plants in the outside joint of the stage apron. Leave gaps
+        // opposite the puppet and a clear approach to the rubbing stand.
+        void ApronMargin(double Sign)
+        {
+            auto& Out=Layer[Ground];
+            // The two sides have different drip lines. No samples are taken
+            // from the garden stream shared with the trees and verge beds.
+            FRandomStream Stream(Sign>0 ? 49517 : 21983);
+            auto Range=[&](double A,double B){return A+(B-A)*Stream.FRand();};
+            struct Pocket { double X,Height,Radius; };
+            constexpr Pocket Right[]={{-20077,27,31},{-20021,18,19},{-19918,33,34},
+                {-19857,14,18},{-19703,25,27},{-19637,16,23}};
+            constexpr Pocket Left[]={{-20084,16,23},{-20031,31,34},{-19943,21,19},
+                {-19796,14,21},{-19698,29,34},{-19597,18,18}};
+            const FVector Along(1.,0.,0.),Outer(0.,Sign,0.);
+#if !UE_BUILD_SHIPPING
+            const int32 First=Out.Section.ProcVertexBuffer.Num(),FirstIndex=Out.Section.ProcIndexBuffer.Num();
+#endif
+            for (const Pocket& Bed : (Sign>0 ? Right : Left))
+            {
+                const FVector P(Bed.X,Sign*542.,0.);
+                // A flattened mound with buried edges, a shaded centre and
+                // irregular pads of moss along the exposed side of the stone.
+                auto Soil=[&](FVector Centre,double Length,double Breadth,double Rise,FLinearColor Tint)
+                {
+                    const int32 C=Out.Vertex(Centre+Up*Rise,Up,Along,Tint*.56f,-3.,-3.);
+                    constexpr int32 N=12;
+                    for (int32 J=0;J<N;++J)
+                    {
+                        const double A=Turn*J/N;
+                        const FVector Dir=Rad(A);
+                        const FVector Radius(Dir.X*Length,Dir.Y*Breadth,0.);
+                        const FVector Normal=(Up+Dir*.46).GetSafeNormal();
+                        const auto Hue=Tint*float(Range(.63,1.19));
+                        Out.Vertex(Centre+Radius*Range(.53,.73)+Up*(Rise*Range(.37,.94)),
+                            Normal,TangentFor(Normal),Hue,-3.,-3.);
+                        Out.Vertex(Centre+Radius*Range(.92,1.2)-Up*.63,
+                            Normal,TangentFor(Normal),Hue*.51f,-3.,-3.);
+                    }
+                    for (int32 J=0;J<N;++J)
+                    {
+                        const int32 A=C+1+J*2,B=C+1+((J+1)%N)*2;
+                        Out.Tri(C,A,B);
+                        Out.Quad(A,A+1,B+1,B);
+                    }
+                };
+                Soil(P,Bed.Radius,7.6,2.35,Dye(0x47412A));
+                for (int32 M=0;M<7;++M)
+                {
+                    const double T=(M-3)/3.;
+                    const FVector Foot=P+Along*(T*Bed.Radius*.93)+Outer*Range(2.,6.8);
+                    const double Scale=Range(.63,1.25)*(1.-.28*FMath::Abs(T));
+                    Soil(Foot,Scale*7.,Scale*4.9,Scale*2.43,Dye(M%2 ? 0x55642F : 0x615D33));
+                    for (int32 N=0;N<4;++N)
+                    {
+                        const FVector D=Rad(N*Phyllotaxis+M*.67);
+                        const double L=Scale*Range(3.9,8.1);
+                        const double Lift=Range(.18,.61);
+                        if (N==0)
+                            AsterLeaf(Foot+Up*.76,D,L*5.6,M*2.43+Bed.Height);
+                        else
+                            Arc(Foot+D*1.6+Up*.49,(D+Up*Lift)*L,L*.16,L*.34,
+                                Dye(N%3 ? 0x768C39 : 0x85924B),Ground,4);
+                    }
+                }
+                for (int32 K=-1;K<=1;++K)
+                {
+                    const FVector Foot=P+Along*(Bed.Radius*K*.54)+Outer*Range(-1.7,2.1)+Up*.56;
+                    const double Height=Bed.Height*(K ? Range(.43,.81) : 1.);
+                    const double Phase=Range(0.,Turn);
+                    const int32 Count=K ? 10 : 17;
+                    for (int32 J=0;J<Count;++J)
+                    {
+                        const double Age=(J+Range(.13,.84))/Count;
+                        const FVector D=Rad(Phase+J*Phyllotaxis+Range(-.29,.29));
+                        const double H=Height*Range(.77,1.12);
+                        const FVector Aim=D*((.11+.69*Age)*H)+Up*((1.02-.91*Age)*H);
+                        const FLinearColor Tint=Dye(Age>.84 && J%2 ? 0xB79C52 :
+                            Age<.28 ? 0x8DA848 : (K ? 0x607E36 : 0x476D37));
+                        Sedge(Foot+D*(Age*2.05),Aim,Range(.39,.94),H*(.055+.29*Age),
+                            Tint*float(.96+.21*FMath::Sin(Phase+J*1.21)),K ? 6 : 10);
+                    }
+                    if (Bed.Height>=25. && K==0)
+                    {
+                        ApronSpike(Foot,Bed.Height*1.32,Phase);
+                        ApronSpike(Foot+Along*2.7,Bed.Height*1.14,Phase+2.09);
+                    }
+                }
+            }
+#if !UE_BUILD_SHIPPING
+            if (FParse::Param(FCommandLine::Get(),TEXT("JinCiVerifyBeds")))
+            {
+                FBox Bounds(ForceInit);
+                const auto& V=Out.Section.ProcVertexBuffer;
+                for (int32 K=First;K<V.Num();++K) Bounds+=V[K].Position;
+                const int32 Faces=(Out.Section.ProcIndexBuffer.Num()-FirstIndex)/3;
+                UE_LOG(LogTemp,Display,TEXT("JC_YANJIE_SIDE sign=%d verts=%d faces=%d min=%s max=%s"),
+                    int32(Sign),V.Num()-First,Faces,*Bounds.Min.ToString(),*Bounds.Max.ToString());
+            }
+#endif
+        }
+
         // Broken, low ribbons just outside masonry joints. Gaps preserve the dressed edge.
         void Seam(FVector A,FVector B,int32 Count,double Size)
         {
@@ -3370,6 +3513,8 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
         ZoneName,int(MoveBuffers),*Pigments[0]->GetName());
     if (Approach)
     {
+        if (Style.Yanjie)
+            UE_LOG(LogTemp,Display,TEXT("JC_YANJIE pockets=12"));
         if (Style.Jianshi)
             UE_LOG(LogTemp,Display,TEXT("JC_JIANSHI_BEDS active=1"));
         if (Style.Taihen)
@@ -3395,7 +3540,7 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
     {
         if (Approach && Style.Qinglu)
         {
-            int32 Invalid=0,Moving=0,Moss=0,DryVertices=0,Pinned=0,Corollas=0;
+            int32 Invalid=0,Moving=0,Moss=0,DryVertices=0,Pinned=0,Corollas=0,SpikePins=0,SpikeVerts=0;
             for (int32 I=Ground;I<Patches.Num();I+=LayerCount)
             {
                 const auto& Mesh=*Patches[I]->GetProcMeshSection(0);
@@ -3406,7 +3551,12 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
                     if (Pt.UV1.X>1.)
                     {
                         if (Pt.UV1.ContainsNaN() || Pt.UV1.Y<0. || Pt.UV1.Y>1.19) ++Invalid;
-                        if (Pt.UV1.Y==0.) ++Pinned;
+                        if (Pt.UV1.X>=32.)
+                        {
+                            ++SpikeVerts;
+                            if (Pt.UV1.Y==0.) ++SpikePins;
+                        }
+                        else if (Pt.UV1.Y==0.) ++Pinned;
                         if (Pt.UV0.X==-4. && Pt.UV1.Y>0.) ++Corollas;
                     }
                     if (Pt.UV0.X>=0.) ++Moving;
@@ -3431,6 +3581,9 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
                 }
             }
             if (DryVertices!=Litter*17 || Pinned!=6*Asters || Corollas!=910*Asters) ++Invalid;
+            if (SpikePins!=(Style.Yanjie ? 50 : 0) || SpikeVerts!=(Style.Yanjie ? 2160 : 0)) ++Invalid;
+            if (Style.Yanjie)
+                UE_LOG(LogTemp,Display,TEXT("JC_YANJIE_WIND pinned=%d vertices=%d"),SpikePins,SpikeVerts);
             if (Style.Yeju)
                 UE_LOG(LogTemp,Display,TEXT("JC_YEJU_CHECK roots=%d petals=%d"),Pinned,Corollas);
             UE_LOG(LogTemp,Display,TEXT("JC_QINGLU_CHECK moving=%d moss=%d invalid=%d"),Moving,Moss,Invalid);
@@ -3656,6 +3809,7 @@ namespace JinCiGarden
             Stage.Island({-18020,S*1635,0},1.15);
             Stage.Island({-17710,S*860,0},.95,true);
             Stage.Seam({-20116,546*S,0},{-19684,546*S,0},5,17);
+            if (Variant().Yanjie) Stage.ApronMargin(S);
             Stage.Seam({-24030,S*676,0},{-21172,S*676,0},14,18);
             Stage.Seam({-24050,S*1367,0},{-21150,S*1367,0},18,24);
             // Behind the reversed characters and away from the lectern at Y=550.

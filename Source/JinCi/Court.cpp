@@ -1070,7 +1070,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiWenjinStudy")) ? 483 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiYanjieStudy")) ? 484 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiWenjinStudy")) ? 483 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiJinglanStudy")) ? 482 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiShuihenStudy")) ? 481 :
             FParse::Param(FCommandLine::Get(),TEXT("JinCiXingshaoStudy")) ? 480 :
@@ -1446,6 +1447,8 @@ void ACourtRunner::BeginPlay()
                 ArtCamera({-15759,5510,3841},{-15058,4740,4047},60);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiShuyingBench")))
                 ArtCamera({-15322,-4976,3788},{-15058,-4740,3810},43);
+            else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiYanjieBench")))
+                ArtCamera({-20019,626,3655},{-19912,540,3615},58);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiWenjinBench")))
                 ArtCamera({-20730,-56,3780},{-18990,0,3764},69);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiJianboBench")))
@@ -3545,6 +3548,41 @@ void ACourtRunner::TakeProof(float Dt)
             PC->GetControlRotation().Yaw,BedFinish.IsValid() ? BedFinish->K2_GetScalarParameterValue(TEXT("Waterline")) : -9999.f);
         const FString Folder=FPaths::ProjectSavedDir()/Study/(Fitted ? TEXT("after") : TEXT("before"));
         FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("%s_%04d.png"),Study,At),false,false);
+        return;
+    }
+    if (Stage==484)
+    {
+        const int32 TickIndex=TestInput++;
+        auto* PC=CastChecked<APlayerController>(Controller);
+        if (!TickIndex)
+        {
+            ReturnToStart(true);
+            OpenApproach(false);
+            GetCharacterMovement()->StopMovementImmediately();
+            SetActorLocationAndRotation({-20233,347,3695},FRotator(0,-8,0),false,nullptr,ETeleportType::TeleportPhysics);
+            PC->SetViewTarget(this);
+            PC->SetControlRotation(FRotator(-9,-8,0));
+        }
+        if (TickIndex<40) return;
+        const int32 Shot=(TickIndex-40)/110,Frame=(TickIndex-40)%110-20;
+        if (Shot>=5)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_YANJIE_END frames=450"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        if (Frame==-20 && Shot)
+        {
+            if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+            if (Shot==1) ArtCamera({-20142,701,3700},{-19733,500,3624},67);
+            if (Shot==2) ArtCamera({-20019,626,3655},{-19912,540,3615},58);
+            if (Shot==3) ArtCamera({-19905,-638,3643},{-20032,-542,3611},54);
+            if (Shot==4) ArtCamera({-19690,-1020,3792},{-19642,37,3644},69);
+        }
+        if (Frame<0) return;
+        const int32 At=Shot*90+Frame;
+        UE_LOG(LogTemp,Display,TEXT("JC_YANJIE_VIEW frame=%d loc=%s"),At,*GetActorLocation().ToString());
+        FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Verge%04d"),At),false,false);
         return;
     }
     if (Stage==483)

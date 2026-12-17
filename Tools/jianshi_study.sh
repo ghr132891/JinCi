@@ -8,7 +8,7 @@ current=-JinCiOldTaihen
 if [[ ${1:-} == --taihen ]]; then
     shift
     series=Taihen
-    current=""
+    current=-JinCiOldYanjie
 fi
 [[ ( $# == 1 || ( $# == 2 && $2 == timing ) ) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,60}$ ]] ||
     { echo "Usage: bash Tools/jianshi_study.sh [--taihen] NEW_LABEL [timing]"; exit 2; }

@@ -243,8 +243,8 @@ class GardenTest(unittest.TestCase):
 
     def log(self, body, rig="JC_PILGRIM mesh=SK_ShenTingMingche collision=0", columns=COLUMNS):
         path = check.PROOF / "route.txt"
-        body = body.replace("1173524", "1683866").replace("75156", "126108")
-        reeds = line(1, "JC_TAIHEN joints=12") + line(1, "JC_JIANSHI_BEDS active=1") + line(1, "JC_YEJU stems=118 flowers=118 buds=118") + GRASS.replace("M_QiyeLeaf", "M_YejuLeaf").replace("2870","3010") + line(1, "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=174")
+        body = body.replace("1173524", "1708954").replace("75156", "126108")
+        reeds = line(1,"JC_YANJIE pockets=12") + line(1, "JC_TAIHEN joints=12") + line(1, "JC_JIANSHI_BEDS active=1") + line(1, "JC_YEJU stems=118 flowers=118 buds=118") + GRASS.replace("M_QiyeLeaf", "M_YejuLeaf").replace("2870","3010") + line(1, "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=174")
         reflection = SHOAL.replace("M_XiliWater", "M_QiuyingWater") + line(1, "JC_QIUYING pools=9 profile=1281x3 material=M_QiuyingWater")
         reflection+=line(1, "JC_JIANYE active=1 beds=10")
         path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (reflection + PAVING + STREAMS + ROOTS + reeds + WENJIN + ROOFS + LAMPS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
@@ -978,6 +978,37 @@ class GardenTest(unittest.TestCase):
         for wrong in (old, old + marker, new, new + marker * 2):
             with self.assertRaises(ValueError):
                 check.inspect_garden("gate", wrong, zones, jiebai=True, jianshi=True)
+
+    def test_apron_clearance(self):
+        from yanjie_check import margins,compare
+        log = ("JC_YANJIE_SIDE sign=1 verts=10890 faces=12744 min=X=-20112 Y=519 Z=-0.63 max=X=-19611 Y=565 Z=46\n"
+               "JC_YANJIE_SIDE sign=-1 verts=10458 faces=12344 min=X=-20111 Y=-562 Z=-0.63 max=X=-19575 Y=-518 Z=43\n"
+               "JC_QINGLU_CHECK moving=665702 moss=36820 invalid=0\n"
+               "JC_YANJIE_WIND pinned=50 vertices=2160\n"
+               "JC_YEJU_CHECK roots=708 petals=107380\n")
+        margins(log,True)
+        for key,value in (("Y=519","Y=500"),("Y=-562","Y=-588"),("X=-19611","X=-19495"),
+                          ("Z=46","Z=78"),("pinned=50","pinned=49"),("invalid=0","invalid=1"),
+                          ("sign=-1","sign=1"),("faces=12744","faces=12745")):
+            with self.assertRaises(ValueError):
+                margins(log.replace(key,value),True)
+        old = {i:(10,30,"a") for i in range(40)}
+        new = {**old,4:(10468,37062,"b"),16:(10900,38262,"c")}
+        compare(old,new)
+        with self.assertRaises(ValueError):
+            compare(old,{**new,2:(10,30,"d")})
+
+    def test_stage_margin(self):
+        prior = (CYPRESS + ROUTE).replace("1173524", "1683866")
+        prior += line(1,"JC_JIANSHI_BEDS active=1") + line(1,"JC_TAIHEN joints=12")
+        marker = line(1, "JC_YANJIE pockets=12")
+        current = prior.replace("1683866","1708954") + marker
+        args = dict(jianshi=True, taihen=True, yanjie=True)
+        check.inspect_garden("stage",current,("walk","court"),**args)
+        for bad in (prior, prior + marker, current + marker, current.replace("pockets=12","pockets=6"),
+                    current.replace("1708954","1708953"), current.replace("batches=40","batches=42")):
+            with self.assertRaises(ValueError):
+                check.inspect_garden("stage",bad,("walk","court"),**args)
 
     def test_jiebai(self):
         # Four scaffold limbs and 28 lateral branches include their closed tips.

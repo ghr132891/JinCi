@@ -9,7 +9,7 @@ namespace JinCiGarden
     // Resolve the variant once on the game thread, before launching any bed jobs.
     struct FVariant
     {
-        bool Qingbo=true, Quanting=true, Baiyin=true, Linting=true, Yihe=true, Chengting=true, Taiting=true, Hanfang=true, Qingjie=true, Suhen=true, Taigen=true, Qinglu=true, Qiye=true, Jianbo=true, Lianjing=true, Shuying=true, Cuiyu=true, Yuancui=true, Baigu=true, Yingling=true, Yanying=true, Yuyuan=true, Xili=true, Puying=true, Lanxiu=true, Yunbo=true, Yanbo=true, Qiuzhi=true, Qiuying=true, Liangquan=true, Yeju=true, Quandeng=true, Dilu=true, Xianjing=true, Baixi=true, Xiuzhi=true, Tabo=true, Jinjie=true, Qianjie=true, Huitan=true, Yuanjie=true, Fengsui=true, Taijing=true, Yindeng=true, Fenting=true, Zhijin=true, Yurun=true, Zemai=true, Baijie=true, Tingpu=true, Yingui=true, Shixi=true, Chulan=true, Lianbo=true, Shoulan=true, Gongji=true, Zesui=true, Suijing=true, Qianhen=true, Fenan=true, Xibai=true, Cezhi=true, Genpan=true, Xiye=true, Zhiya=true, Yunbai=true, Xilan=true, Chuiman=true, Wangchi=true, Qingwu=true, Dongbai=true, Qingdai=true, Cenglu=true, Quanyi=true, Chengyan=true, Baishao=true, Rongtai=true, Tingwa=true, Tongqin=true, Xingshao=true, Xingying=true, Anpu=true, Jianye=true, Lianmai=true, Puji=true, Yuyin=true, Shoujing=true, Pusui=true, Suibo=true, Yeying=true, Jiebai=true, Jianshi=true, Taihen=true, Shuihen=true, Yingbo=true, Cengbai=true, Jinglan=true, Wenjin=true, Xingmu=false, Yinlin=false, Parallel=true;
+        bool Qingbo=true, Quanting=true, Baiyin=true, Linting=true, Yihe=true, Chengting=true, Taiting=true, Hanfang=true, Qingjie=true, Suhen=true, Taigen=true, Qinglu=true, Qiye=true, Jianbo=true, Lianjing=true, Shuying=true, Cuiyu=true, Yuancui=true, Baigu=true, Yingling=true, Yanying=true, Yuyuan=true, Xili=true, Puying=true, Lanxiu=true, Yunbo=true, Yanbo=true, Qiuzhi=true, Qiuying=true, Liangquan=true, Yeju=true, Quandeng=true, Dilu=true, Xianjing=true, Baixi=true, Xiuzhi=true, Tabo=true, Jinjie=true, Qianjie=true, Huitan=true, Yuanjie=true, Fengsui=true, Taijing=true, Yindeng=true, Fenting=true, Zhijin=true, Yurun=true, Zemai=true, Baijie=true, Tingpu=true, Yingui=true, Shixi=true, Chulan=true, Lianbo=true, Shoulan=true, Gongji=true, Zesui=true, Suijing=true, Qianhen=true, Fenan=true, Xibai=true, Cezhi=true, Genpan=true, Xiye=true, Zhiya=true, Yunbai=true, Xilan=true, Chuiman=true, Wangchi=true, Qingwu=true, Dongbai=true, Qingdai=true, Cenglu=true, Quanyi=true, Chengyan=true, Baishao=true, Rongtai=true, Tingwa=true, Tongqin=true, Xingshao=true, Xingying=true, Anpu=true, Jianye=true, Lianmai=true, Puji=true, Yuyin=true, Shoujing=true, Pusui=true, Suibo=true, Yeying=true, Jiebai=true, Jianshi=true, Taihen=true, Shuihen=true, Yingbo=true, Cengbai=true, Jinglan=true, Wenjin=true, Yanjie=true, Xingmu=false, Yinlin=false, Parallel=true;
         FVariant()
         {
 #if !UE_BUILD_SHIPPING
@@ -120,6 +120,7 @@ namespace JinCiGarden
             Cengbai=Yingbo && !Yinlin && !FParse::Param(Cmd,TEXT("JinCiOldCengbai"));
             Jinglan=Yingbo && !FParse::Param(Cmd,TEXT("JinCiOldJinglan"));
             Wenjin=Jinglan && !FParse::Param(Cmd,TEXT("JinCiOldWenjin"));
+            Yanjie=Wenjin && !FParse::Param(Cmd,TEXT("JinCiOldYanjie"));
             Parallel=Quanting && !FParse::Param(Cmd,TEXT("JinCiSerialBeds"));
 #endif
         }
