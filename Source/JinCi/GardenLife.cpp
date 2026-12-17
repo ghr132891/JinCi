@@ -44,7 +44,7 @@ namespace JinCiGarden
         // Cards and bark always supply explicit coordinates.
         double StillUV=0.;
         uint32 RootMask=0;
-        int32 JointRoots=0,JointBeds=0;
+        int32 JointRoots=0,JointBeds=0,Grains=0,TuftBeds=0;
         int32 RootFaces=0,BadRoots=0,Fans=0,Fringes=0,Litter=0,Seams=0,Rushes=0,Heads=0,Asters=0;
         void Reserve(int32 Vertices,int32 Indices)
         {
@@ -192,7 +192,7 @@ namespace JinCiGarden
             for (auto& Batch:Layer)
             {
                 Batch.Fans=Batch.Fringes=Batch.Litter=Batch.Seams=Batch.Rushes=Batch.Heads=Batch.Asters=0;
-                Batch.JointRoots=Batch.JointBeds=0;
+                Batch.JointRoots=Batch.JointBeds=Batch.Grains=Batch.TuftBeds=0;
                 Batch.RootMask=0;
                 Batch.RootFaces=Batch.BadRoots=0;
                 Batch.StillUV=Qingbo ? -1. : 0.;
@@ -988,7 +988,7 @@ namespace JinCiGarden
         }
 
         // Fountain grass near paving, rushes along the wet side of a rim.
-        void Tuft(FVector P,double Size,bool Wet=false,bool Fine=false)
+        void Tuft(FVector P,double Size,bool Wet=false,bool Fine=false,bool Apron=false)
         {
             const double Angle=Pick(0,Turn);
             if (Puying && Wet)
@@ -1027,7 +1027,18 @@ namespace JinCiGarden
                         const bool Dry=I>6 && Fold<-.36;
                         const auto Colour=Tint*(Dry ? FLinearColor(1.43f,.88f,.64f) :
                             FLinearColor(.84f,.94f,.83f));
-                        if (Wet && Puying)
+                        if (Apron)
+                        {
+                            // Start in the shallow moss instead of burying the
+                            // lower half. Bend away from the raised stone edge.
+                            const FVector Base=P+D*(Size*(.036+.085*T))+Up*.31;
+                            FVector Aim=Tip+Lean+Drift-Base+Up*(Size*.17);
+                            if (Aim.Y*P.Y<0.) Aim.Y*=.28;
+                            // Older tips can droop onto the slab but shouldn't pass through it.
+                            Aim.Z=FMath::Max(Aim.Z,.43);
+                            Sedge(Base,Aim,W*.96,Reach*(1.32+.26*Fold),Colour*1.14f,8,true);
+                        }
+                        else if (Wet && Puying)
                             RushBlade(Root,Tip-Root+Lean+Drift,W*.51,Reach*(1.06+.29*Fold),Colour,Fold,
                                 I<4 ? 6 : I<7 ? 9 : 12);
                         else if (Fine) GrassPair(Root,Tip-Root+Lean+Drift,W*.61,Reach*(1.06+.29*Fold),Colour);
@@ -1707,7 +1718,7 @@ namespace JinCiGarden
 
         // Tapered, keeled leaves for the large basal fans. Preserve the tip
         // and planting seed. Distribute the turn across six rolled sections.
-        void Sedge(FVector P,FVector D,double W,double Arch,FLinearColor C,int32 Rows=6)
+        void Sedge(FVector P,FVector D,double W,double Arch,FLinearColor C,int32 Rows=6,bool Ribbed=false)
         {
             auto& Out=Layer[Ground];
             const FVector S=Side(D).GetSafeNormal();
@@ -1715,12 +1726,15 @@ namespace JinCiGarden
             const FVector Bend=Up*(Arch*(1.07+.13*Twist))+S*(W*Twist*1.45);
             const FLinearColor Paint=C*FLinearColor(.82f,.91f,.89f);
             const FVector RootNormal=FVector::CrossProduct(D+Bend*2.8,S).GetSafeNormal();
-            const int32 Start=Out.Vertex(P,RootNormal,S,Paint*.37f,.5,1.);
+            // Atlas band 2..3 has longitudinal ribs, wet roots and translucent edges.
+            const double Band=Ribbed ? 2. : 0.;
+            const int32 Start=Out.Vertex(P,RootNormal,S,Paint*.37f,Band+.5,1.);
             for (int32 I=1;I<=Rows;++I)
             {
                 // f(t)=4t(1-t)(.7+.6t). Slightly off-centre arch,
                 // steeper drop at the tip and little lateral roll at the root.
-                const double T=double(I)/(Rows+1);
+                const double U=double(I)/(Rows+1);
+                const double T=Ribbed ? U+.21*U*(1.-U) : U;
                 const double Sweep=4.*T*(1.-T);
                 const FVector A=D+Bend*(2.8-.8*T-7.2*T*T);
                 const FVector Mid=P+D*T+Bend*(Sweep*(.7+.6*T));
@@ -1734,11 +1748,11 @@ namespace JinCiGarden
                     const FVector Normal=(Face+X*(J*.29)+Up*.18).GetSafeNormal();
                     const FVector Tangent=FVector::VectorPlaneProject(X,Normal).GetSafeNormal();
                     const FVector Q=Mid+Half*(X*J+Face*(J ? 0. : .25-.13*T));
-                    Out.Vertex(Q,Normal,Tangent,Paint*Light*(J ? .94f : 1.09f),(J+1)*.5,1.-T);
+                    Out.Vertex(Q,Normal,Tangent,Paint*Light*(J ? .94f : 1.09f),Band+(J+1)*.5,1.-T);
                 }
             }
             const FVector TipN=FVector::CrossProduct(D-Bend*5.2,S).GetSafeNormal();
-            const int32 Tip=Out.Vertex(P+D,TipN,S,Paint*FLinearColor(1.21f,1.09f,.84f),.5,0.);
+            const int32 Tip=Out.Vertex(P+D,TipN,S,Paint*FLinearColor(1.21f,1.09f,.84f),Band+.5,0.);
             for (int32 J=Start+1;J<Start+3;++J)
             {
                 Out.Tri(Start,J,J+1);
@@ -3084,6 +3098,39 @@ namespace JinCiGarden
             }
         }
 
+        // Three closed, flattened rings taper into a long bristle. The axis
+        // comes from the spikelet, so even grains viewed edge-on have volume.
+        void ApronGrain(FVector P,FVector Aim,double L,FLinearColor Hue)
+        {
+            auto& Out=Layer[Ground];
+            ++Out.Grains;
+            const FVector Axis=Aim.GetSafeNormal(),X=FVector::CrossProduct(Axis,TangentFor(Axis)).GetSafeNormal();
+            const FVector Y=FVector::CrossProduct(Axis,X);
+            const int32 Root=Out.Vertex(P,-Axis,X,Hue*.52f,6.5,1.);
+            constexpr int32 N=5;
+            constexpr double Height[]={.18,.48,.78},Width[]={.081,.129,.037},Slope[]={-.53,.04,.42};
+            for (int32 J=0;J<3;++J)
+            {
+                const FVector Centre=P+Aim*Height[J]+Y*(L*.036*(J==1 ? 1. : .5));
+                for (int32 K=0;K<N;++K)
+                {
+                    const double A=Turn*K/N,C=FMath::Cos(A),S=FMath::Sin(A);
+                    const FVector Normal=(X*C+Y*(S/.68)+Axis*Slope[J]).GetSafeNormal();
+                    Out.Vertex(Centre+(X*C+Y*(.68*S))*(Width[J]*L),Normal,TangentFor(Normal),
+                        Hue*float(.65+.22*J+.12*C),6.5+.5*C,1.-Height[J]);
+                }
+            }
+            const int32 Tip=Out.Vertex(P+Aim*1.18,Axis,X,Dye(0xE4CC84),6.5,0.);
+            for (int32 K=0;K<N;++K)
+            {
+                const int32 A=Root+1+K,B=Root+1+(K+1)%N;
+                Out.Tri(Root,B,A);
+                Out.Quad(A,B,B+N,A+N);
+                Out.Quad(A+N,B+N,B+2*N,A+2*N);
+                Out.Tri(A+2*N,B+2*N,Tip);
+            }
+        }
+
         // Slim seed stalks share a phase in UV1 with all their attached
         // spikelets. Weight is quadratic from a stationary foot to a free tip.
         void ApronSpike(FVector Foot,double H,double A)
@@ -3098,11 +3145,14 @@ namespace JinCiGarden
                 return Foot+H*(D*(T*(.09+.36*T))+Up*(T*(1.16-.16*T*T))+
                     S*(.051*FMath::Sin(T*4.)));
             };
+            // Preserve the fine tip at the approach camera's pixel scale.
+            const bool Detailed=Variant().Suifeng;
+            auto Radius=[Detailed](double T){ return Detailed ? .305-.104*T : .21-.124*T; };
             for (int32 J=1;J<UE_ARRAY_COUNT(Joints);++J)
             {
                 const double T=Joints[J-1],U=Joints[J];
                 const int32 Start=V.Num();
-                Stem(At(T),At(U),.21-.124*T,.21-.124*U,Dye(0x9A9646),Ground,4);
+                Stem(At(T),At(U),Radius(T),Radius(U),Dye(0x9A9646),Ground,4);
                 const int32 End=V.Num();
                 for (int32 K=Start;K<End;++K)
                 {
@@ -3110,7 +3160,12 @@ namespace JinCiGarden
                     V[K].UV1=FVector2D(Phase,Power*W*W);
                 }
                 if (J==1 || J==2)
-                    Blade(At(U),(Rad(A+J*2.37)*.24+Up*.12)*H,.52,H*.091,Dye(0x92A545),Ground,true);
+                {
+                    const FVector Aim=(Rad(A+J*2.37)*.24+Up*.12)*H;
+                    if (Detailed)
+                        Sedge(At(U),Aim,.62,H*.083,Dye(0x9BB554),8,true);
+                    else Blade(At(U),Aim,.52,H*.091,Dye(0x92A545),Ground,true);
+                }
                 if (J>=4)
                 {
                     for (int32 I=0;I<3;++I)
@@ -3118,11 +3173,42 @@ namespace JinCiGarden
                         const FVector Ray=Rad(A+J*Phyllotaxis+I*Turn/3.);
                         const double L=H*(.085-.006*(J-4));
                         const FVector Aim=(D*.52+Up*.62+Ray*(.64-.047*(J-4)))*L;
-                        Blade(At(U),Aim,L*.145,L*.12,Dye(I ? 0xB6AE58 : 0xD1B968),Ground,true);
+                        if (Detailed)
+                            ApronGrain(At(U),Aim,L,Dye(I==0 ? 0xD1B565 : (I==1 ? 0xA3A449 : 0xADB95B)));
+                        else Blade(At(U),Aim,L*.145,L*.12,Dye(I ? 0xB6AE58 : 0xD1B968),Ground,true);
                     }
                 }
                 for (int32 K=End;K<V.Num();++K)
                     V[K].UV1=FVector2D(Phase,Power*U*U);
+            }
+        }
+
+        // A flattened mound with buried edges, a shaded centre and
+        // irregular pads of moss along the exposed side of the stone.
+        void ApronSoil(FRandomStream& Stream,FVector Centre,double Length,double Breadth,double Rise,FLinearColor Tint)
+        {
+            auto& Out=Layer[Ground];
+            const FVector Along(1.,0.,0.);
+            auto Range=[&](double A,double B){return A+(B-A)*Stream.FRand();};
+            const int32 C=Out.Vertex(Centre+Up*Rise,Up,Along,Tint*.56f,-3.,-3.);
+            constexpr int32 N=12;
+            for (int32 J=0;J<N;++J)
+            {
+                const double A=Turn*J/N;
+                const FVector Dir=Rad(A);
+                const FVector Radius(Dir.X*Length,Dir.Y*Breadth,0.);
+                const FVector Normal=(Up+Dir*.46).GetSafeNormal();
+                const auto Hue=Tint*float(Range(.63,1.19));
+                Out.Vertex(Centre+Radius*Range(.53,.73)+Up*(Rise*Range(.37,.94)),
+                    Normal,TangentFor(Normal),Hue,-3.,-3.);
+                Out.Vertex(Centre+Radius*Range(.92,1.2)-Up*.63,
+                    Normal,TangentFor(Normal),Hue*.51f,-3.,-3.);
+            }
+            for (int32 J=0;J<N;++J)
+            {
+                const int32 A=C+1+J*2,B=C+1+((J+1)%N)*2;
+                Out.Tri(C,A,B);
+                Out.Quad(A,A+1,B+1,B);
             }
         }
 
@@ -3144,41 +3230,17 @@ namespace JinCiGarden
 #if !UE_BUILD_SHIPPING
             const int32 First=Out.Section.ProcVertexBuffer.Num(),FirstIndex=Out.Section.ProcIndexBuffer.Num();
 #endif
+            if (Variant().Suifeng) Seam({-20116,546*Sign,0},{-19684,546*Sign,0},5,17,true);
             for (const Pocket& Bed : (Sign>0 ? Right : Left))
             {
                 const FVector P(Bed.X,Sign*542.,0.);
-                // A flattened mound with buried edges, a shaded centre and
-                // irregular pads of moss along the exposed side of the stone.
-                auto Soil=[&](FVector Centre,double Length,double Breadth,double Rise,FLinearColor Tint)
-                {
-                    const int32 C=Out.Vertex(Centre+Up*Rise,Up,Along,Tint*.56f,-3.,-3.);
-                    constexpr int32 N=12;
-                    for (int32 J=0;J<N;++J)
-                    {
-                        const double A=Turn*J/N;
-                        const FVector Dir=Rad(A);
-                        const FVector Radius(Dir.X*Length,Dir.Y*Breadth,0.);
-                        const FVector Normal=(Up+Dir*.46).GetSafeNormal();
-                        const auto Hue=Tint*float(Range(.63,1.19));
-                        Out.Vertex(Centre+Radius*Range(.53,.73)+Up*(Rise*Range(.37,.94)),
-                            Normal,TangentFor(Normal),Hue,-3.,-3.);
-                        Out.Vertex(Centre+Radius*Range(.92,1.2)-Up*.63,
-                            Normal,TangentFor(Normal),Hue*.51f,-3.,-3.);
-                    }
-                    for (int32 J=0;J<N;++J)
-                    {
-                        const int32 A=C+1+J*2,B=C+1+((J+1)%N)*2;
-                        Out.Tri(C,A,B);
-                        Out.Quad(A,A+1,B+1,B);
-                    }
-                };
-                Soil(P,Bed.Radius,7.6,2.35,Dye(0x47412A));
+                ApronSoil(Stream,P,Bed.Radius,7.6,2.35,Dye(0x47412A));
                 for (int32 M=0;M<7;++M)
                 {
                     const double T=(M-3)/3.;
                     const FVector Foot=P+Along*(T*Bed.Radius*.93)+Outer*Range(2.,6.8);
                     const double Scale=Range(.63,1.25)*(1.-.28*FMath::Abs(T));
-                    Soil(Foot,Scale*7.,Scale*4.9,Scale*2.43,Dye(M%2 ? 0x55642F : 0x615D33));
+                    ApronSoil(Stream,Foot,Scale*7.,Scale*4.9,Scale*2.43,Dye(M%2 ? 0x55642F : 0x615D33));
                     for (int32 N=0;N<4;++N)
                     {
                         const FVector D=Rad(N*Phyllotaxis+M*.67);
@@ -3197,6 +3259,7 @@ namespace JinCiGarden
                     const double Height=Bed.Height*(K ? Range(.43,.81) : 1.);
                     const double Phase=Range(0.,Turn);
                     const int32 Count=K ? 10 : 17;
+                    const int32 Rows=Variant().Suifeng ? (K ? 9 : 14) : (K ? 6 : 10);
                     for (int32 J=0;J<Count;++J)
                     {
                         const double Age=(J+Range(.13,.84))/Count;
@@ -3206,7 +3269,7 @@ namespace JinCiGarden
                         const FLinearColor Tint=Dye(Age>.84 && J%2 ? 0xB79C52 :
                             Age<.28 ? 0x8DA848 : (K ? 0x607E36 : 0x476D37));
                         Sedge(Foot+D*(Age*2.05),Aim,Range(.39,.94),H*(.055+.29*Age),
-                            Tint*float(.96+.21*FMath::Sin(Phase+J*1.21)),K ? 6 : 10);
+                            Tint*float(.96+.21*FMath::Sin(Phase+J*1.21)),Rows,Variant().Suifeng);
                     }
                     if (Bed.Height>=25. && K==0)
                     {
@@ -3229,15 +3292,43 @@ namespace JinCiGarden
         }
 
         // Broken, low ribbons just outside masonry joints. Gaps preserve the dressed edge.
-        void Seam(FVector A,FVector B,int32 Count,double Size)
+        void Seam(FVector A,FVector B,int32 Count,double Size,bool Apron=false)
         {
             const FVector N=Side((B-A).GetSafeNormal());
             for (int32 I=0;I<Count;++I)
             {
                 const FVector P=A+(B-A)*((I+Pick(.09,.91))/Count);
                 const double S=Pick(.54,1.37)*Size;
-                Tuft(P,S);
-                if (I%3==1) Tuft(P+N*(S*.27),S*.71);
+                if (Apron)
+                {
+                    // Keep the original Tuft draws. Move the offset shoot along
+                    // the joint and grow a low, broken lip at each exposed foot.
+                    const double Sign=A.Y>0. ? 1. : -1.;
+                    FRandomStream SoilSeed((Sign>0 ? 15453 : 9821)+I);
+                    auto Plant=[&](FVector Root,double Scale)
+                    {
+                        ++Layer[Ground].TuftBeds;
+                        ApronSoil(SoilSeed,Root,Scale*.82,Scale*.37,Scale*.077,Dye(0x49432E));
+                        ApronSoil(SoilSeed,Root+FVector(.31*Scale,Sign*1.7,0.),
+                            Scale*.42,Scale*.21,Scale*.093,Dye(0x646538));
+                        Tuft(Root,Scale,false,false,true);
+                        for (int32 J=-2;J<=2;++J)
+                        {
+                            const FVector D=Rad((1.57+J*.58+SoilSeed.FRand()*.39)*Sign);
+                            const double L=Scale*(.19+.14*SoilSeed.FRand());
+                            Sedge(Root+FVector(J*.18*Scale,Sign,Scale*.05),(D+Up*.32)*L,
+                                L*.148,L*.48,Dye(J%2 ? 0x829747 : 0x658038),6,true);
+                        }
+                    };
+                    const FVector Foot(P.X,Sign*(544.+.53*I),0.);
+                    Plant(Foot,S);
+                    if (I%3==1) Plant(Foot+FVector(-S*.55,Sign*1.1,0.),S*.71);
+                }
+                else
+                {
+                    Tuft(P,S);
+                    if (I%3==1) Tuft(P+N*(S*.27),S*.71);
+                }
             }
         }
     };
@@ -3355,7 +3446,7 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
     Requested=true;
     Patches.Reserve(Expected);
     if (Approach) WalkCasters.Reserve(Expected);
-    int32 JointBeds=0;
+    int32 JointBeds=0,Grains=0,TuftBeds=0;
     int32 Triangles=0,RootFaces=0,BadRoots=0,Fans=0,Fringes=0,Litter=0,Seams=0,Rushes=0,Heads=0,Asters=0,GrassBatches=0;
     uint32 RootMask=0;
     const FTransform Space=GetActorTransform();
@@ -3380,6 +3471,8 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
         Litter+=Layers[Ground].Litter;
         Seams+=Layers[Ground].Seams;
         JointBeds+=Layers[Ground].JointBeds;
+        Grains+=Layers[Ground].Grains;
+        TuftBeds+=Layers[Ground].TuftBeds;
         RootMask|=Layers[Bark].RootMask;
         RootFaces+=Layers[Bark].RootFaces;
         BadRoots+=Layers[Bark].BadRoots;
@@ -3515,6 +3608,8 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
     {
         if (Style.Yanjie)
             UE_LOG(LogTemp,Display,TEXT("JC_YANJIE pockets=12"));
+        if (Style.Suifeng)
+            UE_LOG(LogTemp,Display,TEXT("JC_SUIFENG grains=%d tufts=%d"),Grains,TuftBeds);
         if (Style.Jianshi)
             UE_LOG(LogTemp,Display,TEXT("JC_JIANSHI_BEDS active=1"));
         if (Style.Taihen)
@@ -3581,7 +3676,7 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
                 }
             }
             if (DryVertices!=Litter*17 || Pinned!=6*Asters || Corollas!=910*Asters) ++Invalid;
-            if (SpikePins!=(Style.Yanjie ? 50 : 0) || SpikeVerts!=(Style.Yanjie ? 2160 : 0)) ++Invalid;
+            if (SpikePins!=(Style.Yanjie ? 50 : 0) || SpikeVerts!=(Style.Suifeng ? 3870 : Style.Yanjie ? 2160 : 0)) ++Invalid;
             if (Style.Yanjie)
                 UE_LOG(LogTemp,Display,TEXT("JC_YANJIE_WIND pinned=%d vertices=%d"),SpikePins,SpikeVerts);
             if (Style.Yeju)
@@ -3808,7 +3903,7 @@ namespace JinCiGarden
             Stage.Island({-19490,S*1620,0},.88);
             Stage.Island({-18020,S*1635,0},1.15);
             Stage.Island({-17710,S*860,0},.95,true);
-            Stage.Seam({-20116,546*S,0},{-19684,546*S,0},5,17);
+            if (!Variant().Suifeng) Stage.Seam({-20116,546*S,0},{-19684,546*S,0},5,17);
             if (Variant().Yanjie) Stage.ApronMargin(S);
             Stage.Seam({-24030,S*676,0},{-21172,S*676,0},14,18);
             Stage.Seam({-24050,S*1367,0},{-21150,S*1367,0},18,24);

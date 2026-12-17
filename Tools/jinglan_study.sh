@@ -13,7 +13,7 @@ if [[ ${1:-} == --wenjin ]]; then
 elif [[ ${1:-} == --zhuzi ]]; then
     shift
     edition=Zhuzi
-    flags=()
+    flags=(-JinCiOldSuifeng)
     bench=-JinCiZhuziBench
 fi
 case "$edition:${2:-}" in

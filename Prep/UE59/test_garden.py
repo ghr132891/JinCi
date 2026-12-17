@@ -244,8 +244,8 @@ class GardenTest(unittest.TestCase):
 
     def log(self, body, rig="JC_PILGRIM mesh=SK_ShenTingMingche collision=0", columns=COLUMNS):
         path = check.PROOF / "route.txt"
-        body = body.replace("1173524", "1708954").replace("75156", "126108")
-        reeds = line(1,"JC_YANJIE pockets=12") + line(1, "JC_TAIHEN joints=12") + line(1, "JC_JIANSHI_BEDS active=1") + line(1, "JC_YEJU stems=118 flowers=118 buds=118") + GRASS.replace("M_QiyeLeaf", "M_YejuLeaf").replace("2870","3010") + line(1, "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=174")
+        body = body.replace("1173524", "1724954").replace("75156", "126108")
+        reeds = line(1,"JC_SUIFENG grains=150 tufts=14") + line(1,"JC_YANJIE pockets=12") + line(1, "JC_TAIHEN joints=12") + line(1, "JC_JIANSHI_BEDS active=1") + line(1, "JC_YEJU stems=118 flowers=118 buds=118") + GRASS.replace("M_QiyeLeaf", "M_YejuLeaf").replace("2870","3010") + line(1, "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=174")
         reflection = SHOAL.replace("M_XiliWater", "M_QiuyingWater") + line(1, "JC_QIUYING pools=9 profile=1281x3 material=M_QiuyingWater")
         reflection+=line(1, "JC_JIANYE active=1 beds=10")
         path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (reflection + PAVING + STREAMS + ROOTS + reeds + PLINTH + CAST_GUI + ROOFS + LAMPS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
@@ -1012,6 +1012,25 @@ class GardenTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             compare(old,{**new,2:(10,30,"d")})
 
+    def test_suifeng_beds(self):
+        from yanjie_check import margins, compare
+        log = ("JC_YANJIE_SIDE sign=1 verts=17272 faces=21892 min=X=-20112 Y=519 Z=-0.63 max=X=-19611 Y=565 Z=46\n"
+               "JC_YANJIE_SIDE sign=-1 verts=16498 faces=20736 min=X=-20111 Y=-562 Z=-0.63 max=X=-19575 Y=-518 Z=43\n"
+               "JC_QINGLU_CHECK moving=675576 moss=37520 invalid=0\n"
+               "JC_YANJIE_WIND pinned=50 vertices=3870\n"
+               "JC_YEJU_CHECK roots=708 petals=107380\n")
+        margins(log,True,True)
+        for key,value in (("Y=519","Y=500"),("Z=-0.63","Z=-1.40"),("pinned=50","pinned=49"),
+                          ("3870","2160"),("675576","665702"),("21892","21893"),("37520","36820")):
+            with self.assertRaises(ValueError):
+                margins(log.replace(key,value),True,True)
+        old = {i:(10,30,"a") for i in range(40)}
+        new = {**old,4:(5126,22896,"b"),16:(5468,25164,"c")}
+        compare(old,new,True)
+        for wrong in ({**new,4:new[16]},{**new,7:(10,30,"d")},{**new,16:(5468,25164,"a")}):
+            with self.assertRaises(ValueError):
+                compare(old,wrong,True)
+
     def test_stage_margin(self):
         prior = (CYPRESS + ROUTE).replace("1173524", "1683866")
         prior += line(1,"JC_JIANSHI_BEDS active=1") + line(1,"JC_TAIHEN joints=12")
@@ -1023,6 +1042,17 @@ class GardenTest(unittest.TestCase):
                     current.replace("1708954","1708953"), current.replace("batches=40","batches=42")):
             with self.assertRaises(ValueError):
                 check.inspect_garden("stage",bad,("walk","court"),**args)
+
+    def test_suifeng_route(self):
+        args = dict(jianshi=True, taihen=True, yanjie=True, suifeng=True)
+        live = (CYPRESS + ROUTE).replace("1173524", "1724954")
+        live += line(1,"JC_JIANSHI_BEDS active=1") + line(1,"JC_TAIHEN joints=12") + line(1,"JC_YANJIE pockets=12")
+        stamp = line(1,"JC_SUIFENG grains=150 tufts=14")
+        check.inspect_garden("pool",live + stamp,("walk","court"),**args)
+        for wrong in (live,live + stamp*2,live + stamp.replace("150","149"),live + stamp.replace("14","13"),
+                      live.replace("1724954","1708954") + stamp, live.replace("pockets=12","pockets=11") + stamp):
+            with self.assertRaises(ValueError):
+                check.inspect_garden("pool",wrong,("walk","court"),**args)
 
     def test_jiebai(self):
         # Four scaffold limbs and 28 lateral branches include their closed tips.

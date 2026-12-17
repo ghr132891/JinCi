@@ -2,10 +2,17 @@
 # Matched player, shore and planting views followed by a separate timing pass.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+edition=Yanjie
+flags=(-JinCiOldZhuzi)
+if [[ ${1:-} == --suifeng ]]; then
+    shift
+    edition=Suifeng
+    flags=()
+fi
 [[ ( $# == 1 || ( $# == 2 && ( $2 == timing || $2 == steady ) ) ) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,60}$ ]] ||
-    { echo "Usage: bash Tools/yanjie_study.sh NEW_LABEL [timing|steady]"; exit 2; }
-base="Saved/Yanjie/$1"
-mkdir -p Saved/Yanjie
+    { echo "Usage: bash Tools/yanjie_study.sh [--suifeng] NEW_LABEL [timing|steady]"; exit 2; }
+base="Saved/$edition/$1"
+mkdir -p "Saved/$edition"
 mkdir "$base"
 E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
 ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
@@ -27,12 +34,12 @@ fi
 for run in "${runs[@]}"; do
     if pgrep -x UnrealEditor >/dev/null; then echo "Editor already running"; exit 1; fi
     old=""
-    if [[ $run == before || $run == Base* ]]; then old=-JinCiOldYanjie; fi
+    if [[ $run == before || $run == Base* ]]; then old="-JinCiOld$edition"; fi
     mkdir "$base/$run"
     touch "$base/$run/started"
     log="$base/$run.log"
     "$ED" "$PWD/JinCi.uproject" /Game/Maps/L_JinCi_Detail "${jinci_standalone_args[@]}" \
-        ${old:+"$old"} "-UserDir=$base/$run" -windowed "${mode[@]}" -JinCiVerifyBeds -JinCiOldZhuzi \
+        ${old:+"$old"} "-UserDir=$base/$run" -windowed "${mode[@]}" -JinCiVerifyBeds ${flags[@]+"${flags[@]}"} \
         -nosound -unattended -NoSplash -NoLiveCoding -NoScreenMessages \
         -stdout -FullStdOutLogOutput -ModelContextProtocolPort=8613 >"$log" 2>&1
     echo "$run"
