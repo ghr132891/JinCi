@@ -1084,7 +1084,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiLiumoStudy")) ? 485 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiQumingStudy")) ? 486 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiLiumoStudy")) ? 485 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiYanjieStudy")) ? 484 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiWenjinStudy")) ? 483 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiJinglanStudy")) ? 482 :
@@ -3609,6 +3610,64 @@ void ACourtRunner::TakeProof(float Dt)
             PC->GetControlRotation().Yaw,BedFinish.IsValid() ? BedFinish->K2_GetScalarParameterValue(TEXT("Waterline")) : -9999.f);
         const FString Folder=FPaths::ProjectSavedDir()/Study/(Fitted ? TEXT("after") : TEXT("before"));
         FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("%s_%04d.png"),Study,At),false,false);
+        return;
+    }
+    if (Stage==486)
+    {
+        auto* PC=CastChecked<APlayerController>(Controller);
+        const int Frame=TestInput++;
+        auto Shot=[&](const TCHAR* Label)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_QUMING_VIEW shot=%s pages=%d notice=%d"),Label,Intro.Rubbings,PageNotice);
+            FScreenshotRequest::RequestScreenshot(Label,false,false);
+        };
+        if (!Frame)
+        {
+            ReturnToStart(true);
+            OpenApproach(false);
+            Pass({-28390,-286,3695},-32,TEXT(""));
+            PC->SetViewTarget(this);
+            PC->SetControlRotation(FRotator(-16,-32,0));
+            MessageFor=0;
+        }
+        if (Frame==55) Shot(TEXT("GaugePlay"));
+        if (Frame==65)
+        {
+            Pass(River::Pages[0]+FVector(-112,48,0),-24,TEXT(""));
+            PC->SetControlRotation(FRotator(-12,-24,0));
+            MessageFor=0;
+        }
+        if (Frame==105) Shot(TEXT("GaugePrompt"));
+        if (Frame==111 || Frame==160)
+        {
+            if (NearPage()!=0 || Nearby()!=Action::Rubbing)
+            {
+                UE_LOG(LogTemp,Error,TEXT("JC_FAIL gate rubbing at %s"),*GetActorLocation().ToString());
+                FPlatformMisc::RequestExit(false);
+                return;
+            }
+            Use();
+        }
+        if (Frame==146) Shot(TEXT("GaugeClaim"));
+        if (Frame==195) Shot(TEXT("GaugeRead"));
+        if (Frame==205)
+        {
+            if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+            Pass({-28930,0,3695},0,TEXT(""));
+            ArtCamera({-28387,-373,3741},{-28077,-652,3681},57);
+        }
+        if (Frame==245) Shot(TEXT("GaugeBank"));
+        if (Frame==255) ArtCamera({-28214,-487,3718},{-28091,-574,3694},41);
+        if (Frame==295) Shot(TEXT("GaugeInk"));
+        if (Frame==305) ArtCamera({-28224,-467,3868},{-28077,-586,3782},45);
+        if (Frame==345) Shot(TEXT("GaugeCap"));
+        if (Frame==355) ArtCamera({-28189,-287,3740},{-28077,-586,3722},47);
+        if (Frame==395) Shot(TEXT("GaugeSide"));
+        if (Frame==410)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_QUMING_END frames=8"));
+            FPlatformMisc::RequestExit(false);
+        }
         return;
     }
     if (Stage==485)

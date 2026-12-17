@@ -985,14 +985,37 @@ void ATempleWalk::Build()
 
     // Carved level gauge on the dry stone immediately before the first cut.
     // Two black lines at consecutive divisions are the first rubbing clue.
-    Box({-28077,-586,96},{42,68,192},Chalk);
     Solid({-28077,-586,96},{46,74,198});
-    Box({-28077,-586,203},{57,95,26},SlateTrim);
-    Box({-28077,-586,218},{33,66,7},Brass);
-    for (int J=0;J<13;++J)
-        Box({-28100,-586,21+13.*J},{6,J%3 ? 18. : 49.,3},J==5 || J==6 ? Ink : Brass);
-    for (double H : {86.,99.})
-        Box({-28077,-551,H},{44,3,4},Ink);
+    auto* Gauge=Style.Quming ? LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Quming/SM_Quming.SM_Quming")) : nullptr;
+    if (Gauge && Gauge->GetStaticMaterials().Num()==2 && Gauge->GetMaterial(0) && Gauge->GetMaterial(1))
+    {
+        auto* Stone=NewObject<UStaticMeshComponent>(this);
+        Stone->SetupAttachment(RootComponent);
+        Stone->SetMobility(EComponentMobility::Movable);
+        Stone->SetStaticMesh(Gauge);
+        Stone->SetCanEverAffectNavigation(false);
+        Stone->SetGenerateOverlapEvents(false);
+        Stone->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Stone->SetRelativeTransform(FTransform(Base+FVector(-28077,-586,0)).GetRelativeTransform(Space));
+        Stone->SetCullDistance(12000);
+        Stone->RegisterComponent();
+        Parts.Add(Stone);
+#if !UE_BUILD_SHIPPING
+        UE_LOG(LogTemp,Display,TEXT("JC_QUMING mesh=%s slots=%d collision=%d shadow=%d"),
+            *GetNameSafe(Stone->GetStaticMesh()),Stone->GetNumMaterials(),
+            int(Stone->GetCollisionEnabled()),int(Stone->CastShadow));
+#endif
+    }
+    else
+    {
+        Box({-28077,-586,96},{42,68,192},Chalk);
+        Box({-28077,-586,203},{57,95,26},SlateTrim);
+        Box({-28077,-586,218},{33,66,7},Brass);
+        for (int J=0;J<13;++J)
+            Box({-28100,-586,21+13.*J},{6,J%3 ? 18. : 49.,3},J==5 || J==6 ? Ink : Brass);
+        for (double H : {86.,99.})
+            Box({-28077,-551,H},{44,3,4},Ink);
+    }
     Place(Lamp,{-28100,-815,0},FVector(.74));
 
     // An ankle-deep reflecting apron sits in front of the raised stage.

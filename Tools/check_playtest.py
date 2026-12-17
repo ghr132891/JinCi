@@ -228,6 +228,13 @@ def inspect_channels(name, text):
             f"{name} 三道浅渠、墨迹数量或水面材质异常")
 
 
+def inspect_quming(name, text, *, enabled=True):
+    count = text.count("JC_TEMPLE_WALK pieces=")
+    rows = re.findall(r"JC_QUMING [^\r\n]+", text)
+    expected = ["JC_QUMING mesh=SM_Quming slots=2 collision=0 shadow=1"] * count if enabled else []
+    require(count and rows == expected, f"{name} 山门渠尺、材质槽、碰撞或投影异常")
+
+
 def canopy_totals(*, jiebai=False):
     # One folded evergreen spray drops four faces, as does a folded gold spray.
     # Each entry is a whole bed, in PlantBed order. Fewer than 2**10 subsets.
@@ -430,6 +437,7 @@ def inspect_log(name, *markers, zones=("walk", "court")):
     if "walk" in zones:
         inspect_paving(name, text)
         inspect_channels(name, text)
+        inspect_quming(name, text)
         inspect_roofs(name, text)
         inspect_lamps(name, text)
         inspect_walls(name, text)

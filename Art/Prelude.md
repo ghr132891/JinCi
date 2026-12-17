@@ -8,6 +8,21 @@
 | `/Game/Prelude/SM_Rubbing` | 54.87 × 91.72 × 86 | 9,926 | 4 |
 | `/Game/Prelude/SM_Cypress` | 987.50 × 881.05 × 1600 | 6,984 | 2 |
 
+## 1.162 渠铭 · 山门石尺
+
+沿石道走到第一道浅渠，石尺立在左手边的拓印台旁。从石道正面能读到刻度，转到卷轴一侧仍能看见两道墨迹。它们相隔 13 厘米，与手记「渠尺没动。墨线向上多走了一格。」对应。石尺是围绕晋祠水系设计的游戏道具，尺寸与纹饰均为本作设定。
+
+[源模型](JinCi_Quming.blend)与 [UE 网格](../Content/Quming/SM_Quming.uasset)均为 8,656 个三角面。石座、收分石檐和铜顶沿用泉灯的石灰岩与氧化铜材质。13 道刻度从地面上方 21 厘米起算。第 6 和第 7 道分别位于 86 和 99 厘米，用石面顶点色画出墨迹，经过切角时共用相同的采样位置。其余 11 道用浅嵌铜条表示。两侧的铜钉保留刻度中心。
+
+[山门布置](../Source/JinCi/TempleWalk.cpp)保留原来的 46 × 74 × 198 厘米碰撞体。显示网格不参与碰撞和导航，120 米以外剔除。新旧实机分别记录 4,394 和 4,412 个批量实例，均有 136 个承托体。新网格另占一个组件和两个材质分区，实例数变化不能直接换算为帧率。若网格缺失，仍可显示旧渠尺。
+
+### 渠尺复测
+
+1. 在工程根目录运行 `Blender --background --factory-startup --python-exit-code 1 --python Tools/quming.py`。默认在 `Saved/Quming/mesh` 生成试稿、FBX 与尺寸清单。仅首次创建源文件时加 `-- --publish`，脚本拒绝覆盖已有源文件。
+2. UE 5.9 使用经典 FBX 导入路径，启动参数包含 `-ini:Engine:[ConsoleVariables]:Interchange.FeatureFlags.Import.FBX=False`。通过 `-ExecutePythonScript` 执行 [导入脚本](../Tools/quming_import.py)，仅补入缺失网格时加 `-JinCiQumingApply`。重启后不带写入参数，回读尺寸、三角面、材质与碰撞。
+3. 编译后运行 `bash Tools/quming_study.sh Gate01`，每次选用新目录名。脚本分别运行默认版本与 `-JinCiOldQuming`，独立保存玩家视角、交互提示、首次拓印、回看及四张环境特写。
+4. 安装 NumPy 和 Pillow 的 Python 环境中运行 `python3 -B Tools/quming_check.py Saved/Quming/Gate01`。检查新旧镜头、渠水、墨线的明暗和间距，确认首次收集与再次回看均为 1/6，卷轴只显墨一次。
+
 ## 1.161 留墨 · 六处泉纹拓片
 
 原本靠近拓印台按 E，金环消失，纸上仍然空白。现在完成拓印，卷轴上会留下对应的墨迹。提示框显示地点、进度、印纹和[手记原句](../Source/JinCi/RiverNotes.h)，常规显示时间 4.2 秒。再按 E 可回看，不会重复增加进度。Tab 仍打开原有手记。后续战斗或谜题消息可以替换提示，避免上一句手记滞留。

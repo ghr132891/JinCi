@@ -47,6 +47,7 @@ LITTER = line(1, "JC_QIYE leaves=1148 seams=36")
 GRASS = LITTER + line(1, 'JC_QINGLU beds=41 blades=2870 batches=10 material=M_QiyeLeaf')
 ROOTS = line(1, "JC_TAIGEN trees=20 faces=29760 invalid=0") + line(1,"JC_TAIGEN_ANCHORS materials=3")
 STREAMS = line(1, "JC_SUHEN channels=3 traces=16 material=M_SuhenWater")
+GAUGE = line(1, "JC_QUMING mesh=SM_Quming slots=2 collision=0 shadow=1")
 PAVING = (line(1, "JC_QINGJIE strips=10 slabs=1834 triangles=73360")
           + line(1, "JC_TEMPLE_WALK pieces=3791 supports=136 ready=1"))
 ROUTE = APPROACH + WALK + COURT + BEDS
@@ -250,7 +251,7 @@ class GardenTest(unittest.TestCase):
         reeds = line(1,"JC_SUIFENG grains=150 tufts=14") + line(1,"JC_YANJIE pockets=12") + line(1, "JC_TAIHEN joints=12") + line(1, "JC_JIANSHI_BEDS active=1") + line(1, "JC_YEJU stems=118 flowers=118 buds=118") + GRASS.replace("M_QiyeLeaf", "M_YejuLeaf").replace("2870","3010") + line(1, "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=174")
         reflection = SHOAL.replace("M_XiliWater", "M_QiuyingWater") + line(1, "JC_QIUYING pools=9 profile=1281x3 material=M_QiuyingWater")
         reflection+=line(1, "JC_JIANYE active=1 beds=10")
-        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (reflection + PAVING + STREAMS + ROOTS + reeds + SUIYING + CAST_GUI + ROOFS + LAMPS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
+        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (reflection + PAVING + STREAMS + GAUGE + ROOTS + reeds + SUIYING + CAST_GUI + ROOFS + LAMPS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
         return path
 
     def test_reflected_grass(self):
@@ -752,6 +753,18 @@ class GardenTest(unittest.TestCase):
                 check.inspect_baijie("broken", broken)
         with self.assertRaises(ValueError):
             check.inspect_baijie("old", stairs, enabled=False)
+
+    def test_gate_gauge(self):
+        walk = line(0, "JC_TEMPLE_WALK pieces=1 supports=136 ready=1")
+        asset = GAUGE
+        check.inspect_quming("gate", (walk + asset) * 2)
+        check.inspect_quming("old", walk, enabled=False)
+        for bad in ("", walk, asset, walk + asset * 2, walk * 2 + asset,
+                    *(walk + asset.replace(tag, "bad") for tag in ("SM_Quming", "slots=2", "collision=0", "shadow=1"))):
+            with self.assertRaises(ValueError):
+                check.inspect_quming("gate", bad)
+        with self.assertRaises(ValueError):
+            check.inspect_quming("old", walk + asset, enabled=False)
 
     def test_ink_plates(self):
         assets=line(0,"JC_LIUMO atlas=1 plates=6 silk=3")
