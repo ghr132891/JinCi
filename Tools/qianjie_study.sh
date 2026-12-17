@@ -52,7 +52,7 @@ case "${1:---qianjie}" in
     --xingmu) series=Xingmu; study=(-JinCiXingshaoStudy -JinCiXingmuStudy -JinCiVerifyBeds -JinCiXingmu -JinCiOldJianye) ;;
     --jianye) series=Jianye; study=(-JinCiXingshaoStudy -JinCiJianyeStudy -JinCiVerifyBeds -JinCiOldLianmai) ;;
     --lianmai) series=Lianmai; study=(-JinCiXingshaoStudy -JinCiLianmaiStudy -JinCiVerifyBeds -JinCiOldPuji) ;;
-    --puji) series=Puji; study=(-JinCiXingshaoStudy -JinCiPujiStudy -JinCiVerifyBeds) ;;
+    --puji) series=Puji; study=(-JinCiXingshaoStudy -JinCiPujiStudy -JinCiVerifyBeds -JinCiOldYuyin) ;;
     *) echo 'Use --qianjie, --huitan, --yuanjie, --fengsui, --taijing, --yindeng, --fenting, --zhijin, --yurun, --zemai, --baijie, --tingpu, --yingui, --shixi, --chulan, --lianbo, --shoulan, --gongji, --zesui, --suijing, --qianhen, --fenan, --xibai, --cezhi, --genpan, --xiye, --zhiya, --yunbai, --xilan, --chuiman, --wangchi, --qingwu, --dongbai, --yinlin, --qingdai, --cenglu, --quanyi, --chengyan, --baishao, --rongtai, --tingwa, --tongqin, --xingshao, --xingying, --anpu, --xingmu, --jianye, --lianmai or --puji'; exit 2 ;;
 esac
 base=Saved/$series

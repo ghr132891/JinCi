@@ -1,5 +1,6 @@
 #include "GardenLife.h"
 #include "GardenEdition.h"
+#include "UnrealEngine.h"
 #include "CanopyRange.h"
 #include "CypressSites.h"
 #include "NorthBank.h"
@@ -2761,6 +2762,35 @@ namespace JinCiGarden
         UE::Tasks::TTask<TUniquePtr<FWalkResult>> Jobs[WalkBeds];
     };
 
+    // Registration and the first camera update must use the same footprint.
+    bool ShadowInRange(const FBoxSphereBounds& Bounds,FVector Eye,int32 Layer,bool Retain)
+    {
+        // Sun direction scaled by cot(20 degrees), in horizontal cm per cm of height.
+        constexpr double Range[LayerCount]={2300.,3350.,6100.,6100.};
+        const FVector Low=Bounds.Origin-Bounds.BoxExtent;
+        FVector High=Bounds.Origin+Bounds.BoxExtent;
+        const double Height=FMath::Max(High.Z-3600.,0.);
+        High+=FVector(2.28,1.54,0.)*Height;
+        const double Dx=FMath::Max(0.,FMath::Max(Low.X-Eye.X,Eye.X-High.X));
+        const double Dy=FMath::Max(0.,FMath::Max(Low.Y-Eye.Y,Eye.Y-High.Y));
+        const double Radius=Range[Layer]+(Retain ? 480. : 0.);
+        return Dx*Dx+Dy*Dy<=Radius*Radius;
+    }
+
+    // Take the larger end of UE's FOV distance curve. The camera may
+    // change lenses before the next update, or jump on a load or replay.
+    double WalkDistanceScale()
+    {
+        const auto& C=GetCachedScalabilityCVars();
+        return FMath::Max(1.f,C.ViewDistanceScale*FMath::Max(C.CalculateFieldOfViewDistanceScale(0.f),
+            C.CalculateFieldOfViewDistanceScale(180.f)));
+    }
+
+    bool OutsideView(const FBoxSphereBounds& Bounds,FVector Eye,double Range,double Scale)
+    {
+        return Range>0. && FVector::DistSquared2D(Bounds.Origin,Eye)>FMath::Square(Range*Scale+1400.);
+    }
+
     bool Registered(const TArray<TObjectPtr<UProceduralMeshComponent>>& Group,int32 Expected)
     {
         if (Group.Num()!=Expected) return false;
@@ -2815,7 +2845,7 @@ bool AGardenLife::Build()
     return Ready();
 }
 
-bool AGardenLife::EnsureZone(bool Approach,bool Fast)
+bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
 {
     using namespace JinCiGarden;
     auto& Patches=Approach ? WalkPatches : CourtPatches;
@@ -2838,6 +2868,9 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast)
         Style.Puying ? TEXT("/Game/Puying/M_PuyingLeaf.M_PuyingLeaf") :
         Style.Qiye ? TEXT("/Game/Qiye/M_QiyeLeaf.M_QiyeLeaf") : TEXT("/Game/Qinglu/M_QingluGrass.M_QingluGrass")) : nullptr;
     const bool MoveBuffers=Style.Parallel && Approach;
+    const bool Preselect=Approach && Style.Yuyin && Trim && !Fast;
+    const double DistanceScale=Preselect ? WalkDistanceScale() : 1.;
+    int32 InitialCasters=0,Deferred=0;
     auto Finish=[&](FLayers& Layers,double Height)
     {
         Rushes+=Layers[Ground].Rushes;
@@ -2874,7 +2907,6 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast)
             // The high quality profile grounds shrubs and stones in sunlight.
             // No extra components or shadow passes in the low cost profile.
             const bool Caster=Tree || Style.Qingbo;
-            Patch->SetCastShadow(Caster && !Fast);
             if (Style.Qingbo && (I==Ground || I==Grove))
                 Patch->SetBoundsScale(1.01f);
             if (Grass && I==Ground)
@@ -2922,6 +2954,17 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast)
             const auto& Installed=*Patch->GetProcMeshSection(0);
             Triangles+=Installed.ProcIndexBuffer.Num()/3;
             const double RegisterStart=FPlatformTime::Seconds();
+            // Keep the geometry installed and registered. A hidden primitive
+            // outside both ranges needs no render proxy until the approach.
+            const auto Bounds=Patch->CalcBounds(Patch->GetRelativeTransform()*Space);
+            const bool CastNow=Caster && !Fast && (!Preselect || ShadowInRange(Bounds,Eye,I,false));
+            Patch->SetCastShadow(CastNow);
+            InitialCasters+=int32(CastNow);
+            if (Preselect && !CastNow && OutsideView(Bounds,Eye,Patch->LDMaxDrawDistance,DistanceScale))
+            {
+                Patch->SetVisibility(false);
+                ++Deferred;
+            }
             Patch->RegisterComponent();
             Registration+=FPlatformTime::Seconds()-RegisterStart;
             if (Approach && Caster) WalkCasters.Add(Patches.Num());
@@ -2955,6 +2998,9 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast)
         ZoneName,Patches.Num(),Triangles,int32(Valid),Total*1000.);
     UE_LOG(LogTemp,Display,TEXT("JC_GARDEN_COST zone=%s generate_ms=%.3f copy_ms=%.3f register_ms=%.3f other_ms=%.3f"),
         ZoneName,Generate*1000.,Copy*1000.,Registration*1000.,(Total-Generate-Copy-Registration)*1000.);
+    if (Approach)
+        UE_LOG(LogTemp,Display,TEXT("JC_YUYIN staged=%d casts=%d deferred=%d"),
+            int(Preselect),InitialCasters,Deferred);
     if (Prepared)
     {
         // Wall clock includes concurrent approach setup and time until the
@@ -3487,12 +3533,13 @@ void JinCiGarden::PlantCourt(FFinish Finish)
     }
 }
 
-void AGardenLife::Refresh(bool Approach,bool Enabled,bool Fast)
+void AGardenLife::Refresh(bool Approach,bool Enabled,bool Fast,FVector Eye,bool Trim)
 {
     const int32 Zone=Enabled ? (Approach ? (Fast ? 3 : 1) : (Fast ? 4 : 2)) : 0;
     if (!Initialized || Zone==LastZone) return;
 
-    const bool Active=Enabled && EnsureZone(Approach,Fast);
+    const bool FirstWalk=Approach && !WalkRequested;
+    const bool Active=Enabled && EnsureZone(Approach,Fast,Eye,Trim);
     // On re-entry UpdateWalkShadows selects the full set directly. Earlier
     // editions without all four shadow layers still use the original toggle.
     if ((LastZone==1)!=(Zone==1) && (Zone!=1 || !Active || WalkCasters.Num()!=JinCiGarden::WalkBatches))
@@ -3509,7 +3556,7 @@ void AGardenLife::Refresh(bool Approach,bool Enabled,bool Fast)
         for (const auto& Patch:Group)
             if (IsValid(Patch.Get()) && Patch->IsVisible()!=Visible) Patch->SetVisibility(Visible);
     };
-    Show(WalkPatches,Active && Approach);
+    if (!FirstWalk || !Active) Show(WalkPatches,Active && Approach);
     Show(CourtPatches,Active && !Approach);
 }
 
@@ -3520,6 +3567,25 @@ void AGardenLife::UpdateWalkShadows(FVector Eye,bool Trim)
 {
     using namespace JinCiGarden;
     if (LastZone!=1 || WalkCasters.Num()!=WalkBatches) return;
+    // Wake each deferred patch only once. Check jumps before the usual
+    // movement threshold. A quality or zone switch restores the full set.
+    if (Variant().Yuyin)
+    {
+        const double Scale=WalkDistanceScale();
+        int32 Woken=0;
+        for (const int32 I:WalkCasters)
+        {
+            auto* Patch=WalkPatches[I].Get();
+            if (Patch->IsVisible()) continue;
+            if (Trim && OutsideView(Patch->Bounds,Eye,Patch->LDMaxDrawDistance,Scale) &&
+                !ShadowInRange(Patch->Bounds,Eye,I%LayerCount,false)) continue;
+            Patch->SetVisibility(true);
+            ++Woken;
+        }
+#if !UE_BUILD_SHIPPING
+        if (Woken) UE_LOG(LogTemp,Display,TEXT("JC_YUYIN_WAKE count=%d x=%.0f y=%.0f"),Woken,Eye.X,Eye.Y);
+#endif
+    }
     const bool Reset=!ShadowReady || Trim!=LastTrim || FVector::DistSquared2D(Eye,ShadowEye)>FMath::Square(1200.);
     if (!Reset && (!Trim || (!ShadowPending && FVector::DistSquared2D(Eye,ShadowEye)<100.*100.))) return;
     ShadowEye=Eye;
@@ -3527,21 +3593,11 @@ void AGardenLife::UpdateWalkShadows(FVector Eye,bool Trim)
     LastTrim=Trim;
     ShadowPending=false;
     int32 Changed=0;
-    // Sun direction scaled by cot(20 degrees), in horizontal cm per cm of height.
-    constexpr double Range[LayerCount]={2300.,3350.,6100.,6100.};
     int32 Active=0;
     for (const int32 I:WalkCasters)
     {
         auto* Patch=WalkPatches[I].Get();
-        const auto& Bounds=Patch->Bounds;
-        const FVector Low=Bounds.Origin-Bounds.BoxExtent;
-        FVector High=Bounds.Origin+Bounds.BoxExtent;
-        const double Height=FMath::Max(High.Z-3600.,0.);
-        High+=FVector(2.28,1.54,0.)*Height;
-        const double Dx=FMath::Max(0.,FMath::Max(Low.X-Eye.X,Eye.X-High.X));
-        const double Dy=FMath::Max(0.,FMath::Max(Low.Y-Eye.Y,Eye.Y-High.Y));
-        const double Radius=Range[I%LayerCount]+(!Reset && Patch->CastShadow ? 480. : 0.);
-        const bool Keep=!Trim || Dx*Dx+Dy*Dy<=Radius*Radius;
+        const bool Keep=!Trim || ShadowInRange(Patch->Bounds,Eye,I%LayerCount,!Reset && Patch->CastShadow);
         if (bool(Patch->CastShadow)!=Keep)
         {
             // A shadow flag change rebuilds a procedural render proxy. Spread

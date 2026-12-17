@@ -1462,6 +1462,7 @@ void ACourtRunner::BeginPlay()
         else
         {
 #if !UE_BUILD_SHIPPING
+            if (FParse::Param(FCommandLine::Get(),TEXT("JinCiEntryProbe"))) EntryProbe=0;
             ProfileHighBank=FParse::Param(FCommandLine::Get(),TEXT("JinCiWangchiPair"));
             if (FParse::Param(FCommandLine::Get(),TEXT("JinCiQingwuPair")) && PoolSurface.IsValid() && StillPool)
             {
@@ -2912,7 +2913,6 @@ void ACourtRunner::Pose(float Dt)
 #endif
     Daylight.Apply(GetWorld(),NewLight && (Exterior || Gallery || InSanctuary || Cistern),WalkIn!=nullptr,
                    PerformanceMode,Gallery!=nullptr,InSanctuary,Cistern);
-    if (Garden) Garden->Refresh(WalkIn!=nullptr,Exterior,PerformanceMode);
     if (Garden && WalkIn && Exterior && (!PerformanceMode || JinCiGarden::Variant().Yuancui))
     {
         bool Trim=NewLight && JinCiGarden::Variant().Lianjing;
@@ -2946,9 +2946,11 @@ void ACourtRunner::Pose(float Dt)
         }
         if (CanopyPair) Simplify=ProfileTrim;
 #endif
+        Garden->Refresh(true,true,PerformanceMode,Eye,Trim);
         Garden->UpdateCanopies(Eye,ViewFov,Simplify);
         if (!PerformanceMode) Garden->UpdateWalkShadows(Eye,Trim);
     }
+    else if (Garden) Garden->Refresh(WalkIn!=nullptr,Exterior,PerformanceMode,GetActorLocation(),false);
     if (auto* Tips=CypressTips.Get(); Tips && bool(Tips->CastShadow)==PerformanceMode)
         Tips->SetCastShadow(!PerformanceMode);
     Visual.SetCloak(Cloak && Equipped);
@@ -2976,6 +2978,17 @@ void ACourtRunner::Tick(float Dt)
     if (FixedView) PC->SetControlRotation(FRotator(-10,0,0));
     else if ((!Testing || ArchiveTest || GamepadTest) && !Capturing) Controls(*PC,Dt);
 #if !UE_BUILD_SHIPPING
+    // Cross from a settled court to the playable gate without touching a save.
+    // Measure elapsed tick intervals including any deferred render work.
+    if (FixedView && EntryProbe!=INDEX_NONE)
+    {
+        const double Now=FPlatformTime::Seconds();
+        if (EntryProbe>=111 && EntryProbe<=141)
+            UE_LOG(LogTemp,Display,TEXT("JC_ENTRY tick=%d interval_ms=%.3f"),EntryProbe-121,(Now-EntryClock)*1000.);
+        EntryClock=Now;
+        if (EntryProbe==120) OpenApproach(false);
+        if (++EntryProbe>141) EntryProbe=INDEX_NONE;
+    }
     if (FixedView && ((WestControl.Num()==2 && (WestSectors.Num()==6 || WestSectors.Num()==2)) ||
                       (WestControl.Num()==3 && WestSectors.Num()==3)))
     {
@@ -3081,6 +3094,10 @@ void ACourtRunner::Tick(float Dt)
     if ((!Testing || ArchiveTest) && !Capturing && !FixedView && !Hall && !Paused) Remember();
     if (!Intermission) Pose(Paused ? 0 : Dt);
 #if !UE_BUILD_SHIPPING
+    if (FixedView && EntryProbe==121)
+        UE_LOG(LogTemp,Display,TEXT("JC_ENTRY pose_ms=%.3f ready=%d x=%.0f y=%.0f"),
+            (FPlatformTime::Seconds()-EntryClock)*1000.,int(WalkIn && Garden && Garden->Ready()),
+            GetActorLocation().X,GetActorLocation().Y);
     if (FixedView && ProfileHighBank && HighBank.IsValid() && FarBank.IsValid())
     {
         const int32 Frame=TestInput++;

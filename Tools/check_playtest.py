@@ -202,6 +202,19 @@ def inspect_canopies(name, text):
     require(closer and farther, f"{name} 未覆盖树冠远近双向切换")
 
 
+def inspect_gate_visibility(name, text):
+    first=text.partition("JC_WALK_COMPLETE")[0]
+    start=re.findall(r"JC_YUYIN staged=1 casts=(\d+) deferred=(\d+)",first)
+    require(len(start)==1, f"{name} 首次进山门未按视距注册植被")
+    active,deferred=map(int,start[0])
+    shadow=re.search(r"JC_LIANJING trim=1 casts=(\d+) total=40 changed=0 reset=1\b",first)
+    require(shadow and active==int(shadow[1]) and 0<active<40 and 0<deferred<=40-active,
+            f"{name} 首次植被阴影范围或延后数量异常")
+    wakes=re.findall(r"JC_YUYIN_WAKE count=(\d+) x=(-?\d+) y=(-?\d+)",first)
+    require(wakes and all(int(n)>0 for n,_,_ in wakes) and sum(int(n) for n,_,_ in wakes)==deferred,
+            f"{name} 步道远景植被未全部启用或被重复启用")
+
+
 def inspect_walk_shadows(name, text):
     rows = re.findall(r"JC_LIANJING trim=(\d+) casts=(\d+) total=(\d+) changed=(\d+) reset=(\d+)", text)
     require(rows and rows[0][-1] == '1', f"{name} 进场时未建立植被投影范围")
@@ -910,6 +923,7 @@ def main(*, scene_only=False, yinlin=False):
                     log.count("JC_LIANGQUAN_START")==log.count("JC_LIANGQUAN_STOP")==1,
                     "南院引泉未正常停流，或离开双杯后反复触发")
         inspect_crossing(name, log)
+        inspect_gate_visibility(name, log)
         inspect_walk_shadows(name, log)
         inspect_canopies(name, log)
         inspect_west(name,log,cezhi=True)

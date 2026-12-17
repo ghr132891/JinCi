@@ -21,7 +21,7 @@ public:
     bool Ready() const;
     void PrepareWalk();
     void DiscardPreparedWalk() { PendingWalk.Reset(); }
-    void Refresh(bool Approach, bool Enabled, bool Fast);
+    void Refresh(bool Approach, bool Enabled, bool Fast, FVector Eye, bool Trim);
     void UpdateCanopies(FVector Eye,double Fov,bool Enabled);
     void UpdateWalkShadows(FVector Eye,bool Trim);
 #if !UE_BUILD_SHIPPING
@@ -29,7 +29,7 @@ public:
 #endif
 
 private:
-    bool EnsureZone(bool Approach, bool Fast);
+    bool EnsureZone(bool Approach, bool Fast, FVector Eye, bool Trim);
 
     UPROPERTY()
     TArray<TObjectPtr<UMaterialInterface>> Pigments;

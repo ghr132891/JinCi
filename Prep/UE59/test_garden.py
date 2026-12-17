@@ -837,6 +837,44 @@ class GardenTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"北池银杏"):
                 check.inspect_xingying("invalid",bad)
 
+    def test_gate_transition_timing(self):
+        import yuyin_check
+        log=(CYPRESS+COURT+BEDS.replace("75156","126108")+APPROACH+
+             WALK.replace("1173524","1635706")+GRASS.replace("2870","3010").replace("QiyeLeaf","YejuLeaf")+
+             line(1,"JC_YEJU stems=118 flowers=118 buds=118")+
+             line(1,"JC_PUYING tufts=225 blades=2475 sheaths=900 heads=165")+
+             line(1,"JC_TEMPLE_WALK pieces=1")+
+             line(1,"JC_XINGYING pond=1 material=M_LianmaiWater")+
+             line(1,"JC_BENCH point=court pitch=-10 yaw=0 input=0 save=0")+
+             line(1,"JC_APPROACH ready=1 visit=0")+
+             line(1,"JC_GARDEN_COST zone=walk generate_ms=2.000 copy_ms=1.000 register_ms=20.000 other_ms=0.017")+
+             line(1,"JC_YUYIN staged=1 casts=8 deferred=26")+
+             line(1,"JC_LIANJING trim=1 casts=8 total=40 changed=0 reset=1 x=-30400 y=0")+
+             line(1,"JC_ENTRY pose_ms=101.000 ready=1 x=-30400 y=0"))
+        samples={0:120,2:754,6:320}
+        log+="".join(line(122+i,f"JC_ENTRY tick={i} interval_ms={samples.get(i,20)}.000") for i in range(-10,21))
+        log+="LogExit: Exiting."
+        self.assertEqual(yuyin_check.entry(log,True)[-4:],(20,120,754,1554))
+        for changed in (log.replace("tick=2 ","tick=1 "),log.replace("save=0","save=1"),
+                        log.replace("pose_ms=101","pose_ms=151"),log.replace("other_ms=0","other_ms=2"),
+                        log.replace("deferred=26","deferred=0"),log.replace("visit=0","visit=1")):
+            with self.assertRaises(ValueError):
+                yuyin_check.entry(changed,True)
+
+    def test_gate_visibility(self):
+        log=(line(1,"JC_YUYIN staged=1 casts=8 deferred=26")
+             + line(1,"JC_LIANJING trim=1 casts=8 total=40 changed=0 reset=1")
+             + line(45,"JC_YUYIN_WAKE count=2 x=-29001 y=0")
+             + line(320,"JC_YUYIN_WAKE count=24 x=-21230 y=300")
+             + line(802,"JC_WALK_COMPLETE"))
+        check.inspect_gate_visibility("gate",log)
+        for bad in (log.replace("deferred=26","deferred=33"),log.replace("changed=0","changed=32"),
+                    log.replace("casts=8 deferred","casts=9 deferred"),log.replace("count=24","count=25"),
+                    log.replace("count=24","count=23"),
+                    log.replace("JC_YUYIN_WAKE","missing"),log.replace("staged=1","staged=0")):
+            with self.assertRaises(ValueError):
+                check.inspect_gate_visibility("bad",bad)
+
     def test_puji(self):
         walk=(CYPRESS + ROUTE).replace("1173524","1635706")
         check.inspect_garden("north bank",walk,("walk","court"),puji=True)

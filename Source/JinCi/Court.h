@@ -285,6 +285,8 @@ private:
 #if !UE_BUILD_SHIPPING
     bool MeasureBench=false;
     bool TilePair=false,CrownPair=false;
+    int32 EntryProbe=INDEX_NONE;
+    double EntryClock=0.;
     bool WaterPair=false,ShadowPair=false,CanopyPair=false,PaperPair=false,RoofPair=false,TrackPair=false,ProfileTrim=false;
 #endif
     int32 Stage=0, TestInput=0;
