@@ -24,6 +24,9 @@ public:
     void Refresh(bool Approach, bool Enabled, bool Fast);
     void UpdateCanopies(FVector Eye,double Fov,bool Enabled);
     void UpdateWalkShadows(FVector Eye,bool Trim);
+#if !UE_BUILD_SHIPPING
+    void ProfileCrown(int32 Frame,bool Layered);
+#endif
 
 private:
     bool EnsureZone(bool Approach, bool Fast);

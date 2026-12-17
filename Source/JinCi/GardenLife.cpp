@@ -72,11 +72,37 @@ namespace JinCiGarden
         // Build once after centring the near mesh, using its exact local
         // coordinates and bounds. A narrow crown seen edge-on must not vanish.
         FProcMeshSection Distant;
+
+        // Only corners 2 and 6 belong to a single triangle in the 3x3 fan.
+        // Sliding along the outer edge preserves the plane and UV mapping.
+        static double InsetU(int32 Corner,bool Pine)
+        {
+            if (Corner==2) return Pine ? .72 : .94;
+            if (Corner==6) return Pine ? .36 : .23;
+            return .5*(Corner%3);
+        }
+        static void InsetCorner(FProcMeshVertex* V,int32 Corner,int32 Axis)
+        {
+            auto& A=V[Corner];
+            const auto& B=V[Axis];
+            const double U=InsetU(Corner,A.Color.A==255);
+            const double T=2.*FMath::Abs(A.UV0.X-U);
+            A.Position=FMath::Lerp(A.Position,B.Position,T);
+            A.Normal=FMath::Lerp(A.Normal,B.Normal,T).GetSafeNormal();
+            const FVector X=FMath::Lerp(A.Tangent.TangentX,B.Tangent.TangentX,T);
+            A.Tangent.TangentX=(X-A.Normal*FVector::DotProduct(A.Normal,X)).GetSafeNormal();
+            // Colours are already linear UNorm. Preserve the species tag in A.
+            auto Mix=[T](uint8 L,uint8 R){ return uint8(FMath::RoundToInt(L+(int32(R)-L)*T)); };
+            A.Color=FColor(Mix(A.Color.R,B.Color.R),Mix(A.Color.G,B.Color.G),
+                Mix(A.Color.B,B.Color.B),A.Color.A);
+            A.UV0.X=U;
+        }
+
         void PrepareCanopy()
         {
             if (!Variant().Yuancui) return;
             Distant.Reset();
-            const auto& Source=Section.ProcVertexBuffer;
+            auto& Source=Section.ProcVertexBuffer;
             const bool Autumn=Variant().Qiuzhi;
             if (!Autumn && !Source.ContainsByPredicate([](const FProcMeshVertex& V){return V.Color.A==255;})) return;
             Distant.bEnableCollision=false;
@@ -109,6 +135,12 @@ namespace JinCiGarden
                         Vertices.Add(V);
                     }
                 for (const int32 Offset:{0,4,3,0,1,4,1,5,4,1,2,5}) Indices.Add(Start+Offset);
+                if (Variant().Jianye && Folded)
+                {
+                    // Preserve the original distant mesh, bounds and wind V.
+                    InsetCorner(Source.GetData()+I,2,1);
+                    InsetCorner(Source.GetData()+I,6,7);
+                }
                 I+=Count;
             }
         }
@@ -2637,7 +2669,8 @@ AGardenLife::AGardenLife()
     const auto& Style=JinCiGarden::Variant();
     const TCHAR* LeafMaterial=Style.Quanting ? TEXT("/Game/Quanting/M_QuantingLeaf") :
         Style.Qingbo ? TEXT("/Game/Qingbo/M_QingboLeaf") : TEXT("/Game/Detail/Materials/M_Leaf");
-    const TCHAR* GroveMaterial=Style.Linting ? TEXT("/Game/Linting/M_LintingGrove") :
+    const TCHAR* GroveMaterial=Style.Xingmu ? TEXT("/Game/Xingmu/M_XingmuGrove") :
+        Style.Linting ? TEXT("/Game/Linting/M_LintingGrove") :
         Style.Baiyin ? TEXT("/Game/Baiyin/M_BaiyinGrove") : TEXT("/Game/Detail/Materials/M_Spray");
     const TCHAR* BarkMaterial=Style.Baigu ? TEXT("/Game/Baigu/M_BaiguBark") :
         Style.Linting ? TEXT("/Game/Linting/M_LintingBark") : TEXT("/Game/Detail/Materials/M_Bark");
@@ -2826,6 +2859,7 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast)
         if (Style.Taigen)
             UE_LOG(LogTemp,Display,TEXT("JC_TAIGEN trees=%d faces=%d invalid=%d"),int(FMath::CountBits(RootMask)),RootFaces,BadRoots);
         UE_LOG(LogTemp,Display,TEXT("JC_BAIYIN_GROVE material=%s"),*Pigments[1]->GetName());
+        if (Style.Jianye) UE_LOG(LogTemp,Display,TEXT("JC_JIANYE active=1 beds=%d"),Canopies.Num());
         UE_LOG(LogTemp,Display,TEXT("JC_LINTING_BARK material=%s"),*Pigments[2]->GetName());
     }
 #if !UE_BUILD_SHIPPING
@@ -2896,7 +2930,8 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast)
                         const auto& V=Vertices[K+J];
                         if (V.Color.A!=Alpha || V.Position.ContainsNaN() || !V.Normal.IsNormalized() ||
                             !V.Tangent.TangentX.IsNormalized() ||
-                            V.UV0!=FVector2D(.5*(J%3),1.-double(J/3)/(Rows-1))) ++Invalid;
+                            V.UV0!=FVector2D(Style.Jianye ? FBatch::InsetU(J,Alpha==255) : .5*(J%3),
+                                1.-double(J/3)/(Rows-1))) ++Invalid;
                     }
                     if (Arched)
                     {
@@ -2943,6 +2978,8 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast)
                 UE_LOG(LogTemp,Display,TEXT("JC_SHUYING bark=%d invalid=%d"),Faces,Bad);
             }
             UE_LOG(LogTemp,Display,TEXT("JC_LINTING_CROWN evergreen=%d gold=%d invalid=%d"),Evergreen,Golden,Invalid);
+            if (Style.Jianye)
+                UE_LOG(LogTemp,Display,TEXT("JC_JIANYE clipped=%d invalid=%d"),2*(Evergreen+Golden),Invalid);
         }
         if (Style.Hanfang)
         {
@@ -3403,6 +3440,41 @@ void AGardenLife::UpdateWalkShadows(FVector Eye,bool Trim)
             int(Trim),Active,WalkCasters.Num(),Changed,int(Reset),Eye.X,Eye.Y);
 #endif
 }
+
+#if !UE_BUILD_SHIPPING
+void AGardenLife::ProfileCrown(int32 Frame,bool Layered)
+{
+    // Refresh registers the approach during the first tick. Warm the old
+    // material on tick two, well before the first measured block at 120.
+    if (Frame!=1 && Frame!=60 && (Frame<120 || Frame>=920 || (Frame-120)%100!=0)) return;
+    if (Canopies.Num()!=JinCiGarden::WalkBeds || !JinCiGarden::Variant().Xingmu)
+    {
+        UE_LOG(LogTemp,Error,TEXT("JC_FAIL missing crown layers"));
+        return;
+    }
+    auto* Selected=Layered ? Pigments[1].Get() : LoadObject<UMaterialInterface>(
+        nullptr,TEXT("/Game/Linting/M_LintingGrove.M_LintingGrove"));
+    if (!Selected)
+    {
+        UE_LOG(LogTemp,Error,TEXT("JC_FAIL missing crown material"));
+        return;
+    }
+    int32 Bound=0,Far=0;
+    for (int32 Index:Canopies)
+    {
+        auto* Patch=WalkPatches[Index].Get();
+        Far+=int32(Patch->IsMeshSectionVisible(1));
+        for (int32 Section=0;Section<2;++Section)
+        {
+            if (Patch->GetMaterial(Section)!=Selected) Patch->SetMaterial(Section,Selected);
+            if (Patch->GetMaterial(Section)==Selected) ++Bound;
+        }
+    }
+    if (Frame>=120)
+        UE_LOG(LogTemp,Display,TEXT("JC_XINGMU_PAIR block=%d material=%s bound=%d far=%d"),
+            (Frame-120)/100,*Selected->GetName(),Bound,Far);
+}
+#endif
 
 // Switch only the visible section of an existing component. The renderer
 // reads the same selection for base pass and shadows, without a second caster.

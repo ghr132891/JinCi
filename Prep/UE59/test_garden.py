@@ -241,6 +241,7 @@ class GardenTest(unittest.TestCase):
         body = body.replace("1173524", "1608346").replace("75156", "126108")
         reeds = line(1, "JC_YEJU stems=118 flowers=118 buds=118") + GRASS.replace("M_QiyeLeaf", "M_YejuLeaf").replace("2870","3010") + line(1, "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=165")
         reflection = SHOAL.replace("M_XiliWater", "M_QiuyingWater") + line(1, "JC_QIUYING pools=9 profile=1281x3 material=M_QiuyingWater")
+        reflection+=line(1, "JC_JIANYE active=1 beds=10")
         path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (reflection + PAVING + STREAMS + ROOTS + reeds + APRON + ROOFS + LAMPS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
         return path
 
@@ -478,6 +479,14 @@ class GardenTest(unittest.TestCase):
         for missing in ("", *PAVING.splitlines()):
             with self.assertRaises(ValueError):
                 check.inspect_paving("walk", missing)
+
+    def test_canopy_array_is_opt_in(self):
+        layers=SPRINGS.replace("M_LintingGrove","M_XingmuGrove")
+        check.inspect_springs("layers",layers,xingmu=True)
+        with self.assertRaisesRegex(ValueError,"树冠材质"):
+            check.inspect_springs("original",layers)
+        with self.assertRaisesRegex(ValueError,"树冠材质"):
+            check.inspect_springs("layers",SPRINGS,xingmu=True)
 
     def test_springs(self):
         check.inspect_springs("walk", SPRINGS)

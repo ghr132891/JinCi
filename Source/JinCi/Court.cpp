@@ -1376,6 +1376,7 @@ void ACourtRunner::BeginPlay()
             OpenApproach(false);
             if (auto* PC=Cast<APlayerController>(Controller))
                 if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+            CrownPair=FParse::Param(FCommandLine::Get(),TEXT("JinCiXingmuPair"));
             TilePair=FParse::Param(FCommandLine::Get(),TEXT("JinCiTingwaPair"));
             WaterPair=FParse::Param(FCommandLine::Get(),TEXT("JinCiWaterPair"));
             ShadowPair=FParse::Param(FCommandLine::Get(),TEXT("JinCiShadowPair"));
@@ -3033,6 +3034,11 @@ void ACourtRunner::Tick(float Dt)
     }
     else if (FixedView && MirrorSamples.Num()==2)
         ATempleWalk::ProfileWater(TestInput++,ProfileSheet.Get(),MirrorSamples[0].Get(),MirrorSamples[1].Get());
+    if (FixedView && CrownPair && WalkIn && Garden)
+    {
+        const bool Layered=WalkIn->ProfileApron(TestInput,true);
+        Garden->ProfileCrown(TestInput++,Layered);
+    }
     if (FixedView && TilePair && WalkIn) WalkIn->ProfileTiles(TestInput++);
     if (FixedView && MeasureBench && WalkIn && !WalkIn->Measure().Busy)
         WalkIn->StartMeasure();
@@ -3896,6 +3902,8 @@ void ACourtRunner::TakeProof(float Dt)
     if ((Stage>=475 && Stage<=478) || Stage==480)
     {
         const bool GinkgoStudy=Stage==480;
+        const bool TrimStudy=GinkgoStudy && FParse::Param(FCommandLine::Get(),TEXT("JinCiJianyeStudy"));
+        const bool LayerStudy=GinkgoStudy && FParse::Param(FCommandLine::Get(),TEXT("JinCiXingmuStudy"));
         const bool BankStudy=GinkgoStudy && FParse::Param(FCommandLine::Get(),TEXT("JinCiAnpuStudy"));
         const bool ReflectionStudy=GinkgoStudy && !BankStudy && FParse::Param(FCommandLine::Get(),TEXT("JinCiXingyingStudy"));
         auto* PC=CastChecked<APlayerController>(Controller);
@@ -3927,11 +3935,11 @@ void ACourtRunner::TakeProof(float Dt)
         const bool TimberStudy=Stage==476;
         const bool PineStudy=Stage==477;
         const bool BedStudy=Stage==478;
-        const TCHAR* Series=BankStudy ? TEXT("Anpu") : ReflectionStudy ? TEXT("Xingying") : GinkgoStudy ? TEXT("Xingshao") : BedStudy ? TEXT("Rongtai") : PineStudy ? TEXT("Baishao") :
+        const TCHAR* Series=TrimStudy ? TEXT("Jianye") : LayerStudy ? TEXT("Xingmu") : BankStudy ? TEXT("Anpu") : ReflectionStudy ? TEXT("Xingying") : GinkgoStudy ? TEXT("Xingshao") : BedStudy ? TEXT("Rongtai") : PineStudy ? TEXT("Baishao") :
             TimberStudy ? TEXT("Chengyan") : TEXT("Quanyi");
         const FString Tag=FString(Series).ToUpper();
         const auto& Edition=JinCiGarden::Variant();
-        const bool New=BankStudy ? Edition.Anpu : ReflectionStudy ? Edition.Xingying : GinkgoStudy ? Edition.Xingshao : BedStudy ? Edition.Rongtai : PineStudy ? Edition.Baishao :
+        const bool New=TrimStudy ? Edition.Jianye : LayerStudy ? Edition.Xingmu : BankStudy ? Edition.Anpu : ReflectionStudy ? Edition.Xingying : GinkgoStudy ? Edition.Xingshao : BedStudy ? Edition.Rongtai : PineStudy ? Edition.Baishao :
             TimberStudy ? Edition.Chengyan : Edition.Quanyi;
         const auto Folder=FPaths::ProjectSavedDir()/Series/(New ? TEXT("after") : TEXT("before"));
         if (Shot==4 && Step>32)

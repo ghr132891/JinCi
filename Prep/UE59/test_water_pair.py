@@ -9,6 +9,28 @@ import water_pair as pair
 
 
 class PairedCaptureTests(unittest.TestCase):
+    def test_crown_slots(self):
+        log='LogInit: Command Line: -JinCiBench -JinCiQuantingBench -JinCiQiuzhiBench -JinCiXingmuPair -csvGpuStats\n'
+        for i,mode in enumerate(pair.ORDER):
+            log+=f'JC_WATER_PAIR block={i} mode={mode} bound=1 material=M_Water\n'
+            name='M_XingmuGrove' if mode else 'M_LintingGrove'
+            log+=f'JC_XINGMU_PAIR block={i} material={name} bound=20 far=6\n'
+        pair.verify_crown(log)
+        pair.verify_crown(log.replace('-csvGpuStats','-JinCiFrameOnly'))
+        for a,b in (('M_Water','M_Other'),('bound=20','bound=19'),('far=6','far=7'),
+                    ('M_XingmuGrove','M_LintingGrove'),('block=4','block=3'),
+                    ('-csvGpuStats','-csvGpuStats -JinCiCanopyPair'),
+                    ('-csvGpuStats','-csvGpuStats -JinCiOldAnpu')):
+            with self.assertRaises(AssertionError):
+                pair.verify_crown(log.replace(a,b,1))
+        pose=[-15759.,5510.,3841.,.6604,-.7254,.1941,-.1306,.1435,.981]
+        pair.verify_views([[pose]*72 for _ in pair.ORDER],False,crown=True)
+        for axis in (0,5):
+            pose[axis]+=.1
+            with self.assertRaises(AssertionError):
+                pair.verify_views([[pose]*72 for _ in pair.ORDER],False,crown=True)
+            pose[axis]-=.1
+
     def test_listening_tiles(self):
         log='LogInit: Command Line: -JinCiBench -JinCiQuantingBench -JinCiTingwaBench -JinCiTingwaPair -csvGpuStats\n'
         for i,mode in enumerate(pair.ORDER):

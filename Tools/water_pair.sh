@@ -25,6 +25,7 @@ case "${2:-water}" in
     margin|margin-frame) args=(-JinCiBankPair -JinCiOldXibai); view=(-JinCiTaitingBench); out=Saved/Fenan ;;
     bed|bed-frame) args=(-JinCiBedPair -JinCiOldFenan); view=(-JinCiTingpuBench -JinCiZesuiBench); out=Saved/Qianhen ;;
     mirror) args=(-JinCiMirrorPair); view=(-JinCiLianboBench -JinCiOldGongji); out=Saved/Shoulan ;;
+    xingmu|xingmu-frame) args=(-JinCiXingmuPair); view=(-JinCiQuantingBench -JinCiQiuzhiBench); out=Saved/Xingmu ;;
     tongqin|tongqin-frame) args=(-JinCiTingwaPair -JinCiTongqinBench -JinCiOldXingshao); view=(-JinCiQuantingBench -JinCiTingwaBench); out=Saved/Tongqin ;;
     tingwa|tingwa-frame) args=(-JinCiTingwaPair -JinCiOldTongqin); view=(-JinCiQuantingBench -JinCiTingwaBench); out=Saved/TilePair ;;
     water) args=(-JinCiWaterPair) ;;
@@ -36,11 +37,11 @@ case "${2:-water}" in
     avenue) args=(-JinCiRoofPair -JinCiTrackPair); out=Saved/Yanying ;;
     paper) args=(-JinCiPaperPair); out=Saved/Yingling ;;
     crossing) args=(-JinCiPaperPair -JinCiTrackPair); out=Saved/Yingling ;;
-    *) echo 'Use tongqin, tongqin-frame, tingwa, tingwa-frame, yinlin, yinlin-frame, dongbai, dongbai-frame, qingwu, qingwu-frame, wangchi, wangchi-frame, chuiman, chuiman-frame, xilan, xilan-frame, yunbai, yunbai-frame, zhiya, zhiya-frame, xiye, xiye-frame, genpan, genpan-frame, cezhi, cezhi-frame, west, west-frame, bank, bank-frame, margin, margin-frame, bed, bed-frame, mirror, water, shadows, track, canopy, walk, paper, crossing, roof or avenue'; exit 2 ;;
+    *) echo 'Use xingmu, xingmu-frame, tongqin, tongqin-frame, tingwa, tingwa-frame, yinlin, yinlin-frame, dongbai, dongbai-frame, qingwu, qingwu-frame, wangchi, wangchi-frame, chuiman, chuiman-frame, xilan, xilan-frame, yunbai, yunbai-frame, zhiya, zhiya-frame, xiye, xiye-frame, genpan, genpan-frame, cezhi, cezhi-frame, west, west-frame, bank, bank-frame, margin, margin-frame, bed, bed-frame, mirror, water, shadows, track, canopy, walk, paper, crossing, roof or avenue'; exit 2 ;;
 esac
 if [[ $out == Saved/Yingling ]]; then args+=(-JinCiOldYanying)
 elif [[ $out == Saved/Yanying ]]; then args+=(-JinCiOldYuyuan)
-elif [[ $out != Saved/Tongqin && $out != Saved/TilePair && $out != Saved/Shoulan && $out != Saved/Qianhen && $out != Saved/Fenan && $out != Saved/Xibai && $out != Saved/Cezhi && $out != Saved/Genpan && $out != Saved/Xiye && $out != Saved/Zhiya && $out != Saved/Yunbai && $out != Saved/Xilan && $out != Saved/Chuiman && $out != Saved/Wangchi && $out != Saved/Qingwu && $out != Saved/Dongbai && $out != Saved/Yinlin ]]; then args+=(-JinCiOldYingling)
+elif [[ $out != Saved/Xingmu && $out != Saved/Tongqin && $out != Saved/TilePair && $out != Saved/Shoulan && $out != Saved/Qianhen && $out != Saved/Fenan && $out != Saved/Xibai && $out != Saved/Cezhi && $out != Saved/Genpan && $out != Saved/Xiye && $out != Saved/Zhiya && $out != Saved/Yunbai && $out != Saved/Xilan && $out != Saved/Chuiman && $out != Saved/Wangchi && $out != Saved/Qingwu && $out != Saved/Dongbai && $out != Saved/Yinlin ]]; then args+=(-JinCiOldYingling)
 fi
 if [[ ${2:-water} == *-frame ]]; then args+=(-JinCiFrameOnly); else args+=(-csvGpuStats); fi
 mkdir -p "$out"

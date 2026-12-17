@@ -268,7 +268,7 @@ def inspect_quanyi(name,text,*,enabled=True):
             f"{name} 南院量泉池的材质、范围或反射绑定异常")
 
 
-def inspect_springs(name, text, *, edition="Baigu"):
+def inspect_springs(name, text, *, edition="Baigu", xingmu=False):
     landscape = edition in ("Yunbo", "Yanbo", "Qiuying")
     shoal = landscape or edition == "Xili"
     profiles = re.findall(r"JC_(?:YUNBO|YANBO|QIUYING) [^\r\n]+", text)
@@ -296,7 +296,7 @@ def inspect_springs(name, text, *, edition="Baigu"):
     legacy = edition == "Qingbo"
     modern = edition in ("Baiyin", "Linting")
     tree = "SM_BaiyinCypress" if modern else "SM_QingboCypress"
-    grove = f"M_{edition}Grove" if modern else "M_Spray"
+    grove = "M_XingmuGrove" if xingmu else f"M_{edition}Grove" if modern else "M_Spray"
     trees = re.findall(r"JC_QINGBO_TREES model=[^\r\n]+", text)
     placements = re.findall(r"JC_BAIYIN_TREES [^\r\n]+", text)
     require(trees and set(trees) == {f"JC_QINGBO_TREES model={tree}"} and
@@ -361,6 +361,8 @@ def inspect_log(name, *markers, zones=("walk", "court")):
         inspect_roots(name, text)
         inspect_grass(name, text, puying=True, yeju=True, rongtai=True)
         inspect_springs(name, text, edition="Qiuying")
+        require(re.findall(r"JC_JIANYE active=[^\r\n]+",text)==["JC_JIANYE active=1 beds=10"],
+                f"{name} 近景叶簇裁剪或分区数量异常")
         if name in ("run","sneak","proof"):
             inspect_quanyi(name,text)
             inspect_chengyan(name,text)

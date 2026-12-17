@@ -3277,3 +3277,31 @@ bash Tools/benchmark.sh AnpuCourt03 anpu
 bash Tools/benchmark.sh AnpuTree03 xingshao
 bash Tools/benchmark.sh AnpuBank03 anpucrown
 ```
+
+## 1.134 剪叶 · 北院树冠的透明边角
+
+2026 年 12 月 17 日，UE 5.9 Mac Development，Metal，1920 × 1080。复用 1.132 的听瓦碑旁树冠机位 (−15759, 5510, 3841) 厘米，目标 (−15058, 4740, 4047)，水平视野 60 度。两版采用 1.133 岸蒲和相同的林汀树冠材质。每轮独立启动，记录 520 帧，跳过开头 120 帧。
+
+| 顺序 | 平均帧时 ms | 帧 / 秒 | P95 ms | GPU ms | 游戏线程 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 原版 Old01 | 18.76 | 53.31 | 20.25 | 18.26 | 1.25 |
+| 剪叶 Trim01 | 18.74 | 53.35 | 19.91 | 18.26 | 1.25 |
+| 剪叶 Trim02 | 18.87 | 52.99 | 20.26 | 18.38 | 1.27 |
+| 原版 Old02 | 18.83 | 53.11 | 20.10 | 18.33 | 1.25 |
+
+剪叶两轮平均多用约 0.01 毫秒，低于独立进程之间的波动。新版仍超过 60 帧/秒的 16.67 毫秒预算。另开分项计时，取两次录制相同位置且四项时间戳均有效的 393 帧。全场景基础绘制由 5.023 变为 5.137 毫秒，阴影深度由 3.352 变为 3.442 毫秒，速度缓冲绘制由 1.478 变为 1.506 毫秒，深度预通道均为 1.347 毫秒。不能把纹理坐标面积减少直接换算为 GPU 性能提升。
+
+复拍前后各 360 帧，统计每帧任一颜色通道相差至少 10 级的像素占比。四个镜头中各自最大值为步道 0.0041% 以内、树冠 0.0151% 以内、树下横移 0.0545% 以内、隔池 0.0123% 以内。十组近景叶簇以外的三十组网格和远景校验值一致。
+
+### 杏幕材质实验
+
+原始数组默认关闭多级纹理，南院近 6.74% 的像素超过差异阈值。将数组的多级纹理设置改为与两张源遮罩一致后，通过同机位观感检查，树下横移仍有一帧约 1.25% 的像素达到差异阈值。该实验保持开发开关关闭。旧数组的性能采集不用于评价新版。复测以下命令时换用新的标签，最后两条使用同一进程的八段交替采样，仅切换材质。
+
+```bash
+bash Tools/benchmark.sh JianyeOld03 anpucrown
+bash Tools/benchmark.sh JianyeTrim03 jianye
+JINCI_BENCH_GPU=1 bash Tools/benchmark.sh JianyeOldGPU02 anpucrown
+JINCI_BENCH_GPU=1 bash Tools/benchmark.sh JianyeTrimGPU02 jianye
+bash Tools/water_pair.sh Frame05 xingmu-frame
+bash Tools/water_pair.sh GPU04 xingmu
+```

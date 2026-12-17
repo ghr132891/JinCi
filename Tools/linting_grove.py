@@ -41,25 +41,40 @@ def fans(apply):
     return tex
 
 
-def crown(scales, gold):
+def crown(scales, gold, *, layers=None):
     g.mat.set_editor_property('two_sided',True)
     g.mat.set_editor_property('shading_model',baiyin.foliage)
     g.mat.set_editor_property('blend_mode',u.BlendMode.BLEND_MASKED)
     g.mat.set_editor_property('opacity_mask_clip_value',.36)
     uv = g.node('TextureCoordinate',-2420,-407)
     dye = g.node('VertexColor',-2420,-118)
+    if layers is None:
+        packed = sample_pair(uv,dye,scales,gold)
+    else:
+        tree = g.node('TextureObject',-2420,-890,texture=layers,
+                      sampler_type=u.MaterialSamplerType.SAMPLERTYPE_MASKS)
+        packed = g.code('Crown layers, fan zero and conifer one',"""
+return Texture2DArraySample(Leaves,LeavesSampler,float3(UV.xy,Evergreen));
+""",-1860,-821,4,UV=uv,Evergreen=(dye,'A'),Leaves=tree)
+    finish_crown(uv,dye,packed)
+
+
+def sample_pair(uv,dye,scales,gold):
     pine = g.node('TextureObject',-2420,-1130,texture=scales,
                   sampler_type=u.MaterialSamplerType.SAMPLERTYPE_MASKS)
     fan = g.node('TextureObject',-2420,-781,texture=gold,
                  sampler_type=u.MaterialSamplerType.SAMPLERTYPE_MASKS)
     # Gradients are evaluated before branching. Each primitive only needs
     # one RGBA sample, and the choice cannot change midway across a leaf.
-    packed = g.code('Green scales or autumn fans',"""
+    return g.code('Green scales or autumn fans',"""
 float2 dx=ddx(UV.xy), dy=ddy(UV.xy);
 [branch] if (Evergreen>.5)
     return Texture2DSampleGrad(Scales,ScalesSampler,UV.xy,dx,dy);
 return Texture2DSampleGrad(Fans,FansSampler,UV.xy,dx,dy);
 """,-1860,-821,4,UV=uv,Evergreen=(dye,'A'),Scales=pine,Fans=fan)
+
+
+def finish_crown(uv,dye,packed):
     g.output(g.code('Keep holes between tips as the mip levels merge',"""
 float t=saturate(1.-UV.y);
 float footprint=max(fwidth(UV.x),fwidth(UV.y));

@@ -10,9 +10,13 @@ parser=argparse.ArgumentParser()
 group=parser.add_mutually_exclusive_group()
 group.add_argument('--xingying',action='store_true')
 group.add_argument('--anpu',action='store_true')
+group.add_argument('--xingmu',action='store_true')
+group.add_argument('--jianye',action='store_true')
 args=parser.parse_args()
+trim=args.jianye
+layers=args.xingmu
 pond,bank=args.xingying,args.anpu
-series='Anpu' if bank else 'Xingying' if pond else 'Xingshao'
+series='Jianye' if trim else 'Xingmu' if layers else 'Anpu' if bank else 'Xingying' if pond else 'Xingshao'
 base=Path(__file__).resolve().parents[1]/'Saved'/series
 eyes=[(-16090.682,5617.680,3766.247),(-15759,5510,3841),(-15404,5067,3950),
       (-13550,3860,3780),(-15800,-5310,3790)]
@@ -23,18 +27,19 @@ if bank:
     eyes=[(-14490.028,5410.557,3884.130),(-13692,4540,3660),(-13326,3466,3690),
           (-11150,4130,3733),(-14210,-4130,3725)]
 beds={}
+far={}
 for side in ('before','after'):
-    new=pond or bank or side=='after'
-    fringe=bank and side=='after'
+    new=trim or layers or pond or bank or side=='after'
+    fringe=trim or layers or (bank and side=='after')
     log=(base/(side+'.log')).read_text(errors='replace')
     assert f'JC_{series.upper()}_END frames=360 control=1' in log and 'LogExit: Exiting.' in log
     assert not re.search(r'JC_FAIL|: Error:|Fatal error:|Failed to compile Material',log)
     assert 'JC_LIGHT region=approach sun=9.05 yaw=34.0 csm=14600 ao=68' in log
     qa.inspect_tingwa(side,log,tongqin=True)
-    qa.inspect_xingying(side,log,enabled=bank or (pond and side=='after'),anpu=fringe)
+    qa.inspect_xingying(side,log,enabled=trim or layers or bank or (pond and side=='after'),anpu=fringe)
     qa.inspect_range(side,log)
     qa.inspect_walls(side,log)
-    qa.inspect_springs(side,log,edition='Qiuying')
+    qa.inspect_springs(side,log,edition='Qiuying',xingmu=layers and side=='after')
     qa.inspect_quanyi(side,log)
     qa.inspect_chengyan(side,log)
     qa.inspect_garden(side,log,('walk',),yeju=True,baishao=True,rongtai=True,xingshao=new,anpu=fringe)
@@ -43,6 +48,10 @@ for side in ('before','after'):
     assert f'JC_SHUYING bark={170352 if new else 168672} invalid=0' in log
     assert 'JC_LINTING_CROWN evergreen=15120 gold=6720 invalid=0' in log
     assert re.search(r'JC_YUANCUI_CHECK beds=10 verts=131040 far=87360 near=174720 .* invalid=0',log)
+    far[side]=re.search(r'JC_YUANCUI_CHECK [^\r\n]+ hash=(\w+) invalid=0',log)[1]
+    if trim:
+        cuts=re.findall(r'JC_JIANYE clipped=(\d+) invalid=(\d+)',log)
+        assert cuts==([('43680','0')] if side=='after' else []),cuts
     mesh=re.findall(r'JC_BED_CHECK walk (\d+) verts=(\d+) indices=(\d+) hash=(\w+) .*collision=0',log)
     beds[side]={int(i):(int(v),int(k),h) for i,v,k,h in mesh}
     assert len(mesh)==40 and set(beds[side])==set(range(40))
@@ -66,9 +75,23 @@ def read(side,name):
 
 
 changed=[i for i in range(40) if beds['before'][i]!=beds['after'][i]]
-assert changed==([28] if bank else [] if pond else [29,30,31]),changed
+if layers or trim: assert far['before']==far['after']
+assert changed==(list(range(2,40,4)) if trim else [28] if bank else [] if pond or layers else [29,30,31]),changed
 print('changed batches',changed)
-assert (abs(read('before','South')-read('after','South')).max(axis=2)>=10).mean()<.001
+south=(abs(read('before','South')-read('after','South')).max(axis=2)>=10).mean()
+assert south<(.01 if layers or trim else .001),south
+if layers or trim:
+    for shot,label in enumerate(('path','crown','under','pond')):
+        samples=[]
+        for i in range(90):
+            frame=f'{series}_{shot*90+i:04d}'
+            diff=abs(read('before',frame)-read('after',frame))
+            samples.append((diff.mean(),(diff.max(axis=2)>=10).mean()))
+        avg,peak=np.mean(samples,axis=0),np.max(samples,axis=0)
+        print(label,'mean',avg,'worst',peak)
+        assert peak[0]<1.0 and peak[1]<.02
+    print(series,'passed, 720 frames and 2 south controls')
+    raise SystemExit(0)
 labels=('path','waterline','slide','across') if bank else ('pond','reflection','pan','close') if pond else ('approach','crown','underneath','across')
 for shot,label in enumerate(labels):
     diffs=[]

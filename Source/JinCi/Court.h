@@ -284,7 +284,7 @@ private:
     TArray<TObjectPtr<class UStaticMeshComponent>> Pieces;
 #if !UE_BUILD_SHIPPING
     bool MeasureBench=false;
-    bool TilePair=false;
+    bool TilePair=false,CrownPair=false;
     bool WaterPair=false,ShadowPair=false,CanopyPair=false,PaperPair=false,RoofPair=false,TrackPair=false,ProfileTrim=false;
 #endif
     int32 Stage=0, TestInput=0;
