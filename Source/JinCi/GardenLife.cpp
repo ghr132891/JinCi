@@ -11,6 +11,7 @@
 #include "Misc/Paths.h"
 #endif
 #include "Materials/MaterialInterface.h"
+#include "Engine/StaticMesh.h"
 #include "ProceduralMeshComponent.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -3578,6 +3579,32 @@ namespace JinCiGarden
         }
     }
 }
+
+#if WITH_EDITOR
+void AGardenLife::PrepareMenuMaterials(const UStaticMesh* Cypress) const
+{
+    // Request only the already loaded finishes in view. The editor game can
+    // otherwise draw the default grey material while waiting for first use.
+    if (!Initialized || !Cypress || !FApp::CanEverRender() || GIsEditor ||
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiOldCuise"))) return;
+    const double Start=FPlatformTime::Seconds();
+    int32 Queued=0;
+    auto Request=[&](UMaterialInterface* Mat)
+    {
+        if (Mat && !Mat->IsComplete() && !Mat->IsCompiling())
+        {
+            Mat->CacheShaders(EMaterialShaderPrecompileMode::Background);
+            ++Queued;
+        }
+    };
+    for (const auto& Slot:Cypress->GetStaticMaterials()) Request(Slot.MaterialInterface.Get());
+    // The doorway also frames the companion canopy. Leave ground cover
+    // and the smaller procedural trunks on the normal first-use path.
+    Request(Pigments[1].Get());
+    UE_LOG(LogTemp,Display,TEXT("JC_CUISE slots=%d canopy=%s queued=%d submit_ms=%.3f"),
+        Cypress->GetStaticMaterials().Num(),*Pigments[1]->GetName(),Queued,(FPlatformTime::Seconds()-Start)*1000.);
+}
+#endif
 
 void AGardenLife::PrepareWalk()
 {

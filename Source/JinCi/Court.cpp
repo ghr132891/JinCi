@@ -1591,7 +1591,15 @@ void ACourtRunner::BeginPlay()
     {
         OpenApproach(false);
         if (Testing) Stage=-1;
-        else ListJourneys(false);
+        else
+        {
+#if WITH_EDITOR && PLATFORM_MAC
+            // Only the initial journey list, never a return through the side gate.
+            if (WalkIn && !FixedView && IsValid(Garden) && IsValid(NotesActor))
+                Garden->PrepareMenuMaterials(NotesActor->CypressMesh());
+#endif
+            ListJourneys(false);
+        }
     }
 }
 

@@ -20,6 +20,9 @@ public:
     bool Build();
     bool Ready() const;
     void PrepareWalk();
+#if WITH_EDITOR
+    void PrepareMenuMaterials(const class UStaticMesh* Cypress) const;
+#endif
     void DiscardPreparedWalk() { PendingWalk.Reset(); }
     void Refresh(bool Approach, bool Enabled, bool Fast, FVector Eye, bool Trim);
     void UpdateCanopies(FVector Eye,double Fov,bool Enabled);

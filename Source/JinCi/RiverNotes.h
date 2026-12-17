@@ -29,6 +29,9 @@ public:
     ARiverNotes();
     bool Build();
     FTransform PaperPose() const;
+#if WITH_EDITOR
+    UStaticMesh* CypressMesh() const { return Shapes.IsValidIndex(2) ? Shapes[2].Get() : nullptr; }
+#endif
     void Refresh(const JinCi::Prologue& Pages,bool Approach,bool Low,float Clock);
 private:
     UPROPERTY()
