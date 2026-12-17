@@ -3904,7 +3904,8 @@ void ACourtRunner::TakeProof(float Dt)
         const bool GinkgoStudy=Stage==480;
         const bool TrimStudy=GinkgoStudy && FParse::Param(FCommandLine::Get(),TEXT("JinCiJianyeStudy"));
         const bool LayerStudy=GinkgoStudy && FParse::Param(FCommandLine::Get(),TEXT("JinCiXingmuStudy"));
-        const bool BankStudy=GinkgoStudy && FParse::Param(FCommandLine::Get(),TEXT("JinCiAnpuStudy"));
+        const bool PadStudy=GinkgoStudy && FParse::Param(FCommandLine::Get(),TEXT("JinCiLianmaiStudy"));
+        const bool BankStudy=PadStudy || (GinkgoStudy && FParse::Param(FCommandLine::Get(),TEXT("JinCiAnpuStudy")));
         const bool ReflectionStudy=GinkgoStudy && !BankStudy && FParse::Param(FCommandLine::Get(),TEXT("JinCiXingyingStudy"));
         auto* PC=CastChecked<APlayerController>(Controller);
         const int32 Frame=TestInput++-90;
@@ -3935,11 +3936,11 @@ void ACourtRunner::TakeProof(float Dt)
         const bool TimberStudy=Stage==476;
         const bool PineStudy=Stage==477;
         const bool BedStudy=Stage==478;
-        const TCHAR* Series=TrimStudy ? TEXT("Jianye") : LayerStudy ? TEXT("Xingmu") : BankStudy ? TEXT("Anpu") : ReflectionStudy ? TEXT("Xingying") : GinkgoStudy ? TEXT("Xingshao") : BedStudy ? TEXT("Rongtai") : PineStudy ? TEXT("Baishao") :
+        const TCHAR* Series=PadStudy ? TEXT("Lianmai") : TrimStudy ? TEXT("Jianye") : LayerStudy ? TEXT("Xingmu") : BankStudy ? TEXT("Anpu") : ReflectionStudy ? TEXT("Xingying") : GinkgoStudy ? TEXT("Xingshao") : BedStudy ? TEXT("Rongtai") : PineStudy ? TEXT("Baishao") :
             TimberStudy ? TEXT("Chengyan") : TEXT("Quanyi");
         const FString Tag=FString(Series).ToUpper();
         const auto& Edition=JinCiGarden::Variant();
-        const bool New=TrimStudy ? Edition.Jianye : LayerStudy ? Edition.Xingmu : BankStudy ? Edition.Anpu : ReflectionStudy ? Edition.Xingying : GinkgoStudy ? Edition.Xingshao : BedStudy ? Edition.Rongtai : PineStudy ? Edition.Baishao :
+        const bool New=PadStudy ? Edition.Lianmai : TrimStudy ? Edition.Jianye : LayerStudy ? Edition.Xingmu : BankStudy ? Edition.Anpu : ReflectionStudy ? Edition.Xingying : GinkgoStudy ? Edition.Xingshao : BedStudy ? Edition.Rongtai : PineStudy ? Edition.Baishao :
             TimberStudy ? Edition.Chengyan : Edition.Quanyi;
         const auto Folder=FPaths::ProjectSavedDir()/Series/(New ? TEXT("after") : TEXT("before"));
         if (Shot==4 && Step>32)
@@ -3988,12 +3989,14 @@ void ACourtRunner::TakeProof(float Dt)
         if ((TimberStudy || PineStudy || BedStudy || GinkgoStudy) && Shot==2)
         {
             const double T=FMath::SmoothStep(0.,89.,double(Step-32));
-            const FVector Eye=BankStudy ? FVector(-13326.+516.*T,3466.,3690.) :
+            const FVector Eye=PadStudy ? FVector(-13080.+144.*T,3420.,3676.) :
+                BankStudy ? FVector(-13326.+516.*T,3466.,3690.) :
                 ReflectionStudy ? FVector(-12010.,3850.+435.*T,3768.) :
                 GinkgoStudy ? FVector(-15404.-80.*T,5067.-231.*T,3950.) :
                 BedStudy ? FVector(-15303,-4910.+310.*T,3662.) :
                 PineStudy ? FVector(-15435,-5020.+450.*T,3847.) : FVector(-14400.+1020.*T,-8050.,4115.);
-            const FVector Aim=BankStudy ? FVector(-13064,3240,3622)-Eye :
+            const FVector Aim=PadStudy ? FVector(-13008,3327,3604)-Eye :
+                BankStudy ? FVector(-13064,3240,3622)-Eye :
                 ReflectionStudy ? FVector(-15058,4740,3170)-Eye :
                 GinkgoStudy ? FVector(-15156,4715,4125)-Eye :
                 BedStudy ? FVector(-15058,-4740,3624)-Eye :

@@ -12,11 +12,13 @@ group.add_argument('--xingying',action='store_true')
 group.add_argument('--anpu',action='store_true')
 group.add_argument('--xingmu',action='store_true')
 group.add_argument('--jianye',action='store_true')
+group.add_argument('--lianmai',action='store_true')
 args=parser.parse_args()
+pads=args.lianmai
 trim=args.jianye
 layers=args.xingmu
-pond,bank=args.xingying,args.anpu
-series='Jianye' if trim else 'Xingmu' if layers else 'Anpu' if bank else 'Xingying' if pond else 'Xingshao'
+pond,bank=args.xingying,args.anpu or pads
+series='Lianmai' if pads else 'Jianye' if trim else 'Xingmu' if layers else 'Anpu' if bank else 'Xingying' if pond else 'Xingshao'
 base=Path(__file__).resolve().parents[1]/'Saved'/series
 eyes=[(-16090.682,5617.680,3766.247),(-15759,5510,3841),(-15404,5067,3950),
       (-13550,3860,3780),(-15800,-5310,3790)]
@@ -26,36 +28,38 @@ if pond:
 if bank:
     eyes=[(-14490.028,5410.557,3884.130),(-13692,4540,3660),(-13326,3466,3690),
           (-11150,4130,3733),(-14210,-4130,3725)]
+if pads: eyes[2]=(-13080,3420,3676)
 beds={}
 far={}
 for side in ('before','after'):
     new=trim or layers or pond or bank or side=='after'
-    fringe=trim or layers or (bank and side=='after')
+    young=pads and side=='after'
+    fringe=pads or trim or layers or (bank and side=='after')
     log=(base/(side+'.log')).read_text(errors='replace')
     assert f'JC_{series.upper()}_END frames=360 control=1' in log and 'LogExit: Exiting.' in log
     assert not re.search(r'JC_FAIL|: Error:|Fatal error:|Failed to compile Material',log)
     assert 'JC_LIGHT region=approach sun=9.05 yaw=34.0 csm=14600 ao=68' in log
     qa.inspect_tingwa(side,log,tongqin=True)
-    qa.inspect_xingying(side,log,enabled=trim or layers or bank or (pond and side=='after'),anpu=fringe)
+    qa.inspect_xingying(side,log,enabled=trim or layers or bank or (pond and side=='after'),anpu=fringe,lianmai=young)
     qa.inspect_range(side,log)
     qa.inspect_walls(side,log)
     qa.inspect_springs(side,log,edition='Qiuying',xingmu=layers and side=='after')
     qa.inspect_quanyi(side,log)
     qa.inspect_chengyan(side,log)
-    qa.inspect_garden(side,log,('walk',),yeju=True,baishao=True,rongtai=True,xingshao=new,anpu=fringe)
+    qa.inspect_garden(side,log,('walk',),yeju=True,baishao=True,rongtai=True,xingshao=new,anpu=fringe,lianmai=young)
     qa.inspect_grass(side,log,puying=True,yeju=True,rongtai=True)
     assert f'JC_QINGLU_CHECK moving={612489 if fringe else 600393} moss=27828 invalid=0' in log
     assert f'JC_SHUYING bark={170352 if new else 168672} invalid=0' in log
     assert 'JC_LINTING_CROWN evergreen=15120 gold=6720 invalid=0' in log
     assert re.search(r'JC_YUANCUI_CHECK beds=10 verts=131040 far=87360 near=174720 .* invalid=0',log)
     far[side]=re.search(r'JC_YUANCUI_CHECK [^\r\n]+ hash=(\w+) invalid=0',log)[1]
-    if trim:
+    if trim or pads:
         cuts=re.findall(r'JC_JIANYE clipped=(\d+) invalid=(\d+)',log)
-        assert cuts==([('43680','0')] if side=='after' else []),cuts
+        assert cuts==([('43680','0')] if pads or side=='after' else []),cuts
     mesh=re.findall(r'JC_BED_CHECK walk (\d+) verts=(\d+) indices=(\d+) hash=(\w+) .*collision=0',log)
     beds[side]={int(i):(int(v),int(k),h) for i,v,k,h in mesh}
     assert len(mesh)==40 and set(beds[side])==set(range(40))
-    assert beds[side][28][:2]==((93676,312282) if fringe else (80548,256218))
+    assert beds[side][28][:2]==((99724,345978) if young else (93676,312282) if fringe else (80548,256218))
     assert beds[side][29][:2]==((60187,182364) if new else (41147,135324))
     assert beds[side][30][:2]==(27720,73920)
     assert beds[side][31][:2]==((18575,76032) if new else (16335,70992))
@@ -75,7 +79,7 @@ def read(side,name):
 
 
 changed=[i for i in range(40) if beds['before'][i]!=beds['after'][i]]
-if layers or trim: assert far['before']==far['after']
+if pads or layers or trim: assert far['before']==far['after']
 assert changed==(list(range(2,40,4)) if trim else [28] if bank else [] if pond or layers else [29,30,31]),changed
 print('changed batches',changed)
 south=(abs(read('before','South')-read('after','South')).max(axis=2)>=10).mean()
@@ -99,7 +103,24 @@ for shot,label in enumerate(labels):
         frame=f'{series}_{shot*90+index:04d}'
         old,new=(read(side,frame) for side in ('before','after'))
         changed=abs(old-new).max(axis=2)>=10
-        if bank:
+        if pads:
+            if shot==0:
+                assert changed[:130].mean()<.001 and changed[675:].mean()<.001
+            if shot==1:
+                assert changed[57:172,809:876].mean()<.01  # Listening stele.
+                assert changed[434:538,333:756].mean()<.01  # Reed roots.
+                assert changed[618:772,783:1122].mean()>.05
+            if shot==2:
+                assert .16<changed.mean()<.50
+                if index==45:
+                    # Open water between the pads, then all three vein hubs.
+                    for x,y in ((500,310),(331,300),(630,501),(957,358)):
+                        patch=np.s_[y-5:y+5,x-5:x+5]
+                        assert new[patch].mean()>old[patch].mean()+20
+                    assert changed[660:720,120:185].mean()<.01
+            if shot==3:
+                assert changed[476:722,410:725].mean()<.001  # Central reflection.
+        elif bank:
             if shot==0:
                 assert changed[:130].mean()<.001
                 assert changed[675:].mean()<.001  # Interaction and keyboard hints.
@@ -126,7 +147,12 @@ for shot,label in enumerate(labels):
             assert changed[479:626,269:358].mean()<.005  # Listening stele.
         diffs.append(changed.mean())
     print(label,'changed',np.round(diffs,4))
-    if bank:
+    if pads:
+        if shot in (0,3):
+            assert .0004<min(diffs) and max(diffs)<.004
+        elif shot==1:
+            assert .08<min(diffs) and max(diffs)<.18
+    elif bank:
         assert min(diffs)>(.03 if shot in (1,2) else .0005)
     elif pond:
         assert min(diffs)>.005

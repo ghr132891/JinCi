@@ -3305,3 +3305,27 @@ JINCI_BENCH_GPU=1 bash Tools/benchmark.sh JianyeTrimGPU02 jianye
 bash Tools/water_pair.sh Frame05 xingmu-frame
 bash Tools/water_pair.sh GPU04 xingmu
 ```
+
+## 1.135 莲脉 · 北池浮叶与水面接触
+
+2026 年 12 月 17 日，UE 5.9 Mac Development，Metal，1920 × 1080。沿用岸蒲机位 (−13692, 4540, 3660) 厘米，目标 (−13855, 4697, 3623)，水平视野 57 度。两版均启用剪叶，每轮独立启动，记录 520 帧并分析最后 400 帧。
+
+| 轮次 | 平均帧时 ms | 帧 / 秒 | P95 ms | GPU ms | 游戏线程 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 原浮叶 Old01 | 13.14 | 76.11 | 13.81 | 12.66 | 1.35 |
+| 莲脉 Court01 | 13.31 | 75.14 | 14.11 | 12.80 | 1.37 |
+| 莲脉 Court02 | 13.22 | 75.64 | 13.99 | 12.71 | 1.36 |
+| 原浮叶 Old02 | 13.21 | 75.70 | 14.01 | 12.72 | 1.36 |
+
+新版两轮平均帧时比原版增加约 0.09 毫秒，与新版两轮间的波动相当。新版 P95 最高 14.11 毫秒，低于 60 帧/秒对应的 16.67 毫秒。这组数据只覆盖固定近岸机位，无法单独归因于网格或水面材质，也不能代表整段游玩表现。
+
+步道植被仍为 40 组，共 1,619,578 个三角面。第 28 组地被新增 6,048 个顶点、11,232 个三角面，其余 39 组网格校验值一致。浮叶接触区域复用原有纹理，在每丛叶片附近计算三次距离。两版都保留 43,680 个近景叶簇的裁边和原有远景树冠。
+
+复测时为四次启动分别取未使用过的标签。
+
+```sh
+bash Tools/benchmark.sh LianmaiRepeatOld01 oldlianmai
+bash Tools/benchmark.sh LianmaiRepeatCourt01 lianmai
+bash Tools/benchmark.sh LianmaiRepeatCourt02 lianmai
+bash Tools/benchmark.sh LianmaiRepeatOld02 oldlianmai
+```

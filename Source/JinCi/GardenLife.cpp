@@ -2537,6 +2537,49 @@ namespace JinCiGarden
             }
         }
 
+        // A gently cupped blade with a slit between the two basal lobes.
+        // Paired rays flank each raised vein. The final ring turns back
+        // down to the water rather than ending in a flat polygon.
+        void FloatingPad(FVector P,double Radius,double Spin,int32 Age)
+        {
+            auto& Mesh=Layer[Ground];
+            const auto Green=Dye(Age==0 ? 0x839843 : Age<0 ? 0x4D8547 : 0x658F56);
+            const int32 Hub=Mesh.Vertex(P+Up*.08,Up,Dye(0xBAD26C));
+            constexpr double Bands[]={.12,.37,.68,.89,.989,1.};
+            constexpr double Offsets[]={0.,.095,.50,.905};
+            constexpr int32 Count=UE_ARRAY_COUNT(Bands);
+            const double Gap=.12+.055*FMath::Sin(Spin);
+            for (int32 I=0;I<=48;++I)
+            {
+                const double S=(I/4+Offsets[I%4])/12.;
+                const double A=Spin+Gap+S*(Turn-2.*Gap);
+                const FVector Axis=Rad(A);
+                const double Wave=.65*FMath::Sin(3.*A+Spin)+.35*FMath::Cos(7.*A-Spin);
+                const double Lobe=FMath::Sin(S*3.14159265);
+                const double Length=Radius*(.82+.18*Lobe+.034*Wave);
+                const bool Vein=I%4==0;
+                const double Fold=(I%4==1 ? 1. : I%4==3 ? -1. : 0.);
+                const int32 Row=Mesh.Section.ProcVertexBuffer.Num();
+                for (int32 J=0;J<Count;++J)
+                {
+                    const double R=Bands[J];
+                    const double Roll=J==4 ? .34 : J==5 ? -.06 : 0.;
+                    const FVector Ray=Rad(A+.056*R*FMath::Sin(Spin+A*2.));
+                    const double Height=.09+.26*R+.27*R*R*Wave+Roll+
+                        (Vein ? .095*(1.-R) : 0.)+.12*(1.-Lobe)*R;
+                    const FVector N=(Up-Ray*(.04+R*.12*Wave+(J==4 ? .24 : J==5 ? -.66 : 0.))+
+                        Side(Axis)*(.098*Fold*(1.-R))).GetSafeNormal();
+                    const float Bright=float(.89+.15*R+.10*Wave+.07*FMath::Sin(I*1.5+J*2.+Spin));
+                    auto Tint=Green*Bright;
+                    if (Vein) Tint*=FLinearColor(1.65f,1.36f,.92f);
+                    if (J>=4) Tint*=J==4 ? FLinearColor(1.56f,1.18f,.67f) : FLinearColor(.70f,.68f,.52f);
+                    Mesh.Vertex(P+Ray*(Length*R)+Up*Height,N,Tint);
+                    if (I && J) Mesh.Quad(Row-Count+J-1,Row-Count+J,Row+J,Row+J-1);
+                }
+                if (I) Mesh.Tri(Hub,Row-Count,Row);
+            }
+        }
+
         // Last pass in this bed, with no draws from the trees' random stream.
         // Progressively lower, amber outer leaves bend towards the water.
         void WaterFringe(FVector Centre)
@@ -2583,7 +2626,15 @@ namespace JinCiGarden
                 {
                     const FVector P=Base+Along*(Site.Spread*.61+K*29.)+
                         In*((K ? 76. : 98.)+Vary(-7.,7.))+Up*Vary(3.5,4.);
-                    Pad(P,Vary(9.,14.),Site.Drift*3+K,Dye(K ? 0x597840 : 0x789148));
+                    // Consume the same variations before moving on to the next clump.
+                    const double Radius=Vary(9.,14.);
+                    if (Variant().Lianmai)
+                    {
+                        const auto& Leaf=BankPads[K+1];
+                        const FVector Hub=Base+Along*(Site.Spread*.61+Leaf.Along)+In*Leaf.Inward+Up*3.36;
+                        FloatingPad(Hub,Leaf.Radius*(.81+.002*Site.Spread),Phase+Site.Drift*3.+K*2.17,K);
+                    }
+                    else Pad(P,Radius,Site.Drift*3+K,Dye(K ? 0x597840 : 0x789148));
                 }
             }
         }
@@ -3307,7 +3358,8 @@ void AGardenLife::PrepareWalk()
             auto& Layers=Bed->Layers;
             const int32 Budget=Size.Blades+(Variant().Qinglu ? 1850*(2+Size.Trees) : 0);
             const int32 Groups=Slot==7 && Variant().Anpu ? UE_ARRAY_COUNT(NorthBank) : 0;
-            Layers[Ground].Reserve(Budget+1641*Groups,3*Budget+7008*Groups);
+            const int32 Pads=Variant().Lianmai ? Groups*3 : 0;
+            Layers[Ground].Reserve(Budget+1641*Groups+252*Pads,3*Budget+7008*Groups+1404*Pads);
             const int32 Shrubs=Variant().Hanfang ? Size.Shrubs*4/3 : Size.Shrubs;
             const int32 NewSpurs=Slot==7 && Variant().Xingshao ? 280 : 0;
             Layers[Grove].Reserve(Shrubs+NewSpurs*68,3*Shrubs+NewSpurs*168);

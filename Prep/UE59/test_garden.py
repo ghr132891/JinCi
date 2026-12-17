@@ -238,7 +238,7 @@ class GardenTest(unittest.TestCase):
 
     def log(self, body, rig="JC_PILGRIM mesh=SK_ShenTingMingche collision=0", columns=COLUMNS):
         path = check.PROOF / "route.txt"
-        body = body.replace("1173524", "1608346").replace("75156", "126108")
+        body = body.replace("1173524", "1619578").replace("75156", "126108")
         reeds = line(1, "JC_YEJU stems=118 flowers=118 buds=118") + GRASS.replace("M_QiyeLeaf", "M_YejuLeaf").replace("2870","3010") + line(1, "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=165")
         reflection = SHOAL.replace("M_XiliWater", "M_QiuyingWater") + line(1, "JC_QIUYING pools=9 profile=1281x3 material=M_QiuyingWater")
         reflection+=line(1, "JC_JIANYE active=1 beds=10")
@@ -836,6 +836,18 @@ class GardenTest(unittest.TestCase):
                     asset.replace("M_XingyingWater","M_QiuyingWater")+walk):
             with self.assertRaisesRegex(ValueError,"北池银杏"):
                 check.inspect_xingying("invalid",bad)
+
+    def test_lianmai(self):
+        walk=line(2,"JC_TEMPLE_WALK pieces=1")
+        north=line(1,"JC_XINGYING pond=1 material=M_LianmaiWater")+walk
+        check.inspect_xingying("pads",north,lianmai=True)
+        for wrong in (north.replace("Lianmai","Anpu"),north.replace("pond=1","pond=2"),walk):
+            with self.assertRaises(ValueError):
+                check.inspect_xingying("pads",wrong,lianmai=True)
+        old=(CYPRESS + ROUTE).replace("1173524","1608346")
+        check.inspect_garden("pads",old.replace("1608346","1619578"),("walk","court"),lianmai=True)
+        with self.assertRaises(ValueError):
+            check.inspect_garden("missing",old,("walk","court"),lianmai=True)
 
     def test_anpu(self):
         walk=line(2,"JC_TEMPLE_WALK pieces=1")
