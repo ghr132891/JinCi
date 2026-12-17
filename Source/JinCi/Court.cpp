@@ -88,6 +88,17 @@ ACourtRunner::ACourtRunner()
     RitualPieces();
 }
 
+void ACourtRunner::CalcCamera(float DeltaTime,FMinimalViewInfo& OutResult)
+{
+    Super::CalcCamera(DeltaTime,OutResult);
+    // Frame the entrance beside the journey cards. Never move the gameplay
+    // spring arm or change where a returning player is looking.
+    if (!ContinueMenu || FromPlay || !WalkIn || FVector::DistSquared2D(GetActorLocation(),River::Gate)>40000.) return;
+    OutResult.Location=River::Gate+FVector(-220.,220.,290.);
+    OutResult.Rotation=FRotator(7.,-35.,0.);
+    OutResult.FOV=82.f;
+}
+
 // Add display meshes to the existing detail-map actors. Keep their cooked
 // collision, movement tags and original mesh assignments intact.
 static UStaticMeshComponent* PondDisplay(UStaticMeshComponent* Base,UStaticMesh* Mesh,bool Floating=false,

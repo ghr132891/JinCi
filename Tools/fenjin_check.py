@@ -35,7 +35,7 @@ def check(base,name,gate):
     require("JC_LIGHT region=approach sun=9.05 yaw=34.0 csm=14600 ao=68" in log,"Different lighting")
     probe.check_water(log)
     probe.verify_surfaces(log)
-    user_dir=None if gate else Path("Saved/Fenjin")/base.name/("User_"+name)
+    user_dir=None if gate else Path("Saved")/base.parent.name/base.name/("User_"+name)
     capture=probe.read_capture(log,user_dir=user_dir)
     columns,frames=capture
     if gate:

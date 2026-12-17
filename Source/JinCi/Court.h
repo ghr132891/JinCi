@@ -61,6 +61,7 @@ public:
     ACourtRunner();
     virtual void BeginPlay() override;
     virtual void Tick(float Dt) override;
+    virtual void CalcCamera(float DeltaTime,FMinimalViewInfo& OutResult) override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     virtual void Landed(const FHitResult& Hit) override;
 private:

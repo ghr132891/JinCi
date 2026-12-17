@@ -1,5 +1,6 @@
 #include "Court.h"
 #include "TempleWalk.h"
+#include "Camera/CameraTypes.h"
 #include "GameFramework/PlayerController.h"
 #include "InputKeyEventArgs.h"
 #include "Kismet/GameplayStatics.h"
@@ -47,6 +48,17 @@ void ACourtRunner::ArchiveStep(APlayerController& PC)
     if (SaveFailed) { Fail(); return; }
     if (!ArchiveRead)
     {
+        // The title framing must end on selection, even if the player
+        // immediately reopens the list and the overwrite confirmation.
+        if (Step<=5)
+        {
+            FMinimalViewInfo View,Follow;
+            CalcCamera(0.f,View);
+            Super::CalcCamera(0.f,Follow);
+            const bool Restored=View.Location.Equals(Follow.Location,.01) &&
+                View.Rotation.Equals(Follow.Rotation,.01) && View.FOV==Follow.FOV;
+            if (Step<2 ? (Restored || View.FOV!=82.f) : !Restored) { Fail(); return; }
+        }
         switch (Step)
         {
         case 0:

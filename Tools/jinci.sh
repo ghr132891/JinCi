@@ -15,6 +15,9 @@ case "${2:-detail}" in
   *) echo "Unknown map variant, use detail, surface, art or whitebox"; exit 2 ;;
 esac
 mkdir -p "$output"
+case "${1:-help}" in
+  play|court|palace|rafters|sanctum|archive|endings|test|sneak|proof) source Tools/standalone.sh ;;
+esac
 # The Mac editor may initialize with all shadows disabled. Match the game in detail previews.
 preview=''
 if [ "$level" = /Game/Maps/L_JinCi_Detail ]; then
@@ -41,13 +44,13 @@ case "${1:-help}" in
     entry=''
     if [ "$1" = sanctum ]; then
       case "${3:-3}" in 0|1|2|3) ;; *) echo "Expected preparation 0..3"; exit 2 ;; esac
-      "$ED" "$P" "$level" -game -JinCiSanctum "-JinCiMask=${3:-3}" -windowed -ResX=1400 -ResY=850 -NoSplash -NoLiveCoding -ModelContextProtocolPort=8600
+      "$ED" "$P" "$level" "${jinci_standalone_args[@]}" -JinCiSanctum "-JinCiMask=${3:-3}" -windowed -ResX=1400 -ResY=850 -NoSplash -NoLiveCoding -ModelContextProtocolPort=8600
       exit 0
     fi
     if [ "$1" = court ]; then entry=-JinCiCourt; fi
     if [ "$1" = rafters ]; then entry=-JinCiRafters; fi
     if [ "$1" = palace ]; then entry=-JinCiPalace; fi
-    "$ED" "$P" "$level" -game ${entry:+"$entry"} -windowed -ResX=1400 -ResY=850 -NoSplash -NoLiveCoding -ModelContextProtocolPort=8600 ;;
+    "$ED" "$P" "$level" "${jinci_standalone_args[@]}" ${entry:+"$entry"} -windowed -ResX=1400 -ResY=850 -NoSplash -NoLiveCoding -ModelContextProtocolPort=8600 ;;
   portraits)
     test "$level" = /Game/Maps/L_JinCi_Detail || { echo "Use portraits with the detail map"; exit 2; }
     log="$output/portraits.txt"
@@ -73,14 +76,14 @@ case "${1:-help}" in
     token=$(uuidgen)
     for phase in Write Resume; do
       log="$output/archive-$phase.txt"
-      "$ED" "$P" "$level" -game -nosound -unattended -NoSplash -NoLiveCoding -NoScreenMessages -stdout -FullStdOutLogOutput -ModelContextProtocolPort=8604 -nullrhi -JinCiTest "-JinCiArchive=$token" "-JinCi$phase" -benchmark -fps=60 -seconds=55 >"$log" 2>&1
+      "$ED" "$P" "$level" "${jinci_standalone_args[@]}" -nosound -unattended -NoSplash -NoLiveCoding -NoScreenMessages -stdout -FullStdOutLogOutput -ModelContextProtocolPort=8604 -nullrhi -JinCiTest "-JinCiArchive=$token" "-JinCi$phase" -benchmark -fps=60 -seconds=55 >"$log" 2>&1
       grep "JC_ARCHIVE $phase" "$log"
       if grep -E 'JC_FAIL|: Error:' "$log"; then exit 1; fi
     done ;;
   endings)
     for mask in 0 1 2 3; do
       log="$output/end-$mask.txt"
-      "$ED" "$P" "$level" -game -nosound -unattended -NoSplash -NoLiveCoding -NoScreenMessages -stdout -FullStdOutLogOutput -ModelContextProtocolPort=8603 -nullrhi -JinCiTest -JinCiSanctum "-JinCiMask=$mask" -benchmark -fps=60 -seconds=520 >"$log" 2>&1
+      "$ED" "$P" "$level" "${jinci_standalone_args[@]}" -nosound -unattended -NoSplash -NoLiveCoding -NoScreenMessages -stdout -FullStdOutLogOutput -ModelContextProtocolPort=8603 -nullrhi -JinCiTest -JinCiSanctum "-JinCiMask=$mask" -benchmark -fps=60 -seconds=520 >"$log" 2>&1
       grep "JC_SANCTUM_PASS mask=$mask used=$mask" "$log"
       grep -q "JC_REPLAY_RETURN" "$log"
       grep "JC_ENDING_LOAD used=$mask prepared=$mask" "$log"
@@ -90,7 +93,7 @@ case "${1:-help}" in
   test|sneak|proof)
     port=8601
     if [ "$1" = proof ]; then port=8602; fi
-    common=("$level" -game -nosound -unattended -NoSplash -NoLiveCoding -NoScreenMessages -stdout -FullStdOutLogOutput -ModelContextProtocolPort="$port")
+    common=("$level" "${jinci_standalone_args[@]}" -nosound -unattended -NoSplash -NoLiveCoding -NoScreenMessages -stdout -FullStdOutLogOutput -ModelContextProtocolPort="$port")
     if [ "$1" != proof ]; then
       log="$output/run.txt"
       variant=''
