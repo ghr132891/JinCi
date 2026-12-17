@@ -166,10 +166,11 @@ def inspect_lamps(name, text, *, legacy=False):
             f"{name} 石灯实例、近景投影或非碰撞设置异常")
 
 
-def inspect_apron(name, text, *, crossing=False, legacy=False):
+def inspect_apron(name, text, *, crossing=False, legacy=False, jinglan=False):
     count = text.count("JC_TEMPLE_WALK pieces=")
     rows = re.findall(r"JC_JIANBO [^\r\n]+", text)
-    mat = "M_JianboWater" if legacy else "M_YinglingWater"
+    require(not (legacy and jinglan), f"{name} 水镜台材质版本冲突")
+    mat = "M_JinglanWater" if jinglan else "M_JianboWater" if legacy else "M_YinglingWater"
     require(count and rows == [f"JC_JIANBO material={mat} size=796x1008 collision=0"] * count,
             f"{name} 水镜台浅水材质、大小或碰撞异常")
     if crossing:
@@ -392,7 +393,7 @@ def inspect_log(name, *markers, zones=("walk", "court")):
         inspect_roofs(name, text)
         inspect_lamps(name, text)
         inspect_walls(name, text)
-        inspect_apron(name, text, crossing=name in ("run","sneak"))
+        inspect_apron(name, text, crossing=name in ("run","sneak"), jinglan=True)
         if name in ("run","sneak"):
             inspect_paper_motion(name, text)
         inspect_roots(name, text)

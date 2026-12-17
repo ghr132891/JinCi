@@ -2,6 +2,56 @@
 
 打开 `/Game/Maps/L_JinCi_Surface`。在内容浏览器的 `Courtyard` 下查看 Geometry、Materials、Textures。材质和贴图均已存入 UE 资源包，试玩不需要 Blender、Python 或 Saved 中的缓存。原始白盒、第一版建筑地图和展示用 .blend 与 .glb 保持原样。
 
+## 1.151 镜澜 · 水镜台教学浅池
+
+从山门顺着石道走近水镜台，教学池原本在第三人称视角下接近一整块灰色镜面。旧版按像素在池面上覆盖的范围减小法线扰动。视线贴近水面时，长波也会同时减弱。[镜澜水面](../Tools/jinglan_water.py)沿用[鉴波的戏台环境图](#164-鉴波--水镜台前的浅池)，分别过滤三组不同方向和尺度的风纹。波纹在岸边减弱，池沿叠加一组短波。水下石板沿用 82 × 56 厘米的错缝铺法，加入分块色差，增强接缝、泥沙与浅岸的层次。
+
+[纸偶倒影](../Tools/yingling_water.py)继续读取纸偶的升降和转向，使用正反两张图近似服饰轮廓。新版减小了反射中服饰的摆幅，避免图案和教学环同时破碎。池面仍是 796 × 1008 厘米，沿用现有五张贴图和两处脚步波源。碰撞仍由路面提供。环境图不会实时更新行人和草木，近侧视角的纸偶倒影仍会淡出。浅池深度按游戏画面设计。
+
+### 漏接回响
+
+[操作策划](../Design/01-角色与操作.md)规定新手漏接不受伤，水面轻震。旧版播放水声和提示，未向材质发出水波。[教学逻辑](../Source/JinCi/FirstSteps.cpp)现在收到 `Event.Missed` 时，通知[水镜台](../Source/JinCi/TempleWalk.cpp)从纸偶脚下发出一次波纹。新参数 `LessonPulse` 在池心相对坐标 (−105, 0) 厘米处开始计时，波峰以每秒 202 厘米向外扩散，约 1.02 秒后清除。波源不占用脚步槽位，暂停时停止推进，不写入存档。回响窗口、生命值和下一步教学条件保持原样。
+
+### 实机核对
+
+Mac UE 5.9 开发版，1280 × 800，固定每秒 30 帧。两版均用独立用户目录。开发参数 `-JinCiOldJinglan` 恢复原材质。
+
+- `Retry01` 通过实际的施印动作和回响计时逻辑验证重试，使用脚本触发操作。每版 180 帧，从 0 编号。第 9 帧施印命中，第一轮不作回应，第 69 帧漏接并重新倒计时。新版逐帧回读材质参数，第 99 帧波源复位。第 126 帧开始回响，第 129 帧成功。全程保持锁定和 100 点生命值。新旧两版的动作、提示时刻和教学进度一致。
+- `Pair02` 每版五组镜头各 90 帧，依次为正面接近、纸偶定机位、浅池斜视、池沿近景和回望山门。检查相机、倒影姿态和截图顺序。
+
+取纸偶定机位右侧的水面区域，横坐标 1010 至 1239，纵坐标 365 至 749。按 0 到 255 灰度计算，平均亮度从 70.91 变为 70.11，相邻帧平均绝对差从 0.73 变为 1.15，差值的第 99 百分位从 10 变为 16。相隔半秒的平均绝对差从 3.84 变为 9.30。倒影运动更明显，细节的逐帧变化也有所增加。此项只测画面变化幅度。
+
+用常规游玩相机复核，近景的柱影和池底接缝已经清楚。从山门正面接近时，纸偶右侧至池远端仍有一块水面偏平。池沿的黄铜嵌线与倒字笔画也偏亮。下轮用带界面的 `JinCi_WaterStage` 和近景 `Lip` 交叉检查，同时保留铜环的辨识度。
+
+另在纸偶机位以 1920 × 1080 交错运行四轮，不截图、不输入、不存档，关闭垂直同步。每轮 220 帧，剔除前 60 帧。单位为毫秒。
+
+| 轮次 | 帧耗中位数 | P95 | 最慢帧 | GPU 中位数 |
+| --- | ---: | ---: | ---: | ---: |
+| 旧版 1 | 21.12 | 22.57 | 23.99 | 20.69 |
+| 镜澜 2 | 21.05 | 22.59 | 24.67 | 20.69 |
+| 镜澜 3 | 21.11 | 22.73 | 25.21 | 20.68 |
+| 旧版 4 | 21.10 | 22.52 | 24.21 | 20.74 |
+
+两轮中位数取平均，旧版 21.11 毫秒，镜澜 21.08 毫秒。镜澜的 P95 平均高约 0.12 毫秒。采样只覆盖本机固定视角下的常态水面，未测漏接瞬间的峰值或整段游玩性能。
+
+### 重建与复拍
+
+[材质资源](../Content/Jinglan/M_JinglanWater.uasset)已加入打包目录。以下命令默认只检查已有资源。首次创建缺失材质时给 UE 命令增加 `-JinCiJinglanApply`。编译开发版后使用新的目录名复拍。画面检查需要 NumPy 和 Pillow。
+
+```bash
+E="/Users/Shared/Epic Games/UE_5.9/Engine"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+    -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail \
+    -run=pythonscript -script="$PWD/Tools/jinglan_water.py" \
+    -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+bash Tools/jinglan_study.sh PairRepeat01
+python3 -B Tools/jinglan_check.py PairRepeat01
+bash Tools/jinglan_study.sh RetryRepeat01 retry
+python3 -B Tools/jinglan_check.py RetryRepeat01 retry
+bash Tools/jinglan_study.sh ProfileRepeat01 timing
+python3 -B Tools/jinglan_check.py ProfileRepeat01 timing
+```
+
 ## 1.149 殿影随波 · 鱼沼高水位
 
 从献殿门内望向圣母殿。原先水中朱柱和灯笼混成大片粉灰色，移动到池心时也很难分辨。原材质根据单个像素覆盖的水面宽度选取庭院全景图的细节等级。视线贴近水面时，沿视线方向的覆盖范围增大，柱影横向细节也被一起滤掉。

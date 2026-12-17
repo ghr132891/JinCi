@@ -25,7 +25,7 @@ mkdir "$base"
 for sample in "${samples[@]}"; do
     if pgrep -x UnrealEditor >/dev/null; then echo "Editor already running"; exit 1; fi
     # Keep these historical studies on the pre-Fenjin pipeline mode.
-    args=(-JinCiCourt -JinCiBench -JinCiEntryProbe '-ini:Engine:[SystemSettings]:r.AsyncPipelineCompile=1')
+    args=(-JinCiCourt -JinCiBench -JinCiEntryProbe -JinCiOldJinglan '-ini:Engine:[SystemSettings]:r.AsyncPipelineCompile=1')
     if [[ $series != Jiebai ]]; then args+=(-JinCiOldPusui); fi
     if [[ $series == Yuyin ]]; then args+=(-JinCiOldShoujing); fi
     if [[ $sample == Old* ]]; then args+=("-JinCiOld$series"); fi

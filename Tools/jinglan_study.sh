@@ -1,0 +1,49 @@
+#!/bin/bash
+# Capture both apron materials in independent user directories.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+[[ ( $# == 1 || ( $# == 2 && ( $2 == timing || $2 == retry ) ) ) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,60}$ ]] ||
+    { echo "Usage: bash Tools/jinglan_study.sh NEW_LABEL [timing|retry]"; exit 2; }
+base="Saved/Jinglan/$1"
+mkdir -p Saved/Jinglan
+mkdir "$base"
+E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
+ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+JINCI_PLAY_TOOLS=0
+source Tools/standalone.sh
+if [[ ${2:-} == timing ]]; then
+    runs=(Base01 New02 New03 Base04)
+    mode=(-JinCiCourt -JinCiQuantingBench -JinCiJianboBench -JinCiBench -novsync "-ExecCmds=t.MaxFPS 0"
+          -ResX=1920 -ResY=1080 -csvCaptureFrames=220 -csvCompression=0 -ExitAfterCsvProfiling)
+    end="JC_BENCH point=springs"
+elif [[ ${2:-} == retry ]]; then
+    runs=(after before)
+    mode=(-JinCiPortraits -JinCiJinglanStudy -JinCiVerifyBeds -benchmark -fps=30 -seconds=15
+          -ResX=1280 -ResY=800 -RenderOffscreen '-ini:Engine:[DevOptions.Shaders]:bAllowAsynchronousShaderCompiling=False')
+    end="JC_JINGLAN_END frames=180"
+else
+    runs=(after before)
+    mode=(-JinCiPortraits -JinCiYinglingReel -JinCiVerifyBeds -benchmark -fps=30 -seconds=32
+          -ResX=1280 -ResY=800 -RenderOffscreen '-ini:Engine:[DevOptions.Shaders]:bAllowAsynchronousShaderCompiling=False')
+    end="JC_QINGBO_END shots=450"
+fi
+for run in "${runs[@]}"; do
+    if pgrep -x UnrealEditor >/dev/null; then echo "Editor already running"; exit 1; fi
+    old=""
+    if [[ $run == before || $run == Base* ]]; then old=-JinCiOldJinglan; fi
+    log="$base/$run.log"
+    echo "$run"
+    if [[ ${2:-} != timing ]]; then
+        mkdir -p "$base/$run"
+        if [[ ${2:-} != retry ]]; then mkdir -p "$base/$run/Saved/Yingling/reel"; fi
+        touch "$base/$run/started"
+    fi
+    "$ED" "$PWD/JinCi.uproject" /Game/Maps/L_JinCi_Detail "${jinci_standalone_args[@]}" \
+        ${old:+"$old"} "-UserDir=$base/$run" -windowed "${mode[@]}" \
+        -nosound -unattended -NoSplash -NoLiveCoding -NoScreenMessages \
+        -stdout -FullStdOutLogOutput -ModelContextProtocolPort=8613 >"$log" 2>&1
+    grep -E 'JC_JIANBO material|JC_QINGBO_END|JC_JINGLAN_END|JC_BENCH point|: Error:|Failed to compile Material' "$log"
+    grep -q 'LogExit: Exiting.' "$log"
+    grep -q "$end" "$log"
+    if grep -Eq 'JC_FAIL|: Error:|Fatal error:|Ensure condition failed|Failed to compile Material|missing usage flag' "$log"; then exit 1; fi
+done

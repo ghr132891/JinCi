@@ -145,6 +145,7 @@ void ACourtRunner::LessonStep(float Dt,bool Hit)
     }
     else if (Event.Missed)
     {
+        WalkIn->MissedEcho(River::Paper);
         Sound(Cue::Splash,River::Paper,.5f);
         Flash(TEXT("水面轻震  ·  再试一次"),.85f);
     }

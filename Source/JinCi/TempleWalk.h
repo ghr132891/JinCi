@@ -26,6 +26,7 @@ public:
     bool AdvanceMeasure(float Dt);
     const JinCi::SpringLesson& Measure() const { return Demo; }
     void ReflectPaper(const FTransform& Pose);
+    void MissedEcho(FVector Origin);
     bool HasListeningTiles() const { return TileVoice!=nullptr; }
     void UpdateTiles(FVector Position,bool Grounded,bool Moving,bool Slow,float Gain,float Dt);
     void UpdateApron(FVector Position,bool Grounded,float Dt);
@@ -65,6 +66,8 @@ private:
     FVector2D ApronSpan=FVector2D::ZeroVector;
     FVector2D LastStep=FVector2D::ZeroVector;
     FLinearColor Wake[2]={FLinearColor(0,0,-1,0),FLinearColor(0,0,-1,0)};
+    FLinearColor LessonPulse=FLinearColor(0,0,-1,0);
+    bool HasLessonPulse=false;
     int32 NextWake=0;
     bool InApron=false;
     TArray<UPrimitiveComponent*> Parts;

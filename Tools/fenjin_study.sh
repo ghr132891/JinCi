@@ -13,7 +13,7 @@ for sample in Old01 Court01 Court02 Old02; do
     if pgrep -x UnrealEditor >/dev/null; then echo "Editor already running"; exit 1; fi
     opts=()
     if [[ $1 == gate ]]; then
-        opts+=(-JinCiCourt -JinCiBench -JinCiEntryProbe)
+        opts+=(-JinCiCourt -JinCiBench -JinCiEntryProbe -JinCiOldJinglan)
     else
         opts+=("-UserDir=$base/User_$sample")
     fi

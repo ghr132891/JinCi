@@ -55,32 +55,35 @@ def plate(side, apply):
     return tex
 
 
-def install(apply):
+def install(apply, *, folder=FOLDER, label='YinglingWater', wave=theatre.WAVE, bed=theatre.BED, dome=DOME, lesson=False):
     assert g.detail
     faces=[plate(side,apply) for side in ('Face','Back')]
     def reflection(param):
         def bind(i):
             return g.node('TextureObject',-2360,-1060-i*300,texture=faces[i],
                           sampler_type=u.MaterialSamplerType.SAMPLERTYPE_COLOR)
-        return DOME, dict(FrontPrint=bind(0), BackPrint=bind(1),
+        return dome, dict(FrontPrint=bind(0), BackPrint=bind(1),
                           Origin=param('PaperFoot',-1030,(-19800.,0.,3611.,0.)),
                           PaperY=param('PaperY',-1340,(0.,-1.,0.,0.)),
                           PaperZ=param('PaperZ',-1650,(0.,0.,1.,0.)))
-    path=FOLDER+'/M_YinglingWater'
+    path=folder+'/M_'+label
     if not g.al.does_asset_exist(path):
         assert apply, path
-        theatre.build(u.load_asset('/Game/Jianbo/T_JianboDome'),folder=FOLDER,
-                      label='YinglingWater',reflection=reflection)
+        theatre.build(u.load_asset('/Game/Jianbo/T_JianboDome'),folder=folder,
+                      label=label,reflection=reflection,wave_code=wave,bed_code=bed,lesson=lesson)
     mat=u.load_asset(path)
     assert mat and not mat.get_editor_property('two_sided') and not mat.get_editor_property('tangent_space_normal')
-    assert set(map(str,g.mel.get_vector_parameter_names(mat)))=={'Apron','StepA','StepB','PaperFoot','PaperY','PaperZ'}
+    expected={'Apron','StepA','StepB','PaperFoot','PaperY','PaperZ'}
+    if lesson:
+        expected.add('LessonPulse')
+    assert set(map(str,g.mel.get_vector_parameter_names(mat)))==expected
     nodes=g.mel.get_material_expressions(mat)
     sources={n.get_editor_property('code').strip() for n in nodes if isinstance(n,u.MaterialExpressionCustom)}
-    assert all(text.strip() in sources for text in (theatre.WAVE, theatre.BED, DOME))
+    assert all(text.strip() in sources for text in (wave, bed, dome))
     assets={n.get_editor_property('texture').get_name() for n in nodes
             if isinstance(n,(u.MaterialExpressionTextureSample,u.MaterialExpressionTextureObject))}
     assert assets=={'T_JianboDome','T_Silt_C','T_Spring_N','T_YinglingFace','T_YinglingBack'}
-    u.log(f'JC_YINGLING_WATER apply={int(apply)} graph={len(nodes)} textures={len(assets)}')
+    u.log(f'JC_{folder.split("/")[-1].upper()}_WATER apply={int(apply)} graph={len(nodes)} textures={len(assets)}')
 
 
 if __name__=='__main__':

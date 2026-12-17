@@ -174,11 +174,32 @@ void ATempleWalk::ReflectPaper(const FTransform& Pose)
 #endif
 }
 
+void ATempleWalk::MissedEcho(FVector Origin)
+{
+    if (!ApronWater || !HasLessonPulse) return;
+    LessonPulse=FLinearColor(Origin.X-ApronCentre.X,Origin.Y-ApronCentre.Y,0.f,0.f);
+}
+
 // Cosmetic displacement only. Pausing and leaving the approach do not
 // create a new footfall or write any progress to the player's journal.
 void ATempleWalk::UpdateApron(FVector Position,bool Grounded,float Dt)
 {
     if (!ApronWater || Dt<=0) return;
+    if (LessonPulse.B>=0.f)
+    {
+        static const FName Parameter(TEXT("LessonPulse"));
+        LessonPulse.B+=Dt;
+        if (LessonPulse.B>=1.02f) LessonPulse.B=-1.f;
+        ApronWater->SetVectorParameterValue(Parameter,LessonPulse);
+#if !UE_BUILD_SHIPPING
+        if (FParse::Param(FCommandLine::Get(),TEXT("JinCiJinglanStudy")))
+        {
+            const auto Actual=ApronWater->K2_GetVectorParameterValue(Parameter);
+            UE_LOG(LogTemp,Display,TEXT("JC_JINGLAN_PULSE x=%.1f y=%.1f time=%.4f"),
+                Actual.R,Actual.G,Actual.B);
+        }
+#endif
+    }
     const FVector2D Here(Position.X-ApronCentre.X,Position.Y-ApronCentre.Y);
     const bool Wet=Grounded && FMath::Abs(Here.X)<ApronSpan.X-5. && FMath::Abs(Here.Y)<ApronSpan.Y-5.;
     const bool Emit=Wet && (!InApron || FVector2D::DistSquared(LastStep,Here)>=88.*88.);
@@ -344,8 +365,13 @@ void ATempleWalk::Build()
     const auto& Style=JinCiGarden::Variant();
     // The paper lesson has its own shallow surface, independent of the channels.
     const TCHAR* TheatrePath=TEXT("/Game/Jianbo/M_JianboWater.M_JianboWater");
-    auto* MirrorSurface=Style.Jianbo ? LoadObject<UMaterialInterface>(nullptr,Style.Yingling ?
-        TEXT("/Game/Yingling/M_YinglingWater.M_YinglingWater") : TheatrePath) : nullptr;
+    auto* MirrorSurface=Style.Jinglan ? LoadObject<UMaterialInterface>(nullptr,
+        TEXT("/Game/Jinglan/M_JinglanWater.M_JinglanWater")) : nullptr;
+    HasLessonPulse=MirrorSurface!=nullptr;
+    if (!MirrorSurface && Style.Yingling)
+        MirrorSurface=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Yingling/M_YinglingWater.M_YinglingWater"));
+    if (!MirrorSurface && Style.Jianbo)
+        MirrorSurface=LoadObject<UMaterialInterface>(nullptr,TheatrePath);
     // Only the nine rimmed pools have local depth, lilies and bank reflections.
     auto* PoolSurface=Surfaces[Spring].Get();
     auto* BankStone=Style.Xili ? LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Xili/M_XiliBank.M_XiliBank")) : nullptr;

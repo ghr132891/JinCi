@@ -1070,7 +1070,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiShuihenStudy")) ? 481 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiJinglanStudy")) ? 482 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiShuihenStudy")) ? 481 :
             FParse::Param(FCommandLine::Get(),TEXT("JinCiXingshaoStudy")) ? 480 :
             FParse::Param(FCommandLine::Get(),TEXT("JinCiTingwaStudy")) ? 479 :
             FParse::Param(FCommandLine::Get(),TEXT("JinCiRongtaiStudy")) ? 478 :
@@ -3541,6 +3542,38 @@ void ACourtRunner::TakeProof(float Dt)
             PC->GetControlRotation().Yaw,BedFinish.IsValid() ? BedFinish->K2_GetScalarParameterValue(TEXT("Waterline")) : -9999.f);
         const FString Folder=FPaths::ProjectSavedDir()/Study/(Fitted ? TEXT("after") : TEXT("before"));
         FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("%s_%04d.png"),Study,At),false,false);
+        return;
+    }
+    if (Stage==482)
+    {
+        // Use the normal lesson timer. Skip its first window and answer the second.
+        const int32 Frame=TestInput++-60;
+        if (Frame==-60)
+        {
+            ReturnToStart(true);
+            OpenApproach(false);
+            auto* PC=CastChecked<APlayerController>(Controller);
+            GetCharacterMovement()->StopMovementImmediately();
+            SetActorLocationAndRotation({-20110,-68,3695},FRotator(0,12,0),false,nullptr,ETeleportType::TeleportPhysics);
+            PC->SetViewTarget(this);
+            PC->SetControlRotation(FRotator(-9,12,0));
+        }
+        if (Frame<0) return;
+        if (!Frame) Locked=ChooseBell(850);
+        if (Frame==4) BeginMotion(MoveKind::Seal,FVector::ZeroVector);
+        if (Frame>100 && Intro.Hint()==2 && Spirit.Ready() && Intro.Warning>0 && Intro.Warning<.12f)
+            BeginMotion(MoveKind::Echo,FVector::ZeroVector);
+        if (Frame>=180)
+        {
+            if (Intro.Lessons!=7 || Spirit.Life!=100 || Intro.Warning>0)
+                UE_LOG(LogTemp,Error,TEXT("JC_FAIL missed echo retry"));
+            UE_LOG(LogTemp,Display,TEXT("JC_JINGLAN_END frames=180"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        UE_LOG(LogTemp,Display,TEXT("JC_JINGLAN_VIEW frame=%d lessons=%d life=%d warning=%.4f lock=%d"),
+            Frame,Intro.Lessons,Spirit.Life,Intro.Warning,Locked);
+        FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Retry%04d"),Frame),false,false);
         return;
     }
     if (Stage==481)

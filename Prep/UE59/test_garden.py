@@ -35,6 +35,7 @@ WALLS = line(1, "JC_YUYUAN walls=14 modules=344 lime=M_YuyuanLime collision=0 sh
 ROOFS = line(1, "JC_YANYING groups=2 instances=9")
 LAMPS = line(1, "JC_QUANDENG lamps=51 mesh=SM_Quandeng shadow=51 collision=0")
 APRON = line(1, "JC_JIANBO material=M_YinglingWater size=796x1008 collision=0")
+JINGLAN = APRON.replace("M_YinglingWater", "M_JinglanWater")
 LITTER = line(1, "JC_QIYE leaves=1148 seams=36")
 GRASS = LITTER + line(1, 'JC_QINGLU beds=41 blades=2870 batches=10 material=M_QiyeLeaf')
 ROOTS = line(1, "JC_TAIGEN trees=20 faces=29760 invalid=0") + line(1,"JC_TAIGEN_ANCHORS materials=3")
@@ -242,7 +243,7 @@ class GardenTest(unittest.TestCase):
         reeds = line(1, "JC_TAIHEN joints=12") + line(1, "JC_JIANSHI_BEDS active=1") + line(1, "JC_YEJU stems=118 flowers=118 buds=118") + GRASS.replace("M_QiyeLeaf", "M_YejuLeaf").replace("2870","3010") + line(1, "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=174")
         reflection = SHOAL.replace("M_XiliWater", "M_QiuyingWater") + line(1, "JC_QIUYING pools=9 profile=1281x3 material=M_QiuyingWater")
         reflection+=line(1, "JC_JIANYE active=1 beds=10")
-        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (reflection + PAVING + STREAMS + ROOTS + reeds + APRON + ROOFS + LAMPS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
+        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (reflection + PAVING + STREAMS + ROOTS + reeds + JINGLAN + ROOFS + LAMPS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
         return path
 
     def test_previous_trunk(self):
@@ -405,12 +406,38 @@ class GardenTest(unittest.TestCase):
         second = line(3, "JC_JIANBO_STEP slot=1 x=-293.4 y=-48.1")
         check.inspect_apron("still", PAVING + APRON)
         check.inspect_apron("play", PAVING + APRON + first + second, crossing=True)
+        check.inspect_apron("stage", PAVING + JINGLAN + first + second, crossing=True, jinglan=True)
+        for wrong in (APRON, JINGLAN*2, JINGLAN.replace("collision=0","collision=1"),
+                      JINGLAN.replace("796x1008","798x1008")):
+            with self.assertRaises(ValueError):
+                check.inspect_apron("stage", PAVING + wrong, jinglan=True)
+        with self.assertRaises(ValueError):
+            check.inspect_apron("stage", PAVING + JINGLAN + first, crossing=True, jinglan=True)
         for bad in ("", APRON*2, APRON.replace("collision=0","collision=1"), APRON.replace("M_YinglingWater","M_Spring")):
             with self.assertRaises(ValueError):
                 check.inspect_apron("still", PAVING + bad)
         for bad in ("", first, second + first, first + first, first + second.replace("-48.1", "501.2")):
             with self.assertRaises(ValueError):
                 check.inspect_apron("play", PAVING + APRON + bad, crossing=True)
+
+    def test_missed_echo_timeline(self):
+        from jinglan_check import timeline
+        trace = line(65, "JC_MOTION 3 aim=23") + line(187, "JC_MOTION 2 aim=-1")
+        for frame in range(180):
+            bits = sum(bit for start, bit in ((1,1),(9,2),(129,4)) if frame >= start)
+            warning = ((69-frame) if frame<69 else (129-frame))/30 if 9<=frame<129 else 0.
+            trace += line(frame+61, f"JC_JINGLAN_VIEW frame={frame} lessons={bits} life=100 warning={warning:.4f} lock=23")
+        trace += line(241, "JC_JINGLAN_END frames=180")
+        pulses = "".join(line(tick, f"JC_JINGLAN_PULSE x=-105.0 y=0.0 time={(tick-129)/30:.4f}")
+                         for tick in range(130,160))
+        reset = line(160, "JC_JINGLAN_PULSE x=-105.0 y=0.0 time=-1.0000")
+        good = trace + pulses + reset
+        self.assertEqual(timeline(trace, False), timeline(good, True))
+        for bad in (trace, trace+pulses, good+reset, good.replace("life=100","life=99",1),
+                    good.replace("x=-105","x=-104",1),good.replace("time=0.0333","time=0.0000"),
+                    good.replace("frame=69 lessons=3","frame=69 lessons=7")):
+            with self.assertRaises(ValueError):
+                timeline(bad, True)
 
     def test_litter(self):
         old = GRASS.replace(LITTER, "").replace("M_QiyeLeaf", "M_QingluGrass")
