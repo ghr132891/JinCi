@@ -590,9 +590,13 @@ QINGWU_POND=XILAN_POND.replace('M_XilanPool','M_QingwuPool')
 QINGWU=XILAN.replace('M_Xilan','M_Qingwu')
 
 
-def inspect_bank(log, *, huitan=None, split=False, travel=False, xilan=False, chuiman=False, wangchi=False, qingwu=False):
+def inspect_bank(log, *, huitan=None, split=False, travel=False, xilan=False, chuiman=False, wangchi=False, qingwu=False, shuihen=None):
     parts = re.findall(r"\bJC_(?:TINGYING|DILU|CHENGTING|YUZHAO) [^\r\n]*", log)
     shoreline=re.findall(r"\bJC_HUITAN [^\r\n]*",log)
+    if shuihen is not None:
+        stone = "M_ShuihenStone" if shuihen else "M_TaitingStone"
+        loads = re.findall(r"\bJC_SHUIHEN stone=[^\r\n]+", log)
+        require(loads == [f"JC_SHUIHEN stone={stone} dynamic=1"] * (len(parts)//4), "鱼沼岸墙水位材质异常")
     if huitan is None:
         huitan=bool(shoreline)
     require(not xilan or huitan,"细澜缺少浅阶衔接")
@@ -947,7 +951,7 @@ def main(*, scene_only=False, yinlin=False):
         inspect_walk_shadows(name, log)
         inspect_canopies(name, log, jiebai=True)
         inspect_west(name,log,cezhi=True)
-        inspect_bank(log,huitan=True,split=True,travel=True,xilan=True,chuiman=True,wangchi=True,qingwu=True)
+        inspect_bank(log,huitan=True,split=True,travel=True,xilan=True,chuiman=True,wangchi=True,qingwu=True,shuihen=True)
         inspect_court_shadows(name,log,travel=True)
         inspect_grove(name,log,travel=True)
         inspect_outer_crowns(name,log,True,east=True,yinlin=yinlin,travel=True)
@@ -1013,7 +1017,7 @@ def main(*, scene_only=False, yinlin=False):
     inspect_zhijin("proof",proof,hud=[0])
     inspect_yurun("proof",proof)
     inspect_west("proof",proof,cezhi=True)
-    inspect_bank(proof,huitan=True,split=True,travel=True,xilan=True,chuiman=True,wangchi=True,qingwu=True)
+    inspect_bank(proof,huitan=True,split=True,travel=True,xilan=True,chuiman=True,wangchi=True,qingwu=True,shuihen=True)
     inspect_zemai("proof",proof,contact=True)
     inspect_baijie("proof",proof)
     inspect_gongji("proof",proof)

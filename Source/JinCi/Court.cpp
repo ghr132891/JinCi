@@ -750,7 +750,17 @@ void ACourtRunner::BeginPlay()
             if (Tingying)
             {
                 const int32 Slot=Bank->GetMaterialIndex(TEXT("Stone"));
-                if (Slot!=INDEX_NONE) BankFinish=Bank->CreateDynamicMaterialInstance(Slot);
+                if (Slot!=INDEX_NONE)
+                {
+                    // A single tide parameter drives all eight sectors and both distant meshes.
+                    UMaterialInterface* Finish=nullptr;
+                    if (Taiting && JinCiGarden::Variant().Shuihen)
+                        Finish=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Shuihen/M_ShuihenStone.M_ShuihenStone"));
+                    if (!Finish) Finish=Bank->GetMaterial(Slot);
+                    BankFinish=Bank->CreateDynamicMaterialInstance(Slot,Finish);
+                    UE_LOG(LogTemp,Display,TEXT("JC_SHUIHEN stone=%s dynamic=%d"),
+                        *GetNameSafe(Finish),int(BankFinish.IsValid()));
+                }
                 UE_LOG(LogTemp,Display,TEXT("JC_TINGYING bank=%s lilies=%s wet=%d"),
                     *Shore->GetName(),*Petals->GetName(),int(BankFinish.IsValid()));
             }
@@ -1052,7 +1062,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiXingshaoStudy")) ? 480 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiShuihenStudy")) ? 481 :
+            FParse::Param(FCommandLine::Get(),TEXT("JinCiXingshaoStudy")) ? 480 :
             FParse::Param(FCommandLine::Get(),TEXT("JinCiTingwaStudy")) ? 479 :
             FParse::Param(FCommandLine::Get(),TEXT("JinCiRongtaiStudy")) ? 478 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiBaishaoStudy")) ? 477 :
@@ -3521,6 +3532,56 @@ void ACourtRunner::TakeProof(float Dt)
             PC->GetControlRotation().Yaw,BedFinish.IsValid() ? BedFinish->K2_GetScalarParameterValue(TEXT("Waterline")) : -9999.f);
         const FString Folder=FPaths::ProjectSavedDir()/Study/(Fitted ? TEXT("after") : TEXT("before"));
         FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("%s_%04d.png"),Study,At),false,false);
+        return;
+    }
+    if (Stage==481)
+    {
+        const int32 At=TestInput++;
+        auto* PC=CastChecked<APlayerController>(Controller);
+        if (At==0) PC->SetControlRotation(FRotator(-10.,0.,0.));
+        if (At==96)
+        {
+            Progress.Phase=PondPhase::Exposed;
+            Drain=Court::Duration;
+            Sync();
+            SetActorLocationAndRotation({0,0,100},FRotator::ZeroRotator,false,nullptr,ETeleportType::TeleportPhysics);
+            GetCharacterMovement()->StopMovementImmediately();
+            PC->SetControlRotation(FRotator(-9.,0.,0.));
+        }
+        if (At==184)
+        {
+            if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+            ArtCamera({1400,1130,345},{2950,1700,-213},59);
+        }
+        if (At==242)
+        {
+            ArtCamera({-2260,-2400,226},{-1950,-2955,21},64);
+            Drain=0.f;
+            Sync();
+        }
+        if (At>=300 && At<=405)
+        {
+            Drain=Court::Duration*float(At-300)/105.f;
+            Sync();
+            UE_LOG(LogTemp,Display,TEXT("JC_SHUIHEN_LEVEL tick=%d tide=%.3f bank=%.3f bridge=%.3f"),
+                At-300,WaterLilies.IsValid() ? WaterLilies->GetComponentLocation().Z : -9999.,
+                BankFinish.IsValid() ? BankFinish->K2_GetScalarParameterValue(TEXT("Waterline")) : -9999.f,
+                BridgeFinish.IsValid() ? BridgeFinish->K2_GetScalarParameterValue(TEXT("Waterline")) : -9999.f);
+        }
+        if (At==422) ArtCamera({2602,1496,48},{2965,1750,-79},58);
+        if (At==480) ArtCamera({2590,1510,-331},{2960,1680,-518},56);
+        if (At==88 || At==174 || At==232 || At==292 || At==315 || At==330 || At==352 ||
+            At==414 || At==470 || At==528)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_SHUIHEN_VIEW frame=%d level=%.3f"),At,
+                BankFinish.IsValid() ? BankFinish->K2_GetScalarParameterValue(TEXT("Waterline")) : -9999.f);
+            FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Bank%d"),At),false,false);
+        }
+        if (At==538)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_SHUIHEN_END frames=10"));
+            FPlatformMisc::RequestExit(false);
+        }
         return;
     }
     if (Stage==448)

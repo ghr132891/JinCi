@@ -881,6 +881,22 @@ class GardenTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check.inspect_gate_visibility("bad",bad)
 
+    def test_shuihen_waterline(self):
+        from shuihen_check import verify_levels
+
+        levels = []
+        for tick in range(106):
+            t = tick / 105
+            z = 125 - 955 * (3*t**2 - 2*t**3)
+            levels.append(line(301 + tick, f"JC_SHUIHEN_LEVEL tick={tick} tide={z:.3f} bank={z:.3f} bridge={z:.3f}"))
+        log = "".join(levels)
+        verify_levels(log)
+        for bad in (log.replace(levels[35], ""), log + levels[-1], log.replace("tick=54 ", "tick=55 "),
+                    log.replace("tide=125.000", "tide=0.000"), log.replace("bridge=-830.000", "bridge=-825.000"),
+                    log.replace(levels[54], levels[54].replace("bank=-", "bank=-1"))):
+            with self.assertRaises(ValueError):
+                verify_levels(bad)
+
     def test_gate_batches(self):
         from jianshi_check import bed_hashes
 
@@ -1232,6 +1248,14 @@ class GardenTest(unittest.TestCase):
         check.inspect_bank(high,huitan=True,split=True,travel=True,xilan=True,chuiman=True,wangchi=True)
         wind=high.replace('M_Xilan','M_Qingwu')
         check.inspect_bank(wind,huitan=True,split=True,travel=True,xilan=True,chuiman=True,wangchi=True,qingwu=True)
+        finish = line(1, "JC_SHUIHEN stone=M_ShuihenStone dynamic=1")
+        opts = dict(huitan=True, split=True, travel=True, xilan=True, chuiman=True, wangchi=True, qingwu=True)
+        check.inspect_bank(wind + finish, shuihen=True, **opts)
+        old = finish.replace("M_ShuihenStone", "M_TaitingStone")
+        check.inspect_bank(wind + old, shuihen=False, **opts)
+        for wrong in ("", finish * 2, old, finish.replace("dynamic=1", "dynamic=0")):
+            with self.assertRaises(ValueError):
+                check.inspect_bank(wind + wrong, shuihen=True, **opts)
         for bad in [high,wind.replace('M_QingwuWake','M_XilanWake'),wind.replace('M_QingwuPool','M_XilanPool',1)]:
             with self.assertRaises(ValueError):
                 check.inspect_bank(bad,huitan=True,split=True,travel=True,xilan=True,chuiman=True,wangchi=True,qingwu=True)
