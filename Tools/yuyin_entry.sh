@@ -20,7 +20,7 @@ mkdir -p "Saved/$series"
 mkdir "$base"
 for sample in "${samples[@]}"; do
     if pgrep -x UnrealEditor >/dev/null; then echo "Editor already running"; exit 1; fi
-    args=(-JinCiCourt -JinCiBench -JinCiEntryProbe)
+    args=(-JinCiCourt -JinCiBench -JinCiEntryProbe -JinCiOldPusui)
     if [[ $series == Yuyin ]]; then args+=(-JinCiOldShoujing); fi
     if [[ $sample == Old* ]]; then args+=("-JinCiOld$series"); fi
     if [[ $mode == --warm && $sample == Court* ]]; then args+=(-JinCiShoujingWarm); fi

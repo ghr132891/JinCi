@@ -238,8 +238,8 @@ class GardenTest(unittest.TestCase):
 
     def log(self, body, rig="JC_PILGRIM mesh=SK_ShenTingMingche collision=0", columns=COLUMNS):
         path = check.PROOF / "route.txt"
-        body = body.replace("1173524", "1635706").replace("75156", "126108")
-        reeds = line(1, "JC_YEJU stems=118 flowers=118 buds=118") + GRASS.replace("M_QiyeLeaf", "M_YejuLeaf").replace("2870","3010") + line(1, "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=165")
+        body = body.replace("1173524", "1637794").replace("75156", "126108")
+        reeds = line(1, "JC_YEJU stems=118 flowers=118 buds=118") + GRASS.replace("M_QiyeLeaf", "M_YejuLeaf").replace("2870","3010") + line(1, "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=174")
         reflection = SHOAL.replace("M_XiliWater", "M_QiuyingWater") + line(1, "JC_QIUYING pools=9 profile=1281x3 material=M_QiuyingWater")
         reflection+=line(1, "JC_JIANYE active=1 beds=10")
         path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (reflection + PAVING + STREAMS + ROOTS + reeds + APRON + ROOFS + LAMPS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
@@ -874,6 +874,17 @@ class GardenTest(unittest.TestCase):
                     log.replace("JC_YUYIN_WAKE","missing"),log.replace("staged=1","staged=0")):
             with self.assertRaises(ValueError):
                 check.inspect_gate_visibility("bad",bad)
+
+    def test_pusui(self):
+        walk=(CYPRESS+ROUTE).replace("1173524","1637794")
+        grass=GRASS.replace("M_QiyeLeaf","M_PuyingLeaf")+line(1,"JC_PUYING tufts=225 blades=2475 sheaths=900 heads=174")
+        check.inspect_garden("seed heads",walk,("walk","court"),pusui=True)
+        check.inspect_grass("seed heads",grass,puying=True,pusui=True)
+        for count in ("165","173","175"):
+            with self.assertRaises(ValueError):
+                check.inspect_grass("missing or duplicate",grass.replace("174",count),puying=True,pusui=True)
+        with self.assertRaises(ValueError):
+            check.inspect_garden("missing seed heads",walk.replace("1637794","1635706"),("walk","court"),pusui=True)
 
     def test_puji(self):
         walk=(CYPRESS + ROUTE).replace("1173524","1635706")

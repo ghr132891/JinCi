@@ -886,24 +886,36 @@ namespace JinCiGarden
 
         // A folded blade casts a thin shadow even when viewed along the edge.
         // Keep the same root, wind mask and seeded silhouette as the bank grass.
-        void RushBlade(FVector P,FVector D,double W,double Arch,FLinearColor C,double Fold,int32 Rows,bool Sheath=false)
+        void RushBlade(FVector P,FVector D,double W,double Arch,FLinearColor C,double Fold,int32 Rows,bool Sheath=false,double Ageing=0.)
         {
             FBatch& Out=Layer[Ground];
             const FVector L=Side(D).GetSafeNormal();
             const FVector Bend=Up*Arch+L*(W*Fold*1.22);
+            // Along the open north bank, older leaves curl down at the end.
+            // Keep the first quarter of the blade and its wind anchor in place.
+            const FVector Curl=(L*(2.6*Fold)-Up*3.5)*(Ageing*W);
+            auto Tone=[&](double T)
+            {
+                if (Ageing==0.) return C;
+                const double Dry=FMath::SmoothStep(.94-.56*Ageing,1.,T);
+                const float Straw=float(Dry*Ageing);
+                return C*(1.f-Straw)+Dye(0xD7A458)*Straw;
+            };
             int32 Prev=0;
             for (int32 I=0;I<Rows;++I)
             {
                 // Spend more rows at the turning point of the drooping outer leaves.
                 const double Spline=double(I)/Rows;
                 const double T=Spline+.46*Spline*(1.-Spline);
-                const FVector Mid=P+D*T+Bend*(4.*T*(1.-T)*(.7+.6*T));
-                const FVector A=D+Bend*(2.8-.8*T-7.2*T*T);
+                const double ArcT=FMath::Max(0.,(T-.25)/.75);
+                const FVector Mid=P+D*T+Bend*(4.*T*(1.-T)*(.7+.6*T))+Curl*(ArcT*ArcT*ArcT);
+                const FVector A=D+Bend*(2.8-.8*T-7.2*T*T)+Curl*(4.*ArcT*ArcT);
                 const FVector N=FVector::CrossProduct(A,L).GetSafeNormal();
                 const FVector X=(L+N*(Fold*(1.32*T-.49))).GetSafeNormal();
                 const FVector Face=FVector::CrossProduct(A,X).GetSafeNormal();
                 const double Width=W*(1.-T)*(.67+1.39*T);
                 const double Roll=(Sheath ? .88 : .61)*(1.-T)+.21;
+                const auto Shade=Tone(T)*float(.55+.63*T);
                 const int32 Row=Out.Section.ProcVertexBuffer.Num();
                 for (int32 J=-2;J<=2;++J)
                 {
@@ -913,20 +925,20 @@ namespace JinCiGarden
                     const double Slope=Rim ? 1.7*Roll : -.22;
                     const FVector Normal=(Face-X*(S*Slope)).GetSafeNormal();
                     const FVector Tangent=(X+Face*(S*Slope)).GetSafeNormal();
-                    auto Tint=C*float(.55+.63*T);
+                    auto Tint=Shade;
                     if (Rim) Tint*=FLinearColor(1.36f,1.13f,.84f);
                     Out.Vertex(Mid+(X*S+Face*Ridge)*Width,Normal,Tangent,Tint,2.5+.5*S,1.-T);
                 }
                 if (I) for (int32 J=0;J<4;++J) Out.Quad(Prev+J,Row+J,Row+J+1,Prev+J+1);
                 Prev=Row;
             }
-            const FVector TipNormal=FVector::CrossProduct(D-Bend*5.2,L).GetSafeNormal();
-            const int32 Tip=Out.Vertex(P+D,TipNormal,L,C*1.19f,2.5,0.);
+            const FVector TipNormal=FVector::CrossProduct(D-Bend*5.2+Curl*4.,L).GetSafeNormal();
+            const int32 Tip=Out.Vertex(P+D+Curl,TipNormal,L,Tone(1.)*1.19f,2.5,0.);
             for (int32 J=0;J<4;++J) Out.Tri(Prev+J,Tip,Prev+J+1);
         }
 
         // Closed rings share a seam and identical wind weights at the collar.
-        void ReedHead(FVector P,FVector Tip,FVector D,double Size)
+        void ReedHead(FVector P,FVector Tip,FVector D,double Size,bool Faded=false)
         {
             FBatch& Out=Layer[Ground];
             ++Out.Heads;
@@ -956,7 +968,7 @@ namespace JinCiGarden
                 const double T=I*.2;
                 Ring(I==5 ? Tip : P+(Tip-P)*T,.68-.26*T,0.,1.-.85*T,Dye(0x969559)*float(.47+.65*T),false);
             }
-            const auto Husk=Dye(0x794123);
+            const auto Husk=Dye(Faded ? 0xA86B36 : 0x794123);
             Prev=INDEX_NONE;
             Ring(Tip,.42,-1.,.15,Husk,true);
             Ring(Tip+Axis*.52,Width*.81,-.76,.144,Husk,true);
@@ -2656,6 +2668,7 @@ namespace JinCiGarden
         {
             FRandomStream Riparian(72019);
             auto Vary=[&](double A,double B){ return A+(B-A)*Riparian.FRand(); };
+            const bool Seeded=Variant().Pusui;
             for (const auto& Site:NorthBank)
             {
                 const FVector Base=Centre+FVector(Site.X,Site.Y,0.);
@@ -2668,6 +2681,18 @@ namespace JinCiGarden
                     const FVector Root=Base+Along*(Site.Spread*T)+
                         In*(Vary(-11.,12.)+15.*T*T)-Up*1.5;
                     const double Size=Site.Height*(1.-.49*T*T-.12*T)*Vary(.83,1.09);
+                    // Six mature stands. A shorter second stem rises from a
+                    // neighbouring root only in the three tallest stands.
+                    if (Seeded && Site.Height>=52 && (J==0 || (Site.Height>=68 && J==Site.Drift)))
+                    {
+                        const double Tilt=Phase+J*1.91;
+                        const FVector Axis=(Along*FMath::Sin(Tilt)+In*FMath::Cos(Tilt)).GetSafeNormal();
+                        // Limit the height above the blade tips in the two tallest fans.
+                        const double H=J==0 ? FMath::Min(Site.Height,62)*(1.12+.14*Phase) :
+                            Site.Height*(.79-.11*Phase);
+                        const FVector Collar=Root+H*(Up+Axis*(J==0 ? .11 : .22));
+                        ReedHead(Root,Collar,Axis,H,J!=0);
+                    }
                     for (int32 K=0;K<7;++K)
                     {
                         const double Age=K/6.,Yaw=Phase+K*Phyllotaxis+J*1.41+Vary(-.32,.32);
@@ -2677,7 +2702,8 @@ namespace JinCiGarden
                             Up*((1.-Age*Age)*Vary(.76,1.07)+.075))*Size;
                         const auto C=Dye(K>=5 && Fold<-.14 ? 0xBE9753 : K<3 ? 0x709044 : 0x597635);
                         RushBlade(Root+D*2.,Reach,Size*Vary(.018,.032),Size*(.042+.24*Age),
-                            C*float(Vary(.74,1.14)),Fold,K<3 ? 5 : K<5 ? 7 : 10);
+                            C*float(Vary(.74,1.14)),Fold,K<3 ? 5 : K<5 ? 7 : 10,false,
+                            Seeded ? Age*(.68+.31*FMath::Cos(Yaw*2.)) : 0.);
                     }
                     if (J==-2 || J==2) continue;
                     // Low offshoots fill only the middle of the clump. Separate
@@ -3476,7 +3502,9 @@ void AGardenLife::PrepareWalk()
             const int32 Groups=Slot==7 && Variant().Anpu ? UE_ARRAY_COUNT(NorthBank) : 0;
             const int32 Pads=Variant().Lianmai ? Groups*3 : 0;
             const int32 Feet=Variant().Puji ? Groups*4 : 0;
-            Layers[Ground].Reserve(Budget+1641*Groups+252*Pads+130*Feet,3*Budget+7008*Groups+1404*Pads+540*Feet);
+            const int32 Spikes=Groups && Variant().Pusui ? 9 : 0;
+            Layers[Ground].Reserve(Budget+1641*Groups+252*Pads+130*Feet+145*Spikes,
+                3*Budget+7008*Groups+1404*Pads+540*Feet+696*Spikes);
             const int32 Shrubs=Variant().Hanfang ? Size.Shrubs*4/3 : Size.Shrubs;
             const int32 NewSpurs=Slot==7 && Variant().Xingshao ? 280 : 0;
             Layers[Grove].Reserve(Shrubs+NewSpurs*68+183*Feet,3*Shrubs+NewSpurs*168+972*Feet);

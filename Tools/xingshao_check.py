@@ -14,14 +14,19 @@ group.add_argument('--xingmu',action='store_true')
 group.add_argument('--jianye',action='store_true')
 group.add_argument('--lianmai',action='store_true')
 group.add_argument('--puji',action='store_true')
+group.add_argument('--pusui',metavar='STUDY')
 args=parser.parse_args()
-foot=args.puji
+spikes=args.pusui is not None
+if spikes and not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9_-]{0,60}',args.pusui):
+    parser.error('Expected a study label')
+foot=args.puji or spikes
 pads=args.lianmai
 trim=args.jianye
 layers=args.xingmu
 pond,bank=args.xingying,args.anpu or pads or foot
 series='Puji' if foot else 'Lianmai' if pads else 'Jianye' if trim else 'Xingmu' if layers else 'Anpu' if bank else 'Xingying' if pond else 'Xingshao'
 base=Path(__file__).resolve().parents[1]/'Saved'/series
+if spikes: base=base.parent/'Pusui'/args.pusui
 eyes=[(-16090.682,5617.680,3766.247),(-15759,5510,3841),(-15404,5067,3950),
       (-13550,3860,3780),(-15800,-5310,3790)]
 if pond:
@@ -35,13 +40,19 @@ beds={}
 far={}
 for side in ('before','after'):
     new=trim or layers or pond or bank or side=='after'
-    stones=foot and side=='after'
+    tall=spikes and side=='after'
+    stones=spikes or (foot and side=='after')
     young=foot or (pads and side=='after')
     fringe=foot or pads or trim or layers or (bank and side=='after')
     log=(base/(side+'.log')).read_text(errors='replace')
     assert f'JC_{series.upper()}_END frames=360 control=1' in log and 'LogExit: Exiting.' in log
     assert not re.search(r'JC_FAIL|: Error:|Fatal error:|Failed to compile Material',log)
     assert 'JC_LIGHT region=approach sun=9.05 yaw=34.0 csm=14600 ao=68' in log
+    if spikes:
+        from yuyin_check import check_water
+        check_water(log)
+        assert 'JC_YUYIN staged=1 casts=16 deferred=11' in log
+        assert 'JC_QUANTING_LILIES count=45 mesh=SM_QuantingLily collision=0' in log
     qa.inspect_tingwa(side,log,tongqin=True)
     qa.inspect_xingying(side,log,enabled=trim or layers or bank or (pond and side=='after'),anpu=fringe,lianmai=young)
     qa.inspect_range(side,log)
@@ -49,9 +60,9 @@ for side in ('before','after'):
     qa.inspect_springs(side,log,edition='Qiuying',xingmu=layers and side=='after')
     qa.inspect_quanyi(side,log)
     qa.inspect_chengyan(side,log)
-    qa.inspect_garden(side,log,('walk',),yeju=True,baishao=True,rongtai=True,xingshao=new,anpu=fringe,lianmai=young,puji=stones)
-    qa.inspect_grass(side,log,puying=True,yeju=True,rongtai=True)
-    assert f'JC_QINGLU_CHECK moving={616649 if stones else 612489 if fringe else 600393} moss=27828 invalid=0' in log
+    qa.inspect_garden(side,log,('walk',),yeju=True,baishao=True,rongtai=True,xingshao=new,anpu=fringe,lianmai=young,puji=stones,pusui=tall)
+    qa.inspect_grass(side,log,puying=True,yeju=True,rongtai=True,pusui=tall)
+    assert f'JC_QINGLU_CHECK moving={617954 if tall else 616649 if stones else 612489 if fringe else 600393} moss=27828 invalid=0' in log
     assert f'JC_SHUYING bark={170352 if new else 168672} invalid=0' in log
     assert 'JC_LINTING_CROWN evergreen=15120 gold=6720 invalid=0' in log
     assert re.search(r'JC_YUANCUI_CHECK beds=10 verts=131040 far=87360 near=174720 .* invalid=0',log)
@@ -62,7 +73,7 @@ for side in ('before','after'):
     mesh=re.findall(r'JC_BED_CHECK walk (\d+) verts=(\d+) indices=(\d+) hash=(\w+) .*collision=0',log)
     beds[side]={int(i):(int(v),int(k),h) for i,v,k,h in mesh}
     assert len(mesh)==40 and set(beds[side])==set(range(40))
-    assert beds[side][28][:2]==((103884,363258) if stones else (99724,345978) if young else (93676,312282) if fringe else (80548,256218))
+    assert beds[side][28][:2]==((105189,369522) if tall else (103884,363258) if stones else (99724,345978) if young else (93676,312282) if fringe else (80548,256218))
     assert beds[side][29][:2]==((66043,213468) if stones else (60187,182364) if new else (41147,135324))
     assert beds[side][30][:2]==(27720,73920)
     assert beds[side][31][:2]==((18575,76032) if new else (16335,70992))
@@ -83,7 +94,7 @@ def read(side,name):
 
 changed=[i for i in range(40) if beds['before'][i]!=beds['after'][i]]
 if foot or pads or layers or trim: assert far['before']==far['after']
-assert changed==(list(range(2,40,4)) if trim else [28,29] if foot else [28] if bank else [] if pond or layers else [29,30,31]),changed
+assert changed==(list(range(2,40,4)) if trim else [28] if spikes else [28,29] if foot else [28] if bank else [] if pond or layers else [29,30,31]),changed
 print('changed batches',changed)
 south=(abs(read('before','South')-read('after','South')).max(axis=2)>=10).mean()
 assert south<(.01 if layers or trim else .001),south
@@ -102,11 +113,33 @@ if layers or trim:
 labels=('path','waterline','slide','across') if bank else ('pond','reflection','pan','close') if pond else ('approach','crown','underneath','across')
 for shot,label in enumerate(labels):
     diffs=[]
-    for index in (5,29,45,61,83):
+    sway=[]
+    indices=range(90) if spikes and shot==1 else (5,29,45,61,83)
+    for index in indices:
         frame=f'{series}_{shot*90+index:04d}'
         old,new=(read(side,frame) for side in ('before','after'))
         changed=abs(old-new).max(axis=2)>=10
-        if foot:
+        if spikes:
+            if shot==0:
+                assert changed[:130].mean()<.001 and changed[675:].mean()<.001
+            if shot==1:
+                assert changed[57:172,809:876].mean()<.001  # Listening stele.
+                assert changed[618:772,783:1122].mean()<.005  # Pads.
+                assert changed[30:430,300:780].mean()>.01  # Stems and heads.
+                assert changed[:32,300:780].mean()<.001, f"Clipped seed head in {frame}"
+                # Above the leaves, isolate the two new heads by subtracting
+                # the matching old shot. Both must remain visible in the wind.
+                centres=[]
+                for x in (390,679):
+                    window=np.s_[:175,x-42:x+42]
+                    mask=abs(old[window]-new[window]).max(axis=2)>20
+                    y,u=mask.nonzero()
+                    assert len(u)>850 and min(y)>32, frame
+                    centres.append(float(u.mean()))
+                sway.append(centres)
+            if shot==3:
+                assert changed[476:722,410:725].mean()<.001  # Central reflection.
+        elif foot:
             if shot==0:
                 assert changed[:130].mean()<.001 and changed[675:].mean()<.001
             if shot==1:
@@ -161,8 +194,17 @@ for shot,label in enumerate(labels):
         elif shot==3:
             assert changed[479:626,269:358].mean()<.005  # Listening stele.
         diffs.append(changed.mean())
-    print(label,'changed',np.round(diffs,4))
-    if foot:
+    if sway:
+        span=np.ptp(sway,axis=0)
+        print('horizontal motion in pixels',np.round(span,2))
+        assert np.all((span>2)&(span<35)),span
+    print(label,'changed',np.round([min(diffs),max(diffs)] if spikes else diffs,5))
+    if spikes:
+        if shot in (0,3):
+            assert 0 < min(diffs) and max(diffs)<.01
+        else:
+            assert .005<min(diffs) and max(diffs)<.18
+    elif foot:
         if shot in (0,3):
             assert .0005<min(diffs) and max(diffs)<.005
         elif shot==1:
@@ -180,4 +222,4 @@ for shot,label in enumerate(labels):
         assert min(diffs)>.005
     else:
         assert min(diffs)>(.10 if shot==2 else .01)
-print(series,'passed, 720 frames and 2 south controls')
+print('Pusui' if spikes else series,'passed, 720 frames and 2 south controls')
