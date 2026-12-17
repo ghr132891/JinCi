@@ -2,6 +2,61 @@
 
 打开 `/Game/Maps/L_JinCi_Surface`。在内容浏览器的 `Courtyard` 下查看 Geometry、Materials、Textures。材质和贴图均已存入 UE 资源包，试玩不需要 Blender、Python 或 Saved 中的缓存。原始白盒、第一版建筑地图和展示用 .blend 与 .glb 保持原样。
 
+## 1.152 纹金 · 水镜台远景和倒字
+
+从山门方向走近纸偶，右侧水面在低角度下容易糊成一整块蓝灰色。原来水面法线和天空倒影都按地面上每像素覆盖的厘米数过滤。远端地面纵向跨度较大，导致横向的柱影和风纹也被抹平。
+
+[纹金材质](../Tools/wenjin_water.py)分别计算沿风向和横风方向的像素跨度，用来过滤三组波纹。在远处以低角度观察时，改用观察方向的仰角变化估算 4096 × 1024 环境图的采样范围。纸偶的正反面投影、两组脚步波源、漏接回响的独立波纹和水下石板沿用镜澜。建筑和山林倒影仍使用预先采集的环境图，无法实时反映路过的角色或树枝的摆动。
+
+### 倒字与拓印
+
+俯看水镜台右岸，原来的“归”字上方被柱础遮住。柱础中心在 (−19252, 695)，半径 79.54 厘米。将[字板](../Source/JinCi/TempleWalk.cpp)从 (−19366, 707) 移至 (−19442, 687)，外沿缩为 201 × 208 厘米，距柱础约 10 厘米。七段笔画嵌进石面，保留原来的字形。字板中心距[拓印点](../Source/JinCi/RiverNotes.h)约 165 厘米，仍在 175 厘米可交互范围内。交互点、收集顺序、存档格式和教学铜环保持原样。
+
+两条池沿嵌线和七段笔画使用同一份无自发光的铜材质。铜绿与磨损按世界坐标采样，避免纹理跟着长笔画拉伸。深色字板沿边刻两道细线，复用石灰石颜色与法线贴图。刻线和氧化层属于材质细节。水面、嵌铜和字板均不参与碰撞。实机加载步道时记录 4419 个构件、136 个碰撞支撑，与上一版相同。
+
+### 新旧版本对照
+
+在 Mac UE 5.9 开发版用独立测试目录录制，固定每秒 30 帧，1280 × 800。通过 `-JinCiOldWenjin` 回到镜澜。以下画面编号从零开始。
+
+- `Inlay03` 每版 180 帧。前 90 帧用带界面的玩家相机，角色位于 (−20450, 0, 3692.15)。后 90 帧定机位俯看拓印点，检查遮挡和材质。
+- `Pair03` 每版 450 帧。从正面、纸偶旁、斜侧、池沿和回望山门五个角度观察。
+- `Retry01` 每版 180 帧。脚本触发施印，第一轮漏接后在第二轮回响，逐帧核对波纹、锁定目标、生命值和教学进度。
+
+以 0 到 255 灰度计算，取玩家视角下纸偶右侧水面，横坐标 686 至 804，纵坐标 500 至 567。平均亮度由 128.84 变为 129.81。相邻帧绝对差均值从 0.43 增至 0.68，第 99 百分位从 1 增至 6。相隔半秒的绝对差均值从 2.57 增至 6.18。这些数值描述水面变化幅度。新版字板中间横笔采样区的平均灰度为 189.61，下方空白石面为 50.31。 纸偶近景沿用上一版的右侧采样区，两版的相邻帧绝对差均值均为 1.15，相隔半秒的绝对差均值均为 9.30。
+
+低机位贴近池岸看字板时，薄边上的竖向纹理稍有拉伸。笔画仍由七段圆柱拼合，转折处可见接缝。字板与浅池是游戏线索和教学空间的美术设计。
+
+`Profile01` 在正面机位 (−20730, −56, 3780) 交错测四轮，1920 × 1080，关闭垂直同步，无截图、操作和存档。每轮 220 帧，舍弃前 60 帧。下表单位为毫秒。
+
+| 轮次 | 帧耗中位数 | P95 | 最慢帧 | GPU 中位数 |
+| --- | ---: | ---: | ---: | ---: |
+| 镜澜 1 | 21.85 | 23.27 | 24.30 | 21.36 |
+| 纹金 2 | 21.64 | 23.22 | 24.02 | 21.10 |
+| 纹金 3 | 21.64 | 23.50 | 26.85 | 21.18 |
+| 镜澜 4 | 21.64 | 23.12 | 27.04 | 21.14 |
+
+按每版两轮取均值，帧耗中位数相差约 0.11 毫秒，纹金的 P95 高约 0.17 毫秒。单机短样本只用于检查此机位是否出现明显开销。上一节镜澜的测试机位靠近纸偶，不能与本表直接比较。
+
+### 复现
+
+[三份材质](../Content/Wenjin)已列入打包目录。以下命令检查已生成的资源。首次创建缺失资源需额外加 `-JinCiWenjinApply`。编译工程后用新目录名录制。画面检查使用 NumPy 和 Pillow。
+
+```bash
+E="/Users/Shared/Epic Games/UE_5.9/Engine"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+    -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail \
+    -run=pythonscript -script="$PWD/Tools/wenjin_water.py" \
+    -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+bash Tools/jinglan_study.sh --wenjin TabletRepeat01 inlay
+python3 -B Tools/jinglan_check.py --wenjin TabletRepeat01 inlay
+bash Tools/jinglan_study.sh --wenjin ViewsRepeat01
+python3 -B Tools/jinglan_check.py --wenjin ViewsRepeat01
+bash Tools/jinglan_study.sh --wenjin RetryRepeat01 retry
+python3 -B Tools/jinglan_check.py --wenjin RetryRepeat01 retry
+bash Tools/jinglan_study.sh --wenjin ProfileRepeat01 timing
+python3 -B Tools/jinglan_check.py --wenjin ProfileRepeat01 timing
+```
+
 ## 1.151 镜澜 · 水镜台教学浅池
 
 从山门顺着石道走近水镜台，教学池原本在第三人称视角下接近一整块灰色镜面。旧版按像素在池面上覆盖的范围减小法线扰动。视线贴近水面时，长波也会同时减弱。[镜澜水面](../Tools/jinglan_water.py)沿用[鉴波的戏台环境图](#164-鉴波--水镜台前的浅池)，分别过滤三组不同方向和尺度的风纹。波纹在岸边减弱，池沿叠加一组短波。水下石板沿用 82 × 56 厘米的错缝铺法，加入分块色差，增强接缝、泥沙与浅岸的层次。

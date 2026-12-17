@@ -1070,7 +1070,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiJinglanStudy")) ? 482 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiWenjinStudy")) ? 483 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiJinglanStudy")) ? 482 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiShuihenStudy")) ? 481 :
             FParse::Param(FCommandLine::Get(),TEXT("JinCiXingshaoStudy")) ? 480 :
             FParse::Param(FCommandLine::Get(),TEXT("JinCiTingwaStudy")) ? 479 :
@@ -1445,6 +1446,8 @@ void ACourtRunner::BeginPlay()
                 ArtCamera({-15759,5510,3841},{-15058,4740,4047},60);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiShuyingBench")))
                 ArtCamera({-15322,-4976,3788},{-15058,-4740,3810},43);
+            else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiWenjinBench")))
+                ArtCamera({-20730,-56,3780},{-18990,0,3764},69);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiJianboBench")))
                 ArtCamera({-20125,-244,3710},{-19785,15,3613},65);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiQingluBench")))
@@ -3542,6 +3545,32 @@ void ACourtRunner::TakeProof(float Dt)
             PC->GetControlRotation().Yaw,BedFinish.IsValid() ? BedFinish->K2_GetScalarParameterValue(TEXT("Waterline")) : -9999.f);
         const FString Folder=FPaths::ProjectSavedDir()/Study/(Fitted ? TEXT("after") : TEXT("before"));
         FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("%s_%04d.png"),Study,At),false,false);
+        return;
+    }
+    if (Stage==483)
+    {
+        const int32 Frame=TestInput++-60;
+        if (Frame==-60)
+        {
+            ReturnToStart(true);
+            OpenApproach(false);
+            auto* PC=CastChecked<APlayerController>(Controller);
+            GetCharacterMovement()->StopMovementImmediately();
+            SetActorLocationAndRotation({-20450,0,3695},FRotator::ZeroRotator,false,nullptr,ETeleportType::TeleportPhysics);
+            PC->SetViewTarget(this);
+            PC->SetControlRotation(FRotator(1,0,0));
+        }
+        if (Frame==90) ArtCamera({-19668,694,3930},{-19415,694,3615},62);
+        if (Frame<0 || (Frame>=90 && Frame<110)) return;
+        if (Frame>=200)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_WENJIN_END frames=180"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        const int32 At=Frame<90 ? Frame : Frame-20;
+        UE_LOG(LogTemp,Display,TEXT("JC_WENJIN_VIEW frame=%d loc=%s"),At,*GetActorLocation().ToString());
+        FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Inlay%04d"),At),false,false);
         return;
     }
     if (Stage==482)

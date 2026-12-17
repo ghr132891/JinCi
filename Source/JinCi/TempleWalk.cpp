@@ -106,7 +106,7 @@ namespace WalkGarden
 
     enum Form { Block, RoundPost, Bead, Roof, Eaves, Shades, Colonnade, Pagoda, Pavilion,
                 Doors, Lamp, Vessel, Inscription, TunnelArch, ShapeCount, CopingTile=ShapeCount };
-    enum Tint { Bank, Chalk, SlateTrim, Cedar, Planks, Scroll, Brass, InlaidJade, Ink, Flame, Spring, Native, CourtStone, Limewash, TintCount };
+    enum Tint { Bank, Chalk, SlateTrim, Cedar, Planks, Scroll, Brass, InlaidJade, Ink, Flame, Spring, Native, CourtStone, Limewash, WornBrass, InkStone, TintCount };
     constexpr int WalkBatchCount=(int(CopingTile)+1)*int(TintCount);
     const FVector Base(0,0,3600);
 }
@@ -365,8 +365,14 @@ void ATempleWalk::Build()
     const auto& Style=JinCiGarden::Variant();
     // The paper lesson has its own shallow surface, independent of the channels.
     const TCHAR* TheatrePath=TEXT("/Game/Jianbo/M_JianboWater.M_JianboWater");
-    auto* MirrorSurface=Style.Jinglan ? LoadObject<UMaterialInterface>(nullptr,
-        TEXT("/Game/Jinglan/M_JinglanWater.M_JinglanWater")) : nullptr;
+    auto* Inlay=Style.Wenjin ? LoadObject<UMaterialInterface>(nullptr,
+        TEXT("/Game/Wenjin/M_WenjinBrass.M_WenjinBrass")) : nullptr;
+    auto* PatinatedStone=Inlay ? LoadObject<UMaterialInterface>(nullptr,
+        TEXT("/Game/Wenjin/M_WenjinStone.M_WenjinStone")) : nullptr;
+    auto* MirrorSurface=Style.Wenjin ? LoadObject<UMaterialInterface>(nullptr,
+        TEXT("/Game/Wenjin/M_WenjinWater.M_WenjinWater")) : nullptr;
+    if (!MirrorSurface && Style.Jinglan)
+        MirrorSurface=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Jinglan/M_JinglanWater.M_JinglanWater"));
     HasLessonPulse=MirrorSurface!=nullptr;
     if (!MirrorSurface && Style.Yingling)
         MirrorSurface=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Yingling/M_YinglingWater.M_YinglingWater"));
@@ -729,7 +735,7 @@ void ATempleWalk::Build()
 
     // Hand-laid gold strokes keep the plaques readable on a clean install
     // without depending on a particular system font or font atlas.
-    auto Letter=[&](const TCHAR* Paths,FVector Anchor,FVector Across,FVector Down,double Width)
+    auto Letter=[&](const TCHAR* Paths,FVector Anchor,FVector Across,FVector Down,double Width,Tint Finish=Brass)
     {
         const FVector N=FVector::CrossProduct(Across,Down).GetSafeNormal();
         FVector Last(0,0,0);
@@ -743,7 +749,7 @@ void ATempleWalk::Build()
             {
                 const FVector Axis=P-Last;
                 const FQuat R=FQuat::FindBetweenNormals(Up,Axis.GetSafeNormal());
-                Place(RoundPost,(P+Last)*.5+N*.5,FVector(Width,Width,Axis.Size()+Width*.46)*.01,R,Brass);
+                Place(RoundPost,(P+Last)*.5+N*.5,FVector(Width,Width,Axis.Size()+Width*.46)*.01,R,Finish);
             }
             Last=P;
             Joined=true;
@@ -908,15 +914,21 @@ void ATempleWalk::Build()
     for (double S : {-1.,1.})
     {
         Box({-19695,S*521,3},{860,35,4},SlateTrim);
-        Box({-19695,S*510,5.2},{857,3,2},Brass);
+        Box({-19695,S*510,5.2},{857,3,2},Inlay ? WornBrass : Brass);
         Box({-19695+S*408,0,3},{28,1012,4},SlateTrim);
         for (double Y : {777.,1065.})
             Box({-19696,Y*S,1},{1250,17,4},SlateTrim);
     }
-    Box({-19366,707,6},{252,256,14},SlateTrim);
-    Box({-19366,707,14},{227,230,5},Ink);
+    // Keep the entire tablet clear of the 79.54 cm plinth at (-19252,695).
+    // Its centre remains inside the existing 175 cm rubbing radius.
+    const FVector Tablet=Inlay ? FVector(-19442,687,0) : FVector(-19366,707,0);
+    Box(Tablet+Up*6,Inlay ? FVector(201,208,14) : FVector(252,256,14),SlateTrim);
+    Box(Tablet+Up*14,Inlay ? FVector(181,186,5) : FVector(227,230,5),PatinatedStone ? InkStone : Ink);
     // 归 extends the reflection beyond the three characters on the plaque.
-    Letter(TEXT("333b 515a4d 73c3cb7b 77c7"),{-19282,620,20},{0,12,0},{-12,0,0},10);
+    const double Pitch=Inlay ? 9.6 : 12.;
+    const FVector Start=Inlay ? Tablet+FVector(8*Pitch,-7.5*Pitch,14.9) : FVector(-19282,620,20);
+    Letter(TEXT("333b 515a4d 73c3cb7b 77c7"),Start,{0,Pitch,0},{-Pitch,0,0},
+           Inlay ? 8.4 : 10.,Inlay ? WornBrass : Brass);
     Light({-19553,356,337},Cool,1200,675);
 
     // Pools frame the axial road without cutting across its side entries.
@@ -1296,11 +1308,20 @@ void ATempleWalk::Build()
         }
         else if (Type==Lamp && StoneLamp) Mesh->SetStaticMesh(StoneLamp);
         else Mesh->SetStaticMesh(Shapes[Type]);
-        if (I%TintCount==Limewash) Mesh->SetMaterial(0,Lime);
+        if (I%TintCount==WornBrass) Mesh->SetMaterial(0,Inlay);
+        else if (I%TintCount==InkStone) Mesh->SetMaterial(0,PatinatedStone);
+        else if (I%TintCount==Limewash) Mesh->SetMaterial(0,Lime);
         else if (I%TintCount==CourtStone) Mesh->SetMaterial(0,CourtMaterial);
         else if (I%TintCount!=Native) Mesh->SetMaterial(0,Surfaces[I%TintCount]);
         if (I/TintCount==Shades) Mesh->SetMaterial(2,Surfaces[Flame]);
         Mesh->AddInstances(Group,false,false,false);
+#if !UE_BUILD_SHIPPING
+        if (I%TintCount==WornBrass || I%TintCount==InkStone)
+            UE_LOG(LogTemp,Display,TEXT("JC_WENJIN part=%s count=%d material=%s collision=%d"),
+                I%TintCount==InkStone ? TEXT("tablet") : Type==Block ? TEXT("rim") : TEXT("glyph"),
+                Mesh->GetInstanceCount(),
+                *GetNameSafe(Mesh->GetMaterial(0)),int(Mesh->GetCollisionEnabled()));
+#endif
         if (Style.Yanying && (Type==Roof || Type==Eaves))
         {
             // The smoothed fascia follows the original curved tile bed in the

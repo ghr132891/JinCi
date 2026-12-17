@@ -166,11 +166,20 @@ def inspect_lamps(name, text, *, legacy=False):
             f"{name} 石灯实例、近景投影或非碰撞设置异常")
 
 
-def inspect_apron(name, text, *, crossing=False, legacy=False, jinglan=False):
+def inspect_apron(name, text, *, crossing=False, legacy=False, jinglan=False, wenjin=False):
     count = text.count("JC_TEMPLE_WALK pieces=")
     rows = re.findall(r"JC_JIANBO [^\r\n]+", text)
-    require(not (legacy and jinglan), f"{name} 水镜台材质版本冲突")
+    require(sum((legacy,jinglan,wenjin)) <= 1, f"{name} 水镜台材质版本冲突")
     mat = "M_JinglanWater" if jinglan else "M_JianboWater" if legacy else "M_YinglingWater"
+    metal = re.findall(r"JC_WENJIN [^\r\n]+", text)
+    if wenjin:
+        mat = "M_WenjinWater"
+        require(metal == ["JC_WENJIN part=rim count=2 material=M_WenjinBrass collision=0",
+                          "JC_WENJIN part=tablet count=1 material=M_WenjinStone collision=0",
+                          "JC_WENJIN part=glyph count=7 material=M_WenjinBrass collision=0"] * count,
+                f"{name} 水镜台嵌铜材质、笔画或碰撞异常")
+    else:
+        require(not metal, f"{name} 旧版水镜台混入嵌铜")
     require(count and rows == [f"JC_JIANBO material={mat} size=796x1008 collision=0"] * count,
             f"{name} 水镜台浅水材质、大小或碰撞异常")
     if crossing:
@@ -393,7 +402,7 @@ def inspect_log(name, *markers, zones=("walk", "court")):
         inspect_roofs(name, text)
         inspect_lamps(name, text)
         inspect_walls(name, text)
-        inspect_apron(name, text, crossing=name in ("run","sneak"), jinglan=True)
+        inspect_apron(name, text, crossing=name in ("run","sneak"), wenjin=True)
         if name in ("run","sneak"):
             inspect_paper_motion(name, text)
         inspect_roots(name, text)
@@ -945,6 +954,9 @@ def main(*, scene_only=False, yinlin=False):
                           f"JC_PALACE_COMPLETE plunge={dive}", "JC_RAFTERS_COMPLETE order=" + order,
                           f"JC_ENDING_LOAD used={used} prepared=3", "JC_PRIOR_JOURNAL versions=1,2,3",
                           "JC_PASS full court traversal")
+        tablet=re.findall(r"\bJC_RUBBING id=1 count=(\d+) new=(\d+)\b",log)
+        require(tablet==([("2","1")] if name=="run" else []),
+                f"{name} 水镜台倒字应在主路线上拓印一次，潜行绕过时不自动收录")
         if name=="sneak":
             start = log.find("JC_LIANGQUAN_START large=5")
             stop = log.find("JC_LIANGQUAN_STOP large=2 small=3")

@@ -36,6 +36,10 @@ ROOFS = line(1, "JC_YANYING groups=2 instances=9")
 LAMPS = line(1, "JC_QUANDENG lamps=51 mesh=SM_Quandeng shadow=51 collision=0")
 APRON = line(1, "JC_JIANBO material=M_YinglingWater size=796x1008 collision=0")
 JINGLAN = APRON.replace("M_YinglingWater", "M_JinglanWater")
+WENJIN = (APRON.replace("M_YinglingWater", "M_WenjinWater") +
+          line(1, "JC_WENJIN part=rim count=2 material=M_WenjinBrass collision=0") +
+          line(1, "JC_WENJIN part=tablet count=1 material=M_WenjinStone collision=0") +
+          line(1, "JC_WENJIN part=glyph count=7 material=M_WenjinBrass collision=0"))
 LITTER = line(1, "JC_QIYE leaves=1148 seams=36")
 GRASS = LITTER + line(1, 'JC_QINGLU beds=41 blades=2870 batches=10 material=M_QiyeLeaf')
 ROOTS = line(1, "JC_TAIGEN trees=20 faces=29760 invalid=0") + line(1,"JC_TAIGEN_ANCHORS materials=3")
@@ -243,7 +247,7 @@ class GardenTest(unittest.TestCase):
         reeds = line(1, "JC_TAIHEN joints=12") + line(1, "JC_JIANSHI_BEDS active=1") + line(1, "JC_YEJU stems=118 flowers=118 buds=118") + GRASS.replace("M_QiyeLeaf", "M_YejuLeaf").replace("2870","3010") + line(1, "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=174")
         reflection = SHOAL.replace("M_XiliWater", "M_QiuyingWater") + line(1, "JC_QIUYING pools=9 profile=1281x3 material=M_QiuyingWater")
         reflection+=line(1, "JC_JIANYE active=1 beds=10")
-        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (reflection + PAVING + STREAMS + ROOTS + reeds + JINGLAN + ROOFS + LAMPS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
+        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (reflection + PAVING + STREAMS + ROOTS + reeds + WENJIN + ROOFS + LAMPS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
         return path
 
     def test_previous_trunk(self):
@@ -407,6 +411,13 @@ class GardenTest(unittest.TestCase):
         check.inspect_apron("still", PAVING + APRON)
         check.inspect_apron("play", PAVING + APRON + first + second, crossing=True)
         check.inspect_apron("stage", PAVING + JINGLAN + first + second, crossing=True, jinglan=True)
+        check.inspect_apron("stage", PAVING + WENJIN + first + second, crossing=True, wenjin=True)
+        for wrong in (JINGLAN, WENJIN*2, WENJIN.replace("M_WenjinBrass","MI_Gold"),
+                      WENJIN.replace("M_WenjinStone","MI_Ink"),
+                      WENJIN.replace("count=2","count=0"), WENJIN.replace("count=7","count=6"),
+                      WENJIN.replace("collision=0","collision=1"), WENJIN.replace("M_WenjinWater","M_JinglanWater")):
+            with self.assertRaises(ValueError):
+                check.inspect_apron("stage", PAVING + wrong, wenjin=True)
         for wrong in (APRON, JINGLAN*2, JINGLAN.replace("collision=0","collision=1"),
                       JINGLAN.replace("796x1008","798x1008")):
             with self.assertRaises(ValueError):

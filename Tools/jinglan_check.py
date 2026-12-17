@@ -27,9 +27,10 @@ def read_run(base, name, new):
     commands = re.findall(r"LogInit: Command Line: (.*)", log)
     require(len(commands) == 1, "Unexpected UE launch count")
     args = commands[0].split()
-    require(("-JinCiOldJinglan" in args) != new and f"-UserDir={base/name}" in args,
+    wenjin=base.parent.name=="Wenjin"
+    require((f"-JinCiOld{base.parent.name}" in args) != new and f"-UserDir={base/name}" in args,
             "Wrong water or user directory")
-    qa.inspect_apron(name,log,jinglan=new)
+    qa.inspect_apron(name,log,jinglan=(not new if wenjin else new),wenjin=wenjin and new)
     qa.inspect_paper_motion(name,log)
     return log,args
 
@@ -54,17 +55,27 @@ def timeline(log, new):
     return rows
 
 
-def inspect(base,side,retry):
+def inlay_views(log):
+    rows=re.findall(r"\[\s*(\d+)\]LogTemp: Display: JC_WENJIN_VIEW frame=(\d+) loc=([^\r\n]+)",log)
+    require(rows==[(str(i+61+(20 if i>=90 else 0)),str(i),"X=-20450.000 Y=0.000 Z=3692.150")
+                   for i in range(180)] and "JC_WENJIN_END frames=180" in log,"Player or view timing drift")
+    require(re.findall(r"JC_ART_CAMERA eye=([^\r\n]+)",log)==[
+        "X=-19668.000 Y=694.000 Z=3930.000 target=X=-19415.000 Y=694.000 Z=3615.000 fov=62.0"
+    ],"Wrong inscription view")
+    return rows
+
+
+def inspect(base,side,retry,inlay=False):
     new=side=="after"
     log,args=read_run(base,side,new)
-    flag="-JinCiJinglanStudy" if retry else "-JinCiYinglingReel"
+    flag="-JinCiWenjinStudy" if inlay else "-JinCiJinglanStudy" if retry else "-JinCiYinglingReel"
     require({"-JinCiPortraits","-JinCiVerifyBeds",flag,"-benchmark","-fps=30"}.issubset(args),
             "Unexpected capture mode")
-    if retry:
-        rows=timeline(log,new)
+    if retry or inlay:
+        rows=inlay_views(log) if inlay else timeline(log,new or base.parent.name=="Wenjin")
         ticks=[row[0] for row in rows]
         qa.PROOF=base/side/"Saved/Screenshots/MacEditor"
-        prefix="Retry"
+        prefix="Inlay" if inlay else "Retry"
     else:
         cameras=re.findall(r"JC_ART_CAMERA eye=([^\r\n]+)",log)
         expected=[f"X={x:.3f} Y={y:.3f} Z={z:.3f} target=X={a:.3f} Y={b:.3f} Z={c:.3f} fov={d:.1f}"
@@ -83,30 +94,43 @@ def inspect(base,side,retry):
     return rows,re.findall(r"JC_YINGLING [^\r\n]+",log)
 
 
-def images(base,retry):
+def images(base,retry,inlay=False):
     import numpy as np
     from PIL import Image
-    require(inspect(base,"before",retry)==inspect(base,"after",retry),"Pose or timing drift")
+    require(inspect(base,"before",retry,inlay)==inspect(base,"after",retry,inlay),"Pose or timing drift")
+    views=("miss","retry") if retry else VIEWS
     path="Saved/Screenshots/MacEditor/Retry" if retry else "Saved/Yingling/reel/Yingling_"
+    if inlay:
+        views=("player","glyph")
+        path="Saved/Screenshots/MacEditor/Inlay"
     def read(side,i):
         with Image.open(base/side/f"{path}{i:04d}.png") as im:
             return np.asarray(im.convert("L"),dtype=np.int16)
-    for j,shot in enumerate(("miss","retry") if retry else VIEWS):
+    for j,shot in enumerate(views):
         metrics=[]
+        copper=[]
         echo=[[],[]]
         for i in range(j*90,j*90+90):
             pair=[read(side,i) for side in ("before","after")]
             diff=abs(pair[0]-pair[1])
             metrics.append([diff.mean(), (diff>=12).mean(),diff[:185].mean()])
-            if not retry and j==1:
+            if shot=="glyph":
+                # The mid-stroke of 归 and its neighbouring blank stone.
+                copper.append([pair[1][435:444,625:720].mean(),pair[1][466:492,625:720].mean()])
+            if shot in ("Echo","player"):
                 for samples,frame in zip(echo,pair):
-                    samples.append(frame[365:750,1010:1240].copy())
+                    region=frame[500:568,686:805] if inlay else frame[365:750,1010:1240]
+                    samples.append(region.copy())
         data=np.array(metrics)
         print(shot,"mean, fraction>=12, top",np.round(data.mean(axis=0),4))
         require(.03<data[:,0].mean()<30,"Insufficient response or incorrect image")
-        if retry or j in (0,1,4):
+        if shot=="glyph":
+            contrast=np.asarray(copper)
+            print("brass, stone",np.round(contrast.mean(axis=0),2))
+            require(np.min(contrast[:,0]-contrast[:,1])>18,"Unreadable inlay")
+        if retry or shot in ("StageMirror","Echo","ReturnStage","player"):
             require(data[:,2].mean()<1,"Scene or HUD shifted")
-        if not retry and j==1:
+        if shot in ("Echo","player"):
             for side,frames in zip(("before","after"),echo):
                 a=np.stack(frames)
                 d=abs(np.diff(a,axis=0))
@@ -116,17 +140,19 @@ def images(base,retry):
 
 
 def timing(base):
+    front=base.parent.name=="Wenjin"
+    bench="-JinCiWenjinBench" if front else "-JinCiJianboBench"
     print("sample median_ms p95_ms peak_ms GPU_median_ms")
     for name in ("Base01","New02","New03","Base04"):
         log,args=read_run(base,name,name.startswith("New"))
-        require({"-JinCiBench","-JinCiQuantingBench","-JinCiJianboBench","-ResX=1920","-ResY=1080","-novsync"}.issubset(args)
+        require({"-JinCiBench","-JinCiQuantingBench",bench,"-ResX=1920","-ResY=1080","-novsync"}.issubset(args)
                 and "JC_BENCH point=springs input=0 save=0" in log
                 and "-benchmark" not in args and "Tracing Screenshot" not in log, "Invalid timing run")
         cols,rows=read_capture(log,user_dir=base/name)
         frames,gpu=[],[]
         for row in rows[60:]:
             pos=tuple(float(row[cols.index("View/Pos"+axis)]) for axis in "XYZ")
-            require(math.dist(pos,CAMERAS[1][:3])<1, "Wrong paper camera")
+            require(math.dist(pos,CAMERAS[0 if front else 1][:3])<1, "Wrong bench camera")
             frames.append(float(row[cols.index("FrameTime")]))
             gpu.append(float(row[cols.index("GPUTime")]))
         require(all(math.isfinite(v) and v>0 for v in frames+gpu),"Invalid frame times")
@@ -135,11 +161,14 @@ def timing(base):
 
 
 if __name__=="__main__":
-    if (len(sys.argv) not in (2,3) or sys.argv[2:] not in ([],["timing"],["retry"]) or
-            not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,60}",sys.argv[1])):
-        raise SystemExit("Usage: python3 Tools/jinglan_check.py LABEL [timing|retry]")
-    root=Path("Saved/Jinglan")/sys.argv[1]
-    if sys.argv[2:]==["timing"]:
+    wenjin=sys.argv[1:2]==["--wenjin"]
+    args=sys.argv[2:] if wenjin else sys.argv[1:]
+    modes=("timing","retry","inlay") if wenjin else ("timing","retry")
+    if (len(args) not in (1,2) or (len(args)==2 and args[1] not in modes) or
+            not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,60}",args[0])):
+        raise SystemExit("Usage: python3 Tools/jinglan_check.py [--wenjin] LABEL [timing|retry|inlay]")
+    root=Path("Saved")/("Wenjin" if wenjin else "Jinglan")/args[0]
+    if args[1:]==["timing"]:
         timing(root)
     else:
-        images(root,sys.argv[2:]==["retry"])
+        images(root,args[1:]==["retry"],args[1:]==["inlay"])
