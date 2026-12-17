@@ -14,8 +14,12 @@ class ApproachTest(unittest.TestCase):
         code=ROOT/"Source/JinCi"
         block=(code/"FirstSteps.cpp").read_text().split("void AJinCiMode::InitGame(",1)[1]
         targets=re.findall(r'TEXT\("(/Game/[^"]+)"\)',block.split("RequestAsyncLoad(",1)[0])
-        self.assertEqual(len(targets),21)
-        self.assertEqual(len(set(targets)),21)
+        # The experiment requests one of the two north pond finishes per run.
+        self.assertEqual(len(targets),22)
+        self.assertEqual(len(set(targets)),22)
+        for edition in ("Suibo","Lianmai"):
+            self.assertIn(f"/Game/Xingying/M_{edition}Water.M_{edition}Water",targets)
+        self.assertIn('Variant().Suibo ? TEXT("/Game/Xingying/M_SuiboWater.',block)
         consumers="\n".join((code/f).read_text() for f in ("TempleWalk.cpp","MeasureFlow.cpp","GardenLife.cpp"))
         cook=(ROOT/"Config/DefaultGame.ini").read_text()
         for target in targets:

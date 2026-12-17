@@ -3450,3 +3450,28 @@ bash Tools/benchmark.sh PusuiRepeatCourt01 pusui
 bash Tools/benchmark.sh PusuiRepeatCourt02 pusui
 bash Tools/benchmark.sh PusuiRepeatOld02 oldpusui
 ```
+
+## 1.140 穗波 · 北池水面上的蒲穗倒影
+
+2026 年 12 月 17 日，UE 5.9 Mac Development，Metal，1920 × 1080 窗口。沿用蒲穗固定近岸机位，旧版和新版使用同一构建，只有北池水面材质不同。每次独立启动采集 520 帧，去掉前 120 帧。两版步道植被均为 40 组，共 1,637,794 个三角面。
+
+| 轮次 | 平均帧时（毫秒） | 帧 / 秒 | P95（毫秒） | GPU（毫秒） | 游戏线程（毫秒） |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 蒲穗 Old01 | 13.24 | 75.55 | 14.73 | 12.73 | 1.41 |
+| 穗波 Court01 | 13.32 | 75.07 | 14.75 | 12.83 | 1.35 |
+| 穗波 Court02 | 13.18 | 75.90 | 14.44 | 12.69 | 1.35 |
+| 蒲穗 Old02 | 13.10 | 76.35 | 14.10 | 12.61 | 1.39 |
+
+两次配对的平均帧时都增加 0.08 毫秒。旧版两轮平均为 13.17 毫秒，新版为 13.25 毫秒。GPU 时间平均增加 0.09 毫秒。固定视角下测得的差值小于同版两次采样的差值。未测试镜头极低、画面几乎全部为水面时的成本。
+
+另在 1280 × 800、固定 30 帧步进下复拍。核对两版九根茎秆的位置、40 组网格与远景树冠校验值。四个镜头共 360 对画面逐帧比较，判据为 RGB 任一通道相差至少 10。贴水画面变化像素占 0.317% 至 0.339%，横移时为 0.221% 至 0.479%。在贴水机位第 655 至 718 行取两个茎影窗口，90 帧中横向重心的跨度为 4.91 与 9.27 像素，相邻帧最大步长为 0.25 与 0.37 像素。窗口测得的是局部投影移动。远处树影、近处浮叶和南院对照通过遮挡检查。
+
+使用未占用的标签在项目根目录复测。水面采样与降级细节见[北池蒲穗倒影](GardenLife.md)。
+
+```sh
+bash Tools/pusui_study.sh --suibo BankRepeat01
+bash Tools/benchmark.sh SuiboRepeatOld01 oldsuibo
+bash Tools/benchmark.sh SuiboRepeatCourt01 suibo
+bash Tools/benchmark.sh SuiboRepeatCourt02 suibo
+bash Tools/benchmark.sh SuiboRepeatOld02 oldsuibo
+```

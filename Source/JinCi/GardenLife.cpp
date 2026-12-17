@@ -2692,6 +2692,14 @@ namespace JinCiGarden
                             Site.Height*(.79-.11*Phase);
                         const FVector Collar=Root+H*(Up+Axis*(J==0 ? .11 : .22));
                         ReedHead(Root,Collar,Axis,H,J!=0);
+#if !UE_BUILD_SHIPPING
+                        // Export unbent world coordinates for the north pool's reflection check.
+                        if (FParse::Param(FCommandLine::Get(),TEXT("JinCiVerifyBeds")))
+                        {
+                            UE_LOG(LogTemp,Display,TEXT("JC_SEED_STALK root=%.4f,%.4f,%.4f collar=%.4f,%.4f,%.4f side=%d"),
+                                Root.X,Root.Y,Root.Z+3600.,Collar.X,Collar.Y,Collar.Z+3600.,int(J!=0));
+                        }
+#endif
                     }
                     for (int32 K=0;K<7;++K)
                     {

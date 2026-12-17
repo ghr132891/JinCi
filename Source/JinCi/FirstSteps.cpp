@@ -28,7 +28,8 @@ void AJinCiMode::InitGame(const FString& MapName,const FString& Options,FString&
         TEXT("/Game/Xili/M_XiliBank.M_XiliBank"),
         TEXT("/Game/Qiuying/M_QiuyingWater.M_QiuyingWater"),
         TEXT("/Game/Quanyi/M_QuanyiWater.M_QuanyiWater"),
-        TEXT("/Game/Xingying/M_LianmaiWater.M_LianmaiWater"),
+        JinCiGarden::Variant().Suibo ? TEXT("/Game/Xingying/M_SuiboWater.M_SuiboWater") :
+            TEXT("/Game/Xingying/M_LianmaiWater.M_LianmaiWater"),
         TEXT("/Game/Taigen/M_SuhenWater.M_SuhenWater"),
         TEXT("/Game/Qingjie/M_QingjieRoad.M_QingjieRoad"),
         TEXT("/Game/Taigen/M_QingjieCourt.M_QingjieCourt"),
