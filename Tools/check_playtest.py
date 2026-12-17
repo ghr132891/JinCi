@@ -28,7 +28,7 @@ def require(ok, message):
 
 def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, old_shrubs=False,
                    old_roots=False, old_grass=False, old_litter=False, old_boughs=False, old_fans=False,
-                   old_bark=False, puying=False, qiuzhi=False, yeju=False, taijing=False, baishao=False, rongtai=False, xingshao=False, anpu=False, lianmai=False, puji=False, pusui=False, jiebai=False, jianshi=None):
+                   old_bark=False, puying=False, qiuzhi=False, yeju=False, taijing=False, baishao=False, rongtai=False, xingshao=False, anpu=False, lianmai=False, puji=False, pusui=False, jiebai=False, jianshi=None, taihen=None):
     # Replaying an earlier version disables all its successors too.
     versions = ((old_garden, LEGACY_GARDEN), (old_shrubs, QINGBO_GARDEN),
                 (old_roots, SUHEN_GARDEN), (old_grass, TAIGEN_GARDEN),
@@ -39,7 +39,12 @@ def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, ol
     gate = text.count("JC_JIANSHI_BEDS active=1")
     if jianshi is None:
         jianshi = jiebai and gate == 1
-    if jianshi:
+    joints = text.count("JC_TAIHEN joints=12")
+    if taihen is None:
+        taihen = jianshi and joints == 1
+    if taihen:
+        geometry = {**geometry, "walk": (40, 1683866)}
+    elif jianshi:
         geometry = {**geometry, "walk": (40, 1673150)}
     elif jiebai:
         geometry = {**geometry, "walk": (40, 1646822)}
@@ -90,6 +95,7 @@ def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, ol
     require(tuple(first) == expected, f"{name} 室外区域首次进入顺序应为 {expected}，实际为 {list(first)}")
     require(tuple(built) == expected, f"{name} 植被创建顺序应为 {expected}，实际为 {built}")
     require(gate == int(jianshi and "walk" in expected), f"{name} 山门地被版本或生成次数异常")
+    require(joints == int(taihen and "walk" in expected), f"{name} 山门石缝地被版本或生成次数异常")
 
 
 def inspect_range(name, text, *, active=True):
@@ -379,7 +385,7 @@ def inspect_log(name, *markers, zones=("walk", "court")):
     require("JC_CHILONG meshes=8 collision=0 original=0 preserved=1" in text, f"{name} 盘龙柱显示或碰撞异常")
     inspect_hero(name, text)
     inspect_range(name, text)
-    inspect_garden(name, text, zones, puying=True, qiuzhi=True, yeju=True, taijing=True, baishao=True, rongtai=True, xingshao=True, anpu=True, lianmai=True, puji=True, pusui=True, jiebai=True, jianshi=True)
+    inspect_garden(name, text, zones, puying=True, qiuzhi=True, yeju=True, taijing=True, baishao=True, rongtai=True, xingshao=True, anpu=True, lianmai=True, puji=True, pusui=True, jiebai=True, jianshi=True, taihen=True)
     if "walk" in zones:
         inspect_paving(name, text)
         inspect_channels(name, text)

@@ -238,8 +238,8 @@ class GardenTest(unittest.TestCase):
 
     def log(self, body, rig="JC_PILGRIM mesh=SK_ShenTingMingche collision=0", columns=COLUMNS):
         path = check.PROOF / "route.txt"
-        body = body.replace("1173524", "1673150").replace("75156", "126108")
-        reeds = line(1, "JC_JIANSHI_BEDS active=1") + line(1, "JC_YEJU stems=118 flowers=118 buds=118") + GRASS.replace("M_QiyeLeaf", "M_YejuLeaf").replace("2870","3010") + line(1, "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=174")
+        body = body.replace("1173524", "1683866").replace("75156", "126108")
+        reeds = line(1, "JC_TAIHEN joints=12") + line(1, "JC_JIANSHI_BEDS active=1") + line(1, "JC_YEJU stems=118 flowers=118 buds=118") + GRASS.replace("M_QiyeLeaf", "M_YejuLeaf").replace("2870","3010") + line(1, "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=174")
         reflection = SHOAL.replace("M_XiliWater", "M_QiuyingWater") + line(1, "JC_QIUYING pools=9 profile=1281x3 material=M_QiuyingWater")
         reflection+=line(1, "JC_JIANYE active=1 beds=10")
         path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (reflection + PAVING + STREAMS + ROOTS + reeds + APRON + ROOFS + LAMPS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
@@ -880,6 +880,30 @@ class GardenTest(unittest.TestCase):
                     log.replace("JC_YUYIN_WAKE","missing"),log.replace("staged=1","staged=0")):
             with self.assertRaises(ValueError):
                 check.inspect_gate_visibility("bad",bad)
+
+    def test_gate_batches(self):
+        from jianshi_check import bed_hashes
+
+        def row(slot):
+            return f"JC_BED_CHECK walk {slot} verts=715 indices=2100 hash=fedc1234 centre=X=0 collision=0\n"
+
+        beds = "".join(row(i) for i in range(40))
+        self.assertEqual(bed_hashes(beds)[12], ("715", "2100", "fedc1234"))
+        for bad in (beds + row(12), beds.replace(row(12), row(13)), beds.replace(row(12), ""),
+                    beds.replace("collision=0", "collision=1", 1)):
+            with self.assertRaises(ValueError):
+                bed_hashes(bad)
+
+    def test_taihen(self):
+        zones = ("walk", "court")
+        old = (CYPRESS + ROUTE).replace("1173524", "1673150") + line(1, "JC_JIANSHI_BEDS active=1")
+        new = old.replace("1673150", "1683866")
+        marker = line(1, "JC_TAIHEN joints=12")
+        check.inspect_garden("gate", old, zones, jiebai=True, jianshi=True, taihen=False)
+        check.inspect_garden("auto", new + marker, zones, jiebai=True)
+        for wrong in (old, old + marker, new, new + marker * 2, new + marker.replace("12", "11")):
+            with self.assertRaises(ValueError):
+                check.inspect_garden("gate", wrong, zones, jiebai=True, jianshi=True, taihen=True)
 
     def test_jianshi(self):
         marker = line(1, "JC_JIANSHI_BEDS active=1")

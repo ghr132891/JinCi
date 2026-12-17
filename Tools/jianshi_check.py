@@ -11,6 +11,24 @@ FRAMES = (0, 41, 76, 116, 163, 213, 263)
 YAWS = ("0.00", "34.00", "1.64", "-34.00", "-34.00", "-34.00", "-34.00")
 
 
+def gate_version(base, new, text):
+    """Return the two cumulative feature flags for this A/B pair."""
+    joints = base.parent.name == "Taihen"
+    gate = joints or new
+    active = joints and new
+    flag = "-JinCiOld" + base.parent.name
+    require((flag in text) == (not new), "Wrong version switch")
+    qa.inspect_garden(base.name, text, ("walk",), jiebai=True, jianshi=gate, taihen=active)
+    return gate, active
+
+
+def bed_hashes(text):
+    rows = re.findall(r"JC_BED_CHECK walk (\d+) verts=(\d+) indices=(\d+) hash=(\w+) .*collision=0", text)
+    batches = {int(slot): (v, i, h) for slot, v, i, h in rows}
+    require(len(rows) == 40 and set(batches) == set(range(40)), "Missing or blocking walk bed")
+    return batches
+
+
 def inspect(base, name):
     new = name == "after"
     text = (base / (name + ".log")).read_text(errors="replace")
@@ -21,8 +39,7 @@ def inspect(base, name):
     require(len(commands) == 1, "Expected one launch")
     args = commands[0].split()
     require({"-game", "-JinCiTest", "-JinCiWrite", "-JinCiGateStudy", "-JinCiVerifyBeds",
-             f"-UserDir={base / name}", "-benchmark", "-fps=60"}.issubset(args)
-            and ("-JinCiOldJianshi" in args) == (not new), "Incorrect test branch")
+             f"-UserDir={base / name}", "-benchmark", "-fps=60"}.issubset(args), "Incorrect test branch")
     saves = re.findall(r"-JinCiArchive=([a-fA-F0-9-]{36})\b", commands[0])
     require(len(saves) == 1 and "JC_LOAD 1 floor=0" in text, "Missing isolated journey")
     require("JC_LIGHT region=approach sun=9.05 yaw=34.0 csm=14600 ao=68" in text
@@ -37,14 +54,17 @@ def inspect(base, name):
         scene = shared + "\nJC_POOL_LOAD " + segment.partition("JC_APPROACH ")[0]
         probe.check_water(scene)
         probe.verify_surfaces(scene)
-    qa.inspect_garden(name, text, ("walk",), jiebai=True, jianshi=new)
+    gate, joints = gate_version(base, new, text)
     qa.inspect_grass(name, text, puying=True, yeju=True, rongtai=True, pusui=True)
-    moving = 647554 if new else 617954
-    require(f"JC_QINGLU_CHECK moving={moving} moss=27828 invalid=0" in text, "Ground mesh failed")
+    moving = 647554 if gate else 617954
+    moss = 34420 if joints else 27828
+    require(f"JC_QINGLU_CHECK moving={moving} moss={moss} invalid=0" in text, "Ground mesh failed")
+    roots = re.findall(r"JC_TAIHEN_SIDE sign=(-?1) roots=(\d+)", text)
+    require(sorted(roots) == ([("-1", "88"), ("1", "88")] if joints else []), "Missing root contacts")
     beds = re.findall(r"JC_JIANSHI_SIDE sign=(-?1) vertices=(\d+) inner=([\d.]+) top=([\d.]+)", text)
-    require(sorted(b[0] for b in beds) == (["-1", "1"] if new else []), "Missing gate bed")
+    require(sorted(b[0] for b in beds) == (["-1", "1"] if gate else []), "Missing gate bed")
     for side, vertices, inner, top in beds:
-        require(int(vertices) == 31046 and float(inner) > 482 and 50 < float(top) < 110,
+        require(int(vertices) == (35812 if joints else 31046) and float(inner) > 482 and 50 < float(top) < 110,
                 f"{side} bed dimensions or clearance changed")
     sweep = re.findall(r"JC_JIANSHI frame=(\d+) yaw=(-?[\d.]+)", text)
     shots = re.findall(r'\[\s*(\d+)\]LogCore: Display: Tracing Screenshot "Gate(\d+)" taken with size: 1400 x 850', text)
@@ -53,7 +73,7 @@ def inspect(base, name):
             text.count("JC_JIANSHI_END frames=7") == 1, "Incomplete gate turn")
     cameras = re.findall(r"JC_ART_CAMERA .+", text)
     require(len(cameras) == 3, "Missing close view")
-    return saves[0], cameras
+    return saves[0], cameras, bed_hashes(text)
 
 
 def compare(base):
@@ -85,29 +105,36 @@ def timing(base):
     for name in ("Sync01", "Sync02", "Sync03", "Sync04"):
         log = (base / (name + ".log")).read_text(errors="replace")
         new = name in ("Sync02", "Sync03")
-        require(("-JinCiOldJianshi" in log) == (not new) and "Tracing Screenshot" not in log,
-                "Unexpected version or screenshot during profile")
+        require("Tracing Screenshot" not in log, "Screenshot during profile")
         for cvar, value in (("NumBufferedOcclusionQueries", 1), ("Occlusion.ResetHoldsBufferedFrames", 0),
                             ("HZBOcclusion", 0)):
             require(f'r.{cvar} = "{value}"' in log, "Unexpected occlusion settings")
         verify_queue(log, False)
-        qa.inspect_garden(name, log, ("walk",), jiebai=True, jianshi=new)
+        gate_version(base, new, log)
         first, _, early, _, _, peak, median, _ = report(base, name)
         print(name, "after" if new else "before", *(round(v, 2) for v in (first, early, median, peak)))
 
 
-def main(label, profile=False):
+def main(label, profile=False, series="Jianshi"):
     require(re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,60}", label), "Invalid capture label")
-    base = Path("Saved/Jianshi") / label
+    base = Path("Saved") / series / label
     if profile:
         return timing(base)
-    old, before = inspect(base, "before")
-    new, after = inspect(base, "after")
+    old, before, first = inspect(base, "before")
+    new, after, last = inspect(base, "after")
+    # Gate beds are slots 0 and 3. Only their ground and grove layers may change.
+    require({slot for slot in first if first[slot] != last[slot]} == {0, 1, 12, 13},
+            "Unexpected geometry change outside the gate or missing gate layer")
     require(old != new and before == after, "Shared archive or unmatched cameras")
     compare(base)
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2 and sys.argv[2:] != ["timing"]:
-        raise SystemExit("Usage: python3 Tools/jianshi_check.py LABEL [timing]")
-    main(sys.argv[1], len(sys.argv) == 3)
+    args = sys.argv[1:]
+    series = "Jianshi"
+    if args[:1] == ["--taihen"]:
+        series = "Taihen"
+        args = args[1:]
+    if not args or args[1:] not in ([], ["timing"]):
+        raise SystemExit("Usage: python3 Tools/jianshi_check.py [--taihen] LABEL [timing]")
+    main(args[0], len(args) == 2, series)

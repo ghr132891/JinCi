@@ -44,6 +44,7 @@ namespace JinCiGarden
         // Cards and bark always supply explicit coordinates.
         double StillUV=0.;
         uint32 RootMask=0;
+        int32 JointRoots=0,JointBeds=0;
         int32 RootFaces=0,BadRoots=0,Fans=0,Fringes=0,Litter=0,Seams=0,Rushes=0,Heads=0,Asters=0;
         void Reserve(int32 Vertices,int32 Indices)
         {
@@ -191,6 +192,7 @@ namespace JinCiGarden
             for (auto& Batch:Layer)
             {
                 Batch.Fans=Batch.Fringes=Batch.Litter=Batch.Seams=Batch.Rushes=Batch.Heads=Batch.Asters=0;
+                Batch.JointRoots=Batch.JointBeds=0;
                 Batch.RootMask=0;
                 Batch.RootFaces=Batch.BadRoots=0;
                 Batch.StillUV=Qingbo ? -1. : 0.;
@@ -660,14 +662,14 @@ namespace JinCiGarden
             }
         }
 
-        void Understory(FVector P,double R,double Angle,bool Fine=false)
+        void Understory(FVector P,double R,double Angle,bool Fine=false,bool Joints=false)
         {
             for (int32 I=0;I<8;++I)
             {
                 const double A=Angle+Phyllotaxis*I+.38*FMath::Sin(I*1.78);
                 const FVector D=Rad(A);
                 const double Radius=R*(.62+.22*FMath::Cos(I*4.13));
-                const FVector Q=P+D*Radius;
+                const FVector Q=Joints ? GateJoint(P+D*Radius) : P+D*Radius;
                 const double H=R*(.19+.08*FMath::Sin(I*1.31));
                 const auto Tint=Dye(I%3==0 ? 0x7C903F : I%3==1 ? 0x477344 : 0x608941);
                 for (int32 J=0;J<5;++J)
@@ -2007,6 +2009,120 @@ namespace JinCiGarden
             }
         }
 
+        // CourtStone uses staggered 90 x 52 cm flags (QingjieCourt).
+        // A short joint can run in only one direction at each half-tile.
+        FVector GateJoint(FVector P)
+        {
+            const int32 Row=FMath::FloorToInt(P.Y/52.);
+            const double Shift=(Row&1)*45.;
+            const double X=90.*FMath::RoundToDouble((P.X+Shift)/90.)-Shift;
+            const double Y=52.*FMath::RoundToDouble(P.Y/52.);
+            const bool Short=FMath::Abs(P.X-X)<FMath::Abs(P.Y-Y);
+            if (Short) P.X=X;
+            else P.Y=Y;
+
+            // A thin lip of trapped soil, with a dark throat under the stem.
+            auto& Out=Layer[Ground];
+            const FVector D=Short ? FVector(0.,1.,0.) : FVector(1.,0.,0.);
+            const double Phase=P.X*.33+P.Y*.57;
+            const double Length=14.+4.*FMath::Sin(Phase);
+            const double Width=2.58+.82*FMath::Cos(Phase);
+            const int32 Hub=Out.Vertex(P+Up*.46,Up,D,Dye(0x332D21),-3.,-3.);
+            for (int32 I=0;I<8;++I)
+            {
+                const double A=Turn*I/8.;
+                double Along=Length*FMath::Cos(A);
+                if (Short) Along=FMath::Clamp(Along,Row*52.-P.Y-1.,(Row+1)*52.-P.Y+1.);
+                const FVector Delta=D*Along+Side(D)*(Width*FMath::Sin(A));
+                const double H=.54+.43*FMath::Sin(Phase+I*1.8);
+                const FVector N=(Up+Delta*.052).GetSafeNormal();
+                Out.Vertex(P+Delta*.51+Up*H,N,TangentFor(N),Dye(H>.82 ? 0x53562F : 0x53442E),-3.,-3.);
+                Out.Vertex(P+Delta*(1.+.23*FMath::Cos(Phase+I*1.1))-Up*.36,N,TangentFor(N),Dye(0x5B4A36),-3.,-3.);
+            }
+            for (int32 I=0;I<8;++I)
+            {
+                const int32 J=Hub+1+I*2,K=Hub+1+((I+1)%8)*2;
+                Out.Tri(Hub,J,K);
+                Out.Quad(J,J+1,K+1,K);
+            }
+            ++Out.JointRoots;
+            return P;
+        }
+
+        // A shallow ridge follows the mortar line. Both rims and both ends
+        // sink into the paving so the shoulders break into separate patches.
+        void JointSoil(FVector Foot,double R)
+        {
+            auto& Out=Layer[Ground];
+            ++Out.Seams;
+            ++Out.JointBeds;
+            FRandomStream Local(137*int32(Foot.X)+int32(Foot.Y));
+            auto Range=[&](double A,double B){return A+(B-A)*Local.FRand();};
+            const int32 Half=FMath::RoundToInt(Foot.X/45.);
+            const int32 Row=FMath::RoundToInt(Foot.Y/52.);
+            const FVector P(45.*Half,52.*Row,0.);
+            auto Ridge=[&](FVector D,double Begin,double End,double Width,int32 Steps)
+            {
+                const FVector S=Side(D);
+                const double Phase=Range(0.,Turn);
+                const int32 Start=Out.Section.ProcVertexBuffer.Num();
+                for (int32 I=0;I<=Steps;++I)
+                {
+                    const double T=double(I)/Steps;
+                    const FVector Q=P+D*FMath::Lerp(Begin,End,T);
+                    const double Damp=FMath::Sin(T*3.14159265);
+                    const double Lift=(2.23+.62*FMath::Cos(Phase+I*.76)+Range(-.32,.32))*Damp;
+                    const double A=Width*(.15+Damp)*(.75+.24*FMath::Cos(Phase+I*.74)+Range(-.09,.09));
+                    const double B=Width*(.14+Damp)*(.8+.27*FMath::Sin(Phase+I*.85)+Range(-.1,.1));
+                    for (int32 K=-2;K<=2;++K)
+                    {
+                        const bool Edge=FMath::Abs(K)==2;
+                        const double Across=K*(K<0 ? A : B)*(Edge ? .5 : .54);
+                        const double H=Edge ? -.93 : Lift*(K==0 ? 1. : Range(.54,.91))-.19;
+                        const FVector N=(Up+S*(K*.29)+D*Range(-.19,.19)).GetSafeNormal();
+                        const auto Tint=Dye(Edge ? 0x554733 : K==0 ? 0x535731 :
+                            Range(0.,1.)<.69 ? 0x68763A : 0x665137)*float(Range(.67,1.3));
+                        const int32 J=Out.Vertex(Q+S*Across+Up*H,N,TangentFor(N),Tint,-3.,-3.);
+                        if (I && K>-2) Out.Quad(J-6,J-1,J,J-5);
+                    }
+                }
+                // Scatter chips of limestone and low moss cushions on the exposed edges.
+                for (int32 I=1;I<Steps;++I)
+                {
+                    const int32 SideIndex=Local.FRand()<.5 ? 0 : 4;
+                    const int32 K0=Start+I*5+SideIndex;
+                    const FVector Edge=Out.Section.ProcVertexBuffer[K0].Position;
+                    const FVector Inner=Out.Section.ProcVertexBuffer[K0+(SideIndex ? -1 : 1)].Position;
+                    const FVector Rim=Inner.Z>0. ? FMath::Lerp(Edge,Inner,-Edge.Z/(Inner.Z-Edge.Z))-Up*.28 :
+                        FVector(Inner.X,Inner.Y,-.28);
+                    for (int32 J=0;J<3;++J)
+                    {
+                        const bool Rock=J==2;
+                        const double UV=Rock ? -2. : -3.;
+                        const double Size=Range(.79,Rock ? 3.5 : 6.1)*(J==0 ? 1. : .63);
+                        const FVector Base=Rim+D*Range(-3.,3.)+S*((SideIndex ? 1. : -1.)*Range(-1.5,2.+3.*J));
+                        const double Height=.36+Size*Range(.18,.4);
+                        const auto Tint=Dye(Rock ? (I%3 ? 0x837867 : 0xAB9679) :
+                            (I+J)%4 ? 0x657538 : 0x635134)*float(Range(.66,1.24));
+                        const int32 Hub=Out.Vertex(Base+Up*Height,Up,D,Tint,UV,UV);
+                        for (int32 K=0;K<6;++K)
+                        {
+                            const double Angle=Turn*K/6.+Phase+I;
+                            const FVector Radial=D*FMath::Cos(Angle)+S*(.72*FMath::Sin(Angle));
+                            const FVector N=(Up+Radial*.93).GetSafeNormal();
+                            Out.Vertex(Base+Radial*(Size*Range(.76,1.31)),N,TangentFor(N),Tint*.48f,UV,UV);
+                        }
+                        for (int32 K=0;K<6;++K) Out.Tri(Hub,Hub+1+K,Hub+1+(K+1)%6);
+                    }
+                }
+            };
+            const double Direction=((Half^Row)&1) ? -1. : 1.;
+            const double West=-R*Range(.76,1.28);
+            const double East=R*Range(.87,1.36);
+            Ridge({1.,0.,0.},West,East,R*.34,26);
+            Ridge({0.,Direction,0.},-5.,Range(33.,52.),R*.23,11);
+        }
+
         // Local centimetres measured from the front column line and the centre
         // of the road. The lamps sit at (-245, +/-695), the columns at 482 and 1060.
         void GateShade(double Sign)
@@ -2021,22 +2137,25 @@ namespace JinCiGarden
 #if !UE_BUILD_SHIPPING
             const int32 First=Layer[Ground].Section.ProcVertexBuffer.Num();
 #endif
+            const bool Joints=Variant().Taihen;
+            auto Root=[&](FVector P){return Joints ? GateJoint(P) : P;};
             const auto& Sites=Sign>0 ? North : South;
             for (const auto& Site:Sites)
             {
                 const FVector Foot(-29584.+Site.X,Sign*Site.Y,0.);
                 const FVector Axis=Rad(Site.Angle);
-                Stone(Foot,Site.Radius,.82,Pick(9.,15.),true,true);
+                if (Joints) JointSoil(Foot,Site.Radius);
+                else Stone(Foot,Site.Radius,.82,Pick(9.,15.),true,true);
                 for (int32 I=0;I<3;++I)
                 {
                     const FVector Q=Foot+Rad(Site.Angle+Phyllotaxis*I)*(Site.Radius*Pick(.28,.59));
-                    Tuft(Q,Site.Height*Pick(.65,1.14),false,true);
+                    Tuft(Root(Q),Site.Height*Pick(.65,1.14),false,true);
                 }
-                if (Site.FernReach>0.) LampFern(Foot-Axis*11.,Site.FernReach,Site.Angle);
-                Fleurette(Foot+Axis*(Site.Radius*.41),Site.Height*Pick(.74,1.12),Site.Angle);
-                Understory(Foot,Site.Radius*1.09,Site.Angle);
+                if (Site.FernReach>0.) LampFern(Root(Foot-Axis*11.),Site.FernReach,Site.Angle);
+                Fleurette(Root(Foot+Axis*(Site.Radius*.41)),Site.Height*Pick(.74,1.12),Site.Angle);
+                Understory(Foot,Site.Radius*1.09,Site.Angle,false,Joints);
                 for (double Offset:{1.3,3.5})
-                    Tuft(Foot+Rad(Site.Angle+Offset)*(Site.Radius*.7),Site.Height*.57);
+                    Tuft(Root(Foot+Rad(Site.Angle+Offset)*(Site.Radius*.7)),Site.Height*.57);
             }
             // Shed leaves collect towards the edge of each bed, clear of the threshold.
             for (int32 I=0;I<22;++I)
@@ -2048,6 +2167,8 @@ namespace JinCiGarden
 #if !UE_BUILD_SHIPPING
             if (FParse::Param(FCommandLine::Get(),TEXT("JinCiVerifyBeds")))
             {
+                if (Joints)
+                    UE_LOG(LogTemp,Display,TEXT("JC_TAIHEN_SIDE sign=%d roots=%d"),int32(Sign),Layer[Ground].JointRoots);
                 const auto& Points=Layer[Ground].Section.ProcVertexBuffer;
                 double Inner=1.e6,Top=0.;
                 for (int32 I=First;I<Points.Num();++I)
@@ -3091,6 +3212,7 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
     Requested=true;
     Patches.Reserve(Expected);
     if (Approach) WalkCasters.Reserve(Expected);
+    int32 JointBeds=0;
     int32 Triangles=0,RootFaces=0,BadRoots=0,Fans=0,Fringes=0,Litter=0,Seams=0,Rushes=0,Heads=0,Asters=0,GrassBatches=0;
     uint32 RootMask=0;
     const FTransform Space=GetActorTransform();
@@ -3114,6 +3236,7 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
         Fringes+=Layers[Ground].Fringes;
         Litter+=Layers[Ground].Litter;
         Seams+=Layers[Ground].Seams;
+        JointBeds+=Layers[Ground].JointBeds;
         RootMask|=Layers[Bark].RootMask;
         RootFaces+=Layers[Bark].RootFaces;
         BadRoots+=Layers[Bark].BadRoots;
@@ -3249,6 +3372,8 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
     {
         if (Style.Jianshi)
             UE_LOG(LogTemp,Display,TEXT("JC_JIANSHI_BEDS active=1"));
+        if (Style.Taihen)
+            UE_LOG(LogTemp,Display,TEXT("JC_TAIHEN joints=%d"),JointBeds);
         if (Style.Yeju)
             UE_LOG(LogTemp,Display,TEXT("JC_YEJU stems=%d flowers=%d buds=%d"),Asters,Asters,Asters);
         if (Style.Puying)
@@ -3739,7 +3864,7 @@ void AGardenLife::PrepareWalk()
             const auto& Size=Capacities[Slot];
             auto Bed=MakeUnique<FWalkResult>();
             auto& Layers=Bed->Layers;
-            const int32 ExtraGround=(Slot==0 || Slot==3) && Variant().Jianshi ? 16000 : 0;
+            const int32 ExtraGround=(Slot==0 || Slot==3) && Variant().Jianshi ? (Variant().Taihen ? 20000 : 16000) : 0;
             const int32 Budget=Size.Blades+ExtraGround+(Variant().Qinglu ? 1850*(2+Size.Trees) : 0);
             const int32 Groups=Slot==7 && Variant().Anpu ? UE_ARRAY_COUNT(NorthBank) : 0;
             const int32 Pads=Variant().Lianmai ? Groups*3 : 0;

@@ -3,10 +3,17 @@
 # lamp beds with a turn in both directions and three fixed close views.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+series=Jianshi
+current=-JinCiOldTaihen
+if [[ ${1:-} == --taihen ]]; then
+    shift
+    series=Taihen
+    current=""
+fi
 [[ ( $# == 1 || ( $# == 2 && $2 == timing ) ) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,60}$ ]] ||
-    { echo "Usage: bash Tools/jianshi_study.sh NEW_LABEL [timing]"; exit 2; }
-base="Saved/Jianshi/$1"
-mkdir -p Saved/Jianshi
+    { echo "Usage: bash Tools/jianshi_study.sh [--taihen] NEW_LABEL [timing]"; exit 2; }
+base="Saved/$series/$1"
+mkdir -p "Saved/$series"
 mkdir "$base"
 E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
 ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
@@ -17,8 +24,8 @@ if [[ ${2:-} == timing ]]; then
     for sample in Sync01 Sync02 Sync03 Sync04; do
         if pgrep -x UnrealEditor >/dev/null; then echo "Editor already running"; exit 1; fi
         case $sample in
-            Sync01|Sync04) config="-JinCiOldJianshi" ;;
-            *) config="" ;;
+            Sync01|Sync04) config="-JinCiOld$series" ;;
+            *) config="$current" ;;
         esac
         log="$base/$sample.log"
         echo "$sample"
@@ -37,8 +44,8 @@ fi
 
 for version in after before; do
     if pgrep -x UnrealEditor >/dev/null; then echo "Editor already running"; exit 1; fi
-    old=""
-    if [[ $version == before ]]; then old=-JinCiOldJianshi; fi
+    old="$current"
+    if [[ $version == before ]]; then old="-JinCiOld$series"; fi
     log="$base/$version.log"
     echo "$version"
     "$ED" "$PWD/JinCi.uproject" /Game/Maps/L_JinCi_Detail "${jinci_standalone_args[@]}" \
