@@ -8,14 +8,17 @@ sys.path.insert(0,str(root/'Tools'))
 import surface_materials as g
 from zemai_import import build
 
-apply='-jinciqianhenapply' in u.SystemLibrary.get_command_line().lower().split()
+args=u.SystemLibrary.get_command_line().lower().split()
+arch=any(key in args for key in ('-jincigongyingapply','-jincigongyinginspect'))
+edition='Gongying' if arch else 'Qianhen'
+apply=f'-jinci{edition.lower()}apply' in args
 folder='/Game/Qianhen'
 texture=folder+'/T_Qianhen'
-material=folder+'/M_QianhenBed'
+material=f'/Game/{edition}/M_{edition}Bed'
 rgba=next(getattr(u.TextureCompressionSettings,k) for k in dir(u.TextureCompressionSettings)
           if k.replace('_','').upper()=='TCVECTORDISPLACEMENTMAP')
 if not g.al.does_asset_exist(texture):
-    assert apply,texture
+    assert apply and not arch,texture
     src=root/'Saved/Qianhen/T_Qianhen.tga'
     assert src.stat().st_size==18+4*1024**2
     task=u.AssetImportTask()
@@ -34,7 +37,7 @@ assert tex.get_editor_property('compression_settings')==rgba and not tex.get_edi
 assert all(tex.get_editor_property(k)==u.TextureAddress.TA_CLAMP for k in ('address_x','address_y'))
 if not g.al.does_asset_exist(material):
     assert apply,material
-    build(tex)
+    build(tex,arch=arch)
 mat=u.load_asset(material)
 nodes=g.mel.get_material_expressions(mat)
 samples=[node.get_editor_property('texture').get_name() for node in nodes
@@ -47,4 +50,7 @@ assert any(isinstance(node,u.MaterialExpressionScalarParameter) and
 for slot in ('NORMAL','BASE_COLOR','ROUGHNESS','EMISSIVE_COLOR'):
     assert g.mel.get_material_property_input_node(mat,getattr(u.MaterialProperty,'MP_'+slot))
 assert u.load_asset('/Game/Zemai/M_ZemaiBed')
-u.log(f'JC_QIANHEN_ASSET apply={int(apply)} samples={len(samples)} size=1024')
+if arch:
+    from gongying import reflection
+    assert code.count(reflection)==1 and u.load_asset('/Game/Qianhen/M_QianhenBed')
+u.log(f'JC_{edition.upper()}_ASSET apply={int(apply)} samples={len(samples)} size=1024')

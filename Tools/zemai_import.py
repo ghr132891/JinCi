@@ -7,10 +7,16 @@ sys.path.insert(0,str(Path(u.Paths.convert_relative_path_to_full(u.Paths.project
 import surface_materials as g
 
 
-def build(layout=None):
+def build(layout=None,*,arch=False):
     assert g.detail,'Use -JinCiDetail for the courtyard panorama'
-    g.M='/Game/Zemai' if layout is None else '/Game/Qianhen'
-    g.start('ZemaiBed' if layout is None else 'QianhenBed')
+    edition='Qianhen' if layout is not None else 'Zemai'
+    reflection='return lerp(trail,surface,Sheet);'
+    if arch:
+        assert layout is not None
+        from gongying import reflection
+        edition='Gongying'
+    g.M='/Game/'+edition
+    g.start(edition+'Bed')
     g.mat.set_editor_property('two_sided',False)
     pos=g.node('WorldPosition',-2190,-176)
     level=g.node('ScalarParameter',-1850,-1046,parameter_name='Waterline',default_value=125.)
@@ -102,8 +108,8 @@ float fresnel=pow(1.-saturate(dot(V,N)),3.);
 float reflectance=(.18+.61*fresnel)*lerp(.15,1.,openSky);
 float3 trail=Bed.a*Bed.a*(float3(.006,.022,.026)+Sky*float3(.67,.88,.93)*reflectance);
 float3 surface=float3(.009,.035,.032)+Sky*float3(.40,.60,.53)*(.028+.18*fresnel);
-return lerp(trail,surface,Sheet);
-""",-274,409,P=pos,V=eye,N=n,Sky=sky,Bed=bed,Sheet=runoff),'EMISSIVE_COLOR')
+"""+reflection,-274,409,P=pos,V=eye,N=n,Sky=sky,Bed=bed,Sheet=runoff,
+                    **({'Level':level} if arch else {})),'EMISSIVE_COLOR')
     g.scalar(.34,'SPECULAR',220)
     g.finish()
 

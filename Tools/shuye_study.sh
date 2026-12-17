@@ -1,9 +1,11 @@
 #!/bin/bash
-# Keep the camera, pond level, shaders and flower sway identical on both passes.
+# Keep the camera, pond level and flower sway identical on both passes.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+edition=Shuye
+if [[ ${1:-} == --gongying ]]; then edition=Gongying; shift; fi
 [[ $# == 2 && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,60}$ ]] ||
-    { echo "Usage: bash Tools/shuye_study.sh NEW_LABEL tide|distance|timing"; exit 2; }
+    { echo "Usage: bash Tools/shuye_study.sh [--gongying] NEW_LABEL tide|distance|timing"; exit 2; }
 runs=(before after)
 case "$2" in
     tide) study=Qianhen ;;
@@ -11,8 +13,8 @@ case "$2" in
     timing) study=Zesui; runs=(Base01 New02 New03 Base04) ;;
     *) exit 2 ;;
 esac
-base="Saved/Shuye/$1"
-mkdir -p Saved/Shuye
+base="Saved/$edition/$1"
+mkdir -p "Saved/$edition"
 mkdir "$base"
 E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
 ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
@@ -21,7 +23,7 @@ source Tools/standalone.sh
 for run in "${runs[@]}"; do
     if pgrep -x UnrealEditor >/dev/null; then echo "Editor already running"; exit 1; fi
     old=""
-    if [[ $run == before || $run == Base* ]]; then old=-JinCiOldShuye; fi
+    if [[ $run == before || $run == Base* ]]; then old="-JinCiOld$edition"; fi
     log="$base/$run.log"
     if [[ $2 == timing ]]; then
         mode=(-JinCiCourt -JinCiTingpuBench -JinCiZesuiBench -JinCiBench -novsync "-ExecCmds=t.MaxFPS 0"
@@ -36,6 +38,8 @@ for run in "${runs[@]}"; do
         end="JC_$(echo "$study" | tr 'a-z' 'A-Z')_END frames=270"
     fi
     echo "$run"
+    # Pin the historical plant comparison to the original bed.
+    if [[ $edition == Shuye ]]; then mode+=(-JinCiOldGongying); fi
     "$ED" "$PWD/JinCi.uproject" /Game/Maps/L_JinCi_Detail "${jinci_standalone_args[@]}" \
         ${old:+"$old"} "-UserDir=$base/$run" -windowed "${mode[@]}" \
         -nosound -unattended -NoSplash -NoLiveCoding -NoScreenMessages -stdout \

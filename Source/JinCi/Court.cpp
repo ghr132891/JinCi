@@ -151,7 +151,7 @@ void ACourtRunner::BeginPlay()
     UStaticMeshComponent *Beds=nullptr,*GroundCover=nullptr;
     TMap<int32,UStaticMeshComponent*> ReturnSteps;
     UStaticMeshComponent *Walkways=nullptr,*PondFloor=nullptr;
-    bool HasBedContact=false;
+    bool HasBedContact=false, HasArchContact=false;
     UStaticMeshComponent *Piers=nullptr,*Rails=nullptr,*Deck=nullptr,*Water=nullptr,*Zhou=nullptr;
     for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It)
     {
@@ -688,6 +688,7 @@ void ACourtRunner::BeginPlay()
                     // Keep the old visuals unless every tread still matches the map.
                     if (Aligned==100)
                     {
+                        HasArchContact=HasArch;
                         if (HasArch)
                             UE_LOG(LogTemp,Display,TEXT("JC_GONGJI mesh=%s flights=%d aligned=%d collision=0"),
                                 *Flight->GetName(),ReturnFlights.Num(),Aligned);
@@ -998,7 +999,10 @@ void ACourtRunner::BeginPlay()
         // Contact is baked from the four Zesui patches, also retained as Shuye control points.
         // Fall back to the analytic bed when the matched planting is absent.
         const bool Matched=JinCiGarden::Variant().Qianhen && HasBedContact;
-        auto* Bed=Matched ? LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Qianhen/M_QianhenBed.M_QianhenBed")) : nullptr;
+        // The local reflection follows the four aligned arch mouths only.
+        auto* Bed=Matched && HasArchContact && JinCiGarden::Variant().Gongying ?
+            LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Gongying/M_GongyingBed.M_GongyingBed")) : nullptr;
+        if (!Bed && Matched) Bed=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Qianhen/M_QianhenBed.M_QianhenBed"));
         if (!Bed) Bed=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Zemai/M_ZemaiBed.M_ZemaiBed"));
         if (Bed)
         {
