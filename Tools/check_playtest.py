@@ -181,17 +181,23 @@ def inspect_lamps(name, text, *, legacy=False):
             f"{name} 石灯实例、近景投影或非碰撞设置异常")
 
 
-def inspect_apron(name, text, *, crossing=False, legacy=False, jinglan=False, wenjin=False):
+def inspect_apron(name, text, *, crossing=False, legacy=False, jinglan=False, wenjin=False, zhuzi=False):
     count = text.count("JC_TEMPLE_WALK pieces=")
     rows = re.findall(r"JC_JIANBO [^\r\n]+", text)
     require(sum((legacy,jinglan,wenjin)) <= 1, f"{name} 水镜台材质版本冲突")
     mat = "M_JinglanWater" if jinglan else "M_JianboWater" if legacy else "M_YinglingWater"
     metal = re.findall(r"JC_WENJIN [^\r\n]+", text)
+    cast = re.findall(r"JC_ZHUZI [^\r\n]+", text)
+    require(not zhuzi or wenjin, f"{name} 铸字缺少嵌铜石板")
+    require(cast == (["JC_ZHUZI faces=456 vertices=264 material=M_ZhuziBrass collision=0"] * count
+                     if zhuzi else []), f"{name} 铸字几何、材质或碰撞异常")
     if wenjin:
         mat = "M_WenjinWater"
-        require(metal == ["JC_WENJIN part=rim count=2 material=M_WenjinBrass collision=0",
-                          "JC_WENJIN part=tablet count=1 material=M_WenjinStone collision=0",
-                          "JC_WENJIN part=glyph count=7 material=M_WenjinBrass collision=0"] * count,
+        expected = ["JC_WENJIN part=rim count=2 material=M_WenjinBrass collision=0",
+                    "JC_WENJIN part=tablet count=1 material=M_WenjinStone collision=0"]
+        if not zhuzi:
+            expected.append("JC_WENJIN part=glyph count=7 material=M_WenjinBrass collision=0")
+        require(metal == expected * count,
                 f"{name} 水镜台嵌铜材质、笔画或碰撞异常")
     else:
         require(not metal, f"{name} 旧版水镜台混入嵌铜")
@@ -417,7 +423,7 @@ def inspect_log(name, *markers, zones=("walk", "court")):
         inspect_roofs(name, text)
         inspect_lamps(name, text)
         inspect_walls(name, text)
-        inspect_apron(name, text, crossing=name in ("run","sneak"), wenjin=True)
+        inspect_apron(name, text, crossing=name in ("run","sneak"), wenjin=True, zhuzi=True)
         if name in ("run","sneak"):
             inspect_paper_motion(name, text)
         inspect_roots(name, text)

@@ -32,7 +32,7 @@ for run in "${runs[@]}"; do
     touch "$base/$run/started"
     log="$base/$run.log"
     "$ED" "$PWD/JinCi.uproject" /Game/Maps/L_JinCi_Detail "${jinci_standalone_args[@]}" \
-        ${old:+"$old"} "-UserDir=$base/$run" -windowed "${mode[@]}" -JinCiVerifyBeds \
+        ${old:+"$old"} "-UserDir=$base/$run" -windowed "${mode[@]}" -JinCiVerifyBeds -JinCiOldZhuzi \
         -nosound -unattended -NoSplash -NoLiveCoding -NoScreenMessages \
         -stdout -FullStdOutLogOutput -ModelContextProtocolPort=8613 >"$log" 2>&1
     echo "$run"

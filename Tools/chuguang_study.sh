@@ -28,7 +28,7 @@ else
 fi
 for run in "${samples[@]}"; do
     if pgrep -x UnrealEditor >/dev/null; then echo "Editor already running"; exit 1; fi
-    opts=(-JinCiChuguangProbe)
+    opts=(-JinCiChuguangProbe -JinCiOldZhuzi)
     if [[ $run == Stage* ]]; then opts+=(-JinCiCourt -JinCiQuantingBench -JinCiYanjieBench -JinCiBench); fi
     if [[ $run == *01 || $run == *04 ]]; then opts+=(-JinCiOldChuguang); fi
     log="$base/$run.log"

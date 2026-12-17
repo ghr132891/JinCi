@@ -6,6 +6,7 @@
 #include "DistantRange.h"
 #include "Engine/Texture2D.h"
 #include "ProceduralMeshComponent.h"
+#include "GeomTools.h"
 #include "Components/BoxComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -103,6 +104,89 @@ namespace WalkGarden
             }
         }
     };
+
+    // Tablet coordinates in cm, right and down as read from the pool.
+    // The two verticals and the connected right radical share a single section.
+    // Triangulate the face before expanding the rounded edge into the slate.
+    static bool CastGui(FProcMeshSection& Mesh)
+    {
+        const TArray<FVector2D> Outlines[]={
+            {
+                {-47.6,-50.1},{-45.7,-50.5},{-40.1,-48.7},{-38.6,-46.5},
+                {-39.7,-38.8},{-40.2,-9.2},{-39.8,22.6},{-40.7,29.5},
+                {-43.4,32.2},{-46.3,28.7},{-47.1,25.8},{-46.3,-9.7},
+                {-46.6,-41.8}
+            },
+            {
+                {-28.8,-68.9},{-27.2,-69.5},{-21.8,-68.2},{-18.1,-65.8},
+                {-18.7,-62.9},{-20.0,-59.8},{-20.4,-12.7},{-20.9,7.4},
+                {-22.0,18.5},{-24.6,28.3},{-28.5,37.9},{-34.6,46.9},
+                {-42.3,53.7},{-44.7,53.2},{-39.1,45.6},{-34.3,36.7},
+                {-30.7,26.5},{-28.6,16.2},{-27.6,6.3},{-27.1,-26.1},
+                {-27.3,-60.8}
+            },
+            {
+                {-8.8,-50.1},{1.8,-49.5},{33.2,-50.5},{39.6,-51.6},
+                {43.0,-54.9},{46.1,-54.2},{52.5,-49.0},{52.4,-46.9},
+                {48.0,-43.1},{47.6,-6.8},{48.1,26.2},{47.8,33.3},
+                {43.8,37.3},{40.4,37.0},{39.6,31.7},{4.2,32.1},
+                {-4.2,33.0},{-8.7,30.1},{-10.0,26.5},{1.7,27.1},
+                {39.8,26.0},{39.8,-7.6},{5.0,-6.7},{-2.2,-5.9},
+                {-6.8,-8.4},{-7.8,-12.1},{2.0,-11.6},{39.8,-12.7},
+                {39.8,-45.6},{4.2,-44.4},{-2.7,-43.2},{-7.8,-46.3}
+            }
+        };
+        Mesh.bEnableCollision=false;
+        auto Triangle=[&](int32 A,int32 B,int32 C)
+        {
+            Mesh.ProcIndexBuffer.Append({A,C,B});
+        };
+        for (const auto& Face:Outlines)
+        {
+            const int32 Count=Face.Num();
+            const int32 Start=Mesh.ProcVertexBuffer.Num();
+            TArray<FVector2D> Cap;
+            if (!FGeomTools2D::TriangulatePoly(Cap,Face,true) || Cap.Num()!=(Count-2)*3)
+                return false;
+            // In world space right is +Y and down is -X. The lower edge is
+            // buried 3 mm in the 16.5 cm tablet, so no underside is visible.
+            // Run is measured along the cross-section from the top. Use it
+            // for UVs so oxide and pitting keep their scale down the bevel.
+            struct FProfile { double Offset,Height,Slope,Run; };
+            constexpr FProfile Rings[]={{1.55,16.20,5.5,2.983},{1.22,17.52,1.72,1.623},
+                                        {.57,18.28,.69,.623},{0.,18.53,0.,0.}};
+            for (const auto& Ring:Rings)
+            {
+                for (int32 I=0;I<Count;++I)
+                {
+                    const FVector2D P=Face[I];
+                    const FVector2D A=(P-Face[(I+Count-1)%Count]).GetSafeNormal();
+                    const FVector2D B=(Face[(I+1)%Count]-P).GetSafeNormal();
+                    const FVector2D Dir=(A+B).GetSafeNormal();
+                    const FVector Out(Dir.X,Dir.Y,0.);
+                    const double Miter=1./FMath::Max(.63,Dir|A);
+                    auto& Vertex=Mesh.ProcVertexBuffer.AddDefaulted_GetRef();
+                    Vertex.Position=FVector(-P.Y,P.X,Ring.Height)+Out*(Miter*Ring.Offset);
+                    Vertex.Normal=(FVector::UpVector+Out*Ring.Slope).GetSafeNormal();
+                    Vertex.Tangent.TangentX=FQuat::FindBetweenNormals(FVector::UpVector,Vertex.Normal).RotateVector(FVector::RightVector);
+                    Vertex.UV0=(P+FVector2D(Dir.Y,-Dir.X)*(Miter*Ring.Run))/100.;
+                    Vertex.Color=FColor::White;
+                    Mesh.SectionLocalBox+=Vertex.Position;
+                }
+            }
+            const int32 Top=Start+(UE_ARRAY_COUNT(Rings)-1)*Count;
+            for (int32 Row=Start;Row<Top;Row+=Count)
+                for (int32 I=0;I<Count;++I)
+                {
+                    const int32 A=Row+I, B=Row+(I+1)%Count;
+                    Triangle(A,B,B+Count);
+                    Triangle(A,B+Count,A+Count);
+                }
+            for (int32 I=0;I<Cap.Num();I+=3)
+                Triangle(Top+Face.Find(Cap[I]),Top+Face.Find(Cap[I+1]),Top+Face.Find(Cap[I+2]));
+        }
+        return true;
+    }
 
     enum Form { Block, RoundPost, Bead, Roof, Eaves, Shades, Colonnade, Pagoda, Pavilion,
                 Doors, Lamp, Vessel, Inscription, TunnelArch, ShapeCount, CopingTile=ShapeCount };
@@ -925,10 +1009,35 @@ void ATempleWalk::Build()
     Box(Tablet+Up*6,Inlay ? FVector(201,208,14) : FVector(252,256,14),SlateTrim);
     Box(Tablet+Up*14,Inlay ? FVector(181,186,5) : FVector(227,230,5),PatinatedStone ? InkStone : Ink);
     // 归 extends the reflection beyond the three characters on the plaque.
-    const double Pitch=Inlay ? 9.6 : 12.;
-    const FVector Start=Inlay ? Tablet+FVector(8*Pitch,-7.5*Pitch,14.9) : FVector(-19282,620,20);
-    Letter(TEXT("333b 515a4d 73c3cb7b 77c7"),Start,{0,Pitch,0},{-Pitch,0,0},
-           Inlay ? 8.4 : 10.,Inlay ? WornBrass : Brass);
+    auto* CastBrass=Inlay && PatinatedStone && Style.Zhuzi ? LoadObject<UMaterialInterface>(nullptr,
+        TEXT("/Game/Wenjin/M_ZhuziBrass.M_ZhuziBrass")) : nullptr;
+    FProcMeshSection Glyph;
+    if (CastBrass && CastGui(Glyph))
+    {
+        auto* CastLetter=NewObject<UProceduralMeshComponent>(this);
+        CastLetter->SetupAttachment(RootComponent);
+        CastLetter->SetMobility(EComponentMobility::Movable);
+        CastLetter->SetRelativeTransform(FTransform(Base+Tablet).GetRelativeTransform(Space));
+        CastLetter->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        CastLetter->SetGenerateOverlapEvents(false);
+        CastLetter->SetCanEverAffectNavigation(false);
+        CastLetter->SetProcMeshSection(0,Glyph);
+        CastLetter->SetMaterial(0,CastBrass);
+        CastLetter->RegisterComponent();
+        Parts.Add(CastLetter);
+#if !UE_BUILD_SHIPPING
+        UE_LOG(LogTemp,Display,TEXT("JC_ZHUZI faces=%d vertices=%d material=%s collision=%d"),
+            Glyph.ProcIndexBuffer.Num()/3,Glyph.ProcVertexBuffer.Num(),*GetNameSafe(CastLetter->GetMaterial(0)),
+            int(CastLetter->GetCollisionEnabled()));
+#endif
+    }
+    else
+    {
+        const double Pitch=Inlay ? 9.6 : 12.;
+        const FVector Start=Inlay ? Tablet+FVector(8*Pitch,-7.5*Pitch,14.9) : FVector(-19282,620,20);
+        Letter(TEXT("333b 515a4d 73c3cb7b 77c7"),Start,{0,Pitch,0},{-Pitch,0,0},
+               Inlay ? 8.4 : 10.,Inlay ? WornBrass : Brass);
+    }
     Light({-19553,356,337},Cool,1200,675);
 
     // Pools frame the axial road without cutting across its side entries.

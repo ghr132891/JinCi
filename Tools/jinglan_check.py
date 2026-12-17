@@ -30,7 +30,13 @@ def read_run(base, name, new):
     wenjin=base.parent.name=="Wenjin"
     require((f"-JinCiOld{base.parent.name}" in args) != new and f"-UserDir={base/name}" in args,
             "Wrong water or user directory")
-    qa.inspect_apron(name,log,jinglan=(not new if wenjin else new),wenjin=wenjin and new)
+    if base.parent.name=="Zhuzi":
+        qa.inspect_apron(name,log,wenjin=True,zhuzi=new)
+        qa.inspect_garden(name,log,("walk",),jiebai=True,jianshi=True,taihen=True,yanjie=True)
+        require("JC_TEMPLE_WALK pieces="+("4412" if new else "4419")+" supports=136 ready=1" in log,
+                "Unexpected instance or support count")
+    else:
+        qa.inspect_apron(name,log,jinglan=(not new if wenjin else new),wenjin=wenjin and new)
     qa.inspect_paper_motion(name,log)
     return log,args
 
@@ -123,7 +129,13 @@ def images(base,retry,inlay=False):
                     samples.append(region.copy())
         data=np.array(metrics)
         print(shot,"mean, fraction>=12, top",np.round(data.mean(axis=0),4))
-        require(.03<data[:,0].mean()<30,"Insufficient response or incorrect image")
+        if base.parent.name=="Zhuzi":
+            if shot=="player":
+                require(data[:,0].mean()<.25, "Unexpected change at the pool entrance")
+            else:
+                require(.1<data[:,0].mean()<10 and data[:,2].mean()<.25,"Glyph or framing changed unexpectedly")
+        else:
+            require(.03<data[:,0].mean()<30,"Insufficient response or incorrect image")
         if shot=="glyph":
             contrast=np.asarray(copper)
             print("brass, stone",np.round(contrast.mean(axis=0),2))
@@ -139,9 +151,33 @@ def images(base,retry,inlay=False):
                 require(.01<d.mean()<10 and np.percentile(d,99)<65,"Static or unstable reflection")
 
 
+def relief(base):
+    import numpy as np
+    from PIL import Image
+    views=[]
+    for side in ("before","after"):
+        log,args=read_run(base,side,side=="after")
+        require({"-JinCiZhuziBench","-JinCiQuantingBench","-JinCiBench","-benchmark","-fps=30"}.issubset(args),
+                "Wrong relief capture")
+        require(re.findall(r"JC_ART_CAMERA eye=([^\r\n]+)",log)==[
+            "X=-19555.000 Y=763.000 Z=3668.000 target=X=-19442.000 Y=687.000 Z=3617.000 fov=68.0"],
+            "Relief camera drift")
+        require(re.findall(r'\[\s*(\d+)\]LogCore: Display: Tracing Screenshot "(\w+)" taken with size: 1280 x 800',
+                           log)==[("126","Relief")],"Missing or mistimed relief")
+        qa.PROOF=base/side/"Saved/Screenshots/MacEditor"
+        qa.inspect_frame("Relief",(base/side/"started").stat().st_mtime_ns,(1280,800))
+        with Image.open(qa.PROOF/"Relief.png") as im:
+            views.append(np.asarray(im,dtype=np.int16)[:,:,:3])
+    delta=abs(views[1]-views[0]).max(axis=2)
+    print("relief changed pixels >12, background mean",int((delta>12).sum()),round(float(delta[:200].mean()),4))
+    require((delta>12).sum()>30000 and delta[:200].mean()<1,"No relief response or shifted background")
+
+
 def timing(base):
-    front=base.parent.name=="Wenjin"
-    bench="-JinCiWenjinBench" if front else "-JinCiJianboBench"
+    location=base.parent.name
+    bench,eye={"Jinglan":("-JinCiJianboBench",CAMERAS[1][:3]),
+               "Wenjin":("-JinCiWenjinBench",CAMERAS[0][:3]),
+               "Zhuzi":("-JinCiZhuziBench",(-19555,763,3668))}[location]
     print("sample median_ms p95_ms peak_ms GPU_median_ms")
     for name in ("Base01","New02","New03","Base04"):
         log,args=read_run(base,name,name.startswith("New"))
@@ -152,7 +188,7 @@ def timing(base):
         frames,gpu=[],[]
         for row in rows[60:]:
             pos=tuple(float(row[cols.index("View/Pos"+axis)]) for axis in "XYZ")
-            require(math.dist(pos,CAMERAS[0 if front else 1][:3])<1, "Wrong bench camera")
+            require(math.dist(pos,eye)<1, "Wrong bench camera")
             frames.append(float(row[cols.index("FrameTime")]))
             gpu.append(float(row[cols.index("GPUTime")]))
         require(all(math.isfinite(v) and v>0 for v in frames+gpu),"Invalid frame times")
@@ -161,14 +197,17 @@ def timing(base):
 
 
 if __name__=="__main__":
-    wenjin=sys.argv[1:2]==["--wenjin"]
-    args=sys.argv[2:] if wenjin else sys.argv[1:]
-    modes=("timing","retry","inlay") if wenjin else ("timing","retry")
-    if (len(args) not in (1,2) or (len(args)==2 and args[1] not in modes) or
+    edition={"--wenjin":"Wenjin","--zhuzi":"Zhuzi"}.get(sys.argv[1] if len(sys.argv)>1 else "", "Jinglan")
+    args=sys.argv[1:] if edition=="Jinglan" else sys.argv[2:]
+    modes={"Jinglan":("","timing","retry"),"Wenjin":("","timing","retry","inlay"),
+           "Zhuzi":("timing","inlay","low")}[edition]
+    if (len(args) not in (1,2) or (args[1] if len(args)==2 else "") not in modes or
             not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,60}",args[0])):
-        raise SystemExit("Usage: python3 Tools/jinglan_check.py [--wenjin] LABEL [timing|retry|inlay]")
-    root=Path("Saved")/("Wenjin" if wenjin else "Jinglan")/args[0]
-    if args[1:]==["timing"]:
+        raise SystemExit("Usage: python3 Tools/jinglan_check.py [--wenjin|--zhuzi] LABEL [timing|retry|inlay|low]")
+    root=Path("Saved")/edition/args[0]
+    if args[1:]==["low"]:
+        relief(root)
+    elif args[1:]==["timing"]:
         timing(root)
     else:
         images(root,args[1:]==["retry"],args[1:]==["inlay"])

@@ -10,9 +10,18 @@ if [[ ${1:-} == --wenjin ]]; then
     edition=Wenjin
     flags=(-JinCiOldYanjie)
     bench=-JinCiWenjinBench
+elif [[ ${1:-} == --zhuzi ]]; then
+    shift
+    edition=Zhuzi
+    flags=()
+    bench=-JinCiZhuziBench
 fi
-[[ ( $# == 1 || ( $# == 2 && ( $2 == timing || $2 == retry || ( $edition == Wenjin && $2 == inlay ) ) ) ) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,60}$ ]] ||
-    { echo "Usage: bash Tools/jinglan_study.sh [--wenjin] NEW_LABEL [timing|retry|inlay]"; exit 2; }
+case "$edition:${2:-}" in
+    Jinglan:|Wenjin:|*:timing|Jinglan:retry|Wenjin:retry|Wenjin:inlay|Zhuzi:inlay|Zhuzi:low) valid=1 ;;
+    *) valid=0 ;;
+esac
+[[ $# -ge 1 && $# -le 2 && $valid == 1 && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,60}$ ]] ||
+    { echo "Usage: bash Tools/jinglan_study.sh [--wenjin|--zhuzi] NEW_LABEL [timing|retry|inlay|low]"; exit 2; }
 base="Saved/$edition/$1"
 mkdir -p "Saved/$edition"
 mkdir "$base"
@@ -24,6 +33,15 @@ if [[ ${2:-} == timing ]]; then
     runs=(Base01 New02 New03 Base04)
     mode=(-JinCiCourt -JinCiQuantingBench "$bench" -JinCiBench -novsync "-ExecCmds=t.MaxFPS 0"
           -ResX=1920 -ResY=1080 -csvCaptureFrames=220 -csvCompression=0 -ExitAfterCsvProfiling)
+    end="JC_BENCH point=springs"
+elif [[ ${2:-} == low ]]; then
+    runs=(after before)
+    cmds=r.TextureStreaming,
+    for ((i=1;i<126;i++)); do cmds+="defer "; done
+    cmds+="Shot filename=Relief -nosuffix"
+    mode=(-JinCiCourt -JinCiQuantingBench "$bench" -JinCiBench -benchmark -fps=30 -seconds=6
+          -ResX=1280 -ResY=800 -RenderOffscreen "-ExecCmds=$cmds"
+          '-ini:Engine:[DevOptions.Shaders]:bAllowAsynchronousShaderCompiling=False')
     end="JC_BENCH point=springs"
 elif [[ ${2:-} == inlay ]]; then
     runs=(after before)

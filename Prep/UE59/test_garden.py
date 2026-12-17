@@ -36,10 +36,11 @@ ROOFS = line(1, "JC_YANYING groups=2 instances=9")
 LAMPS = line(1, "JC_QUANDENG lamps=51 mesh=SM_Quandeng shadow=51 collision=0")
 APRON = line(1, "JC_JIANBO material=M_YinglingWater size=796x1008 collision=0")
 JINGLAN = APRON.replace("M_YinglingWater", "M_JinglanWater")
-WENJIN = (APRON.replace("M_YinglingWater", "M_WenjinWater") +
+PLINTH = (APRON.replace("M_YinglingWater", "M_WenjinWater") +
           line(1, "JC_WENJIN part=rim count=2 material=M_WenjinBrass collision=0") +
-          line(1, "JC_WENJIN part=tablet count=1 material=M_WenjinStone collision=0") +
-          line(1, "JC_WENJIN part=glyph count=7 material=M_WenjinBrass collision=0"))
+          line(1, "JC_WENJIN part=tablet count=1 material=M_WenjinStone collision=0"))
+WENJIN = PLINTH + line(1, "JC_WENJIN part=glyph count=7 material=M_WenjinBrass collision=0")
+CAST_GUI = line(1, "JC_ZHUZI faces=456 vertices=264 material=M_ZhuziBrass collision=0")
 LITTER = line(1, "JC_QIYE leaves=1148 seams=36")
 GRASS = LITTER + line(1, 'JC_QINGLU beds=41 blades=2870 batches=10 material=M_QiyeLeaf')
 ROOTS = line(1, "JC_TAIGEN trees=20 faces=29760 invalid=0") + line(1,"JC_TAIGEN_ANCHORS materials=3")
@@ -247,7 +248,7 @@ class GardenTest(unittest.TestCase):
         reeds = line(1,"JC_YANJIE pockets=12") + line(1, "JC_TAIHEN joints=12") + line(1, "JC_JIANSHI_BEDS active=1") + line(1, "JC_YEJU stems=118 flowers=118 buds=118") + GRASS.replace("M_QiyeLeaf", "M_YejuLeaf").replace("2870","3010") + line(1, "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=174")
         reflection = SHOAL.replace("M_XiliWater", "M_QiuyingWater") + line(1, "JC_QIUYING pools=9 profile=1281x3 material=M_QiuyingWater")
         reflection+=line(1, "JC_JIANYE active=1 beds=10")
-        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (reflection + PAVING + STREAMS + ROOTS + reeds + WENJIN + ROOFS + LAMPS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
+        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (reflection + PAVING + STREAMS + ROOTS + reeds + PLINTH + CAST_GUI + ROOFS + LAMPS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
         return path
 
     def test_previous_trunk(self):
@@ -404,6 +405,19 @@ class GardenTest(unittest.TestCase):
         for bad in ("", ROOFS*2, ROOFS.replace("groups=2","groups=1"), ROOFS.replace("instances=9","instances=8")):
             with self.assertRaises(ValueError):
                 check.inspect_roofs("walk", PAVING + bad)
+
+    def test_cast_brass(self):
+        cast, plinth = CAST_GUI, PLINTH
+        for rounds in (1, 2):
+            check.inspect_apron("cast", (PAVING + plinth + cast) * rounds, wenjin=True, zhuzi=True)
+        for bad in (WENJIN, WENJIN + cast, plinth, plinth + cast * 2,
+                    plinth + cast.replace("456", "455"), plinth + cast.replace("264", "256"),
+                    plinth + cast.replace("M_ZhuziBrass", "M_WenjinBrass"),
+                    plinth + cast.replace("collision=0", "collision=1")):
+            with self.assertRaises(ValueError):
+                check.inspect_apron("cast", PAVING + bad, wenjin=True, zhuzi=True)
+        with self.assertRaises(ValueError):
+            check.inspect_apron("old", PAVING + WENJIN + cast, wenjin=True)
 
     def test_apron(self):
         first = line(2, "JC_JIANBO_STEP slot=0 x=-388.1 y=-48.1")

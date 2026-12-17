@@ -2,6 +2,61 @@
 
 打开 `/Game/Maps/L_JinCi_Surface`。在内容浏览器的 `Courtyard` 下查看 Geometry、Materials、Textures。材质和贴图均已存入 UE 资源包，试玩不需要 Blender、Python 或 Saved 中的缓存。原始白盒、第一版建筑地图和展示用 .blend 与 .glb 保持原样。
 
+## 1.155 铸字 · 水镜台的归字拓印
+
+### 从池边看笔画
+
+站在水镜台向拓印点看，旧版的横折是几根圆柱相交。斜看时能看见圆形端盖、撇画上的一道亮线和右下角的交叉缝。这个“归”字是为游戏设计的解谜线索，形制、尺寸和磨损由本项目设定。
+
+[步道构建代码](../Source/JinCi/TempleWalk.cpp)在原有石板上生成三块相连笔画的轮廓，分别对应左竖、长撇和右侧带折角的部分。左竖收尖，长撇向池边弯出。右侧三横与竖画共用一块字面。66 个轮廓点沿四层截面生成 264 个顶点和 456 个三角面，合并到同一个网格段。顶面以平面多边形剖分，侧面分三段倒角，朝下开口藏在板面下方 3 毫米。字顶高出石板 2.03 厘米。石板中心、拓印判定、柱础、铜边与水面沿用上一版。步道少了 7 个圆柱实例，新增 1 个无碰撞网格，136 处支撑保持不变。
+
+[铜字材质](../Content/Wenjin/M_ZhuziBrass.uasset)使用[可重建的材质图](../Tools/zhuzi_brass.py)。沿倒角展开纹理，在约 1.55 厘米的水平投影上保留约 2.98 厘米的截面长度。字面使用 13 厘米和 52 厘米两档纹理，叠加细小凹坑法线。靠石面的接缝偏暗，折边较亮，氧化区更粗糙。沿用工程内的两张纹理，三次采样，无自发光。该材质只用于铜字，石板和池沿铜边未换材质。两者薄边仍可见少量纵向纹理拉伸。
+
+### 实机核对
+
+Mac UE 5.9，`low02` 和 `inlay02`。固定 1280 × 800 和每秒 30 帧，独立用户目录。低机位拍摄新旧各一张，玩家和俯视机位每版分别拍摄 90 帧，总计 362 张。全部通过相机、角色位置、帧号、大小、材质和碰撞核对。玩家和俯视机位检查了纸偶的反射姿态。
+
+- 从 (−19555, 763, 3668) 斜看字面，右下角的端盖、断缝和撇画上的亮线已消失。第 126 帧有 105,583 个像素的 RGB 最大通道差超过 12 级。画面上方 200 行的最大通道差均值为 0.08 级。该数据用于判断变动范围。
+- 俯视字板，90 帧里中横和邻近石面的平均灰度分别为 128.07 和 51.13，范围为 0 至 255。字面比之前的亮金色更暗，各帧两处的灰度差均大于 18。字板位置和拓印提示保留。
+- 从玩家位置 (−20450, 0, 3692.15) 看浅池，全图平均灰度绝对差为 0.0279。纸偶倒影采样区两版的平均灰度均为 129.797，相邻帧平均绝对差均为 0.683。
+
+主线在水镜台取到第 2 枚拓片，回访后集齐 6 枚。主线和潜行、两个独立存档进程、四种终战、41 张场景截图及 183 项离线测试通过。离线检查覆盖了新旧铜字混用、碰撞误开、截面展开长度和轮廓边反向等异常。
+
+### 低角度计时
+
+`Profile01` 在同一个斜视机位以 1920 × 1080 窗口交错运行，不截图、不锁帧、关闭垂直同步。每次记录 220 帧，统计第 60 至 219 帧。单位为毫秒。
+
+| 启动次序与版本 | 帧耗中位数 | P95 | 最慢帧 | GPU 中位数 |
+| --- | ---: | ---: | ---: | ---: |
+| 原版 01 | 15.42 | 18.75 | 29.36 | 14.93 |
+| 铸字 02 | 14.67 | 15.95 | 41.92 | 14.26 |
+| 铸字 03 | 15.05 | 17.08 | 26.99 | 14.69 |
+| 原版 04 | 15.87 | 18.61 | 28.04 | 15.31 |
+
+新版两次帧耗中位数均略低于原版，但其中一次峰值更高。每版仅两次短测，只能说明这台 Mac 在这个机位未出现持续的帧耗上升。
+
+### 复测与重建
+
+在 Mac 上编译开发版后关闭其他 UE 实例。每轮使用独立标签，图片对照需要 NumPy 与 Pillow。加 `-JinCiOldZhuzi` 可恢复 1.154 圆柱笔画，材质未能加载或字面剖分失败时也沿用圆柱。旧版沿阶和初光的采集脚本保留各自的字形。
+
+```sh
+bash Tools/jinglan_study.sh --zhuzi LowRepeat01 low
+python3 -B Tools/jinglan_check.py --zhuzi LowRepeat01 low
+bash Tools/jinglan_study.sh --zhuzi InlayRepeat01 inlay
+python3 -B Tools/jinglan_check.py --zhuzi InlayRepeat01 inlay
+bash Tools/jinglan_study.sh --zhuzi ProfileRepeat01 timing
+python3 -B Tools/jinglan_check.py --zhuzi ProfileRepeat01 timing
+```
+
+材质已入库。仅在资产缺失时使用 `-JinCiZhuziApply` 创建，检查现有材质时省去此开关。两种模式都核验采样、材质输出和非自发光设置。
+
+```sh
+ED="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+"$ED" "$PWD/JinCi.uproject" -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail \
+    -JinCiZhuziApply -run=pythonscript -script="$PWD/Tools/zhuzi_brass.py" \
+    -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+```
+
 ## 1.152 纹金 · 水镜台远景和倒字
 
 从山门方向走近纸偶，右侧水面在低角度下容易糊成一整块蓝灰色。原来水面法线和天空倒影都按地面上每像素覆盖的厘米数过滤。远端地面纵向跨度较大，导致横向的柱影和风纹也被抹平。

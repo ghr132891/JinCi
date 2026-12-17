@@ -3813,3 +3813,16 @@ python3 -B Tools/chuguang_check.py timing ProfileRepeat01
 bash Tools/chuguang_study.sh gate GateRepeat02
 python3 -B Tools/chuguang_check.py gate GateRepeat02
 ```
+
+### 山门可见性调度复查
+
+在开始 1.155 的场景修改前，用 1.154 的 Mac 独立试玩山门机位检查了三种可见性调度选项。`Dispatch01` 通过单次进程的 `-ini:Engine:[SystemSettings]` 覆盖设置，启动日志回读了生效值。每种只跑了一次，1920 × 1080，关闭声音与垂直同步，无截图，记录 320 帧。以下为 CSV 第 21 至 319 帧，单位为毫秒。
+
+| 单独覆盖项 | 中位数 | P95 | 峰值 |
+| --- | ---: | ---: | ---: |
+| 默认 | 21.1 | 24.9 | 46.5 |
+| `r.Visibility.TaskSchedule=0` | 20.3 | 22.6 | 60.5 |
+| `r.OcclusionQueryDispatchOrder=1` | 20.5 | 23.0 | 67.1 |
+| `r.Visibility.OcclusionCull.MaxQueriesPerTask=256` | 20.7 | 23.4 | 78.0 |
+
+将可见性工作放到渲染线程后，最慢帧中的 `FetchVisibilityForPrimitives` 为 54.74 毫秒。另两种设置在最慢帧中的 `EventWait/Visibility` 分别为 60.76 和 69.34 毫秒。三组都没有显示出足以改变默认配置的收益。默认组峰值也显著低于之前的四次启动，说明单次差异不足以判断优化效果。保留原配置，后续可在同一帧中用跟踪记录对齐首批材质绘制与 GPU 查询完成时刻。

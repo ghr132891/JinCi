@@ -1456,6 +1456,8 @@ void ACourtRunner::BeginPlay()
                 ArtCamera({-15322,-4976,3788},{-15058,-4740,3810},43);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiYanjieBench")))
                 ArtCamera({-20019,626,3655},{-19912,540,3615},58);
+            else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiZhuziBench")))
+                ArtCamera({-19555,763,3668},{-19442,687,3617},68);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiWenjinBench")))
                 ArtCamera({-20730,-56,3780},{-18990,0,3764},69);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiJianboBench")))
