@@ -18,14 +18,20 @@ elif [[ ${1:-} == --zhuzi ]]; then
 elif [[ ${1:-} == --yishi ]]; then
     shift
     edition=Yishi
+    flags=(-JinCiOldSuiying)
+elif [[ ${1:-} == --suiying ]]; then
+    shift
+    edition=Suiying
     flags=()
+    bench=-JinCiSuiyingBench
+    if [[ -z ${2:-} ]]; then flags=(-JinCiSuiyingStudy); fi
 fi
 case "$edition:${2:-}" in
-    Jinglan:|Wenjin:|Yishi:|Yishi:retry|*:timing|Jinglan:retry|Wenjin:retry|Wenjin:inlay|Zhuzi:inlay|Zhuzi:low) valid=1 ;;
+    Jinglan:|Wenjin:|Yishi:|Yishi:retry|Suiying:|Suiying:retry|*:timing|Jinglan:retry|Wenjin:retry|Wenjin:inlay|Zhuzi:inlay|Zhuzi:low) valid=1 ;;
     *) valid=0 ;;
 esac
 [[ $# -ge 1 && $# -le 2 && $valid == 1 && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,60}$ ]] ||
-    { echo "Usage: bash Tools/jinglan_study.sh [--wenjin|--zhuzi|--yishi] NEW_LABEL [timing|retry|inlay|low]"; exit 2; }
+    { echo "Usage: bash Tools/jinglan_study.sh [--wenjin|--zhuzi|--yishi|--suiying] NEW_LABEL [timing|retry|inlay|low]"; exit 2; }
 base="Saved/$edition/$1"
 mkdir -p "Saved/$edition"
 mkdir "$base"
@@ -36,7 +42,10 @@ source Tools/standalone.sh
 if [[ ${2:-} == timing ]]; then
     runs=(Base01 New02 New03 Base04)
     frames=220
-    if [[ $edition == Yishi ]]; then frames=720; fi
+    if [[ $edition == Yishi || $edition == Suiying ]]; then
+        frames=720
+        flags+=(-JinCiVerifyBeds)
+    fi
     mode=(-JinCiCourt -JinCiQuantingBench "$bench" -JinCiBench -novsync "-ExecCmds=t.MaxFPS 0"
           -ResX=1920 -ResY=1080 "-csvCaptureFrames=$frames" -csvCompression=0 -ExitAfterCsvProfiling)
     end="JC_BENCH point=springs"
@@ -76,7 +85,6 @@ for run in "${runs[@]}"; do
         if [[ ${2:-} != retry ]]; then mkdir -p "$base/$run/Saved/Yingling/reel"; fi
         touch "$base/$run/started"
     fi
-    if [[ $edition == Yishi && ${2:-} == timing ]]; then flags=(-JinCiVerifyBeds); fi
     "$ED" "$PWD/JinCi.uproject" /Game/Maps/L_JinCi_Detail "${jinci_standalone_args[@]}" \
         ${flags[@]+"${flags[@]}"} ${old:+"$old"} "-UserDir=$base/$run" -windowed "${mode[@]}" \
         -nosound -unattended -NoSplash -NoLiveCoding -NoScreenMessages \

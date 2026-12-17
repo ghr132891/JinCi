@@ -453,8 +453,10 @@ void ATempleWalk::Build()
         TEXT("/Game/Wenjin/M_WenjinBrass.M_WenjinBrass")) : nullptr;
     auto* PatinatedStone=Inlay ? LoadObject<UMaterialInterface>(nullptr,
         TEXT("/Game/Wenjin/M_WenjinStone.M_WenjinStone")) : nullptr;
-    auto* MirrorSurface=Style.Yishi ? LoadObject<UMaterialInterface>(nullptr,
-        TEXT("/Game/Yishi/M_YishiWater.M_YishiWater")) : nullptr;
+    auto* MirrorSurface=Style.Suiying ? LoadObject<UMaterialInterface>(nullptr,
+        TEXT("/Game/Suiying/M_SuiyingWater.M_SuiyingWater")) : nullptr;
+    if (!MirrorSurface && Style.Yishi)
+        MirrorSurface=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Yishi/M_YishiWater.M_YishiWater"));
     if (!MirrorSurface && Style.Wenjin)
         MirrorSurface=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Wenjin/M_WenjinWater.M_WenjinWater"));
     if (!MirrorSurface && Style.Jinglan)

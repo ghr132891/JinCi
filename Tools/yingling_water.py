@@ -56,17 +56,22 @@ def plate(side, apply):
 
 
 def install(apply, *, folder=FOLDER, label='YinglingWater', wave=theatre.WAVE, bed=theatre.BED, dome=DOME, lesson=False,
-            ray=theatre.RAY, animated_bed=False):
+            ray=theatre.RAY, animated_bed=False, bank=None):
     assert g.detail
     faces=[plate(side,apply) for side in ('Face','Back')]
     def reflection(param):
         def bind(i):
             return g.node('TextureObject',-2360,-1060-i*300,texture=faces[i],
                           sampler_type=u.MaterialSamplerType.SAMPLERTYPE_COLOR)
-        return dome, dict(FrontPrint=bind(0), BackPrint=bind(1),
+        pins=dict(FrontPrint=bind(0), BackPrint=bind(1),
                           Origin=param('PaperFoot',-1030,(-19800.,0.,3611.,0.)),
                           PaperY=param('PaperY',-1340,(0.,-1.,0.,0.)),
                           PaperZ=param('PaperZ',-1650,(0.,0.,1.,0.)))
+        if bank is not None:
+            pins['Bank']=g.node('TextureObject',-2360,-1770,texture=bank,
+                                sampler_type=u.MaterialSamplerType.SAMPLERTYPE_MASKS)
+            pins['Sec']=g.node('Time',-2310,-2070)
+        return dome,pins
     path=folder+'/M_'+label
     if not g.al.does_asset_exist(path):
         assert apply, path
@@ -84,7 +89,15 @@ def install(apply, *, folder=FOLDER, label='YinglingWater', wave=theatre.WAVE, b
     assert all(text.strip() in sources for text in (wave, bed, dome, ray))
     assets={n.get_editor_property('texture').get_name() for n in nodes
             if isinstance(n,(u.MaterialExpressionTextureSample,u.MaterialExpressionTextureObject))}
-    assert assets=={'T_JianboDome','T_Silt_C','T_Spring_N','T_YinglingFace','T_YinglingBack'}
+    textures={'T_JianboDome','T_Silt_C','T_Spring_N','T_YinglingFace','T_YinglingBack'}
+    if bank is not None:
+        textures.add(bank.get_name())
+        sky=next(n for n in nodes if isinstance(n,u.MaterialExpressionCustom)
+                 and n.get_editor_property('code').strip()==dome.strip())
+        inputs=g.mel.get_inputs_for_material_expression(mat,sky)
+        assert any(isinstance(n,u.MaterialExpressionTextureObject) and n.get_editor_property('texture')==bank
+                   for n in inputs) and any(isinstance(n,u.MaterialExpressionTime) for n in inputs)
+    assert assets==textures
     u.log(f'JC_{folder.split("/")[-1].upper()}_WATER apply={int(apply)} graph={len(nodes)} textures={len(assets)}')
 
 

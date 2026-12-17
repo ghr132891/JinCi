@@ -3287,6 +3287,33 @@ namespace JinCiGarden
                 const int32 Faces=(Out.Section.ProcIndexBuffer.Num()-FirstIndex)/3;
                 UE_LOG(LogTemp,Display,TEXT("JC_YANJIE_SIDE sign=%d verts=%d faces=%d min=%s max=%s"),
                     int32(Sign),V.Num()-First,Faces,*Bounds.Min.ToString(),*Bounds.Max.ToString());
+                // Export the actual triangulated margin before mesh recentering.
+                // Coordinates are relative to the water plane and bank centre.
+                if (Variant().Suifeng && !Variant().Parallel &&
+                    FParse::Param(FCommandLine::Get(),TEXT("JinCiSuiyingBake")))
+                {
+                    TArray<float> Data;
+                    Data.Reserve(Faces*18);
+                    const auto& Indices=Out.Section.ProcIndexBuffer;
+                    for (int32 K=FirstIndex;K<Indices.Num();++K)
+                    {
+                        const auto& Pt=V[Indices[K]];
+                        Data.Append({float(Pt.Position.X+19695.),float(Sign*Pt.Position.Y-542.),
+                            float(Pt.Position.Z-3.9),float(Pt.Color.R),float(Pt.Color.G),float(Pt.UV0.X)});
+                    }
+                    const FString File=FPaths::ProjectSavedDir()/
+                        (Sign>0 ? TEXT("suiying_right.bin") : TEXT("suiying_left.bin"));
+                    const TArrayView<const uint8> Bytes(reinterpret_cast<const uint8*>(Data.GetData()),
+                        Data.Num()*sizeof(float));
+                    if (!FFileHelper::SaveArrayToFile(Bytes,*File, &IFileManager::Get(),FILEWRITE_NoReplaceExisting))
+                    {
+                        UE_LOG(LogTemp,Error,TEXT("JC_FAIL cannot write %s"),*File);
+                    }
+                    else
+                    {
+                        UE_LOG(LogTemp,Display,TEXT("JC_SUIYING_EXPORT side=%d faces=%d"),int32(Sign),Faces);
+                    }
+                }
             }
 #endif
         }

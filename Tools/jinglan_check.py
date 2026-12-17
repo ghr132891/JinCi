@@ -19,6 +19,11 @@ CAMERAS = (
 )
 
 
+BANK_VIEWS = ("StageMirror", "Echo", "RightGrass", "Lip", "LeftGrass")
+BANK_CAMERAS = (CAMERAS[0], CAMERAS[1], (-19980,288,3672,-19918,492,3604,65), CAMERAS[3],
+                (-19802,-278,3670,-19702,-476,3604,65))
+
+
 def read_run(base, name, new):
     log = (base/f"{name}.log").read_text(errors="replace")
     require("LogExit: Exiting." in log and not re.search(
@@ -30,8 +35,9 @@ def read_run(base, name, new):
     wenjin=base.parent.name=="Wenjin"
     require((f"-JinCiOld{base.parent.name}" in args) != new and f"-UserDir={base/name}" in args,
             "Wrong water or user directory")
-    if base.parent.name=="Yishi":
-        qa.inspect_apron(name,log,wenjin=True,zhuzi=True,yishi=new)
+    if base.parent.name in ("Yishi","Suiying"):
+        bank=base.parent.name=="Suiying"
+        qa.inspect_apron(name,log,wenjin=True,zhuzi=True,yishi=bank or new,suiying=bank and new)
         qa.inspect_garden(name,log,("walk",),jiebai=True,jianshi=True,taihen=True,yanjie=True,suifeng=True)
         require("JC_TEMPLE_WALK pieces=4412 supports=136 ready=1" in log and
                 "JC_QINGLU_CHECK moving=675576 moss=37520 invalid=0" in log,
@@ -84,17 +90,19 @@ def inspect(base,side,retry,inlay=False):
     require({"-JinCiPortraits","-JinCiVerifyBeds",flag,"-benchmark","-fps=30"}.issubset(args),
             "Unexpected capture mode")
     if retry or inlay:
-        rows=inlay_views(log) if inlay else timeline(log,new or base.parent.name in ("Wenjin","Yishi"))
+        rows=inlay_views(log) if inlay else timeline(log,new or base.parent.name in ("Wenjin","Yishi","Suiying"))
         ticks=[row[0] for row in rows]
         qa.PROOF=base/side/"Saved/Screenshots/MacEditor"
         prefix="Inlay" if inlay else "Retry"
     else:
+        bank=base.parent.name=="Suiying"
+        require(("-JinCiSuiyingStudy" in args)==bank,"Wrong bank view mode")
         cameras=re.findall(r"JC_ART_CAMERA eye=([^\r\n]+)",log)
         expected=[f"X={x:.3f} Y={y:.3f} Z={z:.3f} target=X={a:.3f} Y={b:.3f} Z={c:.3f} fov={d:.1f}"
-                  for x,y,z,a,b,c,d in CAMERAS]
+                  for x,y,z,a,b,c,d in (BANK_CAMERAS if bank else CAMERAS)]
         require(cameras==expected and "JC_QINGBO_END shots=450" in log,"Camera mismatch")
         rows=re.findall(r"\[\s*(\d+)\]LogTemp: Display: JC_QINGBO_VIEW (\w+) frame=(\d+) tide=125.00",log)
-        require([(view,int(frame)) for _,view,frame in rows]==[(v,i) for v in VIEWS for i in (0,89)],
+        require([(view,int(frame)) for _,view,frame in rows]==[(v,i) for v in (BANK_VIEWS if bank else VIEWS) for i in (0,89)],
                 "Unexpected camera order")
         ticks=[str(int(t)+i) for t,_,_ in rows[::2] for i in range(90)]
         qa.PROOF=base/side/"Saved/Yingling/reel"
@@ -103,14 +111,19 @@ def inspect(base,side,retry,inlay=False):
     require(shots==[(t,f"{prefix}{i:04d}") for i,t in enumerate(ticks)],"Wrong screenshot sequence")
     start=(base/side/"started").stat().st_mtime_ns
     require(len({qa.inspect_frame(n,start,(1280,800)) for _,n in shots})==len(ticks),"Duplicate frames")
-    return rows,re.findall(r"JC_YINGLING [^\r\n]+",log)
+    poses=re.findall(r"JC_YINGLING [^\r\n]+",log)
+    if base.parent.name=="Suiying":
+        from jianshi_check import bed_hashes
+        return rows,poses,bed_hashes(log)
+    return rows,poses
 
 
 def images(base,retry,inlay=False):
     import numpy as np
     from PIL import Image
     require(inspect(base,"before",retry,inlay)==inspect(base,"after",retry,inlay),"Pose or timing drift")
-    views=("miss","retry") if retry else VIEWS
+    bank=base.parent.name=="Suiying"
+    views=("miss","retry") if retry else (BANK_VIEWS if bank else VIEWS)
     path="Saved/Screenshots/MacEditor/Retry" if retry else "Saved/Yingling/reel/Yingling_"
     if inlay:
         views=("player","glyph")
@@ -118,14 +131,22 @@ def images(base,retry,inlay=False):
     def read(side,i):
         with Image.open(base/side/f"{path}{i:04d}.png") as im:
             return np.asarray(im.convert("L"),dtype=np.int16)
+    # Test the submerged silhouettes only. The distant entrance, puppet
+    # and HUD are controls and need not change when the bank is off screen.
+    masks={"RightGrass":(555,395,835,530),"Lip":(488,388,760,535),
+           "LeftGrass":(413,386,688,512)}
     for j,shot in enumerate(views):
         metrics=[]
+        reflected=[]
         copper=[]
         echo=[[],[]]
         for i in range(j*90,j*90+90):
             pair=[read(side,i) for side in ("before","after")]
             diff=abs(pair[0]-pair[1])
             metrics.append([diff.mean(), (diff>=12).mean(),diff[:185].mean()])
+            if bank and shot in masks:
+                x,y,r,b=masks[shot]
+                reflected.append((pair[1]-pair[0])[y:b,x:r].copy())
             if shot=="glyph":
                 # The mid-stroke of 归 and its neighbouring blank stone.
                 copper.append([pair[1][435:444,625:720].mean(),pair[1][466:492,625:720].mean()])
@@ -140,7 +161,17 @@ def images(base,retry,inlay=False):
                     samples.append(region.copy())
         data=np.array(metrics)
         print(shot,"mean, fraction>=12, top",np.round(data.mean(axis=0),4))
-        if base.parent.name=="Zhuzi":
+        if bank:
+            require(data[:,0].mean()<.65 and data[:,2].mean()<.4,"Unrelated scene or HUD change")
+            if reflected:
+                signal=np.stack(reflected)
+                area=(np.abs(signal)>=8).sum(axis=(1,2))
+                motion=np.abs(np.diff(signal,axis=0))
+                print(shot,"bank pixels >=8 min/median/max",int(area.min()),int(np.median(area)),
+                      int(area.max()),"motion",round(float(motion.mean()),3))
+                require(area.min()>12 and np.median(area)>45,"Missing submerged leaf silhouettes")
+                require(.025<motion.mean()<6,"Frozen or unstable reflection")
+        elif base.parent.name=="Zhuzi":
             if shot=="player":
                 require(data[:,0].mean()<.25, "Unexpected change at the pool entrance")
             else:
@@ -193,8 +224,9 @@ def timing(base):
     bench,eye={"Jinglan":("-JinCiJianboBench",CAMERAS[1][:3]),
                "Wenjin":("-JinCiWenjinBench",CAMERAS[0][:3]),
                "Zhuzi":("-JinCiZhuziBench",(-19555,763,3668)),
-               "Yishi":("-JinCiJianboBench",CAMERAS[1][:3])}[location]
-    count,skip=(720,240) if location=="Yishi" else (220,60)
+               "Yishi":("-JinCiJianboBench",CAMERAS[1][:3]),
+               "Suiying":("-JinCiSuiyingBench",BANK_CAMERAS[2][:3])}[location]
+    count,skip=(720,240) if location in ("Yishi","Suiying") else (220,60)
     print("sample median_ms p95_ms peak_ms GPU_median_ms warm_over50 measured_over50")
     for name in ("Base01","New02","New03","Base04"):
         log,args=read_run(base,name,name.startswith("New"))
@@ -215,13 +247,14 @@ def timing(base):
 
 
 if __name__=="__main__":
-    edition={"--wenjin":"Wenjin","--zhuzi":"Zhuzi","--yishi":"Yishi"}.get(sys.argv[1] if len(sys.argv)>1 else "", "Jinglan")
+    edition={"--wenjin":"Wenjin","--zhuzi":"Zhuzi","--yishi":"Yishi","--suiying":"Suiying"}.get(sys.argv[1] if len(sys.argv)>1 else "", "Jinglan")
     args=sys.argv[1:] if edition=="Jinglan" else sys.argv[2:]
     modes={"Jinglan":("","timing","retry"),"Wenjin":("","timing","retry","inlay"),
-           "Zhuzi":("timing","inlay","low"),"Yishi":("","timing","retry")}[edition]
+           "Zhuzi":("timing","inlay","low"),"Yishi":("","timing","retry"),
+           "Suiying":("","timing","retry")}[edition]
     if (len(args) not in (1,2) or (args[1] if len(args)==2 else "") not in modes or
             not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,60}",args[0])):
-        raise SystemExit("Usage: python3 Tools/jinglan_check.py [--wenjin|--zhuzi|--yishi] LABEL [timing|retry|inlay|low]")
+        raise SystemExit("Usage: python3 Tools/jinglan_check.py [--wenjin|--zhuzi|--yishi|--suiying] LABEL [timing|retry|inlay|low]")
     root=Path("Saved")/edition/args[0]
     if args[1:]==["low"]:
         relief(root)

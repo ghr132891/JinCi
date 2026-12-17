@@ -41,6 +41,7 @@ PLINTH = (APRON.replace("M_YinglingWater", "M_WenjinWater") +
           line(1, "JC_WENJIN part=tablet count=1 material=M_WenjinStone collision=0"))
 WENJIN = PLINTH + line(1, "JC_WENJIN part=glyph count=7 material=M_WenjinBrass collision=0")
 YISHI = PLINTH.replace("M_WenjinWater", "M_YishiWater")
+SUIYING = YISHI.replace("M_YishiWater", "M_SuiyingWater")
 CAST_GUI = line(1, "JC_ZHUZI faces=456 vertices=264 material=M_ZhuziBrass collision=0")
 LITTER = line(1, "JC_QIYE leaves=1148 seams=36")
 GRASS = LITTER + line(1, 'JC_QINGLU beds=41 blades=2870 batches=10 material=M_QiyeLeaf')
@@ -249,8 +250,19 @@ class GardenTest(unittest.TestCase):
         reeds = line(1,"JC_SUIFENG grains=150 tufts=14") + line(1,"JC_YANJIE pockets=12") + line(1, "JC_TAIHEN joints=12") + line(1, "JC_JIANSHI_BEDS active=1") + line(1, "JC_YEJU stems=118 flowers=118 buds=118") + GRASS.replace("M_QiyeLeaf", "M_YejuLeaf").replace("2870","3010") + line(1, "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=174")
         reflection = SHOAL.replace("M_XiliWater", "M_QiuyingWater") + line(1, "JC_QIUYING pools=9 profile=1281x3 material=M_QiuyingWater")
         reflection+=line(1, "JC_JIANYE active=1 beds=10")
-        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (reflection + PAVING + STREAMS + ROOTS + reeds + YISHI + CAST_GUI + ROOFS + LAMPS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
+        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (reflection + PAVING + STREAMS + ROOTS + reeds + SUIYING + CAST_GUI + ROOFS + LAMPS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
         return path
+
+    def test_reflected_grass(self):
+        args = dict(wenjin=True, zhuzi=True, yishi=True, suiying=True)
+        scene = PAVING + SUIYING + CAST_GUI
+        check.inspect_apron("grass",scene*2,**args)
+        for bad in (PAVING + YISHI + CAST_GUI,scene + SUIYING,scene.replace("collision=0","collision=1"),
+                    scene.replace("796x1008", "796x1000"),scene.replace("count=2", "count=1")):
+            with self.assertRaises(ValueError):
+                check.inspect_apron("grass",bad,**args)
+        with self.assertRaises(ValueError):
+            check.inspect_apron("grass",scene,wenjin=True,zhuzi=True,suiying=True)
 
     def test_yishi_water_requires_worn_rim_and_cast_glyph(self):
         args = dict(wenjin=True, zhuzi=True, yishi=True)

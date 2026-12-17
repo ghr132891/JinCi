@@ -2,6 +2,64 @@
 
 打开 `/Game/Maps/L_JinCi_Surface`。在内容浏览器的 `Courtyard` 下查看 Geometry、Materials、Textures。材质和贴图均已存入 UE 资源包，试玩不需要 Blender、Python 或 Saved 中的缓存。原始白盒、第一版建筑地图和展示用 .blend 与 .glb 保持原样。
 
+## 1.158 穗影 · 水镜台池沿草丛的倒影
+
+上一版的水面能映出远处建筑和纸偶，靠近池沿时却看不到新种的草穗。从教学池向右岸看，草丛正下方只有柱影。现在[水镜台](../Source/JinCi/TempleWalk.cpp)优先载入 [M_SuiyingWater](../Content/Suiying/M_SuiyingWater.uasset)，保留原有池底折射、石缝沉积、纸偶正反面、脚步波和教学回响。开发版用 `-JinCiOldSuiying` 回看 1.157。
+
+### 轮廓从哪里来
+
+[植被生成器](../Source/JinCi/GardenLife.cpp)在开发版串行导出两岸种植带的三角形。左岸 20736 面，右岸 21892 面，包含散草、苔土和穗粒。坐标取自网格移到局部原点之前，竖向以水面为零点。导出仅在显式指定生成参数时执行。游戏运行时从 UE 资产读取数据，无需原始导出文件。
+
+[生成脚本](../Tools/suiying_bake.mjs)按每侧 8 个左右斜率和 4 个上下斜率，将网格投到穿过种植带的平面上。采样时剔除水下部分并只保留沿反射方向最近的三角形。每个角度先计算 2048 × 256 个样本，每四个相邻样本合成一个像素。64 个角度合并为一张 [4096 × 2048 的线性数据贴图](../Content/Suiying/T_SuiyingBank.uasset)。三个通道分别记录草叶覆盖率、穗粒覆盖率和乘过覆盖率的亮度。
+
+[水面材质](../Tools/suiying_water.py)按观察方向和波纹法线计算反射光线与左右岸的交点，在邻近四个方向之间插值。根部固定，上部按两种风动频率近似摆动。倒影位于远景之前，纸偶和石沿仍能遮挡草丛。过于斜视、陡峭或像素跨度过大的区域会淡出。补充这一层不需要额外的场景相机。
+
+轮廓来自静止网格。近看时叶片的交叠和摆动与实体有细微差异。沿中轴接近戏台时变化很小。该方法不能反射自由移动的主角，也不覆盖其他水域。改动两岸种植位置或水面高度后需重新生成覆盖图。
+
+### 实机核对
+
+Mac UE 5.9 开发版，1280 × 800，固定每秒 30 帧。场景测试 `Pair02` 包含中轴远景、纸偶、右岸、斜看池沿和左岸。每版 450 帧，相机和纸偶姿态一致，步道 40 批植被的网格哈希全部相同，保留 4412 个构件和 136 个碰撞支撑。纸偶倒影区域的相邻帧平均绝对亮度差均为 1.322。
+
+在三个水面局部区域内，按每帧新旧图像灰度差至少 8 级统计变化像素。表中的数字描述倒影的可见范围，受角度、背景和波纹影响。
+
+| 机位 | 90 帧最少 | 中位数 | 最多 |
+| --- | ---: | ---: | ---: |
+| 右岸 | 1766 | 2199 | 2495 |
+| 斜看池沿 | 871 | 1168 | 1451 |
+| 左岸 | 393 | 1322 | 2078 |
+
+教学复测 `Retry01` 每版 180 帧，首次漏接提示波的位置和持续时间一致，第二次回响成功。角色生命始终为 100，锁定目标保持为 23。测试调用角色动作，未测量真实键盘输入延迟。
+
+### 右岸近景帧耗
+
+`Steady01` 采用 1920 × 1080 的右岸近景。关闭垂直同步和帧率上限，不截屏。每轮预热 240 帧，再测量 480 帧。表内时间单位为毫秒。
+
+| 顺序 | 版本 | 帧耗中位数 | P95 | 最慢帧 | GPU 中位数 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1 | 1.157 | 14.56 | 15.96 | 49.66 | 14.05 |
+| 2 | 1.158 | 14.44 | 15.89 | 20.18 | 13.94 |
+| 3 | 1.158 | 14.50 | 15.66 | 19.83 | 14.05 |
+| 4 | 1.157 | 14.48 | 15.58 | 16.61 | 14.02 |
+
+四轮预热期间各有 3 帧超过 50 毫秒，测量期间均为 0 帧。该机位两版的中位数接近。纸偶近景与此处的场景负载不同，不能用这一组数据推断纸偶附近或全程的帧率。
+
+### 复测与重建
+
+在工程根目录使用新的输出名称。截图检查需要 Pillow 和 NumPy。
+
+```sh
+bash Tools/jinglan_study.sh --suiying View01
+python3 -B Tools/jinglan_check.py --suiying View01
+bash Tools/jinglan_study.sh --suiying Lesson01 retry
+python3 -B Tools/jinglan_check.py --suiying Lesson01 retry
+bash Tools/jinglan_study.sh --suiying Time01 timing
+python3 -B Tools/jinglan_check.py --suiying Time01 timing
+```
+
+如需重建，使用没有旧导出结果的工作目录。先编译开发版，关闭编辑器，运行 `bash Tools/suiying_export.sh`，再运行 `node Tools/suiying_bake.mjs` 和 `node Tools/suiying_bake.mjs --check`。脚本需要 sharp，生成文件在 `Saved/Suiying`。第二次计算按字节核对本机结果。
+
+首次导入使用 UE Python 命令行执行 `Tools/suiying_water.py`，带上 `-JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail -JinCiSuiyingApply`。已有数据贴图不会自动覆盖。更新网格后须在编辑器中将新的 `T_SuiyingBank.png` 重新导入同名贴图。再次执行材质脚本时去掉 `-JinCiSuiyingApply` 可只读检查材质、参数和贴图连接。
+
 ## 1.157 漪石 · 水镜台浅池的折射与池底光纹
 
 [水镜台](../Source/JinCi/TempleWalk.cpp)加载独立的 [M_YishiWater](../Content/Yishi/M_YishiWater.uasset)，缺失时沿用纹金等旧版材质。开发版加 `-JinCiOldYishi` 即可回看 1.156。新资源已列入打包目录。水池尺寸仍为 796 × 1008 厘米，移动和碰撞仍由原有路面处理。水下石板与水深服务于游戏画面，未按文物实测复原。

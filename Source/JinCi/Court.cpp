@@ -1460,6 +1460,8 @@ void ACourtRunner::BeginPlay()
                 ArtCamera({-19555,763,3668},{-19442,687,3617},68);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiWenjinBench")))
                 ArtCamera({-20730,-56,3780},{-18990,0,3764},69);
+            else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiSuiyingBench")))
+                ArtCamera({-19980,288,3672},{-19918,492,3604},65);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiJianboBench")))
                 ArtCamera({-20125,-244,3710},{-19785,15,3613},65);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiQingluBench")))
@@ -5081,7 +5083,12 @@ void ACourtRunner::TakeProof(float Dt)
             return;
         }
         const int32 At=Order.IsEmpty() ? Take : Order[Take];
-        const auto& V=Views[At];
+        View V=Views[At];
+        if (Stage==419 && FParse::Param(FCommandLine::Get(),TEXT("JinCiSuiyingStudy")))
+        {
+            if (At==81) V={TEXT("RightGrass"),{-19980,288,3672},{-19918,492,3604},65};
+            if (At==86) V={TEXT("LeftGrass"),{-19802,-278,3670},{-19702,-476,3604},65};
+        }
         if (Offset==-32)
         {
             if (At==8 || ((Trees || Bankside || Stones || Streams || Roots || Blades || Litter || Theatre || Boughs) && Take==0)) { ReturnToStart(true); OpenApproach(false); }
