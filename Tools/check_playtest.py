@@ -254,10 +254,10 @@ def inspect_paving(name, text):
             f"{name} 步道支撑或组件注册异常")
 
 
-def inspect_xingying(name,text,*,enabled=True,anpu=False,lianmai=False,suibo=False):
+def inspect_xingying(name,text,*,enabled=True,anpu=False,lianmai=False,suibo=False,yeying=False):
     builds=text.count("JC_TEMPLE_WALK pieces=")
     rows=re.findall(r"\bJC_XINGYING [^\r\n]+",text)
-    material="Suibo" if suibo else "Lianmai" if lianmai else "Anpu" if anpu else "Xingying"
+    material="Yeying" if yeying else "Suibo" if suibo else "Lianmai" if lianmai else "Anpu" if anpu else "Xingying"
     expected=f"JC_XINGYING pond=1 material=M_{material}Water"
     require(builds>0 and rows==([expected]*builds if enabled else []),
             f"{name} 北池银杏倒影材质或作用范围异常")
@@ -387,7 +387,7 @@ def inspect_log(name, *markers, zones=("walk", "court")):
             inspect_quanyi(name,text)
             inspect_chengyan(name,text)
             inspect_tingwa(name,text,tongqin=True)
-            inspect_xingying(name,text,lianmai=True,suibo=True)
+            inspect_xingying(name,text,lianmai=True,suibo=True,yeying=True)
     if MIRE in markers:
         inspect_newt(name, text)
         inspect_tarn(name, text, levels=name in ("portraits","run","sneak"))

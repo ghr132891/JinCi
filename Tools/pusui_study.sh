@@ -12,6 +12,12 @@ if [[ ${1:-} == --suibo ]]; then
     old="$new"
     new='1.140　穗波'
     mode=--suibo
+elif [[ ${1:-} == --yeying ]]; then
+    shift
+    series=Yeying
+    old='1.140　穗波'
+    new='1.141　叶映'
+    mode=--yeying
 fi
 [[ $# == 1 && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,60}$ ]] || { echo 'Expected new study label'; exit 2; }
 E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
@@ -22,6 +28,7 @@ mkdir "$base"
 for side in after before; do
     if pgrep -x UnrealEditor >/dev/null; then echo 'Editor already running'; exit 1; fi
     extra=()
+    if [[ $series == Suibo ]]; then extra+=(-JinCiOldYeying); fi
     if [[ $series == Pusui ]]; then extra+=(-JinCiOldSuibo); fi
     if [[ $side == before ]]; then extra+=("-JinCiOld$series"); fi
     out="$base/User_$side"

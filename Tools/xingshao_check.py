@@ -16,10 +16,12 @@ group.add_argument('--lianmai',action='store_true')
 group.add_argument('--puji',action='store_true')
 group.add_argument('--pusui',metavar='STUDY')
 group.add_argument('--suibo',metavar='STUDY')
+group.add_argument('--yeying',metavar='STUDY')
 args=parser.parse_args()
-mirror=args.suibo is not None
+foliage=args.yeying is not None
+mirror=foliage or args.suibo is not None
 spikes=args.pusui is not None or mirror
-study=args.suibo if mirror else args.pusui
+study=args.yeying if foliage else args.suibo if mirror else args.pusui
 if spikes and not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9_-]{0,60}',study):
     parser.error('Expected a study label')
 foot=args.puji or spikes
@@ -29,7 +31,7 @@ layers=args.xingmu
 pond,bank=args.xingying,args.anpu or pads or foot
 series='Puji' if foot else 'Lianmai' if pads else 'Jianye' if trim else 'Xingmu' if layers else 'Anpu' if bank else 'Xingying' if pond else 'Xingshao'
 base=Path(__file__).resolve().parents[1]/'Saved'/series
-if spikes: base=base.parent/('Suibo' if mirror else 'Pusui')/study
+if spikes: base=base.parent/('Yeying' if foliage else 'Suibo' if mirror else 'Pusui')/study
 eyes=[(-16090.682,5617.680,3766.247),(-15759,5510,3841),(-15404,5067,3950),
       (-13550,3860,3780),(-15800,-5310,3790)]
 if pond:
@@ -60,7 +62,8 @@ for side in ('before','after'):
         from suibo_rays import verify_stalks
         verify_stalks(log)
     qa.inspect_tingwa(side,log,tongqin=True)
-    qa.inspect_xingying(side,log,enabled=trim or layers or bank or (pond and side=='after'),anpu=fringe,lianmai=young,suibo=mirror and side=="after")
+    qa.inspect_xingying(side,log,enabled=trim or layers or bank or (pond and side=='after'),anpu=fringe,lianmai=young,suibo=foliage or (mirror and side=="after"),
+                       yeying=foliage and side=="after")
     qa.inspect_range(side,log)
     qa.inspect_walls(side,log)
     qa.inspect_springs(side,log,edition='Qiuying',xingmu=layers and side=='after')
@@ -81,6 +84,10 @@ for side in ('before','after'):
     assert len(mesh)==40 and set(beds[side])==set(range(40))
     assert beds[side][28][:2]==((105189,369522) if tall else (103884,363258) if stones else (99724,345978) if young else (93676,312282) if fringe else (80548,256218))
     assert beds[side][29][:2]==((66043,213468) if stones else (60187,182364) if new else (41147,135324))
+    if foliage:
+        # The eight projections came from these two mesh buffers. A later
+        # change to both sides of the study can still make the atlas stale.
+        assert (beds[side][28][2],beds[side][29][2])==('a6da8415','e19d0989'), "Recheck north bank bake"
     assert beds[side][30][:2]==(27720,73920)
     assert beds[side][31][:2]==((18575,76032) if new else (16335,70992))
     shots=re.findall(rf'JC_{series.upper()}_VIEW shot=(\d) eye=X=([-\d.]+) Y=([-\d.]+) Z=([-\d.]+) gauges=1',log)
@@ -126,7 +133,17 @@ for shot,label in enumerate(labels):
         frame=f'{series}_{shot*90+index:04d}'
         old,new=(read(side,frame) for side in ('before','after'))
         changed=abs(old-new).max(axis=2)>=10
-        if mirror:
+        if foliage:
+            if shot==0:
+                assert changed[:180].mean()<.001 and changed[675:].mean()<.001
+            if shot==1:
+                assert changed[:280].mean()<.0001  # Stele, sky and top half of the stalks.
+                assert changed[610:642,899:973].mean()<.001  # Centre of the opaque pad.
+            if shot==2:
+                assert changed[:310].mean()<.0001
+            if shot==3:
+                assert changed[:350].mean()<.001 and changed[476:722,410:725].mean()<.001
+        elif mirror:
             if shot==0:
                 assert changed[:130].mean()<.001 and changed[675:].mean()<.001
             if shot==1:
@@ -228,7 +245,14 @@ for shot,label in enumerate(labels):
         print('horizontal motion in pixels',np.round(span,2))
         assert np.all((span>2)&(span<35)),span
     print(label,'changed',np.round([min(diffs),max(diffs)] if spikes else diffs,5))
-    if mirror:
+    if foliage:
+        delta=np.max(abs(np.diff(diffs)))
+        print(label,'largest step in changed fraction',round(delta,6))
+        if shot in (1,2):
+            assert min(diffs)>.001 and max(diffs)<.24 and delta<.025
+        else:
+            assert max(diffs)<.015
+    elif mirror:
         assert max(diffs)<.05
         if shot in (1,2):
             assert min(diffs)>.0001, "No visible reflection in close-up"
@@ -255,4 +279,4 @@ for shot,label in enumerate(labels):
         assert min(diffs)>.005
     else:
         assert min(diffs)>(.10 if shot==2 else .01)
-print('Suibo' if mirror else 'Pusui' if spikes else series,'passed, 720 frames and 2 south controls')
+print('Yeying' if foliage else 'Suibo' if mirror else 'Pusui' if spikes else series,'passed, 720 frames and 2 south controls')

@@ -404,8 +404,10 @@ void ATempleWalk::Build()
     // across the lane and the other gardens keep their original optics.
     auto* GaugeFinish=(Profile && Style.Quanyi) ? LoadObject<UMaterialInterface>(
         nullptr,TEXT("/Game/Quanyi/M_QuanyiWater.M_QuanyiWater")) : nullptr;
-    auto* NorthFinish=(Profile && Style.Suibo) ? LoadObject<UMaterialInterface>(
-        nullptr,TEXT("/Game/Xingying/M_SuiboWater.M_SuiboWater")) : nullptr;
+    auto* NorthFinish=(Profile && Style.Yeying) ? LoadObject<UMaterialInterface>(
+        nullptr,TEXT("/Game/Xingying/M_YeyingWater.M_YeyingWater")) : nullptr;
+    if (!NorthFinish && Profile && Style.Suibo)
+        NorthFinish=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Xingying/M_SuiboWater.M_SuiboWater"));
     if (!NorthFinish && Profile && Style.Xingying)
         NorthFinish=LoadObject<UMaterialInterface>(nullptr,
             Style.Lianmai ? TEXT("/Game/Xingying/M_LianmaiWater.M_LianmaiWater") :

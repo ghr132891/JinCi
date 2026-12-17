@@ -3475,3 +3475,28 @@ bash Tools/benchmark.sh SuiboRepeatCourt01 suibo
 bash Tools/benchmark.sh SuiboRepeatCourt02 suibo
 bash Tools/benchmark.sh SuiboRepeatOld02 oldsuibo
 ```
+
+## 1.141 叶映 · 北池长叶和岸石倒影
+
+2026 年 12 月 17 日，UE 5.9 Mac Development，Metal，1920 × 1080 窗口。沿用穗波近岸视角。两版使用同一构建，按旧、新、新、旧各启动一次，每次记录 520 帧并跳过前 120 帧。
+
+| 轮次 | 平均帧时（毫秒） | 帧 / 秒 | P95（毫秒） | GPU（毫秒） | 游戏线程（毫秒） |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 穗波 Old01 | 12.27 | 81.50 | 12.69 | 11.80 | 1.27 |
+| 叶映 Court01 | 12.32 | 81.17 | 12.80 | 11.84 | 1.26 |
+| 叶映 Court02 | 12.33 | 81.08 | 12.86 | 11.85 | 1.26 |
+| 穗波 Old02 | 13.50 | 74.06 | 15.10 | 12.95 | 1.44 |
+
+旧版两轮平均帧时相差 1.23 毫秒。第一对采样中新版平均帧时增加 0.05 毫秒，第二对减少 1.17 毫秒。保留全部读数，无法判定整体性能改善。新材质增加一张 2048 × 4096 的覆盖图，在可见区域读取相邻四个视图。纹理资产文件约 1.66 MiB，材质资产约 74 KiB。未测设备端纹理驻留量。游戏中没有新增场景捕获相机、网格组件或碰撞体。
+
+两版各拍摄 360 帧北池画面与一张南院对照。步道的 40 组植被网格、远景树冠及九根茎穗坐标均一致。按 RGB 任一通道相差至少 10 统计，贴水近景有 7.481% 至 7.670% 的像素明显变化，横移时为 2.645% 至 7.383%。两组镜头中变化面积占比的相邻帧最大差分别为 0.0373 和 0.418 个百分点。该指标用于检查大面积突变，无法排除局部细叶的闪烁。跨池远望时变化占比约为 0 至 0.002%，玩家路线全景的差别也很小。听瓦碑、浮叶中心、池心树影和南院对照通过检查。
+
+在工程根目录使用未占用的标签复测。[网格导出和方向采样](GardenLife.md)记录了数据生成过程。
+
+```sh
+bash Tools/pusui_study.sh --yeying BankRepeat01
+bash Tools/benchmark.sh YeyingRepeatOld01 oldyeying
+bash Tools/benchmark.sh YeyingRepeatCourt01 yeying
+bash Tools/benchmark.sh YeyingRepeatCourt02 yeying
+bash Tools/benchmark.sh YeyingRepeatOld02 oldyeying
+```

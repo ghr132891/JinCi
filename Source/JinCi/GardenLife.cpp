@@ -2662,6 +2662,44 @@ namespace JinCiGarden
             }
         }
 
+#if !UE_BUILD_SHIPPING
+        // Export one stand before centring. Omit the cylindrical stems and
+        // seed heads handled by Suibo, and stop before adding the floating pads.
+        void SaveBankStand(FVector Base,const FReedSite& Site,int32 LeafStart,int32 RockStart) const
+        {
+            TArray<float> Data;
+            const FVector Origin=Base+Up*3.2;
+            for (const ELayer Id:{Ground,Grove})
+            {
+                const auto& M=Layer[Id].Section;
+                const int32 First=Id==Ground ? LeafStart : RockStart;
+                Data.Reserve(Data.Num()+8*(M.ProcIndexBuffer.Num()-First));
+                for (int32 I=First;I<M.ProcIndexBuffer.Num();I+=3)
+                {
+                    if (M.ProcVertexBuffer[M.ProcIndexBuffer[I]].UV0.X>3.) continue;
+                    for (int32 J=0;J<3;++J)
+                    {
+                        const auto& V=M.ProcVertexBuffer[M.ProcIndexBuffer[I+J]];
+                        const FVector P=V.Position-Origin;
+                        Data.Append({float(P.X),float(P.Y),float(P.Z),float(V.UV0.X),float(V.UV0.Y),
+                            float(V.Color.R),float(V.Color.G),float(V.Color.B)});
+                    }
+                }
+            }
+            const FString File=FPaths::ProjectSavedDir()/TEXT("Yeying/stands")/
+                FString::Printf(TEXT("bank_%d.bin"),Site.X);
+            const TArrayView<const uint8> Bytes(reinterpret_cast<const uint8*>(Data.GetData()),Data.Num()*sizeof(float));
+            if (!FFileHelper::SaveArrayToFile(Bytes,*File))
+            {
+                UE_LOG(LogTemp,Error,TEXT("JC_YEYING_EXPORT failed %s"),*File);
+            }
+            else
+            {
+                UE_LOG(LogTemp,Display,TEXT("JC_YEYING_EXPORT x=%d faces=%d"),Site.X,Data.Num()/24);
+            }
+        }
+#endif
+
         // Last pass in this bed, with no draws from the trees' random stream.
         // Progressively lower, amber outer leaves bend towards the water.
         void WaterFringe(FVector Centre)
@@ -2673,6 +2711,10 @@ namespace JinCiGarden
             {
                 const FVector Base=Centre+FVector(Site.X,Site.Y,0.);
                 const FVector Along(Site.Drift,0.,0.),In(0.,Site.Y>0 ? -1. : 1.,0.);
+#if !UE_BUILD_SHIPPING
+                const int32 LeafStart=Layer[Ground].Section.ProcIndexBuffer.Num();
+                const int32 RockStart=Layer[Grove].Section.ProcIndexBuffer.Num();
+#endif
                 if (Variant().Puji) RushFoot(Base,Along,In,Site);
                 const double Phase=Vary(-.5,.5);
                 for (int32 J=-2;J<=2;++J)
@@ -2726,6 +2768,10 @@ namespace JinCiGarden
                             Dye(K==3 ? 0x9B813D : 0x637C33),FMath::Sin(Yaw),4,true);
                     }
                 }
+#if !UE_BUILD_SHIPPING
+                if (Seeded && !Variant().Parallel && FParse::Param(FCommandLine::Get(),TEXT("JinCiYeyingBake")))
+                    SaveBankStand(Base,Site,LeafStart,RockStart);
+#endif
                 // Three separated young pads in the lee of the tallest blades.
                 for (int32 K=-1;K<=1;++K)
                 {
