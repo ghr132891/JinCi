@@ -1084,7 +1084,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiQumingStudy")) ? 486 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiQuyingStudy")) ? 487 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiQumingStudy")) ? 486 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiLiumoStudy")) ? 485 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiYanjieStudy")) ? 484 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiWenjinStudy")) ? 483 :
@@ -3610,6 +3611,59 @@ void ACourtRunner::TakeProof(float Dt)
             PC->GetControlRotation().Yaw,BedFinish.IsValid() ? BedFinish->K2_GetScalarParameterValue(TEXT("Waterline")) : -9999.f);
         const FString Folder=FPaths::ProjectSavedDir()/Study/(Fitted ? TEXT("after") : TEXT("before"));
         FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("%s_%04d.png"),Study,At),false,false);
+        return;
+    }
+    if (Stage==487)
+    {
+        struct FWaterView { const TCHAR* Label; FVector Eye, Target; float Fov; };
+        static const FWaterView Views[]={
+            {TEXT("Side"),{-28189,-287,3740},{-28077,-586,3722},47},
+            {TEXT("Gauge"),{-27731,-325,3727},{-27927,-481,3594},50},
+            {TEXT("Lamp"),{-27748,-844,3702},{-27940,-826,3594},39},
+            {TEXT("Pair"),{-28048,-166,3728},{-27900,-63,3594},58},
+            {TEXT("Five"),{-26626,-365,3830},{-26400,-12,3594},72},
+            {TEXT("Nine"),{-25145,-467,3864},{-24900,36,3594},72},
+            {TEXT("East"),{-28080,289,3652},{-27920,381,3594},50},
+            {TEXT("Bank"),{-28387,-373,3741},{-28077,-652,3681},57},
+            {TEXT("Ripple"),{-28013,-412,3647},{-27925,-809,3594},36}
+        };
+        const int Frame=TestInput++;
+        auto* PC=CastChecked<APlayerController>(Controller);
+        auto Shot=[](const FString& Name)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_QUYING_VIEW shot=%s"),*Name);
+            FScreenshotRequest::RequestScreenshot(TEXT("Flow")+Name,false,false);
+        };
+        if (!Frame)
+        {
+            ReturnToStart(true);
+            OpenApproach(false);
+            Pass({-28390,-286,3695},-32,TEXT(""));
+            PC->SetViewTarget(this);
+            PC->SetControlRotation(FRotator(-16,-32,0));
+            MessageFor=0;
+        }
+        if (Frame==55) Shot(TEXT("Play"));
+        const int Offset=Frame-65;
+        constexpr int End=UE_ARRAY_COUNT(Views)*44;
+        if (Offset>=0 && Offset<End)
+        {
+            if (!Offset)
+            {
+                if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+                Pass({-28930,0,3695},0,TEXT(""));
+            }
+            const auto& V=Views[Offset/44];
+            if (Offset%44==0) ArtCamera(V.Eye,V.Target,V.Fov);
+            if (Offset%44==38) Shot(V.Label);
+        }
+        if (Offset>=End && Offset<End+72 && (Offset-End)%3==0)
+            Shot(FString::Printf(TEXT("Time%02d"),(Offset-End)/3));
+        if (Offset==End+84)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_QUYING_END frames=34"));
+            FPlatformMisc::RequestExit(false);
+        }
         return;
     }
     if (Stage==486)

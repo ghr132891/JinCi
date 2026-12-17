@@ -221,10 +221,11 @@ def inspect_apron(name, text, *, crossing=False, legacy=False, jinglan=False, we
                     f"{name} 趟水波纹位置或更新顺序异常")
 
 
-def inspect_channels(name, text):
+def inspect_channels(name, text, *, quying=False):
     count = len(re.findall(r"JC_TEMPLE_WALK pieces=", text))
     rows = re.findall(r"JC_SUHEN [^\r\n]+", text)
-    require(count and rows == ["JC_SUHEN channels=3 traces=16 material=M_SuhenWater"] * count,
+    surface = "M_QuyingWater" if quying else "M_SuhenWater"
+    require(count and rows == [f"JC_SUHEN channels=3 traces=16 material={surface}"] * count,
             f"{name} 三道浅渠、墨迹数量或水面材质异常")
 
 
@@ -436,7 +437,7 @@ def inspect_log(name, *markers, zones=("walk", "court")):
     inspect_garden(name, text, zones, puying=True, qiuzhi=True, yeju=True, taijing=True, baishao=True, rongtai=True, xingshao=True, anpu=True, lianmai=True, puji=True, pusui=True, jiebai=True, jianshi=True, taihen=True, yanjie=True, suifeng=True)
     if "walk" in zones:
         inspect_paving(name, text)
-        inspect_channels(name, text)
+        inspect_channels(name, text, quying=True)
         inspect_quming(name, text)
         inspect_roofs(name, text)
         inspect_lamps(name, text)

@@ -16,7 +16,11 @@ class ApproachTest(unittest.TestCase):
         targets=re.findall(r'TEXT\("(/Game/[^"]+)"\)',block.split("RequestAsyncLoad(",1)[0])
         # One north pond finish per run, including the historical variants.
         north=("Yeying","Suibo","Lianmai")
-        self.assertEqual(len(targets),20+len(north))
+        # Gate channels select exactly one water material per edition as well.
+        channels=("/Game/Quying/M_QuyingWater.M_QuyingWater","/Game/Taigen/M_SuhenWater.M_SuhenWater")
+        self.assertEqual(len(targets),19+len(north)+len(channels))
+        self.assertIn(f'Variant().Quying ? TEXT("{channels[0]}") : TEXT("{channels[1]}")',
+                      " ".join(block.split()))
         self.assertEqual(len(set(targets)),len(targets))
         for edition in north:
             self.assertIn(f"/Game/Xingying/M_{edition}Water.M_{edition}Water",targets)

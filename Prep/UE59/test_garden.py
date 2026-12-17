@@ -47,6 +47,7 @@ LITTER = line(1, "JC_QIYE leaves=1148 seams=36")
 GRASS = LITTER + line(1, 'JC_QINGLU beds=41 blades=2870 batches=10 material=M_QiyeLeaf')
 ROOTS = line(1, "JC_TAIGEN trees=20 faces=29760 invalid=0") + line(1,"JC_TAIGEN_ANCHORS materials=3")
 STREAMS = line(1, "JC_SUHEN channels=3 traces=16 material=M_SuhenWater")
+QUYING = line(1, "JC_SUHEN channels=3 traces=16 material=M_QuyingWater")
 GAUGE = line(1, "JC_QUMING mesh=SM_Quming slots=2 collision=0 shadow=1")
 PAVING = (line(1, "JC_QINGJIE strips=10 slabs=1834 triangles=73360")
           + line(1, "JC_TEMPLE_WALK pieces=3791 supports=136 ready=1"))
@@ -251,7 +252,7 @@ class GardenTest(unittest.TestCase):
         reeds = line(1,"JC_SUIFENG grains=150 tufts=14") + line(1,"JC_YANJIE pockets=12") + line(1, "JC_TAIHEN joints=12") + line(1, "JC_JIANSHI_BEDS active=1") + line(1, "JC_YEJU stems=118 flowers=118 buds=118") + GRASS.replace("M_QiyeLeaf", "M_YejuLeaf").replace("2870","3010") + line(1, "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=174")
         reflection = SHOAL.replace("M_XiliWater", "M_QiuyingWater") + line(1, "JC_QIUYING pools=9 profile=1281x3 material=M_QiuyingWater")
         reflection+=line(1, "JC_JIANYE active=1 beds=10")
-        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (reflection + PAVING + STREAMS + GAUGE + ROOTS + reeds + SUIYING + CAST_GUI + ROOFS + LAMPS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
+        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (reflection + PAVING + QUYING + GAUGE + ROOTS + reeds + SUIYING + CAST_GUI + ROOFS + LAMPS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
         return path
 
     def test_reflected_grass(self):
@@ -540,6 +541,15 @@ class GardenTest(unittest.TestCase):
         check.inspect_garden("old",previous,("walk","court"),old_roots=True)
         with self.assertRaises(ValueError):
             check.inspect_garden("mixed",previous,("walk","court"))
+
+    def test_near_bank_reflections(self):
+        check.inspect_channels("today", (QUYING + PAVING) * 2, quying=True)
+        for bad in (STREAMS, QUYING + STREAMS, QUYING.replace("traces=16", "traces=14"),
+                    QUYING.replace("channels=3", "channels=2"), QUYING + QUYING):
+            with self.assertRaises(ValueError):
+                check.inspect_channels("today", bad + PAVING, quying=True)
+        with self.assertRaises(ValueError):
+            check.inspect_channels("prior", QUYING + PAVING)
 
     def test_channels(self):
         check.inspect_channels("walk", STREAMS + PAVING)

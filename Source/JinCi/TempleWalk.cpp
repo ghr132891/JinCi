@@ -536,9 +536,13 @@ void ATempleWalk::Build()
     int32 NorthCount=0;
     int32 GaugeCount=0;
     const bool Bare=FParse::Param(FCommandLine::Get(),TEXT("JinCiBare"));
-    auto* ChannelSurface=Style.Suhen ? LoadObject<UMaterialInterface>(nullptr,
-        Style.Taigen ? TEXT("/Game/Taigen/M_SuhenWater.M_SuhenWater") :
-        TEXT("/Game/Suhen/M_SuhenWater.M_SuhenWater")) : nullptr;
+    auto* ReflectedChannel=Style.Quying ? LoadObject<UMaterialInterface>(nullptr,
+        TEXT("/Game/Quying/M_QuyingWater.M_QuyingWater")) : nullptr;
+    auto* ChannelSurface=ReflectedChannel;
+    if (!ChannelSurface && Style.Suhen)
+        ChannelSurface=LoadObject<UMaterialInterface>(nullptr,
+            Style.Taigen ? TEXT("/Game/Taigen/M_SuhenWater.M_SuhenWater") :
+            TEXT("/Game/Suhen/M_SuhenWater.M_SuhenWater"));
     int32 Pools=0, Channels=0, InkTraces=0;
     auto Water=[&](FVector P,double X,double Y,bool Rimmed=false,int Marks=0,bool Gauge=false)
     {
@@ -666,7 +670,9 @@ void ATempleWalk::Build()
     {
         int32 Aligned=0;
         for (const auto* M:{PoolSurface,ChannelSurface,CourtMaterial})
-            if (M && (M==BedWater || M->GetPathName().StartsWith(TEXT("/Game/Taigen/")))) ++Aligned;
+            // quying_water.py verifies that the Taigen tree positions survived duplication.
+            if (M && (M==BedWater || M==ReflectedChannel || M->GetPathName().StartsWith(TEXT("/Game/Taigen/"))))
+                ++Aligned;
         UE_LOG(LogTemp,Display,TEXT("JC_TAIGEN_ANCHORS materials=%d"),Aligned);
     }
     const bool Paved=RoadMaterial && CourtMaterial;
@@ -731,6 +737,9 @@ void ATempleWalk::Build()
             Ramp({X+60*S,0,-36},{X+120*S,0,0},5060,Bank);
             Box({X+135*S,0,1.5},{20,4980,4},SlateTrim);
             Box({X+126*S,0,3.5},{5,1040,2},Brass);
+            // Continue the wall plinth down through the sheet to the trough
+            // floor. Its existing collision extends to -46 cm at both ends.
+            if (Style.Quying) Box({X,S*2462.,-18},{240,16,40},SlateTrim);
         }
         const int Marks=X<-27000 ? 2 : X<-26000 ? 5 : 9;
         if (Water({X,0,-6},218,4930,false,Marks)) continue;
