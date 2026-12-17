@@ -51,11 +51,12 @@ case "${1:---qianjie}" in
     --anpu) series=Anpu; study=(-JinCiXingshaoStudy -JinCiAnpuStudy -JinCiVerifyBeds -JinCiOldXingmu -JinCiOldJianye) ;;
     --xingmu) series=Xingmu; study=(-JinCiXingshaoStudy -JinCiXingmuStudy -JinCiVerifyBeds -JinCiXingmu -JinCiOldJianye) ;;
     --jianye) series=Jianye; study=(-JinCiXingshaoStudy -JinCiJianyeStudy -JinCiVerifyBeds -JinCiOldLianmai) ;;
-    --lianmai) series=Lianmai; study=(-JinCiXingshaoStudy -JinCiLianmaiStudy -JinCiVerifyBeds) ;;
-    *) echo 'Use --qianjie, --huitan, --yuanjie, --fengsui, --taijing, --yindeng, --fenting, --zhijin, --yurun, --zemai, --baijie, --tingpu, --yingui, --shixi, --chulan, --lianbo, --shoulan, --gongji, --zesui, --suijing, --qianhen, --fenan, --xibai, --cezhi, --genpan, --xiye, --zhiya, --yunbai, --xilan, --chuiman, --wangchi, --qingwu, --dongbai, --yinlin, --qingdai, --cenglu, --quanyi, --chengyan, --baishao, --rongtai, --tingwa, --tongqin, --xingshao, --xingying, --anpu, --xingmu, --jianye or --lianmai'; exit 2 ;;
+    --lianmai) series=Lianmai; study=(-JinCiXingshaoStudy -JinCiLianmaiStudy -JinCiVerifyBeds -JinCiOldPuji) ;;
+    --puji) series=Puji; study=(-JinCiXingshaoStudy -JinCiPujiStudy -JinCiVerifyBeds) ;;
+    *) echo 'Use --qianjie, --huitan, --yuanjie, --fengsui, --taijing, --yindeng, --fenting, --zhijin, --yurun, --zemai, --baijie, --tingpu, --yingui, --shixi, --chulan, --lianbo, --shoulan, --gongji, --zesui, --suijing, --qianhen, --fenan, --xibai, --cezhi, --genpan, --xiye, --zhiya, --yunbai, --xilan, --chuiman, --wangchi, --qingwu, --dongbai, --yinlin, --qingdai, --cenglu, --quanyi, --chengyan, --baishao, --rongtai, --tingwa, --tongqin, --xingshao, --xingying, --anpu, --xingmu, --jianye, --lianmai or --puji'; exit 2 ;;
 esac
 base=Saved/$series
-if [[ $series == Qianhen || $series == Fenan || $series == Xibai || $series == Cezhi || $series == Genpan || $series == Xiye || $series == Zhiya || $series == Yunbai || $series == Xilan || $series == Chuiman || $series == Wangchi || $series == Qingwu || $series == Dongbai || $series == Yinlin || $series == Qingdai || $series == Cenglu || $series == Quanyi || $series == Chengyan || $series == Baishao || $series == Rongtai || $series == Tingwa || $series == Tongqin || $series == Xingshao || $series == Xingying || $series == Anpu || $series == Xingmu || $series == Jianye || $series == Lianmai ]]; then
+if [[ $series == Qianhen || $series == Fenan || $series == Xibai || $series == Cezhi || $series == Genpan || $series == Xiye || $series == Zhiya || $series == Yunbai || $series == Xilan || $series == Chuiman || $series == Wangchi || $series == Qingwu || $series == Dongbai || $series == Yinlin || $series == Qingdai || $series == Cenglu || $series == Quanyi || $series == Chengyan || $series == Baishao || $series == Rongtai || $series == Tingwa || $series == Tongqin || $series == Xingshao || $series == Xingying || $series == Anpu || $series == Xingmu || $series == Jianye || $series == Lianmai || $series == Puji ]]; then
     image_python=${JINCI_IMAGE_PYTHON:-python3}
     if [[ -z ${JINCI_IMAGE_PYTHON:-} ]] && ! "$image_python" -B -c 'import numpy, PIL.Image' 2>/dev/null; then
         image_python=/usr/bin/python3
@@ -71,7 +72,7 @@ for side in after before; do
     args=("${study[@]}")
     seconds=18
     if [[ $series == Yingui || $series == Qingdai || $series == Cenglu ]]; then seconds=21; fi
-    if [[ $series == Quanyi || $series == Chengyan || $series == Baishao || $series == Rongtai || $series == Tingwa || $series == Tongqin || $series == Xingshao || $series == Xingying || $series == Anpu || $series == Xingmu || $series == Jianye || $series == Lianmai ]]; then seconds=24; fi
+    if [[ $series == Quanyi || $series == Chengyan || $series == Baishao || $series == Rongtai || $series == Tingwa || $series == Tongqin || $series == Xingshao || $series == Xingying || $series == Anpu || $series == Xingmu || $series == Jianye || $series == Lianmai || $series == Puji ]]; then seconds=24; fi
     if [[ $side == before ]]; then args+=("-JinCiOld$series"); fi
     log="$base/$side.log"
     touch "$base/$side/started"
@@ -85,6 +86,7 @@ for side in after before; do
     case "$series" in
         Yuanjie) grep 'JC_YUANJIE_END' "$log" ;;
         Xibai|Cezhi|Genpan|Xiye|Zhiya|Yunbai|Dongbai|Yinlin) grep 'JC_XIBAI_END' "$log" ;;
+        Puji) grep 'JC_PUJI_END frames=360 control=1' "$log" ;;
         Lianmai) grep 'JC_LIANMAI_END frames=360 control=1' "$log" ;;
         Jianye) grep 'JC_JIANYE_END frames=360 control=1' "$log" ;;
         Xingmu) grep 'JC_XINGMU_END frames=360 control=1' "$log" ;;
@@ -122,7 +124,9 @@ for side in after before; do
     esac
     if grep -Eq 'JC_FAIL|Fatal error:|: Error:|Failed to compile Material|missing usage flag' "$log"; then exit 1; fi
 done
-if [[ $series == Lianmai ]]; then
+if [[ $series == Puji ]]; then
+    "$image_python" -B Tools/xingshao_check.py --puji
+elif [[ $series == Lianmai ]]; then
     "$image_python" -B Tools/xingshao_check.py --lianmai
 elif [[ $series == Jianye ]]; then
     "$image_python" -B Tools/xingshao_check.py --jianye
@@ -241,7 +245,7 @@ fi
 take=$(mktemp -d "$base/movie-XXXXXX")
 xcrun swiftc -O Tools/mire_reel.swift -o "$base/encode"
 frames=270
-if [[ $series == Qingdai || $series == Cenglu || $series == Quanyi || $series == Chengyan || $series == Baishao || $series == Rongtai || $series == Tingwa || $series == Tongqin || $series == Xingshao || $series == Xingying || $series == Anpu || $series == Xingmu || $series == Jianye || $series == Lianmai ]]; then frames=360; fi
+if [[ $series == Qingdai || $series == Cenglu || $series == Quanyi || $series == Chengyan || $series == Baishao || $series == Rongtai || $series == Tingwa || $series == Tongqin || $series == Xingshao || $series == Xingying || $series == Anpu || $series == Xingmu || $series == Jianye || $series == Lianmai || $series == Puji ]]; then frames=360; fi
 "$base/encode" "$base/after" "$take/movie.mp4" "$series" "$frames"
 mv "$take/movie.mp4" "$base/$series.mp4"
 if [[ $series == Huitan ]]; then
@@ -267,6 +271,10 @@ elif [[ $series == Yindeng ]]; then
 elif [[ $series == Fenting ]]; then
     "$base/encode" "$base/after" "$take/compare.mp4" "$series" 270 --compare "$base/before" \
         '1.94　整院地被' '1.95　分庭'
+    mv "$take/compare.mp4" "$base/compare.mp4"
+elif [[ $series == Puji ]]; then
+    "$base/encode" "$base/after" "$take/compare.mp4" "$series" "$frames" --compare "$base/before" \
+        '1.135　莲脉' '1.136　蒲矶'
     mv "$take/compare.mp4" "$base/compare.mp4"
 elif [[ $series == Lianmai ]]; then
     "$base/encode" "$base/after" "$take/compare.mp4" "$series" "$frames" --compare "$base/before" \

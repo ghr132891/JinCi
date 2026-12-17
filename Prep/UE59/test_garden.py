@@ -238,7 +238,7 @@ class GardenTest(unittest.TestCase):
 
     def log(self, body, rig="JC_PILGRIM mesh=SK_ShenTingMingche collision=0", columns=COLUMNS):
         path = check.PROOF / "route.txt"
-        body = body.replace("1173524", "1619578").replace("75156", "126108")
+        body = body.replace("1173524", "1635706").replace("75156", "126108")
         reeds = line(1, "JC_YEJU stems=118 flowers=118 buds=118") + GRASS.replace("M_QiyeLeaf", "M_YejuLeaf").replace("2870","3010") + line(1, "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=165")
         reflection = SHOAL.replace("M_XiliWater", "M_QiuyingWater") + line(1, "JC_QIUYING pools=9 profile=1281x3 material=M_QiuyingWater")
         reflection+=line(1, "JC_JIANYE active=1 beds=10")
@@ -836,6 +836,14 @@ class GardenTest(unittest.TestCase):
                     asset.replace("M_XingyingWater","M_QiuyingWater")+walk):
             with self.assertRaisesRegex(ValueError,"北池银杏"):
                 check.inspect_xingying("invalid",bad)
+
+    def test_puji(self):
+        walk=(CYPRESS + ROUTE).replace("1173524","1635706")
+        check.inspect_garden("north bank",walk,("walk","court"),puji=True)
+        for incomplete in ("1619578","1629946","1625338"):
+            with self.assertRaises(ValueError):
+                check.inspect_garden("missing bank detail",walk.replace("1635706",incomplete),
+                                     ("walk","court"),puji=True)
 
     def test_lianmai(self):
         walk=line(2,"JC_TEMPLE_WALK pieces=1")

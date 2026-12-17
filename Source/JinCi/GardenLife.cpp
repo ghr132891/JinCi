@@ -2580,6 +2580,75 @@ namespace JinCiGarden
             }
         }
 
+        // A submerged skirt, a dark waterline and a lopsided crown. Keep the
+        // angular offsets coherent up each stone so the sides don't twist.
+        void WaterPebble(FVector P,double Radius,double Height,double Spin,double Flat,FLinearColor Tint)
+        {
+            auto& Rock=Layer[Grove];
+            TGuardValue<double> Finish(Rock.StillUV,-2.);
+            const FVector X=Rad(Spin),Y=Side(X);
+            constexpr double Width[]={.88,1.,.95,.78,.43};
+            constexpr double Lift[]={-4.,-.42,.14,.60,.89};
+            constexpr double Slope[]={-.35,.05,.35,.94,2.75};
+            constexpr int32 N=12;
+            const int32 Start=Rock.Section.ProcVertexBuffer.Num();
+            for (int32 Ring=0;Ring<5;++Ring)
+            {
+                for (int32 I=0;I<N;++I)
+                {
+                    const double A=Turn*I/N,C=FMath::Cos(A),S=FMath::Sin(A);
+                    const double Rib=.11*FMath::Cos(3.*A+Spin)+.057*FMath::Sin(5.*A-Spin);
+                    const double Wave=.105*C+.065*S+Rib*.49;
+                    const double Z=Ring<2 ? Lift[Ring] : Height*Lift[Ring]*(1.+Wave);
+                    const FVector At=P+(X*C+Y*(Flat*S))*(Radius*Width[Ring]*(1.+Rib))+
+                        X*(Radius*.03*Ring)+Up*Z;
+                    const FVector Normal=(X*C+Y*(S/Flat)+Up*(Slope[Ring]*Radius/Height)).GetSafeNormal();
+                    const float Bloom=float(FMath::Clamp(.42+.39*S+.32*FMath::Sin(2.*A+Spin)+Rib,0.,1.));
+                    const FLinearColor Patina=Tint*(1.f-Bloom)+Dye(0x69723D)*Bloom;
+                    constexpr float Exposure[]={.18f,.28f,.48f,.88f,1.04f};
+                    Rock.Vertex(At,Normal,Patina*(Exposure[Ring]*float(1.+Wave)));
+                    if (Ring)
+                    {
+                        const int32 K=Start+(Ring-1)*N;
+                        const int32 J=(I+1)%N;
+                        Rock.Quad(K+I,K+J,K+J+N,K+I+N);
+                    }
+                }
+            }
+            const int32 Cap=Rock.Vertex(P+Up*Height+X*(Radius*.14),Up,Tint);
+            for (int32 I=0;I<N;++I)
+                Rock.Tri(Start+4*N+I,Start+4*N+(I+1)%N,Cap);
+        }
+
+        // Sparse fans between stones. A separate stream preserves all existing
+        // reed blades and the pad positions used by the water shader.
+        void RushFoot(FVector Base,FVector Along,FVector In,const FReedSite& Site)
+        {
+            FRandomStream Local(1357+Site.X);
+            auto PickLocal=[&](double A,double B){return A+(B-A)*Local.FRand();};
+            const int32 Count=FMath::RoundToInt(Site.Spread/17.);
+            for (int32 I=0;I<Count;++I)
+            {
+                const double T=2.*(I+PickLocal(.23,.77))/Count-1.;
+                const FVector P=Base+Along*(Site.Spread*T)+In*(15.*T*T+PickLocal(-9.,4.));
+                const double Spin=PickLocal(0.,Turn),R=PickLocal(7.2,15.7);
+                const FVector Shore=P+Up*3.2;
+                WaterPebble(Shore,R,R*PickLocal(.42,.75),Spin,.71,Dye(0x807867));
+                WaterPebble(Shore+Along*(R*.91)+In*(R*.68),R*.58,R*.33,Spin+1.37,.84,Dye(0x656961));
+                WaterPebble(Shore-Along*R+In*(R*.49),R*.42,R*.21,Spin-.85,.64,Dye(0x928875));
+                const FVector Foot=P+In*(R*.76);
+                for (int32 J=0;J<5;++J)
+                {
+                    const double A=Spin+J*Phyllotaxis;
+                    const FVector D=Along*FMath::Cos(A)+In*FMath::Sin(A);
+                    const double H=PickLocal(12.,26.)*(1.-.12*J);
+                    const FVector Reach=D*(H*(.31+.21*J))+In*(H*.24)+Up*H;
+                    RushBlade(Foot+D*1.4,Reach,H*.057,H*(.16+.068*J),
+                        Dye(J==4 ? 0xB59855 : J%2 ? 0x7A933B : 0x93AB4A),FMath::Sin(A),5,true);
+                }
+            }
+        }
+
         // Last pass in this bed, with no draws from the trees' random stream.
         // Progressively lower, amber outer leaves bend towards the water.
         void WaterFringe(FVector Centre)
@@ -2590,6 +2659,7 @@ namespace JinCiGarden
             {
                 const FVector Base=Centre+FVector(Site.X,Site.Y,0.);
                 const FVector Along(Site.Drift,0.,0.),In(0.,Site.Y>0 ? -1. : 1.,0.);
+                if (Variant().Puji) RushFoot(Base,Along,In,Site);
                 const double Phase=Vary(-.5,.5);
                 for (int32 J=-2;J<=2;++J)
                 {
@@ -3359,10 +3429,11 @@ void AGardenLife::PrepareWalk()
             const int32 Budget=Size.Blades+(Variant().Qinglu ? 1850*(2+Size.Trees) : 0);
             const int32 Groups=Slot==7 && Variant().Anpu ? UE_ARRAY_COUNT(NorthBank) : 0;
             const int32 Pads=Variant().Lianmai ? Groups*3 : 0;
-            Layers[Ground].Reserve(Budget+1641*Groups+252*Pads,3*Budget+7008*Groups+1404*Pads);
+            const int32 Feet=Variant().Puji ? Groups*4 : 0;
+            Layers[Ground].Reserve(Budget+1641*Groups+252*Pads+130*Feet,3*Budget+7008*Groups+1404*Pads+540*Feet);
             const int32 Shrubs=Variant().Hanfang ? Size.Shrubs*4/3 : Size.Shrubs;
             const int32 NewSpurs=Slot==7 && Variant().Xingshao ? 280 : 0;
-            Layers[Grove].Reserve(Shrubs+NewSpurs*68,3*Shrubs+NewSpurs*168);
+            Layers[Grove].Reserve(Shrubs+NewSpurs*68+183*Feet,3*Shrubs+NewSpurs*168+972*Feet);
             const bool Curved=Variant().Cuiyu;
             const int32 ExtraFans=Slot==6 && Variant().Baishao ? 560 : 0;
             Layers[Sprays].Reserve((Curved ? 10080 : 5040)*Size.Trees+ExtraFans*9,

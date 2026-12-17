@@ -28,14 +28,16 @@ def require(ok, message):
 
 def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, old_shrubs=False,
                    old_roots=False, old_grass=False, old_litter=False, old_boughs=False, old_fans=False,
-                   old_bark=False, puying=False, qiuzhi=False, yeju=False, taijing=False, baishao=False, rongtai=False, xingshao=False, anpu=False, lianmai=False):
+                   old_bark=False, puying=False, qiuzhi=False, yeju=False, taijing=False, baishao=False, rongtai=False, xingshao=False, anpu=False, lianmai=False, puji=False):
     # Replaying an earlier version disables all its successors too.
     versions = ((old_garden, LEGACY_GARDEN), (old_shrubs, QINGBO_GARDEN),
                 (old_roots, SUHEN_GARDEN), (old_grass, TAIGEN_GARDEN),
                 (old_litter, QINGLU_GARDEN), (old_boughs, LIANJING_GARDEN),
                 (old_fans, SHUYING_GARDEN), (old_bark, YUANCUI_GARDEN))
     geometry = next((scene for enabled, scene in versions if enabled), GARDEN)
-    if lianmai:
+    if puji:
+        geometry = {**geometry, "walk": (40, 1635706)}
+    elif lianmai:
         geometry = {**geometry, "walk": (40, 1619578)}
     elif anpu:
         geometry = {**geometry, "walk": (40, 1608346)}
@@ -350,7 +352,7 @@ def inspect_log(name, *markers, zones=("walk", "court")):
     require("JC_CHILONG meshes=8 collision=0 original=0 preserved=1" in text, f"{name} 盘龙柱显示或碰撞异常")
     inspect_hero(name, text)
     inspect_range(name, text)
-    inspect_garden(name, text, zones, puying=True, qiuzhi=True, yeju=True, taijing=True, baishao=True, rongtai=True, xingshao=True, anpu=True, lianmai=True)
+    inspect_garden(name, text, zones, puying=True, qiuzhi=True, yeju=True, taijing=True, baishao=True, rongtai=True, xingshao=True, anpu=True, lianmai=True, puji=True)
     if "walk" in zones:
         inspect_paving(name, text)
         inspect_channels(name, text)
