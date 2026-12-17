@@ -1,7 +1,11 @@
 """Artist LODs for the four Zesui patches. Keep the source .blend read-only."""
 from pathlib import Path
 from collections import Counter
+import sys
 import bpy
+
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from pond_strips import pieces
 
 root=Path(__file__).resolve().parents[1]
 out=root/'Saved/Suijing/mesh'
@@ -12,22 +16,6 @@ names=['SM_Zesui'+str(i) for i in range(4)]
 with bpy.data.libraries.load(str(root/'Art/JinCi_Zesui.blend'),link=False) as (src,dst):
     assert set(names)<=set(src.objects)
     dst.objects=names
-
-
-def pieces(mesh):
-    # The authoring script emits one contiguous strip or ring set per organ.
-    last=-1
-    first=0
-    for face in mesh.polygons:
-        if min(face.vertices)>last:
-            if last>=0: yield start,last+1-start,first,slot
-            start=last+1
-            first=face.index
-            slot=face.material_index
-        assert face.material_index==slot
-        last=max(last,max(face.vertices))
-    yield start,last+1-start,first,slot
-    assert last+1==len(mesh.vertices)
 
 
 def export(src,idx,lod):

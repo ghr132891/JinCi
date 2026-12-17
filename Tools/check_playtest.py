@@ -725,8 +725,8 @@ def inspect_yingui(name, log, *, enabled=True):
     require(groups==([layout] if enabled else []),f"{name} 侧洞门位、回程落点或交互范围异常")
 
 
-def inspect_tingpu(name, log, *, enabled=True, flowers=False, ranges=False):
-    mesh="Suijing" if ranges else "Zesui" if flowers else "Tingpu"
+def inspect_tingpu(name, log, *, enabled=True, flowers=False, ranges=False, shuye=False):
+    mesh="Shuye" if shuye else "Suijing" if ranges else "Zesui" if flowers else "Tingpu"
     groups = re.findall(r"\bJC_TINGPU [^\r\n]+",log)
     require(len(groups)==(4 if enabled else 0),f"{name} 阶脚水草装配数量异常")
     tops=[]
@@ -1015,7 +1015,7 @@ def main(*, scene_only=False, yinlin=False):
         inspect_zemai(name,log,contact=True)
         inspect_baijie(name,log)
         inspect_gongji(name,log,revisit=name=="run")
-        inspect_tingpu(name,log,ranges=True)
+        inspect_tingpu(name,log,shuye=True)
         inspect_yingui(name,log)
         inspect_shixi(name,log)
         inspect_chulan(name,log)
@@ -1069,7 +1069,7 @@ def main(*, scene_only=False, yinlin=False):
     inspect_zemai("proof",proof,contact=True)
     inspect_baijie("proof",proof)
     inspect_gongji("proof",proof)
-    inspect_tingpu("proof",proof,ranges=True)
+    inspect_tingpu("proof",proof,shuye=True)
     inspect_yingui("proof",proof)
     inspect_shixi("proof",proof)
     inspect_chulan("proof",proof)

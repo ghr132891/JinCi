@@ -743,7 +743,9 @@ void ACourtRunner::BeginPlay()
                 if (JinCiGarden::Variant().Zesui)
                     if (auto* Leaf=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Zesui/M_ZesuiLeaf.M_ZesuiLeaf")))
                     {
-                        if (JinCiGarden::Variant().Suijing)
+                        if (JinCiGarden::Variant().Shuye)
+                            Install(TEXT("Shuye"),TEXT("TINGPU"),4,BedWeeds,Leaf,3);
+                        if (BedWeeds.IsEmpty() && JinCiGarden::Variant().Suijing)
                             Install(TEXT("Suijing"),TEXT("TINGPU"),4,BedWeeds,Leaf,3);
                         if (BedWeeds.IsEmpty()) Install(TEXT("Zesui"),TEXT("TINGPU"),4,BedWeeds,Leaf);
                     }
@@ -993,7 +995,7 @@ void ACourtRunner::BeginPlay()
     }
     if (PondFloor)
     {
-        // Contact is baked from the four Zesui patches, also used by Suijing.
+        // Contact is baked from the four Zesui patches, also retained as Shuye control points.
         // Fall back to the analytic bed when the matched planting is absent.
         const bool Matched=JinCiGarden::Variant().Qianhen && HasBedContact;
         auto* Bed=Matched ? LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Qianhen/M_QianhenBed.M_QianhenBed")) : nullptr;
