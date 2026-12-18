@@ -259,7 +259,7 @@ class GardenTest(unittest.TestCase):
         body = body.replace("1173524", "1931890").replace("75156", "126108")
         reeds = line(1,"JC_QUTAI beds=96 tufts=132 grains=144 triangles=75936") + line(1,"JC_SUIFENG grains=150 tufts=14") + line(1,"JC_YANJIE pockets=12") + line(1, "JC_TAIHEN joints=12") + line(1, "JC_JIANSHI_BEDS active=1") + line(1, "JC_YEJU stems=118 flowers=118 buds=118") + GRASS.replace("M_QiyeLeaf", "M_YejuLeaf").replace("2870","3010") + line(1, "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=174")
         if qucao:
-            body = body.replace("1931890", "1986130" if yeshao else "2004466")
+            body = body.replace("1931890", "1994124" if yeshao else "2004466")
             reeds = reeds.replace("75936", "130176" if yeshao else "148512")
         reflection = SHOAL.replace("M_XiliWater", "M_QiuyingWater") + line(1, "JC_QIUYING pools=9 profile=1281x3 material=M_QiuyingWater")
         reflection+=line(1, "JC_JIANYE active=1 beds=10")
@@ -286,8 +286,11 @@ class GardenTest(unittest.TestCase):
         current = self.log(ROUTE).read_text()
         args = dict(jianshi=True, taihen=True, yanjie=True, suifeng=True, qutai=True, taijing=True,
                     shuxing=True, xingye=True, luoxing=True, qucao=True, yeshao=True)
+        previous = current.replace("1994124", "1986130")
+        check.inspect_garden("blade", previous, ("walk", "court"), **args)
+        args["baimai"] = True
         check.inspect_garden("blade", current, ("walk", "court"), **args)
-        for old in (current.replace("130176", "148512"), current.replace("1986130", "2004466")):
+        for old in (current.replace("130176", "148512"), previous, current.replace("1994124", "2004466")):
             with self.assertRaises(ValueError):
                 check.inspect_garden("blade", old, ("walk", "court"), **args)
         for key in ("qucao", "yeshao"):

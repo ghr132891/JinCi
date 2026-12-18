@@ -15,29 +15,34 @@ EYES=[(-16313.217,-4558.284,3863.609),(-15800,-5310,3790),(-15435,-5020,3847),
       (-14820,-5165,3730),(-14380,3980,3770)]
 
 
-def geometry(log,new):
-    check_cast(log,True)
-    require('LogExit: Exiting.' in log and 'JC_BAIYU_END frames=360 control=1' in log
+def geometry(log,new,*,baimai=False):
+    name='Baimai' if baimai else 'Baiyu'
+    detailed=baimai and new
+    split=baimai or new
+    check_cast(log,True,walk_faces=1994124 if detailed else 1986130)
+    require('LogExit: Exiting.' in log and f'JC_{name.upper()}_END frames=360 control=1' in log
             and 'JC_LIGHT region=approach sun=9.05 yaw=34.0 csm=14600 ao=68' in log
             and 'JC_LIANGQUAN cups=SM_Liangquan water=M_LiangquanWater' in log
             and not re.search(r'JC_FAIL|: Error:|Fatal error:|Ensure condition failed|Failed to compile Material',log),
             'failed scene, light or south puzzle')
     args=one(r'LogInit: Command Line: (.+)',log).split()
-    require(('-JinCiOldBaiyu' in args)!=new and all(f in args for f in (
-        '-JinCiVerifyBeds','-JinCiBaiyuStudy','-JinCiBaishaoStudy','-benchmark','-fps=30')),
+    require((f'-JinCiOld{name}' in args)!=new and all(f in args for f in (
+        '-JinCiVerifyBeds',f'-JinCi{name}Study','-JinCiBaishaoStudy','-benchmark','-fps=30')),
         'wrong camera study')
     require(one(r'JC_BAIYU ([^\r\n]+)',log)==
-            f'split={int(new)} spurs=280 roots={1680 if new else 560} invalid=0',
+            f'split={int(split)} spurs=280 roots={1680 if split else 560} invalid=0',
             'wrong number of pinned roots')
     for line in ('JC_LINTING_CROWN evergreen=15960 gold=5880 invalid=0',
-                 'JC_JIANYE clipped=43680 invalid=0','JC_SHUYING bark=184420 invalid=0',
+                 'JC_JIANYE clipped=43680 invalid=0',f'JC_SHUYING bark={192414 if detailed else 184420} invalid=0',
                  'JC_QINGLU_CHECK moving=751656 moss=42512 invalid=0'):
         require(line in log,'invalid tree, UV, bark or ground')
     far=one(r'JC_YUANCUI_CHECK beds=10 verts=131040 far=87360 near=174720 bytes=\d+ hash=(\w+) invalid=0',log)
     beds=re.findall(r'JC_BED_CHECK walk (\d+) (verts=\d+ indices=\d+ hash=\w+ [^\r\n]+collision=0)',log)
     require([int(k) for k,_ in beds]==list(range(40)) and
             beds[26][1].startswith('verts=32760 indices=87360 hash='),'bad vegetation section')
-    views=re.findall(r'JC_BAIYU_VIEW shot=(\d) eye=X=([-\d.]+) Y=([-\d.]+) Z=([-\d.]+) gauges=1',log)
+    wood='verts=20753 indices=94974' if detailed else 'verts=16335 indices=70992'
+    require(beds[27][1].startswith(wood+' hash='),'bad trunk or bough count')
+    views=re.findall(rf'JC_{name.upper()}_VIEW shot=(\d) eye=X=([-\d.]+) Y=([-\d.]+) Z=([-\d.]+) gauges=1',log)
     require(len(views)==len(EYES) and all(int(s)==i and tuple(map(float,xyz))==EYES[i]
             for i,(s,*xyz) in enumerate(views)),'camera shifted or gauges missing')
     require('JC_YUANCUI enabled=1 far=8 beds=10' in log and
@@ -46,35 +51,44 @@ def geometry(log,new):
     return [record for _,record in beds],far,state(log)
 
 
-def compare(a,b):
+def compare(a,b,*,baimai=False):
+    slot=27 if baimai else 26
     require(len(a[0])==len(b[0])==40 and
-            [i for i,(x,y) in enumerate(zip(a[0],b[0])) if x!=y]==[26],
+            [i for i,(x,y) in enumerate(zip(a[0],b[0])) if x!=y]==[slot],
             'unexpected planting changes')
-    require(a[0][26].split()[2]!=b[0][26].split()[2] and a[1]!=b[1],
-            'near or far canopy did not change')
+    require(a[0][slot].split()[2]!=b[0][slot].split()[2] and (a[1]==b[1])==baimai,
+            'unexpected near mesh or distant canopy change')
     require(a[2]==b[2],'LOD or shadow transitions changed')
 
 
-def study(folder):
+def study(folder,*,baimai=False,reference=None):
+    name='Baimai' if baimai else 'Baiyu'
     import numpy as np
     from PIL import Image
     trees=[]
     paths=[]
     for side in ('before','after'):
         text=(folder/(side+'.log')).read_text(errors='replace')
-        trees.append(geometry(text,side=='after'))
-        paths.append(folder/side/'Saved/Baiyu'/side)
+        trees.append(geometry(text,side=='after',baimai=baimai))
+        paths.append(folder/side/'Saved'/name/side)
         qa.PROOF=paths[-1]
         stamp=(folder/side/'started').stat().st_mtime_ns
-        require(len({qa.inspect_frame(f'Baiyu_{i:04d}',stamp,(1280,800)) for i in range(360)})==360,
+        require(len({qa.inspect_frame(f'{name}_{i:04d}',stamp,(1280,800)) for i in range(360)})==360,
                 'duplicate frame')
         qa.inspect_frame('North',stamp,(1280,800))
-    compare(*trees)
+    compare(*trees,baimai=baimai)
+    if reference is not None:
+        # A shared code change can affect both sides of a runtime switch.
+        # Compare the baseline to an independent build of the last release.
+        require(baimai,'use a 1.186 reference with --baimai')
+        previous=geometry(reference.read_text(errors='replace'),True)
+        require(previous==trees[0],'baseline differs from archived 1.186 beds, LOD or shadows')
+        print('matched archived 1.186 beds, distant canopy, LOD and shadows')
     def read(path,name):
         with Image.open(path/(name+'.png')) as picture:
             return np.asarray(picture.convert('RGB'),dtype=np.int16)
     diff=abs(read(paths[0],'North')-read(paths[1],'North')).max(axis=2)
-    print('changed bed=26 far',trees[0][1],trees[1][1],'north_over10',int((diff>=10).sum()))
+    print('changed bed',27 if baimai else 26,'far',trees[0][1],trees[1][1],'north_over10',int((diff>=10).sum()))
     require((diff>=10).mean()<.001,'north control changed')
     for shot,region in enumerate((np.s_[135:400,1020:],np.s_[95:525,390:942],
                                   np.s_[100:640,225:1055],np.s_[100:640,225:1055])):
@@ -85,7 +99,7 @@ def study(folder):
         # bright end of the green channel separately from the frame delta.
         brightness=[]
         for frame in range(90*shot,90*shot+90):
-            old,new=[read(path,f'Baiyu_{frame:04d}') for path in paths]
+            old,new=[read(path,f'{name}_{frame:04d}') for path in paths]
             delta=abs(old-new).max(axis=2)>=10
             if shot==1 and frame%6==0:
                 sample=[]
@@ -106,10 +120,11 @@ def study(folder):
             for side,values in zip(('before','after'),np.mean(brightness,axis=0)):
                 print(side,'green_pixels=%.0f green_mean=%.2f green_p95=%.2f'%tuple(values))
         print(shot,'change_mean=%.5f min=%.5f motion=%.4f'%(np.mean(changes),min(changes),np.mean(motion)))
-        require(min(changes)>.045 and np.mean(motion)>.04,'missing change or frozen view')
+        require(min(changes)>(.01 if baimai else .045) and np.mean(motion)>.04,'missing change or frozen view')
 
 
-def bench(folders):
+def bench(folders,*,baimai=False):
+    baseline='-JinCiOldBaimai' if baimai else '-JinCiOldBaiyu'
     views=[]
     signature=None
     total={'Old':[],'New':[]}
@@ -121,11 +136,11 @@ def bench(folders):
             for i in (1,2):
                 path=folder/f'Gate{key}{i}.csv'
                 log=path.with_suffix('.log').read_text(errors='replace')
-                check_cast(log,True)
+                check_cast(log,True,walk_faces=1994124 if baimai and key=='New' else 1986130)
                 header,rows,meta=read_rows(path)
                 cmd=one(r'LogInit: Command Line: (.+)',log).strip('" ')
                 require(meta.get('[commandline]','').strip('" ').endswith(cmd) and
-                        ('-JinCiOldBaiyu' in cmd.split())==(key=='Old') and
+                        (baseline in cmd.split())==(key=='Old') and
                         all(x in cmd for x in ('-JinCiBaishaoBench','-JinCiBench','-novsync',
                             '-ResX=1920 -ResY=1080','t.MaxFPS 0','-RenderOffscreen')) and
                         'JC_ART_CAMERA eye=X=-15800.000 Y=-5310.000 Z=3790.000 target=X=-15058.000 Y=-4740.000 Z=3840.000 fov=60.0' in log
@@ -152,7 +167,9 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('pair',type=Path)
     parser.add_argument('--bench',type=Path,nargs='+')
+    parser.add_argument('--baimai',action='store_true',help='compare bark while holding both canopy meshes fixed')
+    parser.add_argument('--reference',type=Path,help='optional original 1.186 Baiyu after.log from the same platform')
     args=parser.parse_args()
-    study(args.pair)
+    study(args.pair,baimai=args.baimai,reference=args.reference)
     if args.bench:
-        bench(args.bench)
+        bench(args.bench,baimai=args.baimai)

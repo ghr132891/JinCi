@@ -2834,19 +2834,21 @@ namespace JinCiGarden
 
         // Drooping boughs turn up again towards the light. Sample a shared
         // centreline for the bark rings and all five lateral attachment points.
-        template <int32 Steps,int32 Sides,typename FPath>
-        void Bough(FPath Point,double H,FLinearColor Colour,double Phase)
+        template <int32 Steps,int32 Sides,bool Detailed=false,typename FPath>
+        void Bough(FPath Point,double H,FLinearColor Colour,double Phase,
+                   FVector ParentAxis=FVector::UpVector,double ParentRadius=0.)
         {
-            constexpr bool Fine=Steps==3;
+            constexpr bool Fine=Steps==3 || Steps==6;
+            const FVector Base=Point(0.);
             auto& Wood=Layer[Bark];
-            FVector Previous=Point(0.);
+            FVector Previous=Base;
             FVector Rail=Side(Point(1.)-Previous).GetSafeNormal();
             double V=0.;
             for (int32 I=0;I<=Steps;++I)
             {
                 // Concentrate samples just outside the trunk. The underside of
                 // the branch collar carries more wood than the upper crease.
-                constexpr bool Shoulder=Steps==9;
+                constexpr bool Shoulder=Steps==9 || Steps==16;
                 const double Fraction=double(I)/Steps;
                 const double T=Shoulder ? Fraction*(.59+.41*Fraction) : Fraction;
                 const FVector P=Point(T);
@@ -2862,10 +2864,39 @@ namespace JinCiGarden
                 for (int32 J=0;J<=Sides;++J)
                 {
                     const double U=double(J)/Sides;
-                    const double A=Turn*U+Phase+.28*T;
+                    // Keep the texture cut on the underside of the horizontal limbs.
+                    const double A=Turn*U+(Detailed ? -.25*Turn : Phase)+.28*T;
                     const FVector Face=Rail*FMath::Cos(A)+Y*FMath::Sin(A);
-                    const double Ridge=FMath::Sin(3.*A+2.*T);
-                    if constexpr (Shoulder)
+                    const double Groove=3.*A+2.*T+(Detailed ? Phase : 0.);
+                    const double Ridge=FMath::Sin(Groove);
+                    if constexpr (Detailed && Shoulder)
+                    {
+                        // Measure the collar against the local trunk, so upper
+                        // forks start inside increasingly narrow sections.
+                        const FVector Offset=P-Base;
+                        const FVector Out=Offset-ParentAxis*FVector::DotProduct(Offset,ParentAxis);
+                        const double Neck=(Out.Size()/ParentRadius-1.06)/.52;
+                        const double Lip=FMath::Exp(-Neck*Neck);
+                        const double Scale=FMath::Min(1.,ParentRadius*.65/(H*.0275));
+                        // Let a narrow crown branch regain some girth beyond
+                        // the embedded ring, with a shallow roll below the fork.
+                        const double Width=FMath::Lerp(Scale,1.,T+.49*Lip*(1.-T));
+                        const double Fold=5.*A-2.6*T+Phase;
+                        const double Flare=(.31-.21*Face.Z)*Lip;
+                        const double Radius=R*Width*(1.+.083*Ridge+.041*FMath::Cos(Fold)+Flare);
+                        const FVector Edge=FVector::CrossProduct(Axis,Face);
+                        const double Slope=.21*FMath::Cos(Groove)-.14*FMath::Sin(Fold);
+                        const FVector Surface=(Face-Edge*Slope+Axis*(.054+.82*Neck*Flare)).GetSafeNormal();
+                        const FVector Radial=Out+Face*Radius;
+                        const FVector TrunkNormal=(Radial-ParentAxis*FVector::DotProduct(ParentAxis,Radial)).GetSafeNormal();
+                        const FVector N=FMath::Lerp(Surface,TrunkNormal,.44*Lip).GetSafeNormal();
+                        const double Shade=(.79+.12*Face.Z+.14*T+.105*Ridge+.052*FMath::Cos(Fold))*
+                            (1.-.17*Lip+.06*Neck*Lip);
+                        const int32 K=Wood.Vertex(P+Face*Radius,N,FVector::CrossProduct(Axis,N).GetSafeNormal(),
+                            Colour*float(Shade),U*Grain+.17*Phase,-V-.032*Face.Z*Lip);
+                        if (I && J) Wood.Quad(K-Sides-2,K-Sides-1,K,K-1);
+                    }
+                    else if constexpr (Shoulder)
                     {
                         const double Neck=(T-.124)/.102;
                         const double Lip=FMath::Exp(-Neck*Neck);
@@ -2882,9 +2913,21 @@ namespace JinCiGarden
                     }
                     else
                     {
-                        const FVector Normal=(Face+Axis*.045).GetSafeNormal();
-                        const int32 K=Wood.Vertex(P+Face*(R*(1.+.073*Ridge)),Normal,
-                            FVector::CrossProduct(Axis,Face),Colour*float(.79+.12*Face.Z+.14*T+.053*Ridge),U*Grain,-V);
+                        double Radius=R*(1.+.073*Ridge);
+                        FVector Normal=(Face+Axis*.045).GetSafeNormal();
+                        if constexpr (Detailed)
+                        {
+                            // On outer forks the old 2.35 cm open ring could
+                            // project beyond the tapering parent. Bury it at
+                            // the centreline and widen only after emergence.
+                            const double Heel=FMath::Min(1.,ParentRadius*.52/(H*.0058));
+                            Radius*=FMath::Lerp(Heel,1.,FMath::Min(1.,T*4.));
+                            const double Slope=.13*FMath::Cos(Groove);
+                            Normal=(Face+Axis*.045-FVector::CrossProduct(Axis,Face)*Slope).GetSafeNormal();
+                        }
+                        const int32 K=Wood.Vertex(P+Face*Radius,Normal,
+                            Detailed ? FVector::CrossProduct(Axis,Normal).GetSafeNormal() : FVector::CrossProduct(Axis,Face),
+                            Colour*float(.79+.12*Face.Z+.14*T+.053*Ridge),U*Grain,-V);
                         if (I && J) Wood.Quad(K-Sides-2,K-Sides-1,K,K-1);
                     }
                 }
@@ -2901,11 +2944,11 @@ namespace JinCiGarden
         // Flutes turn with the tree, then open out above the five root shoulders.
         // The outer frame stays perpendicular to the bent centreline. No extra
         // scatter samples: later leaves and planting beds keep their seed sequence.
-        template<typename FPath>
+        template<bool Detailed,typename FPath>
         void FlutedTrunk(FPath Axis,double H,FLinearColor Wood,double Phase)
         {
             auto& Trunk=Layer[Bark];
-            constexpr int32 Rings=24,Sides=26;
+            constexpr int32 Rings=Detailed ? 36 : 24,Sides=Detailed ? 36 : 26;
             FVector Rail=Rad(Phase);
             FVector Last=Axis(0.);
             double V=Phase*.41;
@@ -2930,15 +2973,19 @@ namespace JinCiGarden
                     const double Lobe=FMath::Cos(5.*A-2.1*T);
                     const double Seam=FMath::Cos(9.*A-4.6*T+.39*FMath::Sin(Drift+3.*A));
                     const double Swell=FMath::Cos(3.*A+Drift);
-                    const double Radius=R*(1.+Strength*Lobe+.039*Seam+.053*Swell);
+                    // Broken narrow furrows weave between the larger root flutes.
+                    const double GrainPhase=13.*A-5.3*T+.8*FMath::Sin(Drift+8.*T);
+                    const double Furrow=Detailed ? .028*FMath::Cos(GrainPhase) : 0.;
+                    const double Radius=R*(1.+Strength*Lobe+.039*Seam+.053*Swell+Furrow);
                     const FVector Face=Rail*FMath::Cos(A)+Across*FMath::Sin(A);
                     const FVector Sideways=FVector::CrossProduct(Rise,Face);
                     const double Slope=3.4*Strength*FMath::Sin(5.*A-2.1*T)+
-                        .19*FMath::Sin(9.*A-4.6*T+.39*FMath::Sin(Drift+3.*A))+.13*FMath::Sin(3.*A+Drift);
+                        .19*FMath::Sin(9.*A-4.6*T+.39*FMath::Sin(Drift+3.*A))+.13*FMath::Sin(3.*A+Drift)+
+                        (Detailed ? .22*FMath::Sin(GrainPhase) : 0.);
                     const FVector N=(Face+Sideways*Slope+Rise*(.043+.09*Flare)).GetSafeNormal();
-                    const double Shade=(.74+.34*FMath::Sqrt(T))*(1.+.13*Lobe+.096*Seam+.05*Swell);
+                    const double Shade=(.74+.34*FMath::Sqrt(T))*(1.+.13*Lobe+.096*Seam+.05*Swell+3.1*Furrow);
                     const int32 K=Trunk.Vertex(P+Face*Radius,N,FVector::CrossProduct(Rise,N).GetSafeNormal(),
-                        Wood*float(Shade),U*H*.00232,V+.021*Swell);
+                        Wood*float(Shade),Detailed ? U : U*H*.00232,V+.021*Swell);
                     if (I && J) Trunk.Quad(K-Sides-2,K-Sides-1,K,K-1);
                 }
             }
@@ -3029,6 +3076,9 @@ namespace JinCiGarden
         }
 
         // Junipers form low, off-centre shelves. A few golden trees frame the courtyard turns.
+        // Specialize only the south courtyard tree. Other beds keep the
+        // original curve evaluation, ring spacing and seed sequence.
+        template<bool Detailed=false>
         void Tree(FVector P,double H,bool Pine,bool SplitTips=false,bool OpenCrown=false,bool Feather=false)
         {
             const bool Autumn=Qiuzhi && !Pine;
@@ -3052,7 +3102,7 @@ namespace JinCiGarden
                 return Autumn ? Core+Drift*(.355*FMath::Sin(6.7*T)*T) : Core;
             };
             const auto Wood=Dye(Pine ? 0x674939 : 0x705442);
-            if (Autumn || (Pine && Baigu)) FlutedTrunk(Axis,H,Wood,Phase);
+            if (Autumn || (Pine && Baigu)) FlutedTrunk<Detailed>(Axis,H,Wood,Phase);
             else if (Linting)
             {
                 // Adjacent trunk sections share rings so the bark grain and
@@ -3151,7 +3201,13 @@ namespace JinCiGarden
                     const double Sag=U*(.21+.087*FMath::Sin(Phase+A))-.065;
                     return Base+(End-Base)*U+Bow*Belly+Up*(Span*Belly*(.095-Sag));
                 };
-                if (Autumn || (Pine && Baigu)) Bough<9,9>(Arch,H,Wood,A);
+                if constexpr (Detailed)
+                {
+                    const double Height=.21+.73*T;
+                    const FVector Rise=(Axis(Height+.01)-Axis(Height-.01)).GetSafeNormal();
+                    Bough<16,12,true>(Arch,H,Wood,A,Rise,H*(.046-.041*Height));
+                }
+                else if (Autumn || (Pine && Baigu)) Bough<9,9>(Arch,H,Wood,A);
                 else if (Curved) Bough<8,7>(Arch,H,Wood,A);
                 else if (Linting) Limb(LimbPath,Side(D),H,Wood);
                 else
@@ -3181,11 +3237,16 @@ namespace JinCiGarden
                         const FVector Crook=(Side(Tip-Joint)*(.155*FMath::Sin(Phase+B))-Up*((Tip-Joint).Size()*.12));
                         // Embed the first ring in the parent. The terminal
                         // shoot first follows the grain and then turns up.
-                        const FVector Start=Joint-(Tip-Joint).GetSafeNormal()*(H*.004);
+                        const FVector Start=Detailed ? Joint : Joint-(Tip-Joint).GetSafeNormal()*(H*.004);
                         const FVector Control=J==4 ? Arch(1.)+(Tip-Joint)*.16 : (Start+Tip)*.5+Crook*2.;
                         return Start*((1.-U)*(1.-U))+Control*(2.*U*(1.-U))+Tip*(U*U);
                     };
-                    if (Curved) Bough<3,4>(ShootPath,H,Wood,B);
+                    if constexpr (Detailed)
+                    {
+                        const double Along=J==4 ? .945 : .34+.61*TJoint;
+                        Bough<6,6,true>(ShootPath,H,Wood,B,Up,H*(.0205-.016*Along));
+                    }
+                    else if (Curved) Bough<3,4>(ShootPath,H,Wood,B);
                     else Stem(Joint,Tip,.008*H,.002*H,Wood,Bark,Linting ? 3 : 4);
                     for (int32 K=0;K<4;++K)
                     {
@@ -4792,8 +4853,11 @@ namespace JinCiGarden
             Yard.Pond(-12650,S*(North ? 3970 : 4000),North ? 3610 : 3810,North ? 1570 : 1460);
             Yard.CypressIsland(BankId+6,{-15160+S*91,S*3700,0},1.36,true);
             Yard.CypressIsland(BankId+7,{-10210+S*91,S*3700,0},1.22,false);
-            Yard.Tree({-15058,S*4740,0},North ? 706 : 405,!North,North ? Variant().Xingshao : Variant().Baishao,
-                      false,!North && Variant().Baiyu);
+            if (!North && Variant().Baimai)
+                Yard.Tree<true>({-15058,S*4740,0},405,true,true,false,true);
+            else
+                Yard.Tree({-15058,S*4740,0},North ? 706 : 405,!North,North ? Variant().Xingshao : Variant().Baishao,
+                          false,!North && Variant().Baiyu);
             Yard.Tree({-9945,S*4650,0},North ? 402 : 640,North);
             Yard.Island({-14500,S*4990,0},.92,true);
             Yard.Island({-13340,S*5030,0},1.16);
@@ -5012,7 +5076,8 @@ void AGardenLife::PrepareWalk()
             Layers[Sprays].Reserve((Curved ? 10080 : 5040)*Size.Trees+ExtraFans*9,
                 (Curved ? 26880 : 10080)*Size.Trees+ExtraFans*24);
             // The stair bed also contains two sets of buttress roots and closed branch tips.
-            if (Steps) Layers[Bark].Reserve(18100,78000);
+            if (Slot==6 && Variant().Baimai) Layers[Bark].Reserve(21000,96000);
+            else if (Steps) Layers[Bark].Reserve(18100,78000);
             else Layers[Bark].Reserve((Variant().Baigu ? 4300 : 3200)*Size.Trees+NewSpurs*8+Shoots*16,
                 (Variant().Baigu ? 14500 : 9200)*Size.Trees+NewSpurs*18+Shoots*36);
             PlantBed(Slot,Layers);

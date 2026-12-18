@@ -22,6 +22,19 @@ class Baiyu(unittest.TestCase):
             with self.subTest(bed=i),self.assertRaises(ValueError):
                 compare(old,(corrupt,'new',['visible']))
 
+    def test_bark_only(self):
+        beds=[f'verts=10 indices=24 hash={i} collision=0' for i in range(40)]
+        old=beds,'far',['visible']
+        new=beds.copy()
+        new[27]='verts=20 indices=48 hash=wood collision=0'
+        compare(old,(new,'far',['visible']),baimai=True)
+        moved=new.copy()
+        moved[26]+=' moved'
+        for bad in ((moved,'far',['visible']),(new,'changed',['visible']),
+                    (new,'far',[]),old):
+            with self.assertRaises(ValueError):
+                compare(old,bad,baimai=True)
+
     def test_both_levels(self):
         beds=['verts=10 indices=24 hash=old collision=0']*40
         old=beds,'old',['visible']

@@ -11,7 +11,7 @@ from yunbian_check import require, verify_log
 from zhenxi_check import series, sky_clear
 
 
-def check_cast(log,proxy):
+def check_cast(log,proxy,*,walk_faces=1986130):
     visible=re.findall(r'JC_CAIFANG x=([^\r\n]+)',log)
     hidden=re.findall(r'JC_FANGYING x=([^\r\n]+)',log)
     data=[(-29300,4,212,2626),(-18800,5,319,3710)]
@@ -22,7 +22,7 @@ def check_cast(log,proxy):
               for x,n,_,_ in data] if proxy else []
     require(hidden==expected,'unexpected shadow-only geometry')
     require('JC_TEMPLE_WALK pieces=4303 supports=136 ready=1' in log and
-            'JC_GARDEN_ZONE zone=walk batches=40 triangles=1986130 ready=1' in log,
+            f'JC_GARDEN_ZONE zone=walk batches=40 triangles={walk_faces} ready=1' in log,
             'walkway or vegetation changed')
 
 
