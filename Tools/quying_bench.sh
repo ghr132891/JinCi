@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [[ ($# == 1 || $# == 2) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,60}$ ]] ||
-    { echo "Usage: bash Tools/quying_bench.sh NEW_LABEL [qutai|yuantai|chengli|chentong|qushi|runpo|shuxing|xingye|yuanxing|luoxing|piaoxing]"; exit 2; }
+    { echo "Usage: bash Tools/quying_bench.sh NEW_LABEL [qutai|yuantai|chengli|chentong|qushi|runpo|shuxing|xingye|yuanxing|luoxing|piaoxing|qucao]"; exit 2; }
 order=(before1 after1 after2 before2)
 mode=${2:-quying}
 if [[ $mode == *-reverse ]]; then order=(after1 before1 before2 after2); fi
@@ -19,10 +19,15 @@ case ${mode%-reverse} in
     chentong) series=Chentong; view=(-JinCiChannelBench -JinCiOldQushi) ;;
     qushi) series=Qushi; camera=$west; view=(-JinCiQutaiBench -JinCiOldRunpo) ;;
     runpo) series=Runpo; camera=$west; view=(-JinCiQutaiBench -JinCiOldShuxing) ;;
+    qucao)
+        tree_view=1
+        series=Qucao
+        view=(-JinCiQutaiBench)
+        camera=$west ;;
     piaoxing)
         tree_view=1
         series=Piaoxing
-        view=(-JinCiPiaoxingBench)
+        view=(-JinCiPiaoxingBench -JinCiOldQucao)
         camera='JC_ART_CAMERA eye=X=-27963.000 Y=-1065.000 Z=3681.000 target=X=-27832.000 Y=-1460.000 Z=3594.000 fov=66.0' ;;
     luoxing)
         tree_view=1
@@ -55,6 +60,7 @@ source Tools/standalone.sh
 for name in "${order[@]}"; do
     if pgrep -x UnrealEditor >/dev/null; then echo "Editor already running"; exit 1; fi
     old=""
+    bank_faces=75936
     material=M_QuyingWater
     if [[ $series == Chentong || $series == Qushi || $series == Runpo || $tree_view == 1 ]]; then material=M_ChengliWater; fi
     if [[ $name == before* ]]; then
@@ -81,7 +87,15 @@ for name in "${order[@]}"; do
         faces=1803730
         if [[ $series == Shuxing && $name == before* ]]; then faces=1786370; fi
         if [[ $series == Yuanxing || ($series == Xingye && $name == after*) ]]; then faces=1907890; fi
-        if [[ $series == Piaoxing ]]; then
+        if [[ $series == Qucao ]]; then
+            faces=1931890
+            grep -Fq 'JC_YUANXING_LOD far=0 reset=1 x=-27946 y=-943 fov=58.0' "$log"
+            grep -Fq 'JC_PIAOXING channel=-27900 vertices=468 triangles=600 water=M_PiaoxingWater leaf=M_PiaoxingLeaf collision=0' "$log"
+            if [[ $name == after* ]]; then
+                faces=2004466
+                bank_faces=148512
+            fi
+        elif [[ $series == Piaoxing ]]; then
             faces=1931890
             grep -Fq 'JC_YUANXING patch=1 full=100800 reduced=33600' "$log"
             grep -Fq 'JC_YUANXING_LOD far=0 reset=1 x=-27963 y=-1065 fov=66.0' "$log"
@@ -113,7 +127,7 @@ for name in "${order[@]}"; do
         grep -Fq 'JC_CHENTONG sections=4 edges=6 pieces=318 triangles=17808 material=M_WenjinBrass invalid=0' "$log"
     elif grep -q 'JC_CHENTONG ' "$log"; then exit 1; fi
     if [[ $tree_view == 1 || $series == Runpo || $series == Qushi || $series == Chentong || $series == Chengli || $series == Yuantai || ($series == Qutai && $name == after*) ]]; then
-        grep -Fq 'JC_QUTAI beds=96 tufts=132 grains=144 triangles=75936' "$log"
+        grep -Fq "JC_QUTAI beds=96 tufts=132 grains=144 triangles=$bank_faces" "$log"
     elif grep -q 'JC_QUTAI ' "$log"; then exit 1; fi
     grep -Fq "JC_SUHEN channels=3 traces=16 material=$material" "$log"
     grep -Fq 'LogExit: Exiting.' "$log"

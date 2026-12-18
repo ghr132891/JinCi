@@ -17,7 +17,7 @@ case ${2:-} in
         stamp='JC_SHUXING_END frames=33'; seconds=19 ;;
     xingye) series=Xingye; view=(-JinCiShuxingStudy -JinCiVerifyBeds -JinCiOldYuanxing)
         stamp='JC_SHUXING_END frames=33'; seconds=19 ;;
-    piaoxing) series=Piaoxing; view=(-JinCiShuxingStudy -JinCiPiaoxingStudy -JinCiVerifyBeds)
+    piaoxing) series=Piaoxing; view=(-JinCiShuxingStudy -JinCiPiaoxingStudy -JinCiVerifyBeds -JinCiOldQucao)
         stamp='JC_SHUXING_END frames=33'; seconds=19 ;;
     luoxing) series=Luoxing; view=(-JinCiShuxingStudy -JinCiLuoxingStudy -JinCiVerifyBeds -JinCiOldPiaoxing)
         stamp='JC_SHUXING_END frames=33'; seconds=19 ;;

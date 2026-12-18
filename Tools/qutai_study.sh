@@ -1,10 +1,15 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-[[ $# == 1 && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,60}$ ]] ||
-    { echo "Usage: bash Tools/qutai_study.sh NEW_LABEL"; exit 2; }
-base="Saved/Qutai/$1"
-mkdir -p Saved/Qutai
+[[ ($# == 1 || $# == 2) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,60}$ ]] ||
+    { echo "Usage: bash Tools/qutai_study.sh NEW_LABEL [qucao]"; exit 2; }
+case ${2:-qutai} in
+    qutai) series=Qutai; view=(-JinCiOldChengli) ;;
+    qucao) series=Qucao; view=(-JinCiVerifyBeds) ;;
+    *) echo "Unknown edition"; exit 2 ;;
+esac
+base="Saved/$series/$1"
+mkdir -p "Saved/$series"
 mkdir "$base"
 E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
 ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
@@ -13,12 +18,12 @@ source Tools/standalone.sh
 for run in after before; do
     if pgrep -x UnrealEditor >/dev/null; then echo "Editor already running"; exit 1; fi
     old=""
-    if [[ $run == before ]]; then old=-JinCiOldQutai; fi
+    if [[ $run == before ]]; then old="-JinCiOld$series"; fi
     log="$base/$run.log"
     mkdir "$base/$run"
     echo "$run"
     "$ED" "$PWD/JinCi.uproject" /Game/Maps/L_JinCi_Detail "${jinci_standalone_args[@]}" \
-        ${old:+"$old"} "-UserDir=$base/$run" -windowed -JinCiPortraits -JinCiOldChengli -JinCiQutaiStudy \
+        ${old:+"$old"} "-UserDir=$base/$run" -windowed -JinCiPortraits "${view[@]}" -JinCiQutaiStudy \
         -benchmark -fps=30 -seconds=20 -ResX=1400 -ResY=850 -RenderOffscreen \
         '-ini:Engine:[DevOptions.Shaders]:bAllowAsynchronousShaderCompiling=False' \
         -nosound -unattended -NoSplash -NoLiveCoding -NoScreenMessages -stdout \

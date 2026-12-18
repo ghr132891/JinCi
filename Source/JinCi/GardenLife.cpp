@@ -1124,6 +1124,28 @@ namespace JinCiGarden
                             if (Aim.X*BankSide<0.) Aim.X*=.28;
                             Aim.Z=FMath::Max(Aim.Z,1.1);
                             const auto BladeHue=Dry ? Dye(0xA08B53) : Colour*1.22f;
+                            if (Variant().Qucao)
+                            {
+                                // Reuse the parent tuft's samples. No change to later plant positions.
+                                const double Phase=Az+.43*I+Angle;
+                                const double Wave=FMath::Sin(Phase);
+                                const FVector Along(0,BankSide,0);
+                                FVector End=Aim+Along*(Size*(.22*Fold+.09*Wave));
+                                End.Z=FMath::Max(1.,Aim.Z*(.97-.49*T+.12*Wave));
+                                if (End.SizeSquared2D()<.25) End+=Along;
+                                const double Rise=Size*(.12+.41*T+.065*Wave);
+                                BankBlade(Base,End,W*(.50+.08*Fold),Rise,Phase,BladeHue,12);
+                                if (I>=2 && I<=7)
+                                {
+                                    const double Sign=I%2 ? -1. : 1.;
+                                    const FVector Heel=P+Along*(Sign*Size*(.13+.053*Fold));
+                                    const FVector AimOut=Along*(Sign*(.27+.34*T+.15*Fold))+
+                                        FVector(BankSide*(.22+.19*Wave),0,.16+.22*(1.-T)+.08*Fold);
+                                    BankBlade(Heel,AimOut*Size,W*.34,Size*(.34+.16*Fold),Phase+1.62,
+                                        Colour*FLinearColor(1.45f,1.33f,1.05f),10);
+                                }
+                                continue;
+                            }
                             Sedge(Base,Aim,W*(.68+.16*T),Reach*(1.14+.25*Fold),BladeHue,
                                 I<3 ? 4 : (I<5 ? 6 : 8),true);
                         }
@@ -1909,6 +1931,60 @@ namespace JinCiGarden
 
         // Tapered, keeled leaves for the large basal fans. Preserve the tip
         // and planting seed. Distribute the turn across six rolled sections.
+        // A shallow V along the midrib opens out as the blade rolls over.
+        // Use arc progress for the wind mask, keeping the whole sheath planted.
+        void BankBlade(FVector P,FVector Tip,double W,double Rise,double Phase,
+                       FLinearColor Colour,int32 Rows)
+        {
+            auto& Out=Layer[Ground];
+            const FVector Axis=Tip.GetSafeNormal2D();
+            const FVector Width=Side(Axis);
+            const double Curl=FMath::Sin(Phase),Roll=FMath::Cos(1.37*Phase);
+            const FVector Heel=Tip*.085+Up*(Rise*.77+Tip.Z*.39)+Width*(W*Curl);
+            const FVector Shoulder=Tip*.63+Up*(Rise*(1.05+.18*Curl)+Tip.Z*.09)-Width*(W*3.57*Roll);
+            int32 Start=INDEX_NONE;
+            for (int32 I=0;I<=Rows+1;++I)
+            {
+                const double T=double(I)/(Rows+1),U=1.-T;
+                const FVector Mid=P+Heel*(3.*U*U*T)+Shoulder*(3.*U*T*T)+Tip*(T*T*T);
+                const FVector Along=(Heel*(U*U)+(Shoulder-Heel)*(2.*U*T)+(Tip-Shoulder)*(T*T)).GetSafeNormal();
+                const FVector N=FVector::CrossProduct(Along,Width).GetSafeNormal();
+                const double Twist=Roll*(1.23*T-.43)+Curl*.44*T*T;
+                const FVector X=(FVector::CrossProduct(N,Along)*FMath::Cos(Twist)+N*FMath::Sin(Twist)).GetSafeNormal();
+                const FVector Face=FVector::CrossProduct(Along,X);
+                if (I==0)
+                {
+                    Start=Out.Vertex(P,Face,X,Colour*.31f,2.5,1.);
+                    continue;
+                }
+                if (I==Rows+1)
+                {
+                    const FLinearColor End=Roll<-.71 ? Dye(0xAE864B) : Colour*FLinearColor(1.35f,1.15f,.83f);
+                    const int32 Last=Out.Vertex(Mid,Face,X,End,2.5,0.);
+                    Out.Tri(Last-3,Last,Last-2);
+                    Out.Tri(Last-2,Last,Last-1);
+                    break;
+                }
+                const double Span=W*(.58+1.71*T)*U;
+                const double Ridge=.39-.27*T;
+                const auto Hue=Colour*float(.48+.72*T);
+                for (int32 J=-1;J<=1;++J)
+                {
+                    const double Edge=J*(1.+J*Curl*.14);
+                    const FVector Q=Mid+Span*(X*Edge+Face*(J==0 ? Ridge : 0.));
+                    const FVector Normal=(Face+X*(J*Ridge)+Up*.13).GetSafeNormal();
+                    const FVector Tangent=FVector::VectorPlaneProject(X,Normal).GetSafeNormal();
+                    Out.Vertex(Q,Normal,Tangent,Hue*(J ? .92f : 1.24f),2.5+.5*J,1.-T*T);
+                }
+                for (int32 J=Start+1;J<=Start+2;++J)
+                {
+                    const int32 K=J+3*(I-1);
+                    if (I==1) Out.Tri(Start,K,K+1);
+                    else Out.Quad(K-3,K,K+1,K-2);
+                }
+            }
+        }
+
         void Sedge(FVector P,FVector D,double W,double Arch,FLinearColor C,int32 Rows=6,bool Ribbed=false)
         {
             auto& Out=Layer[Ground];
@@ -3641,8 +3717,19 @@ namespace JinCiGarden
                     const double TurnOut=Phase+K*Range(.82,1.24);
                     const FVector D=Across*FMath::Cos(TurnOut)+Along*FMath::Sin(TurnOut);
                     const double Lift=Range(.28,.53)*Reach;
-                    Sedge(Root,D*(K ? Reach : Reach*.54)+Up*(K ? Lift : Lift*2.17),
-                        Reach*Range(.079,.114),Reach*.28,Dye(K ? 0x748A4C : 0x96A951),4,true);
+                    const double W=Reach*Range(.079,.114);
+                    if (Variant().Qucao)
+                    {
+                        const double Lean=FMath::Sin(P.Y*.11+J*2.7+K*1.43);
+                        const double Spread=.74+.24*Lean;
+                        const FVector Base=Root+Along*(K*.09*Reach);
+                        const FVector Tip=(D*Spread+Along*(.41*Lean))*Reach+
+                            Up*(Lift*(K ? .61 : 1.28)*(.86+.31*Lean));
+                        BankBlade(Base,Tip,W*.52,Reach*(.42+.19*Lean),TurnOut+J*1.64,
+                            Dye(K ? 0x748849 : 0x93A557)*float(.83+.23*Lean),6);
+                    }
+                    else Sedge(Root,D*(K ? Reach : Reach*.54)+Up*(K ? Lift : Lift*2.17),
+                        W,Reach*.28,Dye(K ? 0x748A4C : 0x96A951),4,true);
                 }
             }
             const FVector Foot=Joint+Across*FMath::Min(Width*.44,3.2);
@@ -4695,8 +4782,12 @@ void AGardenLife::PrepareWalk()
             const int32 Feet=Variant().Puji ? Groups*4 : 0;
             const int32 Spikes=Groups && Variant().Pusui ? 9 : 0;
             const int32 Leaves=Slot==0 && Variant().Luoxing ? DriftCount : 0;
-            Layers[Ground].Reserve(Budget+1641*Groups+252*Pads+130*Feet+145*Spikes+Leaves*DriftVerticesPerLeaf,
-                3*Budget+7008*Groups+1404*Pads+540*Feet+696*Spikes+3*Leaves*DriftFacesPerLeaf);
+            // Each of the two banks has 66 tufts and 48 groups of 12 short leaves.
+            const bool Reeds=(Slot==0 || Slot==3) && Variant().Qucao;
+            const int32 ExtraRows=Reeds ? 66*(11*12+6*10-72)+48*12*(6-4) : 0;
+            const int32 ExtraTips=Reeds ? 66*6*2 : 0;
+            Layers[Ground].Reserve(Budget+ExtraRows*3+ExtraTips+1641*Groups+252*Pads+130*Feet+145*Spikes+Leaves*DriftVerticesPerLeaf,
+                3*Budget+ExtraRows*12+7008*Groups+1404*Pads+540*Feet+696*Spikes+3*Leaves*DriftFacesPerLeaf);
             const int32 Shrubs=Variant().Hanfang ? Size.Shrubs*4/3 : Size.Shrubs;
             const int32 NewSpurs=(Slot==7 && Variant().Xingshao) || (Slot==0 && Variant().Shuxing) ? 280 : 0;
             const int32 Shoots=Slot==0 && Variant().Xingye ? 840 : 0;
