@@ -56,7 +56,7 @@ for name in "${order[@]}"; do
     log="$base/$name.log"
     echo "$name"
     "$ED" "$PWD/JinCi.uproject" /Game/Maps/L_JinCi_Detail "${jinci_standalone_args[@]}" \
-        ${old:+"$old"} -JinCiCourt -JinCiQuantingBench "${view[@]}" -JinCiBench \
+        ${old:+"$old"} -JinCiCourt -JinCiQuantingBench "${view[@]}" -JinCiBench -JinCiChuguangProbe \
         -windowed -ResX=1920 -ResY=1080 -RenderOffscreen -novsync "-ExecCmds=t.MaxFPS 0" \
         -nosound -unattended -NoSplash -NoLiveCoding -NoScreenMessages -stdout \
         -FullStdOutLogOutput -ModelContextProtocolPort=8613 -csvCaptureFrames=520 \
@@ -96,6 +96,7 @@ for name in "${order[@]}"; do
     [[ -n "$profile" && "$profile" != *$'\n'* ]]
     cp "$HOME/Library/Application Support/Epic/UnrealEngine/5.9/Saved/Profiling/CSV/$profile" "$base/$name.csv"
 done
+python3 -B Tools/zhenxi_check.py "$base"/*.csv
 python3 -B Tools/frame_report.py --fixed-view "$base"/*.csv
 for side in before after; do
     python3 -B Tools/frame_report.py --fixed-view --pool "$base/$side"*.csv

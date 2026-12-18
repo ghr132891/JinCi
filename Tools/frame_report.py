@@ -61,7 +61,8 @@ def view_label(view):
     return f"View@{WARMUP + 1} Pos={vec(0)} Forward={vec(3)} Up={vec(6)}"
 
 
-def _read_capture(path):
+def read_rows(path):
+    """Return the final counter names, all original frames and the UE footer."""
     # The engine initialization event in frame 1 can exceed csv's 128 KiB limit.
     csv.field_size_limit(32 * 1024 * 1024)
     with path.open(encoding="utf-8-sig", newline="") as stream:
@@ -87,18 +88,26 @@ def _read_capture(path):
         final = header
     if len(rows) != FRAMES:
         raise ValueError(f"expected {FRAMES} frames, found {len(rows)}")
+    width = len(header)
+    for number, row in enumerate(rows, 1):
+        if not width <= len(row) <= len(final):
+            raise ValueError(f"invalid columns in frame {number}")
+        width = len(row)
+    return final, rows, metadata
+
+
+def _read_capture(path):
+    final, rows, metadata = read_rows(path)
     fields = (*TIMES, INSTANCES) if INSTANCES in final else TIMES
     for field in fields:
         if final.count(field) != 1:
             raise ValueError(f"missing or ambiguous {field}")
     indices = {field: final.index(field) for field in fields}
     samples = {field: [] for field in fields}
-    width = len(header)
     last_index = max(indices.values())
     for number, row in enumerate(rows, 1):
-        if not width <= len(row) <= len(final) or len(row) <= last_index:
+        if len(row) <= last_index:
             raise ValueError(f"invalid columns in frame {number}")
-        width = len(row)
         for field, index in indices.items():
             try:
                 value = float(row[index])
