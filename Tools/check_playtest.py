@@ -28,7 +28,7 @@ def require(ok, message):
 
 def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, old_shrubs=False,
                    old_roots=False, old_grass=False, old_litter=False, old_boughs=False, old_fans=False,
-                   old_bark=False, puying=False, qiuzhi=False, yeju=False, taijing=False, baishao=False, rongtai=False, xingshao=False, anpu=False, lianmai=False, puji=False, pusui=False, jiebai=False, jianshi=None, taihen=None, yanjie=None, suifeng=None, qutai=None, yuantai=None):
+                   old_bark=False, puying=False, qiuzhi=False, yeju=False, taijing=False, baishao=False, rongtai=False, xingshao=False, anpu=False, lianmai=False, puji=False, pusui=False, jiebai=False, jianshi=None, taihen=None, yanjie=None, suifeng=None, qutai=None, yuantai=None, shuxing=False):
     # Replaying an earlier version disables all its successors too.
     versions = ((old_garden, LEGACY_GARDEN), (old_shrubs, QINGBO_GARDEN),
                 (old_roots, SUHEN_GARDEN), (old_grass, TAIGEN_GARDEN),
@@ -56,11 +56,17 @@ def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, ol
         yuantai = qutai and bool(ranges)
     if yuantai:
         require(qutai, f"{name} 远景切换缺少渠岸地被")
+    if shuxing:
+        require(qutai, f"{name} 银杏树冠缺少当前山门植被")
     if qutai:
         require(suifeng, f"{name} 渠岸地被缺少水镜台前置版本")
     if suifeng:
         require(yanjie and taihen, f"{name} 缺少池沿种植带")
-        geometry = {**geometry, "walk": (40, 1786370 if qutai else 1724954)}
+        faces = 1786370 if qutai else 1724954
+        if shuxing:
+            # 280 new shoot tips, each with a stem and four net extra fans.
+            faces += 280*(6 + 4*14)
+        geometry = {**geometry, "walk": (40, faces)}
     elif yanjie:
         require(taihen, f"{name} 缺少前置石缝地被")
         geometry = {**geometry, "walk": (40, 1708954)}
@@ -460,7 +466,7 @@ def inspect_log(name, *markers, zones=("walk", "court")):
     require("JC_CHILONG meshes=8 collision=0 original=0 preserved=1" in text, f"{name} 盘龙柱显示或碰撞异常")
     inspect_hero(name, text)
     inspect_range(name, text)
-    inspect_garden(name, text, zones, puying=True, qiuzhi=True, yeju=True, taijing=True, baishao=True, rongtai=True, xingshao=True, anpu=True, lianmai=True, puji=True, pusui=True, jiebai=True, jianshi=True, taihen=True, yanjie=True, suifeng=True, qutai=True, yuantai=False)
+    inspect_garden(name, text, zones, puying=True, qiuzhi=True, yeju=True, taijing=True, baishao=True, rongtai=True, xingshao=True, anpu=True, lianmai=True, puji=True, pusui=True, jiebai=True, jianshi=True, taihen=True, yanjie=True, suifeng=True, qutai=True, yuantai=False, shuxing=True)
     if "walk" in zones:
         inspect_paving(name, text, chentong=True, qushi=True, runpo=True)
         inspect_channels(name, text, chengli=True)

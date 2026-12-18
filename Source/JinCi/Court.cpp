@@ -1086,6 +1086,7 @@ void ACourtRunner::BeginPlay()
         Capturing=true;
         Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiYuantaiStudy")) ? 489 :
             FParse::Param(FCommandLine::Get(),TEXT("JinCiQutaiStudy")) ? 488 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiShuxingStudy")) ? 492 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiQushiStudy")) ? 491 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiChentongStudy")) ? 490 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiQuyingStudy")) ? 487 :
@@ -1482,6 +1483,8 @@ void ACourtRunner::BeginPlay()
                 ArtCamera({-29041,-1514,3679},{-28942,-1624,3614},58);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiTaigenBench")))
                 ArtCamera({-29090,-1410,3732},{-28804,-1669,3635},62);
+            else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiShuxingBench")))
+                ArtCamera({-27960,-745,3768},{-27234,-1490,4010},61);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiQutaiBench")))
                 ArtCamera({-27946,-943,3632},{-28048,-995,3611},58);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiChannelBench")))
@@ -3689,7 +3692,7 @@ void ACourtRunner::TakeProof(float Dt)
         }
         return;
     }
-    if (Stage==487 || Stage==490 || Stage==491)
+    if (Stage==487 || Stage==490 || Stage==491 || Stage==492)
     {
         struct FWaterView { const TCHAR* Label; FVector Eye, Target; float Fov; };
         static const FWaterView Views[]={
@@ -3709,6 +3712,16 @@ void ACourtRunner::TakeProof(float Dt)
             {TEXT("Inlay"),{-28248,-430,3630},{-28204,-472,3602},48},
             {TEXT("Sun"),{-26563,191,3639},{-26527.5,259,3604},49},
             {TEXT("Road"),{-28530,-332,3668},{-27990,-509,3602},63}
+        };
+        static const FWaterView TreeViews[]={
+            {TEXT("Cross"),{-27960,-745,3768},{-27234,-1490,4010},61},
+            {TEXT("Fork"),{-27475,-1260,3758},{-27230,-1490,3940},59},
+            {TEXT("East"),{-26618,-1276,3752},{-27234,-1490,3970},72},
+            {TEXT("Edge"),{-27520,-1045,3984},{-27210,-1425,4087},43},
+            {TEXT("Root"),{-27420,-1340,3680},{-27234,-1490,3678},56},
+            {TEXT("Path"),{-27180,180,3760},{-27234,-1490,3986},57},
+            {TEXT("Look"),{-27246,-1476,3770},{-27216,-1415,4199},86},
+            {TEXT("Buds"),{-27734,-1460,4035},{-27364,-1492,4081},43}
         };
         static const FWaterView StoneViews[]={
             {TEXT("Lip"),{-27981,-938,3621},{-28035,-920,3602},54},
@@ -3736,7 +3749,8 @@ void ACourtRunner::TakeProof(float Dt)
         const int Offset=Frame-65;
         constexpr int BaseFrames=UE_ARRAY_COUNT(Views)*44;
         constexpr int CopperEnd=BaseFrames+UE_ARRAY_COUNT(CopperViews)*44;
-        const int End=Stage==487 ? BaseFrames : Stage==490 ? CopperEnd : CopperEnd+UE_ARRAY_COUNT(StoneViews)*44;
+        const int End=Stage==492 ? UE_ARRAY_COUNT(TreeViews)*44 :
+            Stage==487 ? BaseFrames : Stage==490 ? CopperEnd : CopperEnd+UE_ARRAY_COUNT(StoneViews)*44;
         if (Offset>=0 && Offset<End)
         {
             if (!Offset)
@@ -3744,16 +3758,18 @@ void ACourtRunner::TakeProof(float Dt)
                 if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
                 Pass({-28930,0,3695},0,TEXT(""));
             }
-            const auto& V=Offset<BaseFrames ? Views[Offset/44] : Offset<CopperEnd ?
+            const auto& V=Stage==492 ? TreeViews[Offset/44] :
+                Offset<BaseFrames ? Views[Offset/44] : Offset<CopperEnd ?
                 CopperViews[(Offset-BaseFrames)/44] : StoneViews[(Offset-CopperEnd)/44];
             if (Offset%44==0) ArtCamera(V.Eye,V.Target,V.Fov);
             if (Offset%44==38) Shot(V.Label);
         }
-        if (Stage==487 && Offset>=End && Offset<End+72 && (Offset-End)%3==0)
+        if ((Stage==487 || Stage==492) && Offset>=End && Offset<End+72 && (Offset-End)%3==0)
             Shot(FString::Printf(TEXT("Time%02d"),(Offset-End)/3));
-        if (Offset==End+(Stage==487 ? 84 : 12))
+        if (Offset==End+((Stage==487 || Stage==492) ? 84 : 12))
         {
-            UE_LOG(LogTemp,Display,TEXT("%s"),Stage==491 ? TEXT("JC_QUSHI_END frames=19") :
+            UE_LOG(LogTemp,Display,TEXT("%s"),Stage==492 ? TEXT("JC_SHUXING_END frames=33") :
+                Stage==491 ? TEXT("JC_QUSHI_END frames=19") :
                 Stage==490 ? TEXT("JC_CHENTONG_END frames=15") : TEXT("JC_QUYING_END frames=34"));
             FPlatformMisc::RequestExit(false);
         }

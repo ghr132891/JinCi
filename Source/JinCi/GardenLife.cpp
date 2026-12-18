@@ -451,7 +451,7 @@ namespace JinCiGarden
 
         // A short wooden spur carries three folded shoots. The six wood faces
         // and twelve leaf faces replace the old pair of large sprays and tip leaf.
-        void Fork(FVector P,FVector D,double W,FLinearColor C,double Roll,bool Pine,bool SplitTips)
+        void Fork(FVector P,FVector D,double W,FLinearColor C,double Roll,bool Pine,bool SplitTips,bool GateFan)
         {
             FBatch& Wood=Layer[Bark];
             FBatch& Leaves=Layer[Sprays];
@@ -503,7 +503,10 @@ namespace JinCiGarden
                     const FVector Reach=Axis*(.53+.35*Whorl)+Out*(.94+.24*Bias)+Up*(.27*Fall-.21);
                     const auto Light=FLinearColor(1.07f,.94f+.16f*float(Fall),.66f)*float(.74+.31*Whorl+.12*Out.Z);
                     const double Size=FMath::Clamp(Length*(.186+.041*Fall),15.,26.);
-                    FanLeaf(FMath::Lerp(End,Bud,Whorl),Reach.GetSafeNormal()*Size,Tint*Light);
+                    const double Curl=GateFan ? FMath::Sin(TurnLeaf*1.7+Fall+Bias) : 0.;
+                    const double Scale=GateFan ? .77+.13*Curl : 1.;
+                    const auto Veil=GateFan ? FLinearColor(.88f,float(.82+.13*Curl),.93f) : FLinearColor::White;
+                    FanLeaf(FMath::Lerp(End,Bud,Whorl),Reach.GetSafeNormal()*(Size*Scale),Tint*Light*Veil,Curl);
                 }
             }
             for (int32 J=-1;J<=1;++J)
@@ -793,7 +796,7 @@ namespace JinCiGarden
         }
 
         // Folded, two-sided cypress sprays. The material's mask is rooted at UV v=1.
-        void Spray(FVector P,FVector D,double W,FLinearColor C,bool Pine,bool SplitTips)
+        void Spray(FVector P,FVector D,double W,FLinearColor C,bool Pine,bool SplitTips,bool GateFan=false)
         {
             FBatch& Out=Layer[Sprays];
             const FVector S=Side(D).GetSafeNormal();
@@ -801,7 +804,7 @@ namespace JinCiGarden
             const double Roll=Pick(-1.18,1.18);
             if (Linting)
             {
-                Fork(P,D,W,C,Roll,Pine,SplitTips);
+                Fork(P,D,W,C,Roll,Pine,SplitTips,GateFan);
                 return;
             }
             if (Qingbo)
@@ -2381,7 +2384,7 @@ namespace JinCiGarden
 
         // Individual lobed leaves along the small deciduous branches. Keep the
         // root pinned. The split in the centre and both rolled edges move freely.
-        void FanLeaf(FVector P,FVector D,FLinearColor C)
+        void FanLeaf(FVector P,FVector D,FLinearColor C,double Curl=0.)
         {
             FBatch& Out=Layer[Grove];
             const FVector X=Side(D).GetSafeNormal();
@@ -2408,8 +2411,8 @@ namespace JinCiGarden
                     const double Sweep=FMath::Sin(Angle)*Radius;
                     const double Rise=FMath::Cos(Angle)*Radius;
                     const FVector Q=Mid+D*(.465*Rise)+
-                        Size*(B*(.79*Sweep)+N*(.21*T*T+.14*Fold*T+.036*Rib));
-                    const FVector Face=(N-B*(.53*T+.09*Rib)+Up*.13).GetSafeNormal();
+                        Size*(B*(.79*Sweep)+N*((.21+.17*Curl)*T*T+.14*Fold*T+.036*Rib));
+                    const FVector Face=(N-B*((.53+.38*Curl)*T+.09*Rib)+Up*.13).GetSafeNormal();
                     const FVector Tangent=(B-Face*FVector::DotProduct(B,Face)).GetSafeNormal();
                     const auto Tint=Ochre*float(1.11+.097*Fold+.14*T+.075*Rib);
                     const int32 V=Out.Vertex(Q,Face,Tangent,Tint,.5+.5*T,.19*T*T+Cleft);
@@ -2665,9 +2668,11 @@ namespace JinCiGarden
         }
 
         // Junipers form low, off-centre shelves. A few golden trees frame the courtyard turns.
-        void Tree(FVector P,double H,bool Pine,bool SplitTips=false)
+        void Tree(FVector P,double H,bool Pine,bool SplitTips=false,bool OpenCrown=false)
         {
             const bool Autumn=Qiuzhi && !Pine;
+            const bool GateFan=Autumn && OpenCrown;
+            SplitTips=SplitTips || GateFan;
 #if !UE_BUILD_SHIPPING
             const bool NorthBake=FParse::Param(FCommandLine::Get(),TEXT("JinCiXingyingBake"));
             const bool ExportTree=Autumn && !Variant().Parallel && (NorthBake ?
@@ -2755,7 +2760,10 @@ namespace JinCiGarden
                 const double T=I/14., A=Phase+Phyllotaxis*I+Pick(-.24,.24);
                 const FVector D=Rad(A);
                 const FVector Base=Axis((Pine ? .21 : .37)+T*(Pine ? .73 : .57));
-                const double Span=H*Pick(.32,.54)*(1.-.71*T);
+                // The gate tree reaches over the open paving and draws back on
+                // the wall side. Reuse the branch phase to keep the bed seed stable.
+                const double Reach=GateFan ? 1.+.146*D.Y+.105*FMath::Sin(A*3.+Phase) : 1.;
+                const double Span=H*Pick(.32,.54)*(1.-.71*T)*Reach;
                 const FVector Bend=Base+D*Span*.46+Up*(Span*.19);
                 const FVector End=Bend+D*Span*.54+Up*(Span*(Pine ? .04 : .42));
                 const FVector Bow=Side(D)*(Span*.089*FMath::Sin(A+Phase));
@@ -2769,6 +2777,14 @@ namespace JinCiGarden
                         // Reach out horizontally, then lift the last third of each bough.
                         const double Lift=U*U*(.34+.09*FMath::Cos(A))+.27*U+
                             Belly*(.071*FMath::Sin(A+4.*U)+.038);
+                        if (GateFan)
+                        {
+                            const double Droop=(1.-T)*(.091+.076*FMath::Cos(2.*A+Phase));
+                            const double Curl=.075*FMath::Sin(A-Phase+U*3.1);
+                            const double Rise=Lift-Droop*(.7*Belly+.66*U)+.135*T*U*U;
+                            return Base+D*(Span*U)+Bow*(Belly*1.54)+
+                                Side(D)*(Span*Curl*Belly)+Up*(Span*Rise);
+                        }
                         return Base+D*(Span*U)+Bow*(Belly*1.54)+Up*(Span*Lift);
                     }
                     const double Sag=U*(.21+.087*FMath::Sin(Phase+A))-.065;
@@ -2784,7 +2800,8 @@ namespace JinCiGarden
                 }
                 for (int32 J=0;J<5;++J)
                 {
-                    const double B=Linting && J==4 ? A+.18 : A+(J-2)*.84;
+                    const double B=(Linting && J==4 ? A+.18 : A+(J-2)*.84)+
+                        (GateFan ? .28*FMath::Sin(A*2.4+J*1.64) : 0.);
                     const double TJoint=Pick(.23,.93);
                     FVector Joint=Bend+(End-Bend)*TJoint;
                     if (Autumn)
@@ -2811,12 +2828,13 @@ namespace JinCiGarden
                     else Stem(Joint,Tip,.008*H,.002*H,Wood,Bark,Linting ? 3 : 4);
                     for (int32 K=0;K<4;++K)
                     {
-                        const FVector D2=Rad(B+K*Phyllotaxis);
+                        const double Scatter=GateFan ? FMath::Sin(B*2.2+K*1.43+I) : 0.;
+                        const FVector D2=Rad(B+K*Phyllotaxis+.39*Scatter);
                         const double Lift=Pine ? Pick(-.03,.11) : Pick(-.065,.19);
-                        const FVector Extent=(D2*Pick(.137,.212)+Up*Lift)*H;
+                        const FVector Extent=(D2*Pick(.137,.212)+Up*(Lift+.047*Scatter))*H;
                         const FLinearColor Tint=Pine ? Dye(0x719674) :
                             Dye(I%4==0 ? 0xF68B23 : I%3==0 ? 0xE9C22E : 0xFFAC26);
-                        Spray(Tip,Extent,Pick(.18,.29)*H,Tint*float(Pick(.71,1.35)*(.79+.39*T)),Pine,SplitTips);
+                        Spray(Tip,Extent,Pick(.18,.29)*H,Tint*float(Pick(.71,1.35)*(.79+.39*T)),Pine,SplitTips,GateFan);
                     }
                     if (Pine) continue;
                     // Slender warm outer leaves break up the larger masked sprays.
@@ -2839,7 +2857,9 @@ namespace JinCiGarden
                             const FVector Anchor=FMath::Lerp(ShootPath(Segment/3.),ShootPath((Segment+1)/3.),U-Segment);
                             const FVector FanAxis=Rad(B+(K%3-1)*1.33+(K/3)*Phyllotaxis);
                             const FVector Fan=FanAxis*(.9*Shoot.Size())+Up*(Shoot.Z+.011*H*(K%3-1));
-                            FanLeaf(Anchor,Fan,Amber);
+                            if (GateFan)
+                                FanLeaf(Anchor,Fan.GetClampedToMaxSize(18.),Amber*.83f,FMath::Cos(B+I));
+                            else FanLeaf(Anchor,Fan,Amber);
                         }
                         else if (Linting) FanLeaf(Q,Shoot,Amber);
                         else Leaf(Q,Shoot,H*.012,H*.007,Amber,Grove);
@@ -4134,7 +4154,7 @@ namespace JinCiGarden
         {
             FBed Gate(Scratch,S>0 ? 1121 : 1122);
             Gate.Tree({-30870,S*1530,0},S>0 ? 635 : 394,S<0);
-            Gate.Tree({-27234,S*1490,0},S>0 ? 406 : 660,S>0);
+            Gate.Tree({-27234,S*1490,0},S>0 ? 406 : 660,S>0,false,S<0 && Variant().Shuxing);
             Gate.Island({-29990,S*1420,0},1.19,true);
             // The paired root beds here and below follow ARiverNotes::Build.
             // Offset one skirt away from the second cut and its sloping lip.
@@ -4400,7 +4420,7 @@ void AGardenLife::PrepareWalk()
             Layers[Ground].Reserve(Budget+1641*Groups+252*Pads+130*Feet+145*Spikes,
                 3*Budget+7008*Groups+1404*Pads+540*Feet+696*Spikes);
             const int32 Shrubs=Variant().Hanfang ? Size.Shrubs*4/3 : Size.Shrubs;
-            const int32 NewSpurs=Slot==7 && Variant().Xingshao ? 280 : 0;
+            const int32 NewSpurs=(Slot==7 && Variant().Xingshao) || (Slot==0 && Variant().Shuxing) ? 280 : 0;
             Layers[Grove].Reserve(Shrubs+NewSpurs*68+183*Feet,3*Shrubs+NewSpurs*168+972*Feet);
             const bool Curved=Variant().Cuiyu;
             const bool Steps=Slot==8 && Variant().Jiebai;

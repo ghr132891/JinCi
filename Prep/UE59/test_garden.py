@@ -252,12 +252,24 @@ class GardenTest(unittest.TestCase):
 
     def log(self, body, rig="JC_PILGRIM mesh=SK_ShenTingMingche collision=0", columns=COLUMNS):
         path = check.PROOF / "route.txt"
-        body = body.replace("1173524", "1786370").replace("75156", "126108")
+        body = body.replace("1173524", "1803730").replace("75156", "126108")
         reeds = line(1,"JC_QUTAI beds=96 tufts=132 grains=144 triangles=75936") + line(1,"JC_SUIFENG grains=150 tufts=14") + line(1,"JC_YANJIE pockets=12") + line(1, "JC_TAIHEN joints=12") + line(1, "JC_JIANSHI_BEDS active=1") + line(1, "JC_YEJU stems=118 flowers=118 buds=118") + GRASS.replace("M_QiyeLeaf", "M_YejuLeaf").replace("2870","3010") + line(1, "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=174")
         reflection = SHOAL.replace("M_XiliWater", "M_QiuyingWater") + line(1, "JC_QIUYING pools=9 profile=1281x3 material=M_QiuyingWater")
         reflection+=line(1, "JC_JIANYE active=1 beds=10")
         path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (reflection + PAVING + CHENTONG + QUSHI + RUNPO + CHENGLI + GAUGE + ROOTS + reeds + SUIYING + CAST_GUI + ROOFS + LAMPS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
         return path
+
+    def test_gate_ginkgo(self):
+        current = self.log(ROUTE).read_text()
+        args = dict(jianshi=True, taihen=True, yanjie=True, suifeng=True, qutai=True, taijing=True)
+        delta = 14*5*(4*6 + (4*6-8)*14)
+        previous = current.replace("1803730", str(1803730-delta))
+        for text, active in ((current, True), (previous, False)):
+            check.inspect_garden("gate", text, ("walk", "court"), shuxing=active, **args)
+            with self.assertRaises(ValueError):
+                check.inspect_garden("gate", text, ("walk", "court"), shuxing=not active, **args)
+        with self.assertRaises(ValueError):
+            check.inspect_garden("gate", current, ("walk", "court"), shuxing=True, qutai=False)
 
     def test_reflected_grass(self):
         args = dict(wenjin=True, zhuzi=True, yishi=True, suiying=True)
