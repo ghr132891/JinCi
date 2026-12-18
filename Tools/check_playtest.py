@@ -28,7 +28,7 @@ def require(ok, message):
 
 def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, old_shrubs=False,
                    old_roots=False, old_grass=False, old_litter=False, old_boughs=False, old_fans=False,
-                   old_bark=False, puying=False, qiuzhi=False, yeju=False, taijing=False, baishao=False, rongtai=False, xingshao=False, anpu=False, lianmai=False, puji=False, pusui=False, jiebai=False, jianshi=None, taihen=None, yanjie=None, suifeng=None, qutai=None, yuantai=None, shuxing=False, xingye=False):
+                   old_bark=False, puying=False, qiuzhi=False, yeju=False, taijing=False, baishao=False, rongtai=False, xingshao=False, anpu=False, lianmai=False, puji=False, pusui=False, jiebai=False, jianshi=None, taihen=None, yanjie=None, suifeng=None, qutai=None, yuantai=None, shuxing=False, xingye=False, luoxing=False):
     # Replaying an earlier version disables all its successors too.
     versions = ((old_garden, LEGACY_GARDEN), (old_shrubs, QINGBO_GARDEN),
                 (old_roots, SUHEN_GARDEN), (old_grass, TAIGEN_GARDEN),
@@ -56,6 +56,10 @@ def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, ol
         yuantai = qutai and bool(ranges)
     if yuantai:
         require(qutai, f"{name} 远景切换缺少渠岸地被")
+    drift = re.findall(r"JC_LUOXING [^\r\n]+", text)
+    if luoxing:
+        require(xingye, f"{name} 落叶缺少银杏树冠")
+    stamp = "JC_LUOXING leaves=480 bank=80 vertices=18720 triangles=24000"
     if xingye:
         require(shuxing, f"{name} 独立扇叶缺少山门银杏枝梢")
     if shuxing:
@@ -71,6 +75,8 @@ def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, ol
         if xingye:
             # Two tapered stems and ten fans replace each folded spray.
             faces += 840*(2*6 + 10*12 - 8)
+        if luoxing:
+            faces += 480*(2 + 16*3)
         geometry = {**geometry, "walk": (40, faces)}
     elif yanjie:
         require(taihen, f"{name} 缺少前置石缝地被")
@@ -134,6 +140,7 @@ def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, ol
         built.append(zone)
     require(tuple(first) == expected, f"{name} 室外区域首次进入顺序应为 {expected}，实际为 {list(first)}")
     require(tuple(built) == expected, f"{name} 植被创建顺序应为 {expected}，实际为 {built}")
+    require(drift == ([stamp] if luoxing and "walk" in expected else []), f"{name} 银杏落叶数量或网格异常")
     require(ranges == (["JC_YUANTAI pairs=6 full=75936 reduced=22224"] if yuantai and "walk" in expected else []),
             f"{name} 渠岸远近网格配对或面数异常")
     require(channel_beds == (["JC_QUTAI beds=96 tufts=132 grains=144 triangles=75936"] if qutai and "walk" in expected else []),
@@ -491,7 +498,7 @@ def inspect_log(name, *markers, zones=("walk", "court")):
     require("JC_CHILONG meshes=8 collision=0 original=0 preserved=1" in text, f"{name} 盘龙柱显示或碰撞异常")
     inspect_hero(name, text)
     inspect_range(name, text)
-    inspect_garden(name, text, zones, puying=True, qiuzhi=True, yeju=True, taijing=True, baishao=True, rongtai=True, xingshao=True, anpu=True, lianmai=True, puji=True, pusui=True, jiebai=True, jianshi=True, taihen=True, yanjie=True, suifeng=True, qutai=True, yuantai=False, shuxing=True, xingye=True)
+    inspect_garden(name, text, zones, puying=True, qiuzhi=True, yeju=True, taijing=True, baishao=True, rongtai=True, xingshao=True, anpu=True, lianmai=True, puji=True, pusui=True, jiebai=True, jianshi=True, taihen=True, yanjie=True, suifeng=True, qutai=True, yuantai=False, shuxing=True, xingye=True, luoxing=True)
     if "walk" in zones:
         inspect_fan_range(name, text)
         inspect_paving(name, text, chentong=True, qushi=True, runpo=True)

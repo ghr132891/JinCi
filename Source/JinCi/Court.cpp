@@ -1483,6 +1483,8 @@ void ACourtRunner::BeginPlay()
                 ArtCamera({-29041,-1514,3679},{-28942,-1624,3614},58);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiTaigenBench")))
                 ArtCamera({-29090,-1410,3732},{-28804,-1669,3635},62);
+            else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiLuoxingBench")))
+                ArtCamera({-27670,-988,3762},{-27270,-1410,3638},72);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiYuanxingBench")))
                 ArtCamera({-29460,-1360,3770},{-27234,-1490,3975},83);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiShuxingBench")))
@@ -3735,6 +3737,17 @@ void ACourtRunner::TakeProof(float Dt)
             {TEXT("Buds"),{-27734,-1460,4035},{-27364,-1492,4081},43},
             {TEXT("Wind"),{-29320,-1320,3800},{-27234,-1490,4040},90}
         };
+        static const FWaterView DriftViews[]={
+            {TEXT("Cross"),{-27960,-745,3768},{-27234,-1490,4010},61},
+            {TEXT("Paving"),{-27670,-988,3762},{-27270,-1410,3638},72},
+            {TEXT("Roots"),{-27420,-1185,3690},{-27254,-1442,3614},63},
+            {TEXT("Rim"),{-27778,-1002,3672},{-27720,-1290,3600},59},
+            {TEXT("Bed"),{-27234,-1490,4300},{-27234,-1489,3600},73},
+            {TEXT("Low"),{-27376,-1240,3624},{-27350,-1370,3601},57},
+            {TEXT("Leaf"),{-27376,-1286,3642},{-27351,-1366,3600},54},
+            {TEXT("Still"),{-27341,-1368,3664},{-27341,-1367,3600},63}
+        };
+        static_assert(UE_ARRAY_COUNT(DriftViews)==UE_ARRAY_COUNT(TreeViews));
         static_assert(UE_ARRAY_COUNT(RangeViews)==UE_ARRAY_COUNT(TreeViews));
         static const FWaterView StoneViews[]={
             {TEXT("Lip"),{-27981,-938,3621},{-28035,-920,3602},54},
@@ -3772,7 +3785,8 @@ void ACourtRunner::TakeProof(float Dt)
                 Pass({-28930,0,3695},0,TEXT(""));
             }
             const bool FanRange=Stage==492 && FParse::Param(FCommandLine::Get(),TEXT("JinCiYuanxingStudy"));
-            const auto& V=FanRange ? RangeViews[Offset/44] : Stage==492 ? TreeViews[Offset/44] :
+            const bool Drift=Stage==492 && FParse::Param(FCommandLine::Get(),TEXT("JinCiLuoxingStudy"));
+            const auto& V=Drift ? DriftViews[Offset/44] : FanRange ? RangeViews[Offset/44] : Stage==492 ? TreeViews[Offset/44] :
                 Offset<BaseFrames ? Views[Offset/44] : Offset<CopperEnd ?
                 CopperViews[(Offset-BaseFrames)/44] : StoneViews[(Offset-CopperEnd)/44];
             if (Offset%44==0) ArtCamera(V.Eye,V.Target,V.Fov);

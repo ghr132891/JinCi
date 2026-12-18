@@ -51,6 +51,7 @@ QUYING = line(1, "JC_SUHEN channels=3 traces=16 material=M_QuyingWater")
 CHENGLI = line(1, "JC_SUHEN channels=3 traces=16 material=M_ChengliWater")
 GAUGE = line(1, "JC_QUMING mesh=SM_Quming slots=2 collision=0 shadow=1")
 CHENTONG = line(1, "JC_CHENTONG sections=4 edges=6 pieces=318 triangles=17808 material=M_WenjinBrass invalid=0")
+LUOXING = line(1, "JC_LUOXING leaves=480 bank=80 vertices=18720 triangles=24000")
 YUANXING = line(1, "JC_YUANXING patch=1 full=100800 reduced=33600")
 QUSHI = line(1, "JC_QUSHI sections=4 stones=228 triangles=19152 material=M_XiliBank invalid=0")
 RUNPO = line(1, "JC_RUNPO slopes=228 triangles=5472 material=M_XiliBank invalid=0")
@@ -253,11 +254,11 @@ class GardenTest(unittest.TestCase):
 
     def log(self, body, rig="JC_PILGRIM mesh=SK_ShenTingMingche collision=0", columns=COLUMNS):
         path = check.PROOF / "route.txt"
-        body = body.replace("1173524", "1907890").replace("75156", "126108")
+        body = body.replace("1173524", "1931890").replace("75156", "126108")
         reeds = line(1,"JC_QUTAI beds=96 tufts=132 grains=144 triangles=75936") + line(1,"JC_SUIFENG grains=150 tufts=14") + line(1,"JC_YANJIE pockets=12") + line(1, "JC_TAIHEN joints=12") + line(1, "JC_JIANSHI_BEDS active=1") + line(1, "JC_YEJU stems=118 flowers=118 buds=118") + GRASS.replace("M_QiyeLeaf", "M_YejuLeaf").replace("2870","3010") + line(1, "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=174")
         reflection = SHOAL.replace("M_XiliWater", "M_QiuyingWater") + line(1, "JC_QIUYING pools=9 profile=1281x3 material=M_QiuyingWater")
         reflection+=line(1, "JC_JIANYE active=1 beds=10")
-        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (reflection + PAVING + CHENTONG + QUSHI + RUNPO + YUANXING + CHENGLI + GAUGE + ROOTS + reeds + SUIYING + CAST_GUI + ROOFS + LAMPS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
+        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (reflection + PAVING + CHENTONG + QUSHI + RUNPO + YUANXING + LUOXING + CHENGLI + GAUGE + ROOTS + reeds + SUIYING + CAST_GUI + ROOFS + LAMPS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
         return path
 
     def test_fan_range(self):
@@ -276,8 +277,19 @@ class GardenTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check.inspect_fan_range("gate", YUANXING + bad, travel=True)
 
-    def test_gate_fan_shoots(self):
+    def test_gate_ginkgo_drift(self):
         current = self.log(ROUTE).read_text()
+        args = dict(jianshi=True, taihen=True, yanjie=True, suifeng=True, qutai=True, taijing=True,
+                    shuxing=True, xingye=True, luoxing=True)
+        check.inspect_garden("gate", current, ("walk", "court"), **args)
+        for sample in (current.replace(LUOXING, ""), current.replace(LUOXING, LUOXING*2),
+                       current.replace("bank=80", "bank=79"), current.replace("vertices=18720", "vertices=18500"),
+                       current.replace("1931890", "1907890")):
+            with self.assertRaises(ValueError):
+                check.inspect_garden("gate", sample, ("walk", "court"), **args)
+
+    def test_gate_fan_shoots(self):
+        current = self.log(ROUTE).read_text().replace(LUOXING, "").replace("1931890", "1907890")
         args = dict(jianshi=True, taihen=True, yanjie=True, suifeng=True, qutai=True, taijing=True, shuxing=True)
         shoots = 14*5*4*3
         faces = 1803730 + shoots*(2*3*2 + 10*(10+2) - 8)
@@ -292,7 +304,7 @@ class GardenTest(unittest.TestCase):
         self.assertNotIn((10, 90720), totals)
 
     def test_gate_ginkgo(self):
-        current = self.log(ROUTE).read_text().replace("1907890", "1803730")
+        current = self.log(ROUTE).read_text().replace(LUOXING, "").replace("1931890", "1803730")
         args = dict(jianshi=True, taihen=True, yanjie=True, suifeng=True, qutai=True, taijing=True)
         delta = 14*5*(4*6 + (4*6-8)*14)
         previous = current.replace("1803730", str(1803730-delta))

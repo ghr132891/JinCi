@@ -20,6 +20,8 @@ namespace JinCiGarden
     // Each patch shares one vertex buffer per finish. Fine leaves disappear before the skyline.
     enum ELayer { Ground, Grove, Sprays, Bark, LayerCount };
     constexpr float Ranges[LayerCount]={4900.f,7600.f,12700.f,12700.f};
+    constexpr int32 DriftCount=480,DriftSteps=16;
+    constexpr int32 DriftVerticesPerLeaf=5+2*(DriftSteps+1),DriftFacesPerLeaf=2+3*DriftSteps;
     constexpr double Turn=6.283185307179586, Phyllotaxis=2.39996323;
     const FVector Up(0,0,1);
     FVector Rad(double T) { return FVector(FMath::Cos(T),FMath::Sin(T),0); }
@@ -46,6 +48,7 @@ namespace JinCiGarden
         uint32 RootMask=0;
         int32 JointRoots=0,JointBeds=0,Grains=0,TuftBeds=0;
         int32 ChannelBeds=0,ChannelTufts=0,ChannelFaces=0,ChannelGrains=0;
+        int32 Drift=0,Stranded=0,DriftVertices=0,DriftFaces=0;
         int32 RootFaces=0,BadRoots=0,Fans=0,Fringes=0,Litter=0,Seams=0,Rushes=0,Heads=0,Asters=0;
         void Reserve(int32 Vertices,int32 Indices)
         {
@@ -228,6 +231,7 @@ namespace JinCiGarden
             for (auto& Batch:Layer)
             {
                 Batch.Fans=Batch.Fringes=Batch.Litter=Batch.Seams=Batch.Rushes=Batch.Heads=Batch.Asters=0;
+                Batch.Drift=Batch.Stranded=Batch.DriftVertices=Batch.DriftFaces=0;
                 Batch.JointRoots=Batch.JointBeds=Batch.Grains=Batch.TuftBeds=0;
                 Batch.ChannelBeds=Batch.ChannelTufts=Batch.ChannelFaces=Batch.ChannelGrains=0;
                 Batch.DetailMeshes.Reset();
@@ -1709,6 +1713,86 @@ namespace JinCiGarden
                 const int32 Last=J+3*(Rows-1);
                 Out.Tri(Last,Tip,Last+1);
             }
+        }
+
+        // The channel traps leaves beyond its raised lip. Work in paving space
+        // with a private stream so the living canopy and planting never move.
+        void GinkgoDrift(const FVector& Tree)
+        {
+            FRandomStream Scatter(1741490);
+            auto Sample=[&](double Lo,double Hi){ return Lo+(Hi-Lo)*Scatter.FRand(); };
+            auto& Out=Layer[Ground];
+            const int32 First=Out.Section.ProcVertexBuffer.Num();
+            const int32 StartIndex=Out.Section.ProcIndexBuffer.Num();
+            constexpr uint32 Colours[]={0xFFCE49,0xEEAA2E,0xE18A20,0xFFD958,0xCB8C30,0xA76922,0xC6B142};
+            constexpr int32 Steps=DriftSteps;
+            for (int32 I=0;I<DriftCount;++I)
+            {
+                const bool Bank=I>=400;
+                FVector P;
+                if (Bank)
+                {
+                    const double Y=Sample(-215.,398.);
+                    P=Tree+FVector(-490.+Sample(-12.,14.)+9.*FMath::Sin(Y*.031),Y,0.);
+                }
+                else if (I>=320)
+                {
+                    const double T=Sample(0.,1.);
+                    P=Tree+FVector(-174.-289.*T,99.+165.*T+Sample(-52.,52.)+36.*FMath::Sin(7.*T),0.);
+                }
+                else
+                {
+                    const double A=I<220 ? (I%7)*Phyllotaxis+Sample(-.31,.31) : Sample(0.,Turn);
+                    const double R=108.+245.*FMath::Square(Scatter.FRand())+26.*FMath::Sin(3.*A);
+                    P=Tree+Rad(A)*R;
+                }
+                P.Z=Sample(.035,.082);
+                const double Bearing=Bank ? Sample(.74,2.36) : Sample(0.,Turn);
+                const FVector D=Rad(Bearing),S=Side(D);
+                const double L=Sample(4.45,7.25),Half=Sample(.81,1.17),Tilt=Sample(-.6,.6);
+                const double Lift=Sample(.033,.156),Cleft=Sample(.50,.86);
+                const auto Base=Dye(Colours[Scatter.RandHelper(UE_ARRAY_COUNT(Colours))])*
+                    float(Sample(.73,1.27)*(Bank ? .78 : 1.));
+                const FVector Stem=P-D*Sample(2.8,5.6)+S*(Tilt*.66)+Up*(.032-P.Z);
+                const int32 K=Out.Vertex(Stem-S*.063,Up,Base*.41f);
+                Out.Vertex(Stem+S*.063,Up,Base*.47f);
+                Out.Vertex(P+D*.18+S*.108,Up,Base*.77f);
+                Out.Vertex(P+D*.18-S*.108,Up,Base*.68f);
+                Out.Quad(K,K+3,K+2,K+1);
+                const int32 Root=Out.Vertex(P,Up,S,Base*.62f,-.5,.5);
+                // The inner arc stays intact below the notch. Both lobes curl up
+                // at different rates. Angle drives the veins of the dry leaf finish.
+                for (int32 J=0;J<=Steps;++J)
+                {
+                    const double U=2.*J/Steps-1.,A=U*Half;
+                    const FVector Ray=D*FMath::Cos(A)+S*FMath::Sin(A);
+                    const double Radius=J==Steps/2 ? Cleft :
+                        (1.-.23*U*U+.07*U*Tilt)*Sample(.943,1.039);
+                    // One rib rests on the stone. The opposite side rolls up.
+                    const double Bend=U+.75*Tilt;
+                    const double Curl=Lift*FMath::Square(Bend)*(J%2 ? 1.14 : .91);
+                    for (int32 Ring=0;Ring<2;++Ring)
+                    {
+                        const double T=Ring ? Radius : .38;
+                        const FVector Q=P+Ray*(L*T)+Up*(L*T*T*Curl);
+                        const FVector N=(Up-Ray*(2.*T*Curl)-Side(Ray)*(2.*Lift*T*Bend/Half)).GetSafeNormal();
+                        const FVector Tangent=FVector::CrossProduct(N,Ray).GetSafeNormal();
+                        const auto Tint=Ring ? Base*FLinearColor(.88f,.71f,.49f) : Base;
+                        Out.Vertex(Q,N,Tangent,Tint*float((J%2 ? .88 : 1.04)-.11*U*U),
+                                   -.5+.4*U*(Ring ? 1. : .5),.5+.46*U);
+                    }
+                    if (J)
+                    {
+                        const int32 B=Root+1+(J-1)*2;
+                        Out.Tri(Root,B,B+2);
+                        Out.Quad(B,B+1,B+3,B+2);
+                    }
+                }
+                ++Out.Drift;
+                if (Bank) ++Out.Stranded;
+            }
+            Out.DriftFaces=(Out.Section.ProcIndexBuffer.Num()-StartIndex)/3;
+            Out.DriftVertices=Out.Section.ProcVertexBuffer.Num()-First;
         }
 
         void PavingLeaf(FVector P,FVector D,double W,double Arch,FLinearColor C)
@@ -3756,6 +3840,7 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
     int32 JointBeds=0,Grains=0,TuftBeds=0;
     int32 ChannelBeds=0,ChannelTufts=0,ChannelFaces=0,ChannelGrains=0;
     int32 ChannelFull=0,ChannelFarFaces=0,FanFull=0,FanReduced=0;
+    int32 Drift=0,Stranded=0,DriftVertices=0,DriftFaces=0;
     int32 Triangles=0,RootFaces=0,BadRoots=0,Fans=0,Fringes=0,Litter=0,Seams=0,Rushes=0,Heads=0,Asters=0,GrassBatches=0;
     uint32 RootMask=0;
     const FTransform Space=GetActorTransform();
@@ -3778,6 +3863,10 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
         Fans+=Layers[Ground].Fans;
         Fringes+=Layers[Ground].Fringes;
         Litter+=Layers[Ground].Litter;
+        Drift+=Layers[Ground].Drift;
+        Stranded+=Layers[Ground].Stranded;
+        DriftVertices+=Layers[Ground].DriftVertices;
+        DriftFaces+=Layers[Ground].DriftFaces;
         Seams+=Layers[Ground].Seams;
         JointBeds+=Layers[Ground].JointBeds;
         Grains+=Layers[Ground].Grains;
@@ -3942,6 +4031,9 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
         ZoneName,int(MoveBuffers),*Pigments[0]->GetName());
     if (Approach)
     {
+        if (Style.Luoxing)
+            UE_LOG(LogTemp,Display,TEXT("JC_LUOXING leaves=%d bank=%d vertices=%d triangles=%d"),
+                Drift,Stranded,DriftVertices,DriftFaces);
         if (Style.Yuanxing)
             UE_LOG(LogTemp,Display,TEXT("JC_YUANXING patch=%d full=%d reduced=%d"),FanPatch,FanFull,FanReduced);
         if (Style.Yuantai)
@@ -3980,6 +4072,32 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
         if (Approach && Style.Qinglu)
         {
             int32 Invalid=0,Moving=0,Moss=0,DryVertices=0,Pinned=0,Corollas=0,SpikePins=0,SpikeVerts=0;
+            if (Style.Luoxing)
+            {
+                const auto* Patch=Patches[Ground].Get();
+                const auto& Vertices=Patches[Ground]->GetProcMeshSection(0)->ProcVertexBuffer;
+                const int32 First=Vertices.Num()-DriftCount*DriftVerticesPerLeaf;
+                int32 Bad=0,Contacts=0;
+                if (First<0 || Drift!=DriftCount || DriftVertices!=DriftCount*DriftVerticesPerLeaf ||
+                    DriftFaces!=DriftCount*DriftFacesPerLeaf || Patch->GetCollisionEnabled()!=ECollisionEnabled::NoCollision) ++Bad;
+                else for (int32 I=First;I<Vertices.Num();I+=DriftVerticesPerLeaf)
+                {
+                    double Low=10.;
+                    for (int32 J=0;J<DriftVerticesPerLeaf;++J)
+                    {
+                        const auto& V=Vertices[I+J];
+                        const FVector Q=Patch->GetComponentTransform().TransformPosition(V.Position);
+                        // The paving top is 3600 cm. Keep clear of the channel cap and the central road.
+                        if (Q.X<-27755. || Q.X>-26840. || Q.Y<-1880. || Q.Y>-1050. ||
+                            Q.Z<=3600. || Q.Z>3603. || V.Normal.Z<=0. || V.UV0.X>=0. || V.UV1.X>1.) ++Bad;
+                        if (J<5 && Q.Z>3600.09) ++Bad;
+                        if (J>=6 && J%2==0) Low=FMath::Min(Low,Q.Z-3600.);
+                    }
+                    if (Low<=.10) ++Contacts; else ++Bad;
+                }
+                Invalid+=Bad;
+                UE_LOG(LogTemp,Display,TEXT("JC_LUOXING_CHECK contacts=%d invalid=%d"),Contacts,Bad);
+            }
             auto VerifyGround=[&](const FProcMeshSection& Mesh)
             {
                 const auto& V=Mesh.ProcVertexBuffer;
@@ -4034,7 +4152,7 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
                     VerifyGround(*Patches[I]->GetProcMeshSection(J));
                     if (J && (SpikePins-Pins!=20 || SpikeVerts-Verts!=936)) ++Invalid;
                 }
-            if (DryVertices!=Litter*17 || Pinned!=6*Asters || Corollas!=910*Asters) ++Invalid;
+            if (DryVertices!=Litter*17+Drift*(DriftVerticesPerLeaf-4) || Pinned!=6*Asters || Corollas!=910*Asters) ++Invalid;
             const int32 Copies=Style.Yuantai ? 2 : Style.Qutai ? 1 : 0;
             if (SpikePins!=(Style.Yanjie ? 50 : 0)+Copies*120 ||
                 SpikeVerts!=(Style.Suifeng ? 3870 : Style.Yanjie ? 2160 : 0)+Copies*5616) ++Invalid;
@@ -4306,6 +4424,8 @@ namespace JinCiGarden
                 Gate.Verge({-29515,S*797,0},{0,1,0},356,S>0 ? 46 : 59);
                 Gate.Verge({-29644,S*960,0},{0,1,0},183,S>0 ? 39 : 33);
             }
+            // Keep the new vertices together at the end for the registered mesh check.
+            if (Slot==0 && Variant().Luoxing) Gate.GinkgoDrift({-27234,-1490,0});
         }
         else if (Slot==1 || Slot==4)
         {
@@ -4535,8 +4655,9 @@ void AGardenLife::PrepareWalk()
             const int32 Pads=Variant().Lianmai ? Groups*3 : 0;
             const int32 Feet=Variant().Puji ? Groups*4 : 0;
             const int32 Spikes=Groups && Variant().Pusui ? 9 : 0;
-            Layers[Ground].Reserve(Budget+1641*Groups+252*Pads+130*Feet+145*Spikes,
-                3*Budget+7008*Groups+1404*Pads+540*Feet+696*Spikes);
+            const int32 Leaves=Slot==0 && Variant().Luoxing ? DriftCount : 0;
+            Layers[Ground].Reserve(Budget+1641*Groups+252*Pads+130*Feet+145*Spikes+Leaves*DriftVerticesPerLeaf,
+                3*Budget+7008*Groups+1404*Pads+540*Feet+696*Spikes+3*Leaves*DriftFacesPerLeaf);
             const int32 Shrubs=Variant().Hanfang ? Size.Shrubs*4/3 : Size.Shrubs;
             const int32 NewSpurs=(Slot==7 && Variant().Xingshao) || (Slot==0 && Variant().Shuxing) ? 280 : 0;
             const int32 Shoots=Slot==0 && Variant().Xingye ? 840 : 0;
