@@ -3,22 +3,33 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [[ $# == 2 && $2 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ ]] ||
-    { echo 'Usage: bash Tools/gate_sky.sh images|bench|bake|fallback NEW_LABEL'; exit 2; }
-base="Saved/GateSky/$2"
+    { echo 'Usage: bash Tools/gate_sky.sh images|bench|bake|fallback|leaves|leaves-bench NEW_LABEL'; exit 2; }
+study=GateSky
+modeName=$1
+if [[ $1 == leaves* ]]; then
+    study=Chuye
+    case "$1" in leaves) modeName=images ;; leaves-bench) modeName=bench ;; *) exit 2 ;; esac
+fi
+base="Saved/$study/$2"
 E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
 ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 JINCI_PLAY_TOOLS=0
 source Tools/standalone.sh
-mkdir -p Saved/GateSky
+mkdir -p "Saved/$study"
 mkdir "$base"
 common=("$PWD/JinCi.uproject" /Game/Maps/L_JinCi_Detail "${jinci_standalone_args[@]}" -JinCiChuguangProbe
     -windowed -RenderOffscreen -ResX=1920 -ResY=1080 -novsync -nosound -unattended
     -NoSplash -NoLiveCoding -NoScreenMessages -stdout -FullStdOutLogOutput -ModelContextProtocolPort=8613)
-case "$1" in
+case "$modeName" in
     images)
         runs=(GateNew GateOld MenuOld MenuNew WaterNew WaterOld)
+        frames=(9 54 180 246)
+        if [[ $study == Chuye ]]; then
+            runs=(MenuNew GateNew GateOld MenuOld)
+            frames=(3 9 18 33 54 180 246)
+        fi
         cmds=r.TextureStreaming
-        for n in 9 54 180 246; do
+        for n in "${frames[@]}"; do
             cmds+=,
             for ((i=1;i<n;i++)); do cmds+="defer "; done
             cmds+="Shot filename=Frame$n -nosuffix"
@@ -36,23 +47,36 @@ case "$1" in
     *) exit 2 ;;
 esac
 for run in "${runs[@]}"; do
-    if pgrep -x UnrealEditor >/dev/null; then echo "Editor already running"; exit 1; fi
+    # Leave the project browser alone. Never run two game sessions together.
+    for pid in $(pgrep -x UnrealEditor || true); do
+        if [[ $(ps -p "$pid" -o command=) != "$ED" ]] ||
+            lsof -p "$pid" -Fn 2>/dev/null | grep -F "$PWD/Binaries/Mac/UnrealEditor-JinCi" >/dev/null; then
+            echo "Editor already running a project"
+            exit 1
+        fi
+    done
     view=()
     if [[ $run != Menu* ]]; then
         view+=(-JinCiCourt -JinCiQuantingBench -JinCiBench)
         if [[ $run == Water* ]]; then view+=(-JinCiHuilanBench); else view+=(-JinCiYuanxingBench); fi
     fi
-    if [[ $run == *Old* ]]; then view+=(-JinCiOldGateSky); fi
-    if [[ $1 != bench ]]; then mkdir "$base/$run"; view+=("-UserDir=$base/$run"); fi
+    if [[ $run == *Old* ]]; then
+        if [[ $study == Chuye ]]; then view+=(-JinCiOldChuye); else view+=(-JinCiOldGateSky); fi
+    fi
+    if [[ $modeName != bench ]]; then mkdir "$base/$run"; view+=("-UserDir=$base/$run"); fi
     if [[ $1 == bake ]]; then mkdir -p "$base/$run/Saved/GateSky"; fi
     log="$base/$run.log"
     echo "$run"
     "$ED" "${common[@]}" "${view[@]}" "${mode[@]}" >"$log" 2>&1 || { tail -12 "$log";exit 1; }
     grep -Fq 'LogExit: Exiting.' "$log"
     if grep -Eq 'JC_FAIL|: Error:|Fatal error:|Ensure condition failed|Failed to compile Material' "$log"; then exit 1; fi
-    if [[ $run == *New* ]]; then grep -F 'JC_GATE_SKY active=1' "$log"
+    if [[ $study == Chuye ]]; then
+        grep -Fq 'JC_GATE_SKY active=1' "$log"
+        if [[ $run == *New* ]]; then grep -F 'JC_CHUYE menu=' "$log"
+        elif grep -q 'JC_CHUYE menu=' "$log"; then exit 1; fi
+    elif [[ $run == *New* ]]; then grep -F 'JC_GATE_SKY active=1' "$log"
     elif grep -q 'JC_GATE_SKY active=' "$log"; then exit 1; fi
-    if [[ $1 == bench ]]; then
+    if [[ $modeName == bench ]]; then
         profile=$(sed -nE 's|^.*Writing CSV to file : .*/CSV/(Profile[[:alnum:]_().-]*\.csv)[[:space:]]*$|\1|p' "$log")
         [[ -n "$profile" && "$profile" != *$'\n'* ]]
         cp "$HOME/Library/Application Support/Epic/UnrealEngine/5.9/Saved/Profiling/CSV/$profile" "$base/$run.csv"
@@ -64,4 +88,4 @@ for run in "${runs[@]}"; do
         test -f "$base/$run/Saved/GateSky/Capture.jcsky"
     fi
 done
-if [[ $1 == bench ]]; then python3 -B Tools/frame_report.py --fixed-view "$base"/*.csv; fi
+if [[ $modeName == bench ]]; then python3 -B Tools/frame_report.py --fixed-view "$base"/*.csv; fi

@@ -26,7 +26,7 @@ public:
     bool Ready() const;
     void PrepareWalk();
 #if WITH_EDITOR
-    void PrepareMenuMaterials(const class UStaticMesh* Cypress) const;
+    void PrepareGateMaterials(const class UStaticMesh* Cypress, bool Menu);
 #endif
     void DiscardPreparedWalk() { PendingWalk.Reset(); }
     void Refresh(bool Approach, bool Enabled, bool Fast, FVector Eye, bool Trim);
@@ -39,6 +39,9 @@ public:
 private:
     bool EnsureZone(bool Approach, bool Fast, FVector Eye, bool Trim);
 
+    UMaterialInterface* WalkGrass();
+    UPROPERTY(Transient)
+    TObjectPtr<UMaterialInterface> GrassFinish;
     UPROPERTY()
     TArray<TObjectPtr<UMaterialInterface>> Pigments;
     UPROPERTY(Transient)

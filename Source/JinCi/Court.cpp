@@ -1658,15 +1658,13 @@ void ACourtRunner::BeginPlay()
         if (Testing) Stage=-1;
         else
         {
-#if WITH_EDITOR && PLATFORM_MAC
-            // Only the initial journey list, never a return through the side gate.
-            if (WalkIn && !FixedView && IsValid(Garden) && IsValid(NotesActor))
-                Garden->PrepareMenuMaterials(NotesActor->CypressMesh());
-#endif
             ListJourneys(false);
         }
     }
 #if WITH_EDITOR && PLATFORM_MAC
+    // One launch only. Ordinary side-gate returns never requeue finishes.
+    if (WalkIn && !Capturing && !Testing && IsValid(Garden) && IsValid(NotesActor))
+        Garden->PrepareGateMaterials(NotesActor->CypressMesh(),!FixedView && !FastStart);
     // Standalone frame zero can capture the sky before the first pawn tick.
     // Give completed assets one normal, time-limited update before that capture.
     // Never wait for unfinished jobs or override UE's normal recapture policy.

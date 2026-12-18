@@ -3966,6 +3966,18 @@ bool AGardenLife::Build()
     return Ready();
 }
 
+UMaterialInterface* AGardenLife::WalkGrass()
+{
+    const auto& Style=JinCiGarden::Variant();
+    if (!Style.Qinglu) return nullptr;
+    if (!GrassFinish)
+        GrassFinish=LoadObject<UMaterialInterface>(nullptr,
+            Style.Yeju ? TEXT("/Game/Yeju/M_YejuLeaf.M_YejuLeaf") :
+            Style.Puying ? TEXT("/Game/Puying/M_PuyingLeaf.M_PuyingLeaf") :
+            Style.Qiye ? TEXT("/Game/Qiye/M_QiyeLeaf.M_QiyeLeaf") : TEXT("/Game/Qinglu/M_QingluGrass.M_QingluGrass"));
+    return GrassFinish.Get();
+}
+
 bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
 {
     using namespace JinCiGarden;
@@ -3988,10 +4000,7 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
     double Generate=0.,Copy=0.,Registration=0.;
     double BedStart=FPlatformTime::Seconds();
     const auto& Style=Variant();
-    auto* Grass=Approach && Style.Qinglu ? LoadObject<UMaterialInterface>(nullptr,
-        Style.Yeju ? TEXT("/Game/Yeju/M_YejuLeaf.M_YejuLeaf") :
-        Style.Puying ? TEXT("/Game/Puying/M_PuyingLeaf.M_PuyingLeaf") :
-        Style.Qiye ? TEXT("/Game/Qiye/M_QiyeLeaf.M_QiyeLeaf") : TEXT("/Game/Qinglu/M_QingluGrass.M_QingluGrass")) : nullptr;
+    auto* Grass=Approach ? WalkGrass() : nullptr;
     const bool MoveBuffers=Style.Parallel && Approach;
     const bool Preselect=Approach && Style.Yuyin && Trim && !Fast;
     const double DistanceScale=Preselect ? WalkDistanceScale() : 1.;
@@ -4742,12 +4751,13 @@ namespace JinCiGarden
 }
 
 #if WITH_EDITOR
-void AGardenLife::PrepareMenuMaterials(const UStaticMesh* Cypress) const
+void AGardenLife::PrepareGateMaterials(const UStaticMesh* Cypress,bool Menu)
 {
-    // Request only the already loaded finishes in view. The editor game can
-    // otherwise draw the default grey material while waiting for first use.
+    // Direct entry can display the same trees before a menu has ever opened.
     if (!Initialized || !Cypress || !FApp::CanEverRender() || GIsEditor ||
         FParse::Param(FCommandLine::Get(),TEXT("JinCiOldCuise"))) return;
+    const bool Chuye=!FParse::Param(FCommandLine::Get(),TEXT("JinCiOldChuye"));
+    if (!Menu && !Chuye) return;
     const double Start=FPlatformTime::Seconds();
     int32 Queued=0;
     auto Request=[&](UMaterialInterface* Mat)
@@ -4759,11 +4769,22 @@ void AGardenLife::PrepareMenuMaterials(const UStaticMesh* Cypress) const
         }
     };
     for (const auto& Slot:Cypress->GetStaticMaterials()) Request(Slot.MaterialInterface.Get());
-    // The doorway also frames the companion canopy. Leave ground cover
-    // and the smaller procedural trunks on the normal first-use path.
+    // Retain the previous three-slot probe for direct comparisons.
     Request(Pigments[1].Get());
     UE_LOG(LogTemp,Display,TEXT("JC_CUISE slots=%d canopy=%s queued=%d submit_ms=%.3f"),
         Cypress->GetStaticMaterials().Num(),*Pigments[1]->GetName(),Queued,(FPlatformTime::Seconds()-Start)*1000.);
+    if (!Chuye) return;
+    // Individual ginkgo fans are Grove sections (leaf finish), separate
+    // from the Sprays canopy. Bark and grass share the first walking view.
+    const double Extra=FPlatformTime::Seconds();
+    Queued=0;
+    Request(Pigments[0].Get());
+    Request(Pigments[2].Get());
+    auto* Grass=WalkGrass();
+    Request(Grass);
+    UE_LOG(LogTemp,Display,TEXT("JC_CHUYE menu=%d fans=%s bark=%s grass=%s queued=%d submit_ms=%.3f"),
+        int(Menu),*Pigments[0]->GetName(),*Pigments[2]->GetName(),*GetNameSafe(Grass),Queued,
+        (FPlatformTime::Seconds()-Extra)*1000.);
 }
 #endif
 
