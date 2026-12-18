@@ -3,12 +3,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [[ $# == 2 && $2 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ ]] ||
-    { echo 'Usage: bash Tools/gate_sky.sh images|bench|bake|fallback|leaves|leaves-bench|branches|branches-bench|branches-reverse|boards-bench|boards-reverse|beams-bench|beams-reverse|casts-bench|casts-reverse NEW_LABEL'; exit 2; }
+    { echo 'Usage: bash Tools/gate_sky.sh images|bench|bake|fallback|leaves|leaves-bench|branches|branches-bench|branches-reverse|boards-bench|boards-reverse|beams-bench|beams-reverse|casts-bench|casts-reverse|helin-bench|helin-gate-reverse NEW_LABEL'; exit 2; }
 study=GateSky
 modeName=$1
 baseline=-JinCiOldGateSky
 case "$1" in
     leaves|leaves-bench) study=Chuye; baseline=-JinCiOldChuye ;;
+    helin-bench|helin-gate-reverse) study=Helin; baseline=-JinCiOldHelin ;;
     casts-bench|casts-reverse) study=Fangying; baseline=-JinCiOldFangying ;;
     beams-bench|beams-reverse) study=Caifang; baseline=-JinCiOldCaifang ;;
     boards-bench|boards-reverse) study=Yunbian; baseline=-JinCiOldYunbian ;;
@@ -16,7 +17,7 @@ case "$1" in
 esac
 case "$1" in
     leaves|branches) modeName=images ;;
-    leaves-bench|branches-bench|branches-reverse|boards-bench|boards-reverse|beams-bench|beams-reverse|casts-bench|casts-reverse) modeName=bench ;;
+    leaves-bench|branches-bench|branches-reverse|boards-bench|boards-reverse|beams-bench|beams-reverse|casts-bench|casts-reverse|helin-bench|helin-gate-reverse) modeName=bench ;;
 esac
 base="Saved/$study/$2"
 E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
@@ -62,7 +63,7 @@ for run in "${runs[@]}"; do
     # Leave the project browser alone. Never run two game sessions together.
     for pid in $(pgrep -x UnrealEditor || true); do
         if [[ $(ps -p "$pid" -o command=) != "$ED" ]] ||
-            lsof -p "$pid" -Fn 2>/dev/null | grep -F "$PWD/Binaries/Mac/UnrealEditor-JinCi" >/dev/null; then
+            lsof -p "$pid" -Fn 2>/dev/null | grep -F "$PWD/Binaries/Mac/" |grep UnrealEditor-JinCi >/dev/null; then
             echo "Editor already running a project"
             exit 1
         fi
@@ -70,15 +71,20 @@ for run in "${runs[@]}"; do
     view=()
     if [[ $run != Menu* ]]; then
         view+=(-JinCiCourt -JinCiQuantingBench -JinCiBench)
-        if [[ $study == Yunbian || $study == Caifang || $study == Fangying ]]; then view+=(-JinCiWenjinBench)
+        if [[ $study == Yunbian || $study == Caifang || $study == Fangying || $1 == helin-bench ]]; then view+=(-JinCiWenjinBench)
         elif [[ $run == Water* ]]; then view+=(-JinCiHuilanBench)
         else view+=(-JinCiYuanxingBench); fi
     fi
+    if [[ $study == Fangying ]]; then view+=(-JinCiOldHelin); fi
     if [[ $study == Xingzhi ]]; then view+=(-JinCiOldYunbian); fi
     if [[ $study == Yunbian ]]; then view+=(-JinCiOldCaifang); fi
     if [[ $study == Caifang ]]; then view+=(-JinCiOldFangying); fi
     if [[ $run == *Old* ]]; then
         view+=("$baseline")
+    fi
+    # Optionally hold mesh compilation constant to isolate the batch itself.
+    if [[ $study == Helin && ( $run == *New* || ${JINCI_HELIN_CONTROL:-0} == 1 ) ]]; then
+        view+=(-AsyncStaticMeshCompilation=0)
     fi
     if [[ $modeName != bench ]]; then mkdir "$base/$run"; view+=("-UserDir=$base/$run"); fi
     if [[ $1 == bake ]]; then mkdir -p "$base/$run/Saved/GateSky"; fi
@@ -87,7 +93,13 @@ for run in "${runs[@]}"; do
     "$ED" "${common[@]}" "${view[@]}" "${mode[@]}" >"$log" 2>&1 || { tail -12 "$log";exit 1; }
     grep -Fq 'LogExit: Exiting.' "$log"
     if grep -Eq 'JC_FAIL|: Error:|Fatal error:|Ensure condition failed|Failed to compile Material' "$log"; then exit 1; fi
-    if [[ $study == Yunbian || $study == Caifang || $study == Fangying ]]; then
+    if [[ $study == Helin ]]; then
+        batch=1
+        if [[ $run == *Old* ]]; then batch=0; fi
+        grep -F "JC_HELIN batch=$batch patches=40 " "$log" |cut -c49-
+        grep -Fq 'JC_BENCH point=springs input=0 save=0' "$log"
+        grep -Fq 'JC_FANGYING x=-18800 cores=5 ' "$log"
+    elif [[ $study == Yunbian || $study == Caifang || $study == Fangying ]]; then
         grep -Fq 'JC_ART_CAMERA eye=X=-20730.000 Y=-56.000 Z=3780.000 target=X=-18990.000 Y=0.000 Z=3764.000 fov=69.0' "$log"
         grep -Fq 'JC_BENCH point=springs input=0 save=0' "$log"
         if [[ $study == Caifang ]]; then

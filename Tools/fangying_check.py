@@ -26,12 +26,12 @@ def check_cast(log,proxy):
             'walkway or vegetation changed')
 
 
-def images(base):
+def images(base,*,same_shadows=False):
     import numpy as np
     from PIL import Image
     def load(side):
         log=(base/(side+'.log')).read_text(errors='replace')
-        check_cast(log,side=='after')
+        check_cast(log,same_shadows or side=='after')
         return verify_log(log,True,views=SHOTS,frames=AT,stamp='JC_CAIFANG_END frames=12')
     require(load('before')==load('after'),'unmatched cameras or geometry')
     for name in SHOTS:

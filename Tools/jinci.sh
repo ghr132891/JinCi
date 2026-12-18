@@ -16,7 +16,13 @@ case "${2:-detail}" in
 esac
 mkdir -p "$output"
 case "${1:-help}" in
-  play|court|palace|rafters|sanctum|archive|endings|test|sneak|proof) source Tools/standalone.sh ;;
+  play|court|palace|rafters|sanctum|archive|endings|test|sneak|proof)
+    source Tools/standalone.sh
+    # Opt in only for a standalone detail-map session. Synchronous compilation
+    # can improve the first playable frames but lengthens uncooked map loading.
+    if [[ $level == /Game/Maps/L_JinCi_Detail && ${JINCI_BATCH_GARDEN:-0} == 1 && ${JINCI_PLAY_TOOLS:-0} != 1 ]]; then
+      jinci_standalone_args+=(-AsyncStaticMeshCompilation=0)
+    fi ;;
 esac
 # The Mac editor may initialize with all shadows disabled. Match the game in detail previews.
 preview=''

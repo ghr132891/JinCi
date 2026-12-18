@@ -6,12 +6,17 @@
 #include "NorthBank.h"
 #include "Tasks/Task.h"
 #include "HAL/PlatformTime.h"
+#include "Misc/App.h"
 #if !UE_BUILD_SHIPPING
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #endif
 #include "Materials/MaterialInterface.h"
 #include "Engine/StaticMesh.h"
+#include "Components/ActorComponent.h"
+#if WITH_EDITOR
+#include "StaticMeshCompiler.h"
+#endif
 #include "ProceduralMeshComponent.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -4057,6 +4062,20 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
     const bool Preselect=Approach && Style.Yuyin && Trim && !Fast;
     const double DistanceScale=Preselect ? WalkDistanceScale() : 1.;
     int32 InitialCasters=0,Deferred=0;
+    // Populate all sections on the game thread as before. Let the engine
+    // decide how to add the visible primitives to the scene as one batch.
+    TOptional<FRegisterComponentContext> Batch;
+    bool CanBatch=Approach && Style.Helin && MoveBuffers && FApp::ShouldUseThreadingForPerformance();
+#if WITH_EDITOR
+    // UE's registration context falls back to serial work under async
+    // static mesh compilation. Keep the immediate path there (including PIE).
+    if (CanBatch && FStaticMeshCompilingManager::Get().IsAsyncStaticMeshCompilationEnabled())
+        CanBatch=false;
+#endif
+    if (CanBatch) Batch.Emplace(GetWorld());
+#if !UE_BUILD_SHIPPING
+    double Submit=0.,Flush=0.;
+#endif
     auto Finish=[&](FLayers& Layers,double Height)
     {
         Rushes+=Layers[Ground].Rushes;
@@ -4185,8 +4204,16 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
                 Patch->SetVisibility(false);
                 ++Deferred;
             }
-            Patch->RegisterComponent();
-            Registration+=FPlatformTime::Seconds()-RegisterStart;
+#if !UE_BUILD_SHIPPING
+            const double SubmitStart=FPlatformTime::Seconds();
+#endif
+            if (Batch) Patch->RegisterComponentWithWorld(GetWorld(),&Batch.GetValue());
+            else Patch->RegisterComponent();
+            const double RegisteredAt=FPlatformTime::Seconds();
+            Registration+=RegisteredAt-RegisterStart;
+#if !UE_BUILD_SHIPPING
+            Submit+=RegisteredAt-SubmitStart;
+#endif
             if (Approach && Caster) WalkCasters.Add(Patches.Num());
             Patches.Add(Patch);
         }
@@ -4211,6 +4238,18 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
     }
     else if (Approach) PlantWalk(Finish);
     else PlantCourt(Finish);
+    if (Batch)
+    {
+        // Flush before validating, changing LOD or exposing the walk to play.
+        // Include the entire flush in register_ms on both timing paths.
+        const double FlushStart=FPlatformTime::Seconds();
+        Batch->Process();
+        const double Elapsed=FPlatformTime::Seconds()-FlushStart;
+        Registration+=Elapsed;
+#if !UE_BUILD_SHIPPING
+        Flush=Elapsed;
+#endif
+    }
     const bool Valid=Registered(Patches,Expected);
     const double Total=FPlatformTime::Seconds()-Start;
     const TCHAR* ZoneName=Approach ? TEXT("walk") : TEXT("court");
@@ -4221,6 +4260,11 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
     if (Approach)
         UE_LOG(LogTemp,Display,TEXT("JC_YUYIN staged=%d casts=%d deferred=%d"),
             int(Preselect),InitialCasters,Deferred);
+#if !UE_BUILD_SHIPPING
+    if (Approach)
+        UE_LOG(LogTemp,Display,TEXT("JC_HELIN batch=%d patches=%d deferred=%d setup_ms=%.3f submit_ms=%.3f flush_ms=%.3f"),
+            int(Batch.IsSet()),Patches.Num(),Deferred,(Registration-Submit-Flush)*1000.,Submit*1000.,Flush*1000.);
+#endif
     if (Prepared)
     {
         // Wall clock includes concurrent approach setup and time until the

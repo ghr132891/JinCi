@@ -1,8 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-[[ ($# == 1 || ($# == 2 && ($2 == chengli || $2 == chentong || $2 == qushi || $2 == runpo || $2 == shuxing || $2 == xingye || $2 == piaoxing || $2 == huilan || $2 == luoxing || $2 == yuanxing || $2 == xingzhi || $2 == yunbian || $2 == caifang || $2 == fangying))) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,60}$ ]] ||
-    { echo "Usage: bash Tools/quying_study.sh NEW_LABEL [chengli|chentong|qushi|runpo|shuxing|xingye|yuanxing|xingzhi|yunbian|caifang|fangying|luoxing|piaoxing|huilan]"; exit 2; }
+[[ ($# == 1 || ($# == 2 && ($2 == chengli || $2 == chentong || $2 == qushi || $2 == runpo || $2 == shuxing || $2 == xingye || $2 == piaoxing || $2 == huilan || $2 == luoxing || $2 == yuanxing || $2 == xingzhi || $2 == yunbian || $2 == caifang || $2 == fangying || $2 == helin))) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,60}$ ]] ||
+    { echo "Usage: bash Tools/quying_study.sh NEW_LABEL [chengli|chentong|qushi|runpo|shuxing|xingye|yuanxing|xingzhi|yunbian|caifang|fangying|helin|luoxing|piaoxing|huilan]"; exit 2; }
 series=Quying
 view=(-JinCiQuyingStudy -JinCiOldQutai)
 stamp='JC_QUYING_END frames=34'
@@ -23,7 +23,9 @@ case ${2:-} in
         stamp='JC_SHUXING_END frames=33'; seconds=19 ;;
     luoxing) series=Luoxing; view=(-JinCiShuxingStudy -JinCiLuoxingStudy -JinCiVerifyBeds -JinCiOldPiaoxing)
         stamp='JC_SHUXING_END frames=33'; seconds=19 ;;
-    fangying) series=Fangying; view=(-JinCiYunbianStudy -JinCiCaifangStudy)
+    helin) series=Helin; view=(-JinCiYunbianStudy -JinCiCaifangStudy -JinCiVerifyBeds)
+        stamp='JC_CAIFANG_END frames=12'; seconds=22 ;;
+    fangying) series=Fangying; view=(-JinCiYunbianStudy -JinCiCaifangStudy -JinCiOldHelin)
         stamp='JC_CAIFANG_END frames=12'; seconds=22 ;;
     caifang) series=Caifang; view=(-JinCiYunbianStudy -JinCiCaifangStudy -JinCiOldFangying)
         stamp='JC_CAIFANG_END frames=12'; seconds=22 ;;
@@ -47,18 +49,21 @@ for run in after before; do
     # Leave the project browser alone. Never run two game sessions together.
     for pid in $(pgrep -x UnrealEditor || true); do
         if [[ $(ps -p "$pid" -o command=) != "$ED" ]] ||
-            lsof -p "$pid" -Fn 2>/dev/null | grep -F "$PWD/Binaries/Mac/UnrealEditor-JinCi" >/dev/null; then
+            lsof -p "$pid" -Fn 2>/dev/null | grep -F "$PWD/Binaries/Mac/" |grep UnrealEditor-JinCi >/dev/null; then
             echo "Editor already running a project"
             exit 1
         fi
     done
-    old=""
-    if [[ $run == before ]]; then old="-JinCiOld$series"; fi
+    profile=("${view[@]}")
+    if [[ $run == before ]]; then profile+=("-JinCiOld$series"); fi
+    if [[ $series == Helin && ( $run == after || ${JINCI_HELIN_CONTROL:-0} == 1 ) ]]; then
+        profile+=(-AsyncStaticMeshCompilation=0)
+    fi
     log="$base/$run.log"
     mkdir "$base/$run"
     echo "$run"
     "$ED" "$PWD/JinCi.uproject" /Game/Maps/L_JinCi_Detail "${jinci_standalone_args[@]}" \
-        ${old:+"$old"} "-UserDir=$base/$run" -windowed -JinCiPortraits "${view[@]}" \
+        "-UserDir=$base/$run" -windowed -JinCiPortraits "${profile[@]}" \
         -benchmark -fps=30 -seconds="$seconds" -ResX=1400 -ResY=850 -RenderOffscreen \
         '-ini:Engine:[DevOptions.Shaders]:bAllowAsynchronousShaderCompiling=False' \
         -nosound -unattended -NoSplash -NoLiveCoding -NoScreenMessages -stdout \
