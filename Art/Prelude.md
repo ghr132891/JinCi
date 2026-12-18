@@ -8,6 +8,68 @@
 | `/Game/Prelude/SM_Rubbing` | 54.87 × 91.72 × 86 | 9,926 | 4 |
 | `/Game/Prelude/SM_Cypress` | 987.50 × 881.05 × 1600 | 6,984 | 2 |
 
+## 1.182 云匾 · 山门与水镜台
+
+从山门望向水镜台，两块匾上的笔画过去都是等粗的圆柱。现在从门前仰看，能看到“晋”字横画起笔收窄、末端挑起。走到戏台前，同一块匾上的“水镜台”三字横跨檐下阴影与日照，字面用暖白，倒角露出金色。
+
+### 参考与取舍
+
+[西安美术学院的晋祠考察记录](https://shilun.xafa.edu.cn/info/1036/6728.htm)介绍了戏台正额的题字。[《京、冀、晉翰墨文化攬勝（下）》图二五](https://cc.org.tw/ccorgtw/wp-content/uploads/pdf/86.pdf#page=63)记述了水镜台匾上浅色笔画与深底的对比及外围金龙。这里选用了深底白字，山门仍为金字。两块匾沿用游戏里的简体字和从左至右的读序，边饰改用与游戏水纹呼应的卷云和水滴。字形自行设计，未摹刻题字原迹。造型、尺寸和朝向均服从现有关卡。
+
+### 模型与接入
+
+[Blender 源文件](JinCi_Yunbian.blend)将两件模型上下错开放置供查看。每件模型的局部原点仍在原匾中心，面向 −X。宽 558、高 168、总厚约 44.31 厘米。[生成脚本](../Tools/yunbian.py)把笔路的中心与宽度一起插值，沿曲线扫出七点截面。笔画根部嵌进木板，字面中间微微隆起。木框沿四角折返，分层压住铜线，角部加折铜件和钉头。复用鱼沼的木纹和氧化铜材质，颜色写入顶点，每件两个材质分区。
+
+| UE 静态网格 | 相对步道原点的中心，厘米 | LOD0 三角面 |
+| --- | --- | ---: |
+| [SM_YunbianGate](../Content/Yunbian/SM_YunbianGate.uasset) | (−29702, 0, 519) | 10,454 |
+| [SM_YunbianStage](../Content/Yunbian/SM_YunbianStage.uasset) | (−19370, 0, 587) | 11,218 |
+
+[步道生成](../Source/JinCi/TempleWalk.cpp)只改两个具名门口。新模型各投射自身阴影，无碰撞、不生成重叠事件、不参与导航。缺少模型或任一材质时沿用旧版几何。开发参数 `-JinCiOldYunbian` 可恢复旧匾。步道实例统计从 4,386 降到 4,312，另外新增两个独立静态网格组件。136 处支撑、40 批前院植被、教学浅池的铜边与倒字石板保留。水面的预制环境倒影没有重新烘焙。
+
+### 实机对照
+
+2026 年 12 月 18 日，UE 5.9 Mac Development，Metal。两版分别启动游戏，独立用户目录，1400 × 850 固定 30 帧。每版两张玩家画面和六张固定镜头。首版“水”的撇尖挨着云纹，细铜线的正面朝向也有误。定稿缩短戏台两侧云纹、收拢字距并反转铜线截面的绕序。从斜侧和框角近景复核。
+
+[实机检查](../Tools/yunbian_check.py)对每个字的中央区域取 RGB 平均值，再取第 95 与第 25 百分位之差，量程 0–255。山门“晋、祠”分别为 160、172，水镜台“水、镜、台”分别为 199、180、187。只检查玩家机位下字面和底色的亮度区分，不能单凭此数判断字形。图像第 360 行至底部覆盖人物、纸偶和浅池等区域，两版逐通道平均绝对差在山门为 0.0400，水镜台为 0.0085。
+
+完整流程另验收了 41 张截图、两条路线、写入与恢复两个独立存档进程及四种终战。220 项 Python 离线测试及序章、量泉和树冠视距三组 C++ 测试通过。资源导入和重启回读均为零错误、零警告。未制作发行包。
+
+### 固定镜头帧耗时
+
+从浅池前的石道向水镜台看，1920 × 1080，视场角 69°。使用 Mac 开发版独立游戏进程，关闭垂直同步和帧率上限，期间不截图、不写入存档。按旧、新、新、旧顺序各启动一次。每次采集 520 帧，从 0 编号，去掉前 120 帧。每版合并 800 帧计算均值及最近秩 P95，包含预热后所有慢帧。
+
+| 版本 | 平均帧耗时 | P95 | 最慢帧 | 超过 30 毫秒 |
+| --- | ---: | ---: | ---: | ---: |
+| 1.181 | 24.97 毫秒 | 27.03 毫秒 | 56.03 毫秒 | 2 帧 |
+| 1.182 | 24.67 毫秒 | 26.58 毫秒 | 33.11 毫秒 | 1 帧 |
+
+四次启动的第 2 帧都超过 90 毫秒，仍需排查启动阶段。预热后平均差为 0.30 毫秒，和两次新版测量之间的波动相近。此处只验证水镜台固定镜头，不推断整个关卡提速。
+
+### 未处理的长梁彩绘
+
+沿石道向戏台看的 `BoardAvenue` 机位仍能看到两层屋檐之间的长梁彩绘呈横向色带。取画面左上为原点，截取 x 320–1079、y 122–145 的区域，比较相邻像素的 RGB 平均绝对差。两版均为横向 0.98、纵向 9.52。这个窗口比对的是同机位纹理方向，不能用作其他材质的质量阈值。后续应优先核对 `TempleWalk.cpp` 中长 3157 厘米的上层彩梁和门前横枋的贴图比例，保留柱头、铜边和匾额的安装位置。
+
+### 复现
+
+仓库已含网格和源文件。按需从源代码重建时，Blender 默认只写入 `Saved/Yunbian/mesh`。加 `-- --publish` 只在源文件缺失时写入 Art。UE 脚本默认只读核对，仅在补入缺失网格时追加 `-JinCiYunbianApply`，已存在的网格会保留。对照脚本使用未用过的目录名，Python 图像检查需要 NumPy 和 Pillow。
+
+```sh
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 -P Tools/yunbian.py
+E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
+ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+"$ED" "$PWD/JinCi.uproject" -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail \
+    -run=pythonscript -script="$PWD/Tools/yunbian_import.py" \
+    '-ini:Engine:[ConsoleVariables]:Interchange.FeatureFlags.Import.FBX=False' \
+    -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+bash Tools/quying_study.sh PairA yunbian
+python3 -B Tools/yunbian_check.py Saved/Yunbian/PairA
+bash Tools/gate_sky.sh boards-bench BenchA
+for side in Old New; do
+    python3 -B Tools/frame_report.py --fixed-view --pool Saved/Yunbian/BenchA/Gate"$side"*.csv
+done
+```
+
 ## 1.162 渠铭 · 山门石尺
 
 沿石道走到第一道浅渠，石尺立在左手边的拓印台旁。从石道正面能读到刻度，转到卷轴一侧仍能看见两道墨迹。它们相隔 13 厘米，与手记「渠尺没动。墨线向上多走了一格。」对应。石尺是围绕晋祠水系设计的游戏道具，尺寸与纹饰均为本作设定。

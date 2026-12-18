@@ -1256,6 +1256,33 @@ void ATempleWalk::Build()
         }
         if (End) Place(Doors,{X+62,0,313},{1.46,1.44,1.02});
         const double Face=X-Depth-118, Top=H-8;
+        // Only the two named entrances use carved boards. Retain the plain
+        // gate and individual stroke fallback for legacy or incomplete installs.
+        if (!End && Style.Yunbian)
+        {
+            const TCHAR* Path=Theatre ? TEXT("/Game/Yunbian/SM_YunbianStage.SM_YunbianStage") :
+                TEXT("/Game/Yunbian/SM_YunbianGate.SM_YunbianGate");
+            auto* Board=LoadObject<UStaticMesh>(nullptr,Path);
+            if (Board && Board->GetStaticMaterials().Num()==2 && Board->GetMaterial(0) && Board->GetMaterial(1))
+            {
+                auto* Sign=NewObject<UStaticMeshComponent>(this);
+                Sign->SetupAttachment(RootComponent);
+                Sign->SetMobility(EComponentMobility::Movable);
+                Sign->SetStaticMesh(Board);
+                Sign->SetCanEverAffectNavigation(false);
+                Sign->SetGenerateOverlapEvents(false);
+                Sign->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+                Sign->SetRelativeTransform(FTransform(Base+FVector(Face,0,Top)).GetRelativeTransform(Space));
+                Sign->RegisterComponent();
+                Parts.Add(Sign);
+#if !UE_BUILD_SHIPPING
+                UE_LOG(LogTemp,Display,TEXT("JC_YUNBIAN mesh=%s x=%.0f z=%.0f slots=%d collision=%d shadow=%d"),
+                    *Board->GetName(),Face,Top,Sign->GetNumMaterials(),
+                    int(Sign->GetCollisionEnabled()),int(Sign->CastShadow));
+#endif
+                return;
+            }
+        }
         Box({Face,0,Top},{39,548,162},Ink);
         for (double S : {-1.,1.})
         {

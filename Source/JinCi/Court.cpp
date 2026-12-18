@@ -1084,7 +1084,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiYuantaiStudy")) ? 489 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiYunbianStudy")) ? 493 :
+            FParse::Param(FCommandLine::Get(),TEXT("JinCiYuantaiStudy")) ? 489 :
             FParse::Param(FCommandLine::Get(),TEXT("JinCiQutaiStudy")) ? 488 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiShuxingStudy")) ? 492 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiQushiStudy")) ? 491 :
@@ -3715,6 +3716,58 @@ void ACourtRunner::TakeProof(float Dt)
         {
             UE_LOG(LogTemp,Display,TEXT("%s"),Stage==489 ? TEXT("JC_YUANTAI_END frames=17") : TEXT("JC_QUTAI_END frames=23"));
             FPlatformMisc::RequestExit(false);
+        }
+        return;
+    }
+    if (Stage==493)
+    {
+        // Keep the default player cameras first, before using a detached view.
+        struct FBoardView { const TCHAR* Label; FVector Eye,Target; float Fov; };
+        static const FBoardView Views[]={
+            {TEXT("Gate"),{-30300,0,4050},{-29722,0,4119},58},
+            {TEXT("GateSide"),{-30020,417,3930},{-29722,96,4119},55},
+            {TEXT("Rail"),{-29871,-243,4053},{-29722,-213,4120},46},
+            {TEXT("Avenue"),{-22400,0,3770},{-19370,0,3970},66},
+            {TEXT("Stage"),{-19948,0,4118},{-19390,0,4187},58},
+            {TEXT("StageSide"),{-19850,-578,3840},{-19390,0,4187},44}
+        };
+        const int Frame=TestInput++;
+        auto* PC=CastChecked<APlayerController>(Controller);
+        if (!Frame)
+        {
+            ReturnToStart(true);
+            OpenApproach(false);
+            PC->SetViewTarget(this);
+        }
+        if (Frame==60)
+        {
+            Pass({-20450,0,3600},0,TEXT(""));
+            MessageFor=0;
+            PC->SetViewTarget(this);
+            PC->SetControlRotation(FRotator(1,0,0));
+        }
+        if (Frame==120)
+        {
+            if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+            Pass({-21100,0,3695},0,TEXT(""));
+        }
+        const int Index=(Frame-120)/45;
+        if (Frame>=120 && Index>=UE_ARRAY_COUNT(Views))
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_YUNBIAN_END frames=8"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        if (Frame>=120 && (Frame-120)%45==0)
+        {
+            const auto& V=Views[Index];
+            ArtCamera(V.Eye,V.Target,V.Fov);
+        }
+        if (Frame==54 || Frame==114 || (Frame>=120 && (Frame-120)%45==39))
+        {
+            const TCHAR* Name=Frame==54 ? TEXT("Mountain") : Frame==114 ? TEXT("WaterStage") : Views[Index].Label;
+            UE_LOG(LogTemp,Display,TEXT("JC_YUNBIAN_VIEW shot=%s frame=%d"),Name,Frame);
+            FScreenshotRequest::RequestScreenshot(FString(TEXT("Board"))+Name,false,false);
         }
         return;
     }

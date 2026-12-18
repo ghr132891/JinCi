@@ -3,17 +3,18 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [[ $# == 2 && $2 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ ]] ||
-    { echo 'Usage: bash Tools/gate_sky.sh images|bench|bake|fallback|leaves|leaves-bench|branches|branches-bench|branches-reverse NEW_LABEL'; exit 2; }
+    { echo 'Usage: bash Tools/gate_sky.sh images|bench|bake|fallback|leaves|leaves-bench|branches|branches-bench|branches-reverse|boards-bench|boards-reverse NEW_LABEL'; exit 2; }
 study=GateSky
 modeName=$1
 baseline=-JinCiOldGateSky
 case "$1" in
     leaves|leaves-bench) study=Chuye; baseline=-JinCiOldChuye ;;
+    boards-bench|boards-reverse) study=Yunbian; baseline=-JinCiOldYunbian ;;
     branches|branches-bench|branches-reverse) study=Xingzhi; baseline=-JinCiOldXingzhi ;;
 esac
 case "$1" in
     leaves|branches) modeName=images ;;
-    leaves-bench|branches-bench|branches-reverse) modeName=bench ;;
+    leaves-bench|branches-bench|branches-reverse|boards-bench|boards-reverse) modeName=bench ;;
 esac
 base="Saved/$study/$2"
 E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
@@ -45,7 +46,7 @@ case "$modeName" in
         mode=(-benchmark -fps=30 -seconds=9 "-ExecCmds=$cmds") ;;
     bench)
         runs=(GateOld1 GateNew1 GateNew2 GateOld2)
-        if [[ $1 == branches-reverse ]]; then runs=(GateNew1 GateOld1 GateOld2 GateNew2); fi
+        if [[ $1 == branches-reverse || $1 == boards-reverse ]]; then runs=(GateNew1 GateOld1 GateOld2 GateNew2); fi
         mode=("-ExecCmds=t.MaxFPS 0" -csvCaptureFrames=520 -csvCompression=0 -ExitAfterCsvProfiling) ;;
     fallback)
         runs=(GateDisabled)
@@ -67,8 +68,11 @@ for run in "${runs[@]}"; do
     view=()
     if [[ $run != Menu* ]]; then
         view+=(-JinCiCourt -JinCiQuantingBench -JinCiBench)
-        if [[ $run == Water* ]]; then view+=(-JinCiHuilanBench); else view+=(-JinCiYuanxingBench); fi
+        if [[ $study == Yunbian ]]; then view+=(-JinCiWenjinBench)
+        elif [[ $run == Water* ]]; then view+=(-JinCiHuilanBench)
+        else view+=(-JinCiYuanxingBench); fi
     fi
+    if [[ $study == Xingzhi ]]; then view+=(-JinCiOldYunbian); fi
     if [[ $run == *Old* ]]; then
         view+=("$baseline")
     fi
@@ -79,7 +83,13 @@ for run in "${runs[@]}"; do
     "$ED" "${common[@]}" "${view[@]}" "${mode[@]}" >"$log" 2>&1 || { tail -12 "$log";exit 1; }
     grep -Fq 'LogExit: Exiting.' "$log"
     if grep -Eq 'JC_FAIL|: Error:|Fatal error:|Ensure condition failed|Failed to compile Material' "$log"; then exit 1; fi
-    if [[ $study == Xingzhi ]]; then
+    if [[ $study == Yunbian ]]; then
+        grep -Fq 'JC_ART_CAMERA eye=X=-20730.000 Y=-56.000 Z=3780.000 target=X=-18990.000 Y=0.000 Z=3764.000 fov=69.0' "$log"
+        grep -Fq 'JC_BENCH point=springs input=0 save=0' "$log"
+        if [[ $run == *New* ]]; then
+            for mesh in Gate Stage; do grep -Fq "JC_YUNBIAN mesh=SM_Yunbian$mesh " "$log"; done
+        elif grep -q 'JC_YUNBIAN mesh=' "$log"; then exit 1; fi
+    elif [[ $study == Xingzhi ]]; then
         grep -Fq 'JC_GATE_SKY active=1' "$log"
         grep -Fq 'JC_CHUYE menu=0' "$log"
         grep -F 'JC_YUANXING_LOD far=1 reset=1 x=-29460 y=-1360 fov=83.0' "$log"
