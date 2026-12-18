@@ -1,8 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-[[ ($# == 1 || ($# == 2 && ($2 == chengli || $2 == chentong || $2 == qushi))) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,60}$ ]] ||
-    { echo "Usage: bash Tools/quying_study.sh NEW_LABEL [chengli|chentong|qushi]"; exit 2; }
+[[ ($# == 1 || ($# == 2 && ($2 == chengli || $2 == chentong || $2 == qushi || $2 == runpo))) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,60}$ ]] ||
+    { echo "Usage: bash Tools/quying_study.sh NEW_LABEL [chengli|chentong|qushi|runpo]"; exit 2; }
 series=Quying
 view=(-JinCiQuyingStudy -JinCiOldQutai)
 stamp='JC_QUYING_END frames=34'
@@ -11,7 +11,9 @@ case ${2:-} in
     chengli) series=Chengli; view=(-JinCiQuyingStudy -JinCiOldChentong) ;;
     chentong) series=Chentong; view=(-JinCiChentongStudy -JinCiVerifyBeds -JinCiOldQushi)
         stamp='JC_CHENTONG_END frames=15'; seconds=25 ;;
-    qushi) series=Qushi; view=(-JinCiQushiStudy -JinCiVerifyBeds)
+    qushi) series=Qushi; view=(-JinCiQushiStudy -JinCiVerifyBeds -JinCiOldRunpo)
+        stamp='JC_QUSHI_END frames=19'; seconds=31 ;;
+    runpo) series=Runpo; view=(-JinCiQushiStudy -JinCiVerifyBeds)
         stamp='JC_QUSHI_END frames=19'; seconds=31 ;;
 esac
 base="Saved/$series/$1"

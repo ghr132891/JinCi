@@ -22,7 +22,8 @@ namespace WalkGarden
     {
         FProcMeshSection Mesh;
         FRandomStream Stream;
-        int32 Count=0;
+        int32 Count=0,Slopes=0;
+        bool DressSlope=false;
 
         explicit FPaver(int32 Seed) : Stream(Seed) { Mesh.bEnableCollision=false; }
         void Triangle(int32 A,int32 B,int32 C)
@@ -87,6 +88,40 @@ namespace WalkGarden
 
         // Channel copings use centimetres. U runs along the water and V
         // points west. The narrow edge facing the channel carries the brass.
+        // Extend the coping's wet limestone over the exposed part of the ramp.
+        // Distances run from the crest towards the water. The sheet ends 11 cm
+        // from the crest at Z=-6. Carry the last row below it to hide the join.
+        void WetSlope(double Crest,double StartY,double EndY,double Bank,double Seed)
+        {
+            constexpr double D[]={-7.,0.,1.4,11.,16.};
+            constexpr double H[]={.19,.23,-.54,-5.91,-9.25};
+            constexpr double Lean[]={0.,.17,.53,.58,.6};
+            constexpr double Edge[]={1.6,1.4,1.35,.25,.12};
+            const double Along[]={StartY,StartY+1.6,EndY-1.6,EndY};
+            const int32 Start=Mesh.ProcVertexBuffer.Num();
+            for (int I=0;I<5;++I)
+            {
+                for (int J=0;J<4;++J)
+                {
+                    const bool Joint=J==0 || J==3;
+                    const double Lift=Joint ? 0. : .07+.08*Seed;
+                    auto& Pt=Mesh.ProcVertexBuffer.AddDefaulted_GetRef();
+                    Pt.Position=FVector(Crest+Bank*D[I],Along[J],H[I]+Lift);
+                    Pt.Normal=FVector(Bank*Lean[I],Joint ? (J==0 ? -.085 : .085) : 0.,1.).GetSafeNormal();
+                    Pt.Tangent.TangentX=FVector::VectorPlaneProject(FVector::ForwardVector,Pt.Normal).GetSafeNormal();
+                    Pt.UV0=FVector2D(Joint ? 0. : Edge[I],Seed);
+                    Pt.Color=FColor::White;
+                    Mesh.SectionLocalBox+=Pt.Position;
+                    if (!I || !J) continue;
+                    const int32 A=Start+4*(I-1)+J-1;
+                    const int32 B=A+(Bank>0. ? 4 : 1),C=A+(Bank>0. ? 1 : 4);
+                    Triangle(A,B,A+5);
+                    Triangle(A,A+5,C);
+                }
+            }
+            ++Slopes;
+        }
+
         void ChannelCap(double CentreX,double StartY,double EndY,double Bank,bool HasMetal)
         {
             constexpr int32 Corners=12;
@@ -148,6 +183,7 @@ namespace WalkGarden
                 Triangle(Cap+Corners,Cap+I,Cap+(I+1)%Corners);
             }
             ++Count;
+            if (DressSlope) WetSlope(CentreX+Bank*15.,StartY,EndY,Bank,Seed);
         }
 
         void ChannelBank(double CentreX,double Bank)
@@ -823,7 +859,7 @@ void ATempleWalk::Build()
     int Slabs=0, Strips=0;
     const bool Edging=Paved && Style.Chentong && Inlay;
     const bool StoneCaps=Edging && Style.Qushi && BankStone;
-    int32 CapSections=0,CapCount=0,CapFaces=0,BadStone=0;
+    int32 CapSections=0,CapCount=0,CapFaces=0,BadStone=0,SlopeCount=0;
     int32 Returns=0,MetalSections=0,CopperPieces=0,CopperFaces=0,BadMetal=0;
     auto Pave=[&](FVector Centre,double Length,double Width,int Lanes,bool Vertical,
                    int RoadUnits=0,bool StartBank=false,bool EndBank=false)
@@ -843,6 +879,7 @@ void ATempleWalk::Build()
         if (Edging && RoadUnits>0)
         {
             FPaver Metal(38191+Strips),Caps(63217+Strips);
+            Caps.DressSlope=Style.Runpo;
             const double Unit=Length/RoadUnits;
             // The stone cap ends 25 cm inside each road (135 + 10 - 120).
             // Leave a narrow bedding joint and keep the last pin exposed.
@@ -905,6 +942,7 @@ void ATempleWalk::Build()
                 Patch->SetMaterial(2,BankStone);
                 ++CapSections;
                 CapCount+=Caps.Count;
+                SlopeCount+=Caps.Slopes;
                 CapFaces+=Patch->GetProcMeshSection(2)->ProcIndexBuffer.Num()/3;
                 CheckTrim(2,BankStone,BadStone);
             }
@@ -1749,9 +1787,12 @@ void ATempleWalk::Build()
     {
         UE_LOG(LogTemp,Display,TEXT("JC_YANYING groups=%d instances=%d"),ShadowGroups,ShadowInstances);
     }
+    if (StoneCaps && Style.Runpo)
+        UE_LOG(LogTemp,Display,TEXT("JC_RUNPO slopes=%d triangles=%d material=%s invalid=%d"),
+            SlopeCount,CapFaces-84*CapCount,*GetNameSafe(BankStone),BadStone);
     if (StoneCaps)
         UE_LOG(LogTemp,Display,TEXT("JC_QUSHI sections=%d stones=%d triangles=%d material=%s invalid=%d"),
-            CapSections,CapCount,CapFaces,*GetNameSafe(BankStone),BadStone);
+            CapSections,CapCount,CapFaces-24*SlopeCount,*GetNameSafe(BankStone),BadStone);
     if (Edging)
         UE_LOG(LogTemp,Display,TEXT("JC_CHENTONG sections=%d edges=%d pieces=%d triangles=%d material=%s invalid=%d"),
             MetalSections,Returns,CopperPieces,CopperFaces,*GetNameSafe(Inlay),BadMetal);

@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [[ ($# == 1 || $# == 2) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,60}$ ]] ||
-    { echo "Usage: bash Tools/quying_bench.sh NEW_LABEL [qutai|yuantai|chengli|chentong|qushi]"; exit 2; }
+    { echo "Usage: bash Tools/quying_bench.sh NEW_LABEL [qutai|yuantai|chengli|chentong|qushi|runpo]"; exit 2; }
 order=(before1 after1 after2 before2)
 mode=${2:-quying}
 if [[ $mode == *-reverse ]]; then order=(after1 before1 before2 after2); fi
@@ -16,7 +16,8 @@ case ${mode%-reverse} in
     yuantai) series=Yuantai; camera=$west; view=(-JinCiQutaiBench -JinCiOldChengli -JinCiYuantai) ;;
     chengli) series=Chengli; view=(-JinCiChannelBench -JinCiOldChentong) ;;
     chentong) series=Chentong; view=(-JinCiChannelBench -JinCiOldQushi) ;;
-    qushi) series=Qushi; camera=$west; view=(-JinCiQutaiBench) ;;
+    qushi) series=Qushi; camera=$west; view=(-JinCiQutaiBench -JinCiOldRunpo) ;;
+    runpo) series=Runpo; camera=$west; view=(-JinCiQutaiBench) ;;
     *) echo "Unknown edition: $mode"; exit 2 ;;
 esac
 base="Saved/$series/$1"
@@ -30,7 +31,7 @@ for name in "${order[@]}"; do
     if pgrep -x UnrealEditor >/dev/null; then echo "Editor already running"; exit 1; fi
     old=""
     material=M_QuyingWater
-    if [[ $series == Chentong || $series == Qushi ]]; then material=M_ChengliWater; fi
+    if [[ $series == Chentong || $series == Qushi || $series == Runpo ]]; then material=M_ChengliWater; fi
     if [[ $name == before* ]]; then
         old="-JinCiOld$series"
         if [[ $series == Quying ]]; then material=M_SuhenWater; fi
@@ -51,13 +52,16 @@ for name in "${order[@]}"; do
         grep -Fq 'JC_YUANTAI pairs=6 full=75936 reduced=22224' "$log"
         grep -Eq 'JC_YUANTAI_LOD far=[1-6] saved=[1-9]' "$log"
     elif grep -q 'JC_YUANTAI ' "$log"; then exit 1; fi
-    if [[ $series == Qushi && $name == after* ]]; then
+    if [[ $series == Runpo && $name == after* ]]; then
+        grep -Fq 'JC_RUNPO slopes=228 triangles=5472 material=M_XiliBank invalid=0' "$log"
+    elif grep -q 'JC_RUNPO ' "$log"; then exit 1; fi
+    if [[ $series == Runpo || ($series == Qushi && $name == after*) ]]; then
         grep -Fq 'JC_QUSHI sections=4 stones=228 triangles=19152 material=M_XiliBank invalid=0' "$log"
     elif grep -q 'JC_QUSHI ' "$log"; then exit 1; fi
-    if [[ $series == Qushi || ($series == Chentong && $name == after*) ]]; then
+    if [[ $series == Runpo || $series == Qushi || ($series == Chentong && $name == after*) ]]; then
         grep -Fq 'JC_CHENTONG sections=4 edges=6 pieces=318 triangles=17808 material=M_WenjinBrass invalid=0' "$log"
     elif grep -q 'JC_CHENTONG ' "$log"; then exit 1; fi
-    if [[ $series == Qushi || $series == Chentong || $series == Chengli || $series == Yuantai || ($series == Qutai && $name == after*) ]]; then
+    if [[ $series == Runpo || $series == Qushi || $series == Chentong || $series == Chengli || $series == Yuantai || ($series == Qutai && $name == after*) ]]; then
         grep -Fq 'JC_QUTAI beds=96 tufts=132 grains=144 triangles=75936' "$log"
     elif grep -q 'JC_QUTAI ' "$log"; then exit 1; fi
     grep -Fq "JC_SUHEN channels=3 traces=16 material=$material" "$log"
