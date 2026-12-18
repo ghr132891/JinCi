@@ -811,8 +811,10 @@ void ATempleWalk::Build()
         LegacyLoads,ShallowLoads,Fallback,*GetNameSafe(PoolSurface));
     // Only the three measuring pools receive this material. The long pool
     // across the lane and the other gardens keep their original optics.
-    auto* GaugeFinish=(Profile && Style.Quanyi) ? LoadObject<UMaterialInterface>(
-        nullptr,TEXT("/Game/Quanyi/M_QuanyiWater.M_QuanyiWater")) : nullptr;
+    auto* GaugeFinish=(Profile && Style.Lianxi) ? LoadObject<UMaterialInterface>(
+        nullptr,TEXT("/Game/Lianxi/M_LianxiWater.M_LianxiWater")) : nullptr;
+    if (!GaugeFinish && Profile && Style.Quanyi)
+        GaugeFinish=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Quanyi/M_QuanyiWater.M_QuanyiWater"));
     auto* NorthFinish=(Profile && Style.Yeying) ? LoadObject<UMaterialInterface>(
         nullptr,TEXT("/Game/Xingying/M_YeyingWater.M_YeyingWater")) : nullptr;
     if (!NorthFinish && Profile && Style.Suibo)

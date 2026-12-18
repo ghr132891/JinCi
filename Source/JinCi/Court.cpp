@@ -1451,6 +1451,8 @@ void ACourtRunner::BeginPlay()
                 ArtCamera({-16308,5600,3784},{-16100,5900,3604},58);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiRongtaiBench")))
                 ArtCamera({-15303,-4910,3662},{-15058,-4740,3624},55);
+            else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiLianxiBench")))
+                ArtCamera({-13230,-6800,3720},{-12200,-7000,3440},53);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiBaishaoBench")))
                 ArtCamera({-15800,-5310,3790},{-15058,-4740,3840},60);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiQuandengBench")))
@@ -4623,17 +4625,18 @@ void ACourtRunner::TakeProof(float Dt)
             return;
         }
         const int32 Shot=Frame/122,Step=Frame%122;
+        const bool LilyStudy=Stage==475 && FParse::Param(FCommandLine::Get(),TEXT("JinCiLianxiStudy"));
         const bool TimberStudy=Stage==476;
         const bool PineStudy=Stage==477;
         const bool BarkStudy=PineStudy && FParse::Param(FCommandLine::Get(),TEXT("JinCiBaimaiStudy"));
         const bool TipStudy=PineStudy && FParse::Param(FCommandLine::Get(),TEXT("JinCiBaiyuStudy"));
         const bool BedStudy=Stage==478;
         const TCHAR* Series=StairStudy ? TEXT("Jiebai") : FootStudy ? TEXT("Puji") : PadStudy ? TEXT("Lianmai") : TrimStudy ? TEXT("Jianye") : LayerStudy ? TEXT("Xingmu") : BankStudy ? TEXT("Anpu") : ReflectionStudy ? TEXT("Xingying") : GinkgoStudy ? TEXT("Xingshao") : BedStudy ? TEXT("Rongtai") : BarkStudy ? TEXT("Baimai") : TipStudy ? TEXT("Baiyu") : PineStudy ? TEXT("Baishao") :
-            TimberStudy ? TEXT("Chengyan") : TEXT("Quanyi");
+            TimberStudy ? TEXT("Chengyan") : LilyStudy ? TEXT("Lianxi") : TEXT("Quanyi");
         const FString Tag=FString(Series).ToUpper();
         const auto& Edition=JinCiGarden::Variant();
         const bool New=StairStudy ? Edition.Jiebai : FootStudy ? Edition.Puji : PadStudy ? Edition.Lianmai : TrimStudy ? Edition.Jianye : LayerStudy ? Edition.Xingmu : BankStudy ? Edition.Anpu : ReflectionStudy ? Edition.Xingying : GinkgoStudy ? Edition.Xingshao : BedStudy ? Edition.Rongtai : BarkStudy ? Edition.Baimai : TipStudy ? Edition.Baiyu : PineStudy ? Edition.Baishao :
-            TimberStudy ? Edition.Chengyan : Edition.Quanyi;
+            TimberStudy ? Edition.Chengyan : LilyStudy ? Edition.Lianxi : Edition.Quanyi;
         const auto Folder=FPaths::ProjectSavedDir()/Series/(New ? TEXT("after") : TEXT("before"));
         if (Shot==4 && Step>32)
         {

@@ -2,10 +2,14 @@
 # Reuse the pool, walk and under-canopy cameras with the current south yard.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-[[ ( $# == 1 || ( $# == 2 && $2 == --baimai ) ) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ ]] || { echo "bash Tools/baiyu_study.sh NEW_LABEL [--baimai]"; exit 2; }
+[[ ( $# == 1 || ( $# == 2 && ( $2 == --baimai || $2 == --lianxi ) ) ) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ ]] || { echo "bash Tools/baiyu_study.sh NEW_LABEL [--baimai|--lianxi]"; exit 2; }
 series=Baiyu
 tag=BAIYU
-if [[ ${2:-} == --baimai ]]; then series=Baimai; tag=BAIMAI; fi
+camera=-JinCiBaishaoStudy
+case ${2:-} in
+    --baimai) series=Baimai; tag=BAIMAI ;;
+    --lianxi) series=Lianxi; tag=LIANXI; camera=-JinCiQuanyiStudy ;;
+esac
 base="Saved/$series/$1"
 E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
 ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
@@ -21,8 +25,9 @@ for side in after before; do
             exit 1
         fi
     done
-    args=(-JinCiPortraits -JinCiBaishaoStudy "-JinCi${series}Study" -JinCiVerifyBeds)
+    args=(-JinCiPortraits "$camera" "-JinCi${series}Study" -JinCiVerifyBeds)
     if [[ $series == Baiyu ]]; then args+=(-JinCiOldBaimai); fi
+    if [[ $series == Baimai ]]; then args+=(-JinCiOldLianxi); fi
     if [[ $side == before ]]; then args+=("-JinCiOld$series"); fi
     log="$base/$side.log"
     mkdir -p "$base/$side/Saved/$series/$side"

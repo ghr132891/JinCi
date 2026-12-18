@@ -431,10 +431,11 @@ def inspect_chengyan(name,text,*,enabled=True):
             f"{name} 回廊承檐的数量、材质、碰撞或投影异常")
 
 
-def inspect_quanyi(name,text,*,enabled=True):
+def inspect_quanyi(name,text,*,enabled=True,lianxi=False):
     builds=text.count("JC_TEMPLE_WALK pieces=")
     gauges=re.findall(r"\bJC_QUANYI [^\r\n]+",text)
-    expected="JC_QUANYI gauges=3 others=6 material=M_QuanyiWater"
+    material="M_LianxiWater" if lianxi else "M_QuanyiWater"
+    expected=f"JC_QUANYI gauges=3 others=6 material={material}"
     require(builds>0 and gauges==([expected]*builds if enabled else []),
             f"{name} 南院量泉池的材质、范围或反射绑定异常")
 
@@ -537,7 +538,7 @@ def inspect_log(name, *markers, zones=("walk", "court")):
         require(re.findall(r"JC_JIANYE active=[^\r\n]+",text)==["JC_JIANYE active=1 beds=10"],
                 f"{name} 近景叶簇裁剪或分区数量异常")
         if name in ("run","sneak","proof"):
-            inspect_quanyi(name,text)
+            inspect_quanyi(name,text,lianxi=True)
             inspect_chengyan(name,text)
             inspect_tingwa(name,text,tongqin=True)
             inspect_xingying(name,text,lianmai=True,suibo=True,yeying=True)

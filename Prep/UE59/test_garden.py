@@ -1470,6 +1470,11 @@ class GardenTest(unittest.TestCase):
         gauges=line(1,"JC_QUANYI gauges=3 others=6 material=M_QuanyiWater")
         check.inspect_quanyi("old",walk,enabled=False)
         check.inspect_quanyi("visit",(gauges+walk)*2)
+        current=gauges.replace("M_QuanyiWater","M_LianxiWater")
+        check.inspect_quanyi("lily",(current+walk)*2,lianxi=True)
+        for wrong in (gauges,current.replace("gauges=3","gauges=2"),current.replace("others=6","others=5")):
+            with self.assertRaisesRegex(ValueError,"量泉池"):
+                check.inspect_quanyi("lily",current+walk+wrong+walk,lianxi=True)
         for bad in ("",walk,gauges+walk*2,gauges*2+walk,
                     gauges.replace("gauges=3","gauges=2")+walk,
                     gauges.replace("others=6","others=5")+walk,
