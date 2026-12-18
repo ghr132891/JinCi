@@ -85,6 +85,87 @@ namespace WalkGarden
             ++Count;
         }
 
+        // Channel copings use centimetres. U runs along the water and V
+        // points west. The narrow edge facing the channel carries the brass.
+        void ChannelCap(double CentreX,double StartY,double EndY,double Bank,bool HasMetal)
+        {
+            constexpr int32 Corners=12;
+            const FVector Centre(CentreX,(StartY+EndY)*.5,0.);
+            const FVector U=FVector::RightVector,V=-FVector::ForwardVector,Up=FVector::UpVector;
+            const double X=(EndY-StartY)*.5-Stream.FRandRange(.23f,.38f);
+            const double Y=10.;
+            const double Seed=Stream.FRand();
+            const double Top=HasMetal ? 3.47+.05*Seed : 3.28+.31*Seed;
+            const double Tilt=HasMetal ? .025 : .11;
+            const double Slope=Stream.FRandRange(-1.f,1.f)*Tilt;
+            const int32 Start=Mesh.ProcVertexBuffer.Num();
+            auto Add=[&](double A,double B,double Z,FVector Normal,double Edge)
+            {
+                auto& Pt=Mesh.ProcVertexBuffer.AddDefaulted_GetRef();
+                Pt.Position=Centre+A*U+B*V+Up*(Z+Slope*A/X);
+                Pt.Normal=Normal.GetSafeNormal();
+                Pt.Tangent.TangentX=FVector::VectorPlaneProject(U,Pt.Normal).GetSafeNormal();
+                Pt.UV0=FVector2D(Edge,Seed);
+                Pt.Color=FColor::White;
+                Mesh.SectionLocalBox+=Pt.Position;
+            };
+            double Chips[4],Wear[Corners];
+            for (double& D:Chips) D=Stream.FRandRange(.55f,1.87f);
+            for (double& D:Wear) D=Stream.FRandRange(.54f,1.36f);
+            for (int Ring=0;Ring<4;++Ring)
+            {
+                // Follow each long arris through two intermediate wear samples.
+                for (int I=0;I<Corners;++I)
+                {
+                    const int J=I%6;
+                    const double B=I<6 ? -1. : 1.;
+                    const double A=J<3 ? B : -B;
+                    const bool End=J==0 || J==5;
+                    const bool Middle=J==2 || J==3;
+                    const bool Seat=HasMetal && B*Bank<0.;
+                    const double Chip=Chips[(I/6)*2+(J>=3 ? 1 : 0)]*(Seat ? .54 : 1.);
+                    const double Erosion=Seat ? .31 : Wear[I];
+                    const double Inset=Ring<2 ? 0. : Ring==2 ? .42*Erosion : Erosion;
+                    const double H=Ring==0 ? -.24 : Ring==1 ? Top-.76*Erosion :
+                        Ring==2 ? Top-.145*Erosion : Top;
+                    const double Along=Middle ? .36*X : X-Inset-(End ? 0. : Chip);
+                    const double Across=Y-Inset-(End ? Chip : 0.);
+                    const FVector Out=End ? A*U+.2*B*V : B*V+(Middle ? 0. : .23)*A*U;
+                    const double Lean=Ring==0 ? 7. : Ring==1 ? 2.8 : Ring==2 ? .56 : .025;
+                    Add(A*Along,B*Across,H,Up+Out*Lean,Ring==3 ? 1.68 : Inset);
+                }
+            }
+            const int Cap=Start+3*Corners;
+            Add(0.,0.,Top,Up,Y);
+            for (int I=0;I<Corners;++I)
+            {
+                const int A=Start+I,B=Start+(I+1)%Corners;
+                for (int J=0;J<3*Corners;J+=Corners)
+                {
+                    Triangle(A+J,B+J,B+J+Corners);
+                    Triangle(A+J,B+J+Corners,A+J+Corners);
+                }
+                Triangle(Cap+Corners,Cap+I,Cap+(I+1)%Corners);
+            }
+            ++Count;
+        }
+
+        void ChannelBank(double CentreX,double Bank)
+        {
+            for (int I=0;I<8;++I)
+                ChannelCap(CentreX,(I-4)*130.,(I-3)*130.,Bank,true);
+            for (double Side:{-1.,1.})
+            {
+                double From=520.;
+                for (int I=1;I<=15;++I)
+                {
+                    const double To=I==15 ? 2490. : 520.+1970.*I/15.+Stream.FRandRange(-9.f,9.f);
+                    ChannelCap(CentreX,Side<0 ? -To : From,Side<0 ? -From : To,Bank,false);
+                    From=To;
+                }
+            }
+        }
+
         // The stone carries the load. Seat each worn strip slightly below its
         // surface, with a narrow bevel and two shallow hammered heads.
         void Copper(FVector Centre,FVector U,double Length,double Width)
@@ -741,6 +822,8 @@ void ATempleWalk::Build()
     const bool Paved=RoadMaterial && CourtMaterial;
     int Slabs=0, Strips=0;
     const bool Edging=Paved && Style.Chentong && Inlay;
+    const bool StoneCaps=Edging && Style.Qushi && BankStone;
+    int32 CapSections=0,CapCount=0,CapFaces=0,BadStone=0;
     int32 Returns=0,MetalSections=0,CopperPieces=0,CopperFaces=0,BadMetal=0;
     auto Pave=[&](FVector Centre,double Length,double Width,int Lanes,bool Vertical,
                    int RoadUnits=0,bool StartBank=false,bool EndBank=false)
@@ -759,7 +842,7 @@ void ATempleWalk::Build()
         Patch->SetMaterial(0,RoadMaterial);
         if (Edging && RoadUnits>0)
         {
-            FPaver Metal(38191+Strips);
+            FPaver Metal(38191+Strips),Caps(63217+Strips);
             const double Unit=Length/RoadUnits;
             // The stone cap ends 25 cm inside each road (135 + 10 - 120).
             // Leave a narrow bedding joint and keep the last pin exposed.
@@ -776,6 +859,7 @@ void ATempleWalk::Build()
                 {
                     for (int I=0;I<8;++I)
                         Metal.Copper({S*(Length*.5-7.5),(I-3.5)*130.,3.5},FVector::RightVector,130.,4.1);
+                    if (StoneCaps) Caps.ChannelBank(S*(Length*.5-15.),S);
                     ++Returns;
                 }
             }
@@ -785,31 +869,45 @@ void ATempleWalk::Build()
             CopperPieces+=Metal.Count;
             CopperFaces+=Section.ProcIndexBuffer.Num()/3;
             ++MetalSections;
-            if (Section.bEnableCollision || Patch->GetMaterial(1)!=Inlay ||
-                Patch->GetCollisionEnabled()!=ECollisionEnabled::NoCollision) ++BadMetal;
-#if !UE_BUILD_SHIPPING
-            if (FParse::Param(FCommandLine::Get(),TEXT("JinCiVerifyBeds")))
+            auto CheckTrim=[&](int32 Slot,UMaterialInterface* Material,int32& Invalid)
             {
-                const auto& V=Section.ProcVertexBuffer;
-                for (const auto& Pt:V)
-                    if (Pt.Position.ContainsNaN() || !Pt.Normal.IsNormalized() ||
-                        !Pt.Tangent.TangentX.IsNormalized()) ++BadMetal;
-                for (int32 K=0;K<Section.ProcIndexBuffer.Num();K+=3)
+                const auto& Trim=*Patch->GetProcMeshSection(Slot);
+                if (Trim.bEnableCollision || Patch->GetMaterial(Slot)!=Material ||
+                    Patch->GetCollisionEnabled()!=ECollisionEnabled::NoCollision) ++Invalid;
+#if !UE_BUILD_SHIPPING
+                if (FParse::Param(FCommandLine::Get(),TEXT("JinCiVerifyBeds")))
                 {
-                    const auto* T=Section.ProcIndexBuffer.GetData()+K;
-                    if (!V.IsValidIndex(T[0]) || !V.IsValidIndex(T[1]) || !V.IsValidIndex(T[2]))
+                    const auto& V=Trim.ProcVertexBuffer;
+                    for (const auto& Pt:V)
+                        if (Pt.Position.ContainsNaN() || !Pt.Normal.IsNormalized() ||
+                            !Pt.Tangent.TangentX.IsNormalized()) ++Invalid;
+                    for (int32 K=0;K<Trim.ProcIndexBuffer.Num();K+=3)
                     {
-                        ++BadMetal;
-                        continue;
+                        const auto* T=Trim.ProcIndexBuffer.GetData()+K;
+                        if (!V.IsValidIndex(T[0]) || !V.IsValidIndex(T[1]) || !V.IsValidIndex(T[2]))
+                        {
+                            ++Invalid;
+                            continue;
+                        }
+                        const auto& A=V[T[0]];
+                        const auto& B=V[T[1]];
+                        const auto& C=V[T[2]];
+                        const FVector Face=FVector::CrossProduct(C.Position-A.Position,B.Position-A.Position);
+                        if (FVector::DotProduct(Face,A.Normal+B.Normal+C.Normal)<1.e-7) ++Invalid;
                     }
-                    const auto& A=V[T[0]];
-                    const auto& B=V[T[1]];
-                    const auto& C=V[T[2]];
-                    const FVector Face=FVector::CrossProduct(C.Position-A.Position,B.Position-A.Position);
-                    if (FVector::DotProduct(Face,A.Normal+B.Normal+C.Normal)<1.e-7) ++BadMetal;
                 }
-            }
 #endif
+            };
+            CheckTrim(1,Inlay,BadMetal);
+            if (StoneCaps && Caps.Count)
+            {
+                Patch->SetProcMeshSection(2,Caps.Mesh);
+                Patch->SetMaterial(2,BankStone);
+                ++CapSections;
+                CapCount+=Caps.Count;
+                CapFaces+=Patch->GetProcMeshSection(2)->ProcIndexBuffer.Num()/3;
+                CheckTrim(2,BankStone,BadStone);
+            }
         }
         Patch->RegisterComponent();
         Parts.Add(Patch);
@@ -857,7 +955,9 @@ void ATempleWalk::Build()
         for (double S : {-1.,1.})
         {
             Ramp({X+60*S,0,-36},{X+120*S,0,0},5060,Bank);
-            Box({X+135*S,0,1.5},{20,4980,4},SlateTrim);
+            // Recess the old continuous backing so joints have a dark bed.
+            if (StoneCaps) Box({X+135*S,0,.38},{18.8,4980,1.76},SlateTrim);
+            else Box({X+135*S,0,1.5},{20,4980,4},SlateTrim);
             if (!Edging) Box({X+126*S,0,3.5},{5,1040,2},Brass);
             // Continue the wall plinth down through the sheet to the trough
             // floor. Its existing collision extends to -46 cm at both ends.
@@ -1649,6 +1749,9 @@ void ATempleWalk::Build()
     {
         UE_LOG(LogTemp,Display,TEXT("JC_YANYING groups=%d instances=%d"),ShadowGroups,ShadowInstances);
     }
+    if (StoneCaps)
+        UE_LOG(LogTemp,Display,TEXT("JC_QUSHI sections=%d stones=%d triangles=%d material=%s invalid=%d"),
+            CapSections,CapCount,CapFaces,*GetNameSafe(BankStone),BadStone);
     if (Edging)
         UE_LOG(LogTemp,Display,TEXT("JC_CHENTONG sections=%d edges=%d pieces=%d triangles=%d material=%s invalid=%d"),
             MetalSections,Returns,CopperPieces,CopperFaces,*GetNameSafe(Inlay),BadMetal);

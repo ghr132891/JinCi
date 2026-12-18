@@ -1086,6 +1086,7 @@ void ACourtRunner::BeginPlay()
         Capturing=true;
         Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiYuantaiStudy")) ? 489 :
             FParse::Param(FCommandLine::Get(),TEXT("JinCiQutaiStudy")) ? 488 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiQushiStudy")) ? 491 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiChentongStudy")) ? 490 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiQuyingStudy")) ? 487 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiQumingStudy")) ? 486 :
@@ -3688,7 +3689,7 @@ void ACourtRunner::TakeProof(float Dt)
         }
         return;
     }
-    if (Stage==487 || Stage==490)
+    if (Stage==487 || Stage==490 || Stage==491)
     {
         struct FWaterView { const TCHAR* Label; FVector Eye, Target; float Fov; };
         static const FWaterView Views[]={
@@ -3709,6 +3710,12 @@ void ACourtRunner::TakeProof(float Dt)
             {TEXT("Sun"),{-26563,191,3639},{-26527.5,259,3604},49},
             {TEXT("Road"),{-28530,-332,3668},{-27990,-509,3602},63}
         };
+        static const FWaterView StoneViews[]={
+            {TEXT("Lip"),{-27981,-938,3621},{-28035,-920,3602},54},
+            {TEXT("Rush"),{-28010,-883,3619},{-28034,-1035,3604},49},
+            {TEXT("Crest"),{-27772,702,3639},{-27764,1035,3604},44},
+            {TEXT("Sill"),{-24741,464,3632},{-24764,521,3603},52}
+        };
         const int Frame=TestInput++;
         auto* PC=CastChecked<APlayerController>(Controller);
         auto Shot=[](const FString& Name)
@@ -3728,7 +3735,8 @@ void ACourtRunner::TakeProof(float Dt)
         if (Frame==55) Shot(TEXT("Play"));
         const int Offset=Frame-65;
         constexpr int BaseFrames=UE_ARRAY_COUNT(Views)*44;
-        const int End=BaseFrames+(Stage==490 ? UE_ARRAY_COUNT(CopperViews)*44 : 0);
+        constexpr int CopperEnd=BaseFrames+UE_ARRAY_COUNT(CopperViews)*44;
+        const int End=Stage==487 ? BaseFrames : Stage==490 ? CopperEnd : CopperEnd+UE_ARRAY_COUNT(StoneViews)*44;
         if (Offset>=0 && Offset<End)
         {
             if (!Offset)
@@ -3736,15 +3744,17 @@ void ACourtRunner::TakeProof(float Dt)
                 if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
                 Pass({-28930,0,3695},0,TEXT(""));
             }
-            const auto& V=Offset<BaseFrames ? Views[Offset/44] : CopperViews[(Offset-BaseFrames)/44];
+            const auto& V=Offset<BaseFrames ? Views[Offset/44] : Offset<CopperEnd ?
+                CopperViews[(Offset-BaseFrames)/44] : StoneViews[(Offset-CopperEnd)/44];
             if (Offset%44==0) ArtCamera(V.Eye,V.Target,V.Fov);
             if (Offset%44==38) Shot(V.Label);
         }
         if (Stage==487 && Offset>=End && Offset<End+72 && (Offset-End)%3==0)
             Shot(FString::Printf(TEXT("Time%02d"),(Offset-End)/3));
-        if (Offset==End+(Stage==490 ? 12 : 84))
+        if (Offset==End+(Stage==487 ? 84 : 12))
         {
-            UE_LOG(LogTemp,Display,TEXT("%s"),Stage==490 ? TEXT("JC_CHENTONG_END frames=15") : TEXT("JC_QUYING_END frames=34"));
+            UE_LOG(LogTemp,Display,TEXT("%s"),Stage==491 ? TEXT("JC_QUSHI_END frames=19") :
+                Stage==490 ? TEXT("JC_CHENTONG_END frames=15") : TEXT("JC_QUYING_END frames=34"));
             FPlatformMisc::RequestExit(false);
         }
         return;
