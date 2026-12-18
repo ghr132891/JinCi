@@ -3691,6 +3691,21 @@ void ACourtRunner::TakeProof(float Dt)
         }
         if (Stage==488 && Offset>=End && Offset<End+72 && (Offset-End)%6==0)
             Shot(FString::Printf(TEXT("Wind%02d"),(Offset-End)/6));
+        if (Stage==488 && FParse::Param(FCommandLine::Get(),TEXT("JinCiYeshaoStudy")))
+        {
+            // The pale west paving reveals any gaps in a rolling, edge-on blade.
+            // Let temporal history settle again before sampling at 10 Hz.
+            const int Tail=Offset-End-80;
+            if (Tail==0) ArtCamera(Views[1].Eye,Views[1].Target,Views[1].Fov);
+            if (Tail>=36 && Tail<108 && (Tail-36)%3==0)
+                Shot(FString::Printf(TEXT("Tip%02d"),(Tail-36)/3));
+            if (Tail==117)
+            {
+                UE_LOG(LogTemp,Display,TEXT("JC_YESHAO_END frames=47"));
+                FPlatformMisc::RequestExit(false);
+            }
+            return;
+        }
         if (Offset==End+(Stage==489 ? 12 : 84))
         {
             UE_LOG(LogTemp,Display,TEXT("%s"),Stage==489 ? TEXT("JC_YUANTAI_END frames=17") : TEXT("JC_QUTAI_END frames=23"));

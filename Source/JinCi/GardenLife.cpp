@@ -22,6 +22,10 @@ namespace JinCiGarden
     constexpr float Ranges[LayerCount]={4900.f,7600.f,12700.f,12700.f};
     constexpr int32 DriftCount=480,DriftSteps=16;
     constexpr int32 DriftVerticesPerLeaf=5+2*(DriftSteps+1),DriftFacesPerLeaf=2+3*DriftSteps;
+    // Keep the resolution of the highly curved outer leaves. Straighter
+    // shoots and the short blades under them need fewer cross sections.
+    constexpr int32 BankInner=8,BankOuter=12,BankLateral=9,BankShort=5;
+    constexpr int32 BankTuftRows=5*BankInner+6*BankOuter+6*BankLateral;
     constexpr double Turn=6.283185307179586, Phyllotaxis=2.39996323;
     const FVector Up(0,0,1);
     FVector Rad(double T) { return FVector(FMath::Cos(T),FMath::Sin(T),0); }
@@ -1134,7 +1138,9 @@ namespace JinCiGarden
                                 End.Z=FMath::Max(1.,Aim.Z*(.97-.49*T+.12*Wave));
                                 if (End.SizeSquared2D()<.25) End+=Along;
                                 const double Rise=Size*(.12+.41*T+.065*Wave);
-                                BankBlade(Base,End,W*(.50+.08*Fold),Rise,Phase,BladeHue,12);
+                                const bool Keeled=Variant().Yeshao;
+                                BankBlade(Base,End,W*(.50+.08*Fold),Rise,Phase,BladeHue,
+                                    Keeled && I<5 ? BankInner : BankOuter);
                                 if (I>=2 && I<=7)
                                 {
                                     const double Sign=I%2 ? -1. : 1.;
@@ -1142,7 +1148,7 @@ namespace JinCiGarden
                                     const FVector AimOut=Along*(Sign*(.27+.34*T+.15*Fold))+
                                         FVector(BankSide*(.22+.19*Wave),0,.16+.22*(1.-T)+.08*Fold);
                                     BankBlade(Heel,AimOut*Size,W*.34,Size*(.34+.16*Fold),Phase+1.62,
-                                        Colour*FLinearColor(1.45f,1.33f,1.05f),10);
+                                        Colour*FLinearColor(1.45f,1.33f,1.05f),Keeled ? BankLateral : 10);
                                 }
                                 continue;
                             }
@@ -1929,23 +1935,27 @@ namespace JinCiGarden
             }
         }
 
-        // Tapered, keeled leaves for the large basal fans. Preserve the tip
-        // and planting seed. Distribute the turn across six rolled sections.
-        // A shallow V along the midrib opens out as the blade rolls over.
-        // Use arc progress for the wind mask, keeping the whole sheath planted.
+        // A V along the midrib keeps the blade visible as it rolls over.
+        // Wind weights depend on curve progress, independent of tessellation.
         void BankBlade(FVector P,FVector Tip,double W,double Rise,double Phase,
                        FLinearColor Colour,int32 Rows)
         {
             auto& Out=Layer[Ground];
+            const bool Keeled=Variant().Yeshao;
             const FVector Axis=Tip.GetSafeNormal2D();
             const FVector Width=Side(Axis);
             const double Curl=FMath::Sin(Phase),Roll=FMath::Cos(1.37*Phase);
             const FVector Heel=Tip*.085+Up*(Rise*.77+Tip.Z*.39)+Width*(W*Curl);
             const FVector Shoulder=Tip*.63+Up*(Rise*(1.05+.18*Curl)+Tip.Z*.09)-Width*(W*3.57*Roll);
+            // Place more rings near the arch of a drooping leaf, or toward
+            // the end of an upright one. Preserve both tips exactly.
+            const double Arch=FMath::Clamp((Rise-.28*Tip.Z)/(Rise+.12*Tip.Z),0.,1.);
             int32 Start=INDEX_NONE;
             for (int32 I=0;I<=Rows+1;++I)
             {
-                const double T=double(I)/(Rows+1),U=1.-T;
+                const double V=double(I)/(Rows+1);
+                const double Bias=FMath::Lerp(.23,.52*(1.-2.*V),Arch);
+                const double T=Keeled ? V+V*(1.-V)*Bias : V,U=1.-T;
                 const FVector Mid=P+Heel*(3.*U*U*T)+Shoulder*(3.*U*T*T)+Tip*(T*T*T);
                 const FVector Along=(Heel*(U*U)+(Shoulder-Heel)*(2.*U*T)+(Tip-Shoulder)*(T*T)).GetSafeNormal();
                 const FVector N=FVector::CrossProduct(Along,Width).GetSafeNormal();
@@ -1965,8 +1975,11 @@ namespace JinCiGarden
                     Out.Tri(Last-2,Last,Last-1);
                     break;
                 }
-                const double Span=W*(.58+1.71*T)*U;
-                const double Ridge=.39-.27*T;
+                // The old fold flattened right where the outline became subpixel.
+                // Delay the taper and retain a folded cross section until the
+                // last ring. Still converge on the same single tip from all views.
+                const double Span=W*(.58+1.71*T)*U*(Keeled ? 1.+.59*T*T : 1.);
+                const double Ridge=Keeled ? .39+.25*T : .39-.27*T;
                 const auto Hue=Colour*float(.48+.72*T);
                 for (int32 J=-1;J<=1;++J)
                 {
@@ -1985,6 +1998,8 @@ namespace JinCiGarden
             }
         }
 
+        // Tapered, keeled leaves for the large basal fans. Preserve the tip
+        // and planting seed. Distribute the turn across six rolled sections.
         void Sedge(FVector P,FVector D,double W,double Arch,FLinearColor C,int32 Rows=6,bool Ribbed=false)
         {
             auto& Out=Layer[Ground];
@@ -3726,7 +3741,7 @@ namespace JinCiGarden
                         const FVector Tip=(D*Spread+Along*(.41*Lean))*Reach+
                             Up*(Lift*(K ? .61 : 1.28)*(.86+.31*Lean));
                         BankBlade(Base,Tip,W*.52,Reach*(.42+.19*Lean),TurnOut+J*1.64,
-                            Dye(K ? 0x748849 : 0x93A557)*float(.83+.23*Lean),6);
+                            Dye(K ? 0x748849 : 0x93A557)*float(.83+.23*Lean),Variant().Yeshao ? BankShort : 6);
                     }
                     else Sedge(Root,D*(K ? Reach : Reach*.54)+Up*(K ? Lift : Lift*2.17),
                         W,Reach*.28,Dye(K ? 0x748A4C : 0x96A951),4,true);
@@ -4784,7 +4799,9 @@ void AGardenLife::PrepareWalk()
             const int32 Leaves=Slot==0 && Variant().Luoxing ? DriftCount : 0;
             // Each of the two banks has 66 tufts and 48 groups of 12 short leaves.
             const bool Reeds=(Slot==0 || Slot==3) && Variant().Qucao;
-            const int32 ExtraRows=Reeds ? 66*(11*12+6*10-72)+48*12*(6-4) : 0;
+            const int32 TuftRows=Variant().Yeshao ? BankTuftRows : 11*12+6*10;
+            const int32 ShortRows=Variant().Yeshao ? BankShort : 6;
+            const int32 ExtraRows=Reeds ? 66*(TuftRows-72)+48*12*(ShortRows-4) : 0;
             const int32 ExtraTips=Reeds ? 66*6*2 : 0;
             Layers[Ground].Reserve(Budget+ExtraRows*3+ExtraTips+1641*Groups+252*Pads+130*Feet+145*Spikes+Leaves*DriftVerticesPerLeaf,
                 3*Budget+ExtraRows*12+7008*Groups+1404*Pads+540*Feet+696*Spikes+3*Leaves*DriftFacesPerLeaf);

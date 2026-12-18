@@ -253,13 +253,13 @@ class GardenTest(unittest.TestCase):
         check.DETAIL.touch()
         check.BINARY.touch()
 
-    def log(self, body, rig="JC_PILGRIM mesh=SK_ShenTingMingche collision=0", columns=COLUMNS, *, qucao=True):
+    def log(self, body, rig="JC_PILGRIM mesh=SK_ShenTingMingche collision=0", columns=COLUMNS, *, qucao=True, yeshao=True):
         path = check.PROOF / "route.txt"
         body = body.replace("1173524", "1931890").replace("75156", "126108")
         reeds = line(1,"JC_QUTAI beds=96 tufts=132 grains=144 triangles=75936") + line(1,"JC_SUIFENG grains=150 tufts=14") + line(1,"JC_YANJIE pockets=12") + line(1, "JC_TAIHEN joints=12") + line(1, "JC_JIANSHI_BEDS active=1") + line(1, "JC_YEJU stems=118 flowers=118 buds=118") + GRASS.replace("M_QiyeLeaf", "M_YejuLeaf").replace("2870","3010") + line(1, "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=174")
         if qucao:
-            body = body.replace("1931890", "2004466")
-            reeds = reeds.replace("75936", "148512")
+            body = body.replace("1931890", "1986130" if yeshao else "2004466")
+            reeds = reeds.replace("75936", "130176" if yeshao else "148512")
         reflection = SHOAL.replace("M_XiliWater", "M_QiuyingWater") + line(1, "JC_QIUYING pools=9 profile=1281x3 material=M_QiuyingWater")
         reflection+=line(1, "JC_JIANYE active=1 beds=10")
         path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (reflection + PAVING + CHENTONG + QUSHI + RUNPO + YUANXING + LUOXING + PIAOXING + CHENGLI + GAUGE + ROOTS + reeds + SUIYING + CAST_GUI + ROOFS + LAMPS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
@@ -281,8 +281,20 @@ class GardenTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check.inspect_fan_range("gate", YUANXING + bad, travel=True)
 
-    def test_channel_blades(self):
+    def test_bank_tips(self):
         current = self.log(ROUTE).read_text()
+        args = dict(jianshi=True, taihen=True, yanjie=True, suifeng=True, qutai=True, taijing=True,
+                    shuxing=True, xingye=True, luoxing=True, qucao=True, yeshao=True)
+        check.inspect_garden("blade", current, ("walk", "court"), **args)
+        for old in (current.replace("130176", "148512"), current.replace("1986130", "2004466")):
+            with self.assertRaises(ValueError):
+                check.inspect_garden("blade", old, ("walk", "court"), **args)
+        for key in ("qucao", "yeshao"):
+            with self.assertRaises(ValueError):
+                check.inspect_garden("blade", current, ("walk", "court"), **{**args, key: False})
+
+    def test_channel_blades(self):
+        current = self.log(ROUTE, yeshao=False).read_text()
         args = dict(jianshi=True, taihen=True, yanjie=True, suifeng=True, qutai=True, taijing=True,
                     shuxing=True, xingye=True, luoxing=True, qucao=True)
         check.inspect_garden("bank", current, ("walk", "court"), **args)
