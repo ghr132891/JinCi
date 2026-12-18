@@ -13,6 +13,10 @@ struct FJinCiDaylight
 {
     void Apply(UWorld* World,bool Enabled,bool Approach,bool Fast,bool Theatre,bool Sanctuary,bool Cistern);
     void Reset();
+#if WITH_EDITOR && PLATFORM_MAC
+    void BakeGateSky();
+    void TryGateSky();
+#endif
 
 private:
     enum class ELook : uint8 { Original, Avenue, Court, Loft, Sanctuary, Cistern };

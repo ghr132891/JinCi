@@ -1,0 +1,67 @@
+#!/bin/bash
+# Offline readback and matched Mac standalone comparisons. No player saves.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+[[ $# == 2 && $2 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ ]] ||
+    { echo 'Usage: bash Tools/gate_sky.sh images|bench|bake|fallback NEW_LABEL'; exit 2; }
+base="Saved/GateSky/$2"
+E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
+ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+JINCI_PLAY_TOOLS=0
+source Tools/standalone.sh
+mkdir -p Saved/GateSky
+mkdir "$base"
+common=("$PWD/JinCi.uproject" /Game/Maps/L_JinCi_Detail "${jinci_standalone_args[@]}" -JinCiChuguangProbe
+    -windowed -RenderOffscreen -ResX=1920 -ResY=1080 -novsync -nosound -unattended
+    -NoSplash -NoLiveCoding -NoScreenMessages -stdout -FullStdOutLogOutput -ModelContextProtocolPort=8613)
+case "$1" in
+    images)
+        runs=(GateNew GateOld MenuOld MenuNew WaterNew WaterOld)
+        cmds=r.TextureStreaming
+        for n in 9 54 180 246; do
+            cmds+=,
+            for ((i=1;i<n;i++)); do cmds+="defer "; done
+            cmds+="Shot filename=Frame$n -nosuffix"
+        done
+        mode=(-benchmark -fps=30 -seconds=9 "-ExecCmds=$cmds") ;;
+    bench)
+        runs=(GateOld1 GateNew1 GateNew2 GateOld2)
+        mode=("-ExecCmds=t.MaxFPS 0" -csvCaptureFrames=520 -csvCompression=0 -ExitAfterCsvProfiling) ;;
+    fallback)
+        runs=(GateDisabled)
+        mode=("-ini:Engine:[SystemSettings]:r.SkyLight.UsePreFiltered=0" -benchmark -fps=30 -seconds=8) ;;
+    bake)
+        runs=(GateBake)
+        mode=(-JinCiBakeGateSky -benchmark -fps=30 -seconds=15) ;;
+    *) exit 2 ;;
+esac
+for run in "${runs[@]}"; do
+    if pgrep -x UnrealEditor >/dev/null; then echo "Editor already running"; exit 1; fi
+    view=()
+    if [[ $run != Menu* ]]; then
+        view+=(-JinCiCourt -JinCiQuantingBench -JinCiBench)
+        if [[ $run == Water* ]]; then view+=(-JinCiHuilanBench); else view+=(-JinCiYuanxingBench); fi
+    fi
+    if [[ $run == *Old* ]]; then view+=(-JinCiOldGateSky); fi
+    if [[ $1 != bench ]]; then mkdir "$base/$run"; view+=("-UserDir=$base/$run"); fi
+    if [[ $1 == bake ]]; then mkdir -p "$base/$run/Saved/GateSky"; fi
+    log="$base/$run.log"
+    echo "$run"
+    "$ED" "${common[@]}" "${view[@]}" "${mode[@]}" >"$log" 2>&1 || { tail -12 "$log";exit 1; }
+    grep -Fq 'LogExit: Exiting.' "$log"
+    if grep -Eq 'JC_FAIL|: Error:|Fatal error:|Ensure condition failed|Failed to compile Material' "$log"; then exit 1; fi
+    if [[ $run == *New* ]]; then grep -F 'JC_GATE_SKY active=1' "$log"
+    elif grep -q 'JC_GATE_SKY active=' "$log"; then exit 1; fi
+    if [[ $1 == bench ]]; then
+        profile=$(sed -nE 's|^.*Writing CSV to file : .*/CSV/(Profile[[:alnum:]_().-]*\.csv)[[:space:]]*$|\1|p' "$log")
+        [[ -n "$profile" && "$profile" != *$'\n'* ]]
+        cp "$HOME/Library/Application Support/Epic/UnrealEngine/5.9/Saved/Profiling/CSV/$profile" "$base/$run.csv"
+        python3 -B Tools/zhenxi_check.py "$base/$run.csv" |tail -1
+    elif [[ $1 == fallback ]]; then
+        grep -E 'JC_CHUGUANG frame=[0-9]+ sky=0' "$log" |head -1
+    elif [[ $1 == bake ]]; then
+        grep 'JC_GATE_SKY saved=' "$log"
+        test -f "$base/$run/Saved/GateSky/Capture.jcsky"
+    fi
+done
+if [[ $1 == bench ]]; then python3 -B Tools/frame_report.py --fixed-view "$base"/*.csv; fi

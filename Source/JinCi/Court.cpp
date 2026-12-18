@@ -1677,6 +1677,9 @@ void ACourtRunner::BeginPlay()
     {
         // Use the same sun, fog and fill as Pose before UE collects sky irradiance.
         Daylight.Apply(GetWorld(),true,true,PerformanceMode,false,false,false);
+        if (!FParse::Param(FCommandLine::Get(),TEXT("JinCiOldGateSky")) &&
+            !FParse::Param(FCommandLine::Get(),TEXT("JinCiBakeGateSky")))
+            Daylight.TryGateSky();
         FirstFrame=FCoreDelegates::OnBeginFrame.AddLambda([]()
         {
             FCoreDelegates::OnBeginFrame.Remove(FirstFrame);
@@ -3083,6 +3086,8 @@ void ACourtRunner::Tick(float Dt)
 {
     Super::Tick(Dt);
 #if WITH_EDITOR && PLATFORM_MAC
+    if (GFrameCounter==390 && FixedView && !GIsEditor && FParse::Param(FCommandLine::Get(),TEXT("JinCiBakeGateSky")))
+        Daylight.BakeGateSky();
     static const bool Probe=FParse::Param(FCommandLine::Get(),TEXT("JinCiChuguangProbe"));
     if (Probe && GFrameCounter<320)
     {
