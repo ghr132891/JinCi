@@ -536,9 +536,11 @@ void ATempleWalk::Build()
     int32 NorthCount=0;
     int32 GaugeCount=0;
     const bool Bare=FParse::Param(FCommandLine::Get(),TEXT("JinCiBare"));
-    auto* ReflectedChannel=Style.Quying ? LoadObject<UMaterialInterface>(nullptr,
-        TEXT("/Game/Quying/M_QuyingWater.M_QuyingWater")) : nullptr;
-    auto* ChannelSurface=ReflectedChannel;
+    auto* ChannelSurface=Style.Chengli ? LoadObject<UMaterialInterface>(nullptr,
+        TEXT("/Game/Chengli/M_ChengliWater.M_ChengliWater")) : nullptr;
+    if (!ChannelSurface && Style.Quying)
+        ChannelSurface=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Quying/M_QuyingWater.M_QuyingWater"));
+    const auto* ReflectedChannel=ChannelSurface;
     if (!ChannelSurface && Style.Suhen)
         ChannelSurface=LoadObject<UMaterialInterface>(nullptr,
             Style.Taigen ? TEXT("/Game/Taigen/M_SuhenWater.M_SuhenWater") :
@@ -670,7 +672,7 @@ void ATempleWalk::Build()
     {
         int32 Aligned=0;
         for (const auto* M:{PoolSurface,ChannelSurface,CourtMaterial})
-            // quying_water.py verifies that the Taigen tree positions survived duplication.
+            // Both gate material generators preserve the Taigen tree positions.
             if (M && (M==BedWater || M==ReflectedChannel || M->GetPathName().StartsWith(TEXT("/Game/Taigen/"))))
                 ++Aligned;
         UE_LOG(LogTemp,Display,TEXT("JC_TAIGEN_ANCHORS materials=%d"),Aligned);

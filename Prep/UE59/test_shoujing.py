@@ -17,9 +17,10 @@ class ApproachTest(unittest.TestCase):
         # One north pond finish per run, including the historical variants.
         north=("Yeying","Suibo","Lianmai")
         # Gate channels select exactly one water material per edition as well.
-        channels=("/Game/Quying/M_QuyingWater.M_QuyingWater","/Game/Taigen/M_SuhenWater.M_SuhenWater")
+        channels=("/Game/Chengli/M_ChengliWater.M_ChengliWater","/Game/Quying/M_QuyingWater.M_QuyingWater","/Game/Taigen/M_SuhenWater.M_SuhenWater")
         self.assertEqual(len(targets),19+len(north)+len(channels))
-        self.assertIn(f'Variant().Quying ? TEXT("{channels[0]}") : TEXT("{channels[1]}")',
+        self.assertIn(f'Variant().Chengli ? TEXT("{channels[0]}") : JinCiGarden::Variant().Quying ? '
+                      f'TEXT("{channels[1]}") : TEXT("{channels[2]}")',
                       " ".join(block.split()))
         self.assertEqual(len(set(targets)),len(targets))
         for edition in north:

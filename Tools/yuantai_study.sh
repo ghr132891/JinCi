@@ -18,7 +18,7 @@ for run in after before; do
     mkdir "$base/$run"
     echo "$run"
     "$ED" "$PWD/JinCi.uproject" /Game/Maps/L_JinCi_Detail "${jinci_standalone_args[@]}" \
-        ${old:+"$old"} "-UserDir=$base/$run" -windowed -JinCiPortraits -JinCiYuantaiStudy -JinCiYuantai \
+        ${old:+"$old"} "-UserDir=$base/$run" -windowed -JinCiPortraits -JinCiOldChengli -JinCiYuantaiStudy -JinCiYuantai \
         -benchmark -fps=30 -seconds=27 -JinCiVerifyBeds -ResX=1400 -ResY=850 -RenderOffscreen \
         '-ini:Engine:[DevOptions.Shaders]:bAllowAsynchronousShaderCompiling=False' \
         -nosound -unattended -NoSplash -NoLiveCoding -NoScreenMessages -stdout \

@@ -2,16 +2,21 @@
 # Keep the same channel camera, scene and render mode across both editions.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-[[ ($# == 1 || ($# == 2 && ($2 == qutai || $2 == yuantai))) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,60}$ ]] ||
-    { echo "Usage: bash Tools/quying_bench.sh NEW_LABEL [qutai|yuantai]"; exit 2; }
+[[ ($# == 1 || ($# == 2 && ($2 == qutai || $2 == yuantai || $2 == chengli || $2 == chengli-reverse))) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,60}$ ]] ||
+    { echo "Usage: bash Tools/quying_bench.sh NEW_LABEL [qutai|yuantai|chengli|chengli-reverse]"; exit 2; }
+order=(before1 after1 after2 before2)
 series=Quying
 camera='JC_ART_CAMERA eye=X=-28048.000 Y=-166.000 Z=3728.000 target=X=-27900.000 Y=-63.000 Z=3594.000 fov=58.0'
 view=(-JinCiChannelBench -JinCiOldQutai)
 if [[ ${2:-} == qutai || ${2:-} == yuantai ]]; then
     series=Qutai
     camera='JC_ART_CAMERA eye=X=-27946.000 Y=-943.000 Z=3632.000 target=X=-28048.000 Y=-995.000 Z=3611.000 fov=58.0'
-    view=(-JinCiQutaiBench)
+    view=(-JinCiQutaiBench -JinCiOldChengli)
     if [[ $2 == yuantai ]]; then series=Yuantai; view+=(-JinCiYuantai); fi
+elif [[ ${2:-} == chengli || ${2:-} == chengli-reverse ]]; then
+    if [[ $2 == chengli-reverse ]]; then order=(after1 before1 before2 after2); fi
+    series=Chengli
+    view=(-JinCiChannelBench)
 fi
 base="Saved/$series/$1"
 mkdir -p "Saved/$series"
@@ -20,13 +25,15 @@ E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
 ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 JINCI_PLAY_TOOLS=0
 source Tools/standalone.sh
-for name in before1 after1 after2 before2; do
+for name in "${order[@]}"; do
     if pgrep -x UnrealEditor >/dev/null; then echo "Editor already running"; exit 1; fi
     old=""
     material=M_QuyingWater
     if [[ $name == before* ]]; then
         old="-JinCiOld$series"
         if [[ $series == Quying ]]; then material=M_SuhenWater; fi
+    elif [[ $series == Chengli ]]; then
+        material=M_ChengliWater
     fi
     log="$base/$name.log"
     echo "$name"
@@ -42,7 +49,7 @@ for name in before1 after1 after2 before2; do
         grep -Fq 'JC_YUANTAI pairs=6 full=75936 reduced=22224' "$log"
         grep -Eq 'JC_YUANTAI_LOD far=[1-6] saved=[1-9]' "$log"
     elif grep -q 'JC_YUANTAI ' "$log"; then exit 1; fi
-    if [[ $series == Yuantai || ($series == Qutai && $name == after*) ]]; then
+    if [[ $series == Chengli || $series == Yuantai || ($series == Qutai && $name == after*) ]]; then
         grep -Fq 'JC_QUTAI beds=96 tufts=132 grains=144 triangles=75936' "$log"
     elif grep -q 'JC_QUTAI ' "$log"; then exit 1; fi
     grep -Fq "JC_SUHEN channels=3 traces=16 material=$material" "$log"
