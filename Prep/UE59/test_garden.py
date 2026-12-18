@@ -49,6 +49,7 @@ ROOTS = line(1, "JC_TAIGEN trees=20 faces=29760 invalid=0") + line(1,"JC_TAIGEN_
 STREAMS = line(1, "JC_SUHEN channels=3 traces=16 material=M_SuhenWater")
 QUYING = line(1, "JC_SUHEN channels=3 traces=16 material=M_QuyingWater")
 PIAOXING = line(1, "JC_PIAOXING channel=-27900 vertices=468 triangles=600 water=M_PiaoxingWater leaf=M_PiaoxingLeaf collision=0")
+HUILAN = PIAOXING.replace("M_PiaoxingWater", "M_HuilanWater")
 CHENGLI = line(1, "JC_SUHEN channels=3 traces=16 material=M_ChengliWater")
 GAUGE = line(1, "JC_QUMING mesh=SM_Quming slots=2 collision=0 shadow=1")
 CHENTONG = line(1, "JC_CHENTONG sections=4 edges=6 pieces=318 triangles=17808 material=M_WenjinBrass invalid=0")
@@ -262,7 +263,7 @@ class GardenTest(unittest.TestCase):
             reeds = reeds.replace("75936", "130176" if yeshao else "148512")
         reflection = SHOAL.replace("M_XiliWater", "M_QiuyingWater") + line(1, "JC_QIUYING pools=9 profile=1281x3 material=M_QiuyingWater")
         reflection+=line(1, "JC_JIANYE active=1 beds=10")
-        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (reflection + PAVING + CHENTONG + QUSHI + RUNPO + YUANXING + LUOXING + PIAOXING + CHENGLI + GAUGE + ROOTS + reeds + SUIYING + CAST_GUI + ROOFS + LAMPS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
+        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (reflection + PAVING + CHENTONG + QUSHI + RUNPO + YUANXING + LUOXING + HUILAN + CHENGLI + GAUGE + ROOTS + reeds + SUIYING + CAST_GUI + ROOFS + LAMPS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
         return path
 
     def test_fan_range(self):
@@ -636,10 +637,21 @@ class GardenTest(unittest.TestCase):
         cook = (root / "Config/DefaultGame.ini").read_text().splitlines()
         self.assertEqual(cook.count('+DirectoriesToAlwaysCook=(Path="/Game/Piaoxing")'), 1)
         source = (root / "Source/JinCi/TempleWalk.cpp").read_text()
-        for asset in ("M_PiaoxingWater", "M_PiaoxingLeaf"):
+        for asset in ("M_PiaoxingWater", "M_PiaoxingLeaf", "M_HuilanWater"):
             with self.subTest(asset=asset):
                 self.assertIn(f'"/Game/Piaoxing/{asset}.{asset}"', source)
                 self.assertTrue((root / "Content/Piaoxing" / (asset + ".uasset")).is_file())
+
+    def test_cross_waves(self):
+        base = CHENGLI + PAVING
+        check.inspect_channels("gate", base + HUILAN, chengli=True, piaoxing=True, huilan=True)
+        for bad in (PIAOXING, HUILAN*2, HUILAN.replace("-27900", "-26400"), ""):
+            with self.assertRaises(ValueError):
+                check.inspect_channels("gate", base + bad, chengli=True, piaoxing=True, huilan=True)
+        with self.assertRaises(ValueError):
+            check.inspect_channels("old", base + HUILAN, chengli=True, piaoxing=True)
+        with self.assertRaises(ValueError):
+            check.inspect_channels("old", base, chengli=True, huilan=True)
 
     def test_wet_ginkgo(self):
         base = CHENGLI + PAVING

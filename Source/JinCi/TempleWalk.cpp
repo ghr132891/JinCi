@@ -721,8 +721,11 @@ void ATempleWalk::Build()
     // If either optional finish is missing, leave both the wake and the fans off.
     auto* DriftLeaf=Style.Piaoxing && ChannelSurface ? LoadObject<UMaterialInterface>(nullptr,
         TEXT("/Game/Piaoxing/M_PiaoxingLeaf.M_PiaoxingLeaf")) : nullptr;
-    auto* DriftSurface=DriftLeaf ? LoadObject<UMaterialInterface>(nullptr,
-        TEXT("/Game/Piaoxing/M_PiaoxingWater.M_PiaoxingWater")) : nullptr;
+    auto* DriftSurface=DriftLeaf && Style.Huilan ? LoadObject<UMaterialInterface>(nullptr,
+        TEXT("/Game/Piaoxing/M_HuilanWater.M_HuilanWater")) : nullptr;
+    if (DriftLeaf && !DriftSurface)
+        DriftSurface=LoadObject<UMaterialInterface>(nullptr,
+            TEXT("/Game/Piaoxing/M_PiaoxingWater.M_PiaoxingWater"));
     if (!ChannelSurface && Style.Quying)
         ChannelSurface=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Quying/M_QuyingWater.M_QuyingWater"));
     const auto* ReflectedChannel=ChannelSurface;

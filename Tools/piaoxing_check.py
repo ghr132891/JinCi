@@ -34,21 +34,25 @@ def track(old, new):
     return result
 
 
-def check(base):
-    shots = ['Play', 'Rim', 'Approach', 'Channel', 'Across', 'Lip', 'Ink', 'Second', 'Eddy']
-    times = [f'Time{n:02d}' for n in range(24)]
+def paired_views(base, shots, times, *, huilan=False):
     cameras, beds = [], []
     for side in ('before', 'after'):
         log = (base/(side+'.log')).read_text()
         enabled = side == 'after'
-        require(('-JinCiOldPiaoxing' in log) != enabled and '-JinCiPiaoxingStudy' in log, side+' edition')
+        flag = '-JinCiOldHuilan' if huilan else '-JinCiOldPiaoxing'
+        require((flag in log) != enabled and '-JinCiPiaoxingStudy' in log, side+' edition')
+        if huilan:
+            ticks = re.findall(r'\[\s*(\d+)\]LogTemp: Display: JC_QUYING_VIEW shot=Time', log)
+            require('-JinCiHuilanStudy' in log and '-fps=30 ' in log and '-benchmark' in log
+                    and list(map(int, ticks)) == list(range(418, 490, 3)), side+' wave interval')
         require('-JinCiVerifyBeds' in log and 'JC_SHUXING_END frames=33' in log, side+' capture')
         require('LogExit: Exiting.' in log and not re.search(
             r'JC_FAIL|: Error:|Fatal error:|Ensure condition failed|Failed to compile Material|missing usage flag',
             log), side+' process')
         inspect_garden(side, log, ('walk',), jianshi=True, taihen=True, yanjie=True,
-                       suifeng=True, qutai=True, yuantai=False, shuxing=True, xingye=True, luoxing=True)
-        inspect_channels(side, log, chengli=True, piaoxing=enabled)
+                       suifeng=True, qutai=True, yuantai=False, shuxing=True, xingye=True, luoxing=True,
+                       qucao=huilan, yeshao=huilan)
+        inspect_channels(side, log, chengli=True, piaoxing=huilan or enabled, huilan=huilan and enabled)
         inspect_quming(side, log)
         inspect_paving(side, log, chentong=True, qushi=True, runpo=True)
         inspect_fan_range(side, log)
@@ -58,6 +62,12 @@ def check(base):
         beds.append(re.findall(r'JC_BED_CHECK walk [^\r\n]+collision=0', log))
     require(len(cameras[0]) == 8 and cameras[0] == cameras[1], 'camera mismatch')
     require(len(beds[0]) == 40 and beds[0] == beds[1], 'changed planting')
+
+
+def check(base):
+    shots = ['Play', 'Rim', 'Approach', 'Channel', 'Across', 'Lip', 'Ink', 'Second', 'Eddy']
+    times = [f'Time{n:02d}' for n in range(24)]
+    paired_views(base, shots, times)
     for label in shots:
         old, new = (frame(base, side, label) for side in ('before', 'after'))
         diff = abs(new-old)

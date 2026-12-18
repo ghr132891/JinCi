@@ -1483,6 +1483,8 @@ void ACourtRunner::BeginPlay()
                 ArtCamera({-29041,-1514,3679},{-28942,-1624,3614},58);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiTaigenBench")))
                 ArtCamera({-29090,-1410,3732},{-28804,-1669,3635},62);
+            else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiHuilanBench")))
+                ArtCamera({-28013,-412,3647},{-27925,-809,3594},36);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiPiaoxingBench")))
                 ArtCamera({-27963,-1065,3681},{-27832,-1460,3594},66);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiLuoxingBench")))
@@ -3815,7 +3817,12 @@ void ACourtRunner::TakeProof(float Dt)
             const bool FanRange=Stage==492 && FParse::Param(FCommandLine::Get(),TEXT("JinCiYuanxingStudy"));
             const bool Drift=Stage==492 && FParse::Param(FCommandLine::Get(),TEXT("JinCiLuoxingStudy"));
             const bool Floating=Stage==492 && FParse::Param(FCommandLine::Get(),TEXT("JinCiPiaoxingStudy"));
-            const auto& V=Floating ? FloatingViews[Offset/44] : Drift ? DriftViews[Offset/44] : FanRange ? RangeViews[Offset/44] : Stage==492 ? TreeViews[Offset/44] :
+            // The first seven views cover the crossing, leaves and two ink traces.
+            // Reuse the low channel camera for the fixed-time wave sequence.
+            static const FWaterView Ripple={TEXT("Ripple"),{-28013,-412,3647},{-27925,-809,3594},36};
+            const bool Current=Floating && FParse::Param(FCommandLine::Get(),TEXT("JinCiHuilanStudy"));
+            const auto& V=Current && Offset/44==7 ? Ripple : Current && Offset/44==0 ? FloatingViews[7] :
+                Floating ? FloatingViews[Offset/44] : Drift ? DriftViews[Offset/44] : FanRange ? RangeViews[Offset/44] : Stage==492 ? TreeViews[Offset/44] :
                 Offset<BaseFrames ? Views[Offset/44] : Offset<CopperEnd ?
                 CopperViews[(Offset-BaseFrames)/44] : StoneViews[(Offset-CopperEnd)/44];
             if (Offset%44==0) ArtCamera(V.Eye,V.Target,V.Fov);

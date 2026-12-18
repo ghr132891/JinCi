@@ -8,7 +8,7 @@ stamp='JC_QUTAI_END frames=23'
 case ${2:-qutai} in
     qutai) series=Qutai; view=(-JinCiOldChengli) ;;
     qucao) series=Qucao; view=(-JinCiVerifyBeds -JinCiOldYeshao) ;;
-    yeshao) series=Yeshao; view=(-JinCiVerifyBeds -JinCiYeshaoStudy)
+    yeshao) series=Yeshao; view=(-JinCiVerifyBeds -JinCiYeshaoStudy -JinCiOldHuilan)
         seconds=24; stamp='JC_YESHAO_END frames=47' ;;
     *) echo "Unknown edition"; exit 2 ;;
 esac
