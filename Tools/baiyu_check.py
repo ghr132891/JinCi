@@ -123,11 +123,20 @@ def study(folder,*,baimai=False,reference=None):
         require(min(changes)>(.01 if baimai else .045) and np.mean(motion)>.04,'missing change or frozen view')
 
 
-def bench(folders,*,baimai=False,lianxi=False):
-    baseline='-JinCiOldLianxi' if lianxi else '-JinCiOldBaimai' if baimai else '-JinCiOldBaiyu'
-    flag='-JinCiLianxiBench' if lianxi else '-JinCiBaishaoBench'
-    camera=('JC_ART_CAMERA eye=X=-13230.000 Y=-6800.000 Z=3720.000 target=X=-12200.000 Y=-7000.000 Z=3440.000 fov=53.0'
-            if lianxi else 'JC_ART_CAMERA eye=X=-15800.000 Y=-5310.000 Z=3790.000 target=X=-15058.000 Y=-4740.000 Z=3840.000 fov=60.0')
+def bench(folders,*,study='Baiyu'):
+    baseline=f'-JinCiOld{study}'
+    old,new,flag,far={
+        'Baiyu': (1986130,1986130,'Baishao',6),
+        'Baimai': (1986130,1994124,'Baishao',6),
+        'Lianxi': (1994124,1994124,'Lianxi',7),
+        'Puwen': (1994124,2013420,'Puwen',7),
+    }[study]
+    camera='JC_ART_CAMERA eye='+{
+        'Baishao': 'X=-15800.000 Y=-5310.000 Z=3790.000 target=X=-15058.000 Y=-4740.000 Z=3840.000 fov=60.0',
+        'Lianxi': 'X=-13230.000 Y=-6800.000 Z=3720.000 target=X=-12200.000 Y=-7000.000 Z=3440.000 fov=53.0',
+        'Puwen': 'X=-12472.000 Y=-6210.000 Z=3733.000 target=X=-12291.000 Y=-6100.000 Z=3604.000 fov=57.0',
+    }[flag]
+    flag=f'-JinCi{flag}Bench'
     views=[]
     signature=None
     total={'Old':[],'New':[]}
@@ -139,9 +148,9 @@ def bench(folders,*,baimai=False,lianxi=False):
             for i in (1,2):
                 path=folder/f'Gate{key}{i}.csv'
                 log=path.with_suffix('.log').read_text(errors='replace')
-                check_cast(log,True,walk_faces=1994124 if lianxi or (baimai and key=='New') else 1986130)
-                if lianxi:
-                    qa.inspect_quanyi(path.stem,log,lianxi=key=='New')
+                check_cast(log,True,walk_faces=new if key=='New' else old)
+                if study in ('Puwen','Lianxi'):
+                    qa.inspect_quanyi(path.stem,log,lianxi=study=='Puwen' or key=='New')
                 header,rows,meta=read_rows(path)
                 cmd=one(r'LogInit: Command Line: (.+)',log).strip('" ')
                 require(meta.get('[commandline]','').strip('" ').endswith(cmd) and
@@ -150,7 +159,7 @@ def bench(folders,*,baimai=False,lianxi=False):
                             '-ResX=1920 -ResY=1080','t.MaxFPS 0','-RenderOffscreen')) and
                         camera in log
                         and 'JC_BENCH point=springs input=0 save=0' in log and
-                        f'JC_YUANCUI enabled=1 far={7 if lianxi else 6} beds=10' in log and 'LogExit: Exiting.' in log and
+                        f'JC_YUANCUI enabled=1 far={far} beds=10' in log and 'LogExit: Exiting.' in log and
                         not re.search(r'JC_FAIL|: Error:|Fatal error:|Ensure condition failed',log)
                         and sky_clear(log) is not None,'invalid benchmark '+path.name)
                 if signature is None:
@@ -177,4 +186,4 @@ if __name__=='__main__':
     args=parser.parse_args()
     study(args.pair,baimai=args.baimai,reference=args.reference)
     if args.bench:
-        bench(args.bench,baimai=args.baimai)
+        bench(args.bench,study='Baimai' if args.baimai else 'Baiyu')

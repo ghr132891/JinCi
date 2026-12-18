@@ -1089,6 +1089,7 @@ namespace JinCiGarden
 
         // A folded blade casts a thin shadow even when viewed along the edge.
         // Keep the same root, wind mask and seeded silhouette as the bank grass.
+        template<bool Close=false>
         void RushBlade(FVector P,FVector D,double W,double Arch,FLinearColor C,double Fold,int32 Rows,bool Sheath=false,double Ageing=0.)
         {
             FBatch& Out=Layer[Ground];
@@ -1114,9 +1115,13 @@ namespace JinCiGarden
                 const FVector Mid=P+D*T+Bend*(4.*T*(1.-T)*(.7+.6*T))+Curl*(ArcT*ArcT*ArcT);
                 const FVector A=D+Bend*(2.8-.8*T-7.2*T*T)+Curl*(4.*ArcT*ArcT);
                 const FVector N=FVector::CrossProduct(A,L).GetSafeNormal();
-                const FVector X=(L+N*(Fold*(1.32*T-.49))).GetSafeNormal();
+                // Follow the local bend rather than shearing the cross-section.
+                // Alternate which edge catches the sky along the blade.
+                const double Twist=Close ? Fold*(1.57*T-.57+.34*FMath::Sin(6.*T+Fold)) : Fold*(1.32*T-.49);
+                const FVector Across=Close ? FVector::CrossProduct(N,A).GetSafeNormal() : L;
+                const FVector X=(Across+N*Twist).GetSafeNormal();
                 const FVector Face=FVector::CrossProduct(A,X).GetSafeNormal();
-                const double Width=W*(1.-T)*(.67+1.39*T);
+                const double Width=W*(1.-T)*(.67+1.39*T)*(Close ? .91+.08*FMath::Sin(7.*T+2.*Fold) : 1.);
                 const double Roll=(Sheath ? .88 : .61)*(1.-T)+.21;
                 const auto Shade=Tone(T)*float(.55+.63*T);
                 const int32 Row=Out.Section.ProcVertexBuffer.Num();
@@ -1124,31 +1129,40 @@ namespace JinCiGarden
                 {
                     const bool Rim=FMath::Abs(J)==2;
                     const double S=J*.5;
-                    const double Ridge=J==0 ? .39 : Rim ? Roll : .04;
-                    const double Slope=Rim ? 1.7*Roll : -.22;
+                    const double RimHeight=Close ? Roll*(.86+.27*S*Fold) : Roll;
+                    const double Ridge=J==0 ? (Close ? .25+.18*(1.-T) : .39) : Rim ? RimHeight : .04;
+                    const double Slope=Rim ? 1.7*RimHeight : -.22;
                     const FVector Normal=(Face-X*(S*Slope)).GetSafeNormal();
                     const FVector Tangent=(X+Face*(S*Slope)).GetSafeNormal();
                     auto Tint=Shade;
-                    if (Rim) Tint*=FLinearColor(1.36f,1.13f,.84f);
+                    if constexpr (Close)
+                    {
+                        if (Rim) Tint*=FLinearColor(1.18f,1.15f,.89f);
+                        else if (J==0) Tint*=FLinearColor(1.11f,1.14f,.97f);
+                        else Tint*=float(.86+.10*S*Fold);
+                    }
+                    else if (Rim) Tint*=FLinearColor(1.36f,1.13f,.84f);
                     Out.Vertex(Mid+(X*S+Face*Ridge)*Width,Normal,Tangent,Tint,2.5+.5*S,1.-T);
                 }
                 if (I) for (int32 J=0;J<4;++J) Out.Quad(Prev+J,Row+J,Row+J+1,Prev+J+1);
                 Prev=Row;
             }
             const FVector TipNormal=FVector::CrossProduct(D-Bend*5.2+Curl*4.,L).GetSafeNormal();
-            const int32 Tip=Out.Vertex(P+D+Curl,TipNormal,L,Tone(1.)*1.19f,2.5,0.);
+            const int32 Tip=Out.Vertex(P+D+Curl,TipNormal,L,Tone(1.)*(Close ? 1.06f : 1.19f),2.5,0.);
             for (int32 J=0;J<4;++J) Out.Tri(Prev+J,Tip,Prev+J+1);
         }
 
         // Closed rings share a seam and identical wind weights at the collar.
+        template<bool Close=false>
         void ReedHead(FVector P,FVector Tip,FVector D,double Size,bool Faded=false)
         {
             FBatch& Out=Layer[Ground];
             ++Out.Heads;
             const FVector Axis=(Tip-P).GetSafeNormal();
             const FVector X=Side(D),Y=FVector::CrossProduct(Axis,X);
-            const double Length=Size*.19, Width=FMath::Clamp(Size*.022,1.12,1.83);
-            constexpr int32 Sides=8;
+            const double Length=Size*(Close ? .183+.023*D.Y : .19);
+            const double Width=FMath::Clamp(Size*.022,1.12,1.83)*(Close ? .91+.064*D.X : 1.);
+            constexpr int32 Sides=Close ? 12 : 8;
             int32 Prev=INDEX_NONE;
             auto Ring=[&](FVector Centre,double R,double Slope,double V,FLinearColor C,bool Head)
             {
@@ -1158,8 +1172,21 @@ namespace JinCiGarden
                     const double T=double(J)/Sides;
                     const FVector Radial=X*FMath::Cos(T*Turn)+Y*FMath::Sin(T*Turn);
                     const FVector Normal=(Radial+Axis*Slope).GetSafeNormal();
-                    const float Fleck=float(1.+.14*FMath::Sin(T*Turn*3.+V*57.));
-                    Out.Vertex(Centre+Radial*R,Normal,FVector::CrossProduct(Axis,Radial),
+                    float Fleck=float(1.+.14*FMath::Sin(T*Turn*3.+V*57.));
+                    double Radius=R;
+                    if constexpr (Close)
+                    {
+                        if (Head && V<.15)
+                        {
+                            // Vary relief and tint together. Integer angular
+                            // frequencies meet on both sides of the UV seam.
+                            const double Tufts=FMath::Sin(T*Turn*5.+V*139.+D.X*7.)*
+                                FMath::Cos(T*Turn*2.-V*206.+D.Y*4.);
+                            Radius*=1.+.084*Tufts;
+                            Fleck*=float(.89+.37*Tufts);
+                        }
+                    }
+                    Out.Vertex(Centre+Radial*Radius,Normal,FVector::CrossProduct(Axis,Radial),
                         C*Fleck,(Head ? 6. : 4.)+T,V);
                 }
                 if (Prev!=INDEX_NONE)
@@ -1169,15 +1196,18 @@ namespace JinCiGarden
             for (int32 I=0;I<=5;++I)
             {
                 const double T=I*.2;
-                Ring(I==5 ? Tip : P+(Tip-P)*T,.68-.26*T,0.,1.-.85*T,Dye(0x969559)*float(.47+.65*T),false);
+                FVector Centre=I==5 ? Tip : P+(Tip-P)*T;
+                if constexpr (Close)
+                    Centre+=X*(Size*.028*D.Y*(16.*T*T*(1.-T)*(1.-T)));
+                Ring(Centre,.68-.26*T,0.,1.-.85*T,Dye(Close ? 0x899853 : 0x969559)*float(.47+.65*T),false);
             }
-            const auto Husk=Dye(Faded ? 0xA86B36 : 0x794123);
+            const auto Husk=Dye(Close ? (D.X>.54 ? 0x89522E : 0x683923) : Faded ? 0xA86B36 : 0x794123);
             Prev=INDEX_NONE;
             Ring(Tip,.42,-1.,.15,Husk,true);
             Ring(Tip+Axis*.52,Width*.81,-.76,.144,Husk,true);
-            for (int32 I=1;I<=6;++I)
+            for (int32 I=1;I<=(Close ? 10 : 6);++I)
             {
-                const double T=I*.147;
+                const double T=I*(Close ? .09 : .147);
                 Ring(Tip+Axis*(T*Length),Width*(1.01+.059*FMath::Sin(9.*T)),0.,.15*(1.-T),
                     Husk*float(.86+.39*T),true);
             }
@@ -1185,9 +1215,36 @@ namespace JinCiGarden
             Ring(Tip+Axis*(Length+.41),.19,1.3,.008,Dye(0xBA8749),true);
             const int32 End=Out.Vertex(Tip+Axis*(Length+2.6),Axis,X,Dye(0xD4AE65),6.5,0.);
             for (int32 J=0;J<Sides;++J) Out.Tri(Prev+J,Prev+J+1,End);
+            // Small raised seed clusters share the head's wind field. Sink
+            // all three feet below the husk and keep the exposed tips short.
+            if constexpr (Close)
+            {
+                for (int32 I=0;I<36;++I)
+                {
+                    const double Az=Phyllotaxis*I+2.4*D.Y;
+                    const double Height=.108+.78*(I+.5)/36.;
+                    const double Lift=.5+.5*FMath::Sin(3.7*Az+2.8*D.X);
+                    const FVector Ray=X*FMath::Cos(Az)+Y*FMath::Sin(Az);
+                    const FVector Across=FVector::CrossProduct(Axis,Ray);
+                    const FVector Hub=Tip+Axis*(Height*Length);
+                    const FVector Base=Hub+Ray*(Width*.78);
+                    const FVector Peak=Hub+Ray*(Width*(1.10+.102*Lift))+Axis*(.19+.26*Lift);
+                    const FVector N=(Ray+Axis*.23).GetSafeNormal();
+                    const double U=6.49+.28*FMath::Sin(Az), V=.15*(1.-Height);
+                    const auto Down=Husk*float(.96+.61*Lift);
+                    const int32 K=Out.Vertex(Base-Across*(.26*Width)-Axis*.41,N,Across,Husk,U-.05,V+.005);
+                    Out.Vertex(Base+Across*(.26*Width)-Axis*.41,N,Across,Husk,U+.05,V+.005);
+                    Out.Vertex(Base+Axis*.64,N,Across,Husk,U,V-.006);
+                    Out.Vertex(Peak,N,Across,Down,U,V-.003);
+                    Out.Tri(K,K+1,K+3);
+                    Out.Tri(K+1,K+2,K+3);
+                    Out.Tri(K+2,K,K+3);
+                }
+            }
         }
 
         // Fountain grass near paving, rushes along the wet side of a rim.
+        template<bool Close=false>
         void Tuft(FVector P,double Size,bool Wet=false,bool Fine=false,bool Apron=false,double BankSide=0.)
         {
             const double Angle=Pick(0,Turn);
@@ -1197,8 +1254,8 @@ namespace JinCiGarden
                 for (int32 J=0;J<4;++J)
                 {
                     const FVector D=Rad(Angle+J*Phyllotaxis);
-                    RushBlade(P+D*(Size*.027)-Up*3.,(D*(.073+.043*J)+Up*(.39-.092*J))*Size,
-                        Size*.029,Size*.067,Dye(J<2 ? 0x91924D : 0xB4874C),FMath::Sin(Angle+J),5,true);
+                    RushBlade<Close>(P+D*(Size*.027)-Up*3.,(D*(.073+.043*J)+Up*(.39-.092*J))*Size,
+                        Size*.029,Size*.067,Dye(J<2 ? 0x91924D : 0xB4874C),FMath::Sin(Angle+J),Close ? 6 : 5,true);
                 }
             }
             const FLinearColor C=Dye(Wet ? 0x769352 : (Pick(0,1)<.55 ? 0x70874C : 0x4B713F));
@@ -1274,6 +1331,13 @@ namespace JinCiGarden
                             Aim.Z=FMath::Max(Aim.Z,.43);
                             Sedge(Base,Aim,W*.96,Reach*(1.32+.26*Fold),Colour*1.14f,8,true);
                         }
+                        else if constexpr (Close)
+                        {
+                            const double Age=I<6 ? 0. : (Dry ? .83 : .26+.17*Fold);
+                            const auto Green=Colour*FLinearColor(.79f,.94f,.96f);
+                            RushBlade<true>(Root,Tip-Root+Lean+Drift,W*.51,Reach*(1.06+.29*Fold),
+                                Green,Fold,I<4 ? 8 : I<7 ? 12 : 16,false,Age);
+                        }
                         else if (Wet && Puying)
                             RushBlade(Root,Tip-Root+Lean+Drift,W*.51,Reach*(1.06+.29*Fold),Colour,Fold,
                                 I<4 ? 6 : I<7 ? 9 : 12);
@@ -1289,7 +1353,7 @@ namespace JinCiGarden
             {
                 const FVector D=Rad(Angle);
                 const FVector Tip=P+(Up*1.08+D*.22)*Size;
-                if (Puying) { ReedHead(P,Tip,D,Size); return; }
+                if (Puying) { ReedHead<Close>(P,Tip,D,Size); return; }
                 Stem(P,Tip,.64,.42,Dye(0x989054),Ground,3);
                 if (Qingbo)
                 {
@@ -4934,8 +4998,10 @@ namespace JinCiGarden
                 for (int32 K=0;K<12;++K)
                 {
                     const double T=K/11.;
-                    Springs.Tuft({X+Side*(612.-T*396.),-6110.+37.*FMath::Sin(K*2.4),0},
-                                 44.+63.*FMath::Sin(T*3.14),true);
+                    const FVector At(X+Side*(612.-T*396.),-6110.+37.*FMath::Sin(K*2.4),0);
+                    const double Height=44.+63.*FMath::Sin(T*3.14);
+                    if (Variant().Puwen) Springs.Tuft<true>(At,Height,true);
+                    else Springs.Tuft(At,Height,true);
                 }
                 Springs.Pads({X+Side*347,-6280,4});
                 Springs.Pads({X+Side*114,-6368,4});

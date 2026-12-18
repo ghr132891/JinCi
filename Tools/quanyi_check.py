@@ -8,11 +8,15 @@ from PIL import Image
 import check_playtest as qa
 
 parser=argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--lianxi',type=Path,help='paired lily study folder, compared to Quanyi')
+group=parser.add_mutually_exclusive_group()
+group.add_argument('--puwen',type=Path,help='paired reed study folder, compared to Lianxi')
+parser.add_argument('--reference',type=Path,help='independent 1.188 Lianxi after.log for the reed comparison')
+group.add_argument('--lianxi',type=Path,help='paired lily study folder, compared to Quanyi')
 parser.add_argument('--bench',type=Path,nargs='+')
 args=parser.parse_args()
-base=args.lianxi or Path(__file__).resolve().parents[1]/'Saved/Quanyi'
-series='Lianxi' if args.lianxi else 'Quanyi'
+paired=args.lianxi or args.puwen
+base=paired or Path(__file__).resolve().parents[1]/'Saved/Quanyi'
+series='Puwen' if args.puwen else 'Lianxi' if args.lianxi else 'Quanyi'
 beds=[]
 paths={}
 eyes=[(-16313.217,-4558.284,3863.609),(-15420,-5870,3802),(-13230,-6800,3720),
@@ -25,12 +29,16 @@ for side in ('before','after'):
     assert 'JC_LIANGQUAN cups=SM_Liangquan water=M_LiangquanWater' in log
     qa.inspect_range(side,log)
     qa.inspect_springs(side,log,edition='Qiuying')
-    if args.lianxi:
+    if paired:
         from baiyu_check import bench, one, state
         cmd=one(r'LogInit: Command Line: (.+)',log).split()
-        assert ('-JinCiOldLianxi' in cmd)==(side=='before')
-        assert all(flag in cmd for flag in ('-JinCiQuanyiStudy','-JinCiLianxiStudy','-JinCiVerifyBeds','-fps=30'))
-        qa.inspect_quanyi(side,log,lianxi=side=='after')
+        assert (f'-JinCiOld{series}' in cmd)==(side=='before')
+        assert all(flag in cmd for flag in ('-JinCiQuanyiStudy',f'-JinCi{series}Study','-JinCiVerifyBeds','-fps=30'))
+        qa.inspect_quanyi(side,log,lianxi=bool(args.puwen) or side=='after')
+        if args.puwen:
+            moving=765336 if side=='after' else 751656
+            assert f'JC_QINGLU_CHECK moving={moving} moss=42512 invalid=0' in log
+            assert 'JC_PUYING tufts=225 blades=2475 sheaths=900 heads=174' in log
         assert 'JC_QUANTING_LILIES count=45 mesh=SM_QuantingLily collision=0' in log
         geometry=re.findall(r'JC_BED_CHECK walk ([^\r\n]+)',log)
         assert [x.split()[0] for x in geometry]==list(map(str,range(40)))
@@ -41,7 +49,7 @@ for side in ('before','after'):
     assert len(shots)==len(eyes)
     for i,(shot,x,y,z) in enumerate(shots):
         assert int(shot)==i and all(abs(float(a)-b)<.01 for a,b in zip((x,y,z),eyes[i]))
-    paths[side]=base/side/'Saved'/series/side if args.lianxi else base/side
+    paths[side]=base/side/'Saved'/series/side if paired else base/side
     qa.PROOF=paths[side]
     stamp=(base/side/'started').stat().st_mtime_ns
     assert len({qa.inspect_frame(f'{series}_{i:04d}',stamp,(1280,800)) for i in range(360)})==360
@@ -53,7 +61,20 @@ def read(side,name):
         return np.asarray(im.convert('RGB'),dtype=np.int16)
 
 
-if args.lianxi:
+if args.puwen:
+    before,after=beds
+    assert before[1:]==after[1:], 'tree or shadow state changed'
+    assert [i for i,(a,b) in enumerate(zip(before[0],after[0])) if a!=b]==[36]
+    assert before[0][36].startswith('36 verts=146782 indices=539304 hash=')
+    assert after[0][36].startswith('36 verts=160462 indices=597192 hash=')
+    if args.reference:
+        reference=args.reference.read_text(errors='replace')
+        assert 'JC_LIANXI_END frames=360 control=1' in reference
+        qa.inspect_quanyi('reference',reference,lianxi=True)
+        assert before==(re.findall(r'JC_BED_CHECK walk ([^\r\n]+)',reference),state(reference),
+                        one(r'JC_YUANCUI_CHECK ([^\r\n]+)',reference))
+        print('all 40 baseline beds matched 1.188, only ground 36 changed')
+elif args.lianxi:
     assert beds[0]==beds[1], 'geometry, shadow or LOD changed'
 north=abs(read('before','North')-read('after','North'))
 print('North, fraction >=10',(north.max(axis=2)>=10).mean())
@@ -86,6 +107,16 @@ for j,(name,region) in enumerate([
             crops=[im[527:540,663:698].mean() for im in (a,b)]
             detail.append([*crops,delta[447:581,518:903].mean(),
                            (delta[380:680,82:315]>=10).mean()])
+        if args.puwen and j==3:
+            # The foreground brown spike moves through this crop. Track
+            # coverage as well as RGB variation to catch sudden loss of tips.
+            heads=np.stack([im[304:440,634:728] for im in (a,b)])
+            r,g,blue=heads.transpose(3,0,1,2)
+            count=((r>g+30)&(g>blue+8)&(r>93)).sum(axis=(1,2))
+            detail.append([*count,(delta[170:600,314:985]>=10).mean()])
+            if prior is not None:
+                motion.append(abs(heads-prior).mean(axis=(1,2,3)))
+            prior=heads
         pixels=b[region]
         change=0 if prev is None else abs(pixels-prev).mean()
         prev=pixels
@@ -93,7 +124,18 @@ for j,(name,region) in enumerate([
                        (delta[:275]>=10).mean(),(delta>=10).mean()])
     v=np.array(values)
     print(name,'delta, fraction >=8, motion, top, whole',v.mean(axis=0),'motion p95',np.percentile(v[:,2],95))
-    if args.lianxi:
+    if args.puwen:
+        if j==2:
+            assert v[:,4].max()<.001, 'lily shot changed'
+        if j==3:
+            counts=np.asarray(detail)
+            a95,b95=np.percentile(motion,95,axis=0)
+            print('spike pixels mean',counts[:,:2].mean(axis=0),'min',counts[:,:2].min(axis=0),
+                  'motion p95',a95,b95,'bank delta',counts[:,2].mean())
+            assert counts[:,:2].min()>1500 and counts[:,2].min()>.18
+            assert np.abs(np.diff(counts[:,1])).max()<450
+            assert .05<b95<1.6*a95 and max(x[1] for x in motion)<2.5*a95
+    elif args.lianxi:
         if detail:
             old,new,change,outside=np.mean(detail,axis=0)
             print('stem RGB mean %.3f -> %.3f, lily delta %.3f, open water fraction %.6f'%
@@ -110,5 +152,5 @@ for j,(name,region) in enumerate([
     if j==0: assert v[:,4].max()<.025
 
 if args.bench:
-    assert args.lianxi
-    bench(args.bench,lianxi=True)
+    assert paired
+    bench(args.bench,study=series)
