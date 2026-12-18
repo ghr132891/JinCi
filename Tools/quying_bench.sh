@@ -2,8 +2,8 @@
 # Keep the same channel camera, scene and render mode across both editions.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-[[ ($# == 1 || ($# == 2 && ($2 == qutai || $2 == yuantai || $2 == chengli || $2 == chengli-reverse))) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,60}$ ]] ||
-    { echo "Usage: bash Tools/quying_bench.sh NEW_LABEL [qutai|yuantai|chengli|chengli-reverse]"; exit 2; }
+[[ ($# == 1 || ($# == 2 && ($2 == qutai || $2 == yuantai || $2 == chengli || $2 == chengli-reverse || $2 == chentong || $2 == chentong-reverse))) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,60}$ ]] ||
+    { echo "Usage: bash Tools/quying_bench.sh NEW_LABEL [qutai|yuantai|chengli|chengli-reverse|chentong|chentong-reverse]"; exit 2; }
 order=(before1 after1 after2 before2)
 series=Quying
 camera='JC_ART_CAMERA eye=X=-28048.000 Y=-166.000 Z=3728.000 target=X=-27900.000 Y=-63.000 Z=3594.000 fov=58.0'
@@ -16,6 +16,10 @@ if [[ ${2:-} == qutai || ${2:-} == yuantai ]]; then
 elif [[ ${2:-} == chengli || ${2:-} == chengli-reverse ]]; then
     if [[ $2 == chengli-reverse ]]; then order=(after1 before1 before2 after2); fi
     series=Chengli
+    view=(-JinCiChannelBench -JinCiOldChentong)
+elif [[ ${2:-} == chentong || ${2:-} == chentong-reverse ]]; then
+    if [[ $2 == chentong-reverse ]]; then order=(after1 before1 before2 after2); fi
+    series=Chentong
     view=(-JinCiChannelBench)
 fi
 base="Saved/$series/$1"
@@ -29,6 +33,7 @@ for name in "${order[@]}"; do
     if pgrep -x UnrealEditor >/dev/null; then echo "Editor already running"; exit 1; fi
     old=""
     material=M_QuyingWater
+    if [[ $series == Chentong ]]; then material=M_ChengliWater; fi
     if [[ $name == before* ]]; then
         old="-JinCiOld$series"
         if [[ $series == Quying ]]; then material=M_SuhenWater; fi
@@ -49,7 +54,10 @@ for name in "${order[@]}"; do
         grep -Fq 'JC_YUANTAI pairs=6 full=75936 reduced=22224' "$log"
         grep -Eq 'JC_YUANTAI_LOD far=[1-6] saved=[1-9]' "$log"
     elif grep -q 'JC_YUANTAI ' "$log"; then exit 1; fi
-    if [[ $series == Chengli || $series == Yuantai || ($series == Qutai && $name == after*) ]]; then
+    if [[ $series == Chentong && $name == after* ]]; then
+        grep -Fq 'JC_CHENTONG sections=4 edges=6 pieces=318 triangles=17808 material=M_WenjinBrass invalid=0' "$log"
+    elif grep -q 'JC_CHENTONG ' "$log"; then exit 1; fi
+    if [[ $series == Chentong || $series == Chengli || $series == Yuantai || ($series == Qutai && $name == after*) ]]; then
         grep -Fq 'JC_QUTAI beds=96 tufts=132 grains=144 triangles=75936' "$log"
     elif grep -q 'JC_QUTAI ' "$log"; then exit 1; fi
     grep -Fq "JC_SUHEN channels=3 traces=16 material=$material" "$log"

@@ -85,6 +85,67 @@ namespace WalkGarden
             ++Count;
         }
 
+        // The stone carries the load. Seat each worn strip slightly below its
+        // surface, with a narrow bevel and two shallow hammered heads.
+        void Copper(FVector Centre,FVector U,double Length,double Width)
+        {
+            const FVector Up=FVector::UpVector,V=FVector::CrossProduct(Up,U);
+            const double X=Length*.5-Stream.FRandRange(.17f,.33f);
+            const double Y=Width*.5-Stream.FRandRange(.01f,.07f);
+            const double Rise=Stream.FRandRange(.38f,.49f);
+            auto Add=[&](double A,double B,double Z,FVector Normal)
+            {
+                auto& Pt=Mesh.ProcVertexBuffer.AddDefaulted_GetRef();
+                Pt.Position=Centre+U*A+V*B+Up*Z;
+                Pt.Normal=Normal.GetSafeNormal();
+                Pt.Tangent.TangentX=FVector::VectorPlaneProject(U,Pt.Normal).GetSafeNormal();
+                Pt.UV0=FVector2D(A,B);
+                Pt.Color=FColor::White;
+                Mesh.SectionLocalBox+=Pt.Position;
+            };
+            const int32 Start=Mesh.ProcVertexBuffer.Num();
+            for (int Ring=0;Ring<3;++Ring)
+            {
+                const double Inset=Ring==2 ? .29 : Ring==1 ? .045 : 0.;
+                const double H=Ring==2 ? Rise : Ring==1 ? Rise-.21 : -.12;
+                for (int I=0;I<8;++I)
+                {
+                    const double A=I<2 || I>=6 ? -1. : 1.,B=I<4 ? -1. : 1.;
+                    const bool End=I%4==0 || I%4==3;
+                    const FVector Out=End ? A*U+.21*B*V : B*V+.21*A*U;
+                    Add(A*(X-Inset-(End ? 0. : .37)),B*(Y-Inset-(End ? .37 : 0.)),H,
+                        Up+Out*(Ring==0 ? 5. : Ring==1 ? 1.25 : .04));
+                }
+            }
+            Add(0,0,Rise,Up);
+            for (int I=0;I<8;++I)
+            {
+                const int A=Start+I,B=Start+(I+1)%8;
+                for (int J:{0,8})
+                {
+                    Triangle(A+J,B+J,B+J+8);
+                    Triangle(A+J,B+J+8,A+J+8);
+                }
+                Triangle(Start+24,A+16,B+16);
+            }
+            for (double Sign:{-1.,1.})
+            {
+                const int32 Head=Mesh.ProcVertexBuffer.Num();
+                const double Along=Sign*(X-Stream.FRandRange(3.9f,4.6f));
+                const double Across=Stream.FRandRange(-.09f,.09f);
+                const double R=Stream.FRandRange(.62f,.76f);
+                Add(Along,Across,Rise+.21,Up);
+                for (int I=0;I<8;++I)
+                {
+                    const double Angle=I*UE_DOUBLE_PI*.25;
+                    const double C=FMath::Cos(Angle),S=FMath::Sin(Angle);
+                    Add(Along+C*R,Across+S*R,Rise-.018,Up+(U*C+V*S)*1.6);
+                }
+                for (int I=0;I<8;++I) Triangle(Head,Head+1+I,Head+1+(I+1)%8);
+            }
+            ++Count;
+        }
+
         void Strip(double Length,double Width,int Lanes,bool Vertical)
         {
             const FVector U=Vertical ? FVector::RightVector : FVector::ForwardVector;
@@ -679,7 +740,10 @@ void ATempleWalk::Build()
     }
     const bool Paved=RoadMaterial && CourtMaterial;
     int Slabs=0, Strips=0;
-    auto Pave=[&](FVector Centre,double Length,double Width,int Lanes,bool Vertical)
+    const bool Edging=Paved && Style.Chentong && Inlay;
+    int32 Returns=0,MetalSections=0,CopperPieces=0,CopperFaces=0,BadMetal=0;
+    auto Pave=[&](FVector Centre,double Length,double Width,int Lanes,bool Vertical,
+                   int RoadUnits=0,bool StartBank=false,bool EndBank=false)
     {
         FPaver Tiles(15900+Strips);
         Tiles.Strip(Length,Width,Lanes,Vertical);
@@ -693,12 +757,66 @@ void ATempleWalk::Build()
         Patch->SetCastShadow(false);
         Patch->SetProcMeshSection(0,Tiles.Mesh);
         Patch->SetMaterial(0,RoadMaterial);
+        if (Edging && RoadUnits>0)
+        {
+            FPaver Metal(38191+Strips);
+            const double Unit=Length/RoadUnits;
+            // The stone cap ends 25 cm inside each road (135 + 10 - 120).
+            // Leave a narrow bedding joint and keep the last pin exposed.
+            constexpr double Setback=25.4;
+            for (double S:{-1.,1.})
+            {
+                for (int I=0;I<RoadUnits;++I)
+                {
+                    const double A=-Length*.5+I*Unit+(I==0 && StartBank ? Setback : 0.);
+                    const double B=-Length*.5+(I+1)*Unit-(I==RoadUnits-1 && EndBank ? Setback : 0.);
+                    Metal.Copper({(A+B)*.5,S*472.,2.},FVector::ForwardVector,B-A,3.6);
+                }
+                if (S<0 ? StartBank : EndBank)
+                {
+                    for (int I=0;I<8;++I)
+                        Metal.Copper({S*(Length*.5-7.5),(I-3.5)*130.,3.5},FVector::RightVector,130.,4.1);
+                    ++Returns;
+                }
+            }
+            Patch->SetProcMeshSection(1,Metal.Mesh);
+            Patch->SetMaterial(1,Inlay);
+            const auto& Section=*Patch->GetProcMeshSection(1);
+            CopperPieces+=Metal.Count;
+            CopperFaces+=Section.ProcIndexBuffer.Num()/3;
+            ++MetalSections;
+            if (Section.bEnableCollision || Patch->GetMaterial(1)!=Inlay ||
+                Patch->GetCollisionEnabled()!=ECollisionEnabled::NoCollision) ++BadMetal;
+#if !UE_BUILD_SHIPPING
+            if (FParse::Param(FCommandLine::Get(),TEXT("JinCiVerifyBeds")))
+            {
+                const auto& V=Section.ProcVertexBuffer;
+                for (const auto& Pt:V)
+                    if (Pt.Position.ContainsNaN() || !Pt.Normal.IsNormalized() ||
+                        !Pt.Tangent.TangentX.IsNormalized()) ++BadMetal;
+                for (int32 K=0;K<Section.ProcIndexBuffer.Num();K+=3)
+                {
+                    const auto* T=Section.ProcIndexBuffer.GetData()+K;
+                    if (!V.IsValidIndex(T[0]) || !V.IsValidIndex(T[1]) || !V.IsValidIndex(T[2]))
+                    {
+                        ++BadMetal;
+                        continue;
+                    }
+                    const auto& A=V[T[0]];
+                    const auto& B=V[T[1]];
+                    const auto& C=V[T[2]];
+                    const FVector Face=FVector::CrossProduct(C.Position-A.Position,B.Position-A.Position);
+                    if (FVector::DotProduct(Face,A.Normal+B.Normal+C.Normal)<1.e-7) ++BadMetal;
+                }
+            }
+#endif
+        }
         Patch->RegisterComponent();
         Parts.Add(Patch);
         Slabs+=Tiles.Count;
         ++Strips;
     };
-    auto Road=[&](double X0,double X1)
+    auto Road=[&](double X0,double X1,bool StartBank,bool EndBank)
     {
         const double Run=X1-X0, X=(X1+X0)*.5;
         Box({X,0,-60},{Run,5060,120},Paved ? CourtStone : Bank);
@@ -706,7 +824,7 @@ void ATempleWalk::Build()
         // Inlaid limestone paving. Vertical seams alternate along the avenue.
         const int N=FMath::Max(1,int(FMath::RoundToInt(Run/184)));
         const double Unit=Run/N;
-        if (Paved) Pave({X,0,0},Run,924,7,false);
+        if (Paved) Pave({X,0,0},Run,924,7,false,N,StartBank,EndBank);
         else for (int Lane=-3;Lane<=3;++Lane)
         {
             const bool Shift=Lane%2!=0;
@@ -720,15 +838,17 @@ void ATempleWalk::Build()
         for (double S : {-1.,1.})
         {
             Box({X,S*487,0},{Run,47,4},SlateTrim);
-            Box({X,S*472,2},{Run,4,2},Brass);
+            if (!Edging) Box({X,S*472,2},{Run,4,2},Brass);
             for (int K=0;K<N;++K)
                 Box({X0+(K+.5)*Unit,S*488,2.2},{15,15,1.5},InlaidJade,Turn(45));
         }
     };
     double Previous=-31700;
+    bool HasPriorChannel=false;
     for (double X : {-27900.,-26400.,-24900.})
     {
-        Road(Previous,X-120);
+        Road(Previous,X-120,HasPriorChannel,true);
+        HasPriorChannel=true;
         Previous=X+120;
         // The 36 cm channel is walkable at either lip, even without jumping.
         // Its bed and ramps are physical, the moving water has no collision.
@@ -738,7 +858,7 @@ void ATempleWalk::Build()
         {
             Ramp({X+60*S,0,-36},{X+120*S,0,0},5060,Bank);
             Box({X+135*S,0,1.5},{20,4980,4},SlateTrim);
-            Box({X+126*S,0,3.5},{5,1040,2},Brass);
+            if (!Edging) Box({X+126*S,0,3.5},{5,1040,2},Brass);
             // Continue the wall plinth down through the sheet to the trough
             // floor. Its existing collision extends to -46 cm at both ends.
             if (Style.Quying) Box({X,S*2462.,-18},{240,16,40},SlateTrim);
@@ -754,7 +874,7 @@ void ATempleWalk::Build()
     }
     if (Style.Suhen)
         UE_LOG(LogTemp,Display,TEXT("JC_SUHEN channels=%d traces=%d material=%s"),Channels,InkTraces,*GetNameSafe(ChannelSurface));
-    Road(Previous,-6220);
+    Road(Previous,-6220,true,false);
     for (double S : {-1.,1.})
     {
         Box({-12650,S*5515,-70},{10100,5970,140},Paved ? CourtStone : Bank);
@@ -1529,6 +1649,9 @@ void ATempleWalk::Build()
     {
         UE_LOG(LogTemp,Display,TEXT("JC_YANYING groups=%d instances=%d"),ShadowGroups,ShadowInstances);
     }
+    if (Edging)
+        UE_LOG(LogTemp,Display,TEXT("JC_CHENTONG sections=%d edges=%d pieces=%d triangles=%d material=%s invalid=%d"),
+            MetalSections,Returns,CopperPieces,CopperFaces,*GetNameSafe(Inlay),BadMetal);
     if (Paved) UE_LOG(LogTemp,Display,TEXT("JC_QINGJIE strips=%d slabs=%d triangles=%d"),Strips,Slabs,40*Slabs);
     Built=true;
     UE_LOG(LogTemp,Display,TEXT("JC_TEMPLE_WALK pieces=%d supports=%d ready=%d"),Instances,GroundCount,Ready());

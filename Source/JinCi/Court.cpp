@@ -1086,6 +1086,7 @@ void ACourtRunner::BeginPlay()
         Capturing=true;
         Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiYuantaiStudy")) ? 489 :
             FParse::Param(FCommandLine::Get(),TEXT("JinCiQutaiStudy")) ? 488 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiChentongStudy")) ? 490 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiQuyingStudy")) ? 487 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiQumingStudy")) ? 486 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiLiumoStudy")) ? 485 :
@@ -3687,7 +3688,7 @@ void ACourtRunner::TakeProof(float Dt)
         }
         return;
     }
-    if (Stage==487)
+    if (Stage==487 || Stage==490)
     {
         struct FWaterView { const TCHAR* Label; FVector Eye, Target; float Fov; };
         static const FWaterView Views[]={
@@ -3700,6 +3701,13 @@ void ACourtRunner::TakeProof(float Dt)
             {TEXT("East"),{-28080,289,3652},{-27920,381,3594},50},
             {TEXT("Bank"),{-28387,-373,3741},{-28077,-652,3681},57},
             {TEXT("Ripple"),{-28013,-412,3647},{-27925,-809,3594},36}
+        };
+        static const FWaterView CopperViews[]={
+            {TEXT("Joint"),{-28055,-31,3623},{-28027.5,0,3604},54},
+            {TEXT("Turn"),{-28142,-405,3667},{-28029,-472,3603},52},
+            {TEXT("Inlay"),{-28248,-430,3630},{-28204,-472,3602},48},
+            {TEXT("Sun"),{-26563,191,3639},{-26527.5,259,3604},49},
+            {TEXT("Road"),{-28530,-332,3668},{-27990,-509,3602},63}
         };
         const int Frame=TestInput++;
         auto* PC=CastChecked<APlayerController>(Controller);
@@ -3719,7 +3727,8 @@ void ACourtRunner::TakeProof(float Dt)
         }
         if (Frame==55) Shot(TEXT("Play"));
         const int Offset=Frame-65;
-        constexpr int End=UE_ARRAY_COUNT(Views)*44;
+        constexpr int BaseFrames=UE_ARRAY_COUNT(Views)*44;
+        const int End=BaseFrames+(Stage==490 ? UE_ARRAY_COUNT(CopperViews)*44 : 0);
         if (Offset>=0 && Offset<End)
         {
             if (!Offset)
@@ -3727,15 +3736,15 @@ void ACourtRunner::TakeProof(float Dt)
                 if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
                 Pass({-28930,0,3695},0,TEXT(""));
             }
-            const auto& V=Views[Offset/44];
+            const auto& V=Offset<BaseFrames ? Views[Offset/44] : CopperViews[(Offset-BaseFrames)/44];
             if (Offset%44==0) ArtCamera(V.Eye,V.Target,V.Fov);
             if (Offset%44==38) Shot(V.Label);
         }
-        if (Offset>=End && Offset<End+72 && (Offset-End)%3==0)
+        if (Stage==487 && Offset>=End && Offset<End+72 && (Offset-End)%3==0)
             Shot(FString::Printf(TEXT("Time%02d"),(Offset-End)/3));
-        if (Offset==End+84)
+        if (Offset==End+(Stage==490 ? 12 : 84))
         {
-            UE_LOG(LogTemp,Display,TEXT("JC_QUYING_END frames=34"));
+            UE_LOG(LogTemp,Display,TEXT("%s"),Stage==490 ? TEXT("JC_CHENTONG_END frames=15") : TEXT("JC_QUYING_END frames=34"));
             FPlatformMisc::RequestExit(false);
         }
         return;

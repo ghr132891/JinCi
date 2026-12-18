@@ -1,11 +1,17 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-[[ ($# == 1 || ($# == 2 && $2 == chengli)) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,60}$ ]] ||
-    { echo "Usage: bash Tools/quying_study.sh NEW_LABEL [chengli]"; exit 2; }
+[[ ($# == 1 || ($# == 2 && ($2 == chengli || $2 == chentong))) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,60}$ ]] ||
+    { echo "Usage: bash Tools/quying_study.sh NEW_LABEL [chengli|chentong]"; exit 2; }
 series=Quying
-style=-JinCiOldQutai
-if [[ ${2:-} == chengli ]]; then series=Chengli; style=""; fi
+view=(-JinCiQuyingStudy -JinCiOldQutai)
+stamp='JC_QUYING_END frames=34'
+seconds=20
+case ${2:-} in
+    chengli) series=Chengli; view=(-JinCiQuyingStudy -JinCiOldChentong) ;;
+    chentong) series=Chentong; view=(-JinCiChentongStudy -JinCiVerifyBeds)
+        stamp='JC_CHENTONG_END frames=15'; seconds=25 ;;
+esac
 base="Saved/$series/$1"
 mkdir -p "Saved/$series"
 mkdir "$base"
@@ -21,12 +27,12 @@ for run in after before; do
     mkdir "$base/$run"
     echo "$run"
     "$ED" "$PWD/JinCi.uproject" /Game/Maps/L_JinCi_Detail "${jinci_standalone_args[@]}" \
-        ${old:+"$old"} "-UserDir=$base/$run" -windowed -JinCiPortraits -JinCiQuyingStudy ${style:+"$style"} \
-        -benchmark -fps=30 -seconds=20 -ResX=1400 -ResY=850 -RenderOffscreen \
+        ${old:+"$old"} "-UserDir=$base/$run" -windowed -JinCiPortraits "${view[@]}" \
+        -benchmark -fps=30 -seconds="$seconds" -ResX=1400 -ResY=850 -RenderOffscreen \
         '-ini:Engine:[DevOptions.Shaders]:bAllowAsynchronousShaderCompiling=False' \
         -nosound -unattended -NoSplash -NoLiveCoding -NoScreenMessages -stdout \
         -FullStdOutLogOutput -ModelContextProtocolPort=8613 >"$log" 2>&1
     grep -q 'LogExit: Exiting.' "$log"
-    grep 'JC_QUYING_END frames=34' "$log"
+    grep -F "$stamp" "$log"
     if grep -Eq 'JC_FAIL|: Error:|Fatal error:|Ensure condition failed|Failed to compile Material|missing usage flag' "$log"; then exit 1; fi
 done

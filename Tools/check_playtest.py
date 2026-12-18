@@ -325,13 +325,17 @@ def inspect_crossing(name, text):
         require(not notes, "绕过渠尺时意外收录了拓片")
 
 
-def inspect_paving(name, text):
+def inspect_paving(name, text, *, chentong=False):
     strips = re.findall(r"JC_QINGJIE [^\r\n]+", text)
     ground = re.findall(r"JC_TEMPLE_WALK [^\r\n]+", text)
     require(strips and strips == ["JC_QINGJIE strips=10 slabs=1834 triangles=73360"] * len(ground),
             f"{name} 青阶石道缺失、回退或面数异常")
     require(all(re.fullmatch(r"JC_TEMPLE_WALK pieces=\d+ supports=136 ready=1", line) for line in ground),
             f"{name} 步道支撑或组件注册异常")
+    edging = re.findall(r"JC_CHENTONG [^\r\n]+", text)
+    stamp = "JC_CHENTONG sections=4 edges=6 pieces=318 triangles=17808 material=M_WenjinBrass invalid=0"
+    require(edging == ([stamp] * len(ground) if chentong else []),
+            f"{name} 铜条材质、接缝数量或网格检查异常")
 
 
 def inspect_xingying(name,text,*,enabled=True,anpu=False,lianmai=False,suibo=False,yeying=False):
@@ -450,7 +454,7 @@ def inspect_log(name, *markers, zones=("walk", "court")):
     inspect_range(name, text)
     inspect_garden(name, text, zones, puying=True, qiuzhi=True, yeju=True, taijing=True, baishao=True, rongtai=True, xingshao=True, anpu=True, lianmai=True, puji=True, pusui=True, jiebai=True, jianshi=True, taihen=True, yanjie=True, suifeng=True, qutai=True, yuantai=False)
     if "walk" in zones:
-        inspect_paving(name, text)
+        inspect_paving(name, text, chentong=True)
         inspect_channels(name, text, chengli=True)
         inspect_quming(name, text)
         inspect_roofs(name, text)
