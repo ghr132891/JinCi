@@ -9,6 +9,7 @@ import check_playtest as qa
 
 parser=argparse.ArgumentParser(description=__doc__)
 group=parser.add_mutually_exclusive_group()
+group.add_argument('--lianpan',type=Path,help='individual south pads compared with Puqing')
 group.add_argument('--puqing',type=Path,help='south-only material compared with the full Pujing graph')
 group.add_argument('--pujing',type=Path,help='paired mesh reflection study folder, compared to Puwen')
 group.add_argument('--puwen',type=Path,help='paired reed study folder, compared to Lianxi')
@@ -16,15 +17,18 @@ parser.add_argument('--reference',type=Path,help='after.log from the preceding s
 group.add_argument('--lianxi',type=Path,help='paired lily study folder, compared to Quanyi')
 parser.add_argument('--bench',type=Path,nargs='+')
 args=parser.parse_args()
-mesh=args.pujing or args.puqing
+mesh=args.pujing or args.puqing or args.lianpan
 paired=args.lianxi or args.puwen or mesh
 base=paired or Path(__file__).resolve().parents[1]/'Saved/Quanyi'
-series='Puqing' if args.puqing else 'Pujing' if args.pujing else 'Puwen' if args.puwen else 'Lianxi' if args.lianxi else 'Quanyi'
+series=next((key.capitalize() for key in ('lianpan','puqing','pujing','puwen','lianxi')
+             if getattr(args,key)),'Quanyi')
 beds=[]
 paths={}
 eyes=[(-16313.217,-4558.284,3863.609),(-15420,-5870,3802),(-13230,-6800,3720),
       (-12472,-6210,3733),(-14380,3980,3770)]
-if mesh:
+if args.lianpan:
+    eyes[1:4]=[(-14567,-6528,3750),(-12408,-6434,3658),(-11194,-6472,3814)]
+elif mesh:
     eyes[1:4]=[(-14634,-6550,3680),(-12536,-6350,3658),(-11494,-6350,3722)]
 for side in ('before','after'):
     log=(base/(side+'.log')).read_text(errors='replace')
@@ -41,7 +45,8 @@ for side in ('before','after'):
         assert all(flag in cmd for flag in ('-JinCiQuanyiStudy',f'-JinCi{series}Study','-JinCiVerifyBeds','-fps=30'))
         qa.inspect_quanyi(side,log,lianxi=bool(args.puwen or mesh) or side=='after',
                           pujing=bool(args.puqing or (args.pujing and side=='after')),
-                          puqing=bool(args.puqing) and side=='after')
+                          puqing=bool(args.lianpan or (args.puqing and side=='after')),
+                          lianpan=bool(args.lianpan) and side=='after')
         if args.puwen or mesh:
             moving=765336 if mesh or side=='after' else 751656
             assert f'JC_QINGLU_CHECK moving={moving} moss=42512 invalid=0' in log
@@ -81,6 +86,19 @@ if args.puwen:
         assert before==(re.findall(r'JC_BED_CHECK walk ([^\r\n]+)',reference),state(reference),
                         one(r'JC_YUANCUI_CHECK ([^\r\n]+)',reference))
         print('all 40 baseline beds matched 1.188, only ground 36 changed')
+elif args.lianpan:
+    before,after=beds
+    assert before[1:]==after[1:], 'shadow or LOD changed'
+    assert [k for k,(a,b) in enumerate(zip(before[0],after[0])) if a!=b]==[36]
+    assert before[0][36].startswith('36 verts=160462 indices=597192 hash=0565c4e2 ')
+    assert after[0][36].startswith('36 verts=183226 indices=725712 hash=f2ea6293 ')
+    if args.reference:
+        reference=args.reference.read_text(errors='replace')
+        assert 'JC_PUQING_END frames=360 control=1' in reference
+        qa.inspect_quanyi('reference',reference,puqing=True)
+        assert before[0]==re.findall(r'JC_BED_CHECK walk ([^\r\n]+)',reference)
+        assert before[2]==one(r'JC_YUANCUI_CHECK ([^\r\n]+)',reference)
+        print('matched 1.191 baseline, only bed 36 changed')
 elif mesh:
     assert beds[0]==beds[1], 'geometry, shadow or LOD changed'
     assert beds[0][0][36].startswith('36 verts=160462 indices=597192 hash=0565c4e2 ')
@@ -109,7 +127,10 @@ assert (north.max(axis=2)>=10).mean()<.001
 regions=[
     ('walk',np.s_[332:346,510:663]),('basins',np.s_[464:590,116:588]),
     ('lotus',np.s_[376:734,156:490]),('shore',np.s_[500:725,10:294])]
-if mesh:
+if args.lianpan:
+    regions[1:]=[('west',np.s_[245:565,345:935]),('centre',np.s_[240:565,240:1040]),
+                 ('east',np.s_[150:650,325:955])]
+elif mesh:
     regions[1:]=[('west',np.s_[434:704,579:967]),('centre',np.s_[468:750,315:965]),
                  ('east',np.s_[474:715,290:962])]
 for j,(name,region) in enumerate(regions):
@@ -169,11 +190,15 @@ for j,(name,region) in enumerate(regions):
             a95,b95=np.percentile(motion,95,axis=0)
             print('water motion p95 %.3f -> %.3f, peak %.3f -> %.3f'%
                   (a95,b95,*np.max(motion,axis=0)))
-            if args.puqing:
+            if args.lianpan:
+                assert v[:,1].mean()>.08 and b95>.01
+                assert max(x[1] for x in motion)<2.5*b95
+            elif args.puqing:
                 assert .97*a95<b95<1.03*a95
             else:
                 assert v[:,1].mean()>.02 and .01<b95<1.7*a95
-            assert max(x[1] for x in motion)<2.5*a95
+            if not args.lianpan:
+                assert max(x[1] for x in motion)<2.5*a95
         else:
             assert v[:,4].max()<.001
     elif args.puwen:
@@ -200,7 +225,7 @@ for j,(name,region) in enumerate(regions):
     else:
         assert v[:,0].mean()>2. and v[:,1].mean()>.04
     assert .01<v[1:,2].mean()<(35 if mesh and j==2 else 12)
-    if j in (0,1): assert v[:,3].max()<.003
+    if j==0 or (j==1 and not args.lianpan): assert v[:,3].max()<.003
     if j==0: assert v[:,4].max()<.025
 
 if args.bench:

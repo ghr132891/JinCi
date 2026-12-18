@@ -4,6 +4,7 @@
 #include "CanopyRange.h"
 #include "CypressSites.h"
 #include "NorthBank.h"
+#include "SouthPads.h"
 #include "Tasks/Task.h"
 #include "HAL/PlatformTime.h"
 #include "Misc/App.h"
@@ -3368,6 +3369,90 @@ namespace JinCiGarden
             Island(P,.94,false,true,Pine && SplitTips && Variant().Rongtai);
         }
 
+        // The south pads are large enough to examine from the waterline.
+        // Radial samples follow irregular veins, then fork towards the rim.
+        void GaugeBlade(FVector P,const FSouthPad& Leaf,double Spin)
+        {
+            auto& Mesh=Layer[Ground];
+            const double Phase=Spin*3.71+Leaf.X*.183+Leaf.Y*.042;
+            const double Gap=.12+.055*FMath::Sin(Spin);
+            const double Width=Turn-2.*Gap;
+            const auto Green=Dye(Leaf.Age==0 ? 0x538352 : Leaf.Age<0 ? 0x366E52 : 0x4A783C);
+            const auto Straw=Dye(0xAE8F39),Rust=Dye(0x713922),Vein=Dye(0x95A453);
+            const int32 Hub=Mesh.Vertex(P+Up*.03,Up,Green*.57f+Vein*.43f);
+            constexpr double Rings[]={.075,.27,.46,.62,.765,.90,.977,1.};
+            constexpr double Rays[]={0.,.064,.28,.53,.76,.937};
+            constexpr int32 Count=UE_ARRAY_COUNT(Rings);
+            constexpr int32 Steps=12*UE_ARRAY_COUNT(Rays);
+            const double Size=Leaf.Radius;
+            const bool Old=Leaf.Age>0;
+            for (int32 I=0;I<=Steps;++I)
+            {
+                const int32 Sector=I/6;
+                const double T=Rays[I%6];
+                auto Knot=[Phase](int32 K)
+                {
+                    return K==0 || K==12 ? double(K) : K+.17*FMath::Sin(2.41*K+Phase);
+                };
+                const double S=FMath::Lerp(Knot(Sector),Knot(Sector+1),T)/12.;
+                const double A=Spin+Gap+S*Width;
+                const double Lobe=FMath::Sin(.5*Turn*S);
+                const double Ripple=.55*FMath::Sin(3.*A+Phase)+.32*FMath::Cos(5.*A-Spin)+.13*FMath::Sin(13.*A);
+                const double Curl=FMath::Pow(FMath::Max(0.,FMath::Cos(A*3.+Phase)),4.);
+                const bool Nick=Old && (I==17+FMath::Abs(Leaf.X)%13 || I==43+FMath::Abs(Leaf.Y)%17);
+                const double Reach=Size*(.82+.18*Lobe+.044*Ripple+.01*FMath::Cos(19.*A));
+                const double Bend=.086*FMath::Sin(Phase+A*2.)*Lobe;
+                const int32 Row=Mesh.Section.ProcVertexBuffer.Num();
+                for (int32 J=0;J<Count;++J)
+                {
+                    const double R=Rings[J],R2=R*R;
+                    const double Angle=A+Bend*R;
+                    const FVector D=Rad(Angle);
+                    const double Roll=R2*R2*(.12+.94*Curl+.48*(1.-Lobe));
+                    const double Down=J==7 ? .33 : 0.;
+                    const double Rib=I%6==0 ? 1.-.82*R : 0.;
+                    const double Fork=FMath::Max(0.,1.-FMath::Abs(FMath::Min(T,1.-T)-1.4*(R-.46))*6.);
+                    const double Height=.054+.24*R+.29*R2*Ripple+Roll-Down+.089*Rib+.037*Fork;
+                    const double Tilt=J==7 ? -.68 : .04+.08*Ripple*R+Roll*.23;
+                    const double Fold=(I%6==1 ? 1. : I%6==5 ? -1. : 0.)*.086*(1.-R);
+                    const FVector N=(Up-D*Tilt+Side(D)*Fold).GetSafeNormal();
+                    const double Radius=Reach*R*(Nick && J>=6 ? .939 : 1.);
+                    const float Patch=float(.5+.29*FMath::Sin(5.*A+Phase+R*4.)+.21*FMath::Cos(17.*A-8.*R));
+                    const float Stain=FMath::Clamp((Patch-.65f)*2.7f,0.f,1.f);
+                    const float Edge=float(R2*R2*R2);
+                    auto C=Green*float(.77+.22*Patch+.14*R+.06*FMath::Sin(29.*A+J*3.4));
+                    C=FMath::Lerp(C,Vein,float(.34*Rib+.11*Fork));
+                    C=FMath::Lerp(C,Straw,Edge*(Old ? .21f+.53f*Stain : .07f+.11f*Stain));
+                    if (Old && J>=4 && (Nick || (I*31+J*13+Leaf.X)%59==0))
+                        C=FMath::Lerp(C,Rust,J>=6 ? .78f : .37f);
+                    Mesh.Vertex(P+D*Radius+Up*Height,N,J==7 ? C*.59f : C);
+                    if (I && J) Mesh.Quad(Row-Count+J-1,Row-Count+J,Row+J,Row+J-1);
+                }
+                if (I) Mesh.Tri(Hub,Row-Count,Row);
+            }
+        }
+
+        void GaugePads(double PoolX,double Hand,const FSouthRaft& Site)
+        {
+            const FVector Anchor(PoolX+Hand*Site.Offset,Site.WorldY,3.32);
+            if (!Variant().Lianpan)
+            {
+                Pads(FVector(Anchor.X,Anchor.Y,4.));
+                return;
+            }
+            const int32 Pool=FMath::RoundToInt((PoolX+14220.)/1570.);
+            const double Angle=(Pool*SouthPoolTurn+Site.TurnDegrees)*Turn/360.;
+            const FVector Along=Rad(Angle);
+            for (const auto& Leaf:SouthPads)
+            {
+                // Preserve the planting stream: height, radius and eleven
+                // colour draws in Pad. Later reeds must still match their atlas.
+                for (int32 I=0;I<13;++I) Seed.FRand();
+                const FVector Hub=Anchor+Along*Leaf.X+Side(Along)*Leaf.Y;
+                GaugeBlade(Hub,Leaf,Angle+Leaf.Degrees*Turn/360.);
+            }
+        }
+
         void Pads(FVector P)
         {
             for (int32 J=0;J<7;++J)
@@ -5036,8 +5121,7 @@ namespace JinCiGarden
                 if (Variant().Puwen && !Variant().Parallel && FParse::Param(FCommandLine::Get(),TEXT("JinCiPujingBake")))
                     Springs.SaveGaugeStand(X,Side,FirstReed);
 #endif
-                Springs.Pads({X+Side*347,-6280,4});
-                Springs.Pads({X+Side*114,-6368,4});
+                for (const auto& Site:SouthRafts) Springs.GaugePads(X,Side,Site);
             }
             Springs.Shrub({-15362,-6990,0},137,true);
             Springs.Shrub({-15458,-6790,0},95,false);

@@ -259,7 +259,7 @@ class GardenTest(unittest.TestCase):
         body = body.replace("1173524", "1931890").replace("75156", "126108")
         reeds = line(1,"JC_QUTAI beds=96 tufts=132 grains=144 triangles=75936") + line(1,"JC_SUIFENG grains=150 tufts=14") + line(1,"JC_YANJIE pockets=12") + line(1, "JC_TAIHEN joints=12") + line(1, "JC_JIANSHI_BEDS active=1") + line(1, "JC_YEJU stems=118 flowers=118 buds=118") + GRASS.replace("M_QiyeLeaf", "M_YejuLeaf").replace("2870","3010") + line(1, "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=174")
         if qucao:
-            body = body.replace("1931890", "2013420" if yeshao else "2004466")
+            body = body.replace("1931890", "2056260" if yeshao else "2004466")
             reeds = reeds.replace("75936", "130176" if yeshao else "148512")
         reflection = SHOAL.replace("M_XiliWater", "M_QiuyingWater") + line(1, "JC_QIUYING pools=9 profile=1281x3 material=M_QiuyingWater")
         reflection+=line(1, "JC_JIANYE active=1 beds=10")
@@ -283,7 +283,8 @@ class GardenTest(unittest.TestCase):
                 check.inspect_fan_range("gate", YUANXING + bad, travel=True)
 
     def test_bank_tips(self):
-        current = self.log(ROUTE).read_text()
+        pads = self.log(ROUTE).read_text()
+        current = pads.replace("2056260","2013420")
         args = dict(jianshi=True, taihen=True, yanjie=True, suifeng=True, qutai=True, taijing=True,
                     shuxing=True, xingye=True, luoxing=True, qucao=True, yeshao=True)
         wood = current.replace("2013420", "1994124")
@@ -293,6 +294,9 @@ class GardenTest(unittest.TestCase):
         check.inspect_garden("blade", wood, ("walk", "court"), **args)
         args["puwen"] = True
         check.inspect_garden("blade", current, ("walk", "court"), **args)
+        check.inspect_garden("pads", pads, ("walk", "court"), lianpan=True, **args)
+        with self.assertRaises(ValueError):
+            check.inspect_garden("pads", current, ("walk", "court"), lianpan=True, **args)
         for old in (current.replace("130176", "148512"), previous, wood, current.replace("2013420", "2004466")):
             with self.assertRaises(ValueError):
                 check.inspect_garden("blade", old, ("walk", "court"), **args)
@@ -1479,6 +1483,10 @@ class GardenTest(unittest.TestCase):
         check.inspect_quanyi("reeds",(mesh+walk)*2,pujing=True)
         south=mesh.replace("M_PujingWater","M_PuqingWater")
         check.inspect_quanyi("south",(south+walk)*2,puqing=True)
+        pads=south.replace("M_PuqingWater","M_LianpanWater")
+        check.inspect_quanyi("pads",(pads+walk)*2,lianpan=True)
+        with self.assertRaisesRegex(ValueError,"量泉池"):
+            check.inspect_quanyi("pads",pads+walk+south+walk,lianpan=True)
         for wrong in (mesh,current,south.replace("others=6","others=5")):
             with self.assertRaisesRegex(ValueError,"量泉池"):
                 check.inspect_quanyi("south",south+walk+wrong+walk,puqing=True)

@@ -28,7 +28,7 @@ def require(ok, message):
 
 def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, old_shrubs=False,
                    old_roots=False, old_grass=False, old_litter=False, old_boughs=False, old_fans=False,
-                   old_bark=False, puying=False, qiuzhi=False, yeju=False, taijing=False, baishao=False, rongtai=False, xingshao=False, anpu=False, lianmai=False, puji=False, pusui=False, jiebai=False, jianshi=None, taihen=None, yanjie=None, suifeng=None, qutai=None, yuantai=None, shuxing=False, xingye=False, luoxing=False, qucao=False, yeshao=False, baimai=False, puwen=False):
+                   old_bark=False, puying=False, qiuzhi=False, yeju=False, taijing=False, baishao=False, rongtai=False, xingshao=False, anpu=False, lianmai=False, puji=False, pusui=False, jiebai=False, jianshi=None, taihen=None, yanjie=None, suifeng=None, qutai=None, yuantai=None, shuxing=False, xingye=False, luoxing=False, qucao=False, yeshao=False, baimai=False, puwen=False, lianpan=False):
     # Replaying an earlier version disables all its successors too.
     versions = ((old_garden, LEGACY_GARDEN), (old_shrubs, QINGBO_GARDEN),
                 (old_roots, SUHEN_GARDEN), (old_grass, TAIGEN_GARDEN),
@@ -57,6 +57,8 @@ def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, ol
     if yuantai:
         require(qutai, f"{name} 远景切换缺少渠岸地被")
     drift = re.findall(r"JC_LUOXING [^\r\n]+", text)
+    if lianpan:
+        require(puwen, f"{name} 量泉浮叶缺少沿岸蒲草")
     if puwen:
         require(baimai, f"{name} 南院蒲草缺少当前木枝")
     if baimai:
@@ -97,6 +99,9 @@ def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, ol
             # 36 tufts with four sheaths each, plus 27 capped seed heads.
             rows = 4*(8-6) + 3*(12-9) + 4*(16-12) + 4*(6-5)
             faces += 36*rows*8 + 27*(37*12-29*8 + 36*3)
+        if lianpan:
+            # Six groups of seven pads. Eight radial bands replace the two old rings.
+            faces += 42*(72*15-20*3)
         geometry = {**geometry, "walk": (40, faces)}
     elif yanjie:
         require(taihen, f"{name} 缺少前置石缝地被")
@@ -437,10 +442,10 @@ def inspect_chengyan(name,text,*,enabled=True):
             f"{name} 回廊承檐的数量、材质、碰撞或投影异常")
 
 
-def inspect_quanyi(name,text,*,enabled=True,lianxi=False,pujing=False,puqing=False):
+def inspect_quanyi(name,text,*,enabled=True,lianxi=False,pujing=False,puqing=False,lianpan=False):
     builds=text.count("JC_TEMPLE_WALK pieces=")
     gauges=re.findall(r"\bJC_QUANYI [^\r\n]+",text)
-    material=("M_PuqingWater" if puqing else "M_PujingWater" if pujing else
+    material=("M_LianpanWater" if lianpan else "M_PuqingWater" if puqing else "M_PujingWater" if pujing else
               "M_LianxiWater" if lianxi else "M_QuanyiWater")
     expected=f"JC_QUANYI gauges=3 others=6 material={material}"
     require(builds>0 and gauges==([expected]*builds if enabled else []),
@@ -527,7 +532,7 @@ def inspect_log(name, *markers, zones=("walk", "court")):
     require("JC_CHILONG meshes=8 collision=0 original=0 preserved=1" in text, f"{name} 盘龙柱显示或碰撞异常")
     inspect_hero(name, text)
     inspect_range(name, text)
-    inspect_garden(name, text, zones, puying=True, qiuzhi=True, yeju=True, taijing=True, baishao=True, rongtai=True, xingshao=True, anpu=True, lianmai=True, puji=True, pusui=True, jiebai=True, jianshi=True, taihen=True, yanjie=True, suifeng=True, qutai=True, yuantai=False, shuxing=True, xingye=True, luoxing=True, qucao=True, yeshao=True, baimai=True, puwen=True)
+    inspect_garden(name, text, zones, puying=True, qiuzhi=True, yeju=True, taijing=True, baishao=True, rongtai=True, xingshao=True, anpu=True, lianmai=True, puji=True, pusui=True, jiebai=True, jianshi=True, taihen=True, yanjie=True, suifeng=True, qutai=True, yuantai=False, shuxing=True, xingye=True, luoxing=True, qucao=True, yeshao=True, baimai=True, puwen=True, lianpan=True)
     if "walk" in zones:
         inspect_fan_range(name, text)
         inspect_paving(name, text, chentong=True, qushi=True, runpo=True)
@@ -545,7 +550,7 @@ def inspect_log(name, *markers, zones=("walk", "court")):
         require(re.findall(r"JC_JIANYE active=[^\r\n]+",text)==["JC_JIANYE active=1 beds=10"],
                 f"{name} 近景叶簇裁剪或分区数量异常")
         if name in ("run","sneak","proof"):
-            inspect_quanyi(name,text,puqing=True)
+            inspect_quanyi(name,text,lianpan=True)
             inspect_chengyan(name,text)
             inspect_tingwa(name,text,tongqin=True)
             inspect_xingying(name,text,lianmai=True,suibo=True,yeying=True)

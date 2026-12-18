@@ -3,12 +3,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [[ $# == 2 && $2 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ ]] ||
-    { echo 'Usage: bash Tools/gate_sky.sh images|bench|bake|fallback|leaves|leaves-bench|branches|branches-bench|branches-reverse|boards-bench|boards-reverse|beams-bench|beams-reverse|casts-bench|casts-reverse|helin-bench|helin-gate-reverse|baiyu-bench|baiyu-reverse|baimai-bench|baimai-reverse|lianxi-bench|lianxi-reverse|puwen-bench|puwen-reverse|pujing-bench|pujing-reverse|puqing-bench|puqing-reverse NEW_LABEL'; exit 2; }
+    { echo 'Usage: bash Tools/gate_sky.sh images|bench|bake|fallback|leaves|leaves-bench|branches|branches-bench|branches-reverse|boards-bench|boards-reverse|beams-bench|beams-reverse|casts-bench|casts-reverse|helin-bench|helin-gate-reverse|baiyu-bench|baiyu-reverse|baimai-bench|baimai-reverse|lianxi-bench|lianxi-reverse|puwen-bench|puwen-reverse|pujing-bench|pujing-reverse|puqing-bench|puqing-reverse|lianpan-bench|lianpan-reverse NEW_LABEL'; exit 2; }
 study=GateSky
 modeName=$1
 baseline=-JinCiOldGateSky
 case "$1" in
     leaves|leaves-bench) study=Chuye; baseline=-JinCiOldChuye ;;
+    lianpan-bench|lianpan-reverse) study=Lianpan; baseline=-JinCiOldLianpan ;;
     puqing-bench|puqing-reverse) study=Puqing; baseline=-JinCiOldPuqing ;;
     pujing-bench|pujing-reverse) study=Pujing; baseline=-JinCiOldPujing ;;
     puwen-bench|puwen-reverse) study=Puwen; baseline=-JinCiOldPuwen ;;
@@ -23,7 +24,7 @@ case "$1" in
 esac
 case "$1" in
     leaves|branches) modeName=images ;;
-    leaves-bench|branches-bench|branches-reverse|boards-bench|boards-reverse|beams-bench|beams-reverse|casts-bench|casts-reverse|helin-bench|helin-gate-reverse|baiyu-bench|baiyu-reverse|baimai-bench|baimai-reverse|lianxi-bench|lianxi-reverse|puwen-bench|puwen-reverse|pujing-bench|pujing-reverse|puqing-bench|puqing-reverse) modeName=bench ;;
+    leaves-bench|branches-bench|branches-reverse|boards-bench|boards-reverse|beams-bench|beams-reverse|casts-bench|casts-reverse|helin-bench|helin-gate-reverse|baiyu-bench|baiyu-reverse|baimai-bench|baimai-reverse|lianxi-bench|lianxi-reverse|puwen-bench|puwen-reverse|pujing-bench|pujing-reverse|puqing-bench|puqing-reverse|lianpan-bench|lianpan-reverse) modeName=bench ;;
 esac
 base="Saved/$study/$2"
 E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
@@ -78,6 +79,7 @@ for run in "${runs[@]}"; do
     if [[ $run != Menu* ]]; then
         view+=(-JinCiCourt -JinCiQuantingBench -JinCiBench)
         if [[ $study == Yunbian || $study == Caifang || $study == Fangying || $1 == helin-bench ]]; then view+=(-JinCiWenjinBench)
+        elif [[ $study == Lianpan ]]; then view+=(-JinCiLianpanBench)
         elif [[ $study == Pujing || $study == Puqing ]]; then view+=(-JinCiPujingBench)
         elif [[ $study == Puwen ]]; then view+=(-JinCiPuwenBench)
         elif [[ $study == Lianxi ]]; then view+=(-JinCiLianxiBench)
@@ -85,6 +87,7 @@ for run in "${runs[@]}"; do
         elif [[ $run == Water* ]]; then view+=(-JinCiHuilanBench)
         else view+=(-JinCiYuanxingBench); fi
     fi
+    if [[ $study == Puqing ]]; then view+=(-JinCiOldLianpan); fi
     if [[ $study == Pujing ]]; then view+=(-JinCiOldPuqing); fi
     if [[ $study == Puwen ]]; then view+=(-JinCiOldPujing); fi
     if [[ $study == Lianxi ]]; then view+=(-JinCiOldPuwen); fi
@@ -109,7 +112,13 @@ for run in "${runs[@]}"; do
     "$ED" "${common[@]}" "${view[@]}" "${mode[@]}" >"$log" 2>&1 || { tail -12 "$log";exit 1; }
     grep -Fq 'LogExit: Exiting.' "$log"
     if grep -Eq 'JC_FAIL|: Error:|Fatal error:|Ensure condition failed|Failed to compile Material' "$log"; then exit 1; fi
-    if [[ $study == Pujing || $study == Puqing ]]; then
+    if [[ $study == Lianpan ]]; then
+        faces=2056260
+        if [[ $run == *Old* ]]; then faces=2013420; fi
+        grep -Fq "JC_GARDEN_ZONE zone=walk batches=40 triangles=$faces" "$log"
+        grep -Fq 'JC_ART_CAMERA eye=X=-12303.000 Y=-6434.000 Z=3658.000 target=X=-12303.000 Y=-6280.000 Z=3604.000 fov=53.0' "$log"
+        grep -Fq 'JC_BENCH point=springs input=0 save=0' "$log"
+    elif [[ $study == Pujing || $study == Puqing ]]; then
         grep -Fq "JC_GARDEN_ZONE zone=walk batches=40 triangles=2013420" "$log"
         grep -Fq 'JC_ART_CAMERA eye=X=-12236.000 Y=-6350.000 Z=3658.000 target=X=-12236.000 Y=-6110.000 Z=3596.000 fov=55.0' "$log"
         grep -Fq 'JC_BENCH point=springs input=0 save=0' "$log"
