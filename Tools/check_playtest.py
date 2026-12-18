@@ -278,6 +278,23 @@ def canopy_totals(*, jiebai=False, xingye=False):
     return totals
 
 
+def inspect_fan_range(name, text, *, enabled=True, travel=False, distant_only=False):
+    meshes = re.findall(r'JC_YUANXING [^\r\n]+', text)
+    stamp = 'JC_YUANXING patch=1 full=100800 reduced=33600'
+    require(meshes == ([stamp] if enabled else []), f"{name} 山门银杏叶片网格未正确配对")
+    rows = re.findall(r'JC_YUANXING_LOD [^\r\n]+', text)
+    require(enabled or not rows, f"{name} 旧版意外启用杏叶切换")
+    if travel:
+        states = []
+        for row in rows:
+            m = re.fullmatch(r'JC_YUANXING_LOD far=([01]) reset=([01]) x=-?\d+ y=-?\d+ fov=\d+\.\d+', row)
+            require(m and (m[2] == '1' or (states and m[1] != states[-1])), f"{name} 银杏切换记录异常")
+            states.append(m[1])
+        # The stealth traversal stays on the avenue, away from the gauge and tree.
+        expected = {'1'} if distant_only else {'0', '1'}
+        require(set(states) == expected, f"{name} 银杏远近切换与行走路线不符")
+
+
 def inspect_canopies(name, text, *, jiebai=False, xingye=False):
     valid = canopy_totals(jiebai=jiebai, xingye=xingye)
     rows = re.findall(r"JC_YUANCUI enabled=(\d+) far=(\d+) beds=(\d+) saved=(\d+) changed=(\d+) reset=(\d+)", text)
@@ -476,6 +493,7 @@ def inspect_log(name, *markers, zones=("walk", "court")):
     inspect_range(name, text)
     inspect_garden(name, text, zones, puying=True, qiuzhi=True, yeju=True, taijing=True, baishao=True, rongtai=True, xingshao=True, anpu=True, lianmai=True, puji=True, pusui=True, jiebai=True, jianshi=True, taihen=True, yanjie=True, suifeng=True, qutai=True, yuantai=False, shuxing=True, xingye=True)
     if "walk" in zones:
+        inspect_fan_range(name, text)
         inspect_paving(name, text, chentong=True, qushi=True, runpo=True)
         inspect_channels(name, text, chengli=True)
         inspect_quming(name, text)
@@ -1068,6 +1086,7 @@ def main(*, scene_only=False, yinlin=False):
         inspect_gate_visibility(name, log)
         inspect_walk_shadows(name, log)
         inspect_canopies(name, log, jiebai=True, xingye=True)
+        inspect_fan_range(name, log, travel=True, distant_only=name=="sneak")
         inspect_west(name,log,cezhi=True)
         inspect_bank(log,huitan=True,split=True,travel=True,xilan=True,chuiman=True,wangchi=True,qingwu=True,shuihen=True,yingbo=True)
         inspect_court_shadows(name,log,travel=True)

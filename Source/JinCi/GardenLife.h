@@ -42,6 +42,7 @@ private:
     TArray<TObjectPtr<UProceduralMeshComponent>> CourtPatches;
     TSharedPtr<JinCiGarden::FPreparedWalk> PendingWalk;
     TArray<int32> WalkCasters,Canopies,ChannelPatches;
+    int32 FanPatch=INDEX_NONE;
     FVector CanopyEye=FVector::ZeroVector;
     double CanopyFov=90.;
     bool CanopyReady=false,CanopyEnabled=false;

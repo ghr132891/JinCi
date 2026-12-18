@@ -51,6 +51,7 @@ QUYING = line(1, "JC_SUHEN channels=3 traces=16 material=M_QuyingWater")
 CHENGLI = line(1, "JC_SUHEN channels=3 traces=16 material=M_ChengliWater")
 GAUGE = line(1, "JC_QUMING mesh=SM_Quming slots=2 collision=0 shadow=1")
 CHENTONG = line(1, "JC_CHENTONG sections=4 edges=6 pieces=318 triangles=17808 material=M_WenjinBrass invalid=0")
+YUANXING = line(1, "JC_YUANXING patch=1 full=100800 reduced=33600")
 QUSHI = line(1, "JC_QUSHI sections=4 stones=228 triangles=19152 material=M_XiliBank invalid=0")
 RUNPO = line(1, "JC_RUNPO slopes=228 triangles=5472 material=M_XiliBank invalid=0")
 PAVING = (line(1, "JC_QINGJIE strips=10 slabs=1834 triangles=73360")
@@ -256,8 +257,24 @@ class GardenTest(unittest.TestCase):
         reeds = line(1,"JC_QUTAI beds=96 tufts=132 grains=144 triangles=75936") + line(1,"JC_SUIFENG grains=150 tufts=14") + line(1,"JC_YANJIE pockets=12") + line(1, "JC_TAIHEN joints=12") + line(1, "JC_JIANSHI_BEDS active=1") + line(1, "JC_YEJU stems=118 flowers=118 buds=118") + GRASS.replace("M_QiyeLeaf", "M_YejuLeaf").replace("2870","3010") + line(1, "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=174")
         reflection = SHOAL.replace("M_XiliWater", "M_QiuyingWater") + line(1, "JC_QIUYING pools=9 profile=1281x3 material=M_QiuyingWater")
         reflection+=line(1, "JC_JIANYE active=1 beds=10")
-        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (reflection + PAVING + CHENTONG + QUSHI + RUNPO + CHENGLI + GAUGE + ROOTS + reeds + SUIYING + CAST_GUI + ROOFS + LAMPS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
+        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (reflection + PAVING + CHENTONG + QUSHI + RUNPO + YUANXING + CHENGLI + GAUGE + ROOTS + reeds + SUIYING + CAST_GUI + ROOFS + LAMPS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
         return path
+
+    def test_fan_range(self):
+        near = line(1, "JC_YUANXING_LOD far=0 reset=1 x=-27734 y=-1460 fov=43.0")
+        far = line(2, "JC_YUANXING_LOD far=1 reset=0 x=-29500 y=-1300 fov=90.0")
+        check.inspect_fan_range("gate", YUANXING + near + far + near, travel=True)
+        check.inspect_fan_range("old", "", enabled=False)
+        start = far.replace("reset=0", "reset=1")
+        check.inspect_fan_range("bypass", YUANXING + start, travel=True, distant_only=True)
+        with self.assertRaises(ValueError):
+            check.inspect_fan_range("bypass", YUANXING + start + near, travel=True, distant_only=True)
+        for bad in ("", YUANXING*2, YUANXING.replace("33600","33400"), YUANXING.replace("patch=1","patch=3")):
+            with self.assertRaises(ValueError):
+                check.inspect_fan_range("gate", bad)
+        for bad in (near, far + near, near + far*2, near + far.replace("far=1", "far=2")):
+            with self.assertRaises(ValueError):
+                check.inspect_fan_range("gate", YUANXING + bad, travel=True)
 
     def test_gate_fan_shoots(self):
         current = self.log(ROUTE).read_text()

@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [[ ($# == 1 || $# == 2) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,60}$ ]] ||
-    { echo "Usage: bash Tools/quying_bench.sh NEW_LABEL [qutai|yuantai|chengli|chentong|qushi|runpo|shuxing|xingye]"; exit 2; }
+    { echo "Usage: bash Tools/quying_bench.sh NEW_LABEL [qutai|yuantai|chengli|chentong|qushi|runpo|shuxing|xingye|yuanxing]"; exit 2; }
 order=(before1 after1 after2 before2)
 mode=${2:-quying}
 if [[ $mode == *-reverse ]]; then order=(after1 before1 before2 after2); fi
@@ -19,10 +19,15 @@ case ${mode%-reverse} in
     chentong) series=Chentong; view=(-JinCiChannelBench -JinCiOldQushi) ;;
     qushi) series=Qushi; camera=$west; view=(-JinCiQutaiBench -JinCiOldRunpo) ;;
     runpo) series=Runpo; camera=$west; view=(-JinCiQutaiBench -JinCiOldShuxing) ;;
+    yuanxing)
+        tree_view=1
+        series=Yuanxing
+        view=(-JinCiYuanxingBench)
+        camera='JC_ART_CAMERA eye=X=-29460.000 Y=-1360.000 Z=3770.000 target=X=-27234.000 Y=-1490.000 Z=3975.000 fov=83.0' ;;
     shuxing|xingye)
         tree_view=1
         series=Xingye
-        view=(-JinCiShuxingBench)
+        view=(-JinCiShuxingBench -JinCiOldYuanxing)
         if [[ ${mode%-reverse} == shuxing ]]; then
             series=Shuxing
             view+=(-JinCiOldXingye)
@@ -65,7 +70,11 @@ for name in "${order[@]}"; do
     if [[ $tree_view == 1 ]]; then
         faces=1803730
         if [[ $series == Shuxing && $name == before* ]]; then faces=1786370; fi
-        if [[ $series == Xingye && $name == after* ]]; then faces=1907890; fi
+        if [[ $series == Yuanxing || ($series == Xingye && $name == after*) ]]; then faces=1907890; fi
+        if [[ $series == Yuanxing && $name == after* ]]; then
+            grep -Fq 'JC_YUANXING patch=1 full=100800 reduced=33600' "$log"
+            grep -Fq 'JC_YUANXING_LOD far=1 reset=1 x=-29460 y=-1360 fov=83.0' "$log"
+        elif grep -q 'JC_YUANXING ' "$log"; then exit 1; fi
         grep -Fq "JC_GARDEN_ZONE zone=walk batches=40 triangles=$faces ready=1" "$log"
     fi
     if [[ $tree_view == 1 || ($series == Runpo && $name == after*) ]]; then

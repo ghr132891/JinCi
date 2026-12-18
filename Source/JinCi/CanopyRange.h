@@ -21,6 +21,16 @@ namespace JinCiGarden
         return (Dx*Dx+Dy*Dy)*Scale*Scale>Limit*Limit;
     }
 
+    // Test the gate ginkgo itself, independent of the rest of its planting bed.
+    inline bool FanFar(double X,double Y,double ExtentX,double ExtentY,
+                       double Scale,bool WasFar,bool Reset)
+    {
+        const double Dx=std::fmax(0.,std::abs(X)-ExtentX);
+        const double Dy=std::fmax(0.,std::abs(Y)-ExtentY);
+        const double Limit=Reset ? 1300. : (WasFar ? 1100. : 1500.);
+        return (Dx*Dx+Dy*Dy)*Scale*Scale>Limit*Limit;
+    }
+
     inline bool CanopyFar(double X,double Y,double ExtentX,double ExtentY,
                           double Scale,bool WasFar,bool Reset)
     {
