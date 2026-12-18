@@ -48,6 +48,7 @@ GRASS = LITTER + line(1, 'JC_QINGLU beds=41 blades=2870 batches=10 material=M_Qi
 ROOTS = line(1, "JC_TAIGEN trees=20 faces=29760 invalid=0") + line(1,"JC_TAIGEN_ANCHORS materials=3")
 STREAMS = line(1, "JC_SUHEN channels=3 traces=16 material=M_SuhenWater")
 QUYING = line(1, "JC_SUHEN channels=3 traces=16 material=M_QuyingWater")
+PIAOXING = line(1, "JC_PIAOXING channel=-27900 vertices=468 triangles=600 water=M_PiaoxingWater leaf=M_PiaoxingLeaf collision=0")
 CHENGLI = line(1, "JC_SUHEN channels=3 traces=16 material=M_ChengliWater")
 GAUGE = line(1, "JC_QUMING mesh=SM_Quming slots=2 collision=0 shadow=1")
 CHENTONG = line(1, "JC_CHENTONG sections=4 edges=6 pieces=318 triangles=17808 material=M_WenjinBrass invalid=0")
@@ -258,7 +259,7 @@ class GardenTest(unittest.TestCase):
         reeds = line(1,"JC_QUTAI beds=96 tufts=132 grains=144 triangles=75936") + line(1,"JC_SUIFENG grains=150 tufts=14") + line(1,"JC_YANJIE pockets=12") + line(1, "JC_TAIHEN joints=12") + line(1, "JC_JIANSHI_BEDS active=1") + line(1, "JC_YEJU stems=118 flowers=118 buds=118") + GRASS.replace("M_QiyeLeaf", "M_YejuLeaf").replace("2870","3010") + line(1, "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=174")
         reflection = SHOAL.replace("M_XiliWater", "M_QiuyingWater") + line(1, "JC_QIUYING pools=9 profile=1281x3 material=M_QiuyingWater")
         reflection+=line(1, "JC_JIANYE active=1 beds=10")
-        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (reflection + PAVING + CHENTONG + QUSHI + RUNPO + YUANXING + LUOXING + CHENGLI + GAUGE + ROOTS + reeds + SUIYING + CAST_GUI + ROOFS + LAMPS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
+        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (reflection + PAVING + CHENTONG + QUSHI + RUNPO + YUANXING + LUOXING + PIAOXING + CHENGLI + GAUGE + ROOTS + reeds + SUIYING + CAST_GUI + ROOFS + LAMPS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
         return path
 
     def test_fan_range(self):
@@ -601,6 +602,27 @@ class GardenTest(unittest.TestCase):
         check.inspect_garden("old",previous,("walk","court"),old_roots=True)
         with self.assertRaises(ValueError):
             check.inspect_garden("mixed",previous,("walk","court"))
+
+    def test_wet_ginkgo_cook(self):
+        root = Path(__file__).resolve().parents[2]
+        cook = (root / "Config/DefaultGame.ini").read_text().splitlines()
+        self.assertEqual(cook.count('+DirectoriesToAlwaysCook=(Path="/Game/Piaoxing")'), 1)
+        source = (root / "Source/JinCi/TempleWalk.cpp").read_text()
+        for asset in ("M_PiaoxingWater", "M_PiaoxingLeaf"):
+            with self.subTest(asset=asset):
+                self.assertIn(f'"/Game/Piaoxing/{asset}.{asset}"', source)
+                self.assertTrue((root / "Content/Piaoxing" / (asset + ".uasset")).is_file())
+
+    def test_wet_ginkgo(self):
+        base = CHENGLI + PAVING
+        check.inspect_channels("gate", (base + PIAOXING)*2, chengli=True, piaoxing=True)
+        for bad in ("", PIAOXING*2, PIAOXING.replace("-27900", "-26400"),
+                    PIAOXING.replace("collision=0", "collision=1"), PIAOXING.replace("468", "469"),
+                    PIAOXING.replace("M_PiaoxingWater", "M_ChengliWater")):
+            with self.assertRaises(ValueError):
+                check.inspect_channels("gate", base + bad, chengli=True, piaoxing=True)
+        with self.assertRaises(ValueError):
+            check.inspect_channels("old", base + PIAOXING, chengli=True)
 
     def test_channel_refraction(self):
         check.inspect_channels("gate", (CHENGLI + PAVING) * 2, chengli=True)

@@ -1483,6 +1483,8 @@ void ACourtRunner::BeginPlay()
                 ArtCamera({-29041,-1514,3679},{-28942,-1624,3614},58);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiTaigenBench")))
                 ArtCamera({-29090,-1410,3732},{-28804,-1669,3635},62);
+            else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiPiaoxingBench")))
+                ArtCamera({-27963,-1065,3681},{-27832,-1460,3594},66);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiLuoxingBench")))
                 ArtCamera({-27670,-988,3762},{-27270,-1410,3638},72);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiYuanxingBench")))
@@ -3747,6 +3749,17 @@ void ACourtRunner::TakeProof(float Dt)
             {TEXT("Leaf"),{-27376,-1286,3642},{-27351,-1366,3600},54},
             {TEXT("Still"),{-27341,-1368,3664},{-27341,-1367,3600},63}
         };
+        static const FWaterView FloatingViews[]={
+            {TEXT("Rim"),{-27778,-1002,3672},{-27720,-1290,3600},59},
+            {TEXT("Approach"),{-28203,-1145,3760},{-27845,-1460,3596},71},
+            {TEXT("Channel"),{-27963,-1065,3681},{-27832,-1460,3594},66},
+            {TEXT("Across"),{-27980,-1602,3647},{-27824,-1548,3594},54},
+            {TEXT("Lip"),{-27857,-1666,3617},{-27832,-1548,3595},48},
+            {TEXT("Ink"),{-28048,-166,3728},{-27900,-63,3594},58},
+            {TEXT("Second"),{-26561,-1602,3675},{-26330,-1548,3594},54},
+            {TEXT("Eddy"),{-27824,-1548,3670},{-27823,-1548,3594},72}
+        };
+        static_assert(UE_ARRAY_COUNT(FloatingViews)==UE_ARRAY_COUNT(TreeViews));
         static_assert(UE_ARRAY_COUNT(DriftViews)==UE_ARRAY_COUNT(TreeViews));
         static_assert(UE_ARRAY_COUNT(RangeViews)==UE_ARRAY_COUNT(TreeViews));
         static const FWaterView StoneViews[]={
@@ -3786,7 +3799,8 @@ void ACourtRunner::TakeProof(float Dt)
             }
             const bool FanRange=Stage==492 && FParse::Param(FCommandLine::Get(),TEXT("JinCiYuanxingStudy"));
             const bool Drift=Stage==492 && FParse::Param(FCommandLine::Get(),TEXT("JinCiLuoxingStudy"));
-            const auto& V=Drift ? DriftViews[Offset/44] : FanRange ? RangeViews[Offset/44] : Stage==492 ? TreeViews[Offset/44] :
+            const bool Floating=Stage==492 && FParse::Param(FCommandLine::Get(),TEXT("JinCiPiaoxingStudy"));
+            const auto& V=Floating ? FloatingViews[Offset/44] : Drift ? DriftViews[Offset/44] : FanRange ? RangeViews[Offset/44] : Stage==492 ? TreeViews[Offset/44] :
                 Offset<BaseFrames ? Views[Offset/44] : Offset<CopperEnd ?
                 CopperViews[(Offset-BaseFrames)/44] : StoneViews[(Offset-CopperEnd)/44];
             if (Offset%44==0) ArtCamera(V.Eye,V.Target,V.Fov);

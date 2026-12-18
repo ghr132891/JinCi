@@ -3,6 +3,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "ProfilingDebugging/CsvProfiler.h"
 #include "GardenEdition.h"
+#include "GardenLife.h"
 #include "DistantRange.h"
 #include "Engine/Texture2D.h"
 #include "ProceduralMeshComponent.h"
@@ -716,6 +717,12 @@ void ATempleWalk::Build()
     const bool Bare=FParse::Param(FCommandLine::Get(),TEXT("JinCiBare"));
     auto* ChannelSurface=Style.Chengli ? LoadObject<UMaterialInterface>(nullptr,
         TEXT("/Game/Chengli/M_ChengliWater.M_ChengliWater")) : nullptr;
+    // Keep the original channel finish on the two upstream crossings.
+    // If either optional finish is missing, leave both the wake and the fans off.
+    auto* DriftLeaf=Style.Piaoxing && ChannelSurface ? LoadObject<UMaterialInterface>(nullptr,
+        TEXT("/Game/Piaoxing/M_PiaoxingLeaf.M_PiaoxingLeaf")) : nullptr;
+    auto* DriftSurface=DriftLeaf ? LoadObject<UMaterialInterface>(nullptr,
+        TEXT("/Game/Piaoxing/M_PiaoxingWater.M_PiaoxingWater")) : nullptr;
     if (!ChannelSurface && Style.Quying)
         ChannelSurface=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Quying/M_QuyingWater.M_QuyingWater"));
     const auto* ReflectedChannel=ChannelSurface;
@@ -734,12 +741,35 @@ void ATempleWalk::Build()
         bool Flowing=false;
         if (ChannelSurface && Marks>0)
         {
-            if (auto* Surface=Sheet->CreateDynamicMaterialInstance(0,ChannelSurface))
+            const bool Floating=DriftSurface && Marks==2 && P.X==-27900.;
+            if (auto* Surface=Sheet->CreateDynamicMaterialInstance(0,Floating ? DriftSurface : ChannelSurface))
             {
                 const float Load=Marks==2 ? 0.f : Marks==5 ? .49f : 1.f;
                 Surface->SetVectorParameterValue(TEXT("Channel"),FLinearColor(P.X,X*.5,Marks,Load));
                 ++Channels;
                 InkTraces+=Marks;
+                if (Floating)
+                {
+                    FProcMeshSection Fans;
+                    JinCiGarden::MakeFloatingFans(Fans);
+                    auto* Drift=NewObject<UProceduralMeshComponent>(this);
+                    Drift->SetupAttachment(RootComponent);
+                    Drift->SetMobility(EComponentMobility::Movable);
+                    Drift->SetRelativeTransform(FTransform(Base+P+FVector(76,-1800,0)).GetRelativeTransform(Space));
+                    Drift->SetCanEverAffectNavigation(false);
+                    Drift->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+                    Drift->SetGenerateOverlapEvents(false);
+                    Drift->SetCastShadow(false);
+                    Drift->SetAffectDistanceFieldLighting(false);
+                    Drift->SetProcMeshSection(0,Fans);
+                    Drift->SetMaterial(0,DriftLeaf);
+                    Drift->RegisterComponent();
+                    Parts.Add(Drift);
+                    const auto* Mesh=Drift->GetProcMeshSection(0);
+                    UE_LOG(LogTemp,Display,TEXT("JC_PIAOXING channel=%.0f vertices=%d triangles=%d water=%s leaf=%s collision=%d"),
+                        P.X,Mesh->ProcVertexBuffer.Num(),Mesh->ProcIndexBuffer.Num()/3,
+                        *DriftSurface->GetName(),*GetNameSafe(Drift->GetMaterial(0)),int(Drift->GetCollisionEnabled()));
+                }
                 Flowing=true;
             }
         }

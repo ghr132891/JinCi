@@ -253,12 +253,16 @@ def inspect_apron(name, text, *, crossing=False, legacy=False, jinglan=False, we
                     f"{name} 趟水波纹位置或更新顺序异常")
 
 
-def inspect_channels(name, text, *, quying=False, chengli=False):
+def inspect_channels(name, text, *, quying=False, chengli=False, piaoxing=False):
     count = len(re.findall(r"JC_TEMPLE_WALK pieces=", text))
     rows = re.findall(r"JC_SUHEN [^\r\n]+", text)
     surface = "M_ChengliWater" if chengli else "M_QuyingWater" if quying else "M_SuhenWater"
     require(count and rows == [f"JC_SUHEN channels=3 traces=16 material={surface}"] * count,
             f"{name} 三道浅渠、墨迹数量或水面材质异常")
+    leaves = re.findall(r"JC_PIAOXING [^\r\n]+", text)
+    stamp = "JC_PIAOXING channel=-27900 vertices=468 triangles=600 water=M_PiaoxingWater leaf=M_PiaoxingLeaf collision=0"
+    require((not piaoxing or chengli) and leaves == ([stamp]*count if piaoxing else []),
+            f"{name} 第一渠漂叶、水纹或碰撞状态异常")
 
 
 def inspect_quming(name, text, *, enabled=True):
@@ -502,7 +506,7 @@ def inspect_log(name, *markers, zones=("walk", "court")):
     if "walk" in zones:
         inspect_fan_range(name, text)
         inspect_paving(name, text, chentong=True, qushi=True, runpo=True)
-        inspect_channels(name, text, chengli=True)
+        inspect_channels(name, text, chengli=True, piaoxing=True)
         inspect_quming(name, text)
         inspect_roofs(name, text)
         inspect_lamps(name, text)

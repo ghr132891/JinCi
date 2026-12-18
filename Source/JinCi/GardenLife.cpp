@@ -1715,6 +1715,59 @@ namespace JinCiGarden
             }
         }
 
+        // Share the same fan profile, veins, petiole and notch on stone and water.
+        static void GinkgoFan(FBatch& Out,FRandomStream& Scatter,const FVector& P,bool Bank,int32 WetSlot=INDEX_NONE)
+        {
+            auto Sample=[&](double Lo,double Hi){ return Lo+(Hi-Lo)*Scatter.FRand(); };
+            constexpr uint32 Colours[]={0xFFCE49,0xEEAA2E,0xE18A20,0xFFD958,0xCB8C30,0xA76922,0xC6B142};
+            constexpr int32 Steps=DriftSteps;
+            // WetSlot is also the shader's eddy identity. Keep the length
+            // and angle in sync with the contact line in piaoxing_water.py.
+            const bool Wet=WetSlot!=INDEX_NONE;
+            const double Bearing=Wet ? WetSlot*2.39996 : Bank ? Sample(.74,2.36) : Sample(0.,Turn);
+            const FVector D=Rad(Bearing),S=Side(D);
+            const double L=Wet ? 5.9+.82*FMath::Cos(Bearing) : Sample(4.45,7.25);
+            const double Half=Sample(.81,1.17),Tilt=Sample(-.6,.6);
+            const double Lift=Sample(.033,.156)*(Wet ? .46 : 1.),Cleft=Sample(.50,.86);
+            const auto Base=Dye(Colours[Scatter.RandHelper(UE_ARRAY_COUNT(Colours))])*
+                float(Sample(.73,1.27)*(Bank ? .78 : 1.));
+            const FVector Stem=P-D*Sample(2.8,5.6)+S*(Tilt*.66)+Up*(.032-P.Z);
+            const int32 K=Out.Vertex(Stem-S*.063,Up,Base*.41f);
+            Out.Vertex(Stem+S*.063,Up,Base*.47f);
+            Out.Vertex(P+D*.18+S*.108,Up,Base*.77f);
+            Out.Vertex(P+D*.18-S*.108,Up,Base*.68f);
+            Out.Quad(K,K+3,K+2,K+1);
+            const int32 Root=Out.Vertex(P,Up,S,Base*.62f,-.5,.5);
+            // The inner arc stays intact below the notch. Both lobes curl up
+            // at different rates. Angle drives the veins of the dry leaf finish.
+            for (int32 J=0;J<=Steps;++J)
+            {
+                const double U=2.*J/Steps-1.,A=U*Half;
+                const FVector Ray=D*FMath::Cos(A)+S*FMath::Sin(A);
+                const double Radius=J==Steps/2 ? Cleft :
+                    (1.-.23*U*U+.07*U*Tilt)*Sample(.943,1.039);
+                // One rib rests on the stone. The opposite side rolls up.
+                const double Bend=U+.75*Tilt;
+                const double Curl=Lift*FMath::Square(Bend)*(J%2 ? 1.14 : .91);
+                for (int32 Ring=0;Ring<2;++Ring)
+                {
+                    const double T=Ring ? Radius : .38;
+                    const FVector Q=P+Ray*(L*T)+Up*(L*T*T*Curl);
+                    const FVector N=(Up-Ray*(2.*T*Curl)-Side(Ray)*(2.*Lift*T*Bend/Half)).GetSafeNormal();
+                    const FVector Tangent=FVector::CrossProduct(N,Ray).GetSafeNormal();
+                    const auto Tint=Ring ? Base*FLinearColor(.88f,.71f,.49f) : Base;
+                    Out.Vertex(Q,N,Tangent,Tint*float((J%2 ? .88 : 1.04)-.11*U*U),
+                               -.5+.4*U*(Ring ? 1. : .5),.5+.46*U);
+                }
+                if (J)
+                {
+                    const int32 B=Root+1+(J-1)*2;
+                    Out.Tri(Root,B,B+2);
+                    Out.Quad(B,B+1,B+3,B+2);
+                }
+            }
+        }
+
         // The channel traps leaves beyond its raised lip. Work in paving space
         // with a private stream so the living canopy and planting never move.
         void GinkgoDrift(const FVector& Tree)
@@ -1724,8 +1777,6 @@ namespace JinCiGarden
             auto& Out=Layer[Ground];
             const int32 First=Out.Section.ProcVertexBuffer.Num();
             const int32 StartIndex=Out.Section.ProcIndexBuffer.Num();
-            constexpr uint32 Colours[]={0xFFCE49,0xEEAA2E,0xE18A20,0xFFD958,0xCB8C30,0xA76922,0xC6B142};
-            constexpr int32 Steps=DriftSteps;
             for (int32 I=0;I<DriftCount;++I)
             {
                 const bool Bank=I>=400;
@@ -1747,47 +1798,7 @@ namespace JinCiGarden
                     P=Tree+Rad(A)*R;
                 }
                 P.Z=Sample(.035,.082);
-                const double Bearing=Bank ? Sample(.74,2.36) : Sample(0.,Turn);
-                const FVector D=Rad(Bearing),S=Side(D);
-                const double L=Sample(4.45,7.25),Half=Sample(.81,1.17),Tilt=Sample(-.6,.6);
-                const double Lift=Sample(.033,.156),Cleft=Sample(.50,.86);
-                const auto Base=Dye(Colours[Scatter.RandHelper(UE_ARRAY_COUNT(Colours))])*
-                    float(Sample(.73,1.27)*(Bank ? .78 : 1.));
-                const FVector Stem=P-D*Sample(2.8,5.6)+S*(Tilt*.66)+Up*(.032-P.Z);
-                const int32 K=Out.Vertex(Stem-S*.063,Up,Base*.41f);
-                Out.Vertex(Stem+S*.063,Up,Base*.47f);
-                Out.Vertex(P+D*.18+S*.108,Up,Base*.77f);
-                Out.Vertex(P+D*.18-S*.108,Up,Base*.68f);
-                Out.Quad(K,K+3,K+2,K+1);
-                const int32 Root=Out.Vertex(P,Up,S,Base*.62f,-.5,.5);
-                // The inner arc stays intact below the notch. Both lobes curl up
-                // at different rates. Angle drives the veins of the dry leaf finish.
-                for (int32 J=0;J<=Steps;++J)
-                {
-                    const double U=2.*J/Steps-1.,A=U*Half;
-                    const FVector Ray=D*FMath::Cos(A)+S*FMath::Sin(A);
-                    const double Radius=J==Steps/2 ? Cleft :
-                        (1.-.23*U*U+.07*U*Tilt)*Sample(.943,1.039);
-                    // One rib rests on the stone. The opposite side rolls up.
-                    const double Bend=U+.75*Tilt;
-                    const double Curl=Lift*FMath::Square(Bend)*(J%2 ? 1.14 : .91);
-                    for (int32 Ring=0;Ring<2;++Ring)
-                    {
-                        const double T=Ring ? Radius : .38;
-                        const FVector Q=P+Ray*(L*T)+Up*(L*T*T*Curl);
-                        const FVector N=(Up-Ray*(2.*T*Curl)-Side(Ray)*(2.*Lift*T*Bend/Half)).GetSafeNormal();
-                        const FVector Tangent=FVector::CrossProduct(N,Ray).GetSafeNormal();
-                        const auto Tint=Ring ? Base*FLinearColor(.88f,.71f,.49f) : Base;
-                        Out.Vertex(Q,N,Tangent,Tint*float((J%2 ? .88 : 1.04)-.11*U*U),
-                                   -.5+.4*U*(Ring ? 1. : .5),.5+.46*U);
-                    }
-                    if (J)
-                    {
-                        const int32 B=Root+1+(J-1)*2;
-                        Out.Tri(Root,B,B+2);
-                        Out.Quad(B,B+1,B+3,B+2);
-                    }
-                }
+                GinkgoFan(Out,Scatter,P,Bank);
                 ++Out.Drift;
                 if (Bank) ++Out.Stranded;
             }
@@ -3706,6 +3717,34 @@ namespace JinCiGarden
             }
         }
     };
+
+    void MakeFloatingFans(FProcMeshSection& Mesh)
+    {
+        FBatch Fans;
+        FRandomStream Stream(1751490);
+        constexpr int32 Count=12;
+        Fans.Reserve(Count*DriftVerticesPerLeaf,Count*DriftFacesPerLeaf*3);
+        for (int32 I=0;I<Count;++I)
+        {
+            // Pair origins are 126 cm apart. The material turns each blade
+            // around its own root before adding the sheltered drift.
+            const FVector Root(0.,126.*(I/2),.028);
+            const int32 First=Fans.Section.ProcVertexBuffer.Num();
+            FBed::GinkgoFan(Fans,Stream,Root,false,I);
+            for (int32 J=First;J<Fans.Section.ProcVertexBuffer.Num();++J)
+            {
+                auto& V=Fans.Section.ProcVertexBuffer[J];
+                const FVector Offset=V.Position-Root;
+                V.UV1=FVector2D(Offset.X,Offset.Y);
+                V.UV2=FVector2D(I,0.);
+            }
+        }
+        Mesh=MoveTemp(Fans.Section);
+        // Include the largest excursion in the bounds without scaling up
+        // the 6.3 metre long strip or changing the bank's culling distance.
+        Mesh.SectionLocalBox=Mesh.SectionLocalBox.ExpandBy(FVector(32,48,1));
+        Mesh.bEnableCollision=false;
+    }
 
     using FFinish=TFunctionRef<void(FLayers&,double)>;
     void PlantWalk(FFinish Finish);

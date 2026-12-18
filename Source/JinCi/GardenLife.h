@@ -6,7 +6,12 @@
 
 class UMaterialInterface;
 class UProceduralMeshComponent;
-namespace JinCiGarden { struct FPreparedWalk; }
+struct FProcMeshSection;
+namespace JinCiGarden
+{
+    struct FPreparedWalk;
+    void MakeFloatingFans(FProcMeshSection& Mesh);
+}
 
 // A cosmetic layer shared by the two playable elevations. No Tick, collision or navigation.
 UCLASS()
