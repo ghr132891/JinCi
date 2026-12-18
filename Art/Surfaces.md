@@ -2,6 +2,68 @@
 
 打开 `/Game/Maps/L_JinCi_Surface`。在内容浏览器的 `Courtyard` 下查看 Geometry、Materials、Textures。材质和贴图均已存入 UE 资源包，试玩不需要 Blender、Python 或 Saved 中的缓存。原始白盒、第一版建筑地图和展示用 .blend 与 .glb 保持原样。
 
+## 1.190 蒲镜 · 南院蒲草倒影
+
+在量泉池边蹲低观察，原水面把每丛蒲草压成一团暗色扇影，漏掉了高处的褐穗。沿用[泉漪的晋祠水色参考](#1125-泉漪--南院量泉池)，倒影形状取自本作[蒲纹的三排实机网格](GardenLife.md#1189-蒲纹--量泉池边的蒲草)。
+
+- 西、中、东三池各导出 12 丛蒲草，每池 19,224 个三角面。以静水面为零点，离线裁去水下部分，按深度保留可见的叶片、细秆和穗头。每池取 8 个方位、5 个仰角，每个像素采样四次。120 个视图共享一张 4096 × 4096 的线性遮罩，分别存储叶秆覆盖率、穗头覆盖率和明暗。
+- 水面沿波纹扰动后的反射方向求取与蒲草中心面的交点，再把同一交点投到四个相邻视图。穗头和叶秆分开着色，叶尖随风偏移，近水处减弱偏移。石沿遮挡和睡莲水线沿用莲隙。其余六池、鱼沼退水、铜杯和刻度碑保持原状。
+- 该方法没有新增捕捉相机或运行时网格。斜角、远景和背向观察时会渐变回简化倒影。烘焙的是静态网格，横跨水面的长叶与穗头在大角度或强风下仍可能有位置偏差。水中风动是近似计算，无法逐叶同步。
+
+### 实机对照
+
+2026 年 12 月 18 日，Mac UE 5.9 Development，Metal。两版各录 360 帧，1280 × 800，30 帧每秒。入口、西池低机位、中池六米横移、东池俯视各 90 帧。第 115 帧可比较睡莲后方的穗尖，180 至 269 帧可观察横移。另拍两张北院控制图。
+
+下表用相同水面区域计算相邻帧 RGB 平均绝对差的第 95 百分位，通道范围 0 至 255。第三列与第四列仅在同一机位内比较。横移包含相机运动，数值不能直接解释为闪烁幅度。
+
+| 画面 | 区域宽 × 高 | 1.189 | 1.190 |
+| --- | ---: | ---: | ---: |
+| 西池 | 388 × 270 | 1.376 | 1.544 |
+| 中池 | 650 × 282 | 13.224 | 13.729 |
+| 东池 | 672 × 241 | 1.147 | 1.526 |
+
+水面局部的帧间变化有所增加，东池最明显。三组未触发单帧突变检查。北院对照图中没有任一通道相差 10 以上的像素。入口铜杯与碑面通过遮挡检查。两版 40 组植被与 1.189 存档画面的网格记录一致，同路线远近细节和投影切换一致。
+
+### 性能与回归
+
+中池贴水固定镜头，1920 × 1080，关闭垂直同步和帧率上限。每次启动取 520 帧，去掉前 120 帧。下表以毫秒计。
+
+| 启动顺序 | 原版平均 | 新版平均 | 原版 P95 | 新版 P95 |
+| --- | ---: | ---: | ---: | ---: |
+| 旧、新、新、旧 | 13.123 | 13.909 | 14.068 | 15.967 |
+| 新、旧、旧、新 | 13.441 | 14.336 | 14.537 | 16.196 |
+| 合并 | 13.282 | 14.123 | 14.442 | 16.114 |
+
+两版各计 1,600 帧。新水面在此近景平均增加 0.841 毫秒，P95 增加 1.672 毫秒。预热后最高帧耗从 28.794 升至 68.221 毫秒，超过 50 毫秒的帧数从 0 变为 1。第二轮 GateNew2 的第 350 个样本记录到渲染线程耗时 64.82 毫秒，其中可见性事件等待 32.84 毫秒，下一行 GPU 计时为 72.46 毫秒。单次记录不足以将这次尖峰归因到具体着色器。预热阶段第 1 至 119 号样本峰值为旧版 155.74、新版 259.19 毫秒。后续优先检查全屏水面下的取样与可见性等待。
+
+UE 5.9 开发版编译、两条键鼠路线、跨进程存档恢复、四种终战、41 张实机截图、3 组 C++ 和 237 项 Python 测试均通过。两条视频均解码验证为 360 帧、12 秒。本次未制作发行包。
+
+### 复测
+
+工程包含独立材质和遮罩，运行游戏不依赖本地中间文件。旧材质及新材质目录均列入 [打包配置](../Config/DefaultGame.ini)。使用空的导出目录、已编译的 JinCiEditor 和安装了 sharp 的 Node 环境，可在工程根目录复现遮罩。导出和烘焙都会拒绝覆盖已有输出。
+
+```bash
+ED="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+mkdir -p Saved/Pujing/stands
+"$ED" "$PWD/JinCi.uproject" /Game/Maps/L_JinCi_Detail -game -DisablePython \
+    -JinCiCourt -JinCiQuantingBench -JinCiPujingBench -JinCiBench -JinCiVerifyBeds \
+    -JinCiSerialBeds -JinCiOldPujing -JinCiPujingBake -benchmark -fps=30 -seconds=5 \
+    -RenderOffscreen -windowed -ResX=1280 -ResY=800 -nosound -unattended -NoSplash -NoLiveCoding
+node Tools/pujing_bake.mjs
+node Tools/pujing_bake.mjs --check
+```
+
+[导入脚本](../Tools/pujing_import.py)默认只读，只有附加 `-JinCiPujingApply` 才会创建缺失资源。下列命令先读回图节点与连线，再通过实际游戏进程检查着色器和画面。选择未用过的采集目录名。图像检查依赖 NumPy 和 Pillow，可附加 `--reference` 指向 1.189 的 `after.log` 核对历史网格。
+
+```bash
+"$ED" "$PWD/JinCi.uproject" -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail \
+    -run=pythonscript -script="$PWD/Tools/pujing_import.py" -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+bash Tools/baiyu_study.sh StudyA --pujing
+bash Tools/gate_sky.sh pujing-bench PerfA
+bash Tools/gate_sky.sh pujing-reverse PerfB
+python3 -B Tools/quanyi_check.py --pujing Saved/Pujing/StudyA --bench Saved/Pujing/PerfA Saved/Pujing/PerfB
+```
+
 ## 1.188 莲隙 · 南院睡莲水线
 
 在南院量泉第二座刻度池旁，贴近水面看花苞。原先细茎压着一块黑斑，花苞的倒影悬在下方，四片浮叶的外侧也有整圈宽黑边。沿用[泉漪](#1125-泉漪--南院量泉池)的晋祠水色参考，水线尺寸取自游戏里实际摆放的[睡莲模型](../Tools/quanting_lily.py)。

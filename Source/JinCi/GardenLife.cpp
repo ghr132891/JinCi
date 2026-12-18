@@ -3506,6 +3506,32 @@ namespace JinCiGarden
         }
 
 #if !UE_BUILD_SHIPPING
+        // Export the exact 12-tuft strip in water-relative coordinates before
+        // patch centring. The three pools have distinct layouts and seed heads.
+        void SaveGaugeStand(double PoolX,double SideSign,int32 First) const
+        {
+            const auto& M=Layer[Ground].Section;
+            const FVector Origin(PoolX+SideSign*414.,-6110.,3.2);
+            TArray<float> Data;
+            Data.Reserve(8*(M.ProcIndexBuffer.Num()-First));
+            for (int32 I=First;I<M.ProcIndexBuffer.Num();++I)
+            {
+                const auto& V=M.ProcVertexBuffer[M.ProcIndexBuffer[I]];
+                const FVector P=V.Position-Origin;
+                Data.Append({float(P.X),float(P.Y),float(P.Z),float(V.UV0.X),float(V.UV0.Y),
+                    float(V.Color.R),float(V.Color.G),float(V.Color.B)});
+            }
+            const FString File=FPaths::ProjectSavedDir()/TEXT("Pujing/stands")/
+                FString::Printf(TEXT("bank_%d.bin"),int32(PoolX));
+            const TArrayView<const uint8> Bytes(reinterpret_cast<const uint8*>(Data.GetData()),Data.Num()*sizeof(float));
+            if (FPaths::FileExists(File) || !FFileHelper::SaveArrayToFile(Bytes,*File))
+            {
+                UE_LOG(LogTemp,Error,TEXT("JC_PUJING_EXPORT refused %s"),*File);
+                return;
+            }
+            UE_LOG(LogTemp,Display,TEXT("JC_PUJING_EXPORT x=%d faces=%d"),int32(PoolX),Data.Num()/24);
+        }
+
         // Export one stand before centring. Omit the cylindrical stems and
         // seed heads handled by Suibo, and stop before adding the floating pads.
         void SaveBankStand(FVector Base,const FReedSite& Site,int32 LeafStart,int32 RockStart) const
@@ -4995,6 +5021,9 @@ namespace JinCiGarden
             for (double X:{-14220.,-12650.,-11080.})
             {
                 const double Side=X==-12650. ? 1. : -1.;
+#if !UE_BUILD_SHIPPING
+                const int32 FirstReed=Scratch[Ground].Section.ProcIndexBuffer.Num();
+#endif
                 for (int32 K=0;K<12;++K)
                 {
                     const double T=K/11.;
@@ -5003,6 +5032,10 @@ namespace JinCiGarden
                     if (Variant().Puwen) Springs.Tuft<true>(At,Height,true);
                     else Springs.Tuft(At,Height,true);
                 }
+#if !UE_BUILD_SHIPPING
+                if (Variant().Puwen && !Variant().Parallel && FParse::Param(FCommandLine::Get(),TEXT("JinCiPujingBake")))
+                    Springs.SaveGaugeStand(X,Side,FirstReed);
+#endif
                 Springs.Pads({X+Side*347,-6280,4});
                 Springs.Pads({X+Side*114,-6368,4});
             }

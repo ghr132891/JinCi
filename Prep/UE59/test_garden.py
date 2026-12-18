@@ -1475,6 +1475,10 @@ class GardenTest(unittest.TestCase):
         check.inspect_quanyi("visit",(gauges+walk)*2)
         current=gauges.replace("M_QuanyiWater","M_LianxiWater")
         check.inspect_quanyi("lily",(current+walk)*2,lianxi=True)
+        mesh=current.replace("M_LianxiWater","M_PujingWater")
+        check.inspect_quanyi("reeds",(mesh+walk)*2,pujing=True)
+        with self.assertRaisesRegex(ValueError,"量泉池"):
+            check.inspect_quanyi("reeds",mesh+walk+current+walk,pujing=True)
         for wrong in (gauges,current.replace("gauges=3","gauges=2"),current.replace("others=6","others=5")):
             with self.assertRaisesRegex(ValueError,"量泉池"):
                 check.inspect_quanyi("lily",current+walk+wrong+walk,lianxi=True)

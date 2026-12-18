@@ -129,11 +129,13 @@ def bench(folders,*,study='Baiyu'):
         'Baiyu': (1986130,1986130,'Baishao',6),
         'Baimai': (1986130,1994124,'Baishao',6),
         'Lianxi': (1994124,1994124,'Lianxi',7),
+        'Pujing': (2013420,2013420,'Pujing',7),
         'Puwen': (1994124,2013420,'Puwen',7),
     }[study]
     camera='JC_ART_CAMERA eye='+{
         'Baishao': 'X=-15800.000 Y=-5310.000 Z=3790.000 target=X=-15058.000 Y=-4740.000 Z=3840.000 fov=60.0',
         'Lianxi': 'X=-13230.000 Y=-6800.000 Z=3720.000 target=X=-12200.000 Y=-7000.000 Z=3440.000 fov=53.0',
+        'Pujing': 'X=-12236.000 Y=-6350.000 Z=3658.000 target=X=-12236.000 Y=-6110.000 Z=3596.000 fov=55.0',
         'Puwen': 'X=-12472.000 Y=-6210.000 Z=3733.000 target=X=-12291.000 Y=-6100.000 Z=3604.000 fov=57.0',
     }[flag]
     flag=f'-JinCi{flag}Bench'
@@ -149,7 +151,9 @@ def bench(folders,*,study='Baiyu'):
                 path=folder/f'Gate{key}{i}.csv'
                 log=path.with_suffix('.log').read_text(errors='replace')
                 check_cast(log,True,walk_faces=new if key=='New' else old)
-                if study in ('Puwen','Lianxi'):
+                if study=='Pujing':
+                    qa.inspect_quanyi(path.stem,log,lianxi=True,pujing=key=='New')
+                elif study in ('Puwen','Lianxi'):
                     qa.inspect_quanyi(path.stem,log,lianxi=study=='Puwen' or key=='New')
                 header,rows,meta=read_rows(path)
                 cmd=one(r'LogInit: Command Line: (.+)',log).strip('" ')

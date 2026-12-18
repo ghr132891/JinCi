@@ -2,12 +2,13 @@
 # Reuse the pool, walk and under-canopy cameras with the current south yard.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-[[ ( $# == 1 || ( $# == 2 && ( $2 == --baimai || $2 == --lianxi || $2 == --puwen ) ) ) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ ]] || { echo "bash Tools/baiyu_study.sh NEW_LABEL [--baimai|--lianxi|--puwen]"; exit 2; }
+[[ ( $# == 1 || ( $# == 2 && ( $2 == --baimai || $2 == --lianxi || $2 == --puwen || $2 == --pujing ) ) ) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ ]] || { echo "bash Tools/baiyu_study.sh NEW_LABEL [--baimai|--lianxi|--puwen|--pujing]"; exit 2; }
 series=Baiyu
 tag=BAIYU
 camera=-JinCiBaishaoStudy
 case ${2:-} in
     --baimai) series=Baimai; tag=BAIMAI ;;
+    --pujing) series=Pujing; tag=PUJING; camera=-JinCiQuanyiStudy ;;
     --puwen) series=Puwen; tag=PUWEN; camera=-JinCiQuanyiStudy ;;
     --lianxi) series=Lianxi; tag=LIANXI; camera=-JinCiQuanyiStudy ;;
 esac
@@ -29,6 +30,7 @@ for side in after before; do
     args=(-JinCiPortraits "$camera" "-JinCi${series}Study" -JinCiVerifyBeds)
     if [[ $series == Baiyu ]]; then args+=(-JinCiOldBaimai); fi
     if [[ $series == Baimai ]]; then args+=(-JinCiOldLianxi); fi
+    if [[ $series == Puwen ]]; then args+=(-JinCiOldPujing); fi
     if [[ $series == Lianxi ]]; then args+=(-JinCiOldPuwen); fi
     if [[ $side == before ]]; then args+=("-JinCiOld$series"); fi
     log="$base/$side.log"
