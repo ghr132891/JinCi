@@ -55,6 +55,11 @@ namespace WalkGarden
 #endif
         }
 
+        static double ReliefDepth(double Depth,double Height)
+        {
+            return FMath::Min(Depth*.16,Height*.027);
+        }
+
         void Lay(FVector Centre,double Depth,double Width,double Height,bool SecondRow)
         {
             // An odd number of flowers centres a bloom on the building axis.
@@ -63,7 +68,7 @@ namespace WalkGarden
             Flowers+=Count;
             const double V=SecondRow ? .5 : 0.;
             const double Half=Width*.5;
-            const double Relief=FMath::Min(Depth*.16,Height*.027);
+            const double Relief=ReliefDepth(Depth,Height);
             struct FStep { double Fraction,Inset; uint8 Light; };
             constexpr FStep Profile[]={
                 {0,1.,180},{.038,.32,223},{.061,0,255},{.079,.02,255},
@@ -1290,6 +1295,36 @@ void ATempleWalk::Build()
         Capital(At+Up*H,Q,D/84.);
     };
 
+    // A shadow-only mesh shares all instance transforms and has no collision.
+    // On failure the detailed mesh keeps casting instead of losing the shadow.
+    auto ShadowBatch=[&](const TCHAR* Path,const TArray<FTransform>& Group,bool Lantern)
+        -> UInstancedStaticMeshComponent*
+    {
+        auto* Shape=LoadObject<UStaticMesh>(nullptr,Path);
+        if (!Shape) return nullptr;
+        auto* Proxy=NewObject<UInstancedStaticMeshComponent>(this);
+        Proxy->SetupAttachment(RootComponent);
+        Proxy->SetMobility(EComponentMobility::Movable);
+        Proxy->SetStaticMesh(Shape);
+        Proxy->SetCanEverAffectNavigation(false);
+        Proxy->SetGenerateOverlapEvents(false);
+        Proxy->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Proxy->SetAffectDistanceFieldLighting(false);
+        Proxy->SetHiddenInGame(true);
+        Proxy->SetCastHiddenShadow(true);
+        Proxy->SetCastShadow(true);
+        if (Lantern) Proxy->SetCullDistances(6900,9000);
+        Proxy->AddInstances(Group,false,false,false);
+        Proxy->RegisterComponent();
+        if (!Proxy->IsRegistered() || Proxy->GetInstanceCount()!=Group.Num())
+        {
+            Proxy->DestroyComponent();
+            return nullptr;
+        }
+        Parts.Add(Proxy);
+        return Proxy;
+    };
+
     // The theatre is an open pass-through stage. The upper storey and balcony
     // sit above the playable arch, with the paper reflection in front of it.
     auto Gate=[&](double X,bool Theatre,bool End)
@@ -1301,10 +1336,22 @@ void ATempleWalk::Build()
         const double W=Outside+228;
         const bool Painted=Style.Caifang && !End;
         FPaintedFascia Fascia;
+        TArray<FTransform> BeamCores;
         auto Frieze=[&](FVector At,FVector Size,bool SecondRow)
         {
-            if (Painted) Fascia.Lay(At-FVector(X,0,H),Size.X,Size.Y,Size.Z,SecondRow);
-            else Box(At,Size,Scroll);
+            if (!Painted)
+            {
+                Box(At,Size,Scroll);
+                return;
+            }
+            Fascia.Lay(At-FVector(X,0,H),Size.X,Size.Y,Size.Z,SecondRow);
+            if (Style.Fangying)
+            {
+                // Fit the caster inside the narrowest part of both mouldings.
+                // Keep the visible profile, its surface normals and UVs intact.
+                Size.X-=2.*FPaintedFascia::ReliefDepth(Size.X,Size.Z);
+                BeamCores.Add(FTransform(FQuat::Identity,Base+At,Size*.01).GetRelativeTransform(Space));
+            }
         };
         for (double S : {-1.,1.})
         {
@@ -1377,9 +1424,19 @@ void ATempleWalk::Build()
             Panel->SetCanEverAffectNavigation(false);
             Panel->SetProcMeshSection(0,Fascia.Mesh);
             Panel->SetMaterial(0,Surfaces[Scroll]);
+            auto* Caster=BeamCores.Num()==Fascia.Beams ?
+                ShadowBatch(TEXT("/Engine/BasicShapes/Cube.Cube"),BeamCores,false) : nullptr;
+            Panel->SetCastShadow(!Caster);
             Panel->RegisterComponent();
             Parts.Add(Panel);
 #if !UE_BUILD_SHIPPING
+            if (Caster)
+            {
+                UE_LOG(LogTemp,Display,TEXT("JC_FANGYING x=%.0f cores=%d faces=%d hidden=%d cast=%d collision=%d"),
+                    X,Caster->GetInstanceCount(),Caster->GetStaticMesh()->GetNumTriangles(0)*Caster->GetInstanceCount(),
+                    int(Caster->bHiddenInGame),int(Caster->CastShadow && Caster->bCastHiddenShadow),
+                    int(Caster->GetCollisionEnabled()));
+            }
             UE_LOG(LogTemp,Display,TEXT("JC_CAIFANG x=%.0f beams=%d flowers=%d faces=%d invalid=%d material=%s collision=%d shadow=%d"),
                 X,Fascia.Beams,Fascia.Flowers,Fascia.Mesh.ProcIndexBuffer.Num()/3,Fascia.Invalid,
                 *GetNameSafe(Panel->GetMaterial(0)),int(Panel->GetCollisionEnabled()),int(Panel->CastShadow));
@@ -1847,35 +1904,6 @@ void ATempleWalk::Build()
         UE_LOG(LogTemp,Display,TEXT("JC_QUANTING_LILIES count=%d mesh=%s collision=%d"),
             Mesh->GetInstanceCount(),*Lily->GetName(),int32(Mesh->GetCollisionEnabled()));
     }
-    // A shadow-only mesh shares all instance transforms and has no collision.
-    // On failure the detailed mesh keeps casting instead of losing the shadow.
-    auto ShadowBatch=[&](const TCHAR* Path,const TArray<FTransform>& Group,bool Lantern)
-        -> UInstancedStaticMeshComponent*
-    {
-        auto* Shape=LoadObject<UStaticMesh>(nullptr,Path);
-        if (!Shape) return nullptr;
-        auto* Proxy=NewObject<UInstancedStaticMeshComponent>(this);
-        Proxy->SetupAttachment(RootComponent);
-        Proxy->SetMobility(EComponentMobility::Movable);
-        Proxy->SetStaticMesh(Shape);
-        Proxy->SetCanEverAffectNavigation(false);
-        Proxy->SetGenerateOverlapEvents(false);
-        Proxy->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-        Proxy->SetAffectDistanceFieldLighting(false);
-        Proxy->SetHiddenInGame(true);
-        Proxy->SetCastHiddenShadow(true);
-        Proxy->SetCastShadow(true);
-        if (Lantern) Proxy->SetCullDistances(6900,9000);
-        Proxy->AddInstances(Group,false,false,false);
-        Proxy->RegisterComponent();
-        if (!Proxy->IsRegistered() || Proxy->GetInstanceCount()!=Group.Num())
-        {
-            Proxy->DestroyComponent();
-            return nullptr;
-        }
-        Parts.Add(Proxy);
-        return Proxy;
-    };
     auto* StoneLamp=Style.Quandeng ? LoadObject<UStaticMesh>(nullptr,
         TEXT("/Game/Quandeng/SM_Quandeng.SM_Quandeng")) : nullptr;
     int32 ShadowGroups=0,ShadowInstances=0;
