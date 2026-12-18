@@ -19,5 +19,13 @@ int main()
     assert(CanopyFar(3100,3300,600,600,Wide,false,false));
     assert(!CanopyFar(5500,0,600,600,CanopyScale(43.),true,true));
     assert(CanopyFar(5500,0,600,600,Wide,false,true));
+    // One 11 m channel section. The same eye keeps its previous state in the band.
+    assert(!ChannelFar(0,1750,180,550,Wide,false,false));
+    assert(ChannelFar(0,1750,180,550,Wide,true,false));
+    assert(!ChannelFar(0,-1500,180,550,Wide,true,false));
+    assert(ChannelFar(0,-2000,180,550,Wide,false,false));
+    assert(!ChannelFar(0,-2000,180,550,CanopyScale(29.),true,true));
+    assert(ChannelFar(1100,-1450,180,550,Wide,false,true));
+    assert(!ChannelFar(0,1650,180,550,Wide,true,true));
     std::puts("Canopy range, lens, hysteresis and teleport cases passed");
 }

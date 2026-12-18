@@ -12,6 +12,15 @@ namespace JinCiGarden
         return std::tan(Degrees*.008726646259971648);
     }
 
+    inline bool ChannelFar(double X,double Y,double ExtentX,double ExtentY,
+                           double Scale,bool WasFar,bool Reset)
+    {
+        const double Dx=std::fmax(0.,std::abs(X)-ExtentX);
+        const double Dy=std::fmax(0.,std::abs(Y)-ExtentY);
+        const double Limit=Reset ? 1200. : (WasFar ? 1000. : 1400.);
+        return (Dx*Dx+Dy*Dy)*Scale*Scale>Limit*Limit;
+    }
+
     inline bool CanopyFar(double X,double Y,double ExtentX,double ExtentY,
                           double Scale,bool WasFar,bool Reset)
     {

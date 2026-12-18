@@ -1084,7 +1084,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiQutaiStudy")) ? 488 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiYuantaiStudy")) ? 489 :
+            FParse::Param(FCommandLine::Get(),TEXT("JinCiQutaiStudy")) ? 488 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiQuyingStudy")) ? 487 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiQumingStudy")) ? 486 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiLiumoStudy")) ? 485 :
@@ -3616,7 +3617,7 @@ void ACourtRunner::TakeProof(float Dt)
         FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("%s_%04d.png"),Study,At),false,false);
         return;
     }
-    if (Stage==488)
+    if (Stage==488 || Stage==489)
     {
         struct FVergeView { const TCHAR* Label; FVector Eye, Target; float Fov; };
         static const FVergeView Views[]={
@@ -3629,6 +3630,15 @@ void ACourtRunner::TakeProof(float Dt)
             {TEXT("Nine"),{-24825,990,3649},{-24752,1255,3607},49},
             {TEXT("Shade"),{-28136,1932,3637},{-28048,1809,3610},55},
             {TEXT("Breeze"),{-28153,-1214,3628},{-28047,-1127,3609},64}
+        };
+        // Return to the same lens and eye from both sides of the transition band.
+        static const FVergeView RangeViews[]={
+            {TEXT("Approach"),{-28048,-450,3770},{-28048,-1160,3609},90},
+            {TEXT("Out"),{-28048,260,3770},{-28048,-1160,3609},90},
+            {TEXT("Far"),{-28048,650,3770},{-28048,-1160,3609},90},
+            {TEXT("Back"),{-28048,260,3770},{-28048,-1160,3609},90},
+            {TEXT("Return"),{-28048,-450,3770},{-28048,-1160,3609},90},
+            {TEXT("Lens"),{-28048,650,3770},{-28048,-1160,3609},29}
         };
         const int Frame=TestInput++;
         auto* PC=CastChecked<APlayerController>(Controller);
@@ -3655,7 +3665,8 @@ void ACourtRunner::TakeProof(float Dt)
         }
         if (Frame==110) Shot(TEXT("Walk"));
         const int Offset=Frame-120;
-        constexpr int End=UE_ARRAY_COUNT(Views)*40;
+        constexpr int Base=UE_ARRAY_COUNT(Views)*40;
+        const int End=Base+(Stage==489 ? UE_ARRAY_COUNT(RangeViews)*40 : 0);
         if (Offset>=0 && Offset<End)
         {
             if (!Offset)
@@ -3663,15 +3674,15 @@ void ACourtRunner::TakeProof(float Dt)
                 if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
                 Pass({-28930,0,3695},0,TEXT(""));
             }
-            const auto& V=Views[Offset/40];
+            const auto& V=Offset<Base ? Views[Offset/40] : RangeViews[(Offset-Base)/40];
             if (Offset%40==0) ArtCamera(V.Eye,V.Target,V.Fov);
             if (Offset%40==34) Shot(V.Label);
         }
-        if (Offset>=End && Offset<End+72 && (Offset-End)%6==0)
+        if (Stage==488 && Offset>=End && Offset<End+72 && (Offset-End)%6==0)
             Shot(FString::Printf(TEXT("Wind%02d"),(Offset-End)/6));
-        if (Offset==End+84)
+        if (Offset==End+(Stage==489 ? 12 : 84))
         {
-            UE_LOG(LogTemp,Display,TEXT("JC_QUTAI_END frames=23"));
+            UE_LOG(LogTemp,Display,TEXT("%s"),Stage==489 ? TEXT("JC_YUANTAI_END frames=17") : TEXT("JC_QUTAI_END frames=23"));
             FPlatformMisc::RequestExit(false);
         }
         return;

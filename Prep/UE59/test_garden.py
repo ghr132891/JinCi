@@ -1147,6 +1147,16 @@ class GardenTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check.inspect_garden("gate",bad,("walk","court"),**args)
 
+        reduced = tufts*(3*4+8*6) + beds*(12*4+6*4) + spikes*(8*8+2*32+6*30)
+        ranges = line(1,f"JC_YUANTAI pairs=6 full={faces} reduced={reduced}")
+        check.inspect_garden("gate",scene+label+ranges,("walk","court"),yuantai=True,**args)
+        with self.assertRaises(ValueError):
+            check.inspect_garden("gate",scene+label+ranges,("walk","court"),yuantai=False,**args)
+        for wrong in ("",ranges*2,ranges.replace("pairs=6","pairs=5"),
+                      ranges.replace(str(reduced),"22223"),ranges.replace(str(faces),"75935")):
+            with self.assertRaises(ValueError):
+                check.inspect_garden("gate",scene+label+wrong,("walk","court"),yuantai=True,**args)
+
     def test_suifeng_route(self):
         args = dict(jianshi=True, taihen=True, yanjie=True, suifeng=True)
         live = (CYPRESS + ROUTE).replace("1173524", "1724954")

@@ -76,6 +76,8 @@ namespace JinCiGarden
         // Build once after centring the near mesh, using its exact local
         // coordinates and bounds. A narrow crown seen edge-on must not vanish.
         FProcMeshSection Distant;
+        // Alternating full and reduced pairs, one pair per half channel.
+        TArray<FProcMeshSection> ChannelMeshes;
 
         // Only corners 2 and 6 belong to a single triangle in the 3x3 fan.
         // Sliding along the outer edge preserves the plane and UV mapping.
@@ -152,7 +154,19 @@ namespace JinCiGarden
         void Centre()
         {
             if (Section.ProcIndexBuffer.IsEmpty()) return;
+            for (auto& Sub:ChannelMeshes)
+            {
+                Sub.SectionLocalBox.Init();
+                for (const auto& V:Sub.ProcVertexBuffer) Sub.SectionLocalBox+=V.Position;
+                Section.SectionLocalBox+=Sub.SectionLocalBox;
+            }
             Pivot=Section.SectionLocalBox.GetCenter();
+            for (auto& Sub:ChannelMeshes)
+            {
+                for (auto& V:Sub.ProcVertexBuffer) V.Position-=Pivot;
+                Sub.SectionLocalBox=Sub.SectionLocalBox.ShiftBy(-Pivot);
+                Sub.bEnableCollision=false;
+            }
             for (auto& V:Section.ProcVertexBuffer) V.Position-=Pivot;
             Section.SectionLocalBox=Section.SectionLocalBox.ShiftBy(-Pivot);
             Section.bEnableCollision=false;
@@ -177,6 +191,7 @@ namespace JinCiGarden
     struct FBed
     {
         FLayers& Layer;
+        FBatch* ReducedBank=nullptr;
         FRandomStream Seed;
         const bool Qingbo=Variant().Qingbo;
         const bool Quanting=Variant().Quanting;
@@ -195,6 +210,7 @@ namespace JinCiGarden
                 Batch.Fans=Batch.Fringes=Batch.Litter=Batch.Seams=Batch.Rushes=Batch.Heads=Batch.Asters=0;
                 Batch.JointRoots=Batch.JointBeds=Batch.Grains=Batch.TuftBeds=0;
                 Batch.ChannelBeds=Batch.ChannelTufts=Batch.ChannelFaces=Batch.ChannelGrains=0;
+                Batch.ChannelMeshes.Reset();
                 Batch.RootMask=0;
                 Batch.RootFaces=Batch.BadRoots=0;
                 Batch.StillUV=Qingbo ? -1. : 0.;
@@ -1773,6 +1789,25 @@ namespace JinCiGarden
                 for (int32 K=J;K<J+3*(Rows-1);K+=3) Out.Quad(K,K+3,K+4,K+1);
                 const int32 Last=J+3*(Rows-1);
                 Out.Tri(Last,Tip,Last+1);
+            }
+            if (ReducedBank)
+            {
+                // Retain paired edge samples and both ends of the original curved leaf.
+                const auto& V=Out.Section.ProcVertexBuffer;
+                auto& Dest=ReducedBank->Section.ProcVertexBuffer;
+                const int32 First=Dest.Add(V[Start]);
+                const int32 Samples=Rows<=4 ? 2 : 3;
+                for (int32 R=0;R<Samples;++R)
+                {
+                    const int32 Row=FMath::RoundToInt((R+.65)*Rows/Samples-.5);
+                    const int32 Edge=Start+1+Row*3;
+                    const int32 K=Dest.Add(V[Edge]);
+                    Dest.Add(V[Edge+2]);
+                    if (!R) ReducedBank->Tri(First,K,K+1);
+                    else ReducedBank->Quad(K-2,K,K+1,K-1);
+                }
+                const int32 End=Dest.Add(V[Tip]);
+                ReducedBank->Tri(End-2,End,End-1);
             }
         }
 
@@ -3375,6 +3410,20 @@ namespace JinCiGarden
                         Out.Quad(A,A+1,A+5,A+4);
                     }
             }
+            if (ReducedBank)
+            {
+                // Keep the crest and contact edges. Pebbles only resolve up close.
+                auto& Dest=ReducedBank->Section.ProcVertexBuffer;
+                for (int32 Row=0;Row<=12;Row+=2)
+                {
+                    const int32 FirstRow=Dest.Num();
+                    for (int32 Col:{0,1,3})
+                        Dest.Add(Out.Section.ProcVertexBuffer[Start+Row*4+Col]);
+                    if (Row)
+                        for (int32 K=FirstRow-3;K<FirstRow-1;++K)
+                            ReducedBank->Quad(K,K+1,K+4,K+3);
+                }
+            }
             // Small fragments along the exposed side of the soil taper into the slab.
             for (int32 I=-1;I<=1;++I)
             {
@@ -3423,7 +3472,23 @@ namespace JinCiGarden
                 ++Out.ChannelTufts;
             }
             if (Flowering)
+            {
+                // Duplicate the complete spike, including the stem's shared wind phase.
+                const int32 V0=Out.Section.ProcVertexBuffer.Num(),I0=Out.Section.ProcIndexBuffer.Num();
+                auto* Far=ReducedBank;
+                ReducedBank=nullptr;
                 ApronSpike(Foot,FMath::Max(25.,Size*1.46),Range(-1.48,1.48)+(BankSide<0 ? Turn*.5 : 0.),true);
+                ReducedBank=Far;
+                if (Far)
+                {
+                    auto& Mesh=Far->Section;
+                    const int32 Offset=Mesh.ProcVertexBuffer.Num()-V0;
+                    Mesh.ProcVertexBuffer.Append(Out.Section.ProcVertexBuffer.GetData()+V0,
+                        Out.Section.ProcVertexBuffer.Num()-V0);
+                    for (int32 I=I0;I<Out.Section.ProcIndexBuffer.Num();++I)
+                        Mesh.ProcIndexBuffer.Add(int32(Out.Section.ProcIndexBuffer[I])+Offset);
+                }
+            }
             Out.ChannelFaces+=(Out.Section.ProcIndexBuffer.Num()-First)/3;
         }
 
@@ -3521,18 +3586,28 @@ namespace JinCiGarden
     bool Registered(const TArray<TObjectPtr<UProceduralMeshComponent>>& Group,int32 Expected)
     {
         if (Group.Num()!=Expected) return false;
-        int32 Alternate=0;
+        int32 Alternate=0,Banks=0;
         for (int32 I=0;I<Group.Num();++I)
         {
             const auto& Patch=Group[I];
             if (!IsValid(Patch.Get()) || !Patch->IsRegistered() || !Patch->GetMaterial(0) ||
                 Patch->GetCollisionEnabled()!=ECollisionEnabled::NoCollision) return false;
             if (Patch->GetNumSections()==1) continue;
+            if (Expected==WalkBatches && Variant().Yuantai && I%LayerCount==Ground && Patch->GetNumSections()==7)
+            {
+                for (int32 N=1;N<7;N+=2)
+                    if (Patch->GetMaterial(N)!=Patch->GetMaterial(0) ||
+                        Patch->GetMaterial(N+1)!=Patch->GetMaterial(0) ||
+                        Patch->IsMeshSectionVisible(N)==Patch->IsMeshSectionVisible(N+1)) return false;
+                ++Banks;
+                continue;
+            }
             if (Patch->GetNumSections()!=2 || Expected!=WalkBatches || I%LayerCount!=Sprays ||
                 Patch->GetMaterial(1)!=Patch->GetMaterial(0) ||
                 Patch->IsMeshSectionVisible(0)==Patch->IsMeshSectionVisible(1)) return false;
             ++Alternate;
         }
+        if (Banks!=(Expected==WalkBatches && Variant().Yuantai ? 2 : 0)) return false;
         if (Alternate!=(Expected==WalkBatches && Variant().Yuancui ? (Variant().Qiuzhi ? WalkBeds : 9) : 0)) return false;
         return true;
     }
@@ -3586,6 +3661,7 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
     if (Approach) WalkCasters.Reserve(Expected);
     int32 JointBeds=0,Grains=0,TuftBeds=0;
     int32 ChannelBeds=0,ChannelTufts=0,ChannelFaces=0,ChannelGrains=0;
+    int32 ChannelFull=0,ChannelFarFaces=0;
     int32 Triangles=0,RootFaces=0,BadRoots=0,Fans=0,Fringes=0,Litter=0,Seams=0,Rushes=0,Heads=0,Asters=0,GrassBatches=0;
     uint32 RootMask=0;
     const FTransform Space=GetActorTransform();
@@ -3668,6 +3744,27 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
                 Dest->ProcIndexBuffer=MoveTemp(Section.ProcIndexBuffer);
             }
             else Patch->SetProcMeshSection(0,Section);
+            if (Approach && I==Ground && !Layers[I].ChannelMeshes.IsEmpty())
+            {
+                ChannelPatches.Add(Patches.Num());
+                int32 Id=0;
+                for (auto& Sub:Layers[I].ChannelMeshes)
+                {
+                    ++Id;
+                    const int32 Faces=Sub.ProcIndexBuffer.Num()/3;
+                    if (Id%2) { Triangles+=Faces; ChannelFull+=Faces; }
+                    else ChannelFarFaces+=Faces;
+                    Patch->SetMaterial(Id,Patch->GetMaterial(0));
+                    FProcMeshSection Bounds;
+                    Bounds.SectionLocalBox=Sub.SectionLocalBox;
+                    Bounds.bEnableCollision=false;
+                    Bounds.bSectionVisible=Id%2!=0;
+                    Patch->SetProcMeshSection(Id,Bounds);
+                    auto* Dest=Patch->GetProcMeshSection(Id);
+                    Dest->ProcVertexBuffer=MoveTemp(Sub.ProcVertexBuffer);
+                    Dest->ProcIndexBuffer=MoveTemp(Sub.ProcIndexBuffer);
+                }
+            }
             if (Approach && I==Sprays && !Layers[I].Distant.ProcIndexBuffer.IsEmpty())
             {
                 auto& Distant=Layers[I].Distant;
@@ -3749,6 +3846,9 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
         ZoneName,int(MoveBuffers),*Pigments[0]->GetName());
     if (Approach)
     {
+        if (Style.Yuantai)
+            UE_LOG(LogTemp,Display,TEXT("JC_YUANTAI pairs=%d full=%d reduced=%d"),
+                ChannelPatches.Num()*3,ChannelFull,ChannelFarFaces);
         if (Style.Qutai)
             UE_LOG(LogTemp,Display,TEXT("JC_QUTAI beds=%d tufts=%d grains=%d triangles=%d"),
                 ChannelBeds,ChannelTufts,ChannelGrains,ChannelFaces);
@@ -3782,11 +3882,14 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
         if (Approach && Style.Qinglu)
         {
             int32 Invalid=0,Moving=0,Moss=0,DryVertices=0,Pinned=0,Corollas=0,SpikePins=0,SpikeVerts=0;
-            for (int32 I=Ground;I<Patches.Num();I+=LayerCount)
+            auto VerifyGround=[&](const FProcMeshSection& Mesh)
             {
-                const auto& Mesh=*Patches[I]->GetProcMeshSection(0);
                 const auto& V=Mesh.ProcVertexBuffer;
-                if (Mesh.bEnableCollision) ++Invalid;
+                if (Mesh.bEnableCollision || Mesh.ProcIndexBuffer.IsEmpty() || Mesh.ProcIndexBuffer.Num()%3)
+                {
+                    ++Invalid;
+                    return;
+                }
                 for (const auto& Pt:V)
                 {
                     if (Pt.UV1.X>1.)
@@ -3816,13 +3919,27 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
                 for (int32 K=0;K<Mesh.ProcIndexBuffer.Num();K+=3)
                 {
                     const auto* Ids=Mesh.ProcIndexBuffer.GetData()+K;
+                    if (!V.IsValidIndex(Ids[0]) || !V.IsValidIndex(Ids[1]) || !V.IsValidIndex(Ids[2]))
+                    {
+                        ++Invalid;
+                        continue;
+                    }
                     const FVector A=V[Ids[0]].Position;
                     if (FVector::CrossProduct(V[Ids[1]].Position-A,V[Ids[2]].Position-A).SizeSquared()<1.e-12)
                         ++Invalid;
                 }
-            }
+            };
+            for (int32 I=Ground;I<Patches.Num();I+=LayerCount)
+                for (int32 J=0;J<Patches[I]->GetNumSections();++J)
+                {
+                    const int32 Pins=SpikePins,Verts=SpikeVerts;
+                    VerifyGround(*Patches[I]->GetProcMeshSection(J));
+                    if (J && (SpikePins-Pins!=20 || SpikeVerts-Verts!=936)) ++Invalid;
+                }
             if (DryVertices!=Litter*17 || Pinned!=6*Asters || Corollas!=910*Asters) ++Invalid;
-            if (SpikePins!=(Style.Yanjie ? 50 : 0) || SpikeVerts!=(Style.Suifeng ? 3870 : Style.Yanjie ? 2160 : 0)) ++Invalid;
+            const int32 Copies=Style.Yuantai ? 2 : Style.Qutai ? 1 : 0;
+            if (SpikePins!=(Style.Yanjie ? 50 : 0)+Copies*120 ||
+                SpikeVerts!=(Style.Suifeng ? 3870 : Style.Yanjie ? 2160 : 0)+Copies*5616) ++Invalid;
             if (Style.Yanjie)
                 UE_LOG(LogTemp,Display,TEXT("JC_YANJIE_WIND pinned=%d vertices=%d"),SpikePins,SpikeVerts);
             if (Style.Yeju)
@@ -4028,8 +4145,23 @@ namespace JinCiGarden
             Gate.Seam({-30970,511*S,0},{-29860,511*S,0},7,17);
             Gate.Seam({-29000,511*S,0},{-28450,511*S,0},5,16);
             for (double X:{-27900.,-26400.,-24900.})
+            {
+                FBatch Reduced;
+                auto& Batch=Scratch[Ground];
+                if (Variant().Yuantai)
+                {
+                    Swap(Batch.Section,Batch.ChannelMeshes.AddDefaulted_GetRef());
+                    Gate.ReducedBank=&Reduced;
+                }
                 for (double D:{-1.,1.})
                     Gate.Seam({X+148*D,S*922,0},{X+148*D,S*2020,0},8,21,false,Variant().Qutai ? D : 0.);
+                if (Gate.ReducedBank)
+                {
+                    Swap(Batch.Section,Batch.ChannelMeshes.Last());
+                    Batch.ChannelMeshes.Add(MoveTemp(Reduced.Section));
+                    Gate.ReducedBank=nullptr;
+                }
+            }
             if (Variant().Jianshi) Gate.GateShade(S);
             else
             {
@@ -4463,6 +4595,32 @@ void AGardenLife::UpdateCanopies(FVector Eye,double Fov,bool Enabled)
     CanopyEnabled=Enabled;
     CanopyEye=Eye;
     CanopyFov=Fov;
+    int32 FarBanks=0,BankSavings=0,BankChanges=0;
+    for (const int32 Index:ChannelPatches)
+    {
+        auto* Patch=WalkPatches[Index].Get();
+        const FVector Local=Patch->GetComponentTransform().InverseTransformPosition(Eye);
+        for (int32 N=1;N<Patch->GetNumSections();N+=2)
+        {
+            const auto& Mesh=*Patch->GetProcMeshSection(N);
+            const FBox& Box=Mesh.SectionLocalBox;
+            const FVector Delta=Local-Box.GetCenter(),Extent=Box.GetExtent();
+            const bool WasFar=Patch->IsMeshSectionVisible(N+1);
+            const bool Far=Enabled && ChannelFar(Delta.X,Delta.Y,Extent.X,Extent.Y,Scale,WasFar,Reset);
+            if (Far!=WasFar)
+            {
+                Patch->SetMeshSectionVisible(N,!Far);
+                Patch->SetMeshSectionVisible(N+1,Far);
+                ++BankChanges;
+            }
+            if (Far)
+            {
+                ++FarBanks;
+                BankSavings+=(Mesh.ProcIndexBuffer.Num()-Patch->GetProcMeshSection(N+1)->ProcIndexBuffer.Num())/3;
+            }
+            check(Patch->IsMeshSectionVisible(N)!=Patch->IsMeshSectionVisible(N+1));
+        }
+    }
     int32 FarCount=0,SavedFaces=0,Changed=0;
     for (const int32 Index:Canopies)
     {
@@ -4489,6 +4647,9 @@ void AGardenLife::UpdateCanopies(FVector Eye,double Fov,bool Enabled)
 #if !UE_BUILD_SHIPPING
     static const bool Audit=FParse::Param(FCommandLine::Get(),TEXT("JinCiVerifyBeds")) ||
         FParse::Param(FCommandLine::Get(),TEXT("JinCiBench")) || FParse::Param(FCommandLine::Get(),TEXT("JinCiTest"));
+    if (Audit && !ChannelPatches.IsEmpty() && (Reset || BankChanges))
+        UE_LOG(LogTemp,Display,TEXT("JC_YUANTAI_LOD far=%d saved=%d changed=%d reset=%d x=%.0f y=%.0f fov=%.1f"),
+            FarBanks,BankSavings,BankChanges,int(Reset),Eye.X,Eye.Y,Fov);
     if (Audit && (Reset || Changed))
         UE_LOG(LogTemp,Display,TEXT("JC_YUANCUI enabled=%d far=%d beds=%d saved=%d changed=%d reset=%d x=%.0f y=%.0f fov=%.1f"),
             int(Enabled),FarCount,Canopies.Num(),SavedFaces,Changed,int(Reset),Eye.X,Eye.Y,Fov);

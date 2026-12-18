@@ -2,15 +2,16 @@
 # Keep the same channel camera, scene and render mode across both editions.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-[[ ($# == 1 || ($# == 2 && $2 == qutai)) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,60}$ ]] ||
-    { echo "Usage: bash Tools/quying_bench.sh NEW_LABEL [qutai]"; exit 2; }
+[[ ($# == 1 || ($# == 2 && ($2 == qutai || $2 == yuantai))) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,60}$ ]] ||
+    { echo "Usage: bash Tools/quying_bench.sh NEW_LABEL [qutai|yuantai]"; exit 2; }
 series=Quying
 camera='JC_ART_CAMERA eye=X=-28048.000 Y=-166.000 Z=3728.000 target=X=-27900.000 Y=-63.000 Z=3594.000 fov=58.0'
 view=(-JinCiChannelBench -JinCiOldQutai)
-if [[ ${2:-} == qutai ]]; then
+if [[ ${2:-} == qutai || ${2:-} == yuantai ]]; then
     series=Qutai
     camera='JC_ART_CAMERA eye=X=-27946.000 Y=-943.000 Z=3632.000 target=X=-28048.000 Y=-995.000 Z=3611.000 fov=58.0'
     view=(-JinCiQutaiBench)
+    if [[ $2 == yuantai ]]; then series=Yuantai; view+=(-JinCiYuantai); fi
 fi
 base="Saved/$series/$1"
 mkdir -p "Saved/$series"
@@ -37,7 +38,11 @@ for name in before1 after1 after2 before2; do
         -csvCompression=0 -ExitAfterCsvProfiling >"$log" 2>&1
     grep -Fq 'JC_BENCH point=springs input=0 save=0' "$log"
     grep -Fq "$camera" "$log"
-    if [[ $series == Qutai && $name == after* ]]; then
+    if [[ $series == Yuantai && $name == after* ]]; then
+        grep -Fq 'JC_YUANTAI pairs=6 full=75936 reduced=22224' "$log"
+        grep -Eq 'JC_YUANTAI_LOD far=[1-6] saved=[1-9]' "$log"
+    elif grep -q 'JC_YUANTAI ' "$log"; then exit 1; fi
+    if [[ $series == Yuantai || ($series == Qutai && $name == after*) ]]; then
         grep -Fq 'JC_QUTAI beds=96 tufts=132 grains=144 triangles=75936' "$log"
     elif grep -q 'JC_QUTAI ' "$log"; then exit 1; fi
     grep -Fq "JC_SUHEN channels=3 traces=16 material=$material" "$log"
