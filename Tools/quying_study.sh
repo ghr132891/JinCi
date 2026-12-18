@@ -1,8 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-[[ ($# == 1 || ($# == 2 && ($2 == chengli || $2 == chentong || $2 == qushi || $2 == runpo || $2 == shuxing || $2 == xingye || $2 == piaoxing || $2 == huilan || $2 == luoxing || $2 == yuanxing || $2 == xingzhi || $2 == yunbian))) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,60}$ ]] ||
-    { echo "Usage: bash Tools/quying_study.sh NEW_LABEL [chengli|chentong|qushi|runpo|shuxing|xingye|yuanxing|xingzhi|yunbian|luoxing|piaoxing|huilan]"; exit 2; }
+[[ ($# == 1 || ($# == 2 && ($2 == chengli || $2 == chentong || $2 == qushi || $2 == runpo || $2 == shuxing || $2 == xingye || $2 == piaoxing || $2 == huilan || $2 == luoxing || $2 == yuanxing || $2 == xingzhi || $2 == yunbian || $2 == caifang))) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,60}$ ]] ||
+    { echo "Usage: bash Tools/quying_study.sh NEW_LABEL [chengli|chentong|qushi|runpo|shuxing|xingye|yuanxing|xingzhi|yunbian|caifang|luoxing|piaoxing|huilan]"; exit 2; }
 series=Quying
 view=(-JinCiQuyingStudy -JinCiOldQutai)
 stamp='JC_QUYING_END frames=34'
@@ -23,7 +23,9 @@ case ${2:-} in
         stamp='JC_SHUXING_END frames=33'; seconds=19 ;;
     luoxing) series=Luoxing; view=(-JinCiShuxingStudy -JinCiLuoxingStudy -JinCiVerifyBeds -JinCiOldPiaoxing)
         stamp='JC_SHUXING_END frames=33'; seconds=19 ;;
-    yunbian) series=Yunbian; view=(-JinCiYunbianStudy)
+    caifang) series=Caifang; view=(-JinCiYunbianStudy -JinCiCaifangStudy)
+        stamp='JC_CAIFANG_END frames=12'; seconds=22 ;;
+    yunbian) series=Yunbian; view=(-JinCiYunbianStudy -JinCiOldCaifang)
         stamp='JC_YUNBIAN_END frames=8'; seconds=16 ;;
     xingzhi) series=Xingzhi; view=(-JinCiShuxingStudy -JinCiYuanxingStudy -JinCiXingzhiStudy -JinCiVerifyBeds -JinCiOldYunbian)
         stamp='JC_SHUXING_END frames=33'; seconds=19 ;;

@@ -3729,8 +3729,14 @@ void ACourtRunner::TakeProof(float Dt)
             {TEXT("Rail"),{-29871,-243,4053},{-29722,-213,4120},46},
             {TEXT("Avenue"),{-22400,0,3770},{-19370,0,3970},66},
             {TEXT("Stage"),{-19948,0,4118},{-19390,0,4187},58},
-            {TEXT("StageSide"),{-19850,-578,3840},{-19390,0,4187},44}
+            {TEXT("StageSide"),{-19850,-578,3840},{-19390,0,4187},44},
+            {TEXT("Upper"),{-20300,345,4390},{-19365,345,4770},50},
+            {TEXT("Paint"),{-19912,-875,4068},{-19356,-840,4164},44},
+            {TEXT("Return"),{-17960,648,4010},{-18244,624,4164},57},
+            {TEXT("GatePaint"),{-30200,510,4010},{-29636,482,4096},45}
         };
+        const bool Fascia=FParse::Param(FCommandLine::Get(),TEXT("JinCiCaifangStudy"));
+        const int ViewCount=Fascia ? UE_ARRAY_COUNT(Views) : 6;
         const int Frame=TestInput++;
         auto* PC=CastChecked<APlayerController>(Controller);
         if (!Frame)
@@ -3752,9 +3758,9 @@ void ACourtRunner::TakeProof(float Dt)
             Pass({-21100,0,3695},0,TEXT(""));
         }
         const int Index=(Frame-120)/45;
-        if (Frame>=120 && Index>=UE_ARRAY_COUNT(Views))
+        if (Frame>=120 && Index>=ViewCount)
         {
-            UE_LOG(LogTemp,Display,TEXT("JC_YUNBIAN_END frames=8"));
+            UE_LOG(LogTemp,Display,TEXT("%s"),Fascia ? TEXT("JC_CAIFANG_END frames=12") : TEXT("JC_YUNBIAN_END frames=8"));
             FPlatformMisc::RequestExit(false);
             return;
         }

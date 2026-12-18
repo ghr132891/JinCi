@@ -18,6 +18,111 @@
 
 namespace WalkGarden
 {
+    // The painted atlas contains two rows of two flowers. Map one complete
+    // row to the face, turning the border over the two raised wooden beads.
+    struct FPaintedFascia
+    {
+        FProcMeshSection Mesh;
+        int32 Beams=0,Flowers=0,Invalid=0;
+
+        FPaintedFascia() { Mesh.bEnableCollision=false; }
+
+        // A,B run along U, A,C along V. UE uses clockwise triangles.
+        void Quad(FVector A,FVector B,FVector C,FVector D,FVector2D MinUV,FVector2D MaxUV,
+                  uint8 Top,uint8 Bottom,double Left=1.,double Right=1.)
+        {
+            const int32 Start=Mesh.ProcVertexBuffer.Num();
+            const FVector N=FVector::CrossProduct(B-A,C-A).GetSafeNormal();
+            const FVector T=(B-A).GetSafeNormal();
+            auto Add=[&](FVector P,double U,double V,uint8 Occlusion)
+            {
+                auto& Pt=Mesh.ProcVertexBuffer.AddDefaulted_GetRef();
+                Pt.Position=P;
+                Pt.Normal=N;
+                Pt.Tangent=FProcMeshTangent(T,false);
+                Pt.UV0=FVector2D(U,V);
+                Pt.Color=FColor(255,255,255,Occlusion);
+                Mesh.SectionLocalBox+=P;
+            };
+            Add(A,MinUV.X,MinUV.Y,uint8(Top*Left));
+            Add(B,MaxUV.X,MinUV.Y,uint8(Top*Right));
+            Add(C,MinUV.X,MaxUV.Y,uint8(Bottom*Left));
+            Add(D,MaxUV.X,MaxUV.Y,uint8(Bottom*Right));
+            Mesh.ProcIndexBuffer.Append({Start,Start+2,Start+1,Start+1,Start+2,Start+3});
+#if !UE_BUILD_SHIPPING
+            if (N.IsNearlyZero() || FVector::DotProduct(N,FVector::CrossProduct(D-B,C-B))<=0 ||
+                MaxUV.X<=MinUV.X || MaxUV.Y<=MinUV.Y) ++Invalid;
+#endif
+        }
+
+        void Lay(FVector Centre,double Depth,double Width,double Height,bool SecondRow)
+        {
+            // An odd number of flowers centres a bloom on the building axis.
+            const int32 Count=2*FMath::FloorToInt(Width/(2.*Height))+1;
+            ++Beams;
+            Flowers+=Count;
+            const double V=SecondRow ? .5 : 0.;
+            const double Half=Width*.5;
+            const double Relief=FMath::Min(Depth*.16,Height*.027);
+            struct FStep { double Fraction,Inset; uint8 Light; };
+            constexpr FStep Profile[]={
+                {0,1.,180},{.038,.32,223},{.061,0,255},{.079,.02,255},
+                {.105,.61,204},{.131,.62,208},{.153,.28,241},{.18,.42,234},
+                {.82,.42,234},{.847,.28,241},{.869,.62,208},{.895,.61,204},
+                {.921,.02,255},{.939,0,255},{.962,.32,223},{1,1.,180}
+            };
+            for (double S : {-1.,1.})
+            {
+                for (int32 I=1;I<UE_ARRAY_COUNT(Profile);++I)
+                {
+                    const FStep A=Profile[I-1],B=Profile[I];
+                    auto Point=[&](double X,double Y,FStep Step)
+                    {
+                        return Centre+FVector(X*(Depth*.5-Relief*Step.Inset),Y*Half,
+                                              (.5-Step.Fraction)*Height);
+                    };
+                    const double V0=V+A.Fraction*.5,V1=V+B.Fraction*.5;
+                    if (S*Centre.X>0)
+                    {
+                        // Reuse the four painted cells in unequal runs. Keep all
+                        // ridges on a common cut and shade both sides of it alike.
+                        FRandomStream Wear(571*Count+Beams*37);
+                        int32 Cell=SecondRow ? 2 : 0;
+                        double Left=.73;
+                        for (int32 First=0;First<Count;)
+                        {
+                            const int32 Run=FMath::Min(Count-First,Wear.RandRange(2,4));
+                            const int32 Last=First+Run;
+                            const double Right=Last==Count ? .73 : Wear.FRandRange(.68f,1.f);
+                            const double L=S*(1.-2.*First/Count),R=S*(1.-2.*Last/Count);
+                            const double U=(Cell%2)*.5,Row=(Cell/2)*.5;
+                            Quad(Point(S,L,A),Point(S,R,A),Point(S,L,B),Point(S,R,B),
+                                 {U,Row+A.Fraction*.5},{U+Run*.5,Row+B.Fraction*.5},
+                                 A.Light,B.Light,Left,Right);
+                            First=Last;
+                            Left=Right;
+                            Cell=((Cell^(Run%2))+Wear.RandRange(1,3))%4;
+                        }
+                    }
+                    else
+                    {
+                        Quad(Point(S,S,A),Point(S,-S,A),Point(S,S,B),Point(S,-S,B),
+                             {0,V0},{Count*.5,V1},A.Light,B.Light);
+                    }
+                    // The recessed end grain follows the same section as the long face.
+                    const double Radius=Depth/(4.*Height);
+                    Quad(Point(-S,S,A),Point(S,S,A),Point(-S,S,B),Point(S,S,B),
+                         {.25-Radius,V0},{.25+Radius,V1},A.Light,B.Light);
+                }
+                // Soffit and top use the same centimetres per texel as the face.
+                const double X=Depth*.5-Relief;
+                const FVector P=Centre+FVector(0,0,S*Height*.5);
+                const FVector U(0,Half,0),D(S*X,0,0);
+                Quad(P-U+D,P+U+D,P-U-D,P+U-D,{0,V},{Count*.5,V+X/Height},198,198);
+            }
+        }
+    };
+
     // Ordered convex rings keep the joints open down to the continuous walkable base.
     struct FPaver
     {
@@ -1194,6 +1299,13 @@ void ATempleWalk::Build()
         const double Depth=Theatre ? 452. : 284.;
         const double H=Theatre ? 595. : 527.;
         const double W=Outside+228;
+        const bool Painted=Style.Caifang && !End;
+        FPaintedFascia Fascia;
+        auto Frieze=[&](FVector At,FVector Size,bool SecondRow)
+        {
+            if (Painted) Fascia.Lay(At-FVector(X,0,H),Size.X,Size.Y,Size.Z,SecondRow);
+            else Box(At,Size,Scroll);
+        };
         for (double S : {-1.,1.})
         {
             for (double T : {-1.,1.})
@@ -1215,7 +1327,7 @@ void ATempleWalk::Build()
             for (double Z : {H-31,H+115})
             {
                 Box({X+S*Depth,0,Z},{98,2*W,77},Cedar);
-                Box({X+S*(Depth+52),0,Z},{9,2*W-54,48},Scroll);
+                Frieze({X+S*(Depth+52),0,Z},{9,2*W-54,48},(S>0)!=(Z>H));
                 Box({X+S*(Depth+58),0,Z-26},{6,2*W,5},Brass);
                 Box({X,S*Outside,Z},{2*Depth+85,89,71},Planks);
             }
@@ -1247,12 +1359,31 @@ void ATempleWalk::Build()
             for (int I=-22;I<=22;++I)
                 Box({X-615,I*65.,931},{19,19,105},Cedar);
             Box({X-615,0,984},{25,2960,17},Brass);
-            Box({X-480,0,1170},{171,3157,89},Scroll);
+            Frieze({X-480,0,1170},{171,3157,89},true);
             Place(Roof,{X-37,0,592},{.68,1.47,.88});
         }
         else
         {
             Place(Roof,{X-28,0,165},{.51,1.24,.85});
+        }
+        if (Painted)
+        {
+            auto* Panel=NewObject<UProceduralMeshComponent>(this);
+            Panel->SetupAttachment(RootComponent);
+            Panel->SetMobility(EComponentMobility::Movable);
+            Panel->SetRelativeTransform(FTransform(Base+FVector(X,0,H)).GetRelativeTransform(Space));
+            Panel->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Panel->SetGenerateOverlapEvents(false);
+            Panel->SetCanEverAffectNavigation(false);
+            Panel->SetProcMeshSection(0,Fascia.Mesh);
+            Panel->SetMaterial(0,Surfaces[Scroll]);
+            Panel->RegisterComponent();
+            Parts.Add(Panel);
+#if !UE_BUILD_SHIPPING
+            UE_LOG(LogTemp,Display,TEXT("JC_CAIFANG x=%.0f beams=%d flowers=%d faces=%d invalid=%d material=%s collision=%d shadow=%d"),
+                X,Fascia.Beams,Fascia.Flowers,Fascia.Mesh.ProcIndexBuffer.Num()/3,Fascia.Invalid,
+                *GetNameSafe(Panel->GetMaterial(0)),int(Panel->GetCollisionEnabled()),int(Panel->CastShadow));
+#endif
         }
         if (End) Place(Doors,{X+62,0,313},{1.46,1.44,1.02});
         const double Face=X-Depth-118, Top=H-8;

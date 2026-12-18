@@ -13,7 +13,7 @@ def require(ok,message):
         raise ValueError(message)
 
 
-def verify_log(log,active):
+def verify_log(log,active,*,views=VIEWS,frames=FRAMES,stamp='JC_YUNBIAN_END frames=8'):
     require('LogExit: Exiting.' in log and not re.search(
         r'JC_FAIL|: Error:|Fatal error:|Ensure condition failed|Failed to compile Material',log),
         'incomplete or failed capture')
@@ -28,10 +28,10 @@ def verify_log(log,active):
             'JC_WENJIN part=tablet count=1 material=M_WenjinStone collision=0' in log,
             'pool rim or tablet changed')
     shots=re.findall(r'JC_YUNBIAN_VIEW shot=(\w+) frame=(\d+)',log)
-    require(shots==list(zip(VIEWS,map(str,FRAMES))) and 'JC_YUNBIAN_END frames=8' in log,
+    require(shots==list(zip(views,map(str,frames))) and stamp in log,
             'missing or mistimed shots')
     cameras=re.findall(r'JC_ART_CAMERA eye=([^\r\n]+)',log)
-    require(len(set(cameras))==len(cameras)==6,'missing or repeated fixed views')
+    require(len(set(cameras))==len(cameras)==len(views)-2,'missing or repeated fixed views')
     return int(pieces[0]),cameras
 
 
