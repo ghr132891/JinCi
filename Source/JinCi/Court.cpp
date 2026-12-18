@@ -1084,7 +1084,8 @@ void ACourtRunner::BeginPlay()
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
         Capturing=true;
-        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiQuyingStudy")) ? 487 :
+        Stage=FParse::Param(FCommandLine::Get(),TEXT("JinCiQutaiStudy")) ? 488 :
+              FParse::Param(FCommandLine::Get(),TEXT("JinCiQuyingStudy")) ? 487 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiQumingStudy")) ? 486 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiLiumoStudy")) ? 485 :
               FParse::Param(FCommandLine::Get(),TEXT("JinCiYanjieStudy")) ? 484 :
@@ -1478,6 +1479,8 @@ void ACourtRunner::BeginPlay()
                 ArtCamera({-29041,-1514,3679},{-28942,-1624,3614},58);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiTaigenBench")))
                 ArtCamera({-29090,-1410,3732},{-28804,-1669,3635},62);
+            else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiQutaiBench")))
+                ArtCamera({-27946,-943,3632},{-28048,-995,3611},58);
             else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiChannelBench")))
                 ArtCamera({-28048,-166,3728},{-27900,-63,3594},58);
             else ArtCamera({-15420,-5870,3802},{-12500,-7300,3660},68);
@@ -3611,6 +3614,66 @@ void ACourtRunner::TakeProof(float Dt)
             PC->GetControlRotation().Yaw,BedFinish.IsValid() ? BedFinish->K2_GetScalarParameterValue(TEXT("Waterline")) : -9999.f);
         const FString Folder=FPaths::ProjectSavedDir()/Study/(Fitted ? TEXT("after") : TEXT("before"));
         FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("%s_%04d.png"),Study,At),false,false);
+        return;
+    }
+    if (Stage==488)
+    {
+        struct FVergeView { const TCHAR* Label; FVector Eye, Target; float Fov; };
+        static const FVergeView Views[]={
+            {TEXT("Ripple"),{-28013,-412,3647},{-27925,-809,3594},36},
+            {TEXT("West"),{-27946,-943,3632},{-28048,-995,3611},58},
+            {TEXT("Root"),{-28145,-960,3631},{-28048,-1006,3618},57},
+            {TEXT("Edge"),{-28150,-903,3644},{-28046,-1218,3607},46},
+            {TEXT("East"),{-27595,1182,3639},{-27752,1140,3606},52},
+            {TEXT("Five"),{-26640,-1460,3649},{-26548,-1336,3609},62},
+            {TEXT("Nine"),{-24825,990,3649},{-24752,1255,3607},49},
+            {TEXT("Shade"),{-28136,1932,3637},{-28048,1809,3610},55},
+            {TEXT("Breeze"),{-28153,-1214,3628},{-28047,-1127,3609},64}
+        };
+        const int Frame=TestInput++;
+        auto* PC=CastChecked<APlayerController>(Controller);
+        auto Shot=[](const FString& Name)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_QUTAI_VIEW shot=%s"),*Name);
+            FScreenshotRequest::RequestScreenshot(TEXT("Moss")+Name,false,false);
+        };
+        if (!Frame)
+        {
+            ReturnToStart(true);
+            OpenApproach(false);
+            Pass({-28390,-286,3695},-32,TEXT(""));
+            PC->SetViewTarget(this);
+            PC->SetControlRotation(FRotator(-16,-32,0));
+            MessageFor=0;
+        }
+        if (Frame==55) Shot(TEXT("Play"));
+        if (Frame==61)
+        {
+            Pass({-28240,-841,3695},-57,TEXT(""));
+            PC->SetControlRotation(FRotator(-21,-57,0));
+            MessageFor=0;
+        }
+        if (Frame==110) Shot(TEXT("Walk"));
+        const int Offset=Frame-120;
+        constexpr int End=UE_ARRAY_COUNT(Views)*40;
+        if (Offset>=0 && Offset<End)
+        {
+            if (!Offset)
+            {
+                if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+                Pass({-28930,0,3695},0,TEXT(""));
+            }
+            const auto& V=Views[Offset/40];
+            if (Offset%40==0) ArtCamera(V.Eye,V.Target,V.Fov);
+            if (Offset%40==34) Shot(V.Label);
+        }
+        if (Offset>=End && Offset<End+72 && (Offset-End)%6==0)
+            Shot(FString::Printf(TEXT("Wind%02d"),(Offset-End)/6));
+        if (Offset==End+84)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_QUTAI_END frames=23"));
+            FPlatformMisc::RequestExit(false);
+        }
         return;
     }
     if (Stage==487)

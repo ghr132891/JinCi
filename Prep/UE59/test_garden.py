@@ -248,8 +248,8 @@ class GardenTest(unittest.TestCase):
 
     def log(self, body, rig="JC_PILGRIM mesh=SK_ShenTingMingche collision=0", columns=COLUMNS):
         path = check.PROOF / "route.txt"
-        body = body.replace("1173524", "1724954").replace("75156", "126108")
-        reeds = line(1,"JC_SUIFENG grains=150 tufts=14") + line(1,"JC_YANJIE pockets=12") + line(1, "JC_TAIHEN joints=12") + line(1, "JC_JIANSHI_BEDS active=1") + line(1, "JC_YEJU stems=118 flowers=118 buds=118") + GRASS.replace("M_QiyeLeaf", "M_YejuLeaf").replace("2870","3010") + line(1, "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=174")
+        body = body.replace("1173524", "1786370").replace("75156", "126108")
+        reeds = line(1,"JC_QUTAI beds=96 tufts=132 grains=144 triangles=75936") + line(1,"JC_SUIFENG grains=150 tufts=14") + line(1,"JC_YANJIE pockets=12") + line(1, "JC_TAIHEN joints=12") + line(1, "JC_JIANSHI_BEDS active=1") + line(1, "JC_YEJU stems=118 flowers=118 buds=118") + GRASS.replace("M_QiyeLeaf", "M_YejuLeaf").replace("2870","3010") + line(1, "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=174")
         reflection = SHOAL.replace("M_XiliWater", "M_QiuyingWater") + line(1, "JC_QIUYING pools=9 profile=1281x3 material=M_QiuyingWater")
         reflection+=line(1, "JC_JIANYE active=1 beds=10")
         path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (reflection + PAVING + QUYING + GAUGE + ROOTS + reeds + SUIYING + CAST_GUI + ROOFS + LAMPS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
@@ -1125,6 +1125,27 @@ class GardenTest(unittest.TestCase):
                     current.replace("1708954","1708953"), current.replace("batches=40","batches=42")):
             with self.assertRaises(ValueError):
                 check.inspect_garden("stage",bad,("walk","court"),**args)
+
+    def test_qutai_route(self):
+        # Twelve channel edges, each has eight pockets, three with paired tufts.
+        beds = 12*8
+        tufts = 12*11
+        spikes = 12*2
+        faces = tufts*4*(3*4+2*6+6*8) + beds*(12*16+12*6+3*18)
+        faces += spikes*(8*8+2*32+6*30)
+        total = 1724954 - tufts*11*10 + faces
+        args = dict(jianshi=True, taihen=True, yanjie=True, suifeng=True, qutai=True)
+        scene = (CYPRESS + ROUTE).replace("1173524", str(total))
+        scene += line(1,"JC_JIANSHI_BEDS active=1") + line(1,"JC_TAIHEN joints=12")
+        scene += line(1,"JC_YANJIE pockets=12") + line(1,"JC_SUIFENG grains=150 tufts=14")
+        label = line(1,f"JC_QUTAI beds={beds} tufts={tufts} grains={spikes*6} triangles={faces}")
+        check.inspect_garden("gate",scene+label,("walk","court"),**args)
+        for bad in (scene, scene+label*2, scene+label.replace("96","95"),
+                    scene+label.replace("132","130"), scene+label.replace("75936","75935"),
+                    scene+label.replace("144","143"),
+                    scene.replace(str(total),"1724954")+label, scene.replace("batches=40","batches=41")+label):
+            with self.assertRaises(ValueError):
+                check.inspect_garden("gate",bad,("walk","court"),**args)
 
     def test_suifeng_route(self):
         args = dict(jianshi=True, taihen=True, yanjie=True, suifeng=True)
