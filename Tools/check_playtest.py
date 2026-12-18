@@ -28,7 +28,7 @@ def require(ok, message):
 
 def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, old_shrubs=False,
                    old_roots=False, old_grass=False, old_litter=False, old_boughs=False, old_fans=False,
-                   old_bark=False, puying=False, qiuzhi=False, yeju=False, taijing=False, baishao=False, rongtai=False, xingshao=False, anpu=False, lianmai=False, puji=False, pusui=False, jiebai=False, jianshi=None, taihen=None, yanjie=None, suifeng=None, qutai=None, yuantai=None, shuxing=False):
+                   old_bark=False, puying=False, qiuzhi=False, yeju=False, taijing=False, baishao=False, rongtai=False, xingshao=False, anpu=False, lianmai=False, puji=False, pusui=False, jiebai=False, jianshi=None, taihen=None, yanjie=None, suifeng=None, qutai=None, yuantai=None, shuxing=False, xingye=False):
     # Replaying an earlier version disables all its successors too.
     versions = ((old_garden, LEGACY_GARDEN), (old_shrubs, QINGBO_GARDEN),
                 (old_roots, SUHEN_GARDEN), (old_grass, TAIGEN_GARDEN),
@@ -56,6 +56,8 @@ def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, ol
         yuantai = qutai and bool(ranges)
     if yuantai:
         require(qutai, f"{name} 远景切换缺少渠岸地被")
+    if xingye:
+        require(shuxing, f"{name} 独立扇叶缺少山门银杏枝梢")
     if shuxing:
         require(qutai, f"{name} 银杏树冠缺少当前山门植被")
     if qutai:
@@ -66,6 +68,9 @@ def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, ol
         if shuxing:
             # 280 new shoot tips, each with a stem and four net extra fans.
             faces += 280*(6 + 4*14)
+        if xingye:
+            # Two tapered stems and ten fans replace each folded spray.
+            faces += 840*(2*6 + 10*12 - 8)
         geometry = {**geometry, "walk": (40, faces)}
     elif yanjie:
         require(taihen, f"{name} 缺少前置石缝地被")
@@ -256,7 +261,7 @@ def inspect_quming(name, text, *, enabled=True):
     require(count and rows == expected, f"{name} 山门渠尺、材质槽、碰撞或投影异常")
 
 
-def canopy_totals(*, jiebai=False):
+def canopy_totals(*, jiebai=False, xingye=False):
     # One folded evergreen spray drops four faces, as does a folded gold spray.
     # Each entry is a whole bed, in PlantBed order. Fewer than 2**10 subsets.
     totals = {(0, 0)}
@@ -264,14 +269,17 @@ def canopy_totals(*, jiebai=False):
     for slot, (pine, gold) in enumerate(beds):
         # The juniper at the south entrance has 560 additional folded sprays.
         reduction = pine*4480 + gold*3360 + (560*4 if slot == 6 else 0)
+        if xingye and slot == 0:
+            # The independent leaves stay in Grove at both distances.
+            reduction -= 840*4
         if jiebai and slot == 8:
             reduction += 840*4
         totals |= {(count+1, saved+reduction) for count, saved in totals}
     return totals
 
 
-def inspect_canopies(name, text, *, jiebai=False):
-    valid = canopy_totals(jiebai=jiebai)
+def inspect_canopies(name, text, *, jiebai=False, xingye=False):
+    valid = canopy_totals(jiebai=jiebai, xingye=xingye)
     rows = re.findall(r"JC_YUANCUI enabled=(\d+) far=(\d+) beds=(\d+) saved=(\d+) changed=(\d+) reset=(\d+)", text)
     require(rows and rows[0][-1] == '1', f"{name} 未初始化远景树冠")
     previous = None
@@ -466,7 +474,7 @@ def inspect_log(name, *markers, zones=("walk", "court")):
     require("JC_CHILONG meshes=8 collision=0 original=0 preserved=1" in text, f"{name} 盘龙柱显示或碰撞异常")
     inspect_hero(name, text)
     inspect_range(name, text)
-    inspect_garden(name, text, zones, puying=True, qiuzhi=True, yeju=True, taijing=True, baishao=True, rongtai=True, xingshao=True, anpu=True, lianmai=True, puji=True, pusui=True, jiebai=True, jianshi=True, taihen=True, yanjie=True, suifeng=True, qutai=True, yuantai=False, shuxing=True)
+    inspect_garden(name, text, zones, puying=True, qiuzhi=True, yeju=True, taijing=True, baishao=True, rongtai=True, xingshao=True, anpu=True, lianmai=True, puji=True, pusui=True, jiebai=True, jianshi=True, taihen=True, yanjie=True, suifeng=True, qutai=True, yuantai=False, shuxing=True, xingye=True)
     if "walk" in zones:
         inspect_paving(name, text, chentong=True, qushi=True, runpo=True)
         inspect_channels(name, text, chengli=True)
@@ -1059,7 +1067,7 @@ def main(*, scene_only=False, yinlin=False):
         inspect_crossing(name, log)
         inspect_gate_visibility(name, log)
         inspect_walk_shadows(name, log)
-        inspect_canopies(name, log, jiebai=True)
+        inspect_canopies(name, log, jiebai=True, xingye=True)
         inspect_west(name,log,cezhi=True)
         inspect_bank(log,huitan=True,split=True,travel=True,xilan=True,chuiman=True,wangchi=True,qingwu=True,shuihen=True,yingbo=True)
         inspect_court_shadows(name,log,travel=True)

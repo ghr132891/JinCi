@@ -8,28 +8,34 @@ from check_playtest import inspect_channels, inspect_garden, inspect_paving, ins
 from quying_check import frame
 
 
-def check(base):
+def check(base, *, xingye=False):
+    edition = 'Xingye' if xingye else 'Shuxing'
     shots = 'Play Cross Fork East Edge Root Path Look Buds'.split()
     times = [f'Time{i:02d}' for i in range(24)]
     beds, cameras = [], []
     for side in ('before', 'after'):
         log = (base/(side+'.log')).read_text()
         new = side == 'after'
-        require(('-JinCiOldShuxing' in log) != new, side+' edition')
+        split = xingye or new
+        fans = xingye and new
+        require((f'-JinCiOld{edition}' in log) != new, side+' edition')
         require('-JinCiVerifyBeds' in log and 'JC_SHUXING_END frames=33' in log, side+' capture')
         require('LogExit: Exiting.' in log and 'JC_FAIL' not in log, side+' process')
         inspect_garden(side, log, ('walk',), jianshi=True, taihen=True, yanjie=True,
-                       suifeng=True, qutai=True, yuantai=False, shuxing=new)
+                       suifeng=True, qutai=True, yuantai=False, shuxing=split, xingye=fans)
         inspect_channels(side, log, chengli=True)
         inspect_quming(side, log)
         inspect_paving(side, log, chentong=True, qushi=True, runpo=True)
         for stamp in ('JC_TEMPLE_WALK pieces=4386 supports=136 ready=1',
-                      'JC_LINTING_CROWN evergreen=15960 gold=6720 invalid=0',
-                      'JC_JIANYE clipped=45360 invalid=0',
+                      f'JC_LINTING_CROWN evergreen=15960 gold={6720-840*fans} invalid=0',
+                      f'JC_JIANYE clipped={45360-1680*fans} invalid=0',
+                      f'JC_YUANCUI_CHECK beds=10 verts={136080-5040*fans} far={90720-3360*fans} '
+                      f'near={181440-6720*fans} ',
                       'JC_TAIGEN trees=20 faces=29760 invalid=0',
-                      f'JC_SHUYING bark={172660+1680*new} invalid=0',
-                      f'JC_HANFANG_CHECK zone=walk floral=83248 foliage={253184+15680*new} invalid=0'):
+                      f'JC_SHUYING bark={172660+1680*split+10080*fans} invalid=0',
+                      f'JC_HANFANG_CHECK zone=walk floral=83248 foliage={253184+15680*split+100800*fans} invalid=0'):
             require(log.count(stamp) == 1, side+' '+stamp)
+        require(re.search(r'JC_YUANCUI_CHECK [^\r\n]+invalid=0\b', log), side+' canopy LOD')
         require(re.findall(r'JC_QUYING_VIEW shot=(\w+)', log) == shots+times, side+' labels')
         cameras.append(re.findall(r'JC_ART_CAMERA eye=[^\r\n]+', log))
         rows = re.findall(r'JC_BED_CHECK walk (\d+) (verts=\d+ indices=\d+ hash=\w+ [^\r\n]+collision=0)', log)
@@ -37,6 +43,13 @@ def check(base):
         beds.append([row for _, row in rows])
     require(len(cameras[0]) == 8 and cameras[0] == cameras[1], 'camera mismatch')
     require([i for i, (a,b) in enumerate(zip(*beds)) if a != b] == [1,2,3], 'other planting changed')
+    if xingye:
+        # The leaf, masked spray and wood batches exchange exactly 840 shoots.
+        for slot, dv, di in ((1, 150, 360), (2, -9, -24), (3, 16, 36)):
+            def counts(rows):
+                return tuple(map(int, re.match(r'verts=(\d+) indices=(\d+)', rows[slot]).groups()))
+            a, b = map(counts, beds)
+            require((b[0]-a[0], b[1]-a[1]) == (840*dv, 840*di), f'shoot geometry in batch {slot}')
     for shot in shots:
         old, new = [frame(base, side, shot) for side in ('before', 'after')]
         diff = abs(old-new)
@@ -57,7 +70,12 @@ def check(base):
                 return int(((b>=r-10)&(b>125)&(g>110)).sum()), int(((r>b+32)&(g>b+18)).sum())
             (sky0,gold0),(sky1,gold1) = map(colours, (old,new))
             print(f'  sky-like={sky0}/{sky1} amber={gold0}/{gold1}')
-            require(sky1 > sky0+2000 and gold1 > gold0*.72, 'crown occluded or too sparse')
+            if xingye:
+                require(.85*sky0 < sky1 < 1.25*sky0 and .78*gold0 < gold1 < 1.15*gold0,
+                        'crown coverage changed too far')
+            else:
+                require(sky1 > sky0+2000 and gold1 > gold0*.72, 'crown occluded or too sparse')
+    motion = []
     for side in ('before','after'):
         steps = []
         previous = None
@@ -68,10 +86,15 @@ def check(base):
             previous = current
         print(f'{side} motion={np.mean(steps):.3f} peak={max(steps):.3f}')
         require(min(steps) > .2 and max(steps) < 3*np.median(steps), side+' frozen or sudden jump')
-    print('Shuxing OK')
+        motion.append(np.mean(steps))
+    if xingye:
+        require(.55*motion[0] < motion[1] < 1.45*motion[0], 'leaf motion out of range')
+    print(edition, 'OK')
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('base', type=Path)
-    check(parser.parse_args().base)
+    parser.add_argument('--xingye', action='store_true', help='compare fully modelled gate foliage')
+    args = parser.parse_args()
+    check(args.base, xingye=args.xingye)

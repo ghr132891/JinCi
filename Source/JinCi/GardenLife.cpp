@@ -449,6 +449,34 @@ namespace JinCiGarden
             }
         }
 
+        // Replace one masked spray by a tapered woody shoot. The petiole of
+        // each fan starts on a real segment, even on the back of the crown.
+        void FanShoot(FVector Root,FVector Blade,FVector Wing,FLinearColor C,double Bias,double Twist)
+        {
+            const FVector Axis=Blade.GetSafeNormal();
+            FVector Sideways=FVector::VectorPlaneProject(Wing,Axis).GetSafeNormal();
+            if (Sideways.IsNearlyZero()) Sideways=TangentFor(Axis);
+            const FVector Normal=FVector::CrossProduct(Axis,Sideways);
+            const FVector Bend=Root+Blade*.44+Blade.Size()*(Sideways*(.079*Twist)+Up*.056);
+            const FVector End=Root+Blade*.89;
+            const auto Wood=Dye(0x735137);
+            Stem(Root,Bend,.54,.33,Wood,Bark,3);
+            Stem(Bend,End,.34,.13,Wood*.88f,Bark,3);
+            for (int32 I=0;I<10;++I)
+            {
+                const double Phase=Phyllotaxis*I+Twist*1.75+Bias;
+                const double Ripple=FMath::Sin(Phase*1.43+Bias*2.);
+                const double T=.095+.098*I+.017*Ripple;
+                const FVector Anchor=T<.5 ? FMath::Lerp(Root,Bend,T*2.) : FMath::Lerp(Bend,End,T*2.-1.);
+                const FVector Out=Sideways*FMath::Cos(Phase)+Normal*FMath::Sin(Phase);
+                const FVector Dir=(Out+Axis*(.24+.57*T)+Up*(.3*Ripple-.17)).GetSafeNormal();
+                const double Size=FMath::Clamp(Blade.Size()*.17+10.+3.1*Ripple,13.,23.);
+                const auto Shade=FLinearColor(.74f,float(.91+.19*Ripple),.83f)*
+                    float(.61+.38*T+.13*Dir.Z);
+                FanLeaf(Anchor,Dir*Size,C*Shade,Ripple,true);
+            }
+        }
+
         // A short wooden spur carries three folded shoots. The six wood faces
         // and twelve leaf faces replace the old pair of large sprays and tip leaf.
         void Fork(FVector P,FVector D,double W,FLinearColor C,double Roll,bool Pine,bool SplitTips,bool GateFan)
@@ -544,7 +572,9 @@ namespace JinCiGarden
                         const double Breadth=Centre ? .49+.058*Windward : .61+.081*Bias*J;
                         const FVector Wing=Span+Face*(.52*J+.31*Windward);
                         const auto Hue=FLinearColor(1.04f,1.09f,.87f)*float(.94+.14*Windward);
-                        ScaleFan(StartLeaf,Blade,Wing,Width*Breadth,Tint*Season*Light*Hue,Bias,Twist,true);
+                        if (GateFan && Variant().Xingye)
+                            FanShoot(StartLeaf,Blade,Wing,Tint*Season*Light*Hue,Bias,Twist);
+                        else ScaleFan(StartLeaf,Blade,Wing,Width*Breadth,Tint*Season*Light*Hue,Bias,Twist,true);
                         continue;
                     }
                     ScaleFan(Origin,Step+Drift,Span,Width*(.91+.09*Windward),
@@ -2384,7 +2414,7 @@ namespace JinCiGarden
 
         // Individual lobed leaves along the small deciduous branches. Keep the
         // root pinned. The split in the centre and both rolled edges move freely.
-        void FanLeaf(FVector P,FVector D,FLinearColor C,double Curl=0.)
+        void FanLeaf(FVector P,FVector D,FLinearColor C,double Curl=0.,bool OnShoot=false)
         {
             FBatch& Out=Layer[Grove];
             const FVector X=Side(D).GetSafeNormal();
@@ -2401,27 +2431,31 @@ namespace JinCiGarden
             {
                 // Two scalloped lobes meet at a deep, off-centre cleft. Alternating
                 // ribs keep the edge legible in silhouette without a second mask.
-                for (int32 I=-6;I<=6;++I)
+                const int32 Ribs=OnShoot ? 5 : 6;
+                const double SweepAngle=OnShoot ? 1.22+.15*Fold+.08*Curl : 1.12+.09*Fold;
+                for (int32 I=-Ribs;I<=Ribs;++I)
                 {
-                    const double T=I/6.;
-                    const double Angle=T*(1.12+.09*Fold);
-                    const double Cleft=I==0 ? .34+.075*Fold : 0.;
+                    const double T=double(I)/Ribs;
+                    const double Angle=T*SweepAngle;
+                    const double Cleft=I==0 ? .34+.075*Fold+(OnShoot ? .14*Curl : 0.) : 0.;
                     const double Rib=FMath::Cos(I*2.74+Fold);
-                    const double Radius=1.-Cleft+.048*Rib+.073*Fold*T;
+                    const double Limb=OnShoot ? 1.-.2*T*T*T*T+.056*FMath::Sin(I*1.4+Curl*5.) : 1.;
+                    const double Radius=Limb-Cleft+.048*Rib+.073*Fold*T;
                     const double Sweep=FMath::Sin(Angle)*Radius;
                     const double Rise=FMath::Cos(Angle)*Radius;
                     const FVector Q=Mid+D*(.465*Rise)+
                         Size*(B*(.79*Sweep)+N*((.21+.17*Curl)*T*T+.14*Fold*T+.036*Rib));
                     const FVector Face=(N-B*((.53+.38*Curl)*T+.09*Rib)+Up*.13).GetSafeNormal();
                     const FVector Tangent=(B-Face*FVector::DotProduct(B,Face)).GetSafeNormal();
-                    const auto Tint=Ochre*float(1.11+.097*Fold+.14*T+.075*Rib);
+                    const double Flute=OnShoot ? .155*Rib+.045*FMath::Cos(I+Fold) : .075*Rib;
+                    const auto Tint=Ochre*float(1.11+.097*Fold+.14*T+Flute);
                     const int32 V=Out.Vertex(Q,Face,Tangent,Tint,.5+.5*T,.19*T*T+Cleft);
-                    if (I>-6) Out.Tri(K+1,V-1,V);
+                    if (I>-Ribs) Out.Tri(K+1,V-1,V);
                 }
-                Out.Vertex(Mid-B*(Size*.036),N,B,Ochre*.7f,.45,.73);
-                Out.Vertex(Mid+B*(Size*.036),N,B,Ochre*.7f,.55,.73);
-                Out.Tri(K,K+15,K+1);
-                Out.Tri(K,K+1,K+16);
+                const int32 Left=Out.Vertex(Mid-B*(Size*.036),N,B,Ochre*.7f,.45,.73);
+                const int32 Right=Out.Vertex(Mid+B*(Size*.036),N,B,Ochre*.7f,.55,.73);
+                Out.Tri(K,Left,K+1);
+                Out.Tri(K,K+1,Right);
                 return;
             }
             for (int32 I=-3;I<=3;++I)
@@ -4421,7 +4455,9 @@ void AGardenLife::PrepareWalk()
                 3*Budget+7008*Groups+1404*Pads+540*Feet+696*Spikes);
             const int32 Shrubs=Variant().Hanfang ? Size.Shrubs*4/3 : Size.Shrubs;
             const int32 NewSpurs=(Slot==7 && Variant().Xingshao) || (Slot==0 && Variant().Shuxing) ? 280 : 0;
-            Layers[Grove].Reserve(Shrubs+NewSpurs*68+183*Feet,3*Shrubs+NewSpurs*168+972*Feet);
+            const int32 Shoots=Slot==0 && Variant().Xingye ? 840 : 0;
+            Layers[Grove].Reserve(Shrubs+NewSpurs*68+183*Feet+Shoots*150,
+                3*Shrubs+NewSpurs*168+972*Feet+Shoots*360);
             const bool Curved=Variant().Cuiyu;
             const bool Steps=Slot==8 && Variant().Jiebai;
             const int32 ExtraFans=Steps ? 840 : Slot==6 && Variant().Baishao ? 560 : 0;
@@ -4429,8 +4465,8 @@ void AGardenLife::PrepareWalk()
                 (Curved ? 26880 : 10080)*Size.Trees+ExtraFans*24);
             // The stair bed also contains two sets of buttress roots and closed branch tips.
             if (Steps) Layers[Bark].Reserve(18100,78000);
-            else Layers[Bark].Reserve((Variant().Baigu ? 4300 : 3200)*Size.Trees+NewSpurs*8,
-                (Variant().Baigu ? 14500 : 9200)*Size.Trees+NewSpurs*18);
+            else Layers[Bark].Reserve((Variant().Baigu ? 4300 : 3200)*Size.Trees+NewSpurs*8+Shoots*16,
+                (Variant().Baigu ? 14500 : 9200)*Size.Trees+NewSpurs*18+Shoots*36);
             PlantBed(Slot,Layers);
             for (auto& Batch:Layers) Batch.Centre();
             Layers[Sprays].PrepareCanopy();
