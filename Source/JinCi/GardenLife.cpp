@@ -439,7 +439,7 @@ namespace JinCiGarden
         // Three rows along the woody midrib. V=1 is stationary in the grove
         // material, V=.5 receives a quarter of the displacement at the tip.
         void ScaleFan(FVector Root,FVector Step,FVector Across,double Width,
-                      FLinearColor Tint,double Curl,double Twist,bool Gold=false)
+                      FLinearColor Tint,double Curl,double Twist,bool Gold=false,bool Feather=false)
         {
             auto& Leaves=Layer[Sprays];
             const FVector Dir=Step.GetSafeNormal();
@@ -458,10 +458,13 @@ namespace JinCiGarden
                 const FVector Sweep=Wing+Face*((T-.35)*Twist*.86);
                 const FVector SideAxis=(Sweep-Along*FVector::DotProduct(Sweep,Along)).GetSafeNormal();
                 const FVector N=FVector::CrossProduct(Along,SideAxis);
-                const double Spread=Gold ? (Row==0 ? .22 : Row==1 ? .54 : .42) :
+                const double Spread=Feather ? (Row==0 ? .18 : Row==1 ? .46+.054*Curl : .28+.04*Twist) :
+                    Gold ? (Row==0 ? .22 : Row==1 ? .54 : .42) :
                     (Row==0 ? .31 : Row==1 ? .46 : .33);
-                const double Fold=Row==0 ? .07 : Row==1 ? .17 : .105;
-                const double Retreat=Gold ? (Row==0 ? -.04 : Row==1 ? .08 : .17-.081*Twist) :
+                const double Fold=Feather ? (Row==0 ? .06 : Row==1 ? .235+.05*Curl : .13) :
+                    Row==0 ? .07 : Row==1 ? .17 : .105;
+                const double Retreat=Feather ? (Row==0 ? -.045 : Row==1 ? .06*Curl : .116-.063*Twist) :
+                    Gold ? (Row==0 ? -.04 : Row==1 ? .08 : .17-.081*Twist) :
                     (Row==0 ? -.055 : Row==1 ? .04 : .11);
                 for (int32 Col=-1;Col<=1;++Col)
                 {
@@ -471,7 +474,11 @@ namespace JinCiGarden
                         -Step*(Edge*Retreat);
                     const FVector Normal=(N*.73-SideAxis*(Col*.35)+Up*.54+Along*(.26*T-.08)).GetSafeNormal();
                     const FVector Tangent=(SideAxis-Normal*FVector::DotProduct(SideAxis,Normal)).GetSafeNormal();
-                    const FLinearColor Light=Tint*float(.46+.72*T+.09*Edge+.055*Col*Twist);
+                    // The scale mask already brightens the young tips. Let the
+                    // outer wing catch more sky and shade the rolled underside.
+                    const float Gain=Feather ? float(.54+.46*T+.085*Edge+.13*Col*SideAxis.Z) :
+                        float(.46+.72*T+.09*Edge+.055*Col*Twist);
+                    const FLinearColor Light=Tint*Gain;
                     Leaves.Vertex(Position,Normal,Tangent,Light,.5+.5*Col,1.-T,Gold ? 0 : 255);
                 }
             }
@@ -567,7 +574,46 @@ namespace JinCiGarden
             if (Range) Swap(Leaves.Section,Leaves.DetailMeshes[0]);
         }
 
-        void Fork(FVector P,FVector D,double W,FLinearColor C,double Roll,bool Pine,bool SplitTips,bool GateFan)
+        // Six distinct attachment sites on the two segments of the southern
+        // cypress spur. Keep the original 3x3 topology for both wind and LOD.
+        void CypressTips(FVector P,FVector Base,FVector End,FVector D,FVector Wing,
+                         double W,FLinearColor Tint,double Roll,double Bias)
+        {
+            const double Length=D.Size();
+            const FVector Axis=D.GetSafeNormal();
+            const FVector Face=FVector::CrossProduct(Axis,Wing).GetSafeNormal();
+            const double Phase=.134*P.X+.079*P.Y+.107*P.Z+Roll*3.7;
+            const double Hand=Bias<0. ? -1. : 1.;
+            // Low lateral shoots droop, the upper pair follows the light.
+            // The penultimate spray cups up behind the narrower leader.
+            constexpr double Nodes[]={.63,.94,1.26,1.56,1.81,2.};
+            constexpr double Angles[]={1.14,-.96,-.57,.72,-.32,.04};
+            constexpr double Pitch[]={-.32,-.17,.095,-.044,.42,.135};
+            constexpr double Reach[]={.48,.56,.54,.49,.385,.61};
+            constexpr double Breadth[]={.27,.32,.3,.26,.205,.345};
+            for (int32 I=0;I<6;++I)
+            {
+                const double Wave=FMath::Sin(Phase+I*2.19);
+                const double Curl=FMath::Cos(.71*Phase-I*1.74);
+                const double U=Nodes[I]+(I==5 ? 0. : .068*Curl);
+                const FVector Root=U<1. ? FMath::Lerp(P,Base,U) : FMath::Lerp(Base,End,U-1.);
+                const double Yaw=Angles[I]*Hand+.18*Wave;
+                const FVector Ray=Axis*FMath::Cos(Yaw)+Wing*FMath::Sin(Yaw);
+                const FVector Right=Wing*FMath::Cos(Yaw)-Axis*FMath::Sin(Yaw);
+                const FVector Tip=(Ray+Face*(Pitch[I]+.16*Curl)+Up*(.15*Wave+.033*I-.103)).GetSafeNormal();
+                const double Bank=.64*Curl+.26*Hand*(I%2 ? -1. : 1.);
+                const FVector Across=Right*FMath::Cos(Bank)+Face*FMath::Sin(Bank);
+                const double Span=Length*Reach[I]*(1.+.18*Wave);
+                const double Width=FMath::Min(W,Length)*Breadth[I]*(1.+.21*Curl);
+                const float Light=float(.77+.182*U+.145*Tip.Z+.087*Wave);
+                // Some tips are new growth, others retain the older blue-green.
+                const float Growth=I>=4 ? float(.5+.5*Curl) : 0.f;
+                const auto Hue=FLinearColor(.90f+.245f*Growth,.91f+.118f*Growth,1.18f-.26f*Growth);
+                ScaleFan(Root,Tip*Span,Across,Width,Tint*Hue*Light,Curl,.78*Wave+.29*Roll,false,true);
+            }
+        }
+
+        void Fork(FVector P,FVector D,double W,FLinearColor C,double Roll,bool Pine,bool SplitTips,bool GateFan,bool Feather)
         {
             FBatch& Wood=Layer[Bark];
             FBatch& Leaves=Layer[Sprays];
@@ -611,6 +657,11 @@ namespace JinCiGarden
                     Wood.Tri(Start,K,J);
                     Wood.Tri(Finish,J,K);
                 }
+            }
+            if (Feather)
+            {
+                CypressTips(P,Base,End,D,Lateral,W,Tint,Roll,Bias);
+                return;
             }
             if (Ginkgo)
             {
@@ -924,7 +975,7 @@ namespace JinCiGarden
         }
 
         // Folded, two-sided cypress sprays. The material's mask is rooted at UV v=1.
-        void Spray(FVector P,FVector D,double W,FLinearColor C,bool Pine,bool SplitTips,bool GateFan=false)
+        void Spray(FVector P,FVector D,double W,FLinearColor C,bool Pine,bool SplitTips,bool GateFan=false,bool Feather=false)
         {
             FBatch& Out=Layer[Sprays];
             const FVector S=Side(D).GetSafeNormal();
@@ -932,7 +983,7 @@ namespace JinCiGarden
             const double Roll=Pick(-1.18,1.18);
             if (Linting)
             {
-                Fork(P,D,W,C,Roll,Pine,SplitTips,GateFan);
+                Fork(P,D,W,C,Roll,Pine,SplitTips,GateFan,Feather);
                 return;
             }
             if (Qingbo)
@@ -2978,7 +3029,7 @@ namespace JinCiGarden
         }
 
         // Junipers form low, off-centre shelves. A few golden trees frame the courtyard turns.
-        void Tree(FVector P,double H,bool Pine,bool SplitTips=false,bool OpenCrown=false)
+        void Tree(FVector P,double H,bool Pine,bool SplitTips=false,bool OpenCrown=false,bool Feather=false)
         {
             const bool Autumn=Qiuzhi && !Pine;
             const bool GateFan=Autumn && OpenCrown;
@@ -3144,7 +3195,7 @@ namespace JinCiGarden
                         const FVector Extent=(D2*Pick(.137,.212)+Up*(Lift+.047*Scatter))*H;
                         const FLinearColor Tint=Pine ? Dye(0x719674) :
                             Dye(I%4==0 ? 0xF68B23 : I%3==0 ? 0xE9C22E : 0xFFAC26);
-                        Spray(Tip,Extent,Pick(.18,.29)*H,Tint*float(Pick(.71,1.35)*(.79+.39*T)),Pine,SplitTips,GateFan);
+                        Spray(Tip,Extent,Pick(.18,.29)*H,Tint*float(Pick(.71,1.35)*(.79+.39*T)),Pine,SplitTips,GateFan,Feather);
                     }
                     if (Pine) continue;
                     // Slender warm outer leaves break up the larger masked sprays.
@@ -4458,6 +4509,32 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
                 }
                 if (Indices!=Mesh.ProcIndexBuffer.Num()) ++Invalid;
             }
+            if (Style.Helin)
+            {
+                // The first tree in the south yard has 14 x 5 x 4 spurs.
+                // Count the actual pinned UV roots on the installed near mesh.
+                const auto& V=Patches[6*LayerCount+Sprays]->GetProcMeshSection(0)->ProcVertexBuffer;
+                constexpr int32 Spurs=14*5*4, Group=6*9;
+                int32 Roots=0,Bad=0;
+                if (V.Num()<Spurs*Group) ++Bad;
+                else for (int32 K=0;K<Spurs*Group;K+=Group)
+                {
+                    int32 Unique=0;
+                    for (int32 I=K;I<K+Group;I+=9)
+                    {
+                        const auto& Root=V[I+1];
+                        if (Root.Color.A!=255 || Root.UV0!=FVector2D(.5,1.)) ++Bad;
+                        bool Found=false;
+                        for (int32 J=K;J<I;J+=9)
+                            Found|=FVector::DistSquared(Root.Position,V[J+1].Position)<.01;
+                        if (!Found) ++Unique;
+                    }
+                    if (Unique!=(Style.Baiyu ? 6 : 2)) ++Bad;
+                    Roots+=Unique;
+                }
+                UE_LOG(LogTemp,Display,TEXT("JC_BAIYU split=%d spurs=%d roots=%d invalid=%d"),
+                    int(Style.Baiyu),Spurs,Roots,Bad);
+            }
             if (Style.Shuying)
             {
                 int32 Bad=0,Faces=0;
@@ -4715,7 +4792,8 @@ namespace JinCiGarden
             Yard.Pond(-12650,S*(North ? 3970 : 4000),North ? 3610 : 3810,North ? 1570 : 1460);
             Yard.CypressIsland(BankId+6,{-15160+S*91,S*3700,0},1.36,true);
             Yard.CypressIsland(BankId+7,{-10210+S*91,S*3700,0},1.22,false);
-            Yard.Tree({-15058,S*4740,0},North ? 706 : 405,!North,North ? Variant().Xingshao : Variant().Baishao);
+            Yard.Tree({-15058,S*4740,0},North ? 706 : 405,!North,North ? Variant().Xingshao : Variant().Baishao,
+                      false,!North && Variant().Baiyu);
             Yard.Tree({-9945,S*4650,0},North ? 402 : 640,North);
             Yard.Island({-14500,S*4990,0},.92,true);
             Yard.Island({-13340,S*5030,0},1.16);

@@ -4625,12 +4625,13 @@ void ACourtRunner::TakeProof(float Dt)
         const int32 Shot=Frame/122,Step=Frame%122;
         const bool TimberStudy=Stage==476;
         const bool PineStudy=Stage==477;
+        const bool TipStudy=PineStudy && FParse::Param(FCommandLine::Get(),TEXT("JinCiBaiyuStudy"));
         const bool BedStudy=Stage==478;
-        const TCHAR* Series=StairStudy ? TEXT("Jiebai") : FootStudy ? TEXT("Puji") : PadStudy ? TEXT("Lianmai") : TrimStudy ? TEXT("Jianye") : LayerStudy ? TEXT("Xingmu") : BankStudy ? TEXT("Anpu") : ReflectionStudy ? TEXT("Xingying") : GinkgoStudy ? TEXT("Xingshao") : BedStudy ? TEXT("Rongtai") : PineStudy ? TEXT("Baishao") :
+        const TCHAR* Series=StairStudy ? TEXT("Jiebai") : FootStudy ? TEXT("Puji") : PadStudy ? TEXT("Lianmai") : TrimStudy ? TEXT("Jianye") : LayerStudy ? TEXT("Xingmu") : BankStudy ? TEXT("Anpu") : ReflectionStudy ? TEXT("Xingying") : GinkgoStudy ? TEXT("Xingshao") : BedStudy ? TEXT("Rongtai") : TipStudy ? TEXT("Baiyu") : PineStudy ? TEXT("Baishao") :
             TimberStudy ? TEXT("Chengyan") : TEXT("Quanyi");
         const FString Tag=FString(Series).ToUpper();
         const auto& Edition=JinCiGarden::Variant();
-        const bool New=StairStudy ? Edition.Jiebai : FootStudy ? Edition.Puji : PadStudy ? Edition.Lianmai : TrimStudy ? Edition.Jianye : LayerStudy ? Edition.Xingmu : BankStudy ? Edition.Anpu : ReflectionStudy ? Edition.Xingying : GinkgoStudy ? Edition.Xingshao : BedStudy ? Edition.Rongtai : PineStudy ? Edition.Baishao :
+        const bool New=StairStudy ? Edition.Jiebai : FootStudy ? Edition.Puji : PadStudy ? Edition.Lianmai : TrimStudy ? Edition.Jianye : LayerStudy ? Edition.Xingmu : BankStudy ? Edition.Anpu : ReflectionStudy ? Edition.Xingying : GinkgoStudy ? Edition.Xingshao : BedStudy ? Edition.Rongtai : TipStudy ? Edition.Baiyu : PineStudy ? Edition.Baishao :
             TimberStudy ? Edition.Chengyan : Edition.Quanyi;
         const auto Folder=FPaths::ProjectSavedDir()/Series/(New ? TEXT("after") : TEXT("before"));
         if (Shot==4 && Step>32)

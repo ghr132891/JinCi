@@ -3,12 +3,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [[ $# == 2 && $2 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ ]] ||
-    { echo 'Usage: bash Tools/gate_sky.sh images|bench|bake|fallback|leaves|leaves-bench|branches|branches-bench|branches-reverse|boards-bench|boards-reverse|beams-bench|beams-reverse|casts-bench|casts-reverse|helin-bench|helin-gate-reverse NEW_LABEL'; exit 2; }
+    { echo 'Usage: bash Tools/gate_sky.sh images|bench|bake|fallback|leaves|leaves-bench|branches|branches-bench|branches-reverse|boards-bench|boards-reverse|beams-bench|beams-reverse|casts-bench|casts-reverse|helin-bench|helin-gate-reverse|baiyu-bench|baiyu-reverse NEW_LABEL'; exit 2; }
 study=GateSky
 modeName=$1
 baseline=-JinCiOldGateSky
 case "$1" in
     leaves|leaves-bench) study=Chuye; baseline=-JinCiOldChuye ;;
+    baiyu-bench|baiyu-reverse) study=Baiyu; baseline=-JinCiOldBaiyu ;;
     helin-bench|helin-gate-reverse) study=Helin; baseline=-JinCiOldHelin ;;
     casts-bench|casts-reverse) study=Fangying; baseline=-JinCiOldFangying ;;
     beams-bench|beams-reverse) study=Caifang; baseline=-JinCiOldCaifang ;;
@@ -17,7 +18,7 @@ case "$1" in
 esac
 case "$1" in
     leaves|branches) modeName=images ;;
-    leaves-bench|branches-bench|branches-reverse|boards-bench|boards-reverse|beams-bench|beams-reverse|casts-bench|casts-reverse|helin-bench|helin-gate-reverse) modeName=bench ;;
+    leaves-bench|branches-bench|branches-reverse|boards-bench|boards-reverse|beams-bench|beams-reverse|casts-bench|casts-reverse|helin-bench|helin-gate-reverse|baiyu-bench|baiyu-reverse) modeName=bench ;;
 esac
 base="Saved/$study/$2"
 E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
@@ -72,9 +73,11 @@ for run in "${runs[@]}"; do
     if [[ $run != Menu* ]]; then
         view+=(-JinCiCourt -JinCiQuantingBench -JinCiBench)
         if [[ $study == Yunbian || $study == Caifang || $study == Fangying || $1 == helin-bench ]]; then view+=(-JinCiWenjinBench)
+        elif [[ $study == Baiyu ]]; then view+=(-JinCiBaishaoBench)
         elif [[ $run == Water* ]]; then view+=(-JinCiHuilanBench)
         else view+=(-JinCiYuanxingBench); fi
     fi
+    if [[ $study == Helin ]]; then view+=(-JinCiOldBaiyu); fi
     if [[ $study == Fangying ]]; then view+=(-JinCiOldHelin); fi
     if [[ $study == Xingzhi ]]; then view+=(-JinCiOldYunbian); fi
     if [[ $study == Yunbian ]]; then view+=(-JinCiOldCaifang); fi
@@ -93,7 +96,11 @@ for run in "${runs[@]}"; do
     "$ED" "${common[@]}" "${view[@]}" "${mode[@]}" >"$log" 2>&1 || { tail -12 "$log";exit 1; }
     grep -Fq 'LogExit: Exiting.' "$log"
     if grep -Eq 'JC_FAIL|: Error:|Fatal error:|Ensure condition failed|Failed to compile Material' "$log"; then exit 1; fi
-    if [[ $study == Helin ]]; then
+    if [[ $study == Baiyu ]]; then
+        grep -Fq 'JC_ART_CAMERA eye=X=-15800.000 Y=-5310.000 Z=3790.000 target=X=-15058.000 Y=-4740.000 Z=3840.000 fov=60.0' "$log"
+        grep -Fq 'JC_BENCH point=springs input=0 save=0' "$log"
+        grep -Fq 'JC_GARDEN_ZONE zone=walk batches=40 triangles=1986130 ready=1' "$log"
+    elif [[ $study == Helin ]]; then
         batch=1
         if [[ $run == *Old* ]]; then batch=0; fi
         grep -F "JC_HELIN batch=$batch patches=40 " "$log" |cut -c49-

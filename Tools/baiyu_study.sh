@@ -1,0 +1,37 @@
+#!/bin/bash
+# Reuse the pool, walk and under-canopy cameras with the current south yard.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+[[ $# == 1 && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ ]] || { echo "bash Tools/baiyu_study.sh NEW_LABEL"; exit 2; }
+base=Saved/Baiyu/"$1"
+E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
+ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+JINCI_PLAY_TOOLS=0
+source Tools/standalone.sh
+mkdir -p Saved/Baiyu
+mkdir "$base"
+for side in after before; do
+    for pid in $(pgrep -x UnrealEditor || true); do
+        if [[ $(ps -p "$pid" -o command=) != "$ED" ]] ||
+            lsof -p "$pid" -Fn 2>/dev/null | grep -F "$PWD/Binaries/Mac/" |grep UnrealEditor-JinCi >/dev/null; then
+            echo "Editor already running a project"
+            exit 1
+        fi
+    done
+    args=(-JinCiPortraits -JinCiBaishaoStudy -JinCiBaiyuStudy -JinCiVerifyBeds)
+    if [[ $side == before ]]; then args+=(-JinCiOldBaiyu); fi
+    log="$base/$side.log"
+    mkdir -p "$base/$side/Saved/Baiyu/$side"
+    touch "$base/$side/started"
+    "$ED" "$PWD/JinCi.uproject" /Game/Maps/L_JinCi_Detail "${jinci_standalone_args[@]}" \
+        "-UserDir=$base/$side" -nosound -unattended -NoSplash -NoLiveCoding -NoScreenMessages \
+        -stdout -FullStdOutLogOutput -ModelContextProtocolPort=8613 \
+        '-ini:Engine:[DevOptions.Shaders]:bAllowAsynchronousShaderCompiling=False' \
+        -RenderOffscreen -windowed -ResX=1280 -ResY=800 "${args[@]}" \
+        -benchmark -fps=30 -seconds=24 >"$log" 2>&1 || { tail -15 "$log"; exit 1; }
+    grep 'JC_BAIYU ' "$log"
+    grep 'JC_BAIYU_END frames=360 control=1' "$log"
+    grep -q 'LogExit: Exiting.' "$log"
+    if grep -Eq 'JC_FAIL|: Error:|Fatal error:|Ensure condition failed|Failed to compile Material' "$log"; then exit 1; fi
+    test -s "$base/$side/Saved/Baiyu/$side/North.png"
+done

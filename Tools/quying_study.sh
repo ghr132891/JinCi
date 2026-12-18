@@ -23,7 +23,7 @@ case ${2:-} in
         stamp='JC_SHUXING_END frames=33'; seconds=19 ;;
     luoxing) series=Luoxing; view=(-JinCiShuxingStudy -JinCiLuoxingStudy -JinCiVerifyBeds -JinCiOldPiaoxing)
         stamp='JC_SHUXING_END frames=33'; seconds=19 ;;
-    helin) series=Helin; view=(-JinCiYunbianStudy -JinCiCaifangStudy -JinCiVerifyBeds)
+    helin) series=Helin; view=(-JinCiYunbianStudy -JinCiCaifangStudy -JinCiVerifyBeds -JinCiOldBaiyu)
         stamp='JC_CAIFANG_END frames=12'; seconds=22 ;;
     fangying) series=Fangying; view=(-JinCiYunbianStudy -JinCiCaifangStudy -JinCiOldHelin)
         stamp='JC_CAIFANG_END frames=12'; seconds=22 ;;
