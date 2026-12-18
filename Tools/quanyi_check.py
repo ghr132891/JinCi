@@ -9,20 +9,22 @@ import check_playtest as qa
 
 parser=argparse.ArgumentParser(description=__doc__)
 group=parser.add_mutually_exclusive_group()
+group.add_argument('--puqing',type=Path,help='south-only material compared with the full Pujing graph')
 group.add_argument('--pujing',type=Path,help='paired mesh reflection study folder, compared to Puwen')
 group.add_argument('--puwen',type=Path,help='paired reed study folder, compared to Lianxi')
-parser.add_argument('--reference',type=Path,help='independent 1.188 Lianxi after.log for the reed comparison')
+parser.add_argument('--reference',type=Path,help='after.log from the preceding study')
 group.add_argument('--lianxi',type=Path,help='paired lily study folder, compared to Quanyi')
 parser.add_argument('--bench',type=Path,nargs='+')
 args=parser.parse_args()
-paired=args.lianxi or args.puwen or args.pujing
+mesh=args.pujing or args.puqing
+paired=args.lianxi or args.puwen or mesh
 base=paired or Path(__file__).resolve().parents[1]/'Saved/Quanyi'
-series='Pujing' if args.pujing else 'Puwen' if args.puwen else 'Lianxi' if args.lianxi else 'Quanyi'
+series='Puqing' if args.puqing else 'Pujing' if args.pujing else 'Puwen' if args.puwen else 'Lianxi' if args.lianxi else 'Quanyi'
 beds=[]
 paths={}
 eyes=[(-16313.217,-4558.284,3863.609),(-15420,-5870,3802),(-13230,-6800,3720),
       (-12472,-6210,3733),(-14380,3980,3770)]
-if args.pujing:
+if mesh:
     eyes[1:4]=[(-14634,-6550,3680),(-12536,-6350,3658),(-11494,-6350,3722)]
 for side in ('before','after'):
     log=(base/(side+'.log')).read_text(errors='replace')
@@ -37,10 +39,11 @@ for side in ('before','after'):
         cmd=one(r'LogInit: Command Line: (.+)',log).split()
         assert (f'-JinCiOld{series}' in cmd)==(side=='before')
         assert all(flag in cmd for flag in ('-JinCiQuanyiStudy',f'-JinCi{series}Study','-JinCiVerifyBeds','-fps=30'))
-        qa.inspect_quanyi(side,log,lianxi=bool(args.puwen or args.pujing) or side=='after',
-                          pujing=bool(args.pujing) and side=='after')
-        if args.puwen or args.pujing:
-            moving=765336 if args.pujing or side=='after' else 751656
+        qa.inspect_quanyi(side,log,lianxi=bool(args.puwen or mesh) or side=='after',
+                          pujing=bool(args.puqing or (args.pujing and side=='after')),
+                          puqing=bool(args.puqing) and side=='after')
+        if args.puwen or mesh:
+            moving=765336 if mesh or side=='after' else 751656
             assert f'JC_QINGLU_CHECK moving={moving} moss=42512 invalid=0' in log
             assert 'JC_PUYING tufts=225 blades=2475 sheaths=900 heads=174' in log
         assert 'JC_QUANTING_LILIES count=45 mesh=SM_QuantingLily collision=0' in log
@@ -78,10 +81,17 @@ if args.puwen:
         assert before==(re.findall(r'JC_BED_CHECK walk ([^\r\n]+)',reference),state(reference),
                         one(r'JC_YUANCUI_CHECK ([^\r\n]+)',reference))
         print('all 40 baseline beds matched 1.188, only ground 36 changed')
-elif args.pujing:
+elif mesh:
     assert beds[0]==beds[1], 'geometry, shadow or LOD changed'
     assert beds[0][0][36].startswith('36 verts=160462 indices=597192 hash=0565c4e2 ')
-    if args.reference:
+    if args.reference and args.puqing:
+        reference=args.reference.read_text(errors='replace')
+        assert 'JC_PUJING_END frames=360 control=1' in reference
+        qa.inspect_quanyi('reference',reference,pujing=True)
+        assert beds[0]==(re.findall(r'JC_BED_CHECK walk ([^\r\n]+)',reference),state(reference),
+                         one(r'JC_YUANCUI_CHECK ([^\r\n]+)',reference))
+        print('matched 1.190 beds, shadows and LOD')
+    elif args.reference:
         reference=args.reference.read_text(errors='replace')
         assert 'JC_PUWEN_END frames=360 control=1' in reference
         qa.inspect_quanyi('reference',reference,lianxi=True)
@@ -99,7 +109,7 @@ assert (north.max(axis=2)>=10).mean()<.001
 regions=[
     ('walk',np.s_[332:346,510:663]),('basins',np.s_[464:590,116:588]),
     ('lotus',np.s_[376:734,156:490]),('shore',np.s_[500:725,10:294])]
-if args.pujing:
+if mesh:
     regions[1:]=[('west',np.s_[434:704,579:967]),('centre',np.s_[468:750,315:965]),
                  ('east',np.s_[474:715,290:962])]
 for j,(name,region) in enumerate(regions):
@@ -117,7 +127,7 @@ for j,(name,region) in enumerate(regions):
             assert (delta[274:389,:312]>=10).mean()<.001
             for tile in (np.s_[265:320,468:526],np.s_[265:310,657:703],np.s_[265:302,789:818]):
                 assert (delta[tile]>=10).mean()<.001
-        if j==1 and not args.pujing:
+        if j==1 and not mesh:
             assert (delta[280:381,:810]>=10).mean()<.001
         if args.lianxi and j==2:
             # The bud stalk meets the water near (680,529).
@@ -138,7 +148,7 @@ for j,(name,region) in enumerate(regions):
             if prior is not None:
                 motion.append(abs(heads-prior).mean(axis=(1,2,3)))
             prior=heads
-        if args.pujing and j:
+        if mesh and j:
             water=np.stack([im[region] for im in (a,b)])
             if prior is not None:
                 motion.append(abs(water-prior).mean(axis=(1,2,3)))
@@ -150,12 +160,19 @@ for j,(name,region) in enumerate(regions):
                        (delta[:275]>=10).mean(),(delta>=10).mean()])
     v=np.array(values)
     print(name,'delta, fraction >=8, motion, top, whole',v.mean(axis=0),'motion p95',np.percentile(v[:,2],95))
-    if args.pujing:
+    if mesh:
+        if args.puqing:
+            print('worst frame, region mean delta %.5f, whole fraction >=10 %.7f'%
+                  (v[:,0].max(),v[:,4].max()))
+            assert v[:,0].max()<.5 and v[:,4].max()<.001, 'visible change in optimised material'
         if j:
             a95,b95=np.percentile(motion,95,axis=0)
             print('water motion p95 %.3f -> %.3f, peak %.3f -> %.3f'%
                   (a95,b95,*np.max(motion,axis=0)))
-            assert v[:,1].mean()>.02 and .01<b95<1.7*a95
+            if args.puqing:
+                assert .97*a95<b95<1.03*a95
+            else:
+                assert v[:,1].mean()>.02 and .01<b95<1.7*a95
             assert max(x[1] for x in motion)<2.5*a95
         else:
             assert v[:,4].max()<.001
@@ -182,7 +199,7 @@ for j,(name,region) in enumerate(regions):
         assert v[:,4].max()<(.09 if j==2 else .03)
     else:
         assert v[:,0].mean()>2. and v[:,1].mean()>.04
-    assert .01<v[1:,2].mean()<(35 if args.pujing and j==2 else 12)
+    assert .01<v[1:,2].mean()<(35 if mesh and j==2 else 12)
     if j in (0,1): assert v[:,3].max()<.003
     if j==0: assert v[:,4].max()<.025
 

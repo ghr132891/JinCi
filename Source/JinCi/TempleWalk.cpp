@@ -811,8 +811,10 @@ void ATempleWalk::Build()
         LegacyLoads,ShallowLoads,Fallback,*GetNameSafe(PoolSurface));
     // Only the three measuring pools receive this material. The long pool
     // across the lane and the other gardens keep their original optics.
-    auto* GaugeFinish=(Profile && Style.Pujing) ? LoadObject<UMaterialInterface>(
-        nullptr,TEXT("/Game/Pujing/M_PujingWater.M_PujingWater")) : nullptr;
+    auto* GaugeFinish=(Profile && Style.Puqing) ? LoadObject<UMaterialInterface>(
+        nullptr,TEXT("/Game/Pujing/M_PuqingWater.M_PuqingWater")) : nullptr;
+    if (!GaugeFinish && Profile && Style.Pujing)
+        GaugeFinish=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Pujing/M_PujingWater.M_PujingWater"));
     if (!GaugeFinish && Profile && Style.Lianxi)
         GaugeFinish=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Lianxi/M_LianxiWater.M_LianxiWater"));
     if (!GaugeFinish && Profile && Style.Quanyi)
@@ -893,8 +895,10 @@ void ATempleWalk::Build()
         else if (Rimmed)
         {
             const bool NorthPond=P.X==-12650. && P.Y==3970.;
+            // Puqing specialises the reflection graph for these three PoolBox centres.
+            const bool SouthGauge=Gauge && P.Y==-6940. && (P.X==-14220. || P.X==-12650. || P.X==-11080.);
             auto* Finish=(NorthPond && NorthFinish) ? NorthFinish :
-                (Gauge && GaugeFinish) ? GaugeFinish : PoolSurface;
+                (SouthGauge && GaugeFinish) ? GaugeFinish : PoolSurface;
             if (Finish==Surfaces[Spring]) ++Pools;
             else if (auto* Surface=Sheet->CreateDynamicMaterialInstance(0,Finish))
             {
