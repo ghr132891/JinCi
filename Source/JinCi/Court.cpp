@@ -3824,7 +3824,11 @@ void ACourtRunner::TakeProof(float Dt)
             // Reuse the low channel camera for the fixed-time wave sequence.
             static const FWaterView Ripple={TEXT("Ripple"),{-28013,-412,3647},{-27925,-809,3594},36};
             const bool Current=Floating && FParse::Param(FCommandLine::Get(),TEXT("JinCiHuilanStudy"));
-            const auto& V=Current && Offset/44==7 ? Ripple : Current && Offset/44==0 ? FloatingViews[7] :
+            const bool Branch=FanRange && FParse::Param(FCommandLine::Get(),TEXT("JinCiXingzhiStudy"));
+            static const FWaterView Leader={TEXT("Leader"),{-29460,-1360,3770},{-27294,-1258,4412},12};
+            static const FWaterView Lateral={TEXT("Lateral"),{-27345,-860,4360},{-27294,-1258,4412},32};
+            const auto& V=Branch && Offset/44==1 ? Leader : Branch && Offset/44==6 ? Lateral :
+                Current && Offset/44==7 ? Ripple : Current && Offset/44==0 ? FloatingViews[7] :
                 Floating ? FloatingViews[Offset/44] : Drift ? DriftViews[Offset/44] : FanRange ? RangeViews[Offset/44] : Stage==492 ? TreeViews[Offset/44] :
                 Offset<BaseFrames ? Views[Offset/44] : Offset<CopperEnd ?
                 CopperViews[(Offset-BaseFrames)/44] : StoneViews[(Offset-CopperEnd)/44];

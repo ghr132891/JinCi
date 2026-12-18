@@ -1,8 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-[[ ($# == 1 || ($# == 2 && ($2 == chengli || $2 == chentong || $2 == qushi || $2 == runpo || $2 == shuxing || $2 == xingye || $2 == piaoxing || $2 == huilan || $2 == luoxing || $2 == yuanxing))) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,60}$ ]] ||
-    { echo "Usage: bash Tools/quying_study.sh NEW_LABEL [chengli|chentong|qushi|runpo|shuxing|xingye|yuanxing|luoxing|piaoxing|huilan]"; exit 2; }
+[[ ($# == 1 || ($# == 2 && ($2 == chengli || $2 == chentong || $2 == qushi || $2 == runpo || $2 == shuxing || $2 == xingye || $2 == piaoxing || $2 == huilan || $2 == luoxing || $2 == yuanxing || $2 == xingzhi))) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,60}$ ]] ||
+    { echo "Usage: bash Tools/quying_study.sh NEW_LABEL [chengli|chentong|qushi|runpo|shuxing|xingye|yuanxing|xingzhi|luoxing|piaoxing|huilan]"; exit 2; }
 series=Quying
 view=(-JinCiQuyingStudy -JinCiOldQutai)
 stamp='JC_QUYING_END frames=34'
@@ -17,11 +17,13 @@ case ${2:-} in
         stamp='JC_SHUXING_END frames=33'; seconds=19 ;;
     xingye) series=Xingye; view=(-JinCiShuxingStudy -JinCiVerifyBeds -JinCiOldYuanxing)
         stamp='JC_SHUXING_END frames=33'; seconds=19 ;;
-    huilan) series=Huilan; view=(-JinCiShuxingStudy -JinCiPiaoxingStudy -JinCiHuilanStudy -JinCiVerifyBeds)
+    huilan) series=Huilan; view=(-JinCiShuxingStudy -JinCiPiaoxingStudy -JinCiHuilanStudy -JinCiVerifyBeds -JinCiOldXingzhi)
         stamp='JC_SHUXING_END frames=33'; seconds=19 ;;
     piaoxing) series=Piaoxing; view=(-JinCiShuxingStudy -JinCiPiaoxingStudy -JinCiVerifyBeds -JinCiOldQucao)
         stamp='JC_SHUXING_END frames=33'; seconds=19 ;;
     luoxing) series=Luoxing; view=(-JinCiShuxingStudy -JinCiLuoxingStudy -JinCiVerifyBeds -JinCiOldPiaoxing)
+        stamp='JC_SHUXING_END frames=33'; seconds=19 ;;
+    xingzhi) series=Xingzhi; view=(-JinCiShuxingStudy -JinCiYuanxingStudy -JinCiXingzhiStudy -JinCiVerifyBeds)
         stamp='JC_SHUXING_END frames=33'; seconds=19 ;;
     yuanxing) series=Yuanxing; view=(-JinCiShuxingStudy -JinCiYuanxingStudy -JinCiVerifyBeds -JinCiOldLuoxing)
         stamp='JC_SHUXING_END frames=33'; seconds=19 ;;
@@ -36,7 +38,14 @@ ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 JINCI_PLAY_TOOLS=0
 source Tools/standalone.sh
 for run in after before; do
-    if pgrep -x UnrealEditor >/dev/null; then echo "Editor already running"; exit 1; fi
+    # Leave the project browser alone. Never run two game sessions together.
+    for pid in $(pgrep -x UnrealEditor || true); do
+        if [[ $(ps -p "$pid" -o command=) != "$ED" ]] ||
+            lsof -p "$pid" -Fn 2>/dev/null | grep -F "$PWD/Binaries/Mac/UnrealEditor-JinCi" >/dev/null; then
+            echo "Editor already running a project"
+            exit 1
+        fi
+    done
     old=""
     if [[ $run == before ]]; then old="-JinCiOld$series"; fi
     log="$base/$run.log"

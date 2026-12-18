@@ -477,9 +477,49 @@ namespace JinCiGarden
             }
         }
 
+        struct FLeader
+        {
+            FVector Origin,Shoulder;
+            double Radius;
+            FLinearColor Colour;
+        };
+
+        // Continue the same three-sided shaft through the bud and out to
+        // the terminal shoot. Four spans share their rings (24 faces).
+        void LongSpur(const FLeader& Leader,FVector Bud,FVector Bend,FVector End)
+        {
+            auto& Wood=Layer[Bark];
+            const double R=Leader.Radius;
+            const FVector Lower=(Leader.Shoulder-Leader.Origin).GetSafeNormal();
+            const FVector Upper=(Bud-Leader.Shoulder).GetSafeNormal();
+            const FVector Shoot=(Bend-Bud).GetSafeNormal(),Tip=(End-Bend).GetSafeNormal();
+            const FVector Path[]={Leader.Origin-Lower*R,Leader.Shoulder,Bud,Bend,End};
+            const FVector Axes[]={Lower,(Lower+Upper).GetSafeNormal(),(Upper+Shoot).GetSafeNormal(),
+                (Shoot+Tip).GetSafeNormal(),Tip};
+            const double Radius[]={R*1.58,R*1.38,R*.99,R*.49,R*.12};
+            FVector Rail=TangentFor(Lower);
+            double V=0.;
+            for (int32 Row=0;Row<5;++Row)
+            {
+                const FVector Axis=Axes[Row];
+                Rail=FVector::VectorPlaneProject(Rail,Axis).GetSafeNormal();
+                const FVector Across=FVector::CrossProduct(Axis,Rail);
+                if (Row) V-=FVector::Distance(Path[Row-1],Path[Row])/202.;
+                for (int32 I=0;I<=3;++I)
+                {
+                    const double Angle=Turn*I/3.;
+                    const FVector N=Rail*FMath::Cos(Angle)+Across*FMath::Sin(Angle);
+                    const int32 K=Wood.Vertex(Path[Row]+N*Radius[Row],N,FVector::CrossProduct(Axis,N),
+                        Leader.Colour*float(.78+.055*Row),Angle*R/142.,V);
+                    if (Row && I) Wood.Quad(K-5,K-4,K,K-1);
+                }
+            }
+        }
+
         // Replace one masked spray by a tapered woody shoot. The petiole of
         // each fan starts on a real segment, even on the back of the crown.
-        void FanShoot(FVector Root,FVector Blade,FVector Wing,FLinearColor C,double Bias,double Twist)
+        void FanShoot(FVector Root,FVector Blade,FVector Wing,FLinearColor C,double Bias,double Twist,
+                      const FLeader* Leader)
         {
             const FVector Axis=Blade.GetSafeNormal();
             FVector Sideways=FVector::VectorPlaneProject(Wing,Axis).GetSafeNormal();
@@ -487,9 +527,13 @@ namespace JinCiGarden
             const FVector Normal=FVector::CrossProduct(Axis,Sideways);
             const FVector Bend=Root+Blade*.44+Blade.Size()*(Sideways*(.079*Twist)+Up*.056);
             const FVector End=Root+Blade*.89;
-            const auto Wood=Dye(0x735137);
-            Stem(Root,Bend,.54,.33,Wood,Bark,3);
-            Stem(Bend,End,.34,.13,Wood*.88f,Bark,3);
+            if (Leader) LongSpur(*Leader,Root,Bend,End);
+            else
+            {
+                const auto Wood=Dye(0x735137);
+                Stem(Root,Bend,.54,.33,Wood,Bark,3);
+                Stem(Bend,End,.34,.13,Wood*.88f,Bark,3);
+            }
             auto& Leaves=Layer[Grove];
             const bool Range=Variant().Yuanxing;
             if (Range)
@@ -518,8 +562,6 @@ namespace JinCiGarden
             if (Range) Swap(Leaves.Section,Leaves.DetailMeshes[0]);
         }
 
-        // A short wooden spur carries three folded shoots. The six wood faces
-        // and twelve leaf faces replace the old pair of large sprays and tip leaf.
         void Fork(FVector P,FVector D,double W,FLinearColor C,double Roll,bool Pine,bool SplitTips,bool GateFan)
         {
             FBatch& Wood=Layer[Bark];
@@ -534,21 +576,7 @@ namespace JinCiGarden
             const FVector A=FVector::CrossProduct(X,Axis).GetSafeNormal();
             const FVector B=FVector::CrossProduct(Axis,A);
             const auto Brown=Dye(Pine ? 0x71503D : 0x785037);
-            const int32 Start=Wood.Vertex(P,Axis*-1.,B,Brown*.77f,.018,.31);
-            const int32 Finish=Wood.Vertex(End,Axis,B,Brown,.018,0.);
             const double R=FMath::Clamp(Length*.013,.56,1.54);
-            for (int32 I=0;I<3;++I)
-            {
-                const double Angle=Turn*I/3.;
-                const FVector N=A*FMath::Cos(Angle)+B*FMath::Sin(Angle);
-                Wood.Vertex(Base+N*R,N,FVector::CrossProduct(Axis,N),Brown,.017*I,.15);
-            }
-            for (int32 I=0;I<3;++I)
-            {
-                const int32 J=Start+2+I,K=Start+2+(I+1)%3;
-                Wood.Tri(Start,K,J);
-                Wood.Tri(Finish,J,K);
-            }
 
             const double Lean=Roll*(Pine ? .72 : .92);
             const FVector Lateral=X*FMath::Cos(Lean)+Z*FMath::Sin(Lean);
@@ -560,9 +588,28 @@ namespace JinCiGarden
             // A short spur tapers to a bud. Anchor two whorls of separate
             // blades on the wood rather than on the wind-displaced sprays.
             const FVector Bud=End+Length*(Axis*(.354+.088*Bias)+Lateral*(.14*Bias)+Top*.087+Up*(.066+.092*Bias));
+            const bool Long=Ginkgo && GateFan && Variant().Xingzhi && FVector::DistSquared(End,Bud)>60.*60.;
+            const FLeader Leader={P,Base,R,Brown};
+            if (!Long)
+            {
+                const int32 Start=Wood.Vertex(P,Axis*-1.,B,Brown*.77f,.018,.31);
+                const int32 Finish=Wood.Vertex(End,Axis,B,Brown,.018,0.);
+                for (int32 I=0;I<3;++I)
+                {
+                    const double Angle=Turn*I/3.;
+                    const FVector N=A*FMath::Cos(Angle)+B*FMath::Sin(Angle);
+                    Wood.Vertex(Base+N*R,N,FVector::CrossProduct(Axis,N),Brown,.017*I,.15);
+                }
+                for (int32 I=0;I<3;++I)
+                {
+                    const int32 J=Start+2+I,K=Start+2+(I+1)%3;
+                    Wood.Tri(Start,K,J);
+                    Wood.Tri(Finish,J,K);
+                }
+            }
             if (Ginkgo)
             {
-                Stem(End-Axis*.85,Bud,R*.65,.27,Brown,Bark,3);
+                if (!Long) Stem(End-Axis*.85,Bud,R*.65,.27,Brown,Bark,3);
                 for (int32 LeafId=0;LeafId<6;++LeafId)
                 {
                     const double Whorl=LeafId<3 ? .42 : 1.;
@@ -575,7 +622,11 @@ namespace JinCiGarden
                     const double Curl=GateFan ? FMath::Sin(TurnLeaf*1.7+Fall+Bias) : 0.;
                     const double Scale=GateFan ? .77+.13*Curl : 1.;
                     const auto Veil=GateFan ? FLinearColor(.88f,float(.82+.13*Curl),.93f) : FLinearColor::White;
-                    FanLeaf(FMath::Lerp(End,Bud,Whorl),Reach.GetSafeNormal()*(Size*Scale),Tint*Light*Veil,Curl);
+                    // Stagger existing petioles along the upper span. Keep
+                    // the same outer bud, leaf directions and random sequence.
+                    constexpr double Nodes[]={.28,.44,.59,.755,.875,.954};
+                    const FVector Anchor=Long ? FMath::Lerp(Base,Bud,Nodes[LeafId]) : FMath::Lerp(End,Bud,Whorl);
+                    FanLeaf(Anchor,Reach.GetSafeNormal()*(Size*Scale),Tint*Light*Veil,Curl);
                 }
             }
             for (int32 J=-1;J<=1;++J)
@@ -614,7 +665,8 @@ namespace JinCiGarden
                         const FVector Wing=Span+Face*(.52*J+.31*Windward);
                         const auto Hue=FLinearColor(1.04f,1.09f,.87f)*float(.94+.14*Windward);
                         if (GateFan && Variant().Xingye)
-                            FanShoot(StartLeaf,Blade,Wing,Tint*Season*Light*Hue,Bias,Twist);
+                            FanShoot(StartLeaf,Blade,Wing,Tint*Season*Light*Hue,Bias,Twist,
+                                     Long && Centre ? &Leader : nullptr);
                         else ScaleFan(StartLeaf,Blade,Wing,Width*Breadth,Tint*Season*Light*Hue,Bias,Twist,true);
                         continue;
                     }

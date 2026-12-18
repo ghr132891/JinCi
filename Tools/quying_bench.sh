@@ -22,7 +22,7 @@ case ${mode%-reverse} in
     huilan)
         tree_view=1
         series=Huilan
-        view=(-JinCiHuilanBench)
+        view=(-JinCiHuilanBench -JinCiOldXingzhi)
         camera='JC_ART_CAMERA eye=X=-28013.000 Y=-412.000 Z=3647.000 target=X=-27925.000 Y=-809.000 Z=3594.000 fov=36.0' ;;
     qucao|yeshao)
         tree_view=1
