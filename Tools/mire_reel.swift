@@ -17,11 +17,12 @@ if paired {
 let tileWidth = 1280, tileHeight = 800
 let width = paired ? tileWidth * 2 : tileWidth, height = paired ? tileHeight + 80 : tileHeight
 let count = CommandLine.arguments.count > 4 ? Int(CommandLine.arguments[4])! : 360
-precondition(count > 0 && count % 90 == 0, "Each shot is 90 frames")
 let fps: Int32 = 30
 let directory = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
 let output = URL(fileURLWithPath: CommandLine.arguments[2])
 let prefix = CommandLine.arguments.count > 3 ? CommandLine.arguments[3] : "Mire"
+let bowls = prefix == "Pool" && count == 210
+precondition(count > 0 && (count % 90 == 0 || bowls), "Expected 90-frame shots or the 210-frame B2 sequence")
 precondition(!FileManager.default.fileExists(atPath: output.path), "Choose a new output path")
 let writer = try AVAssetWriter(outputURL: output, fileType: .mp4)
 let settings: [String: Any] = [
@@ -54,7 +55,7 @@ func caption(_ value: String, in ctx: CGContext, x: Int, accent: Bool) {
     CTLineDraw(line,ctx)
 }
 func sourceFrame(_ dir: URL, _ i: Int) -> CGImage {
-    let url = dir.appendingPathComponent(prefix + String(format: "_%04d.png", i))
+    let url = dir.appendingPathComponent(prefix + String(format: bowls ? "_%03d.png" : "_%04d.png", i))
     let src = CGImageSourceCreateWithURL(url as CFURL, nil)!
     let image = CGImageSourceCreateImageAtIndex(src, 0, nil)!
     precondition(image.width == tileWidth && image.height == tileHeight, url.lastPathComponent)

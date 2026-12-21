@@ -1,7 +1,53 @@
 #include "../../Source/JinCi/Resonance.h"
+#include "../../Source/JinCi/BowlProfile.h"
 #include <cassert>
+#include <cmath>
 #include <cstdio>
 using namespace JinCi;
+
+static void TestCupFlow()
+{
+    double Previous=0;
+    for (int I=0;I<=100;++I)
+    {
+        const double Fill=I*.01;
+        const double Z=BowlProfile::Height(Fill);
+        const double Bottom=BowlProfile::Volume(29.25), Top=BowlProfile::Volume(66.75);
+        assert(Z>Previous && Z>=29.25 && Z<=66.75);
+        assert(std::abs((BowlProfile::Volume(Z)-Bottom)/(Top-Bottom)-Fill)<.0001);
+        assert(BowlProfile::Radius(Z)>=16 && BowlProfile::Radius(Z)<40);
+        Previous=Z;
+    }
+    for (int L=0;L<=5;++L)
+        for (int S=0;S<=3;++S)
+            for (int K=0;K<=6;++K)
+            {
+                if (L && L<5 && S && S<3) continue;
+                Shrine State;
+                State.Faces={0,2,3,1};
+                State.Large=L; State.Small=S;
+                Shrine Target=State;
+                CupStream Motion;
+                const bool Valid=Target.Pour(K);
+                assert(Motion.Start(State,K)==Valid);
+                if (!Valid) { assert(!Motion.Active()); continue; }
+                assert(!Motion.Start(State,1) && Motion.Step(0)==-1);
+                Motion.Leave=true;
+                for (int I=1;I<20;++I)
+                {
+                    assert(Motion.Step(Motion.Duration/20)==-1);
+                    assert(Motion.Active() && Motion.Leave && !State.Solved());
+                    assert(State.Large==L && State.Small==S);
+                    const float Large=Motion.Large(State),Small=Motion.Small(State);
+                    assert(Large>=0 && Large<=5 && Small>=0 && Small<=3);
+                    if (K>=5) assert(std::abs(Large+Small-L-S)<.00001f);
+                }
+                assert(Motion.Step(2)==K && !Motion.Active() && Motion.Step(2)==-1);
+                assert(State.Pour(K) && State.Large==Target.Large && State.Small==Target.Small);
+                assert(Motion.Large(State)==State.Large && Motion.Small(State)==State.Small);
+            }
+    std::puts("PASS cup volume profile, all legal transitions, conservation, deferred exit, single commit");
+}
 
 static void TestCupGuide()
 {
@@ -59,6 +105,7 @@ static void TestCupGuide()
 
 int main()
 {
+    TestCupFlow();
     TestCupGuide();
     using K=MoveKind;
     using R=WaveResult;

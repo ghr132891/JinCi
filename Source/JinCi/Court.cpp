@@ -99,6 +99,15 @@ ACourtRunner::ACourtRunner()
 void ACourtRunner::CalcCamera(float DeltaTime,FMinimalViewInfo& OutResult)
 {
     Super::CalcCamera(DeltaTime,OutResult);
+    if (Measuring)
+    {
+        // Keep both physical cups beside the gauges. Leave the player's boom
+        // and control rotation intact when the puzzle closes.
+        OutResult.Location=Palace::Second+FVector(0,-970,359);
+        OutResult.Rotation=(Palace::Second+FVector(0,-1238,84)-OutResult.Location).Rotation();
+        OutResult.FOV=65.f;
+        return;
+    }
     // Frame the entrance beside the journey cards. Never move the gameplay
     // spring arm or change where a returning player is looking.
     if (!ContinueMenu || FromPlay || !WalkIn || FVector::DistSquared2D(GetActorLocation(),River::Gate)>40000.) return;
@@ -1914,6 +1923,7 @@ void ACourtRunner::ReturnToStart(bool Reset)
     WaveGap=FlashFor=MessageFor=0;
     Locked=-1;
     Reading=Quiet=Measuring=false;
+    CupMenu={};
     InGust = false;
     UpdateWaterContact(0,false);
     GetCharacterMovement()->StopMovementImmediately();
@@ -2410,7 +2420,7 @@ void ACourtRunner::UpdatePieces()
     else
 #endif
     if (PalaceVisible) PalaceActor->Refresh(Depth(),Low,Progress.HasWedge,Puzzle,Below,Time,GalleryFlow,
-        285.f*(Riding<0 ? 1-LiftHeight : LiftHeight));
+        285.f*(Riding<0 ? 1-LiftHeight : LiftHeight),Measuring ? &CupMenu.Stream : nullptr);
     Place(16,Low && Puzzle.Aligned(),Court::Wedge+FVector(0,0,30),0,1.37+.09*FMath::Sin(3*Time));
 }
 
@@ -2533,6 +2543,8 @@ void ACourtRunner::Pour(int Key)
 {
     if (!Measuring) return;
     if (!Puzzle.Pour(Key)) return;
+    UE_LOG(LogTemp,Display,TEXT("JC_LIUZHAN_STEP key=%d large=%d small=%d solved=%d"),
+        Key,Puzzle.Large,Puzzle.Small,int(Puzzle.Solved()));
     if (Puzzle.Solved())
     {
         Measuring=false;
@@ -2828,10 +2840,15 @@ void ACourtRunner::Controls(APlayerController& PC,float Dt)
     {
         const bool Cancel=Tap(EKeys::Tab) || Tap(EKeys::Escape) || Pad.Cancel || Pad.Journal;
         const bool Confirm=Pad.Accept || Pad.Interact || Tap(EKeys::E) || Tap(EKeys::Enter);
+        if (CupMenu.Stream.Active())
+        {
+            if (Cancel) CupMenu.Stream.Leave=true;
+            return;
+        }
         if (CupMenu.ResetPending)
         {
             if (Cancel) CupMenu.Select(CupMenu.Selection);
-            else if (Confirm) Pour(CupMenu.Accept());
+            else if (Confirm) CupMenu.Stream.Start(Puzzle,CupMenu.Accept());
             return;
         }
         if (Cancel) { Measuring=false; return; }
@@ -2842,9 +2859,10 @@ void ACourtRunner::Controls(APlayerController& PC,float Dt)
             CupMenu.Select(CupMenu.Selection==1 ? 6 : CupMenu.Selection-1);
         if (Pad.NavX>0 || Pad.NavY>0 || Tap(EKeys::Right) || Tap(EKeys::Down))
             CupMenu.Select(CupMenu.Selection%6+1);
-        if (Confirm) { Pour(CupMenu.Accept()); return; }
+        if (Pad.Accept || Pad.Interact) { Pour(CupMenu.Accept()); return; }
+        if (Confirm) { CupMenu.Stream.Start(Puzzle,CupMenu.Accept()); return; }
         const FKey Keys[]={EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,EKeys::Six};
-        for (int I=0;I<6;++I) if (Tap(Keys[I])) { CupMenu.Select(I+1); Pour(I+1); break; }
+        for (int I=0;I<6;++I) if (Tap(Keys[I])) { CupMenu.Select(I+1); CupMenu.Stream.Start(Puzzle,I+1); break; }
         return;
     }
     if (!Hall && (Tap(EKeys::Tab) || Pad.Journal || (Reading && (Pad.Cancel || Tap(EKeys::Escape)))) && !InGust && GetCharacterMovement()->IsMovingOnGround() && !Wet)
@@ -3129,6 +3147,15 @@ void ACourtRunner::Tick(float Dt)
     // independent of mouse deltas, controller drift and window focus.
     if (FixedView) PC->SetControlRotation(FRotator(-10,0,0));
     else if ((!Testing || ArchiveTest || GamepadTest) && !Capturing) Controls(*PC,Dt);
+    if (Measuring && !Intermission && CupMenu.Stream.Active())
+    {
+        const int Finished=CupMenu.Stream.Step(Dt);
+        if (Finished>=0)
+        {
+            Pour(Finished);
+            if (CupMenu.Stream.Leave) Measuring=false;
+        }
+    }
 #if !UE_BUILD_SHIPPING
     // Cross from a settled court to the playable gate without touching a save.
     // Measure elapsed tick intervals including any deferred render work.
@@ -3521,6 +3548,45 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
 #if !UE_BUILD_SHIPPING
+    static const bool BowlStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiLiuzhanStudy"));
+    if (BowlStudy)
+    {
+        const int Frame=TestInput++;
+        if (!Frame)
+        {
+            ReturnToStart(true);
+            Progress.Phase=PondPhase::Exposed;
+            Bells[0].Clean(100); Bells[1].Clean(100); Drain=Court::Duration; Sync();
+            Puzzle.Faces={0,2,3,1};
+            SetActorLocationAndRotation(Palace::Second+FVector(0,-995,112),FRotator(0,-90,0),false,nullptr,ETeleportType::TeleportPhysics);
+            Measuring=true;
+            const bool WithHUD=FParse::Param(FCommandLine::Get(),TEXT("JinCiLiuzhanHUD"));
+            if (WithHUD) CastChecked<APlayerController>(Controller)->SetViewTarget(this);
+            else
+            {
+                if (auto* HUD=CastChecked<APlayerController>(Controller)->GetHUD()) HUD->bShowHUD=false;
+                ArtCamera(Palace::Second+FVector(0,-970,359),Palace::Second+FVector(0,-1238,84),65);
+            }
+        }
+        if (Frame>=60 && Frame<240 && (Frame-60)%30==0)
+        {
+            CupMenu.Hint(Puzzle);
+            if (!CupMenu.Suggested || !CupMenu.Stream.Start(Puzzle,CupMenu.Accept()))
+            {
+                UE_LOG(LogTemp,Error,TEXT("JC_FAIL liuzhan frame=%d"),Frame);
+                FPlatformMisc::RequestExit(false);
+            }
+        }
+        if (Frame>=30 && Frame<240)
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                FString::Printf(TEXT("Liuzhan/Pool_%03d.png"),Frame-30),false,false);
+        if (Frame==240)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_LIUZHAN_END frames=210 solved=%d"),int(Puzzle.Solved()));
+            FPlatformMisc::RequestExit(false);
+        }
+        return;
+    }
     if (Stage==454 || Stage==455 || Stage==456)
     {
         const int Frame=TestInput++,Shot=Frame/120,Step=Frame%120;
@@ -6908,6 +6974,84 @@ void ACourtHUD::DrawHUD()
     }
     const auto& P=R->Spirit;
     const auto& Puzzle=R->Puzzle;
+    if (R->Measuring)
+    {
+        const float X=W/2-330,Y=H/2-208;
+        const float Bottom=H-122;
+        Box(W/2-205,Y,410,351,Ink);
+        Box(W/2-205,Y,410,3,Gold);
+        Box(X,Bottom,660,100,Ink);
+        const auto& Menu=R->CupMenu;
+        const auto& Stream=Menu.Stream;
+        const bool Moving=Stream.Active();
+        Shrine Next=Puzzle;
+        const bool Changes=Next.Pour(Moving ? Stream.Key : Menu.ResetPending ? 0 : Menu.Selection);
+        Text(TEXT("双 杯 引 水"),W/2,Y+20,Gold,1.9f,true);
+        Text(TEXT("大留四，小盈盏    ·    倒水至一杯空或另一杯满"),W/2,Y+66,Paper,1.15f,true);
+        Text(Moving ? TEXT("引水中") : TEXT("当前"),W/2,Y+145,Jade,1.02f,true);
+        Text(Moving ? TEXT("到位") : TEXT("预览"),W/2,Y+198,Gold,1.02f,true);
+        Box(W/2-17,Y+174,34,4,Jade);
+        Box(W/2-17,Y+226,34,3,Gold);
+        for (int I=0;I<2;++I)
+        {
+            const int Cap=I ? 3 : 5,Now=I ? Puzzle.Small : Puzzle.Large;
+            const int Future=I ? Next.Small : Next.Large, Target=I ? 3 : 4;
+            const float CX=W/2-99+198*I;
+            Box(CX-45,Y+253-Cap*26,90,Cap*26+3,Track);
+            const float Shown=I ? Stream.Small(Puzzle) : Stream.Large(Puzzle);
+            for (int J=0;J<Cap;++J)
+            {
+                const float Top=Y+255-(J+1)*26;
+                const float WetHeight=24*FMath::Clamp(Shown-J,0.f,1.f);
+                Box(CX-42,Top,84,24,FLinearColor(.019,.046,.05));
+                if (WetHeight>0) Box(CX-42,Top+24-WetHeight,84,WetHeight,Jade);
+            }
+            const float Mark=Y+253-Target*26;
+            const bool AtGoal=Now==Target && (!Moving || Future==Now);
+            const auto MarkColor=AtGoal ? Jade : Faint;
+            const float Side=I ? 1.f : -1.f;
+            Box(CX+(I ? 45 : -55),Mark,10,2,MarkColor);
+            Text(FString::Printf(TEXT("目标 %d"),Target),CX+Side*77,Mark-8,MarkColor,1.f,true);
+            const float Line=Y+253-Future*26;
+            Box(CX-(I ? 53 : 45),Line,98,3,Gold);
+            Text(FString::FromInt(Future),CX-Side*62,Line-9,Gold,1.16f,true);
+            const TCHAR* Label=I ? TEXT("小") : TEXT("大");
+            const FString Amount=Moving ? FString::Printf(TEXT("%s杯   %.1f / %d"),Label,Shown,Cap)
+                : FString::Printf(TEXT("%s杯   %d / %d"),Label,Now,Cap);
+            Text(Amount,CX,Y+267,AtGoal ? Jade : Paper,1.22f,true);
+        }
+        const TCHAR* Options[]={TEXT("1  满大杯"),TEXT("2  满小杯"),TEXT("3  空大杯"),TEXT("4  空小杯"),TEXT("5  大倒小"),TEXT("6  小倒大")};
+        for (int I=0;I<6;I++)
+        {
+            Shrine After=Puzzle;
+            const bool Valid=After.Pour(I+1);
+            const bool Focus=!Menu.ResetPending && (Moving ? Stream.Key : Menu.Selection)==I+1;
+            const float CX=X+80+100*I;
+            Box(CX-47,Bottom+13,94,34,Focus && Valid ? Gold : Valid ? Track : Ink);
+            if (Focus && !Valid) Box(CX-47,Bottom+45,94,2,Gold);
+            Text(Options[I]+(R->Pad.UsingPad ? 3 : 0),CX,Bottom+20,Focus && Valid ? Ink : Valid ? Paper : Faint,1.01f,true);
+        }
+        FString Note;
+        if (Moving) Note=FString::Printf(TEXT("%s    ·    大杯 %d 格    小杯 %d 格"),
+            Stream.Key ? Options[Stream.Key-1]+3 : TEXT("两杯复位"),Next.Large,Next.Small);
+        else if (Menu.ResetPending) Note=TEXT("确定要倒空两杯，重新开始吗？");
+        else if (!Changes)
+        {
+            const bool Big=Menu.Selection==1 || Menu.Selection==3 ||
+                (Menu.Selection==5 ? Puzzle.Large==0 : Menu.Selection==6 && Puzzle.Small!=0);
+            const int Level=Big ? Puzzle.Large : Puzzle.Small;
+            Note=FString::Printf(TEXT("%s杯已%s，换一个操作"),Big ? TEXT("大") : TEXT("小"),Level ? TEXT("满") : TEXT("空"));
+        }
+        else Note=FString::Printf(TEXT("%s%s    ·    大杯 %d 格    小杯 %d 格"),
+            Menu.Suggested ? TEXT("提示    ") : TEXT("预览    "),Options[Menu.Selection-1]+3,Next.Large,Next.Small);
+        Text(Note,W/2,Y+309,Changes ? Gold : Faint,1.13f,true);
+        const TCHAR* Keys=Moving ? (Stream.Leave ? TEXT("水流停止后离开") : TEXT("Esc   完成本步后离开")) :
+            Menu.ResetPending ? TEXT("E 确认复位     Esc 取消") : R->Pad.UsingPad ?
+            TEXT("方向键选择    E 确认    0 复位    Tab 离开") :
+            TEXT("方向键选择    E 确认    H 提示一步    0 复位    Esc 离开");
+        Text(Keys,W/2,Bottom+63,Paper,1.06f,true);
+        return;
+    }
     const auto At=R->GetActorLocation();
     const bool Low=Routes(R->Progress).MainGate;
     const auto& U=R->Below;
@@ -7253,69 +7397,12 @@ void ACourtHUD::DrawHUD()
     if (!R->SaveFailed && !R->LastMark && !R->Reading && !R->Measuring && !Low)
         Text(TEXT("F9   载入旅程"),W-140,H-52,Paper,1.1f,true);
     if (R->Passage>0) Box(0,0,W,H,FLinearColor(.008,.033,.042,R->Passage*1.94f));
-    if (R->Reading || R->Measuring)
+    if (R->Reading)
     {
         Box(0,0,W,H,FLinearColor(.002,.012,.018,.62));
         const float X=W/2-330,Y=H/2-220;
         Box(X,Y,660,440,Ink);
         Box(X,Y,660,3,Gold);
-        if (R->Measuring)
-        {
-            const auto& Menu=R->CupMenu;
-            Shrine Next=Puzzle;
-            const bool Changes=Next.Pour(Menu.ResetPending ? 0 : Menu.Selection);
-            Text(TEXT("双 杯 引 水"),W/2,Y+20,Gold,1.9f,true);
-            Text(TEXT("大留四，小盈盏    ·    倒水至一杯空或另一杯满"),W/2,Y+66,Paper,1.15f,true);
-            Text(TEXT("当前"),W/2,Y+145,Jade,1.02f,true);
-            Text(TEXT("预览"),W/2,Y+198,Gold,1.02f,true);
-            Box(W/2-17,Y+174,34,4,Jade);
-            Box(W/2-17,Y+226,34,3,Gold);
-            for (int I=0;I<2;++I)
-            {
-                const int Cap=I ? 3 : 5,Now=I ? Puzzle.Small : Puzzle.Large;
-                const int Future=I ? Next.Small : Next.Large, Target=I ? 3 : 4;
-                const float CX=X+180+300*I;
-                Box(CX-62,Y+253-Cap*26,124,Cap*26+3,Track);
-                for (int J=0;J<Cap;++J)
-                    Box(CX-59,Y+255-(J+1)*26,118,24,J<Now ? Jade : FLinearColor(.019,.046,.05));
-                const float Mark=Y+253-Target*26;
-                const auto MarkColor=Now==Target ? Jade : Faint;
-                Box(CX-73,Mark,11,2,MarkColor);
-                Text(FString::Printf(TEXT("目标 %d"),Target),CX-96,Mark-8,MarkColor,1.f,true);
-                const float Line=Y+253-Future*26;
-                Box(CX-62,Line,132,3,Gold);
-                Text(FString::FromInt(Future),CX+82,Line-9,Gold,1.16f,true);
-                Text(FString::Printf(TEXT("%s杯   %d / %d"),I ? TEXT("小") : TEXT("大"),Now,Cap),CX,Y+267,Now==Target ? Jade : Paper,1.22f,true);
-            }
-            const TCHAR* Options[]={TEXT("1  满大杯"),TEXT("2  满小杯"),TEXT("3  空大杯"),TEXT("4  空小杯"),TEXT("5  大倒小"),TEXT("6  小倒大")};
-            for (int I=0;I<6;I++)
-            {
-                Shrine After=Puzzle;
-                const bool Valid=After.Pour(I+1);
-                const bool Focus=!Menu.ResetPending && Menu.Selection==I+1;
-                const float CX=X+80+100*I;
-                Box(CX-47,Y+307,94,34,Focus && Valid ? Gold : Valid ? Track : Ink);
-                if (Focus && !Valid) Box(CX-47,Y+339,94,2,Gold);
-                Text(Options[I]+(R->Pad.UsingPad ? 3 : 0),CX,Y+314,Focus && Valid ? Ink : Valid ? Paper : Faint,1.01f,true);
-            }
-            FString Note;
-            if (Menu.ResetPending) Note=TEXT("确定要倒空两杯，重新开始吗？");
-            else if (!Changes)
-            {
-                const bool Big=Menu.Selection==1 || Menu.Selection==3 ||
-                    (Menu.Selection==5 ? Puzzle.Large==0 : Menu.Selection==6 && Puzzle.Small!=0);
-                const int Level=Big ? Puzzle.Large : Puzzle.Small;
-                Note=FString::Printf(TEXT("%s杯已%s，换一个操作"),Big ? TEXT("大") : TEXT("小"),Level ? TEXT("满") : TEXT("空"));
-            }
-            else Note=FString::Printf(TEXT("%s%s    ·    大杯 %d 格    小杯 %d 格"),
-                Menu.Suggested ? TEXT("提示    ") : TEXT("预览    "),Options[Menu.Selection-1]+3,Next.Large,Next.Small);
-            Text(Note,W/2,Y+356,Changes ? Gold : Faint,1.13f,true);
-            const TCHAR* Keys=Menu.ResetPending ? TEXT("E 确认复位     Esc 取消") : R->Pad.UsingPad ?
-                TEXT("方向键选择    E 确认    0 复位    Tab 离开") :
-                TEXT("方向键选择    E 确认    H 提示一步    0 复位    Esc 离开");
-            Text(Keys,W/2,Y+397,Paper,1.06f,true);
-        }
-        else
         {
             if (R->ShowPages)
             {

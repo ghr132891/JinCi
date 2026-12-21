@@ -69,6 +69,11 @@ void ACourtRunner::DeepTest(float Dt)
     case 3:
         {
             constexpr int Solution[]={1,5,4,5,1,5};
+            if (CupMenu.Stream.Active())
+            {
+                if (Puzzle.Solved() || GalleryFlow>0 || !Measuring) Fail();
+                break;
+            }
             if (TestInput<14 && Measuring)
             {
                 const int Expected=Solution[TestInput-8];
@@ -76,9 +81,9 @@ void ACourtRunner::DeepTest(float Dt)
                 {
                     CupMenu.Hint(Puzzle);
                     if (!CupMenu.Suggested || CupMenu.Selection!=Expected) { Fail(); return; }
-                    Pour(CupMenu.Accept());
+                    if (!CupMenu.Stream.Start(Puzzle,CupMenu.Accept())) { Fail(); return; }
                 }
-                else Pour(Expected);
+                else if (!CupMenu.Stream.Start(Puzzle,Expected)) { Fail(); return; }
                 ++TestInput;
                 break;
             }

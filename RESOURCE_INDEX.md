@@ -31,6 +31,8 @@
 | 邑姜 终战 首领 Boss | 区分战斗阶段、造型与动画 | `Design/03-敌人与首领.md#5.3　阶段时序` `Art/Sanctum.md#1.45　邑姜之影 · 澄漪` `Source/JinCi/YiJiangPose.h` | 内部，图板另核 |
 | 关卡 白盒 动线 谜题 水位 | 先核对玩家路径与机关约束，再定位白盒 | `Design/02-关卡与谜题.md#1　总图和玩家动线` `Design/02-关卡与谜题.md#3　机关、水位与三处高差` `Content/Maps/L_FishPond.umap` | 内部 |
 | B2 量水台 双杯 杯量 复位 单步提示 双杯引水 | 复核地下水宫的杯量规则、最短提示、预览和键盘确认 | `Design/地宫遭遇开发说明.md#双杯引水` `Source/JinCi/Resonance.h` `Source/JinCi/Court.cpp` | 内部 |
+| 流盏 铜杯水位 双杯水面 杯体容积 双杯动画 | 核对 B2 铜杯内壁剖面和水位材质，区分南院演示与地宫机关 | `Source/JinCi/BowlProfile.h` `Tools/liuzhan_import.py` `Source/JinCi/WaterPalace.cpp` | 内部 |
+| 流盏复测 双杯验收 | 逐帧复测六次水位变化和结算时机 | `Design/地宫遭遇开发说明.md#流盏实机复测` `Tools/liuzhan_study.sh` `Tools/liuzhan_check.py` | 内部 |
 | 引泉回廊 B2水面 回廊水面 廊漪 回廊灯影 地宫积水 | 核对 B2 浅水波纹、室内灯影和退水高度 | `Design/地宫遭遇开发说明.md#引泉回廊的水面` `Tools/yinqu_water.py` `Source/JinCi/WaterPalace.cpp` | 内部 |
 | 操作 输入 镜头 | 追踪输入和相机行为 | `Design/01-角色与操作.md#输入与镜头` `Source/JinCi/WayfarerInput.cpp` | 内部 |
 | 存档 读档 恢复 坏档 | 按恢复规则查存取逻辑和回归路线，使用隔离测试槽 | `Design/04-界面存档与表现.md#数据与恢复` `Source/JinCi/Expedition.cpp` `Source/JinCi/ArchiveRoute.cpp` | 内部 |

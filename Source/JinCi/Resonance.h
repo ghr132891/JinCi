@@ -175,9 +175,50 @@ struct Shrine
     }
 };
 
+// One clock drives the HUD and the physical bowls while the encounter is paused.
+// Store only settled integer amounts in Shrine, including on the winning move.
+struct CupStream
+{
+    int Key=-1, EndLarge=0, EndSmall=0;
+    float Time=0, Duration=0;
+    bool Leave=false;
+    bool Active() const { return Key>=0; }
+    bool Start(const Shrine& State,int Action)
+    {
+        Shrine End=State;
+        if (Active() || !End.Pour(Action)) return false;
+        Key=Action;
+        EndLarge=End.Large;
+        EndSmall=End.Small;
+        Time=0;
+        Leave=false;
+        const int A=State.Large-EndLarge,B=State.Small-EndSmall;
+        Duration=.24f+.06f*std::max(std::max(A,-A),std::max(B,-B));
+        return true;
+    }
+    float Fraction() const
+    {
+        if (!Active()) return 0;
+        const float T=Time/Duration;
+        return T*T*(3.f-2.f*T);
+    }
+    float Large(const Shrine& State) const { return State.Large+(EndLarge-State.Large)*Fraction(); }
+    float Small(const Shrine& State) const { return State.Small+(EndSmall-State.Small)*Fraction(); }
+    int Step(float Dt)
+    {
+        if (!Active() || Dt<=0) return -1;
+        Time+=Dt;
+        if (Time<Duration) return -1;
+        const int Action=Key;
+        Key=-1;
+        return Action;
+    }
+};
+
 // Transient UI only. Save games contain the two settled amounts, never a preview.
 struct CupGuide
 {
+    CupStream Stream;
     int Selection=1;
     bool Suggested=false, ResetPending=false;
     void Select(int Key)

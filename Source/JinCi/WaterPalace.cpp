@@ -6,6 +6,7 @@
 #include "Components/PoseableMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Resonance.h"
+#include "BowlProfile.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -435,6 +436,11 @@ void AWaterPalace::BuildGallery()
 {
     const auto O=Palace::Second;
     Room(2,1500,1600);
+    UMaterialInterface* Waterline=nullptr;
+#if !UE_BUILD_SHIPPING
+    if (!FParse::Param(FCommandLine::Get(),TEXT("JinCiOldLiuzhan")))
+#endif
+        Waterline=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Pujing/M_Liuzhan.M_Liuzhan"));
     for (int S : {-1,1})
     {
         Box(O+FVector(1060*S,0,-8),{520,1610,56},Limestone,true);
@@ -449,8 +455,23 @@ void AWaterPalace::BuildGallery()
         Decor(Seal,O+FVector(540*S,0,0),90,.86);
         Decor(Lantern,O+FVector(540*S,0,80),90,.68);
         Decor(Tide,O+FVector(S*565,0,18),0,1.35);
-        Decor(Cup,O+Palace::Cups+FVector(132*S,-138,20),90,S==1 ? .88 : 1.16);
+        const FVector Foot=O+Palace::Cups+FVector(132*S,-138,20);
+        const double Size=S==1 ? .88 : 1.16;
+        auto* Bowl=Make(Cup);
+        Bowl->SetWorldTransform(FTransform(FRotator(0,90,0),Foot,FVector(Size)));
+        // Only these two cups. The same mesh also represents the B3 reward.
+        if (Waterline && Bowl->GetNumMaterials()==4 &&
+            GetNameSafe(Bowl->GetMaterial(2))==TEXT("M_Ritual_Inlay") &&
+            GetNameSafe(Bowl->GetMaterial(3))==TEXT("M_Pilgrim_Lacquer"))
+        {
+            auto* Surface=UMaterialInstanceDynamic::Create(Waterline,this);
+            Surface->SetVectorParameterValue(TEXT("Bowl"),FLinearColor(Foot.X,Foot.Y,Foot.Z,Size));
+            Bowl->SetMaterial(2,Surface);
+            Bowl->SetMaterial(3,Surface);
+            BowlWater[S==1 ? 1 : 0]=Surface;
+        }
     }
+    UE_LOG(LogTemp,Display,TEXT("JC_LIUZHAN bowls=%d"),int(BowlWater[0]!=nullptr)+int(BowlWater[1]!=nullptr));
     Balcony(O,255);
     Decor(Arch,O+FVector(0,-1350,20),90,1.02);
     Decor(Arch,O+FVector(0,1340,20),-90);
@@ -669,7 +690,8 @@ void AWaterPalace::ShowStudyWater(bool Show)
 #endif
 
 void AWaterPalace::Refresh(int Floor,bool Exposed,bool Collected,const JinCi::Shrine& Puzzle,
-                           const JinCi::Undercurrent& Sounds,float Now,float Flow,float CarHeight)
+                           const JinCi::Undercurrent& Sounds,float Now,float Flow,float CarHeight,
+                           const JinCi::CupStream* Stream)
 {
     // Keep the landing collision live across teleports. HiddenInGame is independent
     // of the camera blockers' visibility and the lift/reward's own puzzle flags.
@@ -709,7 +731,19 @@ void AWaterPalace::Refresh(int Floor,bool Exposed,bool Collected,const JinCi::Sh
         }
     }
     else if (Chamber==2)
+    {
         Flood->SetWorldTransform(FTransform(FRotator::ZeroRotator,Palace::Second+FVector(0,0,6-35*Flow),FVector(16,16,.12)));
+        const float Fill[]={(Stream ? Stream->Large(Puzzle) : Puzzle.Large)/5.f,
+                            (Stream ? Stream->Small(Puzzle) : Puzzle.Small)/3.f};
+        for (int I=0;I<2;++I)
+        {
+            if (!BowlWater[I] || LastFill[I]==Fill[I]) continue;
+            const double Z=JinCi::BowlProfile::Height(Fill[I]);
+            const double Radius=JinCi::BowlProfile::Radius(Z)+.08;
+            BowlWater[I]->SetVectorParameterValue(TEXT("Level"),FLinearColor(Z,Radius,Fill[I],0));
+            LastFill[I]=Fill[I];
+        }
+    }
     const auto& Boss=Sounds.Foes[5];
     for (int K=0;K<Fan.Num();K++)
     {
@@ -751,7 +785,7 @@ void AWaterPalace::Refresh(int Floor,bool Exposed,bool Collected,const JinCi::Sh
     Marker(0,Exposed,CanalEntry());
     Marker(1,Floor==1,Palace::First+Palace::Branch,.65);
     Marker(2,Floor==2,Palace::Second+Palace::Upstairs);
-    Marker(3,Floor==2 && !Puzzle.Solved(),Palace::Second+Palace::Cups);
+    Marker(3,Floor==2 && !Stream && !Puzzle.Solved(),Palace::Second+Palace::Cups);
     Marker(4,Floor==2 && Flow>=1,Palace::Second+Palace::Descent);
     Marker(5,Floor==3,Palace::Third+Palace::Back);
     Marker(6,Floor==3 && Sounds.Level==0 && Sounds.Drain<=0,Palace::Third+Palace::West);

@@ -5,7 +5,7 @@
 #include "WaterPalace.generated.h"
 
 class UStaticMeshComponent;
-namespace JinCi { struct Shrine; struct Undercurrent; }
+namespace JinCi { struct Shrine; struct Undercurrent; struct CupStream; }
 
 // Floor-local XY displacements use the same orientation as the courtyard.
 namespace Palace
@@ -41,7 +41,8 @@ public:
     bool HasCanalShell() const { return IsValid(CanalShell); }
     double CanalRange() const { return AlignedCanal ? 174. : 194.; }
     void Refresh(int Floor, bool Exposed, bool Collected, const JinCi::Shrine& Puzzle,
-                 const JinCi::Undercurrent& Sounds, float Now, float Flow, float CarHeight);
+                 const JinCi::Undercurrent& Sounds, float Now, float Flow, float CarHeight,
+                 const JinCi::CupStream* Stream=nullptr);
     bool Ready() const;
 #if !UE_BUILD_SHIPPING
     void ShowStudyWater(bool Show);
@@ -89,6 +90,8 @@ private:
     FMireVisual Creature;
     bool MireReady=false;
     Mesh* Wheels[2]={};
+    UMaterialInstanceDynamic* BowlWater[2]={};
+    float LastFill[2]={-1.f,-1.f};
     Mesh *Car=nullptr, *Trim=nullptr;
     Mesh *Pool=nullptr, *Flood=nullptr, *Reward=nullptr, *LightColumn=nullptr;
 };
