@@ -4,6 +4,7 @@
 #include "GameFramework/Actor.h"
 #include "Huimo.h"
 #include "Xinglu.h"
+#include "Luodi.h"
 #include "Shequ.h"
 #include "TempleWalk.generated.h"
 
@@ -42,7 +43,10 @@ public:
     float UpdateChannels(FVector Foot,bool Ground,bool Slow,double Dt);
     float ChannelBoots(FVector Player,const struct FPilgrimVisual& Pose,bool Slow,FVector& Hit,float (&Soak)[2]);
     FString CrossingHint(FVector Player,double Yaw) const;
-    void BrushFans(const struct FPilgrimVisual& Pose,FVector At,double Dt,bool Walking,bool Slow);
+    void BrushFans(const struct FPilgrimVisual& Pose,FVector At,FVector Travel,double Dt,bool Walking,bool Slow);
+#if !UE_BUILD_SHIPPING
+    void StartLeafTake();
+#endif
     const TCHAR* LeafHint() const;
     bool HasChannels() const { return FordWater[0]!=nullptr; }
     const JinCi::FShequ& ChannelAt(int I) const { return Ford[I]; }
@@ -78,6 +82,12 @@ private:
     TArray<FVector2D> FanRoots;
     JinCi::FXinglu LeafSteps;
     void SetRoadFans(UMaterialInterface* Source);
+    UPROPERTY(Transient)
+    TObjectPtr<class UTexture2D> LeafFlight;
+    TArray<JinCi::FLuodi> Landing;
+    bool Airborne=false;
+    int LeafReturn=0;
+    void PublishLeaves();
     JinCi::SpringLesson Demo;
     bool ProfiledWater=false;
     void BuildMeasure();

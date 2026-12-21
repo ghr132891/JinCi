@@ -29,6 +29,9 @@
 | 洄墨 渠尺墨迹 墨线 水痕上行 | 对照浅渠石灰岩湿痕、材质槽和补记后的石面 | `Art/Prelude.md#1.203 洄墨 · 山门渠尺回访` `Source/JinCi/TempleWalk.cpp` `Tools/huimo_import.py` | 内部 |
 | 观尺 渠尺回访 渠尺方位 长按观尺 | 检查山门拓印、方向提示、长按镜头与补记条件 | `Source/JinCi/Huimo.h` `Source/JinCi/FirstSteps.cpp` `Source/JinCi/Court.cpp` | 内部 |
 | 洄墨复测 观尺复拍 | 复测拾取手记、六页与净泉组合、墨痕变动与帧耗 | `Tools/huimo_study.sh` `Tools/huimo_check.py` `Prep/UE59/test_huimo.cpp` | 内部 |
+| 落定 落叶落点 落叶位移 脚步留痕 | 核对石道银杏落地后的位置、转角与再次踩踏范围 | `Art/GardenLife.md#1.214 落定 · 石道叶迹` `Source/JinCi/Luodi.h` `Source/JinCi/Tingqiu.cpp` | 内部 |
+| 叶迹材质 落叶位置表 | 核对叶柄坐标、刚体偏移、风动与运行时位置表采样 | `Tools/luodi_import.py` `Content/Tingwa/M_LuodiFan.uasset` `Source/JinCi/Tingqiu.cpp` | 内部 |
+| 落定复测 叶迹折返 | 复拍轻步与普通步落点，核对往返提示、跳过和性能 | `Tools/xinglu_study.sh` `Tools/xinglu_check.py` `Prep/UE59/test_luodi.cpp` | 内部 |
 | 杏路 石道落叶 渠间银杏 山门扇叶 | 查看第一渠到第二渠间的落叶疏密、卷边、材质和投影 | `Art/GardenLife.md#1.213 杏路 · 渠间落叶` `Source/JinCi/Tingqiu.cpp` `Tools/tingqiu_import.py` | 内部 |
 | 扬叶提示 山门缓行 轻步穿叶 | 核对支撑脚、缓行时连续两步的提示和跳跃不扬叶 | `Source/JinCi/Xinglu.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_xinglu.cpp` | 内部 |
 | 杏路复测 石道风动对照 | 同机位复查无落叶、风动与脚步共同作用和仅风动三种情况 | `Tools/xinglu_study.sh` `Tools/xinglu_check.py` | 内部 |

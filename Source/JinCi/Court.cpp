@@ -3308,7 +3308,7 @@ void ACourtRunner::Pose(float Dt)
             const FVector At=GetActorLocation();
             const float Gain=WalkIn->ChannelBoots(At,Visual,Quiet,Hit,Soak);
             if (Gain>0.f) Sound(Cue::Splash,Hit,Gain);
-            WalkIn->BrushFans(Visual,At,Dt,GetCharacterMovement()->IsMovingOnGround() &&
+            WalkIn->BrushFans(Visual,At,GetVelocity(),Dt,GetCharacterMovement()->IsMovingOnGround() &&
                 GetVelocity().SizeSquared2D()>25.*25. && Spirit.Motion!=MoveKind::Dodge,Quiet);
             if (Prints.IsValid() && JinCiGarden::Variant().Yushi)
             {
@@ -3926,15 +3926,17 @@ void ACourtRunner::TakeProof(float Dt)
     {
         static const bool Timing=FParse::Param(FCommandLine::Get(),TEXT("JinCiXingluTiming"));
         auto* PC=CastChecked<APlayerController>(Controller);
-        const int Frame=TestInput++,Shot=Frame/120,Step=Frame%120;
+        static const bool Luodi=FParse::Param(FCommandLine::Get(),TEXT("JinCiLuodiStudy"));
+        const int Frame=TestInput++,Shot=FMath::Min(6,Frame/120),Step=Frame-Shot*120;
+        const bool Retrace=Shot==6;
         if (!Frame)
         {
             ReturnToStart(true);
             OpenApproach(false);
         }
-        if (!WalkIn || Shot>=6)
+        if (!WalkIn || Frame>=(Luodi ? 900 : 720))
         {
-            UE_LOG(LogTemp,Display,TEXT("JC_XINGLU_END frames=540 pages=%d closed=%d"),Intro.Count(),int(!Reading));
+            UE_LOG(LogTemp,Display,TEXT("JC_XINGLU_END frames=%d pages=%d closed=%d"),Luodi ? 690 : 540,Intro.Count(),int(!Reading));
             FPlatformMisc::RequestExit(false);
             return;
         }
@@ -3942,10 +3944,11 @@ void ACourtRunner::TakeProof(float Dt)
         const double Origin=FXinglu::Origin;
         if (!Step)
         {
+            if (Luodi) WalkIn->StartLeafTake();
             PC->SetViewTarget(this);
             const double Yaw=Side ? 90. : Back ? 180. : 0.;
             const double DX=Side ? -1110. : Back ? 446. : Close ? -242. : -496.;
-            const double DY=Side ? 135. : Close || Back ? -390. : 0.;
+            const double DY=Side ? 135. : Close || Back || Retrace ? -390. : 0.;
             GetCharacterMovement()->StopMovementImmediately();
             SetActorLocationAndRotation({Origin+DX,DY,3695.},FRotator(0,Yaw,0),false,nullptr,ETeleportType::TeleportPhysics);
             PC->SetControlRotation(FRotator(-29,Yaw,0));
@@ -3958,8 +3961,9 @@ void ACourtRunner::TakeProof(float Dt)
             PC->InputKey(FInputKeyEventArgs::CreateSimulated(K,Down ? IE_Pressed : IE_Released,Down ? 1.f : 0.f));
         };
         if (Slow && (Step==26 || Step==115)) Key(EKeys::LeftControl,Step==26);
-        const int Stop=Side ? 109 : Slow ? 110 : Close ? 54 : 79;
+        const int Stop=Retrace ? 77 : Side ? 109 : Slow ? 110 : Close ? 54 : 79;
         if (Step==30 || Step==Stop) Key(Side ? EKeys::A : EKeys::W,Step==30);
+        if (Retrace && (Step==95 || Step==142)) Key(EKeys::S,Step==95);
         if (Shot==3 && (Step==44 || Step==48)) Key(EKeys::SpaceBar,Step==44);
         if (Step<30) return;
         const FVector At=GetActorLocation(),Eye=PC->PlayerCameraManager->GetCameraLocation();

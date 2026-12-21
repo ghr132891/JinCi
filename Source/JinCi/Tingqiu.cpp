@@ -1,6 +1,10 @@
 #include "TempleWalk.h"
 #include "GardenEdition.h"
 #include "PilgrimVisual.h"
+#include "Engine/Texture2D.h"
+#include "Math/Float16Color.h"
+#include "Misc/App.h"
+#include "RHITypes.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "ProceduralMeshComponent.h"
 
@@ -151,8 +155,6 @@ void ATempleWalk::UpdateFans(int Changed)
 
 void ATempleWalk::SetRoadFans(UMaterialInterface* Source)
 {
-    RoadFans=UMaterialInstanceDynamic::Create(Source,this);
-    if (!RoadFans) return;
     ListeningGrove::FFans F;
     F.Stream.Initialize(48173);
     // A broken windrow leads from the ginkgo skirt onto seven raised lanes.
@@ -166,7 +168,13 @@ void ATempleWalk::SetRoadFans(UMaterialInterface* Source)
             if (FVector2D::DistSquared(Root,{X,Y})<32.) return;
         const double Z=Side>538. ? .095 : 1.49;
         FanRoots.Add({X,Y});
+        const int First=F.Mesh.ProcVertexBuffer.Num();
         F.Fan({X,Y,Z},Angle,L);
+        for (int I=First;I<F.Mesh.ProcVertexBuffer.Num();++I)
+        {
+            auto& V=F.Mesh.ProcVertexBuffer[I];
+            V.UV3={V.Position.X-X,V.Position.Y-Y};
+        }
     };
     // Individually curled overlapping fans along the tree side. Progressively
     // smaller groups and larger gaps across the centre of the stone path.
@@ -185,7 +193,44 @@ void ATempleWalk::SetRoadFans(UMaterialInterface* Source)
             Place(U,V,Angle,Length);
         }
     }
-    F.Mesh.SectionLocalBox=F.Mesh.SectionLocalBox.ExpandBy(15.);
+    using Flight=JinCi::FLuodi;
+    if (JinCiGarden::Variant().Luodi && FanRoots.Num()<=Flight::Width)
+    {
+        auto* Finish=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Tingwa/M_LuodiFan.M_LuodiFan"));
+        auto* MID=Finish ? UMaterialInstanceDynamic::Create(Finish,this) : nullptr;
+        TArray<uint8> Blank;
+        Blank.SetNumZeroed(Flight::Width*sizeof(FFloat16Color));
+        auto* Map=MID ? UTexture2D::CreateTransient(Flight::Width,1,PF_FloatRGBA,NAME_None,Blank) : nullptr;
+        if (Map)
+        {
+            Map->SRGB=false;
+            Map->NeverStream=true;
+            Map->Filter=TF_Nearest;
+            Map->AddressX=TA_Clamp;
+            Map->AddressY=TA_Clamp;
+            Map->UpdateResource();
+            MID->SetTextureParameterValue(TEXT("LeafFlight"),Map);
+            if (MID->K2_GetTextureParameterValue(TEXT("LeafFlight"))==Map)
+            {
+                LeafFlight=Map;
+                RoadFans=MID;
+                Source=Finish;
+                Landing.SetNum(FanRoots.Num());
+                // Use one texel for all vertices emitted at the same anchor.
+                int Id=-1;
+                for (auto& V:F.Mesh.ProcVertexBuffer)
+                {
+                    if (Id<0 || V.UV1!=FanRoots[Id]) ++Id;
+                    check(FanRoots.IsValidIndex(Id) && V.UV1==FanRoots[Id]);
+                    V.UV1={(Id+.5)/Flight::Width,.5};
+                }
+                check(Id+1==FanRoots.Num());
+            }
+        }
+    }
+    if (!RoadFans) RoadFans=UMaterialInstanceDynamic::Create(Source,this);
+    if (!RoadFans) return;
+    F.Mesh.SectionLocalBox=F.Mesh.SectionLocalBox.ExpandBy(LeafFlight ? 55. : 15.);
     auto* Cover=NewObject<UProceduralMeshComponent>(this);
     Cover->SetupAttachment(RootComponent);
     Cover->SetRelativeTransform(FTransform(FVector(JinCi::FXinglu::Origin,0,3600.)).GetRelativeTransform(GetActorTransform()));
@@ -202,13 +247,44 @@ void ATempleWalk::SetRoadFans(UMaterialInterface* Source)
         F.Leaves,F.Mesh.ProcIndexBuffer.Num()/3,*Source->GetName(),int(Cover->CastShadow),int(Cover->GetCollisionEnabled()));
 }
 
-void ATempleWalk::BrushFans(const FPilgrimVisual& Pose,FVector At,double Dt,bool Walking,bool Slow)
+void ATempleWalk::PublishLeaves()
+{
+    if (!LeafFlight || !FApp::CanEverRender() || !LeafFlight->GetResource()) return;
+    constexpr int Width=JinCi::FLuodi::Width;
+    constexpr int Pitch=Width*sizeof(FFloat16Color);
+    static const FUpdateTextureRegion2D Region(0,0,0,0,Width,1);
+    auto* Values=new FFloat16Color[Width];
+    for (int I=0;I<Landing.Num();++I)
+    {
+        const auto& P=Landing[I].Now;
+        Values[I]=FFloat16Color(FLinearColor(P.X,P.Y,P.Z,P.Turn));
+    }
+    for (int I=Landing.Num();I<Width;++I) Values[I]=FFloat16Color(FLinearColor::Transparent);
+    LeafFlight->UpdateTextureRegions(0,1,&Region,Pitch,sizeof(FFloat16Color),reinterpret_cast<uint8*>(Values),
+        [](uint8* Bytes,const FUpdateTextureRegion2D*){ delete[] reinterpret_cast<FFloat16Color*>(Bytes); });
+}
+
+#if !UE_BUILD_SHIPPING
+void ATempleWalk::StartLeafTake()
+{
+    if (!LeafFlight) return;
+    for (auto& Leaf:Landing) Leaf={};
+    LeafReturn=0;
+    Airborne=false;
+    LeafSteps={};
+    PublishLeaves();
+}
+#endif
+
+void ATempleWalk::BrushFans(const FPilgrimVisual& Pose,FVector At,FVector Travel,double Dt,bool Walking,bool Slow)
 {
     if (!RoadFans || !(Dt>0.)) return;
     using Road=JinCi::FXinglu;
     int Changed=LeafSteps.Tick(Dt);
     const bool Near=FMath::Abs(At.X-Road::Origin)<633. && At.Y> -1300. && At.Y<571. && FMath::Abs(At.Z-3692.)<5.;
     if (!Near) LeafSteps.Show=0.;
+    if (!LeafSteps.Show) LeafReturn=0;
+    const FVector Direction=Travel.GetSafeNormal2D();
     for (int Foot=0;Foot<2;++Foot)
     {
         FVector Ankle=FVector::ZeroVector;
@@ -218,15 +294,62 @@ void ATempleWalk::BrushFans(const FPilgrimVisual& Pose,FVector At,double Dt,bool
         const FVector2D P(Ankle.X-Road::Origin,Ankle.Y);
         if (!LeafSteps.Strike(Foot,Down,P.X,P.Y)) continue;
         double Gap=58.*58.;
-        for (const auto& Root:FanRoots) Gap=FMath::Min(Gap,FVector2D::DistSquared(Root,P));
+        int Moved=0,Prior=0;
+        for (int I=0;I<FanRoots.Num();++I)
+        {
+            const auto& R=FanRoots[I];
+            if (!LeafFlight)
+            {
+                Gap=FMath::Min(Gap,FVector2D::DistSquared(R,P));
+                continue;
+            }
+            auto& L=Landing[I];
+            const double D=FVector2D::DistSquared(R+FVector2D(L.Now.X,L.Now.Y),P);
+            if (D>=58.*58.) continue;
+            Gap=FMath::Min(Gap,D);
+            if (D<40.*40. && L.Returning(Direction.X,Direction.Y)) ++Prior;
+            if (L.Launch(I,R.X,R.Y,P.X,P.Y,Direction.X,Direction.Y,Slow)) ++Moved;
+        }
         if (Gap>=58.*58.) continue;
         const int Slot=LeafSteps.Kick(P.X,P.Y,Slow);
         Changed|=1<<Slot;
+        if (Moved) Airborne=true;
+        if (Prior>=2 && FMath::Abs(Direction.X)>.7) LeafReturn=Direction.X>0 ? 1 : -1;
+        else if (LeafReturn*Direction.X<=0.) LeafReturn=0;
 #if !UE_BUILD_SHIPPING
+        if (FParse::Param(FCommandLine::Get(),TEXT("JinCiLuodiStudy")))
+            UE_LOG(LogTemp,Display,TEXT("JC_LUODI_CONTACT moved=%d prior=%d back=%d"),Moved,Prior,LeafReturn);
         if (FParse::Param(FCommandLine::Get(),TEXT("JinCiXingluStudy")))
             UE_LOG(LogTemp,Display,TEXT("JC_XINGLU_KICK foot=%d x=%.2f y=%.2f gap=%.2f power=%.2f hint=%d"),
                 Foot,Ankle.X,Ankle.Y,FMath::Sqrt(Gap),LeafSteps.Wave[Slot].Power,LeafSteps.Hint());
 #endif
+    }
+    if (LeafFlight)
+    {
+        if (!Airborne) return;
+        Airborne=false;
+        for (auto& L:Landing)
+        {
+            L.Tick(Dt);
+            Airborne|=L.Flying();
+        }
+        PublishLeaves();
+#if !UE_BUILD_SHIPPING
+        if (!Airborne && FParse::Param(FCommandLine::Get(),TEXT("JinCiLuodiStudy")))
+        {
+            double Far=0.,High=0.;
+            int Marked=0;
+            for (const auto& L:Landing)
+            {
+                const double D=std::hypot(L.Now.X,L.Now.Y);
+                Far=FMath::Max(Far,D);
+                High=FMath::Max(High,L.Now.Z);
+                if (D>1.) ++Marked;
+            }
+            UE_LOG(LogTemp,Display,TEXT("JC_LUODI_SETTLED moved=%d far=%.2f height=%.2f"),Marked,Far,High);
+        }
+#endif
+        return;
     }
     if (!Changed) return;
 #if !UE_BUILD_SHIPPING
@@ -244,6 +367,8 @@ void ATempleWalk::BrushFans(const FPilgrimVisual& Pose,FVector At,double Dt,bool
 
 const TCHAR* ATempleWalk::LeafHint() const
 {
+    if (LeafReturn && LeafSteps.Show>0.)
+        return LeafReturn<0 ? TEXT("踏回旧叶迹  ·  正返回第一渠") : TEXT("踏回旧叶迹  ·  正前往第二渠");
     switch (LeafSteps.Hint())
     {
         case 1: return TEXT("脚步扬起了落叶  ·  按住 Ctrl 缓行");
