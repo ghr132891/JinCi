@@ -268,6 +268,8 @@ class GardenTest(unittest.TestCase):
                 reeds += line(1,"JC_QUANBAI trees=2 guards=8 camera=0")
                 reeds += line(1,"JC_MENBAI trees=4 guards=16 camera=0")
                 reeds += line(1,"JC_TINGBAI trees=2 guards=8 camera=0")
+                reeds += line(1,"JC_RANGBAI trees=2 guards=8 camera=0")
+                reeds += line(1,"JC_RANGBAI_RIND bound=1 slot=0")
                 reeds += line(1,"JC_TOULIN beds=5 base=M_ToulinBark")
         reflection = SHOAL.replace("M_XiliWater", "M_QiuyingWater") + line(1, "JC_QIUYING pools=9 profile=1281x3 material=M_QiuyingWater")
         reflection+=line(1, "JC_JIANYE active=1 beds=10")
@@ -297,6 +299,8 @@ class GardenTest(unittest.TestCase):
         for old,new in (("2106156","2093682"),("guards=8","guards=7"),
                         ("guards=16","guards=15"),("JC_MENBAI","missing"),
                         ("JC_TINGBAI","missing"),("JC_TINGBAI trees=2","JC_TINGBAI trees=1"),
+                        ("JC_RANGBAI trees=2","JC_RANGBAI trees=1"),("JC_RANGBAI_RIND","missing"),
+                        ("JC_RANGBAI_RIND bound=1 slot=0","JC_RANGBAI_RIND bound=1 slot=1"),
                         ("JC_TOULIN beds=5","JC_TOULIN beds=4"),("M_ToulinBark","M_BaiguBark"),
                         ("guards=8 camera=0","guards=8 camera=1"),("JC_QUANBAI","missing")):
             log.write_text(valid.replace(old,new))

@@ -21,4 +21,15 @@ namespace JinCiGarden
     }
 
     inline double CypressScale(int32 Id) { return .69+.06*((Id*3)%7); }
+    inline FTransform CypressPose(int32 Id,bool Taigen)
+    {
+        return FTransform(FRotator(0,137.51*Id,0),CypressPlace(Id,Taigen)+FVector(0,0,3598),
+                          FVector(CypressScale(Id)));
+    }
+
+    // Centimetres in mesh space. Rings 0, 4, 6, 8 and 10 of the 46-sided
+    // Baiyin trunk, averaged in Blender and reflected across Y for UE.
+    inline const FVector RindAxis[]={{.25,-.261,0},{16.96,-2.049,91.84},{50.673,9.041,142.199},
+                                     {65.804,9.153,208.842},{73.993,3.433,292.916}};
+    inline constexpr int32 PondCypresses[]={16,17};
 }

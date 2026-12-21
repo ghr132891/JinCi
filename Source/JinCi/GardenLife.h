@@ -34,7 +34,8 @@ public:
     const TArray<FVector>& GateTrunks() const { return GateAxes; }
     const TArray<FVector>& NorthTrunks() const { return NorthAxes; }
     const TArray<FVector>& CypressAxes() const { return WalkAxes; }
-    void UpdateCypressView(FVector Target);
+    void UpdateCypressView(FVector Target,FVector Eye,FVector ArmEnd);
+    bool HasSightTarget() const { return LastSight.Z>3000.; }
     void UpdateCanopies(FVector Eye,double Fov,bool Enabled);
     void UpdateWalkShadows(FVector Eye,bool Trim);
 #if !UE_BUILD_SHIPPING
@@ -60,6 +61,7 @@ private:
     TObjectPtr<UMaterialInstanceDynamic> SightBark;
     FVector LastSight=FVector::ZeroVector;
     TArray<FVector> WalkAxes,GateAxes,NorthAxes;
+    TArray<FBox> NorthCrowns;
     TArray<int32> WalkCasters,Canopies,ChannelPatches;
     int32 FanPatch=INDEX_NONE;
     FVector CanopyEye=FVector::ZeroVector;

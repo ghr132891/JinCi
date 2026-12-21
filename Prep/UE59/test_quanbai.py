@@ -8,6 +8,20 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class QuanbaiMaterial(unittest.TestCase):
+    def test_rind_mask_is_shared_without_changing_either_original(self):
+        tree = ast.parse((ROOT / "Tools/toulin_bark.py").read_text())
+        code, = [ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign)
+                 and any(isinstance(t, ast.Name) and t.id == "mask" for t in n.targets)]
+        self.assertIn("#if SHADOW_DEPTH_SHADER", code)
+        for folder, old, new in (("Baiyin", "BaiyinRind", "RangbaiRind"),
+                                 ("Baigu", "BaiguBark", "ToulinBark")):
+            root = ROOT / "Content" / folder
+            for marker in (code.encode(), b"SightTarget"):
+                self.assertIn(marker, (root / f"M_{new}.uasset").read_bytes())
+                self.assertNotIn(marker, (root / f"M_{old}.uasset").read_bytes())
+        self.assertIn('+DirectoriesToAlwaysCook=(Path="/Game/Baiyin")',
+                      (ROOT / "Config/DefaultGame.ini").read_text().splitlines())
+
     def test_sight_mask_is_in_installed_material_only(self):
         tree = ast.parse((ROOT / "Tools/quanbai_grove.py").read_text())
         code, = [ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign)

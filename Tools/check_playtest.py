@@ -566,6 +566,12 @@ def inspect_log(name, *markers, zones=("walk", "court")):
         north=re.findall(r"JC_TINGBAI trees=[^\r\n]+",text)
         require(north==["JC_TINGBAI trees=2 guards=8 camera=0"]*len(guards),
                 f"{name} 北院柏树和银杏的树干阻挡或镜头通行异常")
+        mature=re.findall(r"JC_RANGBAI trees=[^\r\n]+",text)
+        require(mature==["JC_RANGBAI trees=2 guards=8 camera=0"]*len(guards),
+                f"{name} 北院两株大柏的树干阻挡或重新入院异常")
+        require(re.findall(r"JC_RANGBAI_RIND [^\r\n]+",text)==
+                ["JC_RANGBAI_RIND bound=1 slot=0"]*text.count("JC_BAIYIN_TREES count="),
+                f"{name} 大柏树皮遮挡材质异常")
         bark=re.findall(r"JC_TOULIN beds=[^\r\n]+",text)
         require(bark==["JC_TOULIN beds=5 base=M_ToulinBark"]*text.count("JC_GARDEN_ZONE zone=walk "),
                 f"{name} 山门和南北两院五组树干的视线材质未正确绑定")

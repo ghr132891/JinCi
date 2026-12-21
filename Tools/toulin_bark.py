@@ -1,4 +1,4 @@
-"""Build a sight-aware sibling of Baigu. The original bark graph stays opaque."""
+"""Build a sight-aware sibling of Baigu or Baiyin, keeping the opaque source."""
 from pathlib import Path
 import sys
 import unreal as u
@@ -35,10 +35,13 @@ float threshold = frac(52.982*frac(dot(pixel,float2(.06711056,.00583715))));
 return step(.001+.998*threshold,edge);
 #endif
 """
-path = '/Game/Baigu/M_ToulinBark'
+params=u.SystemLibrary.get_command_line().lower().split()
+old_tree='-jincirangbai' in params
+source='/Game/Baiyin/M_BaiyinRind' if old_tree else '/Game/Baigu/M_BaiguBark'
+path='/Game/Baiyin/M_RangbaiRind' if old_tree else '/Game/Baigu/M_ToulinBark'
 if not g.al.does_asset_exist(path):
-    assert '-jincitoulinapply' in u.SystemLibrary.get_command_line().lower().split()
-    g.mat = g.al.duplicate_asset('/Game/Baigu/M_BaiguBark', path)
+    assert ('-jincirangbaiapply' if old_tree else '-jincitoulinapply') in params
+    g.mat = g.al.duplicate_asset(source, path)
     assert g.mat and g.mat.get_path_name().startswith(path+'.')
     g.mat.set_editor_property('blend_mode',u.BlendMode.BLEND_MASKED)
     focus = g.node('VectorParameter',-1450,940,parameter_name='SightTarget',
@@ -51,8 +54,9 @@ if not g.al.does_asset_exist(path):
 mat = u.load_asset(path)
 assert mat and not mat.get_editor_property('two_sided')
 assert mat.get_editor_property('blend_mode') == u.BlendMode.BLEND_MASKED
-assert u.load_asset('/Game/Baigu/M_BaiguBark').get_editor_property('blend_mode') == u.BlendMode.BLEND_OPAQUE
-for pin in ('BASE_COLOR','NORMAL','ROUGHNESS','SPECULAR','EMISSIVE_COLOR','OPACITY_MASK'):
+assert u.load_asset(source).get_editor_property('blend_mode') == u.BlendMode.BLEND_OPAQUE
+extra='WORLD_POSITION_OFFSET' if old_tree else 'EMISSIVE_COLOR'
+for pin in ('BASE_COLOR','NORMAL','ROUGHNESS','SPECULAR',extra,'OPACITY_MASK'):
     assert g.mel.get_material_property_input_node(mat,getattr(u.MaterialProperty,'MP_'+pin))
 assert g.mel.get_material_property_input_node(mat,u.MaterialProperty.MP_OPACITY_MASK).get_editor_property('code') == mask
 assert 'SightTarget' in set(map(str,g.mel.get_vector_parameter_names(mat)))

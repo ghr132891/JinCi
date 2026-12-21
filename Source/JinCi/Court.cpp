@@ -5,6 +5,7 @@
 #include "RafterGallery.h"
 #include "GateProcession.h"
 #include "RiverNotes.h"
+#include "CypressSites.h"
 #include "GardenLife.h"
 #include "GardenEdition.h"
 #include "BridgeGuide.h"
@@ -3265,8 +3266,15 @@ void ACourtRunner::Pose(float Dt)
     {
         WalkIn->GuardCypresses(Garden->CypressAxes(),Garden->GateTrunks(),Garden->NorthTrunks());
         const auto* Viewer=Cast<APlayerController>(Controller);
-        Garden->UpdateCypressView(Viewer && Viewer->GetViewTarget()==this && !IsHidden() ?
-            GetActorLocation()+FVector(0,0,20) : FVector::ZeroVector);
+        const FVector Focus=Viewer && Viewer->GetViewTarget()==this && !IsHidden() ?
+            GetActorLocation()+FVector(0,0,20) : FVector::ZeroVector;
+        const FVector Eye=Viewer && Viewer->PlayerCameraManager ? Viewer->PlayerCameraManager->GetCameraLocation() : Focus;
+        // Include the new boom endpoint during a quick turn, even before
+        // CameraManager has published the next view or shortened the arm.
+        const FVector ArmEnd=Focus.Z>3000. ? GetActorLocation()+FVector(0,0,102)+
+            Viewer->GetControlRotation().RotateVector(FVector(-400,84,0)) : Eye;
+        Garden->UpdateCypressView(Focus,Eye,ArmEnd);
+        if (NotesActor) NotesActor->RevealTrunk(Eye,Focus,ArmEnd);
     }
     if (auto* Tips=CypressTips.Get(); Tips && bool(Tips->CastShadow)==PerformanceMode)
         Tips->SetCastShadow(!PerformanceMode);
@@ -3800,10 +3808,12 @@ void ACourtRunner::TakeProof(float Dt)
     }
     static const bool MenbaiStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiMenbaiStudy"));
     static const bool TingbaiStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiTingbaiStudy"));
-    if (MenbaiStudy || TingbaiStudy)
+    static const bool RangbaiStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiRangbaiStudy"));
+    if (MenbaiStudy || TingbaiStudy || RangbaiStudy)
     {
-        static const bool Timing=FParse::Param(FCommandLine::Get(),TingbaiStudy ? TEXT("JinCiTingbaiTiming") : TEXT("JinCiMenbaiTiming"));
-        const TCHAR* Tag=TingbaiStudy ? TEXT("TINGBAI") : TEXT("MENBAI");
+        static const bool Timing=FParse::Param(FCommandLine::Get(),RangbaiStudy ? TEXT("JinCiRangbaiTiming") :
+            TingbaiStudy ? TEXT("JinCiTingbaiTiming") : TEXT("JinCiMenbaiTiming"));
+        const TCHAR* Tag=RangbaiStudy ? TEXT("RANGBAI") : TingbaiStudy ? TEXT("TINGBAI") : TEXT("MENBAI");
         auto* PC=CastChecked<APlayerController>(Controller);
         const int Frame=TestInput++,Shot=Frame/120,Step=Frame%120;
         if (!Frame)
@@ -3820,14 +3830,17 @@ void ACourtRunner::TakeProof(float Dt)
         static const FVector Roots[]={{-30870,-1530,3600},{-27234,-1490,3600},
                                       {-30870,1530,3600},{-27234,1490,3600}};
         static const FVector North[]={{-15058,4740,3600},{-9945,4650,3600}};
-        const bool SideView=TingbaiStudy && Shot>=4;
-        const int Tree=TingbaiStudy ? (Shot<2 ? 1 : Shot%2) : (Shot<2 ? 3 : Shot-2);
-        const FVector Root=TingbaiStudy ? North[Tree] : Roots[Tree];
+        const bool Pond=TingbaiStudy || RangbaiStudy;
+        const bool SideView=Pond && Shot>=4;
+        const int Tree=Pond ? (Shot<2 ? 1 : Shot%2) : (Shot<2 ? 3 : Shot-2);
+        const bool Mature=RangbaiStudy && Shot>=2;
+        const FVector Root=Mature ? JinCiGarden::CypressPlace(JinCiGarden::PondCypresses[Tree],true)+FVector(0,0,3600) :
+            Pond ? North[Tree] : Roots[Tree];
         const double Sign=Root.Y>0 ? 1. : -1.;
         if (!Step)
         {
             PC->SetViewTarget(this);
-            const FVector Start=Root+(SideView ? FVector(38,175,92.15) : FVector(0,-Sign*(Shot<2 ? 1480. : 478.),92.15));
+            const FVector Start=Root+(SideView ? FVector(38,Mature ? 254. : 175.,92.15) : FVector(0,-Sign*(Shot<2 ? 1480. : 478.),92.15));
             GetCharacterMovement()->StopMovementImmediately();
             SetActorLocationAndRotation(Start,FRotator(0,90*Sign,0),false,nullptr,ETeleportType::TeleportPhysics);
             PC->SetControlRotation(FRotator(Shot<2 ? 4 : -11,90*Sign,0));
@@ -3836,15 +3849,21 @@ void ACourtRunner::TakeProof(float Dt)
         }
         if (Shot>=2 && !SideView && Step==30)
         {
-            const auto& Axes=TingbaiStudy ? Garden->NorthTrunks() : Garden->GateTrunks();
+            TArray<FVector> Probes;
+            if (Mature)
+                for (int32 Id:JinCiGarden::PondCypresses)
+                    for (const FVector& P:JinCiGarden::RindAxis)
+                        Probes.Add(JinCiGarden::CypressPose(Id,true).TransformPosition(P));
+            const auto& Axes=Mature ? Probes : Pond ? Garden->NorthTrunks() : Garden->GateTrunks();
             int Hits=0;
-            if (Axes.Num()==(TingbaiStudy ? 10 : 20) && Axes[Tree*5].Equals(Root,.1))
+            if (Axes.Num()==(Pond ? 10 : 20) && Axes[Tree*5].Equals(Root,Mature ? 3. : .1))
                 for (int K=0;K<4;++K)
                 {
                     const int Id=Tree*5+K;
                     const FVector Mid=(Axes[Id]+Axes[Id+1])*.5;
                     FHitResult Hit;
-                    if (GetWorld()->LineTraceSingleByChannel(Hit,Mid-FVector(62,0,0),Mid+FVector(62,0,0),
+                    const FVector Reach(Mature ? 125. : 62.,0,0);
+                    if (GetWorld()->LineTraceSingleByChannel(Hit,Mid-Reach,Mid+Reach,
                         ECC_Pawn,FCollisionQueryParams(NAME_None,false,this)) && Hit.GetActor()==WalkIn &&
                         Cast<UCapsuleComponent>(Hit.GetComponent())) ++Hits;
                 }
@@ -3871,7 +3890,7 @@ void ACourtRunner::TakeProof(float Dt)
             {
                 if (Step==32 || Step==82) Key(EKeys::W,true);
                 if (Step==70 || Step==105) Key(EKeys::W,false);
-                if (Step==70 || Step==82) Key(EKeys::D,Step==70);
+                if (Step==70 || Step==82) Key(Mature && Tree==1 ? EKeys::A : EKeys::D,Step==70);
             }
         }
         if (Step<30) return;
@@ -3879,7 +3898,10 @@ void ACourtRunner::TakeProof(float Dt)
         const FVector Eye=PC->PlayerCameraManager->GetCameraLocation();
         UE_LOG(LogTemp,Display,TEXT("JC_%s_RUN shot=%d step=%d x=%.2f y=%.2f z=%.2f eye=%.2f,%.2f,%.2f"),
             Tag,Shot,Step,Local.X,Local.Y,Local.Z,Eye.X,Eye.Y,Eye.Z);
-        const TCHAR* Folder=TingbaiStudy ? TEXT("Tingbai") : TEXT("Menbai");
+        if (RangbaiStudy)
+            UE_LOG(LogTemp,Display,TEXT("JC_RANGBAI_WINDOW shot=%d step=%d tree=%d branches=%d"),
+                Shot,Step,NotesActor->RevealedTree(),int(Garden->HasSightTarget()));
+        const TCHAR* Folder=RangbaiStudy ? TEXT("Rangbai") : TingbaiStudy ? TEXT("Tingbai") : TEXT("Menbai");
         if (!Timing) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
             FString::Printf(TEXT("%s/%s_%04d.png"),Folder,Folder,Shot*90+Step-30),false,false);
         return;

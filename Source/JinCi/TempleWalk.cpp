@@ -4,6 +4,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "ProfilingDebugging/CsvProfiler.h"
 #include "GardenEdition.h"
+#include "CypressSites.h"
 #include "GardenLife.h"
 #include "DistantRange.h"
 #include "Engine/Texture2D.h"
@@ -521,7 +522,7 @@ void ATempleWalk::GuardCypresses(const TArray<FVector>& Points,const TArray<FVec
     // The walk owns these, so unloading the courtyard releases them even
     // when the cosmetic foliage buffers are kept for a return visit.
     const FTransform Space=GetActorTransform();
-    auto Install=[&](const TArray<FVector>& Axes,bool Entry)
+    auto Install=[&](const TArray<FVector>& Axes,bool Entry,double OldScale=0.)
     {
         int32 Registered=0;
         for (int32 Root=0;Root+4<Axes.Num();Root+=5)
@@ -529,7 +530,8 @@ void ATempleWalk::GuardCypresses(const TArray<FVector>& Points,const TArray<FVec
         {
             const FVector A=Axes[Root+K], B=Axes[Root+K+1];
             const double Height=(Axes[Root+4].Z-Axes[Root].Z)*1.5;
-            const double Radius=Entry ? Height*(.0445-K*.0068) : 18.-K*2.75;
+            constexpr double RindRadii[]={69.,60.,54.,49.};
+            const double Radius=OldScale>0. ? OldScale*RindRadii[K] : Entry ? Height*(.0445-K*.0068) : 18.-K*2.75;
             auto* Bole=NewObject<UCapsuleComponent>(this);
             Bole->SetupAttachment(RootComponent);
             Bole->SetMobility(EComponentMobility::Movable);
@@ -560,6 +562,18 @@ void ATempleWalk::GuardCypresses(const TArray<FVector>& Points,const TArray<FVec
     {
         const int32 Pavilion=Install(North,true);
         UE_LOG(LogTemp,Display,TEXT("JC_TINGBAI trees=2 guards=%d camera=0"),Pavilion);
+    }
+    if (JinCiGarden::Variant().Rangbai)
+    {
+        int32 Large=0;
+        for (int32 Id:JinCiGarden::PondCypresses)
+        {
+            TArray<FVector> Axes;
+            const auto Pose=JinCiGarden::CypressPose(Id,JinCiGarden::Variant().Taigen);
+            for (const FVector& P:JinCiGarden::RindAxis) Axes.Add(Pose.TransformPosition(P));
+            Large+=Install(Axes,false,JinCiGarden::CypressScale(Id));
+        }
+        UE_LOG(LogTemp,Display,TEXT("JC_RANGBAI trees=2 guards=%d camera=0"),Large);
     }
 }
 

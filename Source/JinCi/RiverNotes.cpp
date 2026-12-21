@@ -85,8 +85,15 @@ bool ARiverNotes::Build()
         auto* Tree=Trees[Id]=Make(2);
         // Leave room for the wind displacement at the tips of the boughs.
         if (JinCiGarden::Variant().Baiyin) Tree->SetBoundsScale(1.01f);
-        Tree->SetWorldTransform(FTransform(FRotator(0,137.51*Id,0),
-            JinCiGarden::CypressPlace(Id,JinCiGarden::Variant().Taigen)+FVector(0,0,3598),FVector(JinCiGarden::CypressScale(Id))));
+        Tree->SetWorldTransform(JinCiGarden::CypressPose(Id,JinCiGarden::Variant().Taigen));
+    }
+    if (JinCiGarden::Variant().Rangbai)
+    {
+        RindSlot=Shapes[2]->GetMaterialIndex(TEXT("Rind"));
+        if (RindSlot!=INDEX_NONE)
+            if (auto* Material=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Baiyin/M_RangbaiRind.M_RangbaiRind")))
+                Rind=UMaterialInstanceDynamic::Create(Material,this);
+        UE_LOG(LogTemp,Display,TEXT("JC_RANGBAI_RIND bound=%d slot=%d"),int(Rind!=nullptr),RindSlot);
     }
     int32 Clear=0;
     for (const auto* Tree:Trees)
@@ -94,6 +101,47 @@ bool ARiverNotes::Build()
             ++Clear;
     UE_LOG(LogTemp,Display,TEXT("JC_BAIYIN_TREES count=%d nonblocking=%d"),Id,Clear);
     return Clear==UE_ARRAY_COUNT(Trees);
+}
+
+void ARiverNotes::RevealTrunk(FVector Eye,FVector Target,FVector ArmEnd)
+{
+    if (!Rind) return;
+    // The static cypresses are separate from procedural beds. Keep their
+    // original opaque bark unless the boom passes near a low trunk section.
+    int32 Next=INDEX_NONE;
+    if (Target.Z>3000.)
+    {
+        if (FVector::DistSquared(Eye,Target)>600.*600.) Eye=ArmEnd;
+        for (int32 Id:JinCiGarden::PondCypresses)
+        {
+            const auto& Pose=Trees[Id]->GetComponentTransform();
+            if (FVector::DistSquared2D(Target,Pose.GetLocation())>720.*720.) continue;
+            // Include the edges of the silhouette and use hysteresis at the
+            // edge of the view. The material performs the final per-pixel test.
+            const double Pad=Id==Through ? 90. : 63.;
+            for (const FVector& Local:JinCiGarden::RindAxis)
+            {
+                const FVector Point=Pose.TransformPosition(Local);
+                const double Radius=Pad+JinCiGarden::CypressScale(Id)*(Local.Z<50. ? 92. : 76.);
+                if (FMath::PointDistToSegmentSquared(Point,Eye,Target)<Radius*Radius ||
+                    FMath::PointDistToSegmentSquared(Point,ArmEnd,Target)<Radius*Radius)
+                {
+                    Next=Id;
+                    break;
+                }
+            }
+            if (Next!=INDEX_NONE) break;
+        }
+    }
+    if (Through!=Next)
+    {
+        if (Through!=INDEX_NONE) Trees[Through]->SetMaterial(RindSlot,nullptr);
+        Through=Next;
+        if (Next!=INDEX_NONE) Trees[Next]->SetMaterial(RindSlot,Rind);
+    }
+    if (Through==INDEX_NONE || Target.Equals(LastTarget,.01)) return;
+    Rind->SetVectorParameterValue(TEXT("SightTarget"),FLinearColor(Target.X,Target.Y,Target.Z,0));
+    LastTarget=Target;
 }
 
 FTransform ARiverNotes::PaperPose() const
@@ -117,6 +165,7 @@ void ARiverNotes::Refresh(const JinCi::Prologue& Progress,bool Approach,bool Low
     if (Grove!=Approach)
     {
         Grove=Approach;
+        if (!Grove) RevealTrunk(FVector::ZeroVector,FVector::ZeroVector,FVector::ZeroVector);
         for (auto* Tree:Trees) Show(Tree,Grove);
     }
     const auto D=River::Paper;

@@ -35,6 +35,8 @@ public:
     UStaticMesh* CypressMesh() const { return Shapes.IsValidIndex(2) ? Shapes[2].Get() : nullptr; }
 #endif
     void Refresh(const JinCi::Prologue& Pages,bool Approach,bool Low,float Clock);
+    void RevealTrunk(FVector Eye,FVector Target,FVector ArmEnd);
+    int32 RevealedTree() const { return Through; }
 private:
     UPROPERTY()
     TArray<TObjectPtr<class UStaticMesh>> Shapes;
@@ -42,6 +44,10 @@ private:
     TObjectPtr<class UTexture2D> Prints;
     UPROPERTY()
     TArray<TObjectPtr<class UMaterialInstanceDynamic>> Ink;
+    UPROPERTY(Transient)
+    TObjectPtr<class UMaterialInstanceDynamic> Rind;
+    int32 RindSlot=INDEX_NONE,Through=INDEX_NONE;
+    FVector LastTarget=FVector::ZeroVector;
     int32 Silk=INDEX_NONE;
     uint8 Printed=0;
     using Part=class UStaticMeshComponent;

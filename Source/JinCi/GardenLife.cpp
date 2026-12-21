@@ -53,6 +53,7 @@ namespace JinCiGarden
         FProcMeshSection Section;
         FVector Pivot=FVector::ZeroVector;
         TArray<FVector> BoleAxis;
+        TArray<FBox> SightBounds;
         // Negative UVs label stationary details. -2: rock, -3: loam, -4: petals.
         // Dry leaf U spans [-.9,-.1], keeping it out of wind displacement.
         // Cards and bark always supply explicit coordinates.
@@ -249,6 +250,7 @@ namespace JinCiGarden
                 Batch.ChannelBeds=Batch.ChannelTufts=Batch.ChannelFaces=Batch.ChannelGrains=0;
                 Batch.DetailMeshes.Reset();
                 Batch.BoleAxis.Reset();
+                Batch.SightBounds.Reset();
                 Batch.RootMask=0;
                 Batch.RootFaces=Batch.BadRoots=0;
                 Batch.StillUV=Qingbo ? -1. : 0.;
@@ -4405,8 +4407,12 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
     auto Finish=[&](FLayers& Layers,double Height)
     {
         if (Approach)
+        {
             for (const FVector& Point:Layers[Bark].BoleAxis)
                 (Point.X<-24000. ? GateAxes : Point.Y>0. ? NorthAxes : WalkAxes).Add(Point+FVector(0,0,Height));
+            for (const FBox& Bounds:Layers[Bark].SightBounds)
+                NorthCrowns.Add(Bounds.ShiftBy(FVector(0,0,Height)));
+        }
         Rushes+=Layers[Ground].Rushes;
         Heads+=Layers[Ground].Heads;
         Asters+=Layers[Ground].Asters;
@@ -5117,14 +5123,34 @@ namespace JinCiGarden
             Yard.Pond(-12650,S*(North ? 3970 : 4000),North ? 3610 : 3810,North ? 1570 : 1460);
             Yard.CypressIsland(BankId+6,{-15160+S*91,S*3700,0},1.36,true);
             Yard.CypressIsland(BankId+7,{-10210+S*91,S*3700,0},1.22,false);
+            // The two crowns share one draw batch across the entire pond.
+            // Capture separate bounds before centring or reducing the mesh.
+            int32 FirstBranch=Scratch[Bark].Section.ProcVertexBuffer.Num();
+            int32 FirstSpray=Scratch[Sprays].Section.ProcVertexBuffer.Num();
+            auto MeasureCrown=[&]()
+            {
+                if (!North || !Variant().Rangbai) return;
+                FBox Box(ForceInit);
+                for (ELayer Id:{Bark,Sprays})
+                {
+                    const auto& Points=Scratch[Id].Section.ProcVertexBuffer;
+                    int32& First=Id==Bark ? FirstBranch : FirstSpray;
+                    for (;First<Points.Num();++First) Box+=Points[First].Position;
+                }
+                // Cover the sight mask at the shoulders, wind and the extra
+                // reach just past the player. The shader handles exact edges.
+                if (Box.IsValid) Scratch[Bark].SightBounds.Add(Box.ExpandBy(110.));
+            };
             if (!North && Variant().Baimai)
                 Yard.Tree<true>({-15058,S*4740,0},405,true,true,false,true);
             else
                 Yard.Tree({-15058,S*4740,0},North ? 706 : 405,!North,North ? Variant().Xingshao : Variant().Baishao,
                           false,!North && Variant().Baiyu,North && Variant().Tingbai);
+            MeasureCrown();
             if (North && Variant().Tingbai)
                 Yard.Tree<true>({-9945,4650,0},402,true,false,false,true);
             else Yard.Tree({-9945,S*4650,0},North ? 402 : 640,North);
+            MeasureCrown();
             Yard.Island({-14500,S*4990,0},.92,true);
             Yard.Island({-13340,S*5030,0},1.16);
             Yard.Island({-11550,S*4990,0},1.26,true);
@@ -5407,7 +5433,7 @@ void JinCiGarden::PlantCourt(FFinish Finish)
     }
 }
 
-void AGardenLife::UpdateCypressView(FVector Target)
+void AGardenLife::UpdateCypressView(FVector Target,FVector Eye,FVector ArmEnd)
 {
     if (!SightLeaves || WalkAxes.Num()!=10) return;
     auto Nearby=[&](const TArray<FVector>& Axes)
@@ -5416,7 +5442,18 @@ void AGardenLife::UpdateCypressView(FVector Target)
             if (FVector::DistSquared2D(Target,Axes[I])<=800.*800.) return true;
         return false;
     };
-    if (!Nearby(WalkAxes) && !Nearby(GateAxes) && !Nearby(NorthAxes)) Target=FVector::ZeroVector;
+    if (!Nearby(WalkAxes) && !Nearby(GateAxes))
+    {
+        bool North=Nearby(NorthAxes);
+        if (North && NorthCrowns.Num()==2)
+        {
+            FBox Path(Target,Target);
+            Path+=Eye;
+            Path+=ArmEnd;
+            North=Path.Intersect(NorthCrowns[0]) || Path.Intersect(NorthCrowns[1]);
+        }
+        if (!North) Target=FVector::ZeroVector;
+    }
     if (Target.Equals(LastSight,.01)) return;
     LastSight=Target;
     const FLinearColor Focus(Target.X,Target.Y,Target.Z,0);
