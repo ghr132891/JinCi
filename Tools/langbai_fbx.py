@@ -1,0 +1,41 @@
+"""Run in background Blender after the original Baixi, Xibai and Langbai exports."""
+from pathlib import Path
+
+import bpy
+import numpy as np
+
+root=Path(__file__).resolve().parents[1]/'Saved'
+
+
+def sample(file):
+    assert bpy.ops.import_scene.fbx(filepath=str(root/file),colors_type='LINEAR')=={'FINISHED'}
+    obj,=[o for o in bpy.context.selected_objects if o.type=='MESH']
+    src=obj.data
+
+    def read(seq,key,d=1,t=np.float32):
+        a=np.empty(len(seq)*d,t)
+        seq.foreach_get(key,a)
+        return a.reshape(-1,d) if d>1 else a
+
+    polys=read(src.polygons,'material_index',1,np.int32)
+    loops=read(src.loops,'vertex_index',1,np.int32)
+    points=read(src.vertices,'co',3)
+    colors=read(src.color_attributes[0].data,'color',4)
+    uv=read(src.uv_layers[0].data,'uv',2)
+    assert len(polys)*3==len(loops)==len(uv)==len(colors)
+    assert all(np.isfinite(x).all() for x in (uv,colors,points))
+    wood=np.repeat(polys==0,3)
+    assert len(np.unique(polys))==2 and np.min(colors[~wood,3])==0 and np.max(colors[~wood,3])>.95
+    # Distinct fans can grow from one position. Count vertex indices, not locations.
+    pinned=(~wood)&(colors[:,3]==0)&(np.abs(uv[:,0]-.5)<.001)
+    roots=points[np.unique(loops[pinned])]
+    return np.column_stack([points[loops],uv,colors])[wood],roots
+
+
+for i,old in enumerate(('Xibai/mesh/SM_Xibai_0_0_2.fbx','Baixi/SM_Baixi_1_0.fbx')):
+    a,r=sample(old)
+    b,t=sample(f'Langbai/mesh/SM_Langbai_{i}_0.fbx')
+    assert len(r)==len(t)==384*(4 if not i else 8)
+    assert a.shape==b.shape and np.allclose(a,b,rtol=0,atol=1e-4) and np.allclose(r,t,rtol=0,atol=1e-4)
+    print('JC_LANGBAI_FBX',i,len(r),'anchors, max bark delta',np.max(abs(a-b)),'root delta',np.max(abs(r-t)))
+print('PASS 4608 anchors, bark, UV and vertex dye')

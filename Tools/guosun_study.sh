@@ -2,21 +2,33 @@
 # South gallery running jump, close pass and missed jump recovery.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-[[ $# == 2 && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ && ($2 == views || $2 == timing || $2 == keys) ]] ||
-    { echo 'Usage: bash Tools/guosun_study.sh NEW_LABEL views|timing|keys'; exit 2; }
-base="Saved/Guosun/$1"
-mkdir -p Saved/Guosun
+[[ ($# == 2 || ($# == 3 && $3 == Langbai)) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ &&
+   ($2 == views || $2 == timing || $2 == keys || ($2 == drift && $# == 3)) ]] ||
+    { echo 'Usage: bash Tools/guosun_study.sh NEW_LABEL views|timing|keys [Langbai] or NEW_LABEL drift Langbai'; exit 2; }
+series=${3:-Guosun}
+base="Saved/$series/$1"
+mkdir -p "Saved/$series"
 mkdir "$base"
 ed="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 case "$2" in
     timing) runs=(Base01 New02 New03 Base04) ;;
-    keys) runs=(keys) ;;
+    keys) runs=(keys)
+        if [[ $series == Langbai ]]; then runs+=(drift legacy); fi ;;
     views) runs=(after before) ;;
+    drift) runs=(drift legacy) ;;
 esac
 for run in "${runs[@]}"; do
     if pgrep -x UnrealEditor >/dev/null; then echo "Editor already running"; exit 1; fi
     args=(-JinCiProof -JinCiGuosunStudy "-UserDir=$base/$run")
-    if [[ $run == Base* || $run == before ]]; then args+=(-JinCiOldGuosun); fi
+    if [[ $series == Langbai ]]; then
+        args+=(-JinCiLangbaiStudy)
+        if [[ $run == Base* || $run == before ]]; then args+=(-JinCiOldLangbaiTrees); fi
+        if [[ $run == drift || $run == legacy ]]; then args+=(-JinCiLangbaiDrift); fi
+        if [[ $run == legacy ]]; then args+=(-JinCiOldLangbai); fi
+    else
+        args+=(-JinCiOldLangbai)
+        if [[ $run == Base* || $run == before ]]; then args+=(-JinCiOldGuosun); fi
+    fi
     if [[ $2 == keys ]]; then
         args+=(-JinCiGuosunTiming -nullrhi)
     else

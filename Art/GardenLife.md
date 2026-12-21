@@ -7,6 +7,68 @@
 - **南院**　草穗和浅色花灌木集中于水岸，三座小池外围用山石收边。两杯、石拱门与三块刻度碑前保留操作空间。
 - **主庭院**　以既有古柏为主，只为献殿台脚、廊下与池沿补少量地被，避开桥面和退水区域。
 
+## 1.219 廊柏 · 南廊树冠与乘风落点
+
+从鱼沼西阶按 E 乘风，落地时正对南机关。先看左边伸到木廊外的柏枝，再沿铜羽跑向断口。近枝有向外翻起的侧梢，叶隙之间能看见木质分叉和后方的院墙。参考[晋祠古柏的低枝姿态](Detail.md#实景依据与关卡取舍)，树位、树高和高廊沿用关卡设计。
+
+### 廊柏制作
+
+- [生成器](../Tools/baixi.py)从原始晋祠模型取出[西段四株](../Content/Langbai/SM_Langbai_0_0.uasset)和[中段八株](../Content/Langbai/SM_Langbai_1_0.uasset)。老版本的近枝和后排使用相同的叶扇。新版将廊边朝内且高度在 5.35 至 19 米之间的 634 束枝梢改为一条扭转主梢和三条有折脊的侧梢。其余 3,974 束保留折面与侧扇，省去枝梢外段的一个截面。分配在导出时确定，镜头走近时不换网格。
+- [FBX 回读](../Tools/langbai_fbx.py)逐顶点对照旧模型的树干与木质分枝，几何、UV、颜色最大差均为零。4,608 个叶束的主脉固定点坐标也一致。多束叶子可能共用一个生长位置，按各自的顶点序号计数。UE 回读的模型共 78,596 个三角面，原来为 88,152 个，减少 9,556 个，约 10.8%。
+- [庭院装配](../Source/JinCi/Court.cpp)沿用原有树皮、双面透光的柏隙叶材质、叶尖风动和独立投影。两组模型均无新增碰撞，缺件或材质槽不匹配时保留原有树冠。叶缘仍使用遮罩，近看可辨出部分折面。投影与水中倒影沿用原轮廓，不逐梢更新。
+
+### 乘风实测
+
+旧落点距前方跑道靠水一侧边缘仅约 2 cm。新版把首个风眼的键鼠飞行目标移至 Y = −3500 cm。保持原来 2.25 秒的飞行时间、重力、起跳速度、碰撞面和存档格式。实测落地 Y = −3513.96 cm，离较近的边缘约 3.26 米。默认镜头下可以按住 W 直接助跑。走偏后仍会提示回到廊心。
+
+将镜头向临水一侧偏转 3°，两次都不横移。第 35 步按 E，第 152 步按住 W，第 202 步按空格，第 353 步按 E。旧落点下，第 199 步已经跌出跑道，之后落入深水。新落点下，第 199 步出现起跳提示，第 234 步落到对岸，第 354 步开桥并显示北钟楼目标。先以无渲染进程核对键盘输入，再从同一风眼录制两版各 180 帧的偏航对照。起点及跑出平台前的水平速度一致。新版仍需按空格跳跃和按 E 交互，偏离路线过多仍会落水。
+
+### 廊柏复测
+
+在项目根目录执行。模型已在工程内，平时只需运行实机检查。重建时先导出两组 FBX。如果没有柏隙与西柏旧 FBX，可用同一生成器分别不加参数和加 `--west` 导出到各自的 Saved 目录。导入前先检查现有资产，缺件时把 `-JinCiLangbaiCheck` 替换为 `-JinCiLangbaiApply`，再用检查模式回读。导入器只创建缺失项。
+
+```bash
+B="/Applications/Blender.app/Contents/MacOS/Blender"
+"$B" -b --factory-startup --disable-autoexec Art/JinCi_Detail.blend --python-exit-code 1 -P Tools/baixi.py -- --langbai
+"$B" -b --factory-startup --disable-autoexec --python-exit-code 1 -P Tools/langbai_fbx.py
+ed="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+"$ed" "$PWD/JinCi.uproject" -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail -JinCiLangbaiCheck \
+  -run=pythonscript -script="$PWD/Tools/langbai_import.py" -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+```
+
+开发版加 `-JinCiOldLangbai` 同时回退树冠和落点。只看树冠差异时加 `-JinCiOldLangbaiTrees`。沿用过榫脚本，检查需要 Pillow 与 NumPy，每轮使用新标签。
+
+```bash
+bash Tools/jinci.sh build
+bash Tools/guosun_study.sh Keys01 keys Langbai
+python3 -B Tools/guosun_check.py Saved/Langbai/Keys01 keys --langbai
+bash Tools/guosun_study.sh Drift01 drift Langbai
+python3 -B Tools/guosun_check.py Saved/Langbai/Drift01 drift --langbai
+bash Tools/guosun_study.sh Pair01 views Langbai
+python3 -B Tools/guosun_check.py Saved/Langbai/Pair01 views --langbai
+bash Tools/guosun_study.sh Time01 timing Langbai
+python3 -B Tools/guosun_check.py Saved/Langbai/Time01 timing --langbai
+```
+
+### 廊柏画面与帧耗
+
+两版都从新落点沿同一方向直跑，单独切换树冠，控制角色、相机与光照条件。每版以 30 Hz 输入，录制 345 张 1280 × 800 截图，按 15 帧每秒回放。逐步核对位置、镜头、飞行、跳跃和开桥状态，近景另用同一段移动镜头沿柏枝观察。
+
+第 44 至 112 帧包含南廊站定、助跑和越隙。用每像素 RGB 最大通道差大于 18 统计变化。角色附近窗口（x 410–599，y 370–714）的单帧变化占比最高约 0.19%，右侧鱼沼窗口（x 830–1199，y 168–604）为零。对照可见，左侧冠叶层次变化集中在跑道外，没有挡住铜羽、角色和南机关。窗口比较只覆盖这条路线。
+
+关闭截图和垂直同步，在同一台 Mac 的 UE 5.9 开发版运行四个独立进程。站定、跑跳分别取第 104–175、176–247 步，近景取该段第 40–111 步。每格分别是 GPU 帧时中位数、第 95 百分位和游戏线程 TickActors 耗时中位数，单位为毫秒。
+
+| 运行顺序 | 南廊站定 | 直跑越隙 | 枝梢近景 |
+|---|---|---|---|
+| 原柏林 1 | 19.009 / 21.418 / 0.209 | 19.316 / 21.134 / 0.210 | 11.226 / 13.271 / 0.208 |
+| 廊柏 2 | 19.854 / 21.436 / 0.217 | 19.111 / 20.897 / 0.191 | 10.754 / 12.863 / 0.180 |
+| 廊柏 3 | 18.073 / 19.929 / 0.194 | 19.862 / 21.561 / 0.216 | 11.670 / 13.748 / 0.228 |
+| 原柏林 4 | 19.262 / 21.425 / 0.201 | 18.749 / 21.788 / 0.206 | 11.018 / 12.893 / 0.227 |
+
+两次中位数取平均，GPU 帧时在站定时减少约 0.17 ms，跑跳和近景分别增加约 0.45、0.09 ms。各组变化小于同版两次运行的最大差异，减少三角面尚未带来可复现的提速。跑跳仍未达到稳定 60 帧。
+
+另通过引蒲与过榫键鼠回归、两条通关路线、两进程存读档、四种终战、41 张实机场景检查及 274 项 Python 单元测试。
+
 ## 1.214 落定 · 石道叶迹
 
 沿用[杏路](#1213-杏路--渠间落叶)的晋祠银杏参考、427 片卷边扇叶和原有风动。过去拨开的叶片在半秒左右全部回到原位。现在从第一渠走上左侧石板，走过叶堆，停下后再按 S 原路退回，可以看到叶堆散开后留下的空隙。两脚踏过同一路段仍会改变落点。按住 Ctrl 缓行，叶片只挪动一小段。

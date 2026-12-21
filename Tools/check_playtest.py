@@ -731,6 +731,12 @@ def inspect_west(name,log,*,enabled=True,cezhi=False):
     meshes=re.findall(r"\bJC_XIBAI [^\r\n]+",log)
     keys=[f"Cezhi_0_{side}" if cezhi and i==0 else f"Xibai_0_{side}_{i}"
           for side in (0,1) for i in range(3)]
+    south=re.findall(r"\bJC_LANGBAI [^\r\n]+",log)
+    if south:
+        require(enabled and cezhi and sorted(south)==[
+            f"JC_LANGBAI mesh=SM_Langbai_{i}_0 tips=M_BaixiTips cast=0 collision=0" for i in range(2)],
+            f"{name} 南廊柏林组合异常")
+        keys[keys.index("Xibai_0_0_2")]="Langbai_0_0"
     expected=sorted(f"JC_XIBAI mesh=SM_{key} cast=0 collision=0" for key in keys)
     require(sorted(meshes)==(expected if enabled else []),f"{name} 西柏分区、投影或碰撞异常")
 

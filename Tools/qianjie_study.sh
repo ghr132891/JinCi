@@ -7,7 +7,7 @@ case "${1:---qianjie}" in
     --qianjie) series=Qianjie; study=(-JinCiQianjieStudy -JinCiOldHuitan) ;;
     --huitan) series=Huitan; study=(-JinCiHuitanStudy -JinCiOldYuanjie) ;;
     --yuanjie) series=Yuanjie; study=(-JinCiYuanjieStudy -JinCiOldFengsui) ;;
-    --fengsui) series=Fengsui; study=(-JinCiFengsuiStudy -JinCiOldTaijing) ;;
+    --fengsui) series=Fengsui; study=(-JinCiFengsuiStudy -JinCiOldLangbai -JinCiOldTaijing) ;;
     --taijing) series=Taijing; study=(-JinCiTaijingStudy -JinCiOldYindeng) ;;
     --yindeng) series=Yindeng; study=(-JinCiYindengStudy -JinCiOldFenting) ;;
     --fenting) series=Fenting; study=(-JinCiFentingStudy -JinCiOldZhijin) ;;
@@ -38,8 +38,8 @@ case "${1:---qianjie}" in
     --qingwu) series=Qingwu; study=(-JinCiQingwuStudy -JinCiOldDongbai) ;;
     --dongbai) series=Dongbai; study=(-JinCiDongbaiStudy -JinCiOldYinlin -JinCiOldQingdai) ;;
     --yinlin) series=Yinlin; study=(-JinCiYinlinStudy -JinCiOldQingdai) ;;
-    --qingdai) series=Qingdai; study=(-JinCiQingdaiStudy -JinCiOldCenglu) ;;
-    --cenglu) series=Cenglu; study=(-JinCiCengluStudy -JinCiOldQuanyi) ;;
+    --qingdai) series=Qingdai; study=(-JinCiQingdaiStudy -JinCiOldLangbai -JinCiOldCenglu) ;;
+    --cenglu) series=Cenglu; study=(-JinCiCengluStudy -JinCiOldLangbai -JinCiOldQuanyi) ;;
     --quanyi) series=Quanyi; study=(-JinCiQuanyiStudy -JinCiOldChengyan) ;;
     --chengyan) series=Chengyan; study=(-JinCiChengyanStudy -JinCiOldBaishao) ;;
     --baishao) series=Baishao; study=(-JinCiBaishaoStudy -JinCiVerifyBeds -JinCiOldRongtai) ;;

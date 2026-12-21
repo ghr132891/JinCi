@@ -1693,6 +1693,14 @@ class GardenTest(unittest.TestCase):
         check.inspect_west("old","",enabled=False)
         updated=text.replace("SM_Xibai_0_0_0","SM_Cezhi_0_0").replace("SM_Xibai_0_1_0","SM_Cezhi_0_1")
         check.inspect_west("court",updated,cezhi=True)
+        south=[line(1,f"JC_LANGBAI mesh=SM_Langbai_{i}_0 tips=M_BaixiTips cast=0 collision=0") for i in range(2)]
+        near=updated.replace("SM_Xibai_0_0_2","SM_Langbai_0_0")
+        planted=near+''.join(south)
+        check.inspect_west("court",planted,cezhi=True)
+        for bad in (near,near+south[1],updated+''.join(south),planted+south[0],
+                    planted.replace('M_BaixiTips','M_Bark'),planted.replace('cast=0','cast=1')):
+            with self.assertRaises(ValueError):
+                check.inspect_west("court",bad,cezhi=True)
         for bad in [text,updated+parts[0],updated.replace("SM_Cezhi_0_0","SM_Xibai_0_0_0"),
                     updated.replace("SM_Cezhi_0_1","SM_Cezhi_0_0")]:
             with self.assertRaises(ValueError):

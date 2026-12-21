@@ -5,19 +5,29 @@ import re
 
 import numpy as np
 from PIL import Image
-from check_playtest import require
+from check_playtest import require,inspect_west
 
 RUN=re.compile(r'\[\s*(\d+)\]LogTemp: Display: JC_GUOSUN_RUN shot=(\d) step=(\d+) '
                r'p=([-.,\d]+) eye=([-.,\d]+) v=([-.,\d]+) floor=(\d) gust=(\d) quiet=(\d) '
                r'phase=(\d) trim=(\d) goal=(.*?) hint=([^\r\n]*)')
 
 
-def route(base,name,timing=False):
-    new=name=='after' or name=='keys' or name.startswith('New')
+def route(base,name,timing=False,*,langbai=False,record_drift=False):
+    changed=name in ('after','keys','drift') or name.startswith('New')
+    new=langbai or changed
+    legacy=langbai and name=='legacy'
     text=(base/f'{name}.log').read_text(errors='replace')
     require('LogExit: Exiting.' in text and '-JinCiGuosunStudy' in text and
             not re.search('JC_FAIL|: Error:|Fatal error:|Ensure condition failed|Failed to compile Material|JC_SAVE |JC_LOAD ',text),name)
-    require(('-JinCiOldGuosun' in text)!=new and ('-JinCiGuosunTiming' in text)==(timing or name=='keys'),'variant')
+    require(('-JinCiOldGuosun' in text)!=new and
+            ('-JinCiGuosunTiming' in text)==(timing or (not record_drift and name in ('keys','legacy','drift'))),'variant')
+    require(('-JinCiLangbaiStudy' in text)==langbai,'wrong study')
+    if langbai:
+        require(('-JinCiLangbaiDrift' in text)==(name in ('legacy','drift')) and
+                ('-JinCiOldLangbai' in text.split())==legacy and
+                ('-JinCiOldLangbaiTrees' in text)==(not changed and not legacy),'wind or grove variant')
+        inspect_west(name,text,cezhi=True)
+        require(('JC_LANGBAI mesh=' in text)==changed,'crown replacement')
     require(('JC_GUOSUN material=M_Fengsui leaves=81 tris=26016 collision=0' in text)==new,'mesh')
     require(text.count('JC_FENGSUI_USE upper=0 seconds=2.25 signs=2')==1,'flight')
     events=RUN.findall(text)
@@ -34,8 +44,17 @@ def route(base,name,timing=False):
         def hint(i):
             return rows[i-30][-1]
         if shot==0:
+            landing=-3514 if langbai and not legacy else -3162
             require(np.array_equal(step[gust>0],np.arange(36,104)) and floor[74] and
-                    abs(y[74]+3162)<3 and '乘风上廊' in hint(30),'flight landing')
+                    abs(y[74]-landing)<3 and '乘风上廊' in hint(30),'flight landing')
+            if langbai:
+                require(np.ptp(y[74:122])<.1,'unexpected strafe')
+                angle=np.degrees(np.arctan2(vy[155],vx[155]))
+                require(abs(angle-(3 if name in ('legacy','drift') else 0))<.05,'drift input')
+            if legacy:
+                require(not phase.any() and z[204]<300 and '深水' in hint(340)
+                        and '按 A 移到廊心' in goal(104),'legacy ledge reproduction')
+                continue
             crossing=(step>=204)&(step<234)
             require(np.array_equal(step[(floor==0)&(step>=104)],np.arange(204,234))
                     and -2460<=x[172]<-2210 and x[204]>-1915 and z[crossing].max()>1110
@@ -43,7 +62,8 @@ def route(base,name,timing=False):
             require('开启南侧机关' in hint(340) and np.all(phase==(step>=354))
                     and '北钟楼' in goal(355),'switch')
             if new:
-                require(not hint(36) and '按 A 移到廊心' in goal(104) and '按住 W 助跑' in goal(150)
+                first='按住 W 助跑' if langbai else '按 A 移到廊心'
+                require(not hint(36) and first in goal(104) and '按住 W 助跑' in goal(150)
                         and '现在按空格' not in goal(198) and '现在按空格' in goal(199)
                         and '现在按空格' in goal(202) and '越过断口' in goal(215)
                         and '按 W' in goal(234) and '按 E' in goal(340),'jump instructions')
@@ -68,8 +88,26 @@ def route(base,name,timing=False):
     return runs,text
 
 
-def views(base):
-    pairs=[route(base,s)[0] for s in ('before','after')]
+def wind_drift(base):
+    runs=[]
+    for name in ('legacy','drift'):
+        paths,_=route(base,name,langbai=True,record_drift=True)
+        runs.append(paths[0])
+        for i in range(180):
+            f=base/name/'Saved/Guosun'/f'Guosun_{i:04d}.png'
+            with Image.open(f) as img:
+                require(img.size==(1280,800),'drift resolution')
+                img.verify()
+    a,b=runs
+    require(np.allclose(a[:6,1:12],b[:6,1:12],atol=.05,rtol=0),'different starts')
+    # Once the flight ends the same input should create identical horizontal
+    # velocity up until the old path goes off the edge of the continuation.
+    require(np.allclose(a[75:149,9:11],b[75:149,9:11],atol=.05,rtol=0),'different run input')
+    print('PASS matched 3 degree input, original fall and new crossing')
+
+
+def views(base,*,langbai=False):
+    pairs=[route(base,s,langbai=langbai)[0] for s in ('before','after')]
     for a,b in zip(*pairs):
         require(np.allclose(a[:,1:-1],b[:,1:-1],atol=.05,rtol=0),'camera or trajectory mismatch')
     def frame(name,i):
@@ -79,26 +117,39 @@ def views(base):
     for name in ('before','after'):
         files=(base/name/'Saved/Guosun').glob('Guosun_*.png')
         require(sorted(p.name for p in files)==[f'Guosun_{i:04d}.png' for i in range(345)],'frame count')
+    if langbai:
+        # From touchdown through the far side, check for a branch crossing the
+        # runner or filling the pond side of the view. Ignore the HUD.
+        changed=[]
+        for i in range(44,113):
+            delta=np.abs(frame('after',i)-frame('before',i)).max(axis=2)>18
+            changed.append([delta[370:715,410:600].mean(),delta[168:605,830:1200].mean()])
+        peaks=np.max(changed,axis=0)
+        print('max changed fraction in player and pond windows',peaks.round(5))
+        require(max(peaks)<.035,'check for crown obstruction on the run')
     for label,start in [('land',44),('run',73),('jump',89),('close',211),('return',340)]:
         diffs=[]
         for i in range(start,min(start+6,345)):
             diff=np.abs(frame('after',i)-frame('before',i)).max(axis=2)
-            diffs.append(np.count_nonzero(diff[145:602,20:1260]>18))
+            patch=diff[145:602,20:1260]
+            if langbai and label!='close':
+                patch=diff[130:525,:400]
+            diffs.append(np.count_nonzero(patch>18))
         px=np.median(diffs)
         print(label,'changed pixels',px)
         if label=='return':
             require(px<800,'unexpected difference at checkpoint')
         else:
-            require(px>200,'missing timber trim: '+label)
+            require(px>(1000 if langbai else 200),('missing cypress: ' if langbai else 'missing timber trim: ')+label)
     print('PASS matching views, flight, jump, south switch and recovery')
 
 
-def timings(base):
+def timings(base,*,langbai=False):
     from yuyin_check import read_capture
     reference=None
     print('GPU median / P95 / actor median in ms, alignment, jump, close')
     for name in ('Base01','New02','New03','Base04'):
-        paths,text=route(base,name,True)
+        paths,text=route(base,name,True,langbai=langbai)
         require('Tracing Screenshot' not in text,'profiling with screenshots')
         cols,rows=read_capture(text,user_dir=base/name,expected_frames=550)
         eyes=[]
@@ -121,10 +172,18 @@ def timings(base):
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('base',type=Path)
-    p.add_argument('mode',choices=('keys','views','timing'))
+    p.add_argument('mode',choices=('keys','views','timing','drift'))
+    p.add_argument('--langbai',action='store_true')
     args=p.parse_args()
-    if args.mode=='keys':
-        route(args.base,'keys')
+    if args.mode=='drift':
+        require(args.langbai,'drift requires --langbai')
+        wind_drift(args.base)
+    elif args.mode=='keys':
+        route(args.base,'keys',langbai=args.langbai)
+        if args.langbai:
+            for name in ('legacy','drift'):
+                route(args.base,name,langbai=True)
+            print('PASS 3 degree drift: old bank fall reproduced, new switch reached')
         print('PASS flight, running jump, E switch, Ctrl and R recovery')
     else:
-        (views if args.mode=='views' else timings)(args.base)
+        (views if args.mode=='views' else timings)(args.base,langbai=args.langbai)

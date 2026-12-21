@@ -13,6 +13,7 @@ sys.path.insert(0,str(root/'Tools'))
 import grove_source as g
 
 flags=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
+langbai='--langbai' in flags
 yinlin='--yinlin' in flags
 cengbai='--cengbai' in flags
 assert not (cengbai and yinlin)
@@ -22,6 +23,9 @@ assert not (yunbai and dongbai)
 cezhi='--cezhi' in flags
 west=cezhi or '--west' in flags
 out=root/('Saved/Cengbai/mesh' if cengbai else 'Saved/Yinlin/mesh' if yinlin else 'Saved/Dongbai/mesh' if dongbai else 'Saved/Yunbai/mesh' if yunbai else 'Saved/Cezhi/mesh' if cezhi else 'Saved/Xibai/mesh' if west else 'Saved/Baixi')
+if langbai:
+    assert flags==['--langbai']
+    out=root/'Saved/Langbai/mesh'
 out.mkdir(parents=True,exist_ok=True)
 bpy.ops.object.select_all(action='DESELECT')
 manifest={}
@@ -164,7 +168,7 @@ def sprays(live,face,origin,chord,w,n,span,bend,roll,lift,side,rgb,branch,second
     fork(7,high,length*rand(.29,.45),span*rand(.18,.31),rand(-1.4,1.4))
 
 
-def sprout(live,shade,face,layered=False):
+def sprout(live,shade,face,layered=False,compact=False):
     # Each original leaf is two folded quads. Blender stores their vertices
     # in the reverse of UE winding. Recover the true axis between both rims;
     # the old centre fold was offset below the woody fork.
@@ -200,7 +204,13 @@ def sprout(live,shade,face,layered=False):
             verts.append(spine+arm*(sign*span*u)-n*drop)
             st.append((.5+sign*u,.014+.98*t))
             rgba.append((*(rgb*(.64+.41*t+.05*sign)),t*t))
-    if not layered:
+    if compact:
+        # Keep both folds and the exact joint used by the lateral spur.
+        # Only the intermediate ring between that joint and the tip is omitted.
+        keep=(0,1,2,3,4,5,9,10,11)
+        live.add([verts[i] for i in keep],[(j,j+1,j+4,j+3) for j in (0,1,3,4)],
+                 [st[i] for i in keep],[rgba[i] for i in keep])
+    elif not layered:
         live.add(verts,[(j,j+1,j+4,j+3) for j in (0,1,3,4,6,7)],st,rgba)
 
     # A rolled second fan leaves the midrib at a real angle rather than
@@ -229,6 +239,36 @@ def sprout(live,shade,face,layered=False):
 
 
 for key,pieces in sorted(g.groups.items()):
+    if langbai:
+        if key not in ('Court_0_0','Court_1_0'): continue
+        # Coordinates here are still Blender Y, positive on the south bank.
+        live=Mesh()
+        trees=folds=short=0
+        for p,q,_ in pieces:
+            x,y,_=g.points[p.start:p.start+9].mean(axis=0)
+            if key=='Court_0_0' and (x<-3740 or y<3500): continue
+            trees+=1
+            wood(p,q,live,None)
+            leaves=np.flatnonzero(g.materials[q])+q.start
+            assert len(leaves)==768 and np.all(leaves[1::2]==leaves[::2]+1)
+            for face in leaves[::2]:
+                # Preserve the attachment, shift detail towards reachable
+                # branches below the upper crown and facing the gallery.
+                _,by,bz=g.points[g.loops[g.starts[face]:g.starts[face]+8]].mean(axis=0)
+                front=y<4800 and by<y+40 and 535<bz<1900
+                sprout(live,None,face,layered=front,compact=not front)
+                folds+=int(front)
+                short+=int(not front)
+        name='SM_Langbai_'+key[6:]
+        triangles=live.export(name,False)
+        assert trees==(4 if key=='Court_0_0' else 8) and folds+short==384*trees
+        assert triangles==trees*1970+24*folds+10*short and triangles<7346*trees
+        v=np.asarray(live.verts)*(1,-1,1)
+        assert np.isfinite(v).all() and np.isfinite(live.colors).all()
+        manifest[name]=dict(trees=trees,folded=folds,compact=short,triangles=triangles,
+                            slots=['Bark','Spray'],bounds=[v.min(0).tolist(),v.max(0).tolist()])
+        print('JC_LANGBAI_BAKE',name,manifest[name],flush=True)
+        continue
     if yunbai or dongbai:
         if key in (('Ridge_E0','Ridge_E1') if dongbai else ('West_0','West_1')):
             import yunbai as outer
@@ -270,6 +310,6 @@ for key,pieces in sorted(g.groups.items()):
     dark=shade.export('SM_BaixiShade_'+suffix,True)
     manifest[suffix]=dict(trees=len(pieces),shoots=shoots,wood=wood_count,visible=bright,shade=dark)
     print('JC_BAIXI_BAKE',suffix,manifest[suffix],flush=True)
-assert len(manifest)==(4 if yinlin else 2 if dongbai or yunbai or cezhi else 6)
-assert sum(x['trees'] for x in manifest.values())==(63 if dongbai else 18 if yunbai else 8 if cezhi else 33 if west else 71)
-(out/('parts.json' if dongbai or yunbai or west else 'tiles.json')).write_text(json.dumps(manifest,indent=2)+'\n')
+assert len(manifest)==(4 if yinlin else 2 if langbai or dongbai or yunbai or cezhi else 6)
+assert sum(x['trees'] for x in manifest.values())==(12 if langbai else 63 if dongbai else 18 if yunbai else 8 if cezhi else 33 if west else 71)
+(out/('parts.json' if langbai or dongbai or yunbai or west else 'tiles.json')).write_text(json.dumps(manifest,indent=2)+'\n')

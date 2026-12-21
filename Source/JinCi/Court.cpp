@@ -186,6 +186,23 @@ void ACourtRunner::BeginPlay()
     AActor* Hills=nullptr;
     UStaticMeshComponent *Frame=nullptr,*Doors=nullptr,*Orb=nullptr,*Columns=nullptr;
     UStaticMeshComponent *Beds=nullptr,*GroundCover=nullptr;
+    // Keep the two original shadow proxies and the authored tree positions.
+    // Missing or incompatible assets leave both original crowns in place.
+    UStaticMesh* SouthGrove[2]={};
+    if (JinCiGarden::Variant().LangbaiTrees)
+    {
+        for (int I=0;I<2;++I)
+        {
+            auto* Piece=LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Langbai/SM_Langbai_%d_0"),I));
+            if (!Piece || Piece->GetMaterialIndex(TEXT("Bark"))!=0 || Piece->GetMaterialIndex(TEXT("Spray"))!=1 ||
+                GetNameSafe(Piece->GetMaterial(0))!=TEXT("M_Bark") || GetNameSafe(Piece->GetMaterial(1))!=TEXT("M_BaixiTips"))
+            {
+                SouthGrove[0]=SouthGrove[1]=nullptr;
+                break;
+            }
+            SouthGrove[I]=Piece;
+        }
+    }
     TMap<int32,UStaticMeshComponent*> ReturnSteps;
     UStaticMeshComponent *Walkways=nullptr,*PondFloor=nullptr;
     bool HasBedContact=false, HasArchContact=false;
@@ -321,7 +338,15 @@ void ACourtRunner::BeginPlay()
                     int32 Solid=0;
                     for (auto* Mesh:Tiles)
                     {
+                        if (SouthGrove[0])
+                        {
+                            if (Key==TEXT("0_0") && Tiles.Num()==3 && Mesh==Tiles[2]) Mesh=SouthGrove[0];
+                            if (Key==TEXT("1_0") && Tiles.Num()==1) Mesh=SouthGrove[1];
+                        }
                         auto* Tree=AddTree(Mesh);
+                        if (Mesh==SouthGrove[0] || Mesh==SouthGrove[1])
+                            UE_LOG(LogTemp,Display,TEXT("JC_LANGBAI mesh=%s tips=%s cast=%d collision=%d"),
+                                *Mesh->GetName(),*GetNameSafe(Tree->GetMaterial(1)),int(Tree->CastShadow),int(Tree->GetCollisionEnabled()));
                         CourtDecor.Add(Tree);
                         Solid+=int(Tree->GetCollisionEnabled());
 #if !UE_BUILD_SHIPPING
@@ -2104,7 +2129,11 @@ void ACourtRunner::Use()
              SilkGuide.IsValid() ? TEXT("献殿  ·  循青带出门，向左乘风") : TEXT("献殿  ·  沿左侧青色风场登廊"));
         return;
     case Action::ToWalk: OpenApproach(true); return;
-    case Action::Lift: Gust({-3300,-3150,900},2.25f); break;
+    case Action::Lift:
+        // The old landing was only two centimetres inside the continuation.
+        // Target the centre of its 680 cm width; keep the existing flight.
+        Gust({-3300,JinCiGarden::Variant().Langbai && !Pad.UsingPad ? Guosun::Centre : -3150.,900},2.25f);
+        break;
     case Action::Switch:
         Apply(Progress,PondAction::SouthMechanism);
         Controller->SetControlRotation(FRotator(-12,90,0));
@@ -2411,6 +2440,8 @@ void ACourtRunner::GuosunRoute(float Dt)
     const int Shot=Frame<390 ? 0 : Frame<540 ? 1 : 2;
     const int Step=Frame-(Shot==0 ? 0 : Shot==1 ? 390 : 540);
     static const bool Timing=FParse::Param(FCommandLine::Get(),TEXT("JinCiGuosunTiming"));
+    static const bool Straight=FParse::Param(FCommandLine::Get(),TEXT("JinCiLangbaiStudy"));
+    static const bool Drift=FParse::Param(FCommandLine::Get(),TEXT("JinCiLangbaiDrift"));
     auto* PC=CastChecked<APlayerController>(Controller);
     if (Frame>=780)
     {
@@ -2430,7 +2461,10 @@ void ACourtRunner::GuosunRoute(float Dt)
     if (Shot==1)
     {
         const double T=FMath::SmoothStep(20.,149.,double(Step));
-        const FVector Lens(-2740.+T*248.,-3200.-T*65.,1120.-90.*T),Point(-2290.+T*81.,-3510.,890.);
+        const FVector Lens=Straight ? FVector(-3480.+T*605.,-3515.-T*88.,1120.+118.*T) :
+            FVector(-2740.+T*248.,-3200.-T*65.,1120.-90.*T);
+        const FVector Point=Straight ? FVector(-2560.+T*188.,-4310.,1310.+64.*T) :
+            FVector(-2290.+T*81.,-3510.,890.);
         if (!Step) ArtCamera(Lens,Point,63);
         else if (auto* Cam=Cast<ACameraActor>(PC->GetViewTarget()))
             Cam->SetActorLocationAndRotation(Lens,(Point-Lens).Rotation());
@@ -2444,7 +2478,8 @@ void ACourtRunner::GuosunRoute(float Dt)
     if (!Shot)
     {
         TapKey(EKeys::E,35,36);
-        TapKey(EKeys::A,123,140);
+        if (!Straight) TapKey(EKeys::A,123,140);
+        if (Drift && Step==125) PC->SetControlRotation(FRotator(-10.,3.,0.));
         TapKey(EKeys::W,152,333);
         TapKey(EKeys::SpaceBar,202,209);
         TapKey(EKeys::E,353,354);
