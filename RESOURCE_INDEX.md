@@ -35,6 +35,9 @@
 | 归莲复测 桥心复拍 莲心读写 | 比较走上莲台、踩踏高度、回到安全点和独立两次启动 | `Tools/guilian_study.sh` `Tools/guilian_check.py` | 内部 |
 | 泥踪 鱼沼退水 池底足迹 残水涟漪 白阶减速 | 检查鱼沼低水位的泥印、水沟波纹、脚掌着地与白阶通行 | `Art/Surfaces.md#1.199 泥踪 · 鱼沼退水后的脚步` `Source/JinCi/SiltTrail.h` `Tools/nizong.py` | 内部 |
 | 泥踪复测 白阶返桥 涉泥验收 | 复拍退水后的缓行、拾取桥墩拓印和返回飞梁，验证足迹随时间消退 | `Tools/nizong_study.sh` `Tools/nizong_check.py` `Tools/nizong_import.py` | 内部 |
+| 门柏 山门柏树 山门柏叶 山门低枝 | 核对山门两株配景柏的侧枝弧线、折面叶簇和视线 | `Art/GardenLife.md#1.205 门柏 · 山门与第一渠` `Source/JinCi/GardenLife.cpp` `Tools/quanbai_grove.py` | 内部 |
+| 山门树干 山门绕树 银杏碰撞 树根挡路 | 检查四株树的轴线、角色阻挡与镜头通行 | `Source/JinCi/TempleWalk.cpp` `Source/JinCi/GardenLife.h` `Source/JinCi/Court.cpp` | 内部 |
+| 门柏复测 山门树木验收 | 实测四株树绕行、近远树冠和旧版开销 | `Tools/menbai_study.sh` `Tools/menbai_check.py` `Prep/UE59/test_garden.py` | 内部 |
 | 泉柏 南院柏树 树干穿模 柏叶遮挡 树干碰撞 | 比较量泉石案后柏树的枝叶和树皮，检查两棵树的主干阻挡与镜头视线 | `Art/GardenLife.md#1.198 泉柏` `Source/JinCi/GardenLife.cpp` `Source/JinCi/TempleWalk.cpp` | 内部 |
 | 泉柏复测 柏树绕行 低枝挡人 | 复测石案交互、低枝视线和绕树路线，核对远近树冠 | `Tools/quanbai_study.sh` `Tools/quanbai_check.py` `Tools/quanbai_grove.py` | 内部 |
 | 树木 柏树 小柏 树干 枝叶 树冠 | 南院柏树分开对照枝干和枝叶，定位实例生成 | `Art/GardenLife.md#1.187 柏脉 · 南院小柏的枝干` `Art/GardenLife.md#1.186 柏羽 · 南院小柏的枝叶` `Source/JinCi/GardenLife.cpp` | 内部 |

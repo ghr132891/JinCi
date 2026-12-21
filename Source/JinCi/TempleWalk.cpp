@@ -514,20 +514,22 @@ ATempleWalk::ATempleWalk()
     }
 }
 
-void ATempleWalk::GuardCypresses(const TArray<FVector>& Points)
+void ATempleWalk::GuardCypresses(const TArray<FVector>& Points,const TArray<FVector>& Gate)
 {
     if (GuardedTrees || Points.Num()!=10) return;
     GuardedTrees=true;
     // The walk owns these, so unloading the courtyard releases them even
     // when the cosmetic foliage buffers are kept for a return visit.
     const FTransform Space=GetActorTransform();
-    int32 Registered=0;
-    for (int32 Tree=0;Tree<2;++Tree)
+    auto Install=[&](const TArray<FVector>& Axes,bool Entry)
     {
+        int32 Registered=0;
+        for (int32 Root=0;Root+4<Axes.Num();Root+=5)
         for (int32 K=0;K<4;++K)
         {
-            const FVector A=Points[Tree*5+K], B=Points[Tree*5+K+1];
-            const double Radius=18.-K*2.75;
+            const FVector A=Axes[Root+K], B=Axes[Root+K+1];
+            const double Height=(Axes[Root+4].Z-Axes[Root].Z)*1.5;
+            const double Radius=Entry ? Height*(.0445-K*.0068) : 18.-K*2.75;
             auto* Bole=NewObject<UCapsuleComponent>(this);
             Bole->SetupAttachment(RootComponent);
             Bole->SetMobility(EComponentMobility::Movable);
@@ -545,8 +547,15 @@ void ATempleWalk::GuardCypresses(const TArray<FVector>& Points)
             if (Bole->IsRegistered() && Bole->GetCollisionResponseToChannel(ECC_Pawn)==ECR_Block &&
                 Bole->GetCollisionResponseToChannel(ECC_Camera)==ECR_Ignore) ++Registered;
         }
+        return Registered;
+    };
+    const int32 South=Install(Points,false);
+    UE_LOG(LogTemp,Display,TEXT("JC_QUANBAI trees=2 guards=%d camera=0"),South);
+    if (Gate.Num()==20)
+    {
+        const int32 Entry=Install(Gate,true);
+        UE_LOG(LogTemp,Display,TEXT("JC_MENBAI trees=4 guards=%d camera=0"),Entry);
     }
-    UE_LOG(LogTemp,Display,TEXT("JC_QUANBAI trees=2 guards=%d camera=0"),Registered);
 }
 
 bool ATempleWalk::Ready() const

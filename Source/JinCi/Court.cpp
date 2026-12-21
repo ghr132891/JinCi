@@ -3241,7 +3241,7 @@ void ACourtRunner::Pose(float Dt)
     else if (Garden) Garden->Refresh(WalkIn!=nullptr,Exterior,PerformanceMode,GetActorLocation(),false);
     if (WalkIn && Garden)
     {
-        WalkIn->GuardCypresses(Garden->CypressAxes());
+        WalkIn->GuardCypresses(Garden->CypressAxes(),Garden->GateTrunks());
         const auto* Viewer=Cast<APlayerController>(Controller);
         Garden->UpdateCypressView(Viewer && Viewer->GetViewTarget()==this && !IsHidden() ?
             GetActorLocation()+FVector(0,0,20) : FVector::ZeroVector);
@@ -3726,6 +3726,81 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
 #if !UE_BUILD_SHIPPING
+    static const bool MenbaiStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiMenbaiStudy"));
+    if (MenbaiStudy)
+    {
+        static const bool Timing=FParse::Param(FCommandLine::Get(),TEXT("JinCiMenbaiTiming"));
+        auto* PC=CastChecked<APlayerController>(Controller);
+        const int Frame=TestInput++,Shot=Frame/120,Step=Frame%120;
+        if (!Frame)
+        {
+            ReturnToStart(true);
+            OpenApproach(false);
+        }
+        if (!WalkIn || !Garden || Shot>=6)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_MENBAI_END frames=540 pages=%d closed=%d"),Intro.Count(),int(!Reading));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        static const FVector Roots[]={{-30870,-1530,3600},{-27234,-1490,3600},
+                                      {-30870,1530,3600},{-27234,1490,3600}};
+        const int Tree=Shot<2 ? 3 : Shot-2;
+        const FVector Root=Roots[Tree];
+        const double Sign=Root.Y>0 ? 1. : -1.;
+        if (!Step)
+        {
+            PC->SetViewTarget(this);
+            const FVector Start=Root+FVector(0,-Sign*(Shot<2 ? 1480. : 478.),92.15);
+            GetCharacterMovement()->StopMovementImmediately();
+            SetActorLocationAndRotation(Start,FRotator(0,90*Sign,0),false,nullptr,ETeleportType::TeleportPhysics);
+            PC->SetControlRotation(FRotator(Shot<2 ? 4 : -11,90*Sign,0));
+            if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=Shot!=1;
+            if (Shot==1) ArtCamera(Root+FVector(-341,-231,175),Root+FVector(0,0,196),61);
+        }
+        if (Shot>=2 && Step==30)
+        {
+            const auto& Axes=Garden->GateTrunks();
+            int Hits=0;
+            if (Axes.Num()==20 && Axes[Tree*5].Equals(Root,.1))
+                for (int K=0;K<4;++K)
+                {
+                    const int Id=Tree*5+K;
+                    const FVector Mid=(Axes[Id]+Axes[Id+1])*.5;
+                    FHitResult Hit;
+                    if (GetWorld()->LineTraceSingleByChannel(Hit,Mid-FVector(62,0,0),Mid+FVector(62,0,0),
+                        ECC_Pawn,FCollisionQueryParams(NAME_None,false,this)) && Hit.GetActor()==WalkIn &&
+                        Cast<UCapsuleComponent>(Hit.GetComponent())) ++Hits;
+                }
+            UE_LOG(LogTemp,Display,TEXT("JC_MENBAI_SWEEP tree=%d hits=%d"),Tree,Hits);
+        }
+        if (Step>=26 && Shot!=1)
+        {
+            Controls(*PC,Dt);
+            auto Key=[PC](FKey Input,bool Down)
+            {
+                PC->InputKey(FInputKeyEventArgs::CreateSimulated(Input,Down ? IE_Pressed : IE_Released,Down ? 1.f : 0.f));
+            };
+            if (!Shot)
+            {
+                if (Step==31 || Step==91) Key(EKeys::W,Step==31);
+            }
+            else
+            {
+                if (Step==32 || Step==82) Key(EKeys::W,true);
+                if (Step==70 || Step==105) Key(EKeys::W,false);
+                if (Step==70 || Step==82) Key(EKeys::D,Step==70);
+            }
+        }
+        if (Step<30) return;
+        const FVector Local=GetActorLocation()-Root;
+        const FVector Eye=PC->PlayerCameraManager->GetCameraLocation();
+        UE_LOG(LogTemp,Display,TEXT("JC_MENBAI_RUN shot=%d step=%d x=%.2f y=%.2f z=%.2f eye=%.2f,%.2f,%.2f"),
+            Shot,Step,Local.X,Local.Y,Local.Z,Eye.X,Eye.Y,Eye.Z);
+        if (!Timing) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+            FString::Printf(TEXT("Menbai/Menbai_%04d.png"),Shot*90+Step-30),false,false);
+        return;
+    }
     static const bool ShequStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiShequStudy"));
     if (ShequStudy)
     {

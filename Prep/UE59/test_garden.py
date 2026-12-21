@@ -264,8 +264,9 @@ class GardenTest(unittest.TestCase):
             body = body.replace("1931890", "2056260" if yeshao else "2004466")
             reeds = reeds.replace("75936", "130176" if yeshao else "148512")
             if yeshao and quanbai:
-                body = body.replace("2056260", "2068734")
+                body = body.replace("2056260", "2093682")
                 reeds += line(1,"JC_QUANBAI trees=2 guards=8 camera=0")
+                reeds += line(1,"JC_MENBAI trees=4 guards=16 camera=0")
         reflection = SHOAL.replace("M_XiliWater", "M_QiuyingWater") + line(1, "JC_QIUYING pools=9 profile=1281x3 material=M_QiuyingWater")
         reflection+=line(1, "JC_JIANYE active=1 beds=10")
         path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (reflection + PAVING + CHENTONG + QUSHI + RUNPO + YUANXING + LUOXING + SHEQU_FAN + SHEQU + GAUGE + ROOTS + reeds + SUIYING + CAST_GUI + ROOFS + LAMPS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
@@ -291,7 +292,8 @@ class GardenTest(unittest.TestCase):
         log=self.log(ROUTE)
         valid=log.read_text()
         check.inspect_log("route",zones=("walk","court"))
-        for old,new in (("2068734","2056260"),("guards=8","guards=7"),
+        for old,new in (("2093682","2068734"),("guards=8","guards=7"),
+                        ("guards=16","guards=15"),("JC_MENBAI","missing"),
                         ("guards=8 camera=0","guards=8 camera=1"),("JC_QUANBAI","missing")):
             log.write_text(valid.replace(old,new))
             with self.assertRaises(ValueError):
@@ -299,6 +301,8 @@ class GardenTest(unittest.TestCase):
         totals=check.canopy_totals(jiebai=True,xingye=True,quanbai=True)
         previous=check.canopy_totals(jiebai=True,xingye=True)
         self.assertEqual(max(totals)[1]-max(previous)[1],2240)
+        gate=check.canopy_totals(jiebai=True,xingye=True,quanbai=True,menbai=True)
+        self.assertEqual(max(gate)[1]-max(totals)[1],4480)
 
     def test_bank_tips(self):
         pads = self.log(ROUTE,quanbai=False).read_text()

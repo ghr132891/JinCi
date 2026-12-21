@@ -1,0 +1,119 @@
+"""Check paired Menbai routes. Only the four trunk approaches may diverge after contact."""
+from pathlib import Path
+import argparse
+import re
+import numpy as np
+from PIL import Image
+from check_playtest import require
+from quanbai_check import beds
+
+EVENT=re.compile(r'\[\s*(\d+)\]LogTemp: Display: JC_MENBAI_RUN shot=(\d) step=(\d+) '
+                 r'x=([-.\d]+) y=([-.\d]+) z=([.\d]+) eye=([-.\d]+),([-.\d]+),([-.\d]+)')
+
+
+def route(base,name,timed=False):
+    new=name.startswith('New') or name in ('after','keys')
+    text=(base/f'{name}.log').read_text(errors='replace')
+    require('LogExit: Exiting.' in text and '-JinCiMenbaiStudy' in text and
+            not re.search('JC_FAIL|: Error:|Fatal error:|Ensure condition failed|Failed to compile Material',text),name)
+    require(('-JinCiOldMenbai' in text)!=new and ('-JinCiMenbaiTiming' in text)==(timed or name=='keys'),
+            'wrong edition')
+    require('JC_SAVE ' not in text and 'JC_LOAD ' not in text,'journey access')
+    require('JC_QUANBAI trees=2 guards=8 camera=0' in text,'south trees')
+    require(('JC_MENBAI trees=4 guards=16 camera=0' in text)==new,'gate guards')
+    require(f'JC_GARDEN_ZONE zone=walk batches=40 triangles={2093682 if new else 2068734} ready=1' in text,
+            'garden geometry')
+    if not timed:
+        require('JC_MENBAI_END frames=540 pages=0 closed=1' in text,'route not finished')
+        require('JC_QUANBAI_SIGHT bound=1' in text,'sight material')
+        require(f'JC_SHUYING bark={216396 if new else 200408} invalid=0' in text,'bark')
+        totals='verts=141120 far=94080 near=188160 bytes=22579200' if new else (
+               'verts=134400 far=89600 near=179200 bytes=21504000')
+        require(f'JC_YUANCUI_CHECK beds=10 {totals}' in text and
+                not re.search(r'JC_YUANCUI_CHECK .+invalid=[1-9]',text),'sprays and LOD')
+        require(len(beds(text))==40,'patch count')
+    result=[]
+    events=EVENT.findall(text)
+    for shot in range(2 if timed else 6):
+        stop=111 if timed and shot==1 else 120
+        rows=[r for r in events if int(r[1])==shot and int(r[2])<stop]
+        require([int(r[2]) for r in rows]==list(range(30,stop)),f'missing frames {shot}')
+        data=np.array(rows,float)
+        result.append(data)
+        require(np.isfinite(data).all(),'nonfinite event')
+        frame,_,step,x,y,z,ex,ey,ez=data.T
+        require(np.max(abs(z-92.15))<1.5,'lost footing')
+        if shot==0:
+            require(y[-1]-y[0]>1050 and y[-1]<-260,'wrong gate approach')
+        if shot==1:
+            require(np.ptp(ey)<.1 and abs(ey[0]-1259)<.1,'inspection camera')
+        if shot<2:
+            continue
+        require(f'JC_MENBAI_SWEEP tree={shot-2} hits={4 if new else 0}' in text,'trunk probe')
+        gap=np.hypot(x,y)
+        require((min(gap)>35 if new else min(gap)<12),'walk through trunk')
+        require(y[-1]*(-1 if shot<4 else 1)>185 and abs(x[-1])>62,'cannot get past tree')
+        print(name,shot-2,'min/final radius cm',round(float(min(gap)),2),round(float(gap[-1]),2))
+    return result,text
+
+
+def views(base):
+    old,first=route(base,'before')
+    new,second=route(base,'after')
+    changed=[i for i,(a,b) in enumerate(zip(beds(first),beds(second))) if a!=b]
+    require(changed==[2,3,14,15],f'unexpected changed patches {changed}')
+    for shot,(a,b) in enumerate(zip(old,new)):
+        end=90 if shot<2 else 24
+        require(np.allclose(a[:end,1:],b[:end,1:],atol=.05,rtol=0),'camera mismatch before trunk')
+    for name in ('before','after'):
+        root=base/name/'Saved/Menbai'
+        require(sorted(p.name for p in root.glob('Menbai_*.png'))==
+                [f'Menbai_{i:04d}.png' for i in range(540)],'incomplete run')
+    def frame(name,i):
+        with Image.open(base/name/'Saved/Menbai'/f'Menbai_{i:04d}.png') as im:
+            require(im.size==(1280,800),'resolution')
+            return np.asarray(im.convert('RGB'),np.int16)
+    for shot in (0,1):
+        changes=[]
+        for i in range(5,90,6):
+            idx=shot*90+i
+            a,b=[frame(name,idx) for name in ('before','after')]
+            diff=abs(a-b).max(axis=2)
+            changes.append(int(np.count_nonzero(diff[126:645,190:1100]>16)))
+        print(shot,'median changed pixels',np.median(changes))
+        require(np.median(changes)>(3500 if shot==0 else 40000),'unchanged canopy')
+    print('PASS paired approach, visible canopy, four trunk sweeps, detours and bed isolation')
+
+
+def timings(base):
+    from yuyin_check import read_capture
+    anchor=None
+    print('GPU median / P95 (ms), gate approach then low boughs')
+    for name in ('Base01','New02','New03','Base04'):
+        runs,text=route(base,name,True)
+        require('Tracing Screenshot' not in text,'capturing during profiling')
+        cols,rows=read_capture(text,user_dir=base/name,expected_frames=236)
+        positions=[]
+        stats=[]
+        for take in runs:
+            sample=[rows[int(i)] for i in take[10:70,0]]
+            positions.extend([[float(r[cols.index('View/Pos'+axis)]) for axis in 'XYZ'] for r in sample])
+            gpu=np.array([float(r[cols.index('GPUTime')]) for r in sample])
+            require(np.isfinite(gpu).all() and np.min(gpu)>0,'GPU counters')
+            stats.extend((np.median(gpu),np.sort(gpu)[56]))
+        if anchor is None:
+            anchor=positions
+        require(np.allclose(anchor,positions,atol=.25,rtol=0),'camera mismatch')
+        print(name,*(round(float(x),3) for x in stats))
+
+
+if __name__=='__main__':
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('base',type=Path)
+    p.add_argument('mode',choices=('views','keys','timing'))
+    a=p.parse_args()
+    if a.mode=='keys':
+        route(a.base,'keys')
+        print('PASS gate approach and four detours')
+    else:
+        (views if a.mode=='views' else timings)(a.base)

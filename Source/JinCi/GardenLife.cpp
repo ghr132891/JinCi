@@ -579,7 +579,7 @@ namespace JinCiGarden
             if (Range) Swap(Leaves.Section,Leaves.DetailMeshes[0]);
         }
 
-        // Six distinct attachment sites on the two segments of the southern
+        // Six distinct attachment sites on the two segments of a detailed
         // cypress spur. Keep the original 3x3 topology for both wind and LOD.
         void CypressTips(FVector P,FVector Base,FVector End,FVector D,FVector Wing,
                          double W,FLinearColor Tint,double Roll,double Bias)
@@ -3145,10 +3145,10 @@ namespace JinCiGarden
         }
 
         // Junipers form low, off-centre shelves. A few golden trees frame the courtyard turns.
-        // Specialize only the south courtyard tree. Other beds keep the
+        // Specialize the gate and south courtyard cypresses. Other beds keep the
         // original curve evaluation, ring spacing and seed sequence.
         template<bool Detailed=false>
-        void Tree(FVector P,double H,bool Pine,bool SplitTips=false,bool OpenCrown=false,bool Feather=false)
+        void Tree(FVector P,double H,bool Pine,bool SplitTips=false,bool OpenCrown=false,bool Feather=false,bool GateTree=false)
         {
             const bool Autumn=Qiuzhi && !Pine;
             const bool GateFan=Autumn && OpenCrown;
@@ -3172,11 +3172,8 @@ namespace JinCiGarden
             };
             // Five centreline samples on the actual generated trunk. Do not
             // derive collision from foliage bounds or consume a second seed.
-            if constexpr (Detailed)
-            {
-                if (Variant().Quanbai)
-                    for (int32 K=0;K<=4;++K) Layer[Bark].BoleAxis.Add(Axis(K/6.));
-            }
+            if ((Detailed && Variant().Quanbai) || GateTree)
+                for (int32 K=0;K<=4;++K) Layer[Bark].BoleAxis.Add(Axis(K/6.));
             const auto Wood=Dye(Pine ? 0x674939 : 0x705442);
             if (Autumn || (Pine && Baigu)) FlutedTrunk<Detailed>(Axis,H,Wood,Phase);
             else if (Linting)
@@ -3249,10 +3246,16 @@ namespace JinCiGarden
                 const FVector Base=Axis((Pine ? .21 : .37)+T*(Pine ? .73 : .57));
                 // The gate tree reaches over the open paving and draws back on
                 // the wall side. Reuse the branch phase to keep the bed seed stable.
-                const double Reach=GateFan ? 1.+.146*D.Y+.105*FMath::Sin(A*3.+Phase) : 1.;
+                const bool GatePine=GateTree && Pine;
+                const double Outward=D.Y*(P.Y<0. ? -1. : 1.);
+                const double Reach=GateFan ? 1.+.146*D.Y+.105*FMath::Sin(A*3.+Phase) :
+                    GatePine ? 1.+.084*Outward+.115*FMath::Sin(2.*A+Phase) : 1.;
                 const double Span=H*Pick(.32,.54)*(1.-.71*T)*Reach;
                 const FVector Bend=Base+D*Span*.46+Up*(Span*.19);
-                const FVector End=Bend+D*Span*.54+Up*(Span*(Pine ? .04 : .42));
+                // Lift the lowest boughs towards the path. Preserve each
+                // tree's phase and all random draws in the rest of the bed.
+                const double LiftTip=GatePine ? .12*(1.-T)*(1.-Outward)+.056*FMath::Cos(3.*A) : 0.;
+                const FVector End=Bend+D*Span*.54+Up*(Span*(Pine ? .04+LiftTip : .42));
                 const FVector Bow=Side(D)*(Span*.089*FMath::Sin(A+Phase));
                 const FVector LimbPath[]={Base,Base+(Bend-Base)*.73+Bow*.75,
                     Bend+(End-Bend)*.31+Bow+Up*(Span*.063),End};
@@ -4394,7 +4397,7 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
     {
         if (Approach)
             for (const FVector& Point:Layers[Bark].BoleAxis)
-                WalkAxes.Add(Point+FVector(0,0,Height));
+                (Point.X<-24000. ? GateAxes : WalkAxes).Add(Point+FVector(0,0,Height));
         Rushes+=Layers[Ground].Rushes;
         Heads+=Layers[Ground].Heads;
         Asters+=Layers[Ground].Asters;
@@ -4453,7 +4456,8 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
                         Pads,*GetNameSafe(Patch->GetMaterial(0)),int32(Patch->GetCollisionEnabled()));
             }
             else if (Approach && I==Sprays && SightLeaves &&
-                     (Patches.Num()==6*LayerCount+Sprays || Patches.Num()==9*LayerCount+Sprays))
+                     (Patches.Num()==6*LayerCount+Sprays || Patches.Num()==9*LayerCount+Sprays ||
+                      (Style.Menbai && (Patches.Num()==Sprays || Patches.Num()==3*LayerCount+Sprays))))
                 Patch->SetMaterial(0,SightLeaves);
             else Patch->SetMaterial(0,Pigments[I==Sprays ? 1 : I==Bark ? 2 : 0]);
             const double CopyStart=FPlatformTime::Seconds();
@@ -5009,8 +5013,11 @@ namespace JinCiGarden
         if (Slot==0 || Slot==3)
         {
             FBed Gate(Scratch,S>0 ? 1121 : 1122);
-            Gate.Tree({-30870,S*1530,0},S>0 ? 635 : 394,S<0);
-            Gate.Tree({-27234,S*1490,0},S>0 ? 406 : 660,S>0,false,S<0 && Variant().Shuxing);
+            const bool Guard=Variant().Menbai;
+            if (Guard && S<0) Gate.Tree<true>({-30870,S*1530,0},394,true,false,false,true,true);
+            else Gate.Tree({-30870,S*1530,0},S>0 ? 635 : 394,S<0,false,false,false,Guard);
+            if (Guard && S>0) Gate.Tree<true>({-27234,S*1490,0},406,true,false,false,true,true);
+            else Gate.Tree({-27234,S*1490,0},S>0 ? 406 : 660,S>0,false,S<0 && Variant().Shuxing,false,Guard);
             Scratch[Grove].FinishFans();
             Gate.Island({-29990,S*1420,0},1.19,true);
             // The paired root beds here and below follow ARiverNotes::Build.
@@ -5321,11 +5328,13 @@ void AGardenLife::PrepareWalk()
             const bool Curved=Variant().Cuiyu;
             const bool Steps=Slot==8 && Variant().Jiebai;
             const bool SpringPine=Slot==9 && Variant().Quanbai;
-            const int32 ExtraFans=Steps ? 840 : (SpringPine || (Slot==6 && Variant().Baishao)) ? 560 : 0;
+            const bool GatePine=(Slot==0 || Slot==3) && Variant().Menbai;
+            const int32 ExtraFans=Steps ? 840 : (SpringPine || GatePine || (Slot==6 && Variant().Baishao)) ? 560 : 0;
             Layers[Sprays].Reserve((Curved ? 10080 : 5040)*Size.Trees+ExtraFans*9,
                 (Curved ? 26880 : 10080)*Size.Trees+ExtraFans*24);
             // The stair bed also contains two sets of buttress roots and closed branch tips.
-            if (SpringPine || (Slot==6 && Variant().Baimai)) Layers[Bark].Reserve(21000,96000);
+            if (GatePine) Layers[Bark].Reserve(Slot==0 ? 33500 : 18000,Slot==0 ? 110000 : 73000);
+            else if (SpringPine || (Slot==6 && Variant().Baimai)) Layers[Bark].Reserve(21000,96000);
             else if (Steps) Layers[Bark].Reserve(18100,78000);
             else Layers[Bark].Reserve((Variant().Baigu ? 4300 : 3200)*Size.Trees+NewSpurs*8+Shoots*16,
                 (Variant().Baigu ? 14500 : 9200)*Size.Trees+NewSpurs*18+Shoots*36);
@@ -5379,9 +5388,13 @@ void JinCiGarden::PlantCourt(FFinish Finish)
 void AGardenLife::UpdateCypressView(FVector Target)
 {
     if (!SightLeaves || WalkAxes.Num()!=10) return;
-    // A 400 cm boom can only intersect these crowns within the south beds.
-    if (FVector::DistSquared2D(Target,WalkAxes[0])>800.*800. &&
-        FVector::DistSquared2D(Target,WalkAxes[5])>800.*800.) Target=FVector::ZeroVector;
+    auto Nearby=[&](const TArray<FVector>& Axes)
+    {
+        for (int I=0;I<Axes.Num();I+=5)
+            if (FVector::DistSquared2D(Target,Axes[I])<=800.*800.) return true;
+        return false;
+    };
+    if (!Nearby(WalkAxes) && !Nearby(GateAxes)) Target=FVector::ZeroVector;
     if (Target.Equals(LastSight,.01)) return;
     LastSight=Target;
     SightLeaves->SetVectorParameterValue(TEXT("SightTarget"),FLinearColor(Target.X,Target.Y,Target.Z,0));

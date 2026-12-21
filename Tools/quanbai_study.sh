@@ -16,7 +16,7 @@ if [[ ${2:-} == --timing ]]; then
     # Same table and running water, no screenshot capture or fixed timestep.
     for sample in Base01 New02 New03 Base04; do
         idle_editor
-        args=(-JinCiCourt -JinCiBench -JinCiQuantingBench -JinCiLiangquanBench)
+        args=(-JinCiOldMenbai -JinCiCourt -JinCiBench -JinCiQuantingBench -JinCiLiangquanBench)
         if [[ $sample == Base* ]]; then args+=(-JinCiOldQuanbai); fi
         log="$base/$sample.log"
         "$ed" "$PWD/JinCi.uproject" /Game/Maps/L_JinCi_Detail -game -DisablePython \
@@ -34,7 +34,7 @@ if [[ ${2:-} == --timing ]]; then
 fi
 for side in after before; do
     idle_editor
-    args=(-JinCiProof -JinCiQuanbaiStudy)
+    args=(-JinCiOldMenbai -JinCiProof -JinCiQuanbaiStudy)
     args+=(-JinCiVerifyBeds)
     if [[ $side == before ]]; then args+=(-JinCiOldQuanbai); fi
     log="$base/$side.log"
