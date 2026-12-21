@@ -4,7 +4,9 @@
 #include "Engine/StaticMeshActor.h"
 #include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
+#include "Engine/World.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "ProceduralMeshComponent.h"
 
 namespace WindEye
@@ -252,6 +254,121 @@ void ACourtRunner::InstallWindSigns(FVector SouthEye,FVector UpperEye)
     }
     for(auto* Part:Old) Part->SetVisibility(false);
     UE_LOG(LogTemp,Display,TEXT("JC_FENGSUI_REPLACED discs=%d arrows=%d path=%d"),Discs,Arrows,PathPieces);
+}
+
+// The original sixteen petals, stone discs and walkable slab stay in place.
+// Follow yuzhao.deck's alternating long and short axes in world centimetres.
+void ACourtRunner::InstallLotusRelief(UStaticMeshComponent* Deck)
+{
+    using namespace WindEye;
+    if (!Deck) return;
+    const int32 Slot=Deck->GetMaterialIndex(TEXT("Metal"));
+    auto* Source=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Yurun/M_GuilianBronze.M_GuilianBronze"));
+    if (!Source || Slot==INDEX_NONE) return;
+    auto* CastMetal=UMaterialInstanceDynamic::Create(Source,this);
+    if (!CastMetal) return;
+    FWeave G;
+    const FLinearColor Lip(.64,.395,.155),Oxide(.046,.142,.112),Edge(.33,.166,.071);
+    // Chased bronze seed cup with a deepened channel catching the patina.
+    G.Band(31,15.35,35,16.25,Lip,255);
+    G.Band(35,16.25,38,14.41,Edge,255);
+    G.Band(41,14.67,45,15.45,Lip,255);
+    G.Band(45,15.45,49,13.93,Edge,255);
+    G.Band(72,14.47,76,15.16,Oxide,255);
+    G.Band(76,15.16,79,14.16,Lip,255);
+    G.Band(80,13.94,82,14.68,Lip,255);
+    G.Band(82,14.68,86,13.22,Edge,255);
+    auto BossAt=[&](FVector At,double Size,double Height)
+    {
+        G.Grid(4,14,[&](double U,double V){
+            const double A=U*UE_DOUBLE_PI*.5;
+            const FVector P=At+Rad(Circle*V)*(Size*(.02+.98*FMath::Sin(A)))+Up*(Height*FMath::Cos(A));
+            G.Put(P,FMath::Lerp(Lip,Edge,U*U),255,{P.X/50.,P.Y/50.});
+        });
+    };
+    BossAt({0,0,14.9},6.1,2.65);
+    for (int J=0;J<8;++J) BossAt(Rad(Circle*J/8.)*20.+Up*14.8,4.85,2.24);
+    for (int J=0;J<16;++J)
+    {
+        const double Angle=J*Circle/16.,Length=295.-39.*(J%2);
+        const FVector D=Rad(Angle),T=Rad(Angle+Circle*.25);
+        // End each pair of veins inside the bronze edge of the original petal.
+        for (int Side:{-1,1})
+        for (int K=0;K<3;++K)
+        {
+            const double Start=101.+K*(Length-164.)*.34;
+            G.Grid(8,4,[&](double U,double V){
+                const double Offset=U*(2.-U)*(11.5+K*3.65)*(J%2 ? .79 : 1.);
+                const double Bend=(2.*V-1.)*1.67*(1.-.93*U);
+                const FVector P=D*(Start+U*(43.-K*3.))+T*(Offset*Side+Bend)+
+                    Up*(12.29+(.84-.33*U)*FMath::Sin(UE_DOUBLE_PI*V));
+                G.Put(P,FMath::Lerp(Edge,Lip,FMath::Sin(UE_DOUBLE_PI*V)),255,{P.X/50.,P.Y/50.});
+            });
+        }
+        // Folded border on the inner band. The gold crest rises just
+        // above the green recess, with chamfered contacts at both ends.
+        G.Grid(16,6,[&](double U,double V){
+            const double R=49.1+23.*U, S=FMath::Sin(UE_DOUBLE_PI*U);
+            const double W=(V*2.-1.)*(.16+6.64*S);
+            const FVector P=D*R+T*W+Up*(14.18+S*(.21+1.2*FMath::Sin(UE_DOUBLE_PI*V)));
+            G.Put(P,FMath::Lerp(Edge,Lip,S),255,{P.X/50.,P.Y/50.});
+        });
+        BossAt(D*360.+Up*7.88,4.75,2.35);
+    }
+    auto* Trim=NewObject<UProceduralMeshComponent>(this);
+    Trim->SetupAttachment(RootComponent);
+    Trim->SetAbsolute(true,true,true);
+    Trim->SetWorldLocation(FVector::ZeroVector);
+    Trim->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Trim->SetCanEverAffectNavigation(false);
+    Trim->SetGenerateOverlapEvents(false);
+    Trim->SetCastShadow(false);
+    Trim->SetVisibility(false);
+    Trim->SetMaterial(0,CastMetal);
+    Trim->SetProcMeshSection(0,G.S);
+    Trim->RegisterComponent();
+    Deck->SetMaterial(Slot,CastMetal);
+    LotusBronze=CastMetal;
+    LotusRelief=Trim;
+    UE_LOG(LogTemp,Display,TEXT("JC_GUILIAN_RELIEF triangles=%d slot=%d bound=%d collision=%d"),
+        G.S.ProcIndexBuffer.Num()/3,Slot,int(Trim->GetMaterial(0)==Deck->GetMaterial(Slot)),
+        int(Trim->GetCollisionEnabled()));
+}
+
+// One smooth convex walking surface following the low crown of the inlay.
+// The original deck collision is at zero, up to 17 cm below the bronze.
+// Keep the ribs, studs and three direction markers out of movement queries.
+void ACourtRunner::InstallLotusSupport()
+{
+    if (!LotusRelief.IsValid()) return;
+    auto* Plinth=GetWorld()->SpawnActor<AActor>();
+    if (!Plinth) return;
+    auto* Skin=NewObject<UProceduralMeshComponent>(Plinth);
+    Plinth->SetRootComponent(Skin);
+    Skin->bUseComplexAsSimpleCollision=false;
+    Skin->bUseAsyncCooking=false;
+    Skin->SetCanEverAffectNavigation(false);
+    Skin->SetGenerateOverlapEvents(false);
+    Skin->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+    Skin->SetCollisionResponseToAllChannels(ECR_Ignore);
+    Skin->SetCollisionResponseToChannel(ECC_Pawn,ECR_Block);
+    Skin->SetCollisionResponseToChannel(ECC_Visibility,ECR_Block);
+    Skin->CanCharacterStepUpOn=ECB_Yes;
+    TArray<FVector> Hull;
+    for (int32 I=0;I<32;++I)
+    {
+        const FVector D=WindEye::Rad(WindEye::Circle*I/32.);
+        for (const auto Ring:{FVector2D(424.,-3.),FVector2D(424.,4.),FVector2D(308.,12.),FVector2D(91.,15.5)})
+            Hull.Add(D*Ring.X+WindEye::Up*Ring.Y);
+    }
+    Skin->AddCollisionConvexMesh(Hull);
+    Skin->RegisterComponent();
+    // The existing court switch enables entries after the bell guards only
+    // at low water and releases the independent actors with this character.
+    Plinth->SetActorEnableCollision(false);
+    CollisionPosts.Add(Plinth);
+    UE_LOG(LogTemp,Display,TEXT("JC_GUILIAN_SUPPORT hull=%d registered=%d"),
+        Hull.Num(),int(Skin->IsRegistered()));
 }
 
 // One static section for the three bronze seals beyond the lotus border.

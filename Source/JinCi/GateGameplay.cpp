@@ -99,7 +99,8 @@ void ACourtRunner::GateStep(float Dt)
         if (!Spirit.Life)
         {
             ReturnToStart(false);
-            Flash(TEXT("回到献殿  ·  已归静的投影保留"));
+            Flash(LotusRest ? TEXT("回到飞梁莲心  ·  已归静的投影保留") :
+                TEXT("回到献殿  ·  已归静的投影保留"));
         }
     }
 }

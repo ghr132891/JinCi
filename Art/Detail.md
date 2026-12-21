@@ -2,6 +2,51 @@
 
 UE 5.9 直接打开 `/Game/Maps/L_JinCi_Detail`。建筑、美术材质和新增贴图在 `/Game/Detail`，沿用的青瓦、木纹、石材等贴图在 `/Game/Courtyard/Textures`。保留这两个目录。初版建筑、材质版和白盒地图可以单独打开。
 
+## 1.200 归莲 · 飞梁莲心
+
+从献殿一侧走向飞梁，原来桥心的铜圈几乎是平的，长短交错的十六片嵌石各有一道直线。原版能在桥心手动保存，但地面旅程只识别献殿等旧落点。现在退水后在莲心脱战站稳，莲实和铜圈会逐渐亮起，提示返回点已更新。莲纹为游戏中的指路与存档标志，形制沿用[鱼沼飞梁](#112-鱼沼飞梁)的游戏模型，未按文物复制。
+
+- [飞梁装饰](../Source/JinCi/Fengsui.cpp)沿用[桥面模型](../Tools/yuzhao.py)里长短交错的十六片嵌石。每片增加三对渐细的侧脉。内圈用低浮雕小瓣围住九颗莲实，外圈菱纹中心嵌入十六枚铜钉。共增加一个可见网格段、13,552 个三角形。退水前不显示浮雕。
+- [青铜材质](../Tools/guilian_import.py)复用石材的细颗粒和大尺度斑驳，分别控制氧化、磨亮的凸缘与车刻细纹。只替换桥面铜槽并与浮雕共享一个动态材质实例。护栏和桥墩的金属材质未改动。
+- 旧桥心的莲台顶面高于平直的行走面。另建一块平滑凸面承托角色，外沿高度 4 厘米，莲心 15.5 厘米。角色不会踩着铜钉逐个起伏。原桥面仍在，摄像机忽略承托面。
+- [站位判定](../Source/JinCi/BridgeGuide.h)要求低水位、桥面高度、距莲心不超过 240 厘米，并通过原有脱战和站稳检查。位于正下方的池底或上方横桥无法激活。返回点亮起代表当前旅程已经记住位置，写盘失败仍会单独提示。
+
+### 归莲存档兼容
+
+[旅程记录](../Source/JinCi/Expedition.cpp)保留旧版 1 至 4 的读取规则。只有保存到莲心的记录采用版本 5，地表位置编号为 3，保留版本 4 的总长度、时间、序号、校验和与双份轮换。读取时仅接受低水位、地表楼层的莲心标志。旧档没有这个标志时沿用原落点。旧版游戏不识别版本 5，会保护新档并提示升级。开发开关 `-JinCiOldGuilian` 可回看原铜面和原平直行走面，仍保留安全点逻辑与存档读取能力。
+
+### 归莲复测
+
+UE 5.9 开发版，Mac Metal。图像检查使用 NumPy 和 Pillow，以下命令均从工程根目录运行。每次换新目录名。读写测试使用随机旅程前缀和独立用户目录，不读取玩家旅程。已提交[材质](../Content/Yurun/M_GuilianBronze.uasset)默认只读检查。仅在材质缺失时给 UE Python 命令行追加 `-JinCiGuilianApply` 生成，再去掉该参数回读。
+
+```bash
+ED="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+"$ED" "$PWD/JinCi.uproject" -JinCiDetail -run=pythonscript -script="$PWD/Tools/guilian_import.py" \
+    -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+bash Tools/jinci.sh build
+bash Tools/guilian_study.sh Walk01 views
+python3 -B Tools/guilian_check.py Saved/Guilian/Walk01 views
+bash Tools/guilian_study.sh Journal01 archive
+python3 -B Tools/guilian_check.py Saved/Guilian/Journal01 archive
+bash Tools/guilian_study.sh Time01 timing
+python3 -B Tools/guilian_check.py Saved/Guilian/Time01 timing
+```
+
+实机对照使用 1280 × 800 分辨率，每秒模拟 30 帧，两组各录制 270 帧。前 90 帧从离桥心 7.8 米处按 W 走上莲台，两组都在编号 48 的帧激活。按 D 横移 213 厘米后按 R 回到中心，角色胶囊中心稳定高度从 92.15 厘米变为 107.65 厘米。两组水平路线的逐帧偏差均在 2 厘米内，跟随镜头随踏面抬高。后两段分别使用相同的近景环绕轨迹和俯视机位，检查铜纹与桥面接缝。
+
+独立旅程先检查池底无法触发桥心返回点，再站到莲台上按 F5 保存一份拓印，取得第二份拓印后自动保存。重启游戏按 E 继续、F8 读手动档、F9 读自动档，依次恢复两份、一份、两份拓印。三次均落在桥心，读档期间没有写回自动档。另核对旧档迁移、两条游玩路线与四种终战分支。
+
+在飞梁中心用跟随镜头采样，1920 × 1080，关闭垂直同步与帧率上限，不截图。每次独立启动记录 220 帧，舍弃前 60 帧。表中耗时单位为毫秒。
+
+| 启动顺序 | 镜头高度（厘米） | 帧耗时中位数 | 帧耗时 P95 | GPU 耗时中位数 |
+| --- | ---: | ---: | ---: | ---: |
+| 旧踏面 1 | 263.61 | 27.01 | 30.90 | 26.61 |
+| 新踏面 2 | 279.11 | 27.30 | 31.50 | 26.86 |
+| 新踏面 3 | 279.11 | 27.27 | 30.79 | 26.60 |
+| 旧踏面 4 | 263.61 | 26.80 | 30.26 | 26.32 |
+
+两次中位数取平均，新版帧耗时增加约 0.38 毫秒，GPU 耗时增加约 0.27 毫秒。镜头随角色抬高 15.5 厘米，取景范围略有变化。数据只反映本机桥心站立时的综合开销，无法单独归因于材质或模型。
+
 ## 实景依据与关卡取舍
 
 - [厦门大学建筑与土木工程学院对圣母殿的分析](https://arch.xmu.edu.cn/info/1161/19204.htm)和[中国古迹遗址保护协会图录](https://icomoschina.org.cn/Upload/File/202108/20210804181048_6645.pdf#page=60)用于核对重檐、柱列和铺作的关系。沿用七开间的正面轮廓，上下檐分开建模。柱头与补间的出挑、昂头轮廓及着色有所区别。

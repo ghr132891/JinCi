@@ -658,6 +658,8 @@ void ACourtRunner::BeginPlay()
             Floodable.Add(PondDisplay(Rails,Lattice));
             Floodable.Add(PondDisplay(Deck,Paving));
             CourtDecor.Append(Floodable);
+            if (JinCiGarden::Variant().Guilian)
+                InstallLotusRelief(Floodable.Last().Get());
             if (JinCiGarden::Variant().Yurun)
             {
                 // All three meshes retain their own wood, paint and bronze slots.
@@ -1057,6 +1059,7 @@ void ACourtRunner::BeginPlay()
         Post->SetActorLocation((I<2 ? Court::Guardian[I] : Court::Columns[I-2])+FVector(0,0,86));
         CollisionPosts.Add(Post);
     }
+    InstallLotusSupport();
     PalaceActor=GetWorld()->SpawnActor<AWaterPalace>();
     PalaceActor->Build(Frame && Deck && JinCiGarden::Variant().Yindeng,
         ReturnFlights.Num()==4 && JinCiGarden::Variant().Yingui,
@@ -1908,6 +1911,7 @@ void ACourtRunner::ReturnToStart(bool Reset)
     {
         ElapsedPlay=0;
         BookGeneration=0;
+        LotusRest=false;
         SelectedPage=-1;
         Intro=Prologue{};
         Crown=Canopy{};
@@ -1947,7 +1951,9 @@ void ACourtRunner::ReturnToStart(bool Reset)
     UpdateSilt(0,false);
     GetCharacterMovement()->StopMovementImmediately();
     const bool Mid = Progress.Phase==PondPhase::CrossingOpen;
-    SetActorLocationAndRotation(Mid ? Court::South+FVector(0,0,100) : FVector(-4200,0,520),
+    const bool Centre=LotusRest && Progress.Phase==PondPhase::Exposed;
+    const FVector Home=Centre ? FVector(0,0,LotusRelief.IsValid() ? 110. : 96.) : FVector(-4200,0,520);
+    SetActorLocationAndRotation(Mid ? Court::South+FVector(0,0,100) : Home,
         FRotator(0,Mid ? 90 : 0,0),false,nullptr,ETeleportType::TeleportPhysics);
     Controller->SetControlRotation(FRotator(-14,Mid ? 90 : 0,0));
     UE_LOG(LogTemp,Display,TEXT("JC_RETURN phase=%d"),int32(Progress.Phase));
@@ -2322,6 +2328,11 @@ void ACourtRunner::UpdatePieces()
         Place(3*I+2,Visible && B.Warning>0, Base+FVector(0,0,24),0,.25+2.95*B.Warning/1.20);
     }
     const bool Low=Routes(Progress).MainGate;
+    if (auto* Relief=LotusRelief.Get())
+    {
+        const bool Show=Low && !WalkIn && !Hall && !Gallery && !Depth();
+        if (Relief->IsVisible()!=Show) Relief->SetVisibility(Show);
+    }
     if (auto* Marks=BridgeInlays.Get())
     {
         const bool Show=Low && !WalkIn && !Hall && !Gallery && !Depth();
@@ -2842,6 +2853,27 @@ void ACourtRunner::Advance(float Dt)
     }
 }
 
+void ACourtRunner::UpdateLotusRest()
+{
+    if (Progress.Phase!=PondPhase::Exposed || WalkIn)
+    {
+        LotusRest=false;
+        return;
+    }
+    const FVector At=GetActorLocation();
+    if (LotusRest)
+    {
+        // Reaching the offering hall again supersedes the bridge checkpoint.
+        if (FVector::DistSquared2D(At,River::Home)<=360.*360. &&
+            FMath::Abs(At.Z-90.-River::Home.Z)<45. && AtRest()) LotusRest=false;
+        return;
+    }
+    if (!BridgeGuide::OnLotus(Progress,At.X,At.Y,At.Z) || !AtRest()) return;
+    LotusRest=true;
+    Flash(TEXT("飞梁莲心  ·  返回点已更新"),1.65f);
+    UE_LOG(LogTemp,Display,TEXT("JC_GUILIAN_REST x=%.1f y=%.1f z=%.1f"),At.X,At.Y,At.Z);
+}
+
 bool ACourtRunner::AtRest() const
 {
     const auto* Movement=GetCharacterMovement();
@@ -3184,6 +3216,15 @@ void ACourtRunner::Pose(float Dt)
     }
     if (auto* Tips=CypressTips.Get(); Tips && bool(Tips->CastShadow)==PerformanceMode)
         Tips->SetCastShadow(!PerformanceMode);
+    if (auto* Bronze=LotusBronze.Get())
+    {
+        const float Next=FMath::FInterpConstantTo(LotusLight,LotusRest ? 1.f : 0.f,Dt,2.2f);
+        if (Next!=LotusLight)
+        {
+            LotusLight=Next;
+            Bronze->SetScalarParameterValue(TEXT("ReturnSeal"),LotusLight);
+        }
+    }
     Visual.SetCloak(Cloak && Equipped);
     Visual.Animate(Dt,GetVelocity().Size2D(),GetCharacterMovement()->IsFalling(),
         Spirit.Phase(MoveKind::Dodge),Spirit.Phase(MoveKind::Seal),Spirit.Phase(MoveKind::Echo),
@@ -3356,6 +3397,7 @@ void ACourtRunner::Tick(float Dt)
         }
         if (!Boss.ReplayOnly) ElapsedPlay+=Dt;
         Advance(Dt);
+        UpdateLotusRest();
     }
     if (GamepadTest) PadRoute(*PC);
     else if (ArchiveTest) ArchiveStep(*PC);
@@ -3639,6 +3681,64 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
 #if !UE_BUILD_SHIPPING
+    static const bool GuilianStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiGuilianStudy"));
+    if (GuilianStudy)
+    {
+        const int Frame=TestInput++,Shot=Frame/120,Step=Frame%120;
+        auto* PC=CastChecked<APlayerController>(Controller);
+        if (Shot>=3)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_GUILIAN_END frames=270 rest=%d"),int(LotusRest));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        if (!Frame)
+        {
+            ReturnToStart(true);
+            Bells[0].Clean(100); Bells[1].Clean(100);
+            Progress.Phase=PondPhase::Exposed;
+            Drain=Court::Duration;
+            Sync();
+            PC->SetViewTarget(this);
+            SetActorLocationAndRotation({-780,0,100},FRotator::ZeroRotator,false,nullptr,ETeleportType::TeleportPhysics);
+            PC->SetControlRotation(FRotator(-25,0,0));
+        }
+        if (!Step && Shot)
+        {
+            SetActorLocationAndRotation({-925,0,100},FRotator::ZeroRotator,false,nullptr,ETeleportType::TeleportPhysics);
+            GetCharacterMovement()->StopMovementImmediately();
+            if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+            if (Shot==1) ArtCamera({-270,-140,174},{18,0,12},55);
+            else ArtCamera({-582,-34,1450},{64,0,0},56);
+        }
+        if (!Shot)
+        {
+            if (Step>=32) Controls(*PC,Dt);
+            auto Key=[&](FKey K,bool Down)
+            {
+                PC->InputKey(FInputKeyEventArgs::CreateSimulated(K,Down ? IE_Pressed : IE_Released,Down ? 1.f : 0.f));
+            };
+            if (Step==31 || Step==74) Key(EKeys::W,Step==31);
+            if (Step==86 || Step==100) Key(EKeys::D,Step==86);
+            if (Step==103 || Step==104) Key(EKeys::R,Step==103);
+        }
+        if (Step<30) return;
+        const int Id=Shot*90+Step-30;
+        if (Shot==1)
+        {
+            auto* Lens=CastChecked<ACameraActor>(PC->GetViewTarget());
+            const FVector Eye(-270.,-140.+280.*(Step-30)/89.,174.);
+            Lens->SetActorLocationAndRotation(Eye,(FVector(18,0,12)-Eye).Rotation());
+        }
+        const auto At=GetActorLocation();
+        UE_LOG(LogTemp,Display,TEXT("JC_GUILIAN_FRAME i=%d x=%.2f y=%.2f z=%.2f rest=%d light=%.3f shown=%d"),
+            Id,At.X,At.Y,At.Z,int(LotusRest),LotusBronze.IsValid() ?
+            LotusBronze->K2_GetScalarParameterValue(TEXT("ReturnSeal")) : -1.f,
+            int(LotusRelief.IsValid() && LotusRelief->IsVisible()));
+        FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+            FString::Printf(TEXT("Guilian/Guilian_%04d.png"),Id),false,false);
+        return;
+    }
     static const bool NizongStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiNizongStudy"));
     if (NizongStudy)
     {

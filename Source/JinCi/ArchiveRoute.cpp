@@ -84,6 +84,73 @@ void ACourtRunner::ArchiveStep(APlayerController& PC)
         return UGameplayStatics::SaveDataToSlot(D,JournalName(Id)+TEXT("_A"),0);
     };
     if (SaveFailed) { Fail(); return; }
+    if (FParse::Param(FCommandLine::Get(),TEXT("JinCiGuilianArchive")))
+    {
+        auto Centre=[&]()
+        {
+            const auto At=GetActorLocation();
+            return !ContinueMenu && !WalkIn && LotusRest && At.SizeSquared2D()<4. &&
+                FMath::Abs(At.Z-107.65)<1. && AtRest() && Locked<0;
+        };
+        UE_LOG(LogTemp,Display,TEXT("JC_GUILIAN_BOOK step=%d resume=%d rest=%d at=%s"),
+            Step,int(ArchiveRead),int(LotusRest),*GetActorLocation().ToString());
+        if (!Step)
+        {
+            if (!ContinueMenu || Cursor!=0 || Cards[0].Valid!=ArchiveRead ||
+                (ArchiveRead && (!Cards[0].Manual || Cards[0].Place!=TEXT("飞梁莲心") ||
+                 Cards[0].ManualDetail.IsEmpty()))) { Fail(); return; }
+            Press(EKeys::E);
+            return;
+        }
+        if (!ArchiveRead)
+        {
+            if (Step==1)
+            {
+                if (ContinueMenu || !WalkIn || !AtRest() || !VerifyPriorJournals()) { Fail(); return; }
+                ReturnToStart(true);
+                Bells[0].Clean(100); Bells[1].Clean(100);
+                Progress.Phase=JinCi::PondPhase::Exposed;
+                Drain=3.5f;
+                Sync();
+                SetActorLocation({100,0,-602},false,nullptr,ETeleportType::TeleportPhysics);
+            }
+            if (Step==2)
+            {
+                if (LotusRest || AtRest()) { Fail(); return; }
+                SetActorLocation({110,30,112},false,nullptr,ETeleportType::TeleportPhysics);
+            }
+            if (Step==3)
+            {
+                if (!LotusRest || !AtRest()) { Fail(); return; }
+                Intro.Note(3);
+                Press(EKeys::F5);
+            }
+            if (Step==4) Intro.Note(2);
+            if (Step==5) Press(EKeys::P);
+            if (Step==6)
+            {
+                if (!ContinueMenu || !Cards[0].Manual || Cards[0].Pages!=2 ||
+                    Cards[0].Place!=TEXT("飞梁莲心")) { Fail(); return; }
+                UE_LOG(LogTemp,Display,TEXT("JC_GUILIAN_WRITE lower=0 manual=1 auto=2"));
+                FPlatformMisc::RequestExit(false);
+            }
+            return;
+        }
+        if (!Centre() || !Intro.Has(3) || Intro.Count()!=(Step==2 ? 1 : 2)) { Fail(); return; }
+        if (Step==1) Press(EKeys::F8);
+        if (Step==2) Press(EKeys::F9);
+        if (Step==3)
+        {
+            SetActorLocation({-620,0,95},false,nullptr,ETeleportType::TeleportPhysics);
+            Press(EKeys::R);
+        }
+        if (Step==4)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_GUILIAN_RESUME manual=1 auto=2 retry=1"));
+            FPlatformMisc::RequestExit(false);
+        }
+        return;
+    }
     if (!ArchiveRead)
     {
         // The title framing must end on selection, even if the player

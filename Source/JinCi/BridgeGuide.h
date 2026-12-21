@@ -16,6 +16,13 @@ namespace JinCi::BridgeGuide
         return Routes(State).MainGate &&
                (Route==Way::Hall || (Route==Way::Palace ? State.HasWedge : State.PillarReady));
     }
+    // Same 240 cm safe disc as the journal. Excludes the mud below and
+    // the temporary upper crossing, even if their plan positions match.
+    constexpr bool OnLotus(const PondProgress& State,double X,double Y,double CapsuleZ)
+    {
+        return State.Phase==PondPhase::Exposed && CapsuleZ>=52. && CapsuleZ<=142. &&
+               X*X+Y*Y<=240.*240.;
+    }
     constexpr bool AtFork(const PondProgress& State,double X,double Y,double Z)
     {
         return Routes(State).MainGate && Z>45 && Z<176 && X*X+Y*Y<=620.*620.;

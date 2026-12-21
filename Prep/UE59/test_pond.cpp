@@ -42,6 +42,7 @@ int main()
         {
             PondProgress Hidden{Phase,true,true};
             CHECK(!AtFork(Hidden,0,0,92));
+            CHECK(!OnLotus(Hidden,0,0,92));
             CHECK(!Prepared(Hidden,Way::Hall));
             CHECK(!Prepared(Hidden,Way::Palace) && !Prepared(Hidden,Way::Gallery));
         }
@@ -49,6 +50,11 @@ int main()
         {
             const PondProgress State=OnLoad({P::Exposed,bool(Mask&1),bool(Mask&2)});
             CHECK(AtFork(State,0,0,92) && AtFork(State,620,0,92));
+            CHECK(OnLotus(State,0,0,92.15) && OnLotus(State,-240,0,92));
+            CHECK(!OnLotus(State,0,241,92) && !OnLotus(State,200,200,92));
+            CHECK(!OnLotus(State,0,0,-608) && !OnLotus(State,0,0,990));
+            CHECK(OnLotus(State,1,1,52) && OnLotus(State,1,1,142));
+            CHECK(!OnLotus(State,1,1,51) && !OnLotus(State,1,1,143));
             CHECK(!AtFork(State,-621,0,92) && !AtFork(State,0,0,-608) && !AtFork(State,0,0,960));
             CHECK(Prepared(State,Way::Hall));
             CHECK(Prepared(State,Way::Palace)==bool(Mask&1));

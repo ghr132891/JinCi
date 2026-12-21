@@ -130,6 +130,13 @@ private:
     void InstallWindSigns(FVector SouthEye,FVector UpperEye);
     TWeakObjectPtr<UPrimitiveComponent> BridgeInlays;
     void InstallBridgeInlays();
+    void InstallLotusRelief(UStaticMeshComponent* Deck);
+    void InstallLotusSupport();
+    TWeakObjectPtr<UPrimitiveComponent> LotusRelief;
+    TWeakObjectPtr<class UMaterialInstanceDynamic> LotusBronze;
+    bool LotusRest=false;
+    float LotusLight=0;
+    void UpdateLotusRest();
     void UpdateWaterContact(float Dt,bool Open);
     void RefreshPond(bool Visible);
     TWeakObjectPtr<class UMaterialInstanceDynamic> BankFinish, BridgeFinish, BedFinish;

@@ -25,13 +25,20 @@ namespace Expedition
     {
         for (int K=0;K<4;K++) Record.Add(uint8(N>>(8*K)));
     }
+    // Version 5 reserves the surface station 3 for the bridge. Keep the
+    // exact v4 length, generation and trailer. Earlier games protect v5.
+    static bool BridgeRecord(const TArray<uint8>& Data)
+    {
+        return Size(Data)==Entries && Data[2]==5 && Data[24]==3;
+    }
     static bool Valid(const TArray<uint8>& Data)
     {
         const int N=Size(Data);
         if ((N!=LegacySize && N!=GateSize && N!=IntroSize && N!=Entries) || Data[0]!='J' || Data[1]!='C' ||
-            Data[2]!=(N==LegacySize ? 1 : N==GateSize ? 2 : N==IntroSize ? 3 : 4) ||
+            Data[2]!=(N==LegacySize ? 1 : N==GateSize ? 2 : N==IntroSize ? 3 : BridgeRecord(Data) ? 5 : 4) ||
             Read(Data,N+4)!=FCrc::MemCrc32(Data.GetData(),N+4)) return false;
-        if (N>=IntroSize && (Data[21]>63 || Data[22]>3 || Data[23]>15 || Data[24]>2 ||
+        if (N>=IntroSize && (Data[21]>63 || Data[22]>3 || Data[23]>15 ||
+            (Data[24]>2 && (!BridgeRecord(Data) || Data[3]!=3)) ||
             (Data[24] && Data[7]) || (Data[3]!=3 && (Data[21]&56)))) return false;
         if (N>=GateSize)
         {
@@ -68,7 +75,7 @@ namespace Expedition
             TArray<uint8> D;
             if (UGameplayStatics::DoesSaveGameExist(Prefix+Suffix,0) &&
                 UGameplayStatics::LoadDataFromSlot(D,Prefix+Suffix,0) && D.Num()>=3 &&
-                D[0]=='J' && D[1]=='C' && D[2]>4) return true;
+                D[0]=='J' && D[1]=='C' && D[2]>4 && !BridgeRecord(D)) return true;
         }
         return false;
     }
@@ -140,7 +147,8 @@ namespace Expedition
         Card.Place=Data[7]==0 && Data[3]==1 ? TEXT("南廊机关") : Floor[Data[7]];
         if (Data[2]>=3)
         {
-            if (Data[24]) Card.Place=Data[24]==1 ? TEXT("山门听水") : TEXT("水镜台");
+            if (BridgeRecord(Data)) Card.Place=TEXT("飞梁莲心");
+            else if (Data[24]) Card.Place=Data[24]==1 ? TEXT("山门听水") : TEXT("水镜台");
             Prologue Pages;
             Pages.Restore(Data[21],Data[22],Data[23]);
             Card.Pages=Pages.Count();
@@ -177,7 +185,9 @@ void ACourtRunner::Snapshot(TArray<uint8>& Data) const
     Data.Append({uint8(Puzzle.Large),uint8(Puzzle.Small),Mask,uint8(Won),uint8(Crown.BirdMask()),uint8(Crown.Won()),uint8(Ending)});
     const int Gate=Watch.Mask() | (Cloak && Equipped ? 512 : 0) | (Sluice ? 1024 : 0);
     Data.Add(uint8(Gate)); Data.Add(uint8(Gate>>8));
-    const int Entrance=WalkIn ? (GetActorLocation().X<-21200 ? 1 : 2) : 0;
+    const bool Lotus=LotusRest && Progress.Phase==PondPhase::Exposed && !WalkIn && !Zone;
+    if (Lotus) Data[2]=5;
+    const int Entrance=WalkIn ? (GetActorLocation().X<-21200 ? 1 : 2) : Lotus ? 3 : 0;
     Data.Append({uint8(Intro.Rubbings),uint8(Intro.Clues),uint8(Intro.Lessons),uint8(Entrance)});
 }
 
@@ -196,6 +206,7 @@ bool ACourtRunner::Remember(bool Force,bool Manual)
     using namespace Expedition;
     // The entrance itself is progress, even without a lesson or rubbing.
     if (Capturing || (!Force && Time<NextSave)) return false;
+    if (Manual) UpdateLotusRest();
     if (Manual && !AtRest())
     {
         Flash(TEXT("请先脱离交锋，在安全点站稳后按 F5"));
@@ -271,8 +282,9 @@ bool ACourtRunner::Recover(bool Manual)
         // Merely reading a manual record must not replace the autosave.
         LastMark=FCrc::MemCrc32(D.GetData(),Expedition::IntroSize);
     }
+    LotusRest=Expedition::BridgeRecord(D);
     ReturnToStart(false);
-    if (D[2]>=3 && D[24])
+    if (D[2]>=3 && D[24] && !LotusRest)
     {
         OpenApproach(false);
         if (WalkIn && D[24]==2) Pass({-20370,0,3600},0,TEXT("返回水镜台"));
@@ -309,6 +321,29 @@ bool ACourtRunner::VerifyPriorJournals() const
         Data[4]^=1;
         if (Valid(Data)) return false;
     }
+    // Verify the location marker independently of the record checksum.
+    for (int Version : {4,5})
+    {
+        TArray<uint8> D;
+        D.SetNumZeroed(Entries);
+        D[0]='J'; D[1]='C'; D[2]=Version; D[3]=3; D[4]=3; D[24]=Version==5 ? 3 : 0;
+        Write(D,91);
+        Write(D,FCrc::MemCrc32(D.GetData(),D.Num()));
+        if (!Valid(D) || BridgeRecord(D)!=(Version==5)) return false;
+        if (Version==5 && Describe(D).Place!=TEXT("飞梁莲心")) return false;
+        for (int Field : {2,3,7,24})
+        {
+            auto Bad=D;
+            if (Field==2) Bad[2]=Version==5 ? 4 : 5;
+            if (Field==3) Bad[3]=0;
+            if (Field==7) Bad[7]=Version==5 ? 1 : 4;
+            if (Field==24) Bad[24]=Version==5 ? 2 : 3;
+            Bad.SetNum(Entries+4);
+            Write(Bad,FCrc::MemCrc32(Bad.GetData(),Bad.Num()));
+            if (Valid(Bad)) return false;
+        }
+    }
+    UE_LOG(LogTemp,Display,TEXT("JC_GUILIAN_RECORD compatible=4,5 invalid=8"));
     UE_LOG(LogTemp,Display,TEXT("JC_PRIOR_JOURNAL versions=1,2,3"));
 #endif
     return true;
