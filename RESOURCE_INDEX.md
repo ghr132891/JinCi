@@ -1,0 +1,40 @@
+# 晋水崇影 · 资源索引
+
+从玩家看到的问题选一行，先看一至三个入口。第三列用仓库相对路径，井号后是原文标题。版本号只定位制作记录，当前行为以工作树和实机为准。二进制路径用于定位，使用对应编辑器打开。先查局部实现，再考虑改全局参数。
+
+**权属说明**　“内部”指仓库内代码、文档或资产，未在此确认对外授权。涉及外部照片、图板、采样、字体、模型或软件时，核对每一项的使用及再分发条款。参考图只作为观察依据。索引不授予新的权利。
+
+| 关键词 | 用途与适用场景 | 本地入口 | 权属 |
+| --- | --- | --- | --- |
+| 实景 晋祠 建筑 测绘 比例 | 区分现实依据和关卡调整，再核对源模型尺度 | `Art/Detail.md#实景依据与关卡取舍` `Art/JinCi_Detail.blend` | 内部，外部参考另核 |
+| 斗拱 斗拱建模 屋檐 瓦顶 檐口 | 查斗拱、屋面截面和檐端生成，先判断缺口是否来自附加梁架 | `Art/Detail.md#模型与光照` `Tools/detail_joinery.py` | 内部 |
+| 承檐 回廊 漏光 梁架 | 南院檐下亮缝和梁架遮挡，核对局部生成和导入 | `Art/Detail.md#1.126 承檐 · 南院池边与回廊` `Tools/chengyan.py` `Tools/chengyan_import.py` | 内部 |
+| 龙柱 盘龙柱 圣母殿 | 检查前廊柱身轮廓、盘龙和观赏距离 | `Art/Detail.md#1.22 圣母殿 · 八龙绕柱` `Tools/detail_dragon.py` | 内部，实景参考另核 |
+| 灯笼 灯饰 | 复查游戏美术取舍以及灯笼几何 | `Art/Detail.md#实景依据与关卡取舍` `Tools/detail_lantern.py` | 内部 |
+| 材质 PBR 青瓦 木纹 石材 风化 粗糙度 | 核查表面取材、纹理生成和材质通道 | `Art/Surfaces.md#实现与边界` `Tools/pigments.py` `Tools/surface_materials.py` | 内部，取材另核 |
+| 光照 日光 曝光 阴影 天空光 | 对比编辑器初始值与游玩时的分区光照 | `Art/Daylight.md#对照方法` `Tools/detail_light.py` `Source/JinCi/Daylight.cpp` | 内部 |
+| 水面 水面反射 倒影 反射 蒲镜 水体 | 南院蒲草倒影的角度、遮挡及材质导入 | `Art/Surfaces.md#1.190 蒲镜 · 南院蒲草倒影` `Tools/pujing_rays.py` `Tools/pujing_import.py` | 内部 |
+| 浮叶 南院浮叶 叶盘 莲盘 接触阴影 | 让叶片布局与水面阴影使用同一坐标，区分独立浮叶与带花睡莲 | `Art/Surfaces.md#1.192 莲盘 · 南院浮叶` `Source/JinCi/SouthPads.h` `Tools/lianpan_water.py` | 内部 |
+| 睡莲 花苞 水线 莲隙 | 检查花茎、睡莲与水面的相交 | `Art/Surfaces.md#1.188 莲隙 · 南院睡莲水线` `Tools/lianxi_import.py` `Prep/UE59/test_lianxi.py` | 内部 |
+| 植被 植被层次 草叶 蒲草 花草 量泉池 | 分辨程序植被轮廓、密度和近景细节 | `Art/GardenLife.md#1.189 蒲纹 · 量泉池边的蒲草` `Source/JinCi/GardenLife.cpp` `Prep/UE59/test_garden.py` | 内部 |
+| 树木 柏树 小柏 树干 枝叶 树冠 | 南院柏树分开对照枝干和枝叶，定位实例生成 | `Art/GardenLife.md#1.187 柏脉 · 南院小柏的枝干` `Art/GardenLife.md#1.186 柏羽 · 南院小柏的枝叶` `Source/JinCi/GardenLife.cpp` | 内部 |
+| 植被性能 注册 卡顿 | 查前院植被首次注册，区分加载尖峰与稳态开销 | `Art/GardenLife.md#1.185 合林 · 前院植被首次注册` `Source/JinCi/GardenLife.cpp` | 内部 |
+| 水面性能 水面帧耗 帧耗 蒲清 | 核查南院水材质成本，比较正反顺序的基准测试 | `Art/Surfaces.md#1.191 蒲清 · 南院水面帧耗` `Tools/puqing_water.py` `Tools/gate_sky.sh` | 内部 |
+| 复拍 浮叶验收 莲盘验收 对照截图 | 南院复拍用独立标签，再按章节检查图片及性能样本 | `Art/Surfaces.md#1.192 莲盘 · 南院浮叶` `Tools/baiyu_study.sh` `Tools/quanyi_check.py` | 内部 |
+| 性能 场景性能 帧率 预算 基准 性能优化 | 从预算与测量条件开始，指定路线后再选局部基准 | `Design/05-制作与验收.md#内容与性能预算` `Art/Performance.md#优化范围` `Tools/benchmark.sh` | 内部 |
+| 主角 角色 沈汀 造型 建模 | 对照实机轮廓，核查人物导入和运行时装配 | `Art/CharacterReview.md#先看实机近景，再看游玩视角` `Art/CharacterReview.md#导入与回读` `Source/JinCi/PilgrimVisual.cpp` | 内部，造型参考另核 |
+| 动画 角色动画 人物动画 步态 绑定 骨骼 滑步 动作 足底 | 先查蒙皮，再查运行时修正和步态 | `Art/PilgrimRig.md#网格与绑定` `Art/PilgrimRig.md#运行时动作修正` `Source/JinCi/PilgrimMotion.h` | 内部 |
+| 巨鲵 怪物 怪物建模 溺泉守 | 听水潭敌人造型与运动 | `Art/Grotto.md#1.48 盲渊巨鲵 · 伏潭` `Source/JinCi/NewtMotion.h` | 内部，图板另核 |
+| 木伶 悬梁影 戏台 | 复核悬索形体和姿态 | `Art/Rafters.md#1.42　千手木伶 · 弦音` `Source/JinCi/MulingPose.h` | 内部，图板另核 |
+| 邑姜 终战 首领 Boss | 区分战斗阶段、造型与动画 | `Design/03-敌人与首领.md#5.3　阶段时序` `Art/Sanctum.md#1.45　邑姜之影 · 澄漪` `Source/JinCi/YiJiangPose.h` | 内部，图板另核 |
+| 关卡 白盒 动线 谜题 水位 | 先核对玩家路径与机关约束，再定位白盒 | `Design/02-关卡与谜题.md#1　总图和玩家动线` `Design/02-关卡与谜题.md#3　机关、水位与三处高差` `Content/Maps/L_FishPond.umap` | 内部 |
+| 操作 输入 镜头 | 追踪输入和相机行为 | `Design/01-角色与操作.md#输入与镜头` `Source/JinCi/WayfarerInput.cpp` | 内部 |
+| 存档 读档 恢复 坏档 | 按恢复规则查存取逻辑和回归路线，使用隔离测试槽 | `Design/04-界面存档与表现.md#数据与恢复` `Source/JinCi/Expedition.cpp` `Source/JinCi/ArchiveRoute.cpp` | 内部 |
+| 音效 声音 铜钟 | 核对地宫音效合成与导入 | `Art/PalaceAudio.md#复现与检查` `Tools/palace_audio.py` `Tools/palace_audio_import.py` | 内部原声，见制作记录 |
+| 玩法 功能 验收 构建 回归 | 先定通过条件，复用工程构建与实机检查入口 | `Design/05-制作与验收.md#验收清单` `Tools/jinci.sh` `Tools/check_playtest.py` | 内部 |
+
+## 维护和诊断
+
+在根目录运行 `python3 -B Tools/Skills/game-3d-pipeline/scripts/resource_index.py find 南院浮叶`。命中后按输出行号读到下一个同级标题即可。找不到时用 `scan` 加路径片段或在目标目录检索符号。遇到陈旧条目先核对当前工作树，补充新路径或更正章节，再运行 `check`。工具只检查路径和标题，不判定授权或画面质量。
+
+例如“叶片在动，水面阴影没跟上”，先查“浮叶”，确认布局、动画相位和着色器采样是否一致。如证据指向网格生成，再针对性查找程序植被。确认需要复拍时查“浮叶验收”。不要把海浪算法、全局曝光或增加面数当作默认解法。

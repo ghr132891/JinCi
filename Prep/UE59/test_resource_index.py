@@ -1,0 +1,72 @@
+"""Offline checks for the project's skill and routing table. No UE process needed."""
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+TOOL = ROOT / "Tools/Skills/game-3d-pipeline/scripts/resource_index.py"
+
+
+class IndexTest(unittest.TestCase):
+    def invoke(self, *args, cwd=ROOT, success=True):
+        result = subprocess.run([sys.executable, "-B", str(TOOL), *args], cwd=cwd,
+                                capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(result.returncode == 0, success, result.stderr or result.stdout)
+        return result.stdout if success else result.stderr
+
+    def test_project_references(self):
+        self.assertIn("已核对", self.invoke("check"))
+
+    def test_routing(self):
+        for query, target in [
+            ("南院浮叶", "SouthPads.h"), ("水面反射", "pujing_rays.py"),
+            ("浮叶验收", "quanyi_check.py"), ("水面性能", "puqing_water.py"),
+            ("提升植被层次", "GardenLife.cpp"), ("植被性能", "首次注册"),
+            ("斗拱", "detail_joinery.py"), ("角色动画", "PilgrimMotion.h"),
+            ("主角建模", "PilgrimVisual.cpp"), ("怪物建模", "NewtMotion.h"),
+            ("优化存档恢复", "Expedition.cpp"), ("优化场景性能", "benchmark.sh"),
+            ("pbr", "surface_materials.py")
+        ]:
+            with self.subTest(query=query):
+                output = self.invoke("find", query)
+                self.assertIn(target, output)
+                self.assertIn(len(output.splitlines()) - 2, (1, 2, 3))
+        self.assertIn("没有匹配", self.invoke("find", "unknown-xyz", success=False))
+
+    def test_isolated_index(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            doc = root / "notes with spaces.md"
+            doc.write_text("```\n## 水\n```\n## 水\n", encoding="utf-8")
+            (root / "link.md").symlink_to(doc)
+            index = root / "RESOURCE_INDEX.md"
+
+            def write(ref):
+                index.write_text(f"| 水 | 测试 | {ref} | 待核 |\n", encoding="utf-8")
+
+            write("`notes with spaces.md#水`")
+            self.assertIn("spaces.md:4", self.invoke("find", "水", cwd=root))
+            for ref in ["`notes with spaces.md#失效`", "`../notes.md`", "`link.md`",
+                        "`missing.md`", "`a` `b` `c` `d`", "`/tmp/outside`"]:
+                with self.subTest(ref=ref):
+                    write(ref)
+                    self.assertIn("RESOURCE_INDEX.md", self.invoke("check", cwd=root, success=False))
+            doc.write_text("## 水\n## 水\n", encoding="utf-8")
+            write("`notes with spaces.md#水`")
+            self.assertIn("匹配 2 次", self.invoke("check", cwd=root, success=False))
+
+    def test_metadata_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for folder in ["Art", "Saved", ".git-test", "Intermediate"]:
+                (root / folder).mkdir()
+                (root / folder / "sample.blend").write_bytes(b"\xff\x00")
+            output = self.invoke("scan", "blend", cwd=root)
+            self.assertIn("Art/", output)
+            self.assertIn("共 1 个文件", output)
+
+
+if __name__ == "__main__":
+    unittest.main()

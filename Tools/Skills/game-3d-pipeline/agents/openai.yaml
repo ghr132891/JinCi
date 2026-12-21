@@ -1,0 +1,4 @@
+interface:
+  display_name: "3D 游戏生成与验收"
+  short_description: "按任务检索本地资源，选择兼容工具，分阶段生成并验证游戏画面与玩法"
+  default_prompt: "请用 $game-3d-pipeline 查找项目中可复用的资源，针对当前 3D 游戏任务制定并执行可验证的生成流程。"

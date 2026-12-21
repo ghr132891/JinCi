@@ -6,6 +6,34 @@ UE 5.9.0 C++ 第三人称动作解谜原型。新旅程从山门开始，经水�
 
 [精细版建模与光照说明](Art/Detail.md) 包含实景参考、各构件的制作方式和复现命令。[可编辑模型](Art/JinCi_Detail.blend) 已打包贴图和五个相机机位。独立试玩、检查、路线测试、截图命令默认使用精细版，命令末尾加 `surface`、`art` 或 `whitebox` 可切换版本。
 
+## AI 辅助制作
+
+从[资源索引](RESOURCE_INDEX.md)选一个玩家能看到的问题。[生成与验收 Skill](Tools/Skills/game-3d-pipeline/SKILL.md) 说明如何定位原因、制作单个样本，再做实机对照。以下命令在工程根目录运行，只读本地文件，使用 Python 3.9+ 标准库，无需启动 UE 或安装软件包。
+
+```sh
+INDEX=Tools/Skills/game-3d-pipeline/scripts/resource_index.py
+python3 -B "$INDEX" find 南院浮叶
+python3 -B "$INDEX" find 角色动画
+python3 -B "$INDEX" scan pujing
+python3 -B "$INDEX" check
+python3 -B Prep/UE59/test_resource_index.py
+```
+
+`find` 按关键词选取一条记录，输出用途、权属和最多三个入口。比如排查浮叶阴影，先比较布局表和水材质的坐标。复拍时查“浮叶验收”，按原章节使用新的输出标签。`scan` 只汇总路径，`check` 校验索引内路径和标题。
+
+**目录分工**　`Art/` 保管可编辑源模型与实景参考记录，`Design/` 保管玩法依据，`Tools/` 保管生成、导入和采样脚本，`Source/JinCi/` 是运行时实现，`Content/` 是交付资产，`Prep/UE59/` 是验证用例。保留源文件，使用 `Saved/` 下分批命名的中间产物复查和重建。外来参考代码、素材包和模型权重另存于仓库外，记录来源、版本和许可。
+
+**工具选择**　当前工程沿用 UE 5.9、Blender 和已有脚本。只使用索引无需额外模型或 GPU。需要新工具时按[选型清单](Tools/Skills/game-3d-pipeline/references/tool-selection.md)核实平台和空间，再决定是否安装。
+
+**在其他 Codex 项目使用**　在本仓库根目录执行以下一次性复制。目标已存在时先比对版本，避免覆盖本地修改。新项目需按自身目录建立索引。
+
+```sh
+dest="${CODEX_HOME:-$HOME/.codex}/skills/game-3d-pipeline"
+mkdir -p "$(dirname "$dest")" && test ! -e "$dest" && test ! -L "$dest" && cp -R Tools/Skills/game-3d-pipeline "$dest"
+```
+
+新会话中可试用 `$game-3d-pipeline 排查南院水面反射，先列出现有实现和同机位验收方法`。项目指引也可直接使用仓库内的 Skill 文件。
+
 ## 设计与开发范围
 
 [《晋水崇影》完整游戏策划案 · 离线阅读](Design/晋水崇影-完整游戏策划案.html)　·　[分章阅读与 FigJam 对照](Design/README.md)　·　[原始角色与机关](Art/Pilgrim.md)
