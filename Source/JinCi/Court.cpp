@@ -3726,6 +3726,55 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
 #if !UE_BUILD_SHIPPING
+    static const bool ToulinStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiToulinStudy"));
+    if (ToulinStudy)
+    {
+        static const bool Timing=FParse::Param(FCommandLine::Get(),TEXT("JinCiToulinTiming"));
+        auto* PC=CastChecked<APlayerController>(Controller);
+        const int Frame=TestInput++,Shot=Frame/120,Step=Frame%120;
+        if (!Frame)
+        {
+            ReturnToStart(true);
+            OpenApproach(false);
+        }
+        static const FVector Roots[]={{-30870,1530,3600},{-27234,1490,3600},
+                                      {-30870,-1530,3600},{-27234,-1490,3600},
+                                      {-15058,-4740,3600},{-16692,-7250,3600}};
+        if (!WalkIn || !Garden || Shot>=6)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_TOULIN_END frames=%d pages=%d closed=%d"),Shot*90,Intro.Count(),int(!Reading));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        const FVector Root=Roots[Shot];
+        const double Sign=(Shot==2 || Shot==3 || Shot==4) ? -1. : 1.;
+        if (!Step)
+        {
+            PC->SetViewTarget(this);
+            GetCharacterMovement()->StopMovementImmediately();
+            SetActorLocationAndRotation(Root+FVector(38*Sign,175*Sign,92.15),FRotator(0,90*Sign,0),
+                false,nullptr,ETeleportType::TeleportPhysics);
+            PC->SetControlRotation(FRotator(-11,90*Sign,0));
+        }
+        if (Step<26) return;
+        Controls(*PC,Dt);
+        if (Step==43 || Step==53 || Step==63 || Step==73)
+        {
+            const bool Down=Step==43 || Step==63;
+            PC->InputKey(FInputKeyEventArgs::CreateSimulated(Step<60 ? EKeys::D : EKeys::A,
+                Down ? IE_Pressed : IE_Released,Down ? 1.f : 0.f));
+        }
+        // Turn back towards the tree. Bark behind the player must stay intact.
+        if (Step>=84) PC->SetControlRotation(FRotator(-11,90*Sign+FMath::Min(180,8*(Step-84)),0));
+        if (Step<30) return;
+        const FVector Local=GetActorLocation()-Root;
+        const FVector Eye=PC->PlayerCameraManager->GetCameraLocation();
+        UE_LOG(LogTemp,Display,TEXT("JC_TOULIN_RUN shot=%d step=%d x=%.2f y=%.2f z=%.2f eye=%.2f,%.2f,%.2f"),
+            Shot,Step,Local.X,Local.Y,Local.Z,Eye.X,Eye.Y,Eye.Z);
+        if (!Timing) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+            FString::Printf(TEXT("Toulin/Toulin_%04d.png"),Shot*90+Step-30),false,false);
+        return;
+    }
     static const bool MenbaiStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiMenbaiStudy"));
     if (MenbaiStudy)
     {

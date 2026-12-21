@@ -7,6 +7,33 @@
 - **南院**　草穗和浅色花灌木集中于水岸，三座小池外围用山石收边。两杯、石拱门与三块刻度碑前保留操作空间。
 - **主庭院**　以既有古柏为主，只为献殿台脚、廊下与池沿补少量地被，避开桥面和退水区域。
 
+## 1.206 透林 · 绕树时的视线
+
+门柏绕行实录中，向北绕过银杏时，树干曾遮住沈汀的肩背。第一渠旁的柏树分叉更低，站在树后约 1.75 米时，整个人都可能被挡住。山门两株柏、两株银杏和南院两株柏所在的四组木质网格现在共用[透林树皮](../Content/Baigu/M_ToulinBark.uasset)。树形和树皮纹理仍沿用门柏与柏骨。树干继续阻挡角色，镜头臂保持原长，横移时无需把视角推到后脑。
+
+[运行时](../Source/JinCi/GardenLife.cpp)复用叶簇的视线目标，离开树边八米范围或切到其他镜头时清零。[材质](../Tools/toulin_bark.py)将树皮像素投影到镜头与上身连线，按同一深度的肩背宽度和身高渐隐。首版窗口过宽，侧枝看起来有断口。第二版收窄头部和腰部的范围，用屏幕点阵保留边缘木纹。树影深度通道保留原轮廓。快速转身或紧贴分叉时仍可能见到点阵。这个处理不会清除其他建筑、草丛或敌人的遮挡。
+
+开发版加 `-JinCiOldToulin` 恢复 1.205 树皮。材质使用已有的 `/Game/Baigu` 打包目录。下面的命令默认只读回查。缺少透林材质时，确认原版 `M_BaiguBark` 存在后，给第一条 UE 命令追加 `-JinCiToulinApply` 创建副本，再去掉开关回读。沿用 UE 5.9 Mac 开发版及带 NumPy、Pillow 的 Python，测试标签每次换新。
+
+```bash
+ED="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+"$ED" "$PWD/JinCi.uproject" -JinCiDetail -run=pythonscript -script="$PWD/Tools/toulin_bark.py" \
+    -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+bash Tools/menbai_study.sh SightPair views Toulin
+python3 -B Tools/menbai_check.py Saved/Toulin/SightPair views --toulin
+bash Tools/menbai_study.sh SightTime timing Toulin
+python3 -B Tools/menbai_check.py Saved/Toulin/SightTime timing --toulin
+```
+
+**实机对照**　在 1280 × 800、固定 30 Hz 下，六处各录 90 帧。先站在树后，按 D 横移约 1.33 米，按 A 返回，再转动镜头 180 度。两版全部 540 对画面的角色与相机位置误差均在 0.05 厘米以内，40 组网格记录相同。第一渠北侧柏树原先完全遮住肩背，调整后能在枝杈间看见转向和横移。转身看树时，六处上身取样区各自三帧的差异像素中位数为 0 至 9。差异按任一 RGB 通道超过 14 计，只用于定位变化，轮廓是否清楚还需逐段回看。
+
+**性能**　在同一台 Mac 上关闭截屏和垂直同步，按旧、新、新、旧顺序分别启动游戏。每段取 60 帧，每版两次 GPU 帧耗中位数的均值如下。银杏处的差异小于两次新版本之间的波动。未测打包版和其他设备。
+
+| 侧移位置 | 原树皮 | 透林 |
+| --- | ---: | ---: |
+| 山门北侧银杏 | 9.02 ms | 9.04 ms |
+| 第一渠北侧柏树 | 10.90 ms | 11.12 ms |
+
 ## 1.205 门柏 · 山门与第一渠
 
 从山门走过第一道浅渠，沿右手边的石地接近柏树。原来的叶簇从相同位置伸出，低枝在暗处叠成几片宽面。沿用[周柏和撑天柏的实景观察](Detail.md#119-殿北的周柏与撑天柏)与[泉柏](#1198-泉柏)的枝干做法。山门处的树高、位置和树形服务于游戏路线。

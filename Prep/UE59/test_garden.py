@@ -267,6 +267,7 @@ class GardenTest(unittest.TestCase):
                 body = body.replace("2056260", "2093682")
                 reeds += line(1,"JC_QUANBAI trees=2 guards=8 camera=0")
                 reeds += line(1,"JC_MENBAI trees=4 guards=16 camera=0")
+                reeds += line(1,"JC_TOULIN beds=4 base=M_ToulinBark")
         reflection = SHOAL.replace("M_XiliWater", "M_QiuyingWater") + line(1, "JC_QIUYING pools=9 profile=1281x3 material=M_QiuyingWater")
         reflection+=line(1, "JC_JIANYE active=1 beds=10")
         path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (reflection + PAVING + CHENTONG + QUSHI + RUNPO + YUANXING + LUOXING + SHEQU_FAN + SHEQU + GAUGE + ROOTS + reeds + SUIYING + CAST_GUI + ROOFS + LAMPS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
@@ -294,6 +295,7 @@ class GardenTest(unittest.TestCase):
         check.inspect_log("route",zones=("walk","court"))
         for old,new in (("2093682","2068734"),("guards=8","guards=7"),
                         ("guards=16","guards=15"),("JC_MENBAI","missing"),
+                        ("JC_TOULIN beds=4","JC_TOULIN beds=3"),("M_ToulinBark","M_BaiguBark"),
                         ("guards=8 camera=0","guards=8 camera=1"),("JC_QUANBAI","missing")):
             log.write_text(valid.replace(old,new))
             with self.assertRaises(ValueError):

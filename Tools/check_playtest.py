@@ -560,6 +560,9 @@ def inspect_log(name, *markers, zones=("walk", "court")):
         gate=re.findall(r"JC_MENBAI trees=[^\r\n]+",text)
         require(gate==["JC_MENBAI trees=4 guards=16 camera=0"]*len(guards),
                 f"{name} 山门树干阻挡或镜头通行异常")
+        bark=re.findall(r"JC_TOULIN beds=[^\r\n]+",text)
+        require(bark==["JC_TOULIN beds=4 base=M_ToulinBark"]*text.count("JC_GARDEN_ZONE zone=walk "),
+                f"{name} 山门和南院四组树干的视线材质未正确绑定")
         inspect_fan_range(name, text)
         inspect_paving(name, text, chentong=True, qushi=True, runpo=True)
         inspect_channels(name, text, chengli=True, piaoxing=True, huilan=True, shequ=True)

@@ -4372,6 +4372,9 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
     {
         if (auto* Source=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Linting/M_QuanbaiGrove.M_QuanbaiGrove")))
             SightLeaves=UMaterialInstanceDynamic::Create(Source,this);
+        if (Style.Toulin && SightLeaves)
+            if (auto* Source=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Baigu/M_ToulinBark.M_ToulinBark")))
+                SightBark=UMaterialInstanceDynamic::Create(Source,this);
     }
     auto* PadFinish=Grass && Style.Lianyao ? LoadObject<UMaterialInterface>(
         nullptr,TEXT("/Game/Pujing/M_LianyaoLeaf.M_LianyaoLeaf")) : nullptr;
@@ -4440,6 +4443,8 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
             Patch->SetReceivesDecals(false);
             Patch->SetAffectDistanceFieldLighting(false);
             const bool Tree=Approach && (I==Sprays || I==Bark);
+            const int32 Bed=Patches.Num()/LayerCount;
+            const bool SightTree=Tree && (Bed==6 || Bed==9 || (Style.Menbai && (Bed==0 || Bed==3)));
             // The high quality profile grounds shrubs and stones in sunlight.
             // No extra components or shadow passes in the low cost profile.
             const bool Caster=Tree || Style.Qingbo;
@@ -4455,10 +4460,10 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
                     UE_LOG(LogTemp,Display,TEXT("JC_LIANYAO pads=%d material=%s collision=%d"),
                         Pads,*GetNameSafe(Patch->GetMaterial(0)),int32(Patch->GetCollisionEnabled()));
             }
-            else if (Approach && I==Sprays && SightLeaves &&
-                     (Patches.Num()==6*LayerCount+Sprays || Patches.Num()==9*LayerCount+Sprays ||
-                      (Style.Menbai && (Patches.Num()==Sprays || Patches.Num()==3*LayerCount+Sprays))))
+            else if (SightTree && I==Sprays && SightLeaves)
                 Patch->SetMaterial(0,SightLeaves);
+            else if (SightTree && I==Bark && SightBark)
+                Patch->SetMaterial(0,SightBark);
             else Patch->SetMaterial(0,Pigments[I==Sprays ? 1 : I==Bark ? 2 : 0]);
             const double CopyStart=FPlatformTime::Seconds();
             if (MoveBuffers)
@@ -4640,6 +4645,14 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
         UE_LOG(LogTemp,Display,TEXT("JC_BAIYIN_GROVE material=%s"),*Pigments[1]->GetName());
         if (Style.Jianye) UE_LOG(LogTemp,Display,TEXT("JC_JIANYE active=1 beds=%d"),Canopies.Num());
         UE_LOG(LogTemp,Display,TEXT("JC_LINTING_BARK material=%s"),*Pigments[2]->GetName());
+        if (Style.Toulin)
+        {
+            int32 Bound=0;
+            for (int32 Index=Bark;Index<Patches.Num();Index+=LayerCount)
+                if (SightBark && Patches[Index]->GetMaterial(0)==SightBark) ++Bound;
+            UE_LOG(LogTemp,Display,TEXT("JC_TOULIN beds=%d base=%s"),Bound,
+                *GetNameSafe(SightBark ? SightBark->Parent.Get() : nullptr));
+        }
     }
 #if !UE_BUILD_SHIPPING
     if (Valid && FParse::Param(FCommandLine::Get(),TEXT("JinCiVerifyBeds")))
@@ -5397,7 +5410,9 @@ void AGardenLife::UpdateCypressView(FVector Target)
     if (!Nearby(WalkAxes) && !Nearby(GateAxes)) Target=FVector::ZeroVector;
     if (Target.Equals(LastSight,.01)) return;
     LastSight=Target;
-    SightLeaves->SetVectorParameterValue(TEXT("SightTarget"),FLinearColor(Target.X,Target.Y,Target.Z,0));
+    const FLinearColor Focus(Target.X,Target.Y,Target.Z,0);
+    SightLeaves->SetVectorParameterValue(TEXT("SightTarget"),Focus);
+    if (SightBark) SightBark->SetVectorParameterValue(TEXT("SightTarget"),Focus);
 }
 
 void AGardenLife::Refresh(bool Approach,bool Enabled,bool Fast,FVector Eye,bool Trim)

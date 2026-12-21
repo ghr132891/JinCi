@@ -1,4 +1,4 @@
-"""Check paired Menbai routes. Only the four trunk approaches may diverge after contact."""
+"""Check paired Menbai walks or Toulin occlusion, sidestep and camera reversal."""
 from pathlib import Path
 import argparse
 import re
@@ -7,33 +7,38 @@ from PIL import Image
 from check_playtest import require
 from quanbai_check import beds
 
-EVENT=re.compile(r'\[\s*(\d+)\]LogTemp: Display: JC_MENBAI_RUN shot=(\d) step=(\d+) '
+EVENT=(r'\[\s*(\d+)\]LogTemp: Display: JC_%s_RUN shot=(\d) step=(\d+) '
                  r'x=([-.\d]+) y=([-.\d]+) z=([.\d]+) eye=([-.\d]+),([-.\d]+),([-.\d]+)')
 
 
-def route(base,name,timed=False):
+def route(base,name,timed=False,toulin=False):
+    study='Toulin' if toulin else 'Menbai'
     new=name.startswith('New') or name in ('after','keys')
     text=(base/f'{name}.log').read_text(errors='replace')
-    require('LogExit: Exiting.' in text and '-JinCiMenbaiStudy' in text and
+    require('LogExit: Exiting.' in text and f'-JinCi{study}Study' in text and
             not re.search('JC_FAIL|: Error:|Fatal error:|Ensure condition failed|Failed to compile Material',text),name)
-    require(('-JinCiOldMenbai' in text)!=new and ('-JinCiMenbaiTiming' in text)==(timed or name=='keys'),
+    require((f'-JinCiOld{study}' in text)!=new and (f'-JinCi{study}Timing' in text)==(timed or name=='keys'),
             'wrong edition')
+    if toulin:
+        bindings=re.findall(r'JC_TOULIN beds=[^\r\n]+',text)
+        require(bindings==(['JC_TOULIN beds=4 base=M_ToulinBark'] if new else []),'bark binding')
+    guarded=toulin or new  # Both Toulin editions use the same six guarded trees.
     require('JC_SAVE ' not in text and 'JC_LOAD ' not in text,'journey access')
     require('JC_QUANBAI trees=2 guards=8 camera=0' in text,'south trees')
-    require(('JC_MENBAI trees=4 guards=16 camera=0' in text)==new,'gate guards')
-    require(f'JC_GARDEN_ZONE zone=walk batches=40 triangles={2093682 if new else 2068734} ready=1' in text,
+    require(('JC_MENBAI trees=4 guards=16 camera=0' in text)==guarded,'gate guards')
+    require(f'JC_GARDEN_ZONE zone=walk batches=40 triangles={2093682 if guarded else 2068734} ready=1' in text,
             'garden geometry')
     if not timed:
-        require('JC_MENBAI_END frames=540 pages=0 closed=1' in text,'route not finished')
+        require(f'JC_{study.upper()}_END frames=540 pages=0 closed=1' in text,'route not finished')
         require('JC_QUANBAI_SIGHT bound=1' in text,'sight material')
-        require(f'JC_SHUYING bark={216396 if new else 200408} invalid=0' in text,'bark')
-        totals='verts=141120 far=94080 near=188160 bytes=22579200' if new else (
+        require(f'JC_SHUYING bark={216396 if guarded else 200408} invalid=0' in text,'bark')
+        totals='verts=141120 far=94080 near=188160 bytes=22579200' if guarded else (
                'verts=134400 far=89600 near=179200 bytes=21504000')
         require(f'JC_YUANCUI_CHECK beds=10 {totals}' in text and
                 not re.search(r'JC_YUANCUI_CHECK .+invalid=[1-9]',text),'sprays and LOD')
         require(len(beds(text))==40,'patch count')
     result=[]
-    events=EVENT.findall(text)
+    events=re.findall(EVENT % study.upper(),text)
     for shot in range(2 if timed else 6):
         stop=111 if timed and shot==1 else 120
         rows=[r for r in events if int(r[1])==shot and int(r[2])<stop]
@@ -43,6 +48,12 @@ def route(base,name,timed=False):
         require(np.isfinite(data).all(),'nonfinite event')
         frame,_,step,x,y,z,ex,ey,ez=data.T
         require(np.max(abs(z-92.15))<1.5,'lost footing')
+        if toulin:
+            sign=-1 if shot in (2,3,4) else 1
+            require(np.max(abs(y*sign-175))<1 and abs(x[0]*sign-38)<1 and
+                    min(sign*x)<-90 and abs(x[-1]-x[0])<1,'D/A sidestep and return')
+            require((ey[-1]-ey[0])*sign>740,'missing camera reversal')
+            continue
         if shot==0:
             require(y[-1]-y[0]>1050 and y[-1]<-260,'wrong gate approach')
         if shot==1:
@@ -57,6 +68,36 @@ def route(base,name,timed=False):
     return result,text
 
 
+def frame_reader(base,study):
+    for name in ('before','after'):
+        root=base/name/'Saved'/study
+        require(sorted(p.name for p in root.glob(f'{study}_*.png'))==
+                [f'{study}_{i:04d}.png' for i in range(540)],'incomplete run')
+    def frame(name,i):
+        with Image.open(base/name/'Saved'/study/f'{study}_{i:04d}.png') as im:
+            require(im.size==(1280,800),'resolution')
+            return np.asarray(im.convert('RGB'),np.int16)
+    return frame
+
+
+def sight_views(base):
+    old,first=route(base,'before',toulin=True)
+    new,second=route(base,'after',toulin=True)
+    require(beds(first)==beds(second),'geometry changed')
+    frame=frame_reader(base,'Toulin')
+    for shot,(a,b) in enumerate(zip(old,new)):
+        require(np.allclose(a[:,1:],b[:,1:],atol=.05,rtol=0),'player or camera drift')
+        def torso(offset):
+            i=shot*90+offset
+            diff=abs(frame('before',i)-frame('after',i)).max(axis=2)
+            return int(np.count_nonzero(diff[425:602,443:549]>14))
+        start,back,clear=[np.median([torso(i) for i in window])
+                          for window in ((4,7,10),(49,51,53),(85,87,89))]
+        print(shot,'torso pixels at start, return, reversed:',int(start),int(back),int(clear))
+        require(min(start,back)>900 and clear<250,'missing sight opening or persistent clipping')
+    print('PASS six paired sidesteps, camera reversal and all 40 mesh batches')
+
+
 def views(base):
     old,first=route(base,'before')
     new,second=route(base,'after')
@@ -65,14 +106,7 @@ def views(base):
     for shot,(a,b) in enumerate(zip(old,new)):
         end=90 if shot<2 else 24
         require(np.allclose(a[:end,1:],b[:end,1:],atol=.05,rtol=0),'camera mismatch before trunk')
-    for name in ('before','after'):
-        root=base/name/'Saved/Menbai'
-        require(sorted(p.name for p in root.glob('Menbai_*.png'))==
-                [f'Menbai_{i:04d}.png' for i in range(540)],'incomplete run')
-    def frame(name,i):
-        with Image.open(base/name/'Saved/Menbai'/f'Menbai_{i:04d}.png') as im:
-            require(im.size==(1280,800),'resolution')
-            return np.asarray(im.convert('RGB'),np.int16)
+    frame=frame_reader(base,'Menbai')
     for shot in (0,1):
         changes=[]
         for i in range(5,90,6):
@@ -85,12 +119,12 @@ def views(base):
     print('PASS paired approach, visible canopy, four trunk sweeps, detours and bed isolation')
 
 
-def timings(base):
+def timings(base,toulin=False):
     from yuyin_check import read_capture
     anchor=None
-    print('GPU median / P95 (ms), gate approach then low boughs')
+    print('GPU median / P95 (ms),','ginkgo then cypress' if toulin else 'gate approach then low boughs')
     for name in ('Base01','New02','New03','Base04'):
-        runs,text=route(base,name,True)
+        runs,text=route(base,name,True,toulin)
         require('Tracing Screenshot' not in text,'capturing during profiling')
         cols,rows=read_capture(text,user_dir=base/name,expected_frames=236)
         positions=[]
@@ -111,9 +145,12 @@ if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('base',type=Path)
     p.add_argument('mode',choices=('views','keys','timing'))
+    p.add_argument('--toulin',action='store_true',help='Six camera occlusion routes on the current trees')
     a=p.parse_args()
     if a.mode=='keys':
-        route(a.base,'keys')
-        print('PASS gate approach and four detours')
+        route(a.base,'keys',toulin=a.toulin)
+        print('PASS six sidesteps' if a.toulin else 'PASS gate approach and four detours')
+    elif a.mode=='timing':
+        timings(a.base,a.toulin)
     else:
-        (views if a.mode=='views' else timings)(a.base)
+        (sight_views if a.toulin else views)(a.base)

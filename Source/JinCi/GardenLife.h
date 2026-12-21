@@ -55,6 +55,8 @@ private:
     TSharedPtr<JinCiGarden::FPreparedWalk> PendingWalk;
     UPROPERTY(Transient)
     TObjectPtr<class UMaterialInstanceDynamic> SightLeaves;
+    UPROPERTY(Transient)
+    TObjectPtr<UMaterialInstanceDynamic> SightBark;
     FVector LastSight=FVector::ZeroVector;
     TArray<FVector> WalkAxes,GateAxes;
     TArray<int32> WalkCasters,Canopies,ChannelPatches;
