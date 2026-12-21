@@ -21,7 +21,7 @@ for run in "${runs[@]}"; do
     if pgrep -x UnrealEditor >/dev/null; then echo "Editor already running"; exit 1; fi
     args=(-JinCiProof -JinCiFeimoStudy "-UserDir=$base/$run")
     case "$study" in
-        Zhaojie) args+=(-JinCiFenshuiStudy -JinCiZhaojieStudy) ;;
+        Zhaojie) args+=(-JinCiFenshuiStudy -JinCiZhaojieStudy -JinCiOldYinpu) ;;
         Fenshui) args+=(-JinCiFenshuiStudy -JinCiOldZhaojie) ;;
         Feimo) args+=(-JinCiOldFenshui) ;;
     esac

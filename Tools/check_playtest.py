@@ -1049,10 +1049,15 @@ def inspect_yuanjie(name,log):
 def inspect_wake(name,log, *, rendered=True):
     records=re.findall(r"\bJC_TABO slot=(-?\d+) warning=([01]) wet=([01]) tide=([-\d.]+) x=([-\d.]+) y=([-\d.]+) z=([-\d.]+) active=([01]) bound=([01])",log)
     require(records and len(records)==log.count("JC_TABO "),f"{name} 鱼沼波纹记录缺失")
+    resident='JC_YINPU_WATER material=MID_M_YingboWake_' in log
+    if resident:
+        counts=re.findall(r'JC_YINPU_POOL rings=([0-4])',log)
+        require(len(counts)==len(records) and all((n!='0')==(r[-2]=='1') for n,r in zip(counts,records)),
+                f"{name} 常驻水面事件与波纹数量不一致")
     warning=impact=stride=clear=False
     for slot,warn,wet,level,x,y,z,active,bound in records:
         edge=max(abs(float(x)),abs(float(y)))
-        require((bound=="1")==(rendered and active=="1"),f"{name} 鱼沼波纹材质切换异常")
+        require((bound=="1")==(rendered and (resident or active=="1")),f"{name} 鱼沼波纹材质切换异常")
         if warn=="1":
             require(edge>=3000 and wet=="0" and ((slot in ("1","2","3") and active=="1") or
                     (slot=="-1" and active=="0" and warning)),f"{name} 鱼沼岸边提前计时")

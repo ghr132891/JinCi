@@ -122,6 +122,7 @@ private:
     void InstallPrints();
     void UpdatePrints();
 #if !UE_BUILD_SHIPPING
+    void YinpuRoute(float Dt);
     void SprayRoute(float Dt);
     void PrintRoute(float Dt);
 #endif
@@ -130,6 +131,7 @@ private:
     bool SiltVisible=false;
     void UpdateSilt(float Dt,bool Exposed);
     TWeakObjectPtr<UStaticMeshComponent> PoolSurface;
+    bool ResidentWake=false;
     TArray<TWeakObjectPtr<UStaticMeshComponent>> StairWater,FarStairs;
     UPROPERTY(Transient)
     TObjectPtr<UMaterialInterface> StillPool;
@@ -144,6 +146,8 @@ private:
     TObjectPtr<UMaterialInterface> DistantSteps;
     TArray<TWeakObjectPtr<UPrimitiveComponent>> WindSigns;
     TWeakObjectPtr<UPrimitiveComponent> SilkGuide;
+    TWeakObjectPtr<UPrimitiveComponent> WindGrass;
+    void InstallYinpu();
     void InstallSilkGuide();
     void InstallWindSigns(FVector SouthEye,FVector UpperEye);
     TWeakObjectPtr<UPrimitiveComponent> BridgeInlays;

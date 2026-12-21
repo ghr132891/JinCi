@@ -4195,6 +4195,90 @@ namespace JinCiGarden
         }
     };
 
+    // Stone joints on the dry side of the west stair. The upper kerb at
+    // |Y|=420 and the bank at X=-3000 share the same Z=150 walking plane.
+    void MakeYinpu(FProcMeshSection& Mesh)
+    {
+        FLayers Layers;
+        FBed Bed(Layers,217139);
+        auto& Out=Layers[Ground];
+        Out.Reserve(15000,54000);
+        FRandomStream R(891227);
+        auto Pick=[&](double Low,double High){ return Low+(High-Low)*R.FRand(); };
+        struct FSite { double X,Y,H,Span; int Count; };
+        constexpr FSite Sites[]={
+            {-3011,-440,57,24,4},{-3060,-426,41,22,3},{-3116,-426,19,13,2},
+            {-3008,-506,28,16,2},{-3010,-578,46,23,3},{-3007,-611,21,12,2},
+            {-3009,-777,31,18,2},{-3009,-872,53,24,3},{-3011,-918,28,17,2},
+            {-3010,-1064,41,17,3},{-3009,-1181,22,15,2},
+            {-3010,440,31,17,3},{-3043,427,19,16,2},{-3009,526,23,16,2}};
+        for (const FSite& B:Sites)
+        {
+            const FVector P(B.X,B.Y,149.75);
+            const bool Return=B.X< -3030.;
+            const FVector Along=Return ? FVector(1,0,0) : FVector(0,1,0);
+            const FVector Outward=Return ? FVector(0,B.Y<0. ? 1. : -1.,0) : FVector(1,0,0);
+            const auto Soil=Dye(B.Y<0. ? 0x596339 : 0x454C32);
+            Bed.ApronSoil(R,P,Return ? B.Span : 6.,Return ? 5. : B.Span,3.1,Soil);
+            for (int K=0;K<B.Count;++K)
+            {
+                const double Offset=B.Span*(1.45*(K+.5)/B.Count-.725);
+                const FVector Foot=P+Along*Offset+Outward*Pick(-1.6,2.3);
+                const double H=B.H*Pick(.73,1.08);
+                Bed.ApronSoil(R,Foot,Pick(3.,6.),Pick(3.,6.),Pick(2.,4.6),Soil*1.18f);
+                const double Phase=Pick(1.1,7.);
+                for (int J=0;J<10;++J)
+                {
+                    const double T=J/9.;
+                    const FVector Dir=(Rad(Phase+Phyllotaxis*J)+Outward*(.14+.55*T)).GetSafeNormal();
+                    const double Height=H*(1.-T*T*.89)*Pick(.71,1.08);
+                    const auto Aim=Dir*(H*Pick(.38,.88)*(.34+T))+Up*Height;
+                    const FVector Root=Foot+Dir*Pick(.1,2.35);
+                    const auto Tone=Dye(J>7 ? 0x88823E : J%3 ? 0x648638 : 0x94A74C);
+                    auto& V=Out.Section.ProcVertexBuffer;
+                    const int First=V.Num();
+                    Bed.Sedge(Root,Aim,Pick(.95,1.75),H*(.059+.225*T),Tone,8,true);
+                    // Shared phase per fan, independent flex per blade. Weight
+                    // is zero at the socket, squared towards the pointed tip.
+                    for (int I=First;I<V.Num();++I)
+                    {
+                        const double Flex=1.-V[I].UV0.Y;
+                        V[I].UV1=FVector2D(10.+Phase+.17*J,Flex*Flex*H*(.027+.012*T));
+                    }
+                }
+                for (int J=0;J<4;++J)
+                    Bed.AsterLeaf(Foot,Rad(Phase+Phyllotaxis*J),Pick(20.,39.),Phase+J);
+                if (!K && B.H>=40.) Bed.ApronSpike(Foot,H*1.22,Phase,true);
+                if (K!=0 || B.H<28.) continue;
+                // Broken basal rosettes over a moss seam. Use an independent
+                // stream so the first fan distribution stays reproducible.
+                FRandomStream Under(89137+int(B.X*13.+B.Y*7.));
+                for (int J=0;J<8;++J)
+                {
+                    const double T=(J-2.8)*.19;
+                    const FVector Base=Foot+Along*(T*B.Span)+Outward*(1.6+2.8*FMath::Sin(2.1*J));
+                    const float F=Under.FRand();
+                    Bed.ApronSoil(Under,Base,3.8+3.6*F,3.3+3.2*F,2.2+F*3.7,
+                        Dye(J%2 ? 0x53642F : 0x434C28));
+                    const FVector D=Rad(Phase+J*Phyllotaxis);
+                    Bed.AsterLeaf(Base+Up*2.3,D,28.+26.*F,Phase+J);
+                }
+                if (B.H<38.) continue;
+                // Outer blades fold down past the lip, while the base
+                // remains inside the existing stone joint above water.
+                for (int J=0;J<5;++J)
+                {
+                    const auto Root=Foot+Along*((J-2.)*1.34);
+                    const FVector Aim=Outward*(Return ? 26.+J*3. : 42.+J*4.)+Along*(9.*(J-2.))
+                        -Up*(4.5+J*3.2);
+                    Bed.Sedge(Root,Aim,1.23+.53*Under.FRand(),14.+5.*Under.FRand(),
+                        Dye(J==3 ? 0x998447 : 0x57733A),10,true);
+                }
+            }
+        }
+        Mesh=MoveTemp(Out.Section);
+    }
+
     void MakeFloatingFans(FProcMeshSection& Mesh)
     {
         FBatch Fans;

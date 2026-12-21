@@ -1647,6 +1647,14 @@ class GardenTest(unittest.TestCase):
         dry=event(-1,0,0,-2700,92,0)
         log=approach+splash+walk+dry
         check.inspect_wake("walk",log)
+        resident=line(2,"JC_YINPU_WATER material=MID_M_YingboWake_0")+''.join(
+            line(2,f"JC_YINPU_POOL rings={n}")+sample.replace("bound=0","bound=1")
+            for n,sample in zip((1,2,3,0),(approach,splash,walk,dry)))
+        check.inspect_wake("resident",resident)
+        for broken in (resident.replace("rings=0","rings=1"),resident.replace("rings=1","rings=0"),
+                       resident.replace("rings=3","rings=7"),resident.replace("bound=1","bound=0")):
+            with self.assertRaises(ValueError):
+                check.inspect_wake("broken",broken)
         check.inspect_wake("linger",log+approach+event(-1,1,0,-3230,242,0))
         check.inspect_wake("old",log.replace("bound=1","bound=0"),rendered=False)
         for bad in ("",log+line(2,"JC_TABO broken"),splash+walk+dry,approach+splash+dry,

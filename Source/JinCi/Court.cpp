@@ -9,6 +9,7 @@
 #include "GardenLife.h"
 #include "GardenEdition.h"
 #include "Zhaojie.h"
+#include "Yinpu.h"
 #include "BridgeGuide.h"
 #include "DistantRange.h"
 #include "TempleWalk.h"
@@ -522,6 +523,7 @@ void ACourtRunner::BeginPlay()
     }
     if (Frame && Deck && JinCiGarden::Variant().Fengsui) InstallWindSigns(Court::Wind,Court::Vent);
     if (Frame && Deck && JinCiGarden::Variant().Qingdai) InstallSilkGuide();
+    if (Frame && Deck && JinCiGarden::Variant().Yinpu) InstallYinpu();
     if (Frame && Deck && JinCiGarden::Variant().Zhijin) InstallBridgeInlays();
     if (Hills && JinCiGarden::Variant().Lanxiu) InstallDistantRange(Hills);
     if (Frame && Doors && Orb) DressHall(Frame,Doors,Orb);
@@ -1036,6 +1038,15 @@ void ACourtRunner::BeginPlay()
             UE_LOG(LogTemp,Display,TEXT("JC_YUZHAO meshes=5 water=%s leaves=%.2f scale=%.2f"),
                 *Water->GetMaterial(0)->GetName(),Leaves->GetComponentLocation().Z-Water->GetComponentLocation().Z,
                 Leaves->GetComponentScale().X);
+            // Use a single render proxy for the lifetime of this pond. On
+            // first contact switching to a new proxy can draw one frame of
+            // the default grey material. Inactive rings skip the wave branch.
+            ResidentWake=JinCiGarden::Variant().Yinpu && MovingPool && StairFinish;
+            if (ResidentWake)
+            {
+                Water->SetMaterial(0,MovingPool.Get());
+                UE_LOG(LogTemp,Display,TEXT("JC_YINPU_WATER material=%s"),*Water->GetMaterial(0)->GetName());
+            }
         }
         else UE_LOG(LogTemp,Warning,TEXT("JC_YUZHAO fallback to original court"));
     }
@@ -2244,6 +2255,15 @@ FString ACourtRunner::Prompt() const
     case Action::Pillar: return TEXT("E    布置盘龙柱");
     case Action::Enter: return Won ? TEXT("E    回望莲座  ·  独立重演") : TEXT("E    进入圣母殿");
     default:
+        if (JinCiGarden::Variant().Yinpu && !Pad.UsingPad && Controller && WaterContact.Warning &&
+            !WaterContact.Wading && Progress.Phase==PondPhase::Flooded)
+        {
+            const auto P=GetActorLocation(),V=GetVelocity();
+            // The warning band also covers the dry spur to the wind eye.
+            // Keep the warning on an actual approach, including backpedalling.
+            if (Yinpu::FollowingBank(P.X,P.Y,V.X,V.Y,Controller->GetControlRotation().Yaw))
+                return {};
+        }
         if (Shoes.Returning && WaterContact.Warning)
         {
             if (JinCiGarden::Variant().Zhaojie && !Pad.UsingPad && !Shoes.FromDeep)
@@ -2277,6 +2297,107 @@ FVector ACourtRunner::Target() const
     }
 }
 
+void ACourtRunner::InstallYinpu()
+{
+    auto* Leaf=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Yeju/M_YejuLeaf.M_YejuLeaf"));
+    if (!Leaf || WindSigns.Num()!=2) return;
+    FProcMeshSection S;
+    JinCiGarden::MakeYinpu(S);
+    auto* Patch=NewObject<UProceduralMeshComponent>(this);
+    Patch->SetupAttachment(RootComponent);
+    Patch->SetAbsolute(true,true,true);
+    Patch->SetWorldLocation(FVector::ZeroVector);
+    Patch->SetMobility(EComponentMobility::Movable);
+    Patch->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Patch->SetCanEverAffectNavigation(false);
+    Patch->SetGenerateOverlapEvents(false);
+    Patch->SetReceivesDecals(false);
+    Patch->SetAffectDistanceFieldLighting(false);
+    Patch->SetCastShadow(!PerformanceMode);
+    Patch->SetCullDistance(3100.f);
+    Patch->SetBoundsScale(1.07f);
+    Patch->SetMaterial(0,Leaf);
+    Patch->SetProcMeshSection(0,S);
+    Patch->RegisterComponent();
+    WindGrass=Patch;
+#if !UE_BUILD_SHIPPING
+    int Roots=0,Tips=0,Bad=0;
+    for (const auto& V:S.ProcVertexBuffer)
+    {
+        const auto Q=V.Position;
+        if (V.UV0.X==2.5 && V.UV0.Y==1. && V.UV1.Y==0. && Q.Z<=150.1) ++Roots;
+        if (V.UV0.X==2.5 && V.UV0.Y==0. && V.UV1.Y>0.) ++Tips;
+        if (Q.ContainsNaN() || V.Normal.ContainsNaN() || FMath::Abs(Q.Y)<359. ||
+            Q.Z<130. || FVector::Dist2D(Q,Court::Wind)<130.) ++Bad;
+    }
+    UE_LOG(LogTemp,Display,TEXT("JC_YINPU material=%s tris=%d roots=%d tips=%d invalid=%d collision=%d"),
+        *Leaf->GetName(),S.ProcIndexBuffer.Num()/3,Roots,Tips,Bad,int(Patch->GetCollisionEnabled()));
+#endif
+}
+
+#if !UE_BUILD_SHIPPING
+void ACourtRunner::YinpuRoute(float Dt)
+{
+    const int Frame=TestInput++;
+    const int Shot=Frame<180 ? 0 : Frame<300 ? 1 : Frame<510 ? 2 : 3;
+    const int Step=Frame-(Shot==0 ? 0 : Shot==1 ? 180 : Shot==2 ? 300 : 510);
+    auto* PC=CastChecked<APlayerController>(Controller);
+    static const bool Timing=FParse::Param(FCommandLine::Get(),TEXT("JinCiYinpuTiming"));
+    if (Frame>=720)
+    {
+        UE_LOG(LogTemp,Display,TEXT("JC_YINPU_END frames=300 flights=2"));
+        FPlatformMisc::RequestExit(false);
+        return;
+    }
+    if (!Step)
+    {
+        ReturnToStart(true);
+        SetActorLocationAndRotation({Shot==0 ? -3440. : -3340.,0.,276.},FRotator::ZeroRotator,
+            false,nullptr,ETeleportType::TeleportPhysics);
+        GetCharacterMovement()->StopMovementImmediately();
+        PC->SetViewTarget(this);
+        PC->SetControlRotation(FRotator(-24.,Shot==3 ? -90. : 0.,0.));
+        if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=Shot!=1;
+        if (Shot==1) ArtCamera({-2840.,-213.,238.},{-3020.,-478.,172.},55);
+    }
+    if (Shot==0 && Step>120) PC->SetControlRotation(FRotator(-23.,-90.*FMath::SmoothStep(120.,167.,double(Step)),0.));
+    if (Shot==2 && Step==55) PC->SetControlRotation(FRotator(-19.,180.,0.));
+    if (Step>=32 && !InGust) Controls(*PC,Dt);
+    auto Key=[&](FKey K,int Start,int End)
+    {
+        if (Step!=Start && Step!=End) return;
+        PC->InputKey(FInputKeyEventArgs::CreateSimulated(K,Step==Start ? IE_Pressed : IE_Released,Step==Start ? 1.f : 0.f));
+    };
+    if (Shot==0)
+    {
+        Key(EKeys::W,31,72);
+        Key(EKeys::S,72,109);
+    }
+    if (Shot==2)
+    {
+        Key(EKeys::A,31,46);
+        Key(EKeys::D,62,91);
+    }
+    if (Shot==3) Key(EKeys::W,31,76);
+    if (Shot>=2) Key(EKeys::E,104,105);
+    if (Step<30) return;
+    const bool Ground=GetCharacterMovement()->IsMovingOnGround();
+    const auto P=GetActorLocation(),Eye=PC->PlayerCameraManager->GetCameraLocation();
+    const FString Goal=Objective(),Hint=Prompt();
+    UE_LOG(LogTemp,Display,TEXT("JC_YINPU_RUN shot=%d step=%d x=%.2f y=%.2f z=%.2f yaw=%.2f wet=%.3f grass=%d lift=%d gust=%d floor=%d eye=%.2f,%.2f,%.2f goal=%s hint=%s"),
+        Shot,Step,P.X,P.Y,P.Z,PC->GetControlRotation().Yaw,Wet,int(WindGrass.IsValid() && WindGrass->IsVisible()),
+        int(Nearby()==Action::Lift),int(InGust),int(Ground),Eye.X,Eye.Y,Eye.Z,*Goal,*Hint);
+    if (Shot>=2 && Step==209 && (!Ground || InGust || P.Z<940. || P.Y> -2900.))
+        UE_LOG(LogTemp,Error,TEXT("JC_FAIL wind landing at %s"),*P.ToString());
+    if (!Timing && Step%2==0)
+    {
+        const int Index=(Shot==0 ? 0 : Shot==1 ? 75 : Shot==2 ? 120 : 210)+(Step-30)/2;
+        FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+            FString::Printf(TEXT("Yinpu/Yinpu_%04d.png"),Index),false,false);
+    }
+}
+#endif
+
 FString ACourtRunner::Objective() const
 {
     if (WalkIn) return ApproachGoal();
@@ -2288,10 +2409,27 @@ FString ACourtRunner::Objective() const
     switch (Progress.Phase)
     {
     case PondPhase::Flooded:
+        if (JinCiGarden::Variant().Yinpu && !Pad.UsingPad && InGust) return TEXT("乘风前往南廊");
         if (Target()!=Court::Wind) return TEXT("沿屋面助跑跳跃，启动南机关");
         if (SilkGuide.IsValid() && Nearby()==Action::Lift) return TEXT("乘风登上南廊");
         if (SilkGuide.IsValid() && GetActorLocation().X<-3860. && FMath::Abs(GetActorLocation().Y)<820.)
             return TEXT("循青带出门，向左乘风");
+        if (Controller && !Pad.UsingPad && JinCiGarden::Variant().Yinpu && WindSigns.Num()==2)
+        {
+            const auto P=GetActorLocation();
+            if (P.X> -3250. && P.X< -2410. && FMath::Abs(P.Y)<420.)
+            {
+                if (Wet>0) return TEXT("先脱离深水，再去西阶风眼");
+                if (WaterContact.Warning) return TEXT("退上西阶，沿岸前往风眼");
+            }
+            const int Key=Yinpu::Bearing(P.X,P.Y,P.Z,Controller->GetControlRotation().Yaw,Court::Wind.X,Court::Wind.Y);
+            if (Key>=0 && GetCharacterMovement()->IsMovingOnGround())
+            {
+                static const TCHAR* Names[]={TEXT("W"),TEXT("W+D"),TEXT("D"),TEXT("S+D"),
+                    TEXT("S"),TEXT("S+A"),TEXT("A"),TEXT("W+A")};
+                return FString::Printf(TEXT("风眼 %.1f m  ·  沿岸按 %s"),FVector::Dist2D(P,Court::Wind)*.01,Names[Key]);
+            }
+        }
         return TEXT("从左侧青色风场上廊");
     case PondPhase::CrossingOpen:
         if (!Remaining()) return TEXT("靠近钟楼绞盘放水");
@@ -2367,6 +2505,12 @@ void ACourtRunner::RitualPieces()
 
 void ACourtRunner::UpdatePieces()
 {
+    if (auto* Patch=WindGrass.Get())
+    {
+        const bool Show=!WalkIn && !Hall && !Gallery && !Depth();
+        if (Patch->IsVisible()!=Show) Patch->SetVisibility(Show);
+        if (Patch->CastShadow==PerformanceMode) Patch->SetCastShadow(!PerformanceMode);
+    }
     if (auto* Guide=SilkGuide.Get())
     {
         const bool Show=!WalkIn && !Hall && !Gallery && !Depth();
@@ -2700,8 +2844,8 @@ void ACourtRunner::UpdateWaterContact(float Dt,bool Open)
     auto* SurfaceMesh=PoolSurface.Get();
     if (MovingPool && SurfaceMesh && (Active || WasActive))
     {
-        // Clear expired parameters on the stair material as well. It stays
-        // bound after the main pool switches back to the idle graph.
+        // Clear both sets of parameters on the last frame, including a
+        // teleport or rescue. No parameter updates on subsequent dry frames.
         if (Active || StairFinish)
         {
             static const FName Params[]={TEXT("Landing"),TEXT("StrideA"),TEXT("StrideB"),TEXT("StrideC")};
@@ -2709,11 +2853,11 @@ void ACourtRunner::UpdateWaterContact(float Dt,bool Open)
             {
                 const auto& R=WaterContact.Rings[I];
                 const FLinearColor Event(R.X,R.Y,R.Age,R.Power);
-                if (Active) MovingPool->SetVectorParameterValue(Params[I],Event);
+                if (Active || ResidentWake) MovingPool->SetVectorParameterValue(Params[I],Event);
                 if (StairFinish) StairFinish->SetVectorParameterValue(Params[I],Event);
             }
         }
-        if (Active!=WasActive)
+        if (!ResidentWake && Active!=WasActive)
         {
             UMaterialInterface* Finish=Active ? static_cast<UMaterialInterface*>(MovingPool.Get()) : StillPool.Get();
             SurfaceMesh->SetMaterial(0,Finish);
@@ -2725,6 +2869,15 @@ void ACourtRunner::UpdateWaterContact(float Dt,bool Open)
 #if !UE_BUILD_SHIPPING
     if ((Testing || Capturing) && (Slot>=0 || WasWet!=WaterContact.Immersed || WasActive!=Active))
     {
+        if (ResidentWake)
+        {
+            int Rings=0;
+            for (const auto Name:{TEXT("Landing"),TEXT("StrideA"),TEXT("StrideB"),TEXT("StrideC")})
+                if (MovingPool->K2_GetVectorParameterValue(FName(Name)).B>=0.f) ++Rings;
+            UE_LOG(LogTemp,Display,TEXT("JC_YINPU_POOL rings=%d"),Rings);
+            if ((Rings>0)!=Active || !SurfaceMesh || SurfaceMesh->GetMaterial(0)!=MovingPool.Get())
+                UE_LOG(LogTemp,Error,TEXT("JC_FAIL first ripple or residual wake"));
+        }
         UE_LOG(LogTemp,Display,TEXT("JC_TABO slot=%d warning=%d wet=%d tide=%.2f x=%.1f y=%.1f z=%.1f active=%d bound=%d"),
             Slot,int(WaterContact.Warning),int(WaterContact.Immersed),Level,At.X,At.Y,At.Z,int(Active),
             int(SurfaceMesh && MovingPool && SurfaceMesh->GetMaterial(0)==MovingPool.Get()));
@@ -4210,6 +4363,8 @@ void ACourtRunner::TakeProof(float Dt)
     }
     static const bool ShiyinStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiShiyinStudy"));
     if (ShiyinStudy) { PrintRoute(Dt); return; }
+    static const bool YinpuStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiYinpuStudy"));
+    if (YinpuStudy) { YinpuRoute(Dt); return; }
     static const bool FeimoStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiFeimoStudy"));
     if (FeimoStudy) { SprayRoute(Dt); return; }
     static const bool GuilianStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiGuilianStudy"));
