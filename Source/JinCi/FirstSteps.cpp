@@ -252,6 +252,11 @@ FString ACourtRunner::ApproachGoal() const
 {
     const auto At=GetActorLocation();
     if (const TCHAR* Hint=YardHint(false)) return Hint;
+    if (WalkIn && WalkIn->HasChannels() && !Pad.UsingPad)
+    {
+        const auto Guide=WalkIn->CrossingHint(At,GetControlRotation().Yaw);
+        if (!Guide.IsEmpty() && NearPage()!=0) return Guide;
+    }
     if (WalkIn && WalkIn->HasRuler())
     {
         const auto To=River::Pages[0]-At;

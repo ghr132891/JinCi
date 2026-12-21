@@ -4,6 +4,7 @@
 #include "GameFramework/Actor.h"
 #include "Huimo.h"
 #include "TileEcho.h"
+#include "Shequ.h"
 #include "TempleWalk.generated.h"
 
 class UStaticMesh;
@@ -38,6 +39,11 @@ public:
     void MissedEcho(FVector Origin);
     const JinCi::FTileEcho& ListeningPractice() const { return EchoSteps; }
     bool HasListeningTiles() const { return TileVoice!=nullptr; }
+    float UpdateChannels(FVector Foot,bool Ground,bool Slow,double Dt);
+    void ChannelBoots(FVector Player,const struct FPilgrimVisual& Pose);
+    FString CrossingHint(FVector Player,double Yaw) const;
+    bool HasChannels() const { return FordWater[0]!=nullptr; }
+    const JinCi::FShequ& ChannelAt(int I) const { return Ford[I]; }
     void UpdateTiles(FVector Position,bool Grounded,bool Moving,bool Slow,float Gain,float Dt);
     void UpdateApron(FVector Position,bool Grounded,float Dt);
 #if !UE_BUILD_SHIPPING
@@ -56,6 +62,9 @@ private:
     FVector ReadingEye=FVector::ZeroVector;
     FVector ChooseRulerEye(FVector Player) const;
     void RefreshInk();
+    UPROPERTY(Transient)
+    TObjectPtr<class UMaterialInstanceDynamic> FordWater[3];
+    JinCi::FShequ Ford[3];
     JinCi::ListeningTiles TileSteps;
     JinCi::FTileEcho EchoSteps;
     UPROPERTY(Transient)

@@ -228,6 +228,25 @@ bool FPilgrimVisual::PlantedFoot(int32 Side,FVector& Point,float& Yaw) const
     return true;
 }
 
+FLinearColor FPilgrimVisual::BootWaterline(int32 Side,double Centre,double Level) const
+{
+    if (!Body || Side<0 || Side>1 || !Body->GetSkinnedAsset()) return FLinearColor::Transparent;
+    const auto& Leg=Feet[Side];
+    const auto& Bones=Body->BoneSpaceTransforms;
+    if (!Bones.IsValidIndex(Waist) || !Bones.IsValidIndex(Leg.Hip) ||
+        !Bones.IsValidIndex(Leg.Knee) || !Bones.IsValidIndex(Leg.Ankle)) return FLinearColor::Transparent;
+    const int Root=Body->GetSkinnedAsset()->GetRefSkeleton().GetParentIndex(Waist);
+    if (!Bones.IsValidIndex(Root)) return FLinearColor::Transparent;
+    const FTransform Trunk=Bones[Waist]*Bones[Root];
+    const FTransform Knee=Bones[Leg.Knee]*(Bones[Leg.Hip]*Trunk);
+    const FTransform Shoe=Bones[Leg.Ankle]*Knee;
+    const auto& World=Body->GetComponentTransform();
+    const FVector A=World.TransformPosition(Shoe.GetLocation()),K=World.TransformPosition(Knee.GetLocation());
+    const double Depth=Level-A.Z;
+    const FVector Intersection=FMath::Lerp(A,K,FMath::Clamp(Depth/FMath::Max(1.,K.Z-A.Z),0.,1.));
+    return FLinearColor(Intersection.X-Centre,Intersection.Y,FMath::Clamp((Depth+9.)/10.,0.,1.),0.);
+}
+
 void FPilgrimVisual::FitFeet(double Dt,double Weight)
 {
     // Component space is +X forward, +Y right. Solve on the original lengths

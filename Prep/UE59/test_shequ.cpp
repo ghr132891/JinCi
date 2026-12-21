@@ -1,0 +1,45 @@
+#include "../../Source/JinCi/Shequ.h"
+#include <cassert>
+#include <cstdio>
+using JinCi::FShequ;
+
+int main()
+{
+    for (int fps:{30,60,120,144})
+        for (int dir:{-1,1})
+            for (bool quiet:{false,true})
+                for (bool jump:{false,true})
+                {
+                    FShequ state;
+                    int count=0;
+                    const double dt=1./fps;
+                    const double velocity=quiet ? 240. : 600.;
+                    for (double pos=-280.;pos<240.;pos+=velocity*dt)
+                    {
+                        const bool air=jump && std::abs(pos)<150.;
+                        double z=air ? 3685. : 3566.+.6*std::clamp(std::abs(pos)-60.,0.,60.);
+                        int slot=state.Advance(dt,pos*dir,0.,z,!air,quiet);
+                        if (slot<0) continue;
+                        assert(!jump && slot==count++%3);
+                        const auto& r=state.Steps[slot];
+                        assert(r.Gain==(quiet ? .49 : 1.) && r.Age==0. && std::abs(r.X)<107.);
+                    }
+                    assert(state.Exit==dir && state.Show>0.);
+                    assert(jump ? !count : count>=2 && count<=4);
+                    for (int i=0;i<2*fps;++i) state.Advance(dt,265.*dir,0.,3602.,true,quiet);
+                    assert(!state.Active() && state.Show==0. && !state.Wet);
+                }
+    FShequ f;
+    f.Advance(.1,-180.,0.,3600.,true,false);
+    assert(f.Advance(.1,-70.,0.,3588.,true,false)==0);
+    for (int i=0;i<60;++i) assert(f.Advance(.04,-70.,0.,3588.,true,false)<0);
+    assert(f.Wet && !f.Active());
+    f.Advance(.1,-144.,0.,3602.,true,false);
+    assert(!f.Exit && !f.Show);
+    f.Advance(.1,200.,0.,3602.,true,false);
+    assert(!f.Exit);
+    assert(f.Advance(.1,0.,0.,3700.,false,false)<0 && !f.Active());
+    assert(f.Advance(.1,0.,4400.,3566.,true,false)<0 && !f.Wet);
+    assert(f.Advance(NAN,0.,0.,3566.,true,false)<0);
+    std::puts("PASS Shequ: walk, slow, pause, backtrack, jump, dry ground and both directions");
+}

@@ -1,4 +1,5 @@
 #include "TempleWalk.h"
+#include "PilgrimVisual.h"
 #include "Sound/SoundWave.h"
 #include "Kismet/GameplayStatics.h"
 #include "ProfilingDebugging/CsvProfiler.h"
@@ -884,6 +885,18 @@ void ATempleWalk::Build()
             TEXT("/Game/Piaoxing/M_PiaoxingWater.M_PiaoxingWater"));
     if (!ChannelSurface && Style.Quying)
         ChannelSurface=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Quying/M_QuyingWater.M_QuyingWater"));
+    bool Ripples=false;
+    if (Style.Shequ && ChannelSurface && DriftSurface)
+    {
+        auto* First=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Piaoxing/M_ShequFanWater.M_ShequFanWater"));
+        auto* Upper=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Chengli/M_ShequWater.M_ShequWater"));
+        if (First && Upper)
+        {
+            DriftSurface=First;
+            ChannelSurface=Upper;
+            Ripples=true;
+        }
+    }
     const auto* ReflectedChannel=ChannelSurface;
     if (!ChannelSurface && Style.Suhen)
         ChannelSurface=LoadObject<UMaterialInterface>(nullptr,
@@ -905,6 +918,7 @@ void ATempleWalk::Build()
             {
                 const float Load=Marks==2 ? 0.f : Marks==5 ? .49f : 1.f;
                 Surface->SetVectorParameterValue(TEXT("Channel"),FLinearColor(P.X,X*.5,Marks,Load));
+                if (Ripples) FordWater[Marks==2 ? 0 : Marks==5 ? 1 : 2]=Surface;
                 ++Channels;
                 InkTraces+=Marks;
                 if (Floating)
@@ -2141,4 +2155,84 @@ FVector ATempleWalk::ChooseRulerEye(FVector Player) const
         if (Gap>60.) break;
     }
     return Best;
+}
+
+float ATempleWalk::UpdateChannels(FVector Foot,bool Ground,bool Slow,double Dt)
+{
+    static const FName Parameters[]={TEXT("StepA"),TEXT("StepB"),TEXT("StepC")};
+    float Gain=0.f;
+    for (int I=0;I<3;++I)
+    {
+        auto* Surface=FordWater[I].Get();
+        if (!Surface) continue;
+        auto& State=Ford[I];
+        const bool Live=State.Active();
+        const int Slot=State.Advance(Dt,Foot.X-State.Centre(I),Foot.Y,Foot.Z,Ground,Slow);
+        if (!Live && Slot<0) continue;
+        for (int K=0;K<3;++K)
+        {
+            const auto& S=State.Steps[K];
+            Surface->SetVectorParameterValue(Parameters[K],FLinearColor(S.X,S.Y,S.Age,S.Gain));
+        }
+        if (Slot>=0)
+        {
+            Gain=Slow ? .17f : .42f;
+#if !UE_BUILD_SHIPPING
+            const auto& S=State.Steps[Slot];
+            UE_LOG(LogTemp,Display,TEXT("JC_SHEQU_STEP channel=%d slot=%d x=%.2f y=%.2f z=%.2f power=%.2f sound=%.2f"),
+                I,Slot,S.X,S.Y,Foot.Z,S.Gain,Gain);
+#endif
+        }
+    }
+    return Gain;
+}
+
+void ATempleWalk::ChannelBoots(FVector Player,const FPilgrimVisual& Pose)
+{
+    static const FName Boots[]={TEXT("BootL"),TEXT("BootR")};
+    for (int I=0;I<3;++I)
+    {
+        if (!FordWater[I]) continue;
+        auto& State=Ford[I];
+        const double X=State.Centre(I);
+        const bool Near=FMath::Abs(Player.X-X)<174. && FMath::Abs(Player.Y)<2480. && Player.Z<3730.;
+        if (Near || State.WasNear)
+        {
+            for (int Foot=0;Foot<2;++Foot)
+            {
+                const auto Line=Near ? Pose.BootWaterline(Foot,X,3594.) : FLinearColor::Transparent;
+                FordWater[I]->SetVectorParameterValue(Boots[Foot],Line);
+#if !UE_BUILD_SHIPPING
+                static const bool Probe=FParse::Param(FCommandLine::Get(),TEXT("JinCiShequStudy"));
+                if (Probe && Line.B>0.)
+                    UE_LOG(LogTemp,Display,TEXT("JC_SHEQU_BOOT channel=%d foot=%d x=%.2f y=%.2f depth=%.2f"),
+                        I,Foot,Line.R,Line.G,Line.B);
+#endif
+            }
+        }
+        State.WasNear=Near;
+    }
+}
+
+FString ATempleWalk::CrossingHint(FVector Player,double Yaw) const
+{
+    static const TCHAR* Forward[]={TEXT("已过第一渠  ·  前往第二渠"),TEXT("已过第二渠  ·  前往第三渠"),
+        TEXT("三渠尽头  ·  沿石道前往水镜台")};
+    static const TCHAR* Back[]={TEXT("已回到山门一侧"),TEXT("回程  ·  下一道是第一渠"),TEXT("回程  ·  下一道是第二渠")};
+    for (int I=0;I<3;++I)
+    {
+        if (!FordWater[I]) continue;
+        const auto& State=Ford[I];
+        const double Delta=Player.X-State.Centre(I);
+        if (State.Wet)
+        {
+            static const TCHAR* Keys[]={TEXT("W"),TEXT("W+D"),TEXT("D"),TEXT("S+D"),
+                TEXT("S"),TEXT("S+A"),TEXT("A"),TEXT("W+A")};
+            const int K=JinCi::FInkReading::Bearing(1.,0.,Yaw);
+            return FString::Printf(TEXT("%s 去水镜台  ·  %s 回山门"),Keys[K],Keys[(K+4)%8]);
+        }
+        if (State.Show>0.) return State.Exit>0 ? Forward[I] : Back[I];
+        if (State.Entered || FMath::Abs(Delta)<=120.) return TEXT("浅渠两岸都有缓坡");
+    }
+    return {};
 }

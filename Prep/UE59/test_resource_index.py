@@ -26,6 +26,8 @@ class IndexTest(unittest.TestCase):
             ("涉水脚步", "Undercurrent.h"), ("行澜复测", "xinglan_check.py"),
             ("南院量泉", "guanquan_water.py"), ("观泉复测", "guanquan_check.py"),
             ("桥心莲纹", "Fengsui.cpp"), ("归莲复测", "guilian_check.py"),
+            ("浅渠水纹", "shequ_import.py"), ("浅渠上岸", "Shequ.h"),
+            ("三渠连过", "shequ_check.py"),
             ("渠尺墨迹", "huimo_import.py"), ("长按观尺", "Huimo.h"),
             ("洄墨复测", "huimo_check.py"),
             ("脚步扬叶", "Tingqiu.cpp"), ("缓行练习", "TileEcho.h"),

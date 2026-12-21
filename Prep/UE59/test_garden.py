@@ -51,6 +51,8 @@ QUYING = line(1, "JC_SUHEN channels=3 traces=16 material=M_QuyingWater")
 PIAOXING = line(1, "JC_PIAOXING channel=-27900 vertices=468 triangles=600 water=M_PiaoxingWater leaf=M_PiaoxingLeaf collision=0")
 HUILAN = PIAOXING.replace("M_PiaoxingWater", "M_HuilanWater")
 CHENGLI = line(1, "JC_SUHEN channels=3 traces=16 material=M_ChengliWater")
+SHEQU_FAN = HUILAN.replace("M_HuilanWater","M_ShequFanWater")
+SHEQU = CHENGLI.replace("M_ChengliWater","M_ShequWater")
 GAUGE = line(1, "JC_QUMING mesh=SM_Quming slots=2 collision=0 shadow=1")
 CHENTONG = line(1, "JC_CHENTONG sections=4 edges=6 pieces=318 triangles=17808 material=M_WenjinBrass invalid=0")
 LUOXING = line(1, "JC_LUOXING leaves=480 bank=80 vertices=18720 triangles=24000")
@@ -266,7 +268,7 @@ class GardenTest(unittest.TestCase):
                 reeds += line(1,"JC_QUANBAI trees=2 guards=8 camera=0")
         reflection = SHOAL.replace("M_XiliWater", "M_QiuyingWater") + line(1, "JC_QIUYING pools=9 profile=1281x3 material=M_QiuyingWater")
         reflection+=line(1, "JC_JIANYE active=1 beds=10")
-        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (reflection + PAVING + CHENTONG + QUSHI + RUNPO + YUANXING + LUOXING + HUILAN + CHENGLI + GAUGE + ROOTS + reeds + SUIYING + CAST_GUI + ROOFS + LAMPS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
+        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (reflection + PAVING + CHENTONG + QUSHI + RUNPO + YUANXING + LUOXING + SHEQU_FAN + SHEQU + GAUGE + ROOTS + reeds + SUIYING + CAST_GUI + ROOFS + LAMPS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
         return path
 
     def test_fan_range(self):
@@ -667,6 +669,14 @@ class GardenTest(unittest.TestCase):
             with self.subTest(asset=asset):
                 self.assertIn(f'"/Game/Piaoxing/{asset}.{asset}"', source)
                 self.assertTrue((root / "Content/Piaoxing" / (asset + ".uasset")).is_file())
+
+    def test_shequ(self):
+        first,upper=SHEQU_FAN,SHEQU
+        flags=dict(chengli=True,piaoxing=True,huilan=True,shequ=True)
+        check.inspect_channels("walk",upper+PAVING+first,**flags)
+        for bad in (upper+HUILAN,CHENGLI+first,CHENGLI+HUILAN):
+            with self.assertRaises(ValueError):
+                check.inspect_channels("walk",bad+PAVING,**flags)
 
     def test_cross_waves(self):
         base = CHENGLI + PAVING

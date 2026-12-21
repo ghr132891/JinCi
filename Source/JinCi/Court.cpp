@@ -2801,6 +2801,9 @@ void ACourtRunner::Advance(float Dt)
     {
         Reduce(Passage);
         LessonStep(Dt,Impact && Spirit.Aim==23);
+        const FVector Sole=GetActorLocation()-FVector(0,0,GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+        const float Splash=WalkIn->UpdateChannels(Sole,Move->IsMovingOnGround(),Quiet,Dt);
+        if (Splash>0.f) Sound(Cue::Splash,Sole,Splash);
         WalkIn->UpdateTiles(GetActorLocation(),Passage<=0 && Move->IsMovingOnGround(),
             GetVelocity().SizeSquared2D()>1.,Quiet,Volume,Dt);
         if (WalkIn->AdvanceMeasure(Dt))
@@ -3263,7 +3266,11 @@ void ACourtRunner::Pose(float Dt)
     UpdatePieces();
     if (Gallery) Gallery->Refresh(Crown,Time,WeightTime);
     Surface->Refresh(Watch,Time,Routes(Progress).MainGate && !Gallery && !Hall && !WalkIn,Sluice);
-    if (WalkIn) WalkIn->UpdateApron(GetActorLocation(),GetCharacterMovement()->IsMovingOnGround(),Dt);
+    if (WalkIn)
+    {
+        WalkIn->UpdateApron(GetActorLocation(),GetCharacterMovement()->IsMovingOnGround(),Dt);
+        if (Dt>0) WalkIn->ChannelBoots(GetActorLocation(),Visual);
+    }
     if (NotesActor)
     {
         NotesActor->Refresh(Intro,WalkIn!=nullptr,Routes(Progress).MainGate,Time);
@@ -3719,6 +3726,60 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
 #if !UE_BUILD_SHIPPING
+    static const bool ShequStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiShequStudy"));
+    if (ShequStudy)
+    {
+        static const bool Timing=FParse::Param(FCommandLine::Get(),TEXT("JinCiShequTiming"));
+        auto* PC=CastChecked<APlayerController>(Controller);
+        const int Frame=TestInput++,Shot=FMath::Min(Frame/120,5),Step=Frame-Shot*120;
+        if (!Frame)
+        {
+            ReturnToStart(true);
+            OpenApproach(false);
+        }
+        if (!WalkIn || Frame>=840)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_SHEQU_END frames=660 pages=%d closed=%d"),Intro.Count(),int(!Reading));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        const bool Slow=Shot==1 || Shot==4,Reverse=Shot==4;
+        // Final take traverses all three continuously, camera facing north.
+        const int Id=Shot!=5 ? Shot/2 : FMath::Clamp(FMath::RoundToInt32((GetActorLocation().X+27900.)/1500.),0,2);
+        const double Centre=FShequ::Centre(Id);
+        if (!Step)
+        {
+            PC->SetViewTarget(this);
+            const double Yaw=Shot==5 ? 90. : Reverse ? 180. : 0.;
+            const FVector Start=Shot==5 ? FVector(-28380,135,3695) : FVector(Centre+(Reverse ? 235. : Slow || Shot==3 ? -235. : -480.),-42.,3695.);
+            GetCharacterMovement()->StopMovementImmediately();
+            SetActorLocationAndRotation(Start,FRotator(0,Yaw,0),false,nullptr,ETeleportType::TeleportPhysics);
+            PC->SetControlRotation(FRotator(-24,Yaw,0));
+            if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=Shot!=1 && Shot!=3;
+            if (Shot==1 || Shot==3) ArtCamera({Centre-143.,-295,3782},{Centre,-42,3593},57);
+        }
+        if (Step>=25) Controls(*PC,Dt);
+        auto Key=[PC](FKey Code,bool Down)
+        {
+            PC->InputKey(FInputKeyEventArgs::CreateSimulated(Code,Down ? IE_Pressed : IE_Released,Down ? 1.f : 0.f));
+        };
+        if (Slow && (Step==26 || Step==113)) Key(EKeys::LeftControl,Step==26);
+        const int End=Shot==5 ? 226 : Reverse ? 110 : Slow ? 92 : Shot==3 ? 58 : 78;
+        if (Step==30 || Step==End) Key(Shot==5 ? EKeys::A : EKeys::W,Step==30);
+        if (Reverse && (Step==60 || Step==76)) Key(EKeys::W,Step==76);
+        if (Shot==2 && (Step==44 || Step==48)) Key(EKeys::SpaceBar,Step==44);
+        if (Step<30) return;
+        const auto At=GetActorLocation();
+        const auto& Ford=WalkIn->ChannelAt(Id);
+        const auto Tip=ApproachGoal();
+        const auto Eye=PC->PlayerCameraManager->GetCameraLocation();
+        UE_LOG(LogTemp,Display,TEXT("JC_SHEQU_RUN shot=%d step=%d x=%.2f y=%.2f z=%.2f slow=%d ground=%d wet=%d live=%d exit=%d eye=%.2f,%.2f,%.2f tip=%s"),
+            Shot,Step,At.X,At.Y,At.Z,int(Quiet),int(GetCharacterMovement()->IsMovingOnGround()),
+            int(Ford.Wet),int(Ford.Active()),Ford.Exit,Eye.X,Eye.Y,Eye.Z,*Tip);
+        if (!Timing) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+            FString::Printf(TEXT("Shequ/Shequ_%04d.png"),Shot*90+Step-30),false,false);
+        return;
+    }
     static const bool HuimoStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiHuimoStudy"));
     if (HuimoStudy)
     {
@@ -7709,11 +7770,15 @@ void ACourtHUD::DrawHUD()
             Text(Relock ? TEXT("按 F 重新锁定，接着试印") : River::Tips[Book.Hint()],Label,Y+43,Paper,1.14f,!Side);
             if (Pulse) Gauge(X+(Side ? 21 : 39),Y+74,Side ? Width-42 : 312,Book.Warning/Book.Duration,Jade);
         }
-        if (R->Prompt().IsEmpty())
+        const bool AtCanal=!R->Pad.UsingPad && !R->WalkIn->CrossingHint(At,R->GetControlRotation().Yaw).IsEmpty();
+        if (!AtCanal && R->Prompt().IsEmpty())
         {
             const TCHAR* Yard=R->YardHint(true);
             const TCHAR* Hint=Yard ? Yard :
                 Lesson ? TEXT("铜环只用来练习，错过不会受伤    ·    也可以直接穿过台门") :
+                At.X<-23700 && R->WalkIn->HasChannels() && !R->Pad.UsingPad ?
+                    (At.X<-28600 ? TEXT("WASD  沿石道前行    ·    鼠标  转动视角") :
+                     TEXT("浅渠可直接走过  ·  也可助跑后按空格跃过")) :
                 At.X<-23700 ? TEXT("WASD  沿石道前行    ·    鼠标  转动视角    ·    空格  跨过浅渠") :
                 At.X<-16700 ? TEXT("靠近金色水纹按 E 拓印    ·    按 Tab 翻看手记") :
                 TEXT("左行入南院，右行入北院    ·    沿正中石道直走可到献殿");
