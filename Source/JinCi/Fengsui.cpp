@@ -864,3 +864,151 @@ void ACourtRunner::InstallCrossTimber()
         (Boards.S.ProcIndexBuffer.Num()+Copper.S.ProcIndexBuffer.Num())/3,
         *Timber->GetName(),*Metal->GetName(),int(Skin->GetCollisionEnabled()));
 }
+
+// The belfry sits over the north winch. Preserve its two original simple
+// collision solids and expose the mouth only if both map parts are present.
+void ACourtRunner::InstallTowerBell()
+{
+    using namespace WindEye;
+    TArray<UStaticMeshComponent*> Body,Foot;
+    for(TActorIterator<AStaticMeshActor> It(GetWorld());It;++It)
+    {
+        const FVector P=It->GetActorLocation(),S=It->GetActorScale3D();
+        if (FMath::Abs(P.X-300.)>.1 || FMath::Abs(P.Y-3500.)>.1) continue;
+        auto* Part=It->GetStaticMeshComponent();
+        if (!Part || !Part->GetStaticMesh() || !It->GetActorRotation().IsNearlyZero() ||
+            Part->GetStaticMesh()->GetPathName()!=TEXT("/Engine/BasicShapes/Cylinder.Cylinder")) continue;
+        if (FMath::Abs(P.Z-1615.)<.1 && S.Equals({2.7,2.7,3.35},.001)) Body.Add(Part);
+        if (FMath::Abs(P.Z-1447.5)<.1 && S.Equals({3.3,3.3,.45},.001)) Foot.Add(Part);
+    }
+    if (Body.Num()!=1 || Foot.Num()!=1) return;
+    auto* Material=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Fengsui/M_Fengsui.M_Fengsui"));
+    if (!Material) return;
+    const FLinearColor Dark(.036,.033,.021),Ink(.017,.024,.022),Bronze(.307,.147,.045),
+        Edge(.64,.359,.094),Green(.058,.18,.141),Blue(.041,.078,.064),Turquoise(.061,.43,.32);
+    FWeave BellMesh,Halves[2];
+    // Continuous section from inner crown down to the scalloped return,
+    // rolled lip, outward taper, double waist cords and the cast shoulder.
+    struct FCourse { double R,Z; FLinearColor Tint; };
+    const FCourse CastingProfile[]={
+        {.01,1708,Ink},{69,1708,Ink},{96,1681,Dark},{111,1529,Blue},{127,1460,Dark},
+        {142,1437,Dark},{145,1427,Bronze},{149,1424,Edge},{160,1425,Bronze},{165,1429,Edge},
+        {165,1434,Edge},{162,1436,Green},{159,1440,Dark},{154,1450,Green},{152,1453,Bronze},
+        {153,1456,Edge},{152,1459,Bronze},{148,1460,Blue},{139,1480,Green},{136,1493,Blue},
+        {138,1496,Bronze},{138,1500,Edge},{134,1503,Dark},{131,1524,Green},{130,1530,Dark},
+        {132,1532,Edge},{132,1536,Bronze},{128,1538,Blue},{120,1648,Green},{119,1651,Dark},
+        {123,1654,Bronze},{123,1659,Edge},{117,1662,Blue},{116,1670,Green},{119,1673,Edge},
+        {119,1676,Bronze},{114,1678,Blue},{105,1707,Green},{89,1726,Bronze},{64,1736,Blue},
+        {60,1740,Edge},{60,1745,Bronze},{.01,1745,Dark}};
+    auto Vertex=[&](FVector P,FLinearColor C,uint8 Kind=38){
+        // Broken warm islands of exposed alloy under streaks of verdigris.
+        const double A=FMath::Atan2(P.Y,P.X);
+        const float Run=.43*FMath::Sin(A*11.+P.Z*.027)+.32*FMath::Cos(A*23.-P.Z*.043)
+            +.23*FMath::Sin(A*51.+P.Z*.092)+.19*FMath::Cos(A*39.+P.Z*.32);
+        if (C.G>C.R && C.G>.045f)
+        {
+            const float W=FMath::Clamp((Run+.21f)*.86f,0.f,.87f);
+            C=C*(1.f-W)+Bronze*(W*.7f);
+        }
+        BellMesh.Put(P,C*(.96f+.26f*Run),Kind,{(P.X+.84*P.Y)/48.,(P.Z+.37*P.Y)/53.});
+    };
+    constexpr int Steps=UE_ARRAY_COUNT(CastingProfile)-1;
+    BellMesh.Grid(Steps,112,[&](double U,double V){
+        const auto& T=CastingProfile[FMath::RoundToInt(U*Steps)];
+        const double A=-V*Circle;
+        const double Z=T.Z+(1.+FMath::Cos(8.*A)) * 6.7*FMath::Clamp((1492.-T.Z)/40.,0.,1.);
+        const float Wear=.86f+.11f*FMath::Sin(13.*A+T.Z*.022)+.09f*FMath::Cos(31.*A+T.Z*.061);
+        Vertex(Rad(A)*T.R+Up*Z,T.Tint*Wear);
+    });
+    // Petals on the shoulder, continuous waves above the lip, vertical
+    // borders between panels and three staggered rows of raised studs.
+    for (int I=0;I<16;++I)
+    {
+        const double A=Circle*I/16.;
+        BellMesh.Grid(10,6,[&](double U,double V){
+            const double Bow=FMath::Sin(UE_DOUBLE_PI*U),L=2.*V-1.;
+            const double R=114.-11.*U+2.*Bow+Bow*(1.-L*L)*9.;
+            Vertex(Rad(A+L*(.012+.165*Bow))*R+Up*(1680.+31.*U),
+                V==.5 ? Edge : V==0 || V==1 ? Green : Bronze);
+        });
+        BellMesh.Grid(18,4,[&](double U,double V){
+            const double Angle=A+(U-.5)*Circle/16.,Z=1516.+9.*FMath::Sin(Circle*U)+7.*(V-.5);
+            Vertex(Rad(Angle)*(134.5-(Z-1503.)*.14+2.6*FMath::Sin(UE_DOUBLE_PI*V))+Up*Z,
+                V==.5 ? Edge : Bronze);
+        });
+        BellMesh.Grid(4,2,[&](double U,double V){
+            Vertex(Rad(A+(V-.5)*.042)*(128.3-8.*U+3.*FMath::Sin(UE_DOUBLE_PI*V))+Up*(1538.+112.*U),
+                V==.5 ? Bronze : Blue);
+        });
+        for (int J=0;J<3;++J)
+        {
+            const double Angle=A+Circle/32.,Z=1556.+37.*J;
+            const auto N=Rad(Angle),Side=Rad(Angle+Circle*.25);
+            BellMesh.Grid(6,16,[&](double U,double V){
+                const double R[]={12.,10.8,9.,8.4,6.8,4.,.05};
+                const double H[]={-1.,2.,3.6,2.9,6.4,9.,10.6};
+                const int K=FMath::RoundToInt(6.*U);
+                const auto Disc=Side*FMath::Cos(Circle*V)-Up*FMath::Sin(Circle*V);
+                Vertex(Disc*R[K]+N*(128.-(Z-1538.)*.072+H[K])+Up*Z,
+                    K==0 ? Dark : K==2 || K==6 ? Edge : K==3 ? Green : Bronze);
+            });
+        }
+    }
+    for(int I=0;I<2;++I)
+    {
+        BellMesh.Grid(24,10,[&](double U,double V){
+            const double T=UE_DOUBLE_PI*U;
+            const FVector Axis=Rad(I*Circle*.25),N=Axis*FMath::Cos(T)+Up*FMath::Sin(T);
+            Vertex(N*(45.+9.*FMath::Cos(Circle*V))+Rad((I+1)*Circle*.25)*(9.*FMath::Sin(Circle*V))+
+                Up*(1742.+11.*I),V==.5 ? Edge : Bronze);
+        });
+        auto& Half=Halves[I];
+        // Each cleared guardian reveals its own semicircle of the waterwheel.
+        const double Base=(I ? -.25 : .25)*Circle;
+        for (double R:{54.,112.})
+            Half.Grid(4,48,[&](double U,double V){
+                const auto P=Rad(Base+V*UE_DOUBLE_PI)*(R+10.*(U-.5))+Up*(915.+2.4*FMath::Sin(UE_DOUBLE_PI*U));
+                Half.Put(P,U==.5 ? Edge : Bronze,76,{P.X/100.,P.Y/100.});
+            });
+        for (int J=0;J<8;++J)
+            Half.Grid(7,4,[&](double U,double V){
+                const auto P=Rad(Base+(J+.5)*Circle/16.+.19*(U-.5)+(.21-.08*U)*(V-.5))*
+                    (56.+U*54.)+Up*(915.6+2.*FMath::Sin(UE_DOUBLE_PI*V));
+                Half.Put(P,V==.5 ? Turquoise : V==1 ? Edge : Green,V==.5 ? 112 : 38,{U,V});
+            });
+    }
+    auto Create=[&](FWeave& G,bool Casts){
+        auto* Part=NewObject<UProceduralMeshComponent>(this);
+        Part->SetupAttachment(RootComponent);
+        Part->SetAbsolute(true,true,true);
+        Part->SetWorldLocation({300.,3500.,0.});
+        Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Part->SetGenerateOverlapEvents(false);
+        Part->SetCanEverAffectNavigation(false);
+        Part->SetCastShadow(Casts);
+        Part->SetMaterial(0,Material);
+        Part->SetProcMeshSection(0,G.S);
+        return Part;
+    };
+    auto* Metal=Create(BellMesh,true);
+    auto* Wheel=Create(Halves[0],false);
+    Wheel->SetMaterial(1,Material);
+    Wheel->SetProcMeshSection(1,Halves[1].S);
+    Wheel->SetMeshSectionVisible(0,false);
+    Wheel->SetMeshSectionVisible(1,false);
+    Metal->RegisterComponent();
+    Wheel->RegisterComponent();
+    if (!Metal->IsRegistered() || !Wheel->IsRegistered())
+    {
+        Metal->DestroyComponent();
+        Wheel->DestroyComponent();
+        return;
+    }
+    TowerBell=Metal;
+    WheelMarks=Wheel;
+    Body[0]->SetVisibility(false);
+    Foot[0]->SetVisibility(false);
+    UE_LOG(LogTemp,Display,TEXT("JC_ZHUSHENG metal=%s bell=%d wheel=%d collision=%d/%d"),
+        *Material->GetName(),BellMesh.S.ProcIndexBuffer.Num()/3,2*Halves[0].S.ProcIndexBuffer.Num()/3,
+        int(Metal->GetCollisionEnabled()),int(Wheel->GetCollisionEnabled()));
+}

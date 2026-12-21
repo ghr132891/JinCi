@@ -552,6 +552,7 @@ void ACourtRunner::BeginPlay()
     if (Frame && Deck && JinCiGarden::Variant().Qingdai) InstallSilkGuide();
     if (Frame && Deck && JinCiGarden::Variant().Yinpu) InstallYinpu();
     if (Frame && Deck && JinCiGarden::Variant().Guosun) InstallJumpTrim();
+    if (Frame && Deck && JinCiGarden::Variant().Zhusheng) InstallTowerBell();
     if (Frame && Deck && JinCiGarden::Variant().Mingliang) InstallCrossTimber();
     if (Frame && Deck && JinCiGarden::Variant().Zhijin) InstallBridgeInlays();
     if (Hills && JinCiGarden::Variant().Lanxiu) InstallDistantRange(Hills);
@@ -1960,6 +1961,19 @@ void ACourtRunner::Sync()
         A->SetActorEnableCollision(Show && !IsVent);
     }
     RefreshCrossTimber();
+    RefreshWheel();
+}
+
+void ACourtRunner::RefreshWheel()
+{
+    auto* Wheel=WheelMarks.Get();
+    if (!Wheel) return;
+    const bool Show=!WalkIn && !Hall && !Gallery && !Depth() && Progress.Phase!=PondPhase::Flooded;
+    for (int I=0;I<2;++I)
+    {
+        const bool Ready=Show && (Bells[I].Cleared() || Progress.Phase!=PondPhase::CrossingOpen);
+        if (Wheel->IsMeshSectionVisible(I)!=Ready) Wheel->SetMeshSectionVisible(I,Ready);
+    }
 }
 
 void ACourtRunner::RefreshCrossTimber()
@@ -2131,6 +2145,13 @@ void ACourtRunner::Landed(const FHitResult& Hit)
 void ACourtRunner::Use()
 {
     const Action Act = Nearby();
+    if (Act==Action::None && WheelMarks.IsValid() && !Pad.UsingPad && Progress.Phase==PondPhase::CrossingOpen &&
+        Remaining() && !Hall && !Gallery && !WalkIn && Spirit.Ready() && GetCharacterMovement()->IsMovingOnGround() &&
+        FVector::Dist2D(GetActorLocation(),Court::North)<240. && FMath::Abs(GetActorLocation().Z-990.)<120.)
+    {
+        Flash(FString::Printf(TEXT("绞盘锁定  ·  阵卫尚缚 %d/2"),Remaining()),1.15f);
+        return;
+    }
     switch (Act)
     {
     case Action::Rubbing: CollectPage(); return;
@@ -2555,6 +2576,88 @@ FString ACourtRunner::RoofGoal() const
 }
 
 #if !UE_BUILD_SHIPPING
+void ACourtRunner::ZhushengRoute(float Dt)
+{
+    const int Frame=TestInput++,Shot=Frame<300 ? 0 : Frame<600 ? 1 : Frame<750 ? 2 : 3;
+    const int Step=Frame-(Shot==0 ? 0 : Shot==1 ? 300 : Shot==2 ? 600 : 750);
+    static const bool Timing=FParse::Param(FCommandLine::Get(),TEXT("JinCiZhushengTiming"));
+    auto* PC=CastChecked<APlayerController>(Controller);
+    if (Frame>=920)
+    {
+        UE_LOG(LogTemp,Display,TEXT("JC_ZHUSHENG_END steps=920"));
+        FPlatformMisc::RequestExit(false);
+        return;
+    }
+    if (!Step)
+    {
+        ReturnToStart(true);
+        PC->SetViewTarget(this);
+        Apply(Progress,PondAction::SouthMechanism);
+        Sync();
+        SetActorLocationAndRotation({300.,Shot ? 3670. : 350.,1000.},
+            FRotator(0,Shot ? -90 : 90,0),false,nullptr,ETeleportType::TeleportPhysics);
+        PC->SetControlRotation(FRotator(Shot ? -32. : -12.,Shot ? -90. : 90.,0));
+        if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=Shot!=2;
+    }
+    if (Shot==2)
+    {
+        const double T=FMath::SmoothStep(24.,148.,double(Step));
+        const FVector Lens(598.-T*416.,3132.+T*18.,1510.-T*260.),Point(300.,3500.,1581.-T*102.);
+        if (!Step) ArtCamera(Lens,Point,51);
+        else if (auto* Cam=Cast<ACameraActor>(PC->GetViewTarget()))
+            Cam->SetActorLocationAndRotation(Lens,(Point-Lens).Rotation());
+    }
+    if (Step>=30 && Shot!=2) Controls(*PC,Dt);
+    auto Key=[&](FKey K,int Start,int End)
+    {
+        if (Step==Start || Step==End)
+            PC->InputKey(FInputKeyEventArgs::CreateSimulated(K,Step==Start ? IE_Pressed : IE_Released,Step==Start ? 1.f : 0.f));
+    };
+    if (Shot==0)
+    {
+        Key(EKeys::W,36,186);
+        Key(EKeys::E,193,194);
+        Key(EKeys::F,198,199);
+        Key(EKeys::RightMouseButton,214,215);
+        Key(EKeys::RightMouseButton,239,240);
+        Key(EKeys::LeftMouseButton,258,259);
+    }
+    if (Shot==1 || Shot==3)
+    {
+        Key(EKeys::LeftControl,31,Shot==1 ? 190 : 150);
+        Key(EKeys::W,35,55);
+        Key(EKeys::E,59,60);
+        Key(Shot==1 ? EKeys::A : EKeys::D,65,87);
+        Key(EKeys::E,94,95);
+        Key(Shot==1 ? EKeys::D : EKeys::A,105,Shot==1 ? 149 : 127);
+        if (Shot==1)
+        {
+            Key(EKeys::E,155,156);
+            Key(EKeys::A,162,184);
+            Key(EKeys::E,188,189);
+        }
+        else
+        {
+            Key(EKeys::E,135,136);
+            Key(EKeys::R,147,148);
+        }
+    }
+    if (Step<30) return;
+    int Mask=0;
+    if (auto* Wheel=WheelMarks.Get())
+        for (int I=0;I<2;++I) if (Wheel->IsMeshSectionVisible(I)) Mask|=1<<I;
+    const auto P=GetActorLocation(),Eye=PC->PlayerCameraManager->GetCameraLocation();
+    UE_LOG(LogTemp,Display,TEXT("JC_ZHUSHENG_RUN shot=%d step=%d p=%.2f,%.2f,%.2f eye=%.2f,%.2f,%.2f yaw=%.1f floor=%d phase=%d wheel=%d mist=%d,%d hp=%d lock=%d goal=%s hint=%s msg=%s"),
+        Shot,Step,P.X,P.Y,P.Z,Eye.X,Eye.Y,Eye.Z,PC->GetControlRotation().Yaw,
+        int(GetCharacterMovement()->IsMovingOnGround()),int(Progress.Phase),Mask,Bells[0].Mist,Bells[1].Mist,
+        Spirit.Life,Locked,*Objective(),*Prompt(),MessageFor>0 ? *Notice : TEXT(""));
+    if (!Timing && Step%2==0)
+    {
+        const int I=(Shot==0 ? 0 : Shot==1 ? 135 : Shot==2 ? 270 : 330)+(Step-30)/2;
+        FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+            FString::Printf(TEXT("Zhusheng/Zhusheng_%04d.png"),I),false,false);
+    }
+}
 void ACourtRunner::MingliangRoute(float Dt)
 {
     const int Frame=TestInput++;
@@ -2640,6 +2743,25 @@ void ACourtRunner::MingliangRoute(float Dt)
 }
 #endif
 
+// At the winch a closed seal is a useful objective even during combat.
+FString ACourtRunner::TowerGoal() const
+{
+    const auto P=GetActorLocation();
+    if (P.Y<2920. || P.Y>4080. || FMath::Abs(P.X-300.)>625. || FMath::Abs(P.Z-990.)>=120.) return {};
+    if (!Remaining())
+    {
+        if (Nearby()==Action::Lower) return TEXT("水轮已合  ·  转动绞盘");
+        return FString::Printf(TEXT("水轮已合  ·  绞盘 %.1f m"),FVector::Dist2D(P,Court::North)*.01);
+    }
+    if (Remaining()==2) return TEXT("绞盘锁定  ·  阵卫尚缚 2/2");
+    const FVector D=Court::Guardian[Bells[0].Cleared() ? 1 : 0]-P;
+    if (D.Size2D()<50.) return TEXT("阵卫尚缚 1/2  ·  近身");
+    const int K=Guosun::Direction(D.X,D.Y,Controller->GetControlRotation().Yaw);
+    static const TCHAR* Sides[]={TEXT("前方"),TEXT("右前"),TEXT("右侧"),TEXT("右后"),
+        TEXT("身后"),TEXT("左后"),TEXT("左侧"),TEXT("左前")};
+    return FString::Printf(TEXT("尚缚 1/2  ·  %s %.1f m"),Sides[K],D.Size2D()*.01);
+}
+
 FString ACourtRunner::CrossingGoal() const
 {
     const auto P=GetActorLocation();
@@ -2701,6 +2823,11 @@ FString ACourtRunner::Objective() const
     case PondPhase::CrossingOpen:
         if (CrossTimber.IsValid() && !Pad.UsingPad && Controller && !Hall && !Depth())
         {
+            if (WheelMarks.IsValid())
+            {
+                const auto Tower=TowerGoal();
+                if (!Tower.IsEmpty()) return Tower;
+            }
             const auto Goal=CrossingGoal();
             if (!Goal.IsEmpty()) return Goal;
         }
@@ -2780,6 +2907,7 @@ void ACourtRunner::RitualPieces()
 void ACourtRunner::UpdatePieces()
 {
     RefreshCrossTimber();
+    RefreshWheel();
     if (auto* Trim=JumpTrim.Get())
     {
         const bool Show=!WalkIn && !Hall && !Gallery && !Depth();
@@ -4653,6 +4781,8 @@ void ACourtRunner::TakeProof(float Dt)
     }
     static const bool ShiyinStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiShiyinStudy"));
     if (ShiyinStudy) { PrintRoute(Dt); return; }
+    static const bool ZhushengStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiZhushengStudy"));
+    if (ZhushengStudy) { ZhushengRoute(Dt); return; }
     static const bool MingliangStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiMingliangStudy"));
     if (MingliangStudy) { MingliangRoute(Dt); return; }
     static const bool GuosunStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiGuosunStudy"));

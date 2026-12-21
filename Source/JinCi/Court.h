@@ -124,6 +124,7 @@ private:
 #if !UE_BUILD_SHIPPING
     void YinpuRoute(float Dt);
     void GuosunRoute(float Dt);
+    void ZhushengRoute(float Dt);
     void MingliangRoute(float Dt);
     void SprayRoute(float Dt);
     void PrintRoute(float Dt);
@@ -154,6 +155,10 @@ private:
     bool MissedGap=false;
     void InstallJumpTrim();
     TWeakObjectPtr<UProceduralMeshComponent> CrossTimber;
+    TWeakObjectPtr<UProceduralMeshComponent> TowerBell,WheelMarks;
+    void InstallTowerBell();
+    void RefreshWheel();
+    FString TowerGoal() const;
     void InstallCrossTimber();
     void RefreshCrossTimber();
     FString CrossingGoal() const;
