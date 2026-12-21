@@ -2176,6 +2176,12 @@ FString ACourtRunner::Prompt() const
         static const TCHAR* Keys[]={TEXT("W"),TEXT("W+D"),TEXT("D"),TEXT("S+D"),
             TEXT("S"),TEXT("S+A"),TEXT("A"),TEXT("W+A")};
         if (Id<0) return FString::Printf(TEXT("深水 %.1f s  ·  R 返回安全处"),Seconds);
+        if (JinCiGarden::Variant().Fenshui)
+        {
+            const int Distance=FFenshui::Decimetres(At.X,Controller->GetControlRotation().Yaw,Id);
+            if (Distance>0)
+                return FString::Printf(TEXT("深水 %.1f s  ·  按住 %s 返阶  %.1f m"),Seconds,Keys[Id],Distance*.1);
+        }
         return FString::Printf(TEXT("深水 %.1f s  ·  按住 %s 返阶"),Seconds,Keys[Id]);
     }
     switch (Nearby())
@@ -2664,7 +2670,11 @@ void ACourtRunner::UpdateWaterContact(float Dt,bool Open)
             Shoes.Tide=Level;
         }
     }
-    if (SprayMesh.IsValid() && (WasActive || WaterContact.Active())) UpdateSpray(Slot,Level);
+    const bool HadEdge=Bow.Active;
+    if (WaterEdge.IsValid() && (HadEdge || WaterContact.Immersed || WaterContact.Wading))
+        Bow.Tick(Dt,At.X,At.Y,At.Z,Level,WaterContact.Immersed || WaterContact.Wading);
+    if (SprayMesh.IsValid() && (WasActive || WaterContact.Active() || HadEdge || Bow.Active))
+        UpdateSpray(Slot,Level);
     const bool Active=WaterContact.Active();
     auto* SurfaceMesh=PoolSurface.Get();
     if (MovingPool && SurfaceMesh && (Active || WasActive))
@@ -8268,7 +8278,7 @@ void ACourtHUD::DrawHUD()
     if (!Prompt.IsEmpty())
     {
         const bool Escape=R->Wet>0 && !R->Pad.UsingPad && JinCiGarden::Variant().Feimo;
-        const float Half=Escape ? 202.f : 174.f;
+        const float Half=Escape ? (JinCiGarden::Variant().Fenshui ? 233.f : 202.f) : 174.f;
         Box(W/2-Half,H*.755f,2*Half,48,Ink);
         if (Escape) Gauge(W/2-Half+12,H*.755f+42,2*Half-24,1.f-R->Wet/3.f,Red);
         Text(Prompt,W/2,H*.755f+10,R->Wet>0 ? Red : Gold,1.43f,true);

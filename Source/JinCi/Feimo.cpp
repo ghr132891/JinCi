@@ -4,6 +4,8 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Camera/PlayerCameraManager.h"
 #include "ProceduralMeshComponent.h"
 #include "InputKeyEventArgs.h"
 #include "UnrealClient.h"
@@ -136,6 +138,13 @@ void ACourtRunner::InstallSpray()
     Mesh->SetVisibility(false);
     Mesh->SetTranslucentSortPriority(2);
     for (int I=0; I<4; ++I) Mesh->SetMaterial(I,Film);
+    if (JinCiGarden::Variant().Fenshui)
+        if (auto* Edge=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Yingbo/M_FenshuiEdge.M_FenshuiEdge")))
+        {
+            WaterEdge=Mesh->CreateDynamicMaterialInstance(4,Edge);
+            if (WaterEdge.IsValid())
+                UE_LOG(LogTemp,Display,TEXT("JC_FENSHUI material=%s collision=%d"),*Edge->GetName(),int(Mesh->GetCollisionEnabled()));
+        }
     Mesh->RegisterComponent();
     SprayMesh=Mesh;
     UE_LOG(LogTemp,Display,TEXT("JC_FEIMO material=%s collision=%d"),*Film->GetName(),int(Mesh->GetCollisionEnabled()));
@@ -178,7 +187,47 @@ void ACourtRunner::UpdateSpray(int Slot,double TideZ)
             Mesh->UpdateMeshSection(I,Film.Points,Film.Normals,{},Film.Colours,{});
         if (!Mesh->IsMeshSectionVisible(I)) Mesh->SetMeshSectionVisible(I,true);
     }
+    if (WaterEdge.IsValid())
+    {
+        if (Bow.Active) DrawWaterEdge(TideZ);
+        else if (Mesh->GetProcMeshSection(4) && Mesh->IsMeshSectionVisible(4))
+            Mesh->SetMeshSectionVisible(4,false);
+        Visible|=Bow.Active;
+    }
     if (Visible!=Mesh->IsVisible()) Mesh->SetVisibility(Visible);
+}
+
+void ACourtRunner::DrawWaterEdge(double TideZ)
+{
+    auto* Mesh=SprayMesh.Get();
+    auto* Film=WaterEdge.Get();
+    if (!Mesh || !Film) return;
+    const FVector Facing=GetActorForwardVector();
+    static const FName Keel(TEXT("Keel")),Flow(TEXT("Flow"));
+    static const FName Trace[]={TEXT("Trace0"),TEXT("Trace1"),TEXT("Trace2"),TEXT("Trace3"),TEXT("Trace4")};
+    Film->SetVectorParameterValue(Keel,FLinearColor(Facing.X,Facing.Y,Bow.Clock,Bow.Depth));
+    Film->SetVectorParameterValue(Flow,FLinearColor(Bow.U,Bow.V,Bow.Speed,FMath::Min(1.,Bow.Depth*3.5)));
+    for (int I=0;I<5;++I)
+    {
+        const auto& H=Bow.History[I];
+        Film->SetVectorParameterValue(Trace[I],FLinearColor(H.X,H.Y,H.Age,H.Gain));
+    }
+
+    // Local contact only. Main hall reflections continue through the thin
+    // translucent film. Do not resubmit stationary geometry on every tick.
+    constexpr double Radius=175.;
+    const FVector P(Bow.X,Bow.Y,TideZ+.45);
+    static const TArray<FVector2D> UV={{-Radius,-Radius},{Radius,-Radius},{Radius,Radius},{-Radius,Radius}};
+    auto* Sheet=Mesh->GetProcMeshSection(4);
+    const bool Initial=!Sheet || Sheet->ProcVertexBuffer.IsEmpty();
+    if (Initial || !Sheet->ProcVertexBuffer[0].Position.Equals(P+FVector(-Radius,-Radius,0.),.01))
+    {
+        TArray<FVector> Points;
+        for (const auto& V:UV) Points.Add(P+FVector(V.X,V.Y,0.));
+        if (Initial) Mesh->CreateMeshSection(4,Points,{0,2,1,0,3,2},{},UV,{},{},false);
+        else Mesh->UpdateMeshSection(4,Points,{},UV,{},{});
+    }
+    if (!Mesh->IsMeshSectionVisible(4)) Mesh->SetMeshSectionVisible(4,true);
 }
 
 #if !UE_BUILD_SHIPPING
@@ -187,17 +236,25 @@ void ACourtRunner::SprayRoute(float Dt)
     const int Frame=TestInput++,Shot=Frame/120,Step=Frame%120;
     static const bool Timing=FParse::Param(FCommandLine::Get(),TEXT("JinCiFeimoTiming"));
     auto* PC=CastChecked<APlayerController>(Controller);
+    static const bool Study=FParse::Param(FCommandLine::Get(),TEXT("JinCiFenshuiStudy"));
     const bool East=Shot==2;
-    const bool Timeout=Shot>=3;
-    const bool Rescue=Frame>=540;
-    const int Local=Rescue ? Frame-540 : Timeout ? Frame-360 : Step;
+    const bool Side=Study && Frame>=690;
+    const bool Timeout=Shot>=3 && !Side;
+    const bool Rescue=Frame>=540 && !Side;
+    const int Local=Side ? Frame-690 : Rescue ? Frame-540 : Timeout ? Frame-360 : Step;
+    if (Side && Local>=120)
+    {
+        UE_LOG(LogTemp,Display,TEXT("JC_FEIMO_END frames=480 timeout=1 rescue=1"));
+        FPlatformMisc::RequestExit(false);
+        return;
+    }
     if (!Local)
     {
         ReturnToStart(true);
         SetActorLocationAndRotation({East ? 3440. : -3440.,0,245},FRotator(0,East ? 180. : 0.,0),
             false,nullptr,ETeleportType::TeleportPhysics);
         PC->SetViewTarget(this);
-        PC->SetControlRotation(FRotator(-24,0,0));
+        PC->SetControlRotation(FRotator(-24,Side ? 90. : 0.,0));
         if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=Shot!=1;
         if (Shot==1) ArtCamera({-2720,-227,235},{-2995,0,150},61);
     }
@@ -206,8 +263,8 @@ void ACourtRunner::SprayRoute(float Dt)
     {
         PC->InputKey(FInputKeyEventArgs::CreateSimulated(K,Down ? IE_Pressed : IE_Released,Down ? 1.f : 0.f));
     };
-    if (Local==31 || Local==72) Key(East ? EKeys::S : EKeys::W,Local==31);
-    if (!Timeout && (Local==72 || Local==109)) Key(East ? EKeys::W : EKeys::S,Local==72);
+    if (Local==31 || Local==72) Key(Side ? EKeys::A : East ? EKeys::S : EKeys::W,Local==31);
+    if (!Timeout && (Local==72 || Local==109)) Key(Side ? EKeys::D : East ? EKeys::W : EKeys::S,Local==72);
     if (Rescue && (Local==140 || Local==141)) Key(EKeys::R,Local==140);
     if (Local<30) return;
     const auto At=GetActorLocation();
@@ -218,7 +275,22 @@ void ACourtRunner::SprayRoute(float Dt)
             if (Mesh->IsMeshSectionVisible(I) && !Mesh->GetProcMeshSection(I)->ProcVertexBuffer.IsEmpty()) Mask|=1<<I;
     const auto Hint=Prompt();
     UE_LOG(LogTemp,Display,TEXT("JC_FEIMO_RUN shot=%d step=%d x=%.2f y=%.2f z=%.2f wet=%.3f shallow=%d mask=%d hint=%s"),
-        Rescue ? 4 : FMath::Min(3,Shot),Local,At.X,At.Y,At.Z,Wet,int(WaterContact.Wading),Mask,*Hint);
+        Side ? 5 : Rescue ? 4 : FMath::Min(3,Shot),Local,At.X,At.Y,At.Z,Wet,int(WaterContact.Wading),Mask,*Hint);
+    if (Study)
+    {
+        const auto Eye=PC->PlayerCameraManager->GetCameraLocation();
+        const bool Live=Mesh && Mesh->IsVisible() && Mesh->GetProcMeshSection(4) && Mesh->IsMeshSectionVisible(4);
+        int N=0;
+        for (const auto& H:Bow.History) if (H.Gain>0.) ++N;
+        UE_LOG(LogTemp,Display,TEXT("JC_FENSHUI_RUN edge=%d depth=%.3f speed=%.3f crests=%d eye=%.2f,%.2f,%.2f"),
+            int(Live),Bow.Depth,Bow.Speed,N,Eye.X,Eye.Y,Eye.Z);
+        if (!Timing && Local%2==0 && !Rescue && (!Timeout || Local<150))
+        {
+            const int Index=(Side ? 390 : Timeout ? 270 : Shot*90)+Local-30;
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                FString::Printf(TEXT("Feimo/Feimo_%04d.png"),Index/2),false,false);
+        }
+    }
     if (Timeout)
     {
         if (!Rescue && Local==170)
@@ -230,12 +302,13 @@ void ACourtRunner::SprayRoute(float Dt)
         {
             if (At.X>-4000. || Wet>0 || Mask || WaterContact.Active())
                 UE_LOG(LogTemp,Error,TEXT("JC_FAIL keyboard rescue"));
+            if (Study) return;
             UE_LOG(LogTemp,Display,TEXT("JC_FEIMO_END frames=270 timeout=1 rescue=1"));
             FPlatformMisc::RequestExit(false);
         }
         return;
     }
-    if (Timing) return;
+    if (Timing || Study) return;
     FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
         FString::Printf(TEXT("Feimo/Feimo_%04d.png"),Shot*90+Step-30),false,false);
 }

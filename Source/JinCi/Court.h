@@ -17,6 +17,7 @@
 #include "PondRange.h"
 #include "PondWake.h"
 #include "Feimo.h"
+#include "Fenshui.h"
 #include "SiltTrail.h"
 #include "Shiyin.h"
 #include "Court.generated.h"
@@ -111,6 +112,9 @@ private:
     JinCi::FPondWake WaterContact;
     JinCi::Feimo::Burst Spray[4]{};
     TWeakObjectPtr<class UProceduralMeshComponent> SprayMesh;
+    JinCi::FFenshui Bow;
+    TWeakObjectPtr<class UMaterialInstanceDynamic> WaterEdge;
+    void DrawWaterEdge(double TideZ);
     void InstallSpray();
     void UpdateSpray(int Slot,double TideZ);
     JinCi::FShiyin Shoes;
