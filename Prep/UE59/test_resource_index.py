@@ -22,6 +22,7 @@ class IndexTest(unittest.TestCase):
     def test_routing(self):
         for query, target in [
             ("南院浮叶", "SouthPads.h"), ("水面反射", "pujing_rays.py"),
+            ("浮叶漂移", "lianyao_wave.py"), ("双杯引水", "Resonance.h"),
             ("浮叶验收", "quanyi_check.py"), ("水面性能", "puqing_water.py"),
             ("提升植被层次", "GardenLife.cpp"), ("植被性能", "首次注册"),
             ("斗拱", "detail_joinery.py"), ("角色动画", "PilgrimMotion.h"),

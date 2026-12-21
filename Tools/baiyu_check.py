@@ -129,6 +129,7 @@ def bench(folders,*,study='Baiyu'):
         'Baiyu': (1986130,1986130,'Baishao',6),
         'Baimai': (1986130,1994124,'Baishao',6),
         'Lianxi': (1994124,1994124,'Lianxi',7),
+        'Lianyao': (2056260,2056260,'Lianpan',7),
         'Lianpan': (2013420,2056260,'Lianpan',7),
         'Puqing': (2013420,2013420,'Pujing',7),
         'Pujing': (2013420,2013420,'Pujing',7),
@@ -154,7 +155,10 @@ def bench(folders,*,study='Baiyu'):
                 path=folder/f'Gate{key}{i}.csv'
                 log=path.with_suffix('.log').read_text(errors='replace')
                 check_cast(log,True,walk_faces=new if key=='New' else old)
-                if study=='Lianpan':
+                if study=='Lianyao':
+                    qa.inspect_quanyi(path.stem,log,lianpan=True,lianyao=key=='New')
+                    qa.inspect_pad_motion(path.stem,log,enabled=key=='New')
+                elif study=='Lianpan':
                     qa.inspect_quanyi(path.stem,log,puqing=True,lianpan=key=='New')
                 elif study=='Puqing':
                     qa.inspect_quanyi(path.stem,log,pujing=True,puqing=key=='New')

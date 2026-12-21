@@ -1485,6 +1485,17 @@ class GardenTest(unittest.TestCase):
         check.inspect_quanyi("south",(south+walk)*2,puqing=True)
         pads=south.replace("M_PuqingWater","M_LianpanWater")
         check.inspect_quanyi("pads",(pads+walk)*2,lianpan=True)
+        wave=pads.replace("M_LianpanWater","M_LianyaoWater")
+        check.inspect_quanyi("wave",wave+walk,lianyao=True)
+        with self.assertRaisesRegex(ValueError,"量泉池"):
+            check.inspect_quanyi("wave",pads+walk,lianyao=True)
+        bed=line(3,"JC_GARDEN_ZONE zone=walk batches=40 triangles=2056260 ready=1")
+        motion=line(4,"JC_LIANYAO pads=42 material=M_LianyaoLeaf collision=0")
+        check.inspect_pad_motion("float",bed+motion)
+        check.inspect_pad_motion("still",bed,enabled=False)
+        for wrong in ("",motion*2,motion.replace("pads=42","pads=41"),motion.replace("collision=0","collision=1")):
+            with self.assertRaisesRegex(ValueError,"量泉浮叶"):
+                check.inspect_pad_motion("float",bed+wrong)
         with self.assertRaisesRegex(ValueError,"量泉池"):
             check.inspect_quanyi("pads",pads+walk+south+walk,lianpan=True)
         for wrong in (mesh,current,south.replace("others=6","others=5")):

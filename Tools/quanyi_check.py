@@ -9,6 +9,7 @@ import check_playtest as qa
 
 parser=argparse.ArgumentParser(description=__doc__)
 group=parser.add_mutually_exclusive_group()
+group.add_argument('--lianyao',type=Path,help='drifting and static leaves in the south pools')
 group.add_argument('--lianpan',type=Path,help='individual south pads compared with Puqing')
 group.add_argument('--puqing',type=Path,help='south-only material compared with the full Pujing graph')
 group.add_argument('--pujing',type=Path,help='paired mesh reflection study folder, compared to Puwen')
@@ -17,16 +18,17 @@ parser.add_argument('--reference',type=Path,help='after.log from the preceding s
 group.add_argument('--lianxi',type=Path,help='paired lily study folder, compared to Quanyi')
 parser.add_argument('--bench',type=Path,nargs='+')
 args=parser.parse_args()
-mesh=args.pujing or args.puqing or args.lianpan
+pads=args.lianpan or args.lianyao
+mesh=args.pujing or args.puqing or pads
 paired=args.lianxi or args.puwen or mesh
 base=paired or Path(__file__).resolve().parents[1]/'Saved/Quanyi'
-series=next((key.capitalize() for key in ('lianpan','puqing','pujing','puwen','lianxi')
+series=next((key.capitalize() for key in ('lianyao','lianpan','puqing','pujing','puwen','lianxi')
              if getattr(args,key)),'Quanyi')
 beds=[]
 paths={}
 eyes=[(-16313.217,-4558.284,3863.609),(-15420,-5870,3802),(-13230,-6800,3720),
       (-12472,-6210,3733),(-14380,3980,3770)]
-if args.lianpan:
+if pads:
     eyes[1:4]=[(-14567,-6528,3750),(-12408,-6434,3658),(-11194,-6472,3814)]
 elif mesh:
     eyes[1:4]=[(-14634,-6550,3680),(-12536,-6350,3658),(-11494,-6350,3722)]
@@ -46,7 +48,11 @@ for side in ('before','after'):
         qa.inspect_quanyi(side,log,lianxi=bool(args.puwen or mesh) or side=='after',
                           pujing=bool(args.puqing or (args.pujing and side=='after')),
                           puqing=bool(args.lianpan or (args.puqing and side=='after')),
-                          lianpan=bool(args.lianpan) and side=='after')
+                          lianpan=bool(args.lianyao or (args.lianpan and side=='after')),
+                          lianyao=bool(args.lianyao) and side=='after')
+        if args.lianyao:
+            qa.inspect_pad_motion(side,log,enabled=side=='after')
+            assert ('JC_LIANYAO_CHECK hubs=42 vertices=24570' in log)==(side=='after')
         if args.puwen or mesh:
             moving=765336 if mesh or side=='after' else 751656
             assert f'JC_QINGLU_CHECK moving={moving} moss=42512 invalid=0' in log
@@ -86,6 +92,16 @@ if args.puwen:
         assert before==(re.findall(r'JC_BED_CHECK walk ([^\r\n]+)',reference),state(reference),
                         one(r'JC_YUANCUI_CHECK ([^\r\n]+)',reference))
         print('all 40 baseline beds matched 1.188, only ground 36 changed')
+elif args.lianyao:
+    assert beds[0]==beds[1], 'rest geometry, LOD or shadows changed'
+    assert beds[0][0][36].startswith('36 verts=183226 indices=725712 hash=f2ea6293 ')
+    if args.reference:
+        reference=args.reference.read_text(errors='replace')
+        assert 'JC_LIANPAN_END frames=360 control=1' in reference
+        qa.inspect_quanyi('reference',reference,lianpan=True)
+        assert beds[0]==(re.findall(r'JC_BED_CHECK walk ([^\r\n]+)',reference),state(reference),
+                         one(r'JC_YUANCUI_CHECK ([^\r\n]+)',reference))
+        print('matched 1.192 geometry, LOD and shadow state')
 elif args.lianpan:
     before,after=beds
     assert before[1:]==after[1:], 'shadow or LOD changed'
@@ -121,13 +137,44 @@ elif mesh:
         print('all 40 beds matched 1.189 in both sets')
 elif args.lianxi:
     assert beds[0]==beds[1], 'geometry, shadow or LOD changed'
+def leaf_track(im):
+    # The fixed east camera sees six complete blades. Leave out the clipped
+    # seventh blade so the image boundary cannot mask a vertical displacement.
+    rows=[]
+    for x0,y0,x1,y1 in [(515,65,700,227),(277,160,520,375),(530,234,804,480),
+                         (757,159,910,286),(813,340,1023,530),(603,494,859,742)]:
+        r,g,b=im[y0:y1,x0:x1].transpose(2,0,1)
+        # Water is cyan. Split the two diagonally adjacent regions through
+        # the empty channel between their edges, away from the moving rims.
+        mask=(g>b+16)&(r>37)
+        if x0 in (530,757):
+            yy,xx=np.ogrid[y0:y1,x0:x1]
+            mask&=(yy>1.28*(xx-770)+276) if x0==530 else (yy<1.28*(xx-770)+276)
+        y,x=np.nonzero(mask)
+        assert len(x)>7000 and x.min()>0 and y.min()>0 and x.max()<x1-x0-1 and y.max()<y1-y0-1
+        rows.append((x.mean(),y.mean(),len(x)))
+    return np.array(rows)
+
+
+def check_tracks(tracks):
+    old,new=np.array(tracks).transpose(1,0,2,3)
+    span=lambda a:np.linalg.norm(np.ptp(a[:,:,:2],axis=0),axis=1)
+    speed=np.linalg.norm(np.diff(new[:,:,:2],axis=0),axis=2)
+    area=new[:,:,2]
+    print('six pad centre ranges px',span(old).round(2),'->',span(new).round(2),
+          'peak step %.3f, area range %.4f'%(speed.max(),(np.ptp(area,axis=0)/area.mean(axis=0)).max()))
+    assert span(old).max()<1. and 2.<span(new).min() and span(new).max()<16.
+    assert speed.max()<2. and (np.ptp(area,axis=0)/area.mean(axis=0)).max()<.06
+    assert np.ptp(new[:,1,0]-new[:,3,0])>2., 'identical phases across the group'
+
+
 north=abs(read('before','North')-read('after','North'))
 print('North, fraction >=10',(north.max(axis=2)>=10).mean())
 assert (north.max(axis=2)>=10).mean()<.001
 regions=[
     ('walk',np.s_[332:346,510:663]),('basins',np.s_[464:590,116:588]),
     ('lotus',np.s_[376:734,156:490]),('shore',np.s_[500:725,10:294])]
-if args.lianpan:
+if pads:
     regions[1:]=[('west',np.s_[245:565,345:935]),('centre',np.s_[240:565,240:1040]),
                  ('east',np.s_[150:650,325:955])]
 elif mesh:
@@ -169,6 +216,8 @@ for j,(name,region) in enumerate(regions):
             if prior is not None:
                 motion.append(abs(heads-prior).mean(axis=(1,2,3)))
             prior=heads
+        if args.lianyao and j==3:
+            detail.append([leaf_track(a),leaf_track(b)])
         if mesh and j:
             water=np.stack([im[region] for im in (a,b)])
             if prior is not None:
@@ -190,14 +239,18 @@ for j,(name,region) in enumerate(regions):
             a95,b95=np.percentile(motion,95,axis=0)
             print('water motion p95 %.3f -> %.3f, peak %.3f -> %.3f'%
                   (a95,b95,*np.max(motion,axis=0)))
-            if args.lianpan:
+            if args.lianyao:
+                if j==3:
+                    check_tracks(detail)
+                assert v[:,1].mean()>.003 and .01<b95 and np.max(motion,axis=0)[1]<2.5*b95
+            elif args.lianpan:
                 assert v[:,1].mean()>.08 and b95>.01
                 assert max(x[1] for x in motion)<2.5*b95
             elif args.puqing:
                 assert .97*a95<b95<1.03*a95
             else:
                 assert v[:,1].mean()>.02 and .01<b95<1.7*a95
-            if not args.lianpan:
+            if not pads:
                 assert max(x[1] for x in motion)<2.5*a95
         else:
             assert v[:,4].max()<.001
@@ -225,7 +278,7 @@ for j,(name,region) in enumerate(regions):
     else:
         assert v[:,0].mean()>2. and v[:,1].mean()>.04
     assert .01<v[1:,2].mean()<(35 if mesh and j==2 else 12)
-    if j==0 or (j==1 and not args.lianpan): assert v[:,3].max()<.003
+    if j==0 or (j==1 and not pads): assert v[:,3].max()<.003
     if j==0: assert v[:,4].max()<.025
 
 if args.bench:

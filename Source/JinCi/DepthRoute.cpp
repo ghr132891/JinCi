@@ -69,7 +69,19 @@ void ACourtRunner::DeepTest(float Dt)
     case 3:
         {
             constexpr int Solution[]={1,5,4,5,1,5};
-            if (TestInput<14 && Measuring) { Pour(Solution[TestInput-8]); ++TestInput; break; }
+            if (TestInput<14 && Measuring)
+            {
+                const int Expected=Solution[TestInput-8];
+                if (SneakTest)
+                {
+                    CupMenu.Hint(Puzzle);
+                    if (!CupMenu.Suggested || CupMenu.Selection!=Expected) { Fail(); return; }
+                    Pour(CupMenu.Accept());
+                }
+                else Pour(Expected);
+                ++TestInput;
+                break;
+            }
             if (!Puzzle.Solved() || (SneakTest && Below.Foes[4].Mist)) { Fail(); return; }
             UE_LOG(LogTemp,Display,TEXT("JC_SHRINE 8 turns, cups %d/%d"),Puzzle.Large,Puzzle.Small);
             Next();

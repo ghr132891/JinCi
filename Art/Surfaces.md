@@ -2,6 +2,45 @@
 
 打开 `/Game/Maps/L_JinCi_Surface`。在内容浏览器的 `Courtyard` 下查看 Geometry、Materials、Textures。材质和贴图均已存入 UE 资源包，试玩不需要 Blender、Python 或 Saved 中的缓存。原始白盒、第一版建筑地图和展示用 .blend 与 .glb 保持原样。
 
+## 1.193 莲摇 · 浮叶与接触阴影
+
+南院三座量泉池里，原有 42 片无花浮叶现在随水面轻移和倾斜。近看时，叶面绕叶柄起伏，叶缘抬高处的接触阴影随之变浅。沿用上一版的布局和水岸参考，运动幅度为游戏画面调校值。
+
+### 生成和回退
+
+- [程序植被](../Source/JinCi/GardenLife.cpp)把每个顶点相对叶柄的位置写进第二组 UV。只标记 42 个中心和对应的 24,570 个顶点。批次、三角面、碰撞和导航不变。
+- [波形](../Tools/lianyao_wave.py)在叶片与水材质中使用同一游戏时钟、叶柄世界坐标和两组波相。叶缘以距叶柄的距离计算倾斜，向下位移受静水面限制。水材质沿反方向移回采样点，保持开口和接触阴影随叶片移动。运动是着色器近似，不模拟流体和物体碰撞。
+- [材质脚本](../Tools/lianyao_import.py)从现有资产复制并核对两个独立材质。保留旧材质。开发版加 `-JinCiOldLianyao` 可回到 1.192 的静态叶盘。调整布局或波幅后同步复测叶缘间距、采样边界和水面投影。
+
+### 实机对照
+
+复核 UE 5.9 Metal 的同机位录制。旧、新各 360 帧，入口游玩、西池贴水、中池横移和东池俯视各 90 帧，另查北院控制图。六片可连续跟踪的叶心原本移动不到 0.1 像素，现在各自的移动范围为 7.10 至 8.95 像素，最大单帧位移 0.44 像素。三处水面样区均通过连续性检查。入口、铜杯和碑面仍可辨认。
+
+中池贴水基准每版两轮交错启动，共计 1,600 个预热后样本。单位为毫秒。
+
+| 指标 | 静态叶盘 | 动态叶盘 |
+| --- | ---: | ---: |
+| 平均帧耗 | 13.552 | 13.910 |
+| 中位数 | 12.579 | 12.571 |
+| P95 | 17.973 | 19.258 |
+| 峰值 | 66.593 | 69.838 |
+
+第二轮两版各有一帧超过 50 毫秒。合并 P95 增加 1.285 毫秒，不能由这组数据断定开销全部来自着色器。后续在相同画质和设备负载下复测。该结果只代表中池特写。
+
+### 复测莲摇
+
+以下示例使用未占用的标签。已有材质时直接复核。仅当资产缺失且需要从源生成时，给第一条 UE 命令增加 `-JinCiLianyaoApply`，完成后再去掉该参数回读。
+
+```bash
+ED="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+"$ED" "$PWD/JinCi.uproject" -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail \
+    -run=pythonscript -script="$PWD/Tools/lianyao_import.py" -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+bash Tools/baiyu_study.sh StudyA --lianyao
+bash Tools/gate_sky.sh lianyao-bench PerfA
+bash Tools/gate_sky.sh lianyao-reverse PerfB
+python3 -B Tools/quanyi_check.py --lianyao Saved/Lianyao/StudyA --bench Saved/Lianyao/PerfA Saved/Lianyao/PerfB
+```
+
 ## 1.192 莲盘 · 南院浮叶
 
 在[蒲清](#1191-蒲清--南院水面帧耗)的贴水镜头里，蒲草前方几片无花浮叶相互穿插，水下连成一团暗影。这批叶片来自南院的程序植被，与带花苞、花茎和四片浮叶的[莲隙](#1188-莲隙--南院睡莲水线)网格分开。水色和岸边植被沿用[泉漪](#1125-泉漪--南院量泉池)的参考。浮叶位置按游戏量泉池设计，未按实地逐叶测绘。

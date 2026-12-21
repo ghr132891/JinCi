@@ -2056,7 +2056,7 @@ void ACourtRunner::Use()
             if (Puzzle.Aligned()) Flash(TEXT("四首归流  ·  从中央下行"),2);
         }
         break;
-    case Action::Cups: Locked=-1; CupSelection=1; Measuring=true; GetCharacterMovement()->StopMovementImmediately(); break;
+    case Action::Cups: Locked=-1; CupMenu={}; Measuring=true; GetCharacterMovement()->StopMovementImmediately(); break;
     case Action::Wedge:
         if (Below.Won() && Apply(Progress,PondAction::CollectWedge))
         {
@@ -2532,7 +2532,7 @@ int ACourtRunner::NearHead() const
 void ACourtRunner::Pour(int Key)
 {
     if (!Measuring) return;
-    if (!Puzzle.Pour(Key)) { Flash(TEXT("杯量未变")); return; }
+    if (!Puzzle.Pour(Key)) return;
     if (Puzzle.Solved())
     {
         Measuring=false;
@@ -2826,13 +2826,25 @@ void ACourtRunner::Controls(APlayerController& PC,float Dt)
     if (JourneyControls(PC)) return;
     if (Measuring)
     {
-        if (Tap(EKeys::Tab) || Tap(EKeys::Escape) || Pad.Cancel || Pad.Journal) { Measuring=false; return; }
-        if (Pad.Extra) { Pour(0); return; }
-        if (Pad.NavX<0 || Pad.NavY<0 || Tap(EKeys::Left) || Tap(EKeys::Up)) CupSelection=CupSelection==1 ? 6 : CupSelection-1;
-        if (Pad.NavX>0 || Pad.NavY>0 || Tap(EKeys::Right) || Tap(EKeys::Down)) CupSelection=CupSelection%6+1;
-        if (Pad.Accept || Pad.Interact || Tap(EKeys::E) || Tap(EKeys::Enter)) { Pour(CupSelection); return; }
-        const FKey Keys[]={EKeys::Zero,EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,EKeys::Six};
-        for (int I=0;I<7;++I) if (Tap(Keys[I])) { if (I) CupSelection=I; Pour(I); break; }
+        const bool Cancel=Tap(EKeys::Tab) || Tap(EKeys::Escape) || Pad.Cancel || Pad.Journal;
+        const bool Confirm=Pad.Accept || Pad.Interact || Tap(EKeys::E) || Tap(EKeys::Enter);
+        if (CupMenu.ResetPending)
+        {
+            if (Cancel) CupMenu.Select(CupMenu.Selection);
+            else if (Confirm) Pour(CupMenu.Accept());
+            return;
+        }
+        if (Cancel) { Measuring=false; return; }
+        if (Pad.Extra) { CupMenu={}; Pour(0); return; }
+        if (Tap(EKeys::Zero)) { CupMenu.RequestReset(Puzzle); return; }
+        if (Tap(EKeys::H)) { CupMenu.Hint(Puzzle); return; }
+        if (Pad.NavX<0 || Pad.NavY<0 || Tap(EKeys::Left) || Tap(EKeys::Up))
+            CupMenu.Select(CupMenu.Selection==1 ? 6 : CupMenu.Selection-1);
+        if (Pad.NavX>0 || Pad.NavY>0 || Tap(EKeys::Right) || Tap(EKeys::Down))
+            CupMenu.Select(CupMenu.Selection%6+1);
+        if (Confirm) { Pour(CupMenu.Accept()); return; }
+        const FKey Keys[]={EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,EKeys::Six};
+        for (int I=0;I<6;++I) if (Tap(Keys[I])) { CupMenu.Select(I+1); Pour(I+1); break; }
         return;
     }
     if (!Hall && (Tap(EKeys::Tab) || Pad.Journal || (Reading && (Pad.Cancel || Tap(EKeys::Escape)))) && !InGust && GetCharacterMovement()->IsMovingOnGround() && !Wet)
@@ -4631,7 +4643,8 @@ void ACourtRunner::TakeProof(float Dt)
             return;
         }
         const int32 Shot=Frame/122,Step=Frame%122;
-        const bool SouthPadsStudy=Stage==475 && FParse::Param(FCommandLine::Get(),TEXT("JinCiLianpanStudy"));
+        const bool PadMotion=Stage==475 && FParse::Param(FCommandLine::Get(),TEXT("JinCiLianyaoStudy"));
+        const bool SouthPadsStudy=PadMotion || (Stage==475 && FParse::Param(FCommandLine::Get(),TEXT("JinCiLianpanStudy")));
         const bool SouthOptics=Stage==475 && FParse::Param(FCommandLine::Get(),TEXT("JinCiPuqingStudy"));
         const bool MirrorReeds=SouthOptics || (Stage==475 && FParse::Param(FCommandLine::Get(),TEXT("JinCiPujingStudy")));
         const bool ReedStudy=Stage==475 && FParse::Param(FCommandLine::Get(),TEXT("JinCiPuwenStudy"));
@@ -4642,11 +4655,11 @@ void ACourtRunner::TakeProof(float Dt)
         const bool TipStudy=PineStudy && FParse::Param(FCommandLine::Get(),TEXT("JinCiBaiyuStudy"));
         const bool BedStudy=Stage==478;
         const TCHAR* Series=StairStudy ? TEXT("Jiebai") : FootStudy ? TEXT("Puji") : PadStudy ? TEXT("Lianmai") : TrimStudy ? TEXT("Jianye") : LayerStudy ? TEXT("Xingmu") : BankStudy ? TEXT("Anpu") : ReflectionStudy ? TEXT("Xingying") : GinkgoStudy ? TEXT("Xingshao") : BedStudy ? TEXT("Rongtai") : BarkStudy ? TEXT("Baimai") : TipStudy ? TEXT("Baiyu") : PineStudy ? TEXT("Baishao") :
-            TimberStudy ? TEXT("Chengyan") : SouthPadsStudy ? TEXT("Lianpan") : SouthOptics ? TEXT("Puqing") : MirrorReeds ? TEXT("Pujing") : ReedStudy ? TEXT("Puwen") : LilyStudy ? TEXT("Lianxi") : TEXT("Quanyi");
+            TimberStudy ? TEXT("Chengyan") : PadMotion ? TEXT("Lianyao") : SouthPadsStudy ? TEXT("Lianpan") : SouthOptics ? TEXT("Puqing") : MirrorReeds ? TEXT("Pujing") : ReedStudy ? TEXT("Puwen") : LilyStudy ? TEXT("Lianxi") : TEXT("Quanyi");
         const FString Tag=FString(Series).ToUpper();
         const auto& Edition=JinCiGarden::Variant();
         const bool New=StairStudy ? Edition.Jiebai : FootStudy ? Edition.Puji : PadStudy ? Edition.Lianmai : TrimStudy ? Edition.Jianye : LayerStudy ? Edition.Xingmu : BankStudy ? Edition.Anpu : ReflectionStudy ? Edition.Xingying : GinkgoStudy ? Edition.Xingshao : BedStudy ? Edition.Rongtai : BarkStudy ? Edition.Baimai : TipStudy ? Edition.Baiyu : PineStudy ? Edition.Baishao :
-            TimberStudy ? Edition.Chengyan : SouthPadsStudy ? Edition.Lianpan : SouthOptics ? Edition.Puqing : MirrorReeds ? Edition.Pujing : ReedStudy ? Edition.Puwen : LilyStudy ? Edition.Lianxi : Edition.Quanyi;
+            TimberStudy ? Edition.Chengyan : PadMotion ? Edition.Lianyao : SouthPadsStudy ? Edition.Lianpan : SouthOptics ? Edition.Puqing : MirrorReeds ? Edition.Pujing : ReedStudy ? Edition.Puwen : LilyStudy ? Edition.Lianxi : Edition.Quanyi;
         const auto Folder=FPaths::ProjectSavedDir()/Series/(New ? TEXT("after") : TEXT("before"));
         if (Shot==4 && Step>32)
         {
@@ -6284,11 +6297,12 @@ void ACourtRunner::TakeProof(float Dt)
         for (int Id : {0,1,1,2,2,3,3,3}) Puzzle.Turn(Id);
         Place(Palace::Second+FVector(0,-943,114),-90,-16);
         Measuring=true;
-        Pour(1); Pour(5);
+        Pour(1); Pour(5); CupMenu.Hint(Puzzle);
         break;
     case 14: Shot(TEXT("JinCi_Cups")); break;
     case 15:
         Measuring=false;
+        CupMenu={};
         Place({0,0,100},0,-9);
         break;
     case 16: Shot(TEXT("JinCi_Bridge")); break;
@@ -7247,31 +7261,59 @@ void ACourtHUD::DrawHUD()
         Box(X,Y,660,3,Gold);
         if (R->Measuring)
         {
-            Text(TEXT("双 杯 引 水"),W/2,Y+26,Gold,1.9f,true);
-            Text(TEXT("大留四，小盈盏    ·    倒水至一杯空或另一杯满"),W/2,Y+75,Paper,1.15f,true);
+            const auto& Menu=R->CupMenu;
+            Shrine Next=Puzzle;
+            const bool Changes=Next.Pour(Menu.ResetPending ? 0 : Menu.Selection);
+            Text(TEXT("双 杯 引 水"),W/2,Y+20,Gold,1.9f,true);
+            Text(TEXT("大留四，小盈盏    ·    倒水至一杯空或另一杯满"),W/2,Y+66,Paper,1.15f,true);
+            Text(TEXT("当前"),W/2,Y+145,Jade,1.02f,true);
+            Text(TEXT("预览"),W/2,Y+198,Gold,1.02f,true);
+            Box(W/2-17,Y+174,34,4,Jade);
+            Box(W/2-17,Y+226,34,3,Gold);
             for (int I=0;I<2;++I)
             {
-                int Cap=I ? 3 : 5,Now=I ? Puzzle.Small : Puzzle.Large;
-                float CX=X+200+260*I;
-                Box(CX-62,Y+253-Cap*26,124,Cap*26+3,Gold);
+                const int Cap=I ? 3 : 5,Now=I ? Puzzle.Small : Puzzle.Large;
+                const int Future=I ? Next.Small : Next.Large, Target=I ? 3 : 4;
+                const float CX=X+180+300*I;
+                Box(CX-62,Y+253-Cap*26,124,Cap*26+3,Track);
                 for (int J=0;J<Cap;++J)
-                    Box(CX-59,Y+254-(J+1)*26,118,25,J<Now ? Jade : Track);
-                Text(FString::Printf(TEXT("%s杯   %d / %d"),I ? TEXT("小") : TEXT("大"),Now,Cap),CX,Y+267,Paper,1.22f,true);
+                    Box(CX-59,Y+255-(J+1)*26,118,24,J<Now ? Jade : FLinearColor(.019,.046,.05));
+                const float Mark=Y+253-Target*26;
+                const auto MarkColor=Now==Target ? Jade : Faint;
+                Box(CX-73,Mark,11,2,MarkColor);
+                Text(FString::Printf(TEXT("目标 %d"),Target),CX-96,Mark-8,MarkColor,1.f,true);
+                const float Line=Y+253-Future*26;
+                Box(CX-62,Line,132,3,Gold);
+                Text(FString::FromInt(Future),CX+82,Line-9,Gold,1.16f,true);
+                Text(FString::Printf(TEXT("%s杯   %d / %d"),I ? TEXT("小") : TEXT("大"),Now,Cap),CX,Y+267,Now==Target ? Jade : Paper,1.22f,true);
             }
             const TCHAR* Options[]={TEXT("1  满大杯"),TEXT("2  满小杯"),TEXT("3  空大杯"),TEXT("4  空小杯"),TEXT("5  大倒小"),TEXT("6  小倒大")};
             for (int I=0;I<6;I++)
             {
                 Shrine After=Puzzle;
                 const bool Valid=After.Pour(I+1);
-                const bool Focus=R->CupSelection==I+1;
+                const bool Focus=!Menu.ResetPending && Menu.Selection==I+1;
                 const float CX=X+80+100*I;
-                Box(CX-47,Y+307,94,34,Focus ? Gold : Track);
-                Text(Options[I]+(R->Pad.UsingPad ? 3 : 0),CX,Y+314,Focus ? Ink : Valid ? Paper : Faint,1.01f,true);
+                Box(CX-47,Y+307,94,34,Focus && Valid ? Gold : Valid ? Track : Ink);
+                if (Focus && !Valid) Box(CX-47,Y+339,94,2,Gold);
+                Text(Options[I]+(R->Pad.UsingPad ? 3 : 0),CX,Y+314,Focus && Valid ? Ink : Valid ? Paper : Faint,1.01f,true);
             }
-            Shrine Next=Puzzle;
-            Next.Pour(R->CupSelection);
-            Text(FString::Printf(TEXT("预览    %d / %d     ·     方向键选择    E 确认    0 复位    Tab 离开"),Next.Large,Next.Small),W/2,Y+354,Paper,1.08f,true);
-            Text(R->MessageFor>0 ? R->Notice : TEXT("目标    大杯 4 格    ·    小杯 3 格"),W/2,Y+397,Jade,1.10f,true);
+            FString Note;
+            if (Menu.ResetPending) Note=TEXT("确定要倒空两杯，重新开始吗？");
+            else if (!Changes)
+            {
+                const bool Big=Menu.Selection==1 || Menu.Selection==3 ||
+                    (Menu.Selection==5 ? Puzzle.Large==0 : Menu.Selection==6 && Puzzle.Small!=0);
+                const int Level=Big ? Puzzle.Large : Puzzle.Small;
+                Note=FString::Printf(TEXT("%s杯已%s，换一个操作"),Big ? TEXT("大") : TEXT("小"),Level ? TEXT("满") : TEXT("空"));
+            }
+            else Note=FString::Printf(TEXT("%s%s    ·    大杯 %d 格    小杯 %d 格"),
+                Menu.Suggested ? TEXT("提示    ") : TEXT("预览    "),Options[Menu.Selection-1]+3,Next.Large,Next.Small);
+            Text(Note,W/2,Y+356,Changes ? Gold : Faint,1.13f,true);
+            const TCHAR* Keys=Menu.ResetPending ? TEXT("E 确认复位     Esc 取消") : R->Pad.UsingPad ?
+                TEXT("方向键选择    E 确认    0 复位    Tab 离开") :
+                TEXT("方向键选择    E 确认    H 提示一步    0 复位    Esc 离开");
+            Text(Keys,W/2,Y+397,Paper,1.06f,true);
         }
         else
         {

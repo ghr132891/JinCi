@@ -260,7 +260,8 @@ private:
     bool LeverHeld=false, Pulse=false, PlungeArmed=false, Cloak=false;
     FString Profile=TEXT("JinCi_WaterPalace_v1");
     FString Journal=TEXT("JinCi_WaterPalace_v1");
-    int DiveStep=0, CupSelection=1;
+    int DiveStep=0;
+    JinCi::CupGuide CupMenu;
     float DiveTime=0, NextSave=0;
     int PendingDrop=-1;
     int Riding=0;

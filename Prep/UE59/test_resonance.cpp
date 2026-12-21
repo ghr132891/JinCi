@@ -2,8 +2,64 @@
 #include <cassert>
 #include <cstdio>
 using namespace JinCi;
+
+static void TestCupGuide()
+{
+    Shrine S;
+    assert(S.NextPour()==0);
+    S.Faces={0,2,3,1};
+    // Compute distances independently by relaxing edges backwards from (4,3).
+    int Cost[6][4];
+    for (auto& Row:Cost) for (int& Value:Row) Value=100;
+    Cost[4][3]=0;
+    for (int Pass=0;Pass<24;++Pass)
+        for (int L=0;L<=5;++L)
+            for (int B=0;B<=3;++B)
+                for (int K=1;K<=6;++K)
+                {
+                    Shrine To=S;
+                    To.Large=L; To.Small=B;
+                    if (To.Pour(K)) Cost[L][B]=std::min(Cost[L][B],1+Cost[To.Large][To.Small]);
+                }
+    assert(Cost[0][0]==6);
+    int Checked=0;
+    for (int L=0;L<=5;++L)
+        for (int B=0;B<=3;++B)
+        {
+            if (L && L<5 && B && B<3) continue;
+            S.Large=L; S.Small=B;
+            ++Checked;
+            CupGuide Menu;
+            Menu.Hint(S);
+            assert(S.Large==L && S.Small==B);
+            if (S.Solved()) { assert(!Menu.Suggested && S.NextPour()==0); continue; }
+            assert(Menu.Suggested && Cost[L][B]<24);
+            Menu.Select(2);
+            assert(!Menu.Suggested);
+            Menu.RequestReset(S);
+            assert(Menu.ResetPending==bool(L || B));
+            Menu.Select(Menu.Selection);
+            assert(!Menu.ResetPending && S.Large==L && S.Small==B);
+            for (int Left=Cost[L][B];Left>0;--Left)
+            {
+                Menu.Hint(S);
+                assert(Menu.Suggested && S.Pour(Menu.Accept()));
+                assert(!Menu.Suggested && Cost[S.Large][S.Small]==Left-1);
+            }
+            assert(S.Solved());
+        }
+    assert(Checked==16);
+    S.Large=2; S.Small=3;
+    CupGuide Menu;
+    Menu.RequestReset(S);
+    assert(Menu.ResetPending && S.Pour(Menu.Accept()) && !Menu.ResetPending);
+    assert(!S.Large && !S.Small && Menu.Selection==1);
+    std::puts("PASS 16 legal cup states, shortest hints, preview isolation and reset confirmation");
+}
+
 int main()
 {
+    TestCupGuide();
     using K=MoveKind;
     using R=WaveResult;
     Resonance P;

@@ -145,5 +145,61 @@ struct Shrine
         }
         return OldL!=Large || OldS!=Small;
     }
+
+    // Find only the first move. Each (large, small) pair enters the queue once.
+    int NextPour() const
+    {
+        if (!Aligned() || Solved() || Large<0 || Large>5 || Small<0 || Small>3) return 0;
+        struct Step { int L,S,First; };
+        std::array<Step,24> Queue{};
+        bool Seen[6][4]{};
+        Seen[Large][Small]=true;
+        Queue[0]={Large,Small,0};
+        int Count=1;
+        for (int I=0;I<Count;++I)
+        {
+            const Step From=Queue[I];
+            for (int Key=1;Key<=6;++Key)
+            {
+                Shrine To=*this;
+                To.Large=From.L;
+                To.Small=From.S;
+                if (!To.Pour(Key) || Seen[To.Large][To.Small]) continue;
+                const int First=From.First ? From.First : Key;
+                if (To.Solved()) return First;
+                Seen[To.Large][To.Small]=true;
+                Queue[Count++]={To.Large,To.Small,First};
+            }
+        }
+        return 0;
+    }
+};
+
+// Transient UI only. Save games contain the two settled amounts, never a preview.
+struct CupGuide
+{
+    int Selection=1;
+    bool Suggested=false, ResetPending=false;
+    void Select(int Key)
+    {
+        Selection=Key;
+        Suggested=ResetPending=false;
+    }
+    void Hint(const Shrine& State)
+    {
+        const int Key=State.NextPour();
+        if (Key) { Select(Key); Suggested=true; }
+    }
+    void RequestReset(const Shrine& State)
+    {
+        Suggested=false;
+        ResetPending=(State.Large || State.Small) && !State.Solved();
+    }
+    int Accept()
+    {
+        const int Key=ResetPending ? 0 : Selection;
+        Select(Key ? Key : 1);
+        return Key;
+    }
 };
 }

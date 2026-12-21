@@ -55,6 +55,7 @@ namespace JinCiGarden
         // Dry leaf U spans [-.9,-.1], keeping it out of wind displacement.
         // Cards and bark always supply explicit coordinates.
         double StillUV=0.;
+        int32 GaugeLeaves=0;
         uint32 RootMask=0;
         int32 JointRoots=0,JointBeds=0,Grains=0,TuftBeds=0;
         int32 ChannelBeds=0,ChannelTufts=0,ChannelFaces=0,ChannelGrains=0;
@@ -3430,6 +3431,15 @@ namespace JinCiGarden
                 }
                 if (I) Mesh.Tri(Hub,Row-Count,Row);
             }
+            if (Variant().Lianyao)
+            {
+                // UV1 holds the rest offset from this pad's petiole in cm.
+                // Reserve a negative range distinct from positive stalk phases.
+                auto& V=Mesh.Section.ProcVertexBuffer;
+                for (int32 I=Hub;I<V.Num();++I)
+                    V[I].UV1=FVector2D(V[I].Position.X-P.X-64.,V[I].Position.Y-P.Y);
+                ++Mesh.GaugeLeaves;
+            }
         }
 
         void GaugePads(double PoolX,double Hand,const FSouthRaft& Site)
@@ -4345,6 +4355,8 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
     double BedStart=FPlatformTime::Seconds();
     const auto& Style=Variant();
     auto* Grass=Approach ? WalkGrass() : nullptr;
+    auto* PadFinish=Grass && Style.Lianyao ? LoadObject<UMaterialInterface>(
+        nullptr,TEXT("/Game/Pujing/M_LianyaoLeaf.M_LianyaoLeaf")) : nullptr;
     const bool MoveBuffers=Style.Parallel && Approach;
     const bool Preselect=Approach && Style.Yuyin && Trim && !Fast;
     const double DistanceScale=Preselect ? WalkDistanceScale() : 1.;
@@ -4414,8 +4426,13 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
                 Patch->SetBoundsScale(1.01f);
             if (Grass && I==Ground)
             {
-                Patch->SetMaterial(0,Grass);
-                if (Patch->GetMaterial(0)==Grass) ++GrassBatches;
+                const int32 Pads=Layers[I].GaugeLeaves;
+                auto* FinishMaterial=Pads && PadFinish ? PadFinish : Grass;
+                Patch->SetMaterial(0,FinishMaterial);
+                if (Patch->GetMaterial(0)==FinishMaterial) ++GrassBatches;
+                if (Pads)
+                    UE_LOG(LogTemp,Display,TEXT("JC_LIANYAO pads=%d material=%s collision=%d"),
+                        Pads,*GetNameSafe(Patch->GetMaterial(0)),int32(Patch->GetCollisionEnabled()));
             }
             else Patch->SetMaterial(0,Pigments[I==Sprays ? 1 : I==Bark ? 2 : 0]);
             const double CopyStart=FPlatformTime::Seconds();
@@ -4631,6 +4648,7 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
                 Invalid+=Bad;
                 UE_LOG(LogTemp,Display,TEXT("JC_LUOXING_CHECK contacts=%d invalid=%d"),Contacts,Bad);
             }
+            int32 PadVertices=0,PadHubs=0;
             auto VerifyGround=[&](const FProcMeshSection& Mesh)
             {
                 const auto& V=Mesh.ProcVertexBuffer;
@@ -4641,6 +4659,13 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
                 }
                 for (const auto& Pt:V)
                 {
+                    if (Pt.UV1.X< -32.)
+                    {
+                        const FVector2D Offset(Pt.UV1.X+64.,Pt.UV1.Y);
+                        ++PadVertices;
+                        if (Offset.IsNearlyZero()) ++PadHubs;
+                        if (Offset.ContainsNaN() || Offset.Size()>21.1 || Pt.UV0.X!=-1.) ++Invalid;
+                    }
                     if (Pt.UV1.X>1.)
                     {
                         if (Pt.UV1.ContainsNaN() || Pt.UV1.Y<0. || Pt.UV1.Y>1.19) ++Invalid;
@@ -4689,6 +4714,11 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
             const int32 Copies=Style.Yuantai ? 2 : Style.Qutai ? 1 : 0;
             if (SpikePins!=(Style.Yanjie ? 50 : 0)+Copies*120 ||
                 SpikeVerts!=(Style.Suifeng ? 3870 : Style.Yanjie ? 2160 : 0)+Copies*5616) ++Invalid;
+            if (Style.Lianyao)
+            {
+                if (!PadFinish || PadHubs!=42 || PadVertices!=42*(1+73*8)) ++Invalid;
+                UE_LOG(LogTemp,Display,TEXT("JC_LIANYAO_CHECK hubs=%d vertices=%d"),PadHubs,PadVertices);
+            }
             if (Style.Yanjie)
                 UE_LOG(LogTemp,Display,TEXT("JC_YANJIE_WIND pinned=%d vertices=%d"),SpikePins,SpikeVerts);
             if (Style.Yeju)
