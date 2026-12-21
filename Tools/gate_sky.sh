@@ -88,6 +88,7 @@ for run in "${runs[@]}"; do
         elif [[ $run == Water* ]]; then view+=(-JinCiHuilanBench)
         else view+=(-JinCiYuanxingBench); fi
     fi
+    if [[ $study == Lianyao ]]; then view+=(-JinCiOldQuanbai); fi
     if [[ $study == Lianpan ]]; then view+=(-JinCiOldLianyao); fi
     if [[ $study == Puqing ]]; then view+=(-JinCiOldLianpan); fi
     if [[ $study == Pujing ]]; then view+=(-JinCiOldPuqing); fi

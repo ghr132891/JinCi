@@ -33,6 +33,7 @@ for side in after before; do
     args=(-JinCiPortraits "$camera" "-JinCi${series}Study" -JinCiVerifyBeds)
     if [[ $series == Baiyu ]]; then args+=(-JinCiOldBaimai); fi
     if [[ $series == Baimai ]]; then args+=(-JinCiOldLianxi); fi
+    if [[ $series == Lianyao ]]; then args+=(-JinCiOldQuanbai); fi
     if [[ $series == Lianpan ]]; then args+=(-JinCiOldLianyao); fi
     if [[ $series == Puqing ]]; then args+=(-JinCiOldLianpan); fi
     if [[ $series == Pujing ]]; then args+=(-JinCiOldPuqing); fi

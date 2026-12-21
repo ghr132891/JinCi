@@ -30,6 +30,9 @@ public:
 #endif
     void DiscardPreparedWalk() { PendingWalk.Reset(); }
     void Refresh(bool Approach, bool Enabled, bool Fast, FVector Eye, bool Trim);
+    // Only data crosses from the planted beds to the walkable level.
+    const TArray<FVector>& CypressAxes() const { return WalkAxes; }
+    void UpdateCypressView(FVector Target);
     void UpdateCanopies(FVector Eye,double Fov,bool Enabled);
     void UpdateWalkShadows(FVector Eye,bool Trim);
 #if !UE_BUILD_SHIPPING
@@ -49,6 +52,10 @@ private:
     UPROPERTY(Transient)
     TArray<TObjectPtr<UProceduralMeshComponent>> CourtPatches;
     TSharedPtr<JinCiGarden::FPreparedWalk> PendingWalk;
+    UPROPERTY(Transient)
+    TObjectPtr<class UMaterialInstanceDynamic> SightLeaves;
+    FVector LastSight=FVector::ZeroVector;
+    TArray<FVector> WalkAxes;
     TArray<int32> WalkCasters,Canopies,ChannelPatches;
     int32 FanPatch=INDEX_NONE;
     FVector CanopyEye=FVector::ZeroVector;

@@ -3119,6 +3119,13 @@ void ACourtRunner::Pose(float Dt)
         if (!PerformanceMode) Garden->UpdateWalkShadows(Eye,Trim);
     }
     else if (Garden) Garden->Refresh(WalkIn!=nullptr,Exterior,PerformanceMode,GetActorLocation(),false);
+    if (WalkIn && Garden)
+    {
+        WalkIn->GuardCypresses(Garden->CypressAxes());
+        const auto* Viewer=Cast<APlayerController>(Controller);
+        Garden->UpdateCypressView(Viewer && Viewer->GetViewTarget()==this && !IsHidden() ?
+            GetActorLocation()+FVector(0,0,20) : FVector::ZeroVector);
+    }
     if (auto* Tips=CypressTips.Get(); Tips && bool(Tips->CastShadow)==PerformanceMode)
         Tips->SetCastShadow(!PerformanceMode);
     Visual.SetCloak(Cloak && Equipped);
@@ -3574,6 +3581,85 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
 #if !UE_BUILD_SHIPPING
+    static const bool QuanbaiStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiQuanbaiStudy"));
+    if (QuanbaiStudy)
+    {
+        auto* PC=CastChecked<APlayerController>(Controller);
+        const int Frame=TestInput++, Shot=Frame/120, Step=Frame%120;
+        if (!Frame)
+        {
+            ReturnToStart(true);
+            OpenApproach(false);
+        }
+        if (!WalkIn || !Garden)
+        {
+            UE_LOG(LogTemp,Error,TEXT("JC_FAIL south trees"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        if (Shot>=4)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_QUANBAI_END frames=360 clue=%d poured=%d"),
+                int(Intro.Knows(1)),int(WalkIn->Measure().TargetSmall==3 && WalkIn->Measure().Played));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        const FVector Root=Shot==3 ? FVector(-15058,-4740,3600) : FVector(-16692,-7250,3600);
+        const double Direction=Shot==3 ? 1. : -1.;
+        if (!Step)
+        {
+            PC->SetViewTarget(this);
+            const FVector Start=Shot<2 ? FVector(-16100,-5560,3692.15) : Root+FVector(0,-478*Direction,92.15);
+            SetActorLocationAndRotation(Start,FRotator(0,90*Direction,0),false,nullptr,ETeleportType::TeleportPhysics);
+            GetCharacterMovement()->StopMovementImmediately();
+            PC->SetControlRotation(FRotator(-12,90*Direction,0));
+            if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=Shot!=1;
+            if (Shot==1) ArtCamera({-16455,-6955,3755},{-16692,-7250,3818},60);
+        }
+        if (!Shot)
+        {
+            if (PC->WasInputKeyJustPressed(EKeys::E)) Controls(*PC,Dt);
+            if (Step==36 || Step==37)
+                PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::E,Step==36 ? IE_Pressed : IE_Released,Step==36 ? 1.f : 0.f));
+        }
+        if (Shot>=2)
+        {
+            if (Step==30)
+            {
+                int Hits=0;
+                const auto& Axes=Garden->CypressAxes();
+                if (Axes.Num()==10)
+                    for (int K=0;K<4;++K)
+                    {
+                        const int Id=(Shot==2 ? 5 : 0)+K;
+                        const FVector Mid=(Axes[Id]+Axes[Id+1])*.5;
+                        FHitResult Hit;
+                        if (GetWorld()->LineTraceSingleByChannel(Hit,Mid-FVector(52,0,0),Mid+FVector(52,0,0),
+                            ECC_Pawn,FCollisionQueryParams(NAME_None,false,this)) && Hit.GetActor()==WalkIn &&
+                            Cast<UCapsuleComponent>(Hit.GetComponent())) ++Hits;
+                    }
+                UE_LOG(LogTemp,Display,TEXT("JC_QUANBAI_SWEEP shot=%d hits=%d"),Shot,Hits);
+            }
+            if (Step>=33 && Step<=106) Controls(*PC,Dt);
+            auto Key=[&](FKey Input,bool Down)
+            {
+                PC->InputKey(FInputKeyEventArgs::CreateSimulated(Input,Down ? IE_Pressed : IE_Released,Down ? 1.f : 0.f));
+            };
+            if (Step==32 || Step==82) Key(EKeys::W,true);
+            if (Step==70 || Step==105) Key(EKeys::W,false);
+            if (Step==70 || Step==82) Key(EKeys::D,Step==70);
+            if (Step>=30)
+            {
+                const FVector Local=GetActorLocation()-Root;
+                UE_LOG(LogTemp,Display,TEXT("JC_QUANBAI_RUN shot=%d i=%d x=%.2f y=%.2f z=%.2f"),
+                    Shot,Step,Local.X,Local.Y,Local.Z);
+            }
+        }
+        if (Step>=30)
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                FString::Printf(TEXT("Quanbai/Quanbai_%04d.png"),Shot*90+Step-30),false,false);
+        return;
+    }
     static const bool XinglanStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiXinglanStudy"));
     if (XinglanStudy)
     {

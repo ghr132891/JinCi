@@ -25,6 +25,7 @@ class IndexTest(unittest.TestCase):
             ("浮叶漂移", "lianyao_wave.py"), ("双杯引水", "Resonance.h"),
             ("涉水脚步", "Undercurrent.h"), ("行澜复测", "xinglan_check.py"),
             ("南院量泉", "guanquan_water.py"), ("观泉复测", "guanquan_check.py"),
+            ("树干穿模", "TempleWalk.cpp"), ("泉柏复测", "quanbai_check.py"),
             ("引泉回廊水面", "yinqu_water.py"),
             ("双杯水面", "liuzhan_import.py"), ("流盏复测", "liuzhan_check.py"),
             ("浮叶验收", "quanyi_check.py"), ("水面性能", "puqing_water.py"),

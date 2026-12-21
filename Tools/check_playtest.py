@@ -102,6 +102,9 @@ def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, ol
         if lianpan:
             # Six groups of seven pads. Eight radial bands replace the two old rings.
             faces += 42*(72*15-20*3)
+        if 'JC_QUANBAI trees=' in text:
+            require(lianpan, f"{name} 泉柏与南院植被版本不一致")
+            faces += 7994 + 280*2*8  # tapered wood and two extra folded sprays per spur
         geometry = {**geometry, "walk": (40, faces)}
     elif yanjie:
         require(taihen, f"{name} 缺少前置石缝地被")
@@ -300,7 +303,7 @@ def inspect_quming(name, text, *, enabled=True):
     require(count and rows == expected, f"{name} 山门渠尺、材质槽、碰撞或投影异常")
 
 
-def canopy_totals(*, jiebai=False, xingye=False):
+def canopy_totals(*, jiebai=False, xingye=False, quanbai=False):
     # One folded evergreen spray drops four faces, as does a folded gold spray.
     # Each entry is a whole bed, in PlantBed order. Fewer than 2**10 subsets.
     totals = {(0, 0)}
@@ -308,6 +311,8 @@ def canopy_totals(*, jiebai=False, xingye=False):
     for slot, (pine, gold) in enumerate(beds):
         # The juniper at the south entrance has 560 additional folded sprays.
         reduction = pine*4480 + gold*3360 + (560*4 if slot == 6 else 0)
+        if quanbai and slot == 9:
+            reduction += 560*4
         if xingye and slot == 0:
             # The independent leaves stay in Grove at both distances.
             reduction -= 840*4
@@ -335,7 +340,7 @@ def inspect_fan_range(name, text, *, enabled=True, travel=False, distant_only=Fa
 
 
 def inspect_canopies(name, text, *, jiebai=False, xingye=False):
-    valid = canopy_totals(jiebai=jiebai, xingye=xingye)
+    valid = canopy_totals(jiebai=jiebai, xingye=xingye, quanbai='JC_QUANBAI trees=' in text)
     rows = re.findall(r"JC_YUANCUI enabled=(\d+) far=(\d+) beds=(\d+) saved=(\d+) changed=(\d+) reset=(\d+)", text)
     require(rows and rows[0][-1] == '1', f"{name} 未初始化远景树冠")
     previous = None
@@ -542,6 +547,9 @@ def inspect_log(name, *markers, zones=("walk", "court")):
     inspect_range(name, text)
     inspect_garden(name, text, zones, puying=True, qiuzhi=True, yeju=True, taijing=True, baishao=True, rongtai=True, xingshao=True, anpu=True, lianmai=True, puji=True, pusui=True, jiebai=True, jianshi=True, taihen=True, yanjie=True, suifeng=True, qutai=True, yuantai=False, shuxing=True, xingye=True, luoxing=True, qucao=True, yeshao=True, baimai=True, puwen=True, lianpan=True)
     if "walk" in zones:
+        guards=re.findall(r"JC_QUANBAI trees=[^\r\n]+",text)
+        require(guards and all(row=="JC_QUANBAI trees=2 guards=8 camera=0" for row in guards),
+                f"{name} 南院两棵柏树的树干阻挡异常")
         inspect_fan_range(name, text)
         inspect_paving(name, text, chentong=True, qushi=True, runpo=True)
         inspect_channels(name, text, chengli=True, piaoxing=True, huilan=True)

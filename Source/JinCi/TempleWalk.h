@@ -20,6 +20,7 @@ public:
     ATempleWalk();
     void Build();
     bool Ready() const;
+    void GuardCypresses(const TArray<FVector>& Points);
     bool HasMeasures() const { return MeasureSurface!=nullptr; }
     bool NearMeasures(FVector Position) const;
     bool StartMeasure() { return MeasureSurface && Demo.Begin(); }
@@ -75,5 +76,6 @@ private:
     bool InApron=false;
     TArray<UPrimitiveComponent*> Parts;
     int32 GroundCount=0;
+    bool GuardedTrees=false;
     bool Built=false;
 };

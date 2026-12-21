@@ -9,6 +9,7 @@
 #include "ProceduralMeshComponent.h"
 #include "GeomTools.h"
 #include "Components/BoxComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Engine/StaticMesh.h"
@@ -510,6 +511,41 @@ ATempleWalk::ATempleWalk()
         ConstructorHelpers::FObjectFinder<UMaterialInterface> Surface(Name);
         Surfaces.Add(Surface.Object);
     }
+}
+
+void ATempleWalk::GuardCypresses(const TArray<FVector>& Points)
+{
+    if (GuardedTrees || Points.Num()!=10) return;
+    GuardedTrees=true;
+    // The walk owns these, so unloading the courtyard releases them even
+    // when the cosmetic foliage buffers are kept for a return visit.
+    const FTransform Space=GetActorTransform();
+    int32 Registered=0;
+    for (int32 Tree=0;Tree<2;++Tree)
+    {
+        for (int32 K=0;K<4;++K)
+        {
+            const FVector A=Points[Tree*5+K], B=Points[Tree*5+K+1];
+            const double Radius=18.-K*2.75;
+            auto* Bole=NewObject<UCapsuleComponent>(this);
+            Bole->SetupAttachment(RootComponent);
+            Bole->SetMobility(EComponentMobility::Movable);
+            Bole->InitCapsuleSize(Radius,Radius+(B-A).Size()*.5);
+            Bole->SetRelativeTransform(FTransform(FRotationMatrix::MakeFromZ(B-A).ToQuat(),(A+B)*.5)
+                .GetRelativeTransform(Space));
+            Bole->SetCanEverAffectNavigation(false);
+            Bole->SetGenerateOverlapEvents(false);
+            Bole->CanCharacterStepUpOn=ECB_No;
+            Bole->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+            Bole->SetCollisionResponseToAllChannels(ECR_Ignore);
+            Bole->SetCollisionResponseToChannel(ECC_Pawn,ECR_Block);
+            Bole->RegisterComponent();
+            Parts.Add(Bole);
+            if (Bole->IsRegistered() && Bole->GetCollisionResponseToChannel(ECC_Pawn)==ECR_Block &&
+                Bole->GetCollisionResponseToChannel(ECC_Camera)==ECR_Ignore) ++Registered;
+        }
+    }
+    UE_LOG(LogTemp,Display,TEXT("JC_QUANBAI trees=2 guards=%d camera=0"),Registered);
 }
 
 bool ATempleWalk::Ready() const

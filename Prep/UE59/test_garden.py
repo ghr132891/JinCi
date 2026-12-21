@@ -254,13 +254,16 @@ class GardenTest(unittest.TestCase):
         check.DETAIL.touch()
         check.BINARY.touch()
 
-    def log(self, body, rig="JC_PILGRIM mesh=SK_ShenTingMingche collision=0", columns=COLUMNS, *, qucao=True, yeshao=True):
+    def log(self, body, rig="JC_PILGRIM mesh=SK_ShenTingMingche collision=0", columns=COLUMNS, *, qucao=True, yeshao=True, quanbai=True):
         path = check.PROOF / "route.txt"
         body = body.replace("1173524", "1931890").replace("75156", "126108")
         reeds = line(1,"JC_QUTAI beds=96 tufts=132 grains=144 triangles=75936") + line(1,"JC_SUIFENG grains=150 tufts=14") + line(1,"JC_YANJIE pockets=12") + line(1, "JC_TAIHEN joints=12") + line(1, "JC_JIANSHI_BEDS active=1") + line(1, "JC_YEJU stems=118 flowers=118 buds=118") + GRASS.replace("M_QiyeLeaf", "M_YejuLeaf").replace("2870","3010") + line(1, "JC_PUYING tufts=225 blades=2475 sheaths=900 heads=174")
         if qucao:
             body = body.replace("1931890", "2056260" if yeshao else "2004466")
             reeds = reeds.replace("75936", "130176" if yeshao else "148512")
+            if yeshao and quanbai:
+                body = body.replace("2056260", "2068734")
+                reeds += line(1,"JC_QUANBAI trees=2 guards=8 camera=0")
         reflection = SHOAL.replace("M_XiliWater", "M_QiuyingWater") + line(1, "JC_QIUYING pools=9 profile=1281x3 material=M_QiuyingWater")
         reflection+=line(1, "JC_JIANYE active=1 beds=10")
         path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (reflection + PAVING + CHENTONG + QUSHI + RUNPO + YUANXING + LUOXING + HUILAN + CHENGLI + GAUGE + ROOTS + reeds + SUIYING + CAST_GUI + ROOFS + LAMPS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
@@ -282,8 +285,21 @@ class GardenTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check.inspect_fan_range("gate", YUANXING + bad, travel=True)
 
+    def test_quanbai_walk(self):
+        log=self.log(ROUTE)
+        valid=log.read_text()
+        check.inspect_log("route",zones=("walk","court"))
+        for old,new in (("2068734","2056260"),("guards=8","guards=7"),
+                        ("guards=8 camera=0","guards=8 camera=1"),("JC_QUANBAI","missing")):
+            log.write_text(valid.replace(old,new))
+            with self.assertRaises(ValueError):
+                check.inspect_log("route",zones=("walk","court"))
+        totals=check.canopy_totals(jiebai=True,xingye=True,quanbai=True)
+        previous=check.canopy_totals(jiebai=True,xingye=True)
+        self.assertEqual(max(totals)[1]-max(previous)[1],2240)
+
     def test_bank_tips(self):
-        pads = self.log(ROUTE).read_text()
+        pads = self.log(ROUTE,quanbai=False).read_text()
         current = pads.replace("2056260","2013420")
         args = dict(jianshi=True, taihen=True, yanjie=True, suifeng=True, qutai=True, taijing=True,
                     shuxing=True, xingye=True, luoxing=True, qucao=True, yeshao=True)

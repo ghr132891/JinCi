@@ -13,6 +13,7 @@
 #include "Misc/Paths.h"
 #endif
 #include "Materials/MaterialInterface.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/StaticMesh.h"
 #include "Components/ActorComponent.h"
 #if WITH_EDITOR
@@ -51,6 +52,7 @@ namespace JinCiGarden
     {
         FProcMeshSection Section;
         FVector Pivot=FVector::ZeroVector;
+        TArray<FVector> BoleAxis;
         // Negative UVs label stationary details. -2: rock, -3: loam, -4: petals.
         // Dry leaf U spans [-.9,-.1], keeping it out of wind displacement.
         // Cards and bark always supply explicit coordinates.
@@ -246,6 +248,7 @@ namespace JinCiGarden
                 Batch.JointRoots=Batch.JointBeds=Batch.Grains=Batch.TuftBeds=0;
                 Batch.ChannelBeds=Batch.ChannelTufts=Batch.ChannelFaces=Batch.ChannelGrains=0;
                 Batch.DetailMeshes.Reset();
+                Batch.BoleAxis.Reset();
                 Batch.RootMask=0;
                 Batch.RootFaces=Batch.BadRoots=0;
                 Batch.StillUV=Qingbo ? -1. : 0.;
@@ -3167,6 +3170,13 @@ namespace JinCiGarden
                 const FVector Core=P+T*(Up*H+Drift)+Side(Drift)*(.22*FMath::Sin(9.*T));
                 return Autumn ? Core+Drift*(.355*FMath::Sin(6.7*T)*T) : Core;
             };
+            // Five centreline samples on the actual generated trunk. Do not
+            // derive collision from foliage bounds or consume a second seed.
+            if constexpr (Detailed)
+            {
+                if (Variant().Quanbai)
+                    for (int32 K=0;K<=4;++K) Layer[Bark].BoleAxis.Add(Axis(K/6.));
+            }
             const auto Wood=Dye(Pine ? 0x674939 : 0x705442);
             if (Autumn || (Pine && Baigu)) FlutedTrunk<Detailed>(Axis,H,Wood,Phase);
             else if (Linting)
@@ -4355,6 +4365,11 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
     double BedStart=FPlatformTime::Seconds();
     const auto& Style=Variant();
     auto* Grass=Approach ? WalkGrass() : nullptr;
+    if (Approach && Style.Quanbai)
+    {
+        if (auto* Source=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Linting/M_QuanbaiGrove.M_QuanbaiGrove")))
+            SightLeaves=UMaterialInstanceDynamic::Create(Source,this);
+    }
     auto* PadFinish=Grass && Style.Lianyao ? LoadObject<UMaterialInterface>(
         nullptr,TEXT("/Game/Pujing/M_LianyaoLeaf.M_LianyaoLeaf")) : nullptr;
     const bool MoveBuffers=Style.Parallel && Approach;
@@ -4377,6 +4392,9 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
 #endif
     auto Finish=[&](FLayers& Layers,double Height)
     {
+        if (Approach)
+            for (const FVector& Point:Layers[Bark].BoleAxis)
+                WalkAxes.Add(Point+FVector(0,0,Height));
         Rushes+=Layers[Ground].Rushes;
         Heads+=Layers[Ground].Heads;
         Asters+=Layers[Ground].Asters;
@@ -4434,6 +4452,9 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
                     UE_LOG(LogTemp,Display,TEXT("JC_LIANYAO pads=%d material=%s collision=%d"),
                         Pads,*GetNameSafe(Patch->GetMaterial(0)),int32(Patch->GetCollisionEnabled()));
             }
+            else if (Approach && I==Sprays && SightLeaves &&
+                     (Patches.Num()==6*LayerCount+Sprays || Patches.Num()==9*LayerCount+Sprays))
+                Patch->SetMaterial(0,SightLeaves);
             else Patch->SetMaterial(0,Pigments[I==Sprays ? 1 : I==Bark ? 2 : 0]);
             const double CopyStart=FPlatformTime::Seconds();
             if (MoveBuffers)
@@ -4478,7 +4499,7 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
             if (Approach && I==Sprays && !Layers[I].Distant.ProcIndexBuffer.IsEmpty())
             {
                 auto& Distant=Layers[I].Distant;
-                Patch->SetMaterial(1,Pigments[1]);
+                Patch->SetMaterial(1,Patch->GetMaterial(0));
                 FProcMeshSection Bounds;
                 Bounds.SectionLocalBox=Distant.SectionLocalBox;
                 Bounds.bEnableCollision=false;
@@ -4777,29 +4798,40 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
             }
             if (Style.Helin)
             {
-                // The first tree in the south yard has 14 x 5 x 4 spurs.
-                // Count the actual pinned UV roots on the installed near mesh.
-                const auto& V=Patches[6*LayerCount+Sprays]->GetProcMeshSection(0)->ProcVertexBuffer;
-                constexpr int32 Spurs=14*5*4, Group=6*9;
-                int32 Roots=0,Bad=0;
-                if (V.Num()<Spurs*Group) ++Bad;
-                else for (int32 K=0;K<Spurs*Group;K+=Group)
+                // The two junipers start their respective beds. Inspect the
+                // installed near meshes after vertex buffer transfer.
+                auto CheckTips=[&](int32 Slot)
                 {
-                    int32 Unique=0;
-                    for (int32 I=K;I<K+Group;I+=9)
+                    const auto& V=Patches[Slot*LayerCount+Sprays]->GetProcMeshSection(0)->ProcVertexBuffer;
+                    constexpr int32 Spurs=14*5*4, Group=6*9;
+                    int32 Roots=0,Bad=0;
+                    if (V.Num()<Spurs*Group) ++Bad;
+                    else for (int32 K=0;K<Spurs*Group;K+=Group)
                     {
-                        const auto& Root=V[I+1];
-                        if (Root.Color.A!=255 || Root.UV0!=FVector2D(.5,1.)) ++Bad;
-                        bool Found=false;
-                        for (int32 J=K;J<I;J+=9)
-                            Found|=FVector::DistSquared(Root.Position,V[J+1].Position)<.01;
-                        if (!Found) ++Unique;
+                        int32 Unique=0;
+                        for (int32 I=K;I<K+Group;I+=9)
+                        {
+                            const auto& Root=V[I+1];
+                            if (Root.Color.A!=255 || Root.UV0!=FVector2D(.5,1.)) ++Bad;
+                            bool Found=false;
+                            for (int32 J=K;J<I;J+=9)
+                                Found|=FVector::DistSquared(Root.Position,V[J+1].Position)<.01;
+                            if (!Found) ++Unique;
+                        }
+                        if (Unique!=(Style.Baiyu ? 6 : 2)) ++Bad;
+                        Roots+=Unique;
                     }
-                    if (Unique!=(Style.Baiyu ? 6 : 2)) ++Bad;
-                    Roots+=Unique;
+                    UE_LOG(LogTemp,Display,TEXT("JC_%s split=%d spurs=%d roots=%d invalid=%d"),
+                        Slot==6 ? TEXT("BAIYU") : TEXT("QUANBAI_TIPS"),int(Style.Baiyu),Spurs,Roots,Bad);
+                };
+                CheckTips(6);
+                if (Style.Quanbai)
+                {
+                    CheckTips(9);
+                    const bool Bound=SightLeaves && Patches[6*LayerCount+Sprays]->GetMaterial(0)==SightLeaves &&
+                        Patches[9*LayerCount+Sprays]->GetMaterial(0)==SightLeaves;
+                    UE_LOG(LogTemp,Display,TEXT("JC_QUANBAI_SIGHT bound=%d"),int(Bound));
                 }
-                UE_LOG(LogTemp,Display,TEXT("JC_BAIYU split=%d spurs=%d roots=%d invalid=%d"),
-                    int(Style.Baiyu),Spurs,Roots,Bad);
             }
             if (Style.Shuying)
             {
@@ -5120,7 +5152,10 @@ namespace JinCiGarden
                 for (double T:{-1.,1.})
                     Springs.Island({X+T*511,-8105,0},1.13,T>0);
             }
-            Springs.Tree({-16692,-7250,0},405,true);
+            // Reuse the entrance juniper's tapered limbs and six independent
+            // sprays. Keep the pond's existing understory and planting sequence.
+            if (Variant().Quanbai) Springs.Tree<true>({-16692,-7250,0},405,true,false,false,true);
+            else Springs.Tree({-16692,-7250,0},405,true);
             Springs.Tree({-8520,-7120,0},650,false);
             // Bias the planting away from the pool edges, especially the last
             // cypress whose roots are less than a metre from the water.
@@ -5285,11 +5320,12 @@ void AGardenLife::PrepareWalk()
                 3*Shrubs+NewSpurs*168+972*Feet+InlineShoots*360);
             const bool Curved=Variant().Cuiyu;
             const bool Steps=Slot==8 && Variant().Jiebai;
-            const int32 ExtraFans=Steps ? 840 : Slot==6 && Variant().Baishao ? 560 : 0;
+            const bool SpringPine=Slot==9 && Variant().Quanbai;
+            const int32 ExtraFans=Steps ? 840 : (SpringPine || (Slot==6 && Variant().Baishao)) ? 560 : 0;
             Layers[Sprays].Reserve((Curved ? 10080 : 5040)*Size.Trees+ExtraFans*9,
                 (Curved ? 26880 : 10080)*Size.Trees+ExtraFans*24);
             // The stair bed also contains two sets of buttress roots and closed branch tips.
-            if (Slot==6 && Variant().Baimai) Layers[Bark].Reserve(21000,96000);
+            if (SpringPine || (Slot==6 && Variant().Baimai)) Layers[Bark].Reserve(21000,96000);
             else if (Steps) Layers[Bark].Reserve(18100,78000);
             else Layers[Bark].Reserve((Variant().Baigu ? 4300 : 3200)*Size.Trees+NewSpurs*8+Shoots*16,
                 (Variant().Baigu ? 14500 : 9200)*Size.Trees+NewSpurs*18+Shoots*36);
@@ -5338,6 +5374,17 @@ void JinCiGarden::PlantCourt(FFinish Finish)
         HallEdge.Island({3200,3950*S,149},1.29);
         Finish(Scratch,0);
     }
+}
+
+void AGardenLife::UpdateCypressView(FVector Target)
+{
+    if (!SightLeaves || WalkAxes.Num()!=10) return;
+    // A 400 cm boom can only intersect these crowns within the south beds.
+    if (FVector::DistSquared2D(Target,WalkAxes[0])>800.*800. &&
+        FVector::DistSquared2D(Target,WalkAxes[5])>800.*800.) Target=FVector::ZeroVector;
+    if (Target.Equals(LastSight,.01)) return;
+    LastSight=Target;
+    SightLeaves->SetVectorParameterValue(TEXT("SightTarget"),FLinearColor(Target.X,Target.Y,Target.Z,0));
 }
 
 void AGardenLife::Refresh(bool Approach,bool Enabled,bool Fast,FVector Eye,bool Trim)
