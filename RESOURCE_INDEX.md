@@ -41,6 +41,9 @@
 | 湿印 石阶湿脚印 出水脚印 | 查找高水位返阶的脚底落点、踏面裁切与鞋底水迹材质 | `Art/Detail.md#1.208 湿印 · 鱼沼返阶` `Source/JinCi/Shiyin.cpp` `Tools/shiyin_import.py` | 内部 |
 | 返阶提示 重新靠水 上岸提示 | 核对离开深水、上岸与折返警告的切换条件 | `Source/JinCi/Shiyin.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_pond.cpp` | 内部 |
 | 湿印复测 上岸复拍 | 同机位验证东阶、西阶、慢行和折返的脚印、提示及帧耗 | `Tools/shiyin_study.sh` `Tools/shiyin_check.py` | 内部 |
+| 过榫 南廊铜羽 木廊铜包角 榫头 | 查南廊跳口铜饰、铆钉、卷叶和木面位置 | `Art/Detail.md#1.218 过榫 · 南廊跳跃与开桥` `Source/JinCi/Fengsui.cpp` `Tools/jinci_art.py` | 内部 |
+| 南廊起跳 铜羽助跑 断口失足 南机关 | 对照镜头方向、横移、起跳速度、救援与开桥条件 | `Source/JinCi/Guosun.h` `Source/JinCi/Court.cpp` `Design/02-关卡与谜题.md#3　机关、水位与三处高差` | 内部 |
+| 过榫复测 南廊复拍 跳跃采样 | 从风眼到开桥，验证缓行失足、R 返回、起跳区与帧耗 | `Tools/guosun_study.sh` `Tools/guosun_check.py` `Prep/UE59/test_guosun.cpp` | 内部 |
 | 引蒲 西阶菖蒲 风眼植被 石缝穗 | 查找西阶折叶、垂叶、根垫和风眼沿岸布置 | `Art/Detail.md#1.217 引蒲 · 西阶与风眼` `Source/JinCi/GardenLife.cpp` `Source/JinCi/Court.cpp` | 内部 |
 | 风眼指路 乘风方向 西阶绕水 | 核对沿岸方向键、斜向转弯、返阶优先和乘风交互 | `Source/JinCi/Yinpu.h` `Design/02-关卡与谜题.md#3　机关、水位与三处高差` `Prep/UE59/test_yinpu.cpp` | 内部 |
 | 引蒲复测 首波闪灰 风眼复拍 | 对照首次触水的主池连续性、植被风动、转身与键鼠乘风 | `Tools/yinpu_study.sh` `Tools/yinpu_check.py` `Tools/check_playtest.py` | 内部 |

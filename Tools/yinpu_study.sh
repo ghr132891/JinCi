@@ -15,7 +15,7 @@ case "$2" in
 esac
 for run in "${runs[@]}"; do
     if pgrep -x UnrealEditor >/dev/null; then echo "Editor already running"; exit 1; fi
-    args=(-JinCiProof -JinCiYinpuStudy "-UserDir=$base/$run")
+    args=(-JinCiProof -JinCiOldGuosun -JinCiYinpuStudy "-UserDir=$base/$run")
     if [[ $run == Base* || $run == before ]]; then args+=(-JinCiOldYinpu); fi
     if [[ $2 == keys ]]; then
         args+=(-JinCiYinpuTiming -nullrhi)

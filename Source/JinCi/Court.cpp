@@ -10,6 +10,7 @@
 #include "GardenEdition.h"
 #include "Zhaojie.h"
 #include "Yinpu.h"
+#include "Guosun.h"
 #include "BridgeGuide.h"
 #include "DistantRange.h"
 #include "TempleWalk.h"
@@ -524,6 +525,7 @@ void ACourtRunner::BeginPlay()
     if (Frame && Deck && JinCiGarden::Variant().Fengsui) InstallWindSigns(Court::Wind,Court::Vent);
     if (Frame && Deck && JinCiGarden::Variant().Qingdai) InstallSilkGuide();
     if (Frame && Deck && JinCiGarden::Variant().Yinpu) InstallYinpu();
+    if (Frame && Deck && JinCiGarden::Variant().Guosun) InstallJumpTrim();
     if (Frame && Deck && JinCiGarden::Variant().Zhijin) InstallBridgeInlays();
     if (Hills && JinCiGarden::Variant().Lanxiu) InstallDistantRange(Hills);
     if (Frame && Doors && Orb) DressHall(Frame,Doors,Orb);
@@ -1934,6 +1936,7 @@ void ACourtRunner::Sync()
 
 void ACourtRunner::ReturnToStart(bool Reset)
 {
+    MissedGap=false;
     CloseHall();
     CloseLoft();
     CloseApproach();
@@ -2180,6 +2183,7 @@ void ACourtRunner::Use()
 
 FString ACourtRunner::Prompt() const
 {
+    if (InGust && Wet<=0 && !Pad.UsingPad && JumpTrim.IsValid()) return {};
     if (Wet>0)
     {
         const float Left=FMath::Max(0.f,3.f-Wet);
@@ -2398,6 +2402,103 @@ void ACourtRunner::YinpuRoute(float Dt)
 }
 #endif
 
+#if !UE_BUILD_SHIPPING
+void ACourtRunner::GuosunRoute(float Dt)
+{
+    // Real E launch, landing, strafe, run, jump and E switch. The second run
+    // deliberately walks off the lip and recovers with the normal R binding.
+    const int Frame=TestInput++;
+    const int Shot=Frame<390 ? 0 : Frame<540 ? 1 : 2;
+    const int Step=Frame-(Shot==0 ? 0 : Shot==1 ? 390 : 540);
+    static const bool Timing=FParse::Param(FCommandLine::Get(),TEXT("JinCiGuosunTiming"));
+    auto* PC=CastChecked<APlayerController>(Controller);
+    if (Frame>=780)
+    {
+        UE_LOG(LogTemp,Display,TEXT("JC_GUOSUN_END steps=780"));
+        FPlatformMisc::RequestExit(false);
+        return;
+    }
+    if (!Step)
+    {
+        ReturnToStart(true);
+        PC->SetViewTarget(this);
+        SetActorLocationAndRotation(Shot==0 ? FVector(-3210,-910,260) : FVector(-3300,-3500,1000),
+            FRotator::ZeroRotator,false,nullptr,ETeleportType::TeleportPhysics);
+        PC->SetControlRotation(FRotator(-17.,0,0));
+        if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=Shot!=1;
+    }
+    if (Shot==1)
+    {
+        const double T=FMath::SmoothStep(20.,149.,double(Step));
+        const FVector Lens(-2740.+T*248.,-3200.-T*65.,1120.-90.*T),Point(-2290.+T*81.,-3510.,890.);
+        if (!Step) ArtCamera(Lens,Point,63);
+        else if (auto* Cam=Cast<ACameraActor>(PC->GetViewTarget()))
+            Cam->SetActorLocationAndRotation(Lens,(Point-Lens).Rotation());
+    }
+    if (Step>=30 && Shot!=1 && !InGust) Controls(*PC,Dt);
+    auto TapKey=[&](FKey K,int Start,int End)
+    {
+        if (Step==Start || Step==End)
+            PC->InputKey(FInputKeyEventArgs::CreateSimulated(K,Step==Start ? IE_Pressed : IE_Released,Step==Start ? 1.f : 0.f));
+    };
+    if (!Shot)
+    {
+        TapKey(EKeys::E,35,36);
+        TapKey(EKeys::A,123,140);
+        TapKey(EKeys::W,152,333);
+        TapKey(EKeys::SpaceBar,202,209);
+        TapKey(EKeys::E,353,354);
+    }
+    if (Shot==2)
+    {
+        TapKey(EKeys::LeftControl,31,182);
+        TapKey(EKeys::W,36,188);
+        TapKey(EKeys::R,217,218);
+    }
+    if (Step<30) return;
+    const auto P=GetActorLocation(),Eye=PC->PlayerCameraManager->GetCameraLocation();
+    const auto V=GetVelocity();
+    UE_LOG(LogTemp,Display,TEXT("JC_GUOSUN_RUN shot=%d step=%d p=%.2f,%.2f,%.2f eye=%.2f,%.2f,%.2f v=%.2f,%.2f,%.2f floor=%d gust=%d quiet=%d phase=%d trim=%d goal=%s hint=%s"),
+        Shot,Step,P.X,P.Y,P.Z,Eye.X,Eye.Y,Eye.Z,V.X,V.Y,V.Z,int(GetCharacterMovement()->IsMovingOnGround()),
+        int(InGust),int(Quiet),int(Progress.Phase),int(JumpTrim.IsValid() && JumpTrim->IsVisible()),*Objective(),*Prompt());
+    if (!Timing && Step%2==0)
+    {
+        const int I=(Shot==0 ? 0 : Shot==1 ? 180 : 240)+(Step-30)/2;
+        FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+            FString::Printf(TEXT("Guosun/Guosun_%04d.png"),I),false,false);
+    }
+}
+#endif
+
+FString ACourtRunner::RoofGoal() const
+{
+    using namespace JinCi::Guosun;
+    if (MissedGap) return TEXT("失足  ·  按 R 回献殿再乘风");
+    const auto P=GetActorLocation(),V=GetVelocity();
+    const auto G=Guide(P.X,P.Y,P.Z,V.X,V.Y,GetCharacterMovement()->IsMovingOnGround(),Quiet);
+    if (G.State==Guosun::Cue::None) return {};
+    const double Yaw=Controller->GetControlRotation().Yaw;
+    static const TCHAR* Keys[]={TEXT("W"),TEXT("W+D"),TEXT("D"),TEXT("S+D"),
+        TEXT("S"),TEXT("S+A"),TEXT("A"),TEXT("W+A")};
+    const int I=Direction(G.X,G.Y,Yaw);
+    switch (G.State)
+    {
+        case Guosun::Cue::Align: return FString::Printf(TEXT("南机关  ·  按 %s 移到廊心"),Keys[I]);
+        case Guosun::Cue::Jump: return TEXT("现在按空格跳  ·  保持助跑");
+        case Guosun::Cue::Back: return FString::Printf(TEXT("按 %s 退回铜羽前再助跑"),Keys[I]);
+        case Guosun::Cue::Slow: return TEXT("松开 Ctrl  ·  沿铜羽助跑");
+        case Guosun::Cue::Air: return TEXT("保持方向  ·  越过断口");
+        case Guosun::Cue::Recover: return TEXT("失足  ·  按 R 回献殿再乘风");
+        case Guosun::Cue::Crossed:
+            if (Nearby()==Action::Switch) return TEXT("按 E 开启南机关");
+            return FString::Printf(TEXT("南机关 %.1f m  ·  按 %s"),FVector::Dist2D(P,Court::South)*.01,Keys[I]);
+        case Guosun::Cue::Run:
+            if (FMath::Abs(FRotator::NormalizeAxis(Yaw+45.*I))>10.) return TEXT("对准南机关  ·  沿铜羽助跑");
+            return FString::Printf(TEXT("按住 %s 助跑  ·  铜羽处按空格"),Keys[I]);
+        default: return {};
+    }
+}
+
 FString ACourtRunner::Objective() const
 {
     if (WalkIn) return ApproachGoal();
@@ -2410,6 +2511,11 @@ FString ACourtRunner::Objective() const
     {
     case PondPhase::Flooded:
         if (JinCiGarden::Variant().Yinpu && !Pad.UsingPad && InGust) return TEXT("乘风前往南廊");
+        if (JumpTrim.IsValid() && !Pad.UsingPad && Controller)
+        {
+            const auto Goal=RoofGoal();
+            if (!Goal.IsEmpty()) return Goal;
+        }
         if (Target()!=Court::Wind) return TEXT("沿屋面助跑跳跃，启动南机关");
         if (SilkGuide.IsValid() && Nearby()==Action::Lift) return TEXT("乘风登上南廊");
         if (SilkGuide.IsValid() && GetActorLocation().X<-3860. && FMath::Abs(GetActorLocation().Y)<820.)
@@ -2505,6 +2611,11 @@ void ACourtRunner::RitualPieces()
 
 void ACourtRunner::UpdatePieces()
 {
+    if (auto* Trim=JumpTrim.Get())
+    {
+        const bool Show=!WalkIn && !Hall && !Gallery && !Depth();
+        if (Trim->IsVisible()!=Show) Trim->SetVisibility(Show);
+    }
     if (auto* Patch=WindGrass.Get())
     {
         const bool Show=!WalkIn && !Hall && !Gallery && !Depth();
@@ -2952,6 +3063,16 @@ void ACourtRunner::Advance(float Dt)
     }
     const auto Pos=GetActorLocation();
     const bool InPond=FMath::Abs(Pos.X)<3000 && FMath::Abs(Pos.Y)<3000;
+    // Remember a missed jump only until the player leaves the landing area.
+    // Walking under the gallery from the bank must not count as a fall.
+    if (JumpTrim.IsValid() && !WalkIn && !Hall && !Gallery && !InGust &&
+        Progress.Phase==PondPhase::Flooded && !Pad.UsingPad && Pos.Z<984. &&
+        Pos.X> -2630. && Pos.X< -1350. && FMath::Abs(Pos.Y-Guosun::Centre)<450.)
+    {
+        if (Guosun::Guide(Pos.X,Pos.Y,Pos.Z,0.,0.,GetCharacterMovement()->IsMovingOnGround(),Quiet).State==Guosun::Cue::Recover)
+            MissedGap=true;
+    }
+    else MissedGap=false;
     UpdateWaterContact(Dt,!WalkIn && !Hall && !Gallery && !Routes(Progress).MainGate);
     if (IsDeepWaterFatal(Progress,int32(Wet*1000)) || Pos.Z<Palace::Third.Z-400)
     {
@@ -4363,6 +4484,8 @@ void ACourtRunner::TakeProof(float Dt)
     }
     static const bool ShiyinStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiShiyinStudy"));
     if (ShiyinStudy) { PrintRoute(Dt); return; }
+    static const bool GuosunStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiGuosunStudy"));
+    if (GuosunStudy) { GuosunRoute(Dt); return; }
     static const bool YinpuStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiYinpuStudy"));
     if (YinpuStudy) { YinpuRoute(Dt); return; }
     static const bool FeimoStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiFeimoStudy"));

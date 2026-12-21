@@ -123,6 +123,7 @@ private:
     void UpdatePrints();
 #if !UE_BUILD_SHIPPING
     void YinpuRoute(float Dt);
+    void GuosunRoute(float Dt);
     void SprayRoute(float Dt);
     void PrintRoute(float Dt);
 #endif
@@ -148,6 +149,10 @@ private:
     TWeakObjectPtr<UPrimitiveComponent> SilkGuide;
     TWeakObjectPtr<UPrimitiveComponent> WindGrass;
     void InstallYinpu();
+    TWeakObjectPtr<UPrimitiveComponent> JumpTrim;
+    bool MissedGap=false;
+    void InstallJumpTrim();
+    FString RoofGoal() const;
     void InstallSilkGuide();
     void InstallWindSigns(FVector SouthEye,FVector UpperEye);
     TWeakObjectPtr<UPrimitiveComponent> BridgeInlays;

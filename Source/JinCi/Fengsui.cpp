@@ -556,3 +556,147 @@ void ACourtRunner::InstallSilkGuide()
     UE_LOG(LogTemp,Display,TEXT("JC_QINGDAI tails=3 triangles=%d collision=%d material=%s"),
            G.S.ProcIndexBuffer.Num()/3,int(Sign->GetCollisionEnabled()),*Finish->GetName());
 }
+
+// Bronze shoes on the ends of the two timber spans. The original deck
+// supplies the wood and all collision. Leave the full jump visible.
+void ACourtRunner::InstallJumpTrim()
+{
+    using namespace WindEye;
+    auto* Brass=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Fengsui/M_Fengsui.M_Fengsui"));
+    if (!Brass || WindSigns.Num()!=2) return;
+    FWeave G;
+    FRandomStream R(218771);
+    const FLinearColor Iron(.037,.047,.039),Aged(.064,.155,.124),Edge(.57,.29,.082),
+        Sun(.89,.53,.17),Jade(.055,.425,.35),Bark(.043,.017,.007);
+    auto Put=[&](double X,double Y,double Z,FLinearColor C,uint8 K)
+    {
+        G.Put({X,Y-3500.,Z},C,K,{X/94.,Y/94.});
+    };
+    // A tapered raised ridge, darkened where the two sides meet the wood.
+    auto Ridge=[&](double X,double Y,double A,double B,double W,double Z,double H,FLinearColor C,uint8 K)
+    {
+        const double L=FMath::Sqrt(A*A+B*B);
+        G.Grid(2,4,[&](double U,double V){
+            const double Q=2.*V-1.,D=Q*W*(1.-.55*U);
+            const float F=1.-.71*FMath::Square(Q);
+            Put(X+U*A-D*B/L,Y+U*B+D*A/L,Z+H*F,C*F,K);
+        });
+    };
+    auto Stud=[&](double X,double Y,double Z,double S)
+    {
+        G.Grid(4,10,[&](double U,double V){
+            const double Radius=S*(.035+.965*U);
+            Put(X+Radius*FMath::Cos(Circle*V),Y+Radius*FMath::Sin(Circle*V),
+                Z+S*(.53-.52*U*U),U>.8 ? Iron : U>.55 ? Edge : Sun,76);
+        });
+    };
+    for (int Side : {-1,1})
+    {
+        const double End=Side<0 ? -2210. : -1915.;
+        const double X=Side<0 ? -2250. : -1870.;
+        // Crown, recessed channel, a worn rim and an apron turning over
+        // the vertical beam. Vertices on successive panels have distinct patina.
+        for (int Panel=0;Panel<10;++Panel)
+        {
+            const double Y=-340.+Panel*68.;
+            const float Age=.73f+.27f*R.FRand();
+            G.Grid(12,4,[&](double U,double V){
+                const double T=2.*U-1.,D=FMath::Abs(T);
+                const float F=Age*((V==0. || V==1.)?.47f:1.f);
+                Put(X+30.*T,Y+.21+67.58*V,905.32+1.12*(1.-D)+.76*(D>.75),
+                    (D>.95 ? Iron : D>.75 ? Edge : D>.24 ? Aged : Iron)*F,38);
+            });
+            for (int J : {-1,1}) Stud(X+J*14.,Y+9.,906.1,3.3);
+            for (int J : {-1,1})
+                Ridge(X-10.,Y+34.,20.,J*12.,2.6,906.4,.62,Edge,76);
+            if (Panel%3!=0) continue;
+            for (int J=0;J<3;++J)
+            {
+                const double Zs[]={816.,864.,899.,906.};
+                const double Ds[]={10.1,12.8,13.1,9.};
+                G.Grid(1,6,[&](double U,double V){
+                    const double D=FMath::Lerp(Ds[J],Ds[J+1],U);
+                    Put(End-Side*D,Y+34.+Side*(V-.5)*34.,FMath::Lerp(Zs[J],Zs[J+1],U),
+                        (V<.2 || V>.8 ? Edge : Aged)*Age,38);
+                });
+            }
+            Ridge(End+Side*18.,Y+34.,Side*106.,0,10.,904.,1.55,Aged,38);
+            Stud(End+Side*102.,Y+34.,905.2,4.);
+        }
+    }
+    // Swept, mirrored pinions at the actual takeoff window. A smaller fan
+    // marks the far lip. The feather taper follows the wind-eye streamers.
+    for (int Set=0;Set<3;++Set)
+    {
+        const double X=Set==2 ? -1760. : -2430.+Set*85.;
+        for (int J : {-1,1})
+        {
+            for (int K=0;K<3;++K)
+            {
+                const double L=Set==2 ? 58. : 95.;
+                G.Grid(10,4,[&](double U,double V){
+                    const double Q=V*2.-1.,W=.55+10.*FMath::Sin(UE_DOUBLE_PI*U);
+                    const double DX=K*17.+.51*U*L+10.*U*(1.-U);
+                    Put(X+32.-DX+J*Q*W,J*(4.+L*U+K*6.)+Q*W*.54,
+                        904.+1.6*(1.-Q*Q)+.48*FMath::Sin(UE_DOUBLE_PI*U),
+                        V==0. || V==1. ? Iron : V==.5 ? (K ? Edge : Jade) : Aged,
+                        V==.5 && !K ? 112 : 38);
+                });
+            }
+        }
+        Stud(X+24.,0,904.,5.);
+    }
+    // Split fibres, nail heads and curled ginkgo leaves gather near the
+    // side strips. No transparent planes, moving parts or collision proxies.
+    int Leaves=0;
+    for (int Span=0;Span<2;++Span)
+    {
+        const double Length=Span ? 1590. : 640., Start=Span ? -1915. : -2850.;
+        const int Boards=Span ? 34 : 14;
+        for (int I=0;I<Boards;++I)
+        {
+            const double X=Start+(I+.5)*Length/Boards;
+            if (X> -2320. && X< -1805.) continue;
+            for (int J : {-1,1})
+            {
+                const double Y=J*(266.+R.FRand()*8.);
+                Stud(X,Y,903.55,2.05);
+                const double DX=R.FRand()*28.-14.;
+                Ridge(X+DX,Y,-DX*.44,-J*(12.+46.*R.FRand()),.24+R.FRand()*.65,903.64,.05,Bark,0);
+                if (R.FRand()>.29) continue;
+                const int Count=R.RandRange(2,5);
+                for (int N=0;N<Count;++N)
+                {
+                    const double A=R.FRand()*Circle,S=7.+R.FRand()*7.;
+                    const double CX=X+R.FRand()*32.-16.,CY=J*(253.-R.FRand()*42.);
+                    const auto Dye=FLinearColor::LerpUsingHSV(FLinearColor(.24,.069,.012),Sun,R.FRand());
+                    G.Grid(4,12,[&](double U,double V){
+                        const double Q=2.*V-1.,Arc=A+1.03*Q;
+                        const double D=S*(.035+U*(.84+.14*FMath::Cos(5.*Q)-.22*(V==.5)));
+                        const float Vein=.72f+.16f*FMath::Cos(12.*UE_DOUBLE_PI*V)+.1f*U;
+                        Put(CX+D*FMath::Cos(Arc),CY+D*FMath::Sin(Arc),
+                            903.74+U*S*(.034+.26*Q*Q+.046*FMath::Cos(6.*UE_DOUBLE_PI*V))+.16*N,
+                            Dye*Vein,0);
+                    });
+                    Ridge(CX,CY,-.55*S*FMath::Cos(A),-.55*S*FMath::Sin(A),.28,903.72,.12,Dye,0);
+                    ++Leaves;
+                }
+            }
+        }
+    }
+    auto* Trim=NewObject<UProceduralMeshComponent>(this);
+    Trim->SetupAttachment(RootComponent);
+    Trim->SetAbsolute(true,true,true);
+    Trim->SetWorldLocation(FVector::ZeroVector);
+    Trim->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Trim->SetCanEverAffectNavigation(false);
+    Trim->SetGenerateOverlapEvents(false);
+    Trim->SetCastShadow(false);
+    Trim->SetCullDistance(4100.f);
+    Trim->SetMaterial(0,Brass);
+    Trim->SetProcMeshSection(0,G.S);
+    Trim->RegisterComponent();
+    JumpTrim=Trim;
+    UE_LOG(LogTemp,Display,TEXT("JC_GUOSUN material=%s leaves=%d tris=%d collision=%d"),
+        *Brass->GetName(),Leaves,G.S.ProcIndexBuffer.Num()/3,int(Trim->GetCollisionEnabled()));
+}
