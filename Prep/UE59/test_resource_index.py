@@ -43,6 +43,8 @@ class IndexTest(unittest.TestCase):
             ("履波复测", "shequ_check.py"),
             ("渠尺墨迹", "huimo_import.py"), ("长按观尺", "Huimo.h"),
             ("洄墨复测", "huimo_check.py"),
+            ("石道落叶", "Tingqiu.cpp"), ("山门缓行", "Xinglu.h"),
+            ("杏路复测", "xinglu_check.py"),
             ("脚步扬叶", "Tingqiu.cpp"), ("缓行练习", "TileEcho.h"),
             ("听秋复测", "tingqiu_check.py"),
             ("鱼沼水花", "Feimo.cpp"), ("飞沫复测", "feimo_check.py"),

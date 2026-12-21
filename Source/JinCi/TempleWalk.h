@@ -3,7 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "Huimo.h"
-#include "TileEcho.h"
+#include "Xinglu.h"
 #include "Shequ.h"
 #include "TempleWalk.generated.h"
 
@@ -42,6 +42,8 @@ public:
     float UpdateChannels(FVector Foot,bool Ground,bool Slow,double Dt);
     float ChannelBoots(FVector Player,const struct FPilgrimVisual& Pose,bool Slow,FVector& Hit,float (&Soak)[2]);
     FString CrossingHint(FVector Player,double Yaw) const;
+    void BrushFans(const struct FPilgrimVisual& Pose,FVector At,double Dt,bool Walking,bool Slow);
+    const TCHAR* LeafHint() const;
     bool HasChannels() const { return FordWater[0]!=nullptr; }
     const JinCi::FShequ& ChannelAt(int I) const { return Ford[I]; }
     void UpdateTiles(FVector Position,bool Grounded,bool Moving,bool Slow,float Gain,float Dt);
@@ -71,6 +73,11 @@ private:
     TObjectPtr<class UMaterialInstanceDynamic> FallenFans;
     void SetFans();
     void UpdateFans(int Changed);
+    UPROPERTY(Transient)
+    TObjectPtr<class UMaterialInstanceDynamic> RoadFans;
+    TArray<FVector2D> FanRoots;
+    JinCi::FXinglu LeafSteps;
+    void SetRoadFans(UMaterialInterface* Source);
     JinCi::SpringLesson Demo;
     bool ProfiledWater=false;
     void BuildMeasure();

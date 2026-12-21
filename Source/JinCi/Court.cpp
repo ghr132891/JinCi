@@ -3308,6 +3308,8 @@ void ACourtRunner::Pose(float Dt)
             const FVector At=GetActorLocation();
             const float Gain=WalkIn->ChannelBoots(At,Visual,Quiet,Hit,Soak);
             if (Gain>0.f) Sound(Cue::Splash,Hit,Gain);
+            WalkIn->BrushFans(Visual,At,Dt,GetCharacterMovement()->IsMovingOnGround() &&
+                GetVelocity().SizeSquared2D()>25.*25. && Spirit.Motion!=MoveKind::Dodge,Quiet);
             if (Prints.IsValid() && JinCiGarden::Variant().Yushi)
             {
                 Shoes.Road(Dt,At.X,At.Y,Soak);
@@ -3917,6 +3919,57 @@ void ACourtRunner::TakeProof(float Dt)
         const TCHAR* Folder=RangbaiStudy ? TEXT("Rangbai") : TingbaiStudy ? TEXT("Tingbai") : TEXT("Menbai");
         if (!Timing) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
             FString::Printf(TEXT("%s/%s_%04d.png"),Folder,Folder,Shot*90+Step-30),false,false);
+        return;
+    }
+    static const bool XingluStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiXingluStudy"));
+    if (XingluStudy)
+    {
+        static const bool Timing=FParse::Param(FCommandLine::Get(),TEXT("JinCiXingluTiming"));
+        auto* PC=CastChecked<APlayerController>(Controller);
+        const int Frame=TestInput++,Shot=Frame/120,Step=Frame%120;
+        if (!Frame)
+        {
+            ReturnToStart(true);
+            OpenApproach(false);
+        }
+        if (!WalkIn || Shot>=6)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_XINGLU_END frames=540 pages=%d closed=%d"),Intro.Count(),int(!Reading));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        const bool Slow=Shot==1 || Shot==5,Side=Shot==4,Back=Shot==5,Close=Shot==1 || Shot==2;
+        const double Origin=FXinglu::Origin;
+        if (!Step)
+        {
+            PC->SetViewTarget(this);
+            const double Yaw=Side ? 90. : Back ? 180. : 0.;
+            const double DX=Side ? -1110. : Back ? 446. : Close ? -242. : -496.;
+            const double DY=Side ? 135. : Close || Back ? -390. : 0.;
+            GetCharacterMovement()->StopMovementImmediately();
+            SetActorLocationAndRotation({Origin+DX,DY,3695.},FRotator(0,Yaw,0),false,nullptr,ETeleportType::TeleportPhysics);
+            PC->SetControlRotation(FRotator(-29,Yaw,0));
+            if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=!Close;
+            if (Close) ArtCamera({Origin-102.,-555,3736},{Origin,-395,3600},58);
+        }
+        if (Step>=25) Controls(*PC,Dt);
+        auto Key=[PC](FKey K,bool Down)
+        {
+            PC->InputKey(FInputKeyEventArgs::CreateSimulated(K,Down ? IE_Pressed : IE_Released,Down ? 1.f : 0.f));
+        };
+        if (Slow && (Step==26 || Step==115)) Key(EKeys::LeftControl,Step==26);
+        const int Stop=Side ? 109 : Slow ? 110 : Close ? 54 : 79;
+        if (Step==30 || Step==Stop) Key(Side ? EKeys::A : EKeys::W,Step==30);
+        if (Shot==3 && (Step==44 || Step==48)) Key(EKeys::SpaceBar,Step==44);
+        if (Step<30) return;
+        const FVector At=GetActorLocation(),Eye=PC->PlayerCameraManager->GetCameraLocation();
+        const auto* Hint=WalkIn->LeafHint();
+        UE_LOG(LogTemp,Display,TEXT("JC_XINGLU_RUN shot=%d step=%d x=%.2f y=%.2f z=%.2f slow=%d ground=%d eye=%.2f,%.2f,%.2f hint=%s goal=%s"),
+            Shot,Step,At.X,At.Y,At.Z,int(Quiet),int(GetCharacterMovement()->IsMovingOnGround()),
+            Eye.X,Eye.Y,Eye.Z,Hint ? Hint : TEXT("-"),*ApproachGoal());
+        if (!Timing && Step%2==0)
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                FString::Printf(TEXT("Xinglu/Xinglu_%04d.png"),Shot*45+(Step-30)/2),false,false);
         return;
     }
     static const bool ShequStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiShequStudy"));
@@ -8034,7 +8087,8 @@ void ACourtHUD::DrawHUD()
         if (!AtCanal && R->Prompt().IsEmpty())
         {
             const TCHAR* Yard=R->YardHint(true);
-            const TCHAR* Hint=Yard ? Yard :
+            const TCHAR* Leaf=R->Pad.UsingPad ? nullptr : R->WalkIn->LeafHint();
+            const TCHAR* Hint=Yard ? Yard : Leaf ? Leaf :
                 Lesson ? TEXT("铜环只用来练习，错过不会受伤    ·    也可以直接穿过台门") :
                 At.X<-23700 && R->WalkIn->HasChannels() && !R->Pad.UsingPad ?
                     (At.X<-28600 ? TEXT("WASD  沿石道前行    ·    鼠标  转动视角") :

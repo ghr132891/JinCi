@@ -12,7 +12,7 @@ namespace JinCiGarden
         bool Qingbo=true, Quanting=true, Baiyin=true, Linting=true, Yihe=true, Chengting=true, Taiting=true, Hanfang=true, Qingjie=true, Suhen=true, Taigen=true, Qinglu=true, Qiye=true, Jianbo=true, Lianjing=true, Shuying=true, Cuiyu=true, Yuancui=true, Baigu=true, Yingling=true, Yanying=true, Yuyuan=true, Xili=true, Puying=true, Lanxiu=true, Yunbo=true, Yanbo=true, Qiuzhi=true, Qiuying=true, Liangquan=true, Yeju=true, Quandeng=true, Dilu=true, Xianjing=true, Baixi=true, Xiuzhi=true, Tabo=true, Jinjie=true, Qianjie=true, Huitan=true, Yuanjie=true, Fengsui=true, Taijing=true, Yindeng=true, Fenting=true, Zhijin=true, Yurun=true, Zemai=true, Baijie=true, Tingpu=true, Yingui=true, Shixi=true, Chulan=true, Lianbo=true, Shoulan=true, Gongji=true, Zesui=true, Suijing=true, Qianhen=true, Fenan=true, Xibai=true, Cezhi=true, Genpan=true, Xiye=true, Zhiya=true, Yunbai=true, Xilan=true, Chuiman=true, Wangchi=true, Qingwu=true, Dongbai=true, Qingdai=true, Cenglu=true, Quanyi=true, Chengyan=true, Baishao=true, Rongtai=true, Tingwa=true, Tongqin=true, Xingshao=true, Xingying=true, Anpu=true, Jianye=true, Lianmai=true, Puji=true, Yuyin=true, Shoujing=true, Pusui=true, Suibo=true, Yeying=true, Jiebai=true, Jianshi=true, Taihen=true, Shuihen=true, Yingbo=true, Cengbai=true, Jinglan=true, Wenjin=true, Yanjie=true, Zhuzi=true, Suifeng=true, Yishi=true, Suiying=true, Shuye=true, Gongying=true, Liumo=true, Quming=true, Quying=true, Qutai=true, Yuantai=false, Chengli=true, Chentong=true, Qushi=true, Runpo=true, Shuxing=true, Xingye=true, Yuanxing=true, Luoxing=true, Piaoxing=true, Qucao=true, Yeshao=true, Huilan=true, Xingzhi=true, Yunbian=true, Caifang=true, Fangying=true, Helin=true, Baiyu=true, Baimai=true, Lianxi=true, Puwen=true, Pujing=true, Puqing=true, Lianpan=true, Lianyao=true, Xingmu=false, Yinlin=false, Parallel=true;
         bool Quanbai=true, Nizong=true, Guilian=true, Feimo=true, Tingqiu=true, Huimo=true, Shequ=true, Menbai=true, Toulin=true;
         bool Tingbai=true, Rangbai=true;
-        bool Lvbo=true, Yushi=true;
+        bool Lvbo=true, Yushi=true, Xinglu=true;
         FVariant()
         {
 #if !UE_BUILD_SHIPPING
@@ -153,6 +153,7 @@ namespace JinCiGarden
             Shequ=Huilan && !FParse::Param(Cmd,TEXT("JinCiOldShequ"));
             Lvbo=Shequ && !FParse::Param(Cmd,TEXT("JinCiOldLvbo"));
             Yushi=Lvbo && !FParse::Param(Cmd,TEXT("JinCiOldYushi"));
+            Xinglu=Tingqiu && Luoxing && !FParse::Param(Cmd,TEXT("JinCiOldXinglu"));
             Xingzhi=Huilan && !FParse::Param(Cmd,TEXT("JinCiOldXingzhi"));
             Yunbian=Xingzhi && !FParse::Param(Cmd,TEXT("JinCiOldYunbian"));
             Caifang=Yunbian && !FParse::Param(Cmd,TEXT("JinCiOldCaifang"));
