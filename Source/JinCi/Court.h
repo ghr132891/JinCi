@@ -16,6 +16,7 @@
 #include "InputRecovery.h"
 #include "PondRange.h"
 #include "PondWake.h"
+#include "Feimo.h"
 #include "SiltTrail.h"
 #include "Court.generated.h"
 
@@ -107,6 +108,13 @@ private:
 #endif
     JinCiGarden::FPondRange PondRange;
     JinCi::FPondWake WaterContact;
+    JinCi::Feimo::Burst Spray[4]{};
+    TWeakObjectPtr<class UProceduralMeshComponent> SprayMesh;
+    void InstallSpray();
+    void UpdateSpray(int Slot,double TideZ);
+#if !UE_BUILD_SHIPPING
+    void SprayRoute(float Dt);
+#endif
     TWeakObjectPtr<UStaticMeshComponent> SiltFloor;
     JinCi::FSiltTrail Trail;
     bool SiltVisible=false;

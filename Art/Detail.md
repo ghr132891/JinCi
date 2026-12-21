@@ -2,6 +2,43 @@
 
 UE 5.9 直接打开 `/Game/Maps/L_JinCi_Detail`。建筑、美术材质和新增贴图在 `/Game/Detail`，沿用的青瓦、木纹、石材等贴图在 `/Game/Courtyard/Textures`。保留这两个目录。初版建筑、材质版和白盒地图可以单独打开。
 
+## 1.201 飞沫 · 高水位返阶
+
+从献殿走向鱼沼，水面倒映着圣母殿。以前角色从浅阶迈进深水时只有向外扩散的波纹，肩膀旁几乎看不出水被推开。沿用[鱼沼水位和岸线设计](#157-苔汀--鱼沼南岸与退水石壁)，给高水位下的东西两段石阶加上水花和返阶引导。石阶尺度和浸水限时服务于关卡。
+
+- [水面接触](../Source/JinCi/PondWake.h)仍负责第一圈入水波纹和三组步波。[飞溅网格](../Source/JinCi/Feimo.cpp)读取同一次接触的位置、速度和朝向。干岸的提醒波没有水花。第一次入水用 136 个角向采样点组成连续水膜，边缘按不同的初速度升起、破开，68 颗水珠沿速度方向拉长。浅阶和涉水步波各用 56 个采样点与 19 颗水珠。水珠按每秒平方 980 厘米的重力加速度下落。水位变化达到 5 厘米后停止显示旧水面的飞沫。
+- [半透明材质](../Tools/feimo_import.py)按视线、曲面法线与顶点密度近似天光反射、泡沫和亮边。原有水面照常计算建筑倒影。飞沫自身不采样场景倒影，不参与碰撞、导航或投影。沿用项目已有的涉水音效。材质缺失时仍有原水面波纹和键鼠提示。
+- [返阶指引](../Source/JinCi/Feimo.h)把镜头朝向换算为八种移动方向，排除落点不在阶面内或预计时间不足的方向。按入水速度上限每秒 240 厘米估算，留出 0.16 秒余量。若当前方向不适合返阶，玩家可按 R 回到安全处。提示不会接管移动。落水计时、池壁碰撞和存档格式不变。
+
+### 飞沫复测
+
+在工程根目录运行，使用 UE 5.9 Mac 开发版和带 NumPy、Pillow 的 Python。每次使用新标签。每个 UE 进程使用独立用户目录，禁用旅程写入。开发参数 `-JinCiOldFeimo` 可切回原波纹与原倒计时。已有[材质](../Content/Yingbo/M_FeimoSplash.uasset)只读检查。重建缺件时在第一条 UE 命令追加 `-JinCiFeimoApply`，再去掉该参数重新检查。
+
+```bash
+ED="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+"$ED" "$PWD/JinCi.uproject" -JinCiDetail -run=pythonscript -script="$PWD/Tools/feimo_import.py" -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+bash Tools/jinci.sh build
+bash Tools/feimo_study.sh Keys01 keys
+python3 -B Tools/feimo_check.py Saved/Feimo/Keys01 keys
+bash Tools/feimo_study.sh Walk01 views
+python3 -B Tools/feimo_check.py Saved/Feimo/Walk01 views
+bash Tools/feimo_study.sh Time01 timing
+python3 -B Tools/feimo_check.py Saved/Feimo/Time01 timing
+```
+
+两组各 270 帧，1280 × 800，每秒模拟 30 帧。西阶朝圣母殿按 W 入水，跟随提示按 S 退回。近景重跑相同路线。东阶面向殿门按 S 退入鱼沼，按 W 回阶。两版的角色坐标、浅水状态与深水计时逐帧一致。两侧均在第 58 个模拟步进入深水，第 92 步回到水阶。另测两次滞留，在第 147 步满三秒，下一步自动回到献殿。另一次按提示在第 140 步按 R，下一步已回到献殿，计时与水花均已清空。测试禁用声音，未验收混音。
+
+Mac Metal 同路线测试关闭截图与垂直同步，每次记录 236 帧。西阶跟随镜头和近景分别取第 53 至 104 个模拟步。下表单位为毫秒，角色更新列为游戏线程上全部 Actor 的 Tick 独占耗时中位数。
+
+| 启动顺序 | 西阶 GPU 中位数 / P95 | 西阶角色更新 | 近景 GPU 中位数 / P95 | 近景角色更新 |
+| --- | ---: | ---: | ---: | ---: |
+| 原版 1 | 20.41 / 22.70 | 0.182 | 13.21 / 14.76 | 0.207 |
+| 飞沫 2 | 18.67 / 21.23 | 0.204 | 12.01 / 13.35 | 0.255 |
+| 飞沫 3 | 18.91 / 20.79 | 0.221 | 13.14 / 14.36 | 0.269 |
+| 原版 4 | 17.62 / 19.08 | 0.163 | 11.87 / 12.82 | 0.205 |
+
+同一版本两次中位数取平均，西阶和近景的 Actor 更新分别增加约 0.040 和 0.056 毫秒。两轮新版 GPU 耗时都在原版两轮的波动范围内。首次进入水阶和持续涉水的负载不同，数据只覆盖本次短路线。
+
 ## 1.200 归莲 · 飞梁莲心
 
 从献殿一侧走向飞梁，原来桥心的铜圈几乎是平的，长短交错的十六片嵌石各有一道直线。原版能在桥心手动保存，但地面旅程只识别献殿等旧落点。现在退水后在莲心脱战站稳，莲实和铜圈会逐渐亮起，提示返回点已更新。莲纹为游戏中的指路与存档标志，形制沿用[鱼沼飞梁](#112-鱼沼飞梁)的游戏模型，未按文物复制。

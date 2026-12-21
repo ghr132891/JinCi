@@ -954,6 +954,7 @@ void ACourtRunner::BeginPlay()
                     PoolSurface=Water;
                     StillPool=Spring;
                     MovingPool=UMaterialInstanceDynamic::Create(Ripples,this);
+                    if (JinCiGarden::Variant().Feimo) InstallSpray();
                     // The ±3000 cm pool ends below two 840 cm stairways.
                     // Continue the same plane up to the first dry riser.
                     auto* Sheet=JinCiGarden::Variant().Jinjie ?
@@ -2149,7 +2150,19 @@ void ACourtRunner::Use()
 
 FString ACourtRunner::Prompt() const
 {
-    if (Wet>0) return FString::Printf(TEXT("深水  ·  %.1f s"), FMath::Max(0.f,3.f-Wet));
+    if (Wet>0)
+    {
+        const float Left=FMath::Max(0.f,3.f-Wet);
+        if (Pad.UsingPad || !Controller || !JinCiGarden::Variant().Feimo)
+            return FString::Printf(TEXT("深水  ·  %.1f s"),Left);
+        const FVector At=GetActorLocation();
+        const float Seconds=FMath::CeilToFloat(Left*10.f-.0001f)*.1f;
+        const int Id=JinCi::Feimo::Exit(At.X,At.Y,At.Z,Controller->GetControlRotation().Yaw,Wet);
+        static const TCHAR* Keys[]={TEXT("W"),TEXT("W+D"),TEXT("D"),TEXT("S+D"),
+            TEXT("S"),TEXT("S+A"),TEXT("A"),TEXT("W+A")};
+        if (Id<0) return FString::Printf(TEXT("深水 %.1f s  ·  R 返回安全处"),Seconds);
+        return FString::Printf(TEXT("深水 %.1f s  ·  按住 %s 返阶"),Seconds,Keys[Id]);
+    }
     switch (Nearby())
     {
     case Action::FirstDown: return TEXT("E    下至 B2 引泉回廊");
@@ -2612,6 +2625,7 @@ void ACourtRunner::UpdateWaterContact(float Dt,bool Open)
     const bool WasWet=WaterContact.Immersed;
     const int Slot=WaterContact.Update(At.X,At.Y,At.Z,Level,GetCharacterMovement()->IsMovingOnGround(),Open,Dt,StairWater.Num()==2);
     Wet=WaterContact.Immersed ? Wet+Dt : 0;
+    if (SprayMesh.IsValid() && (WasActive || WaterContact.Active())) UpdateSpray(Slot,Level);
     const bool Active=WaterContact.Active();
     auto* SurfaceMesh=PoolSurface.Get();
     if (MovingPool && SurfaceMesh && (Active || WasActive))
@@ -3681,6 +3695,8 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
 #if !UE_BUILD_SHIPPING
+    static const bool FeimoStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiFeimoStudy"));
+    if (FeimoStudy) { SprayRoute(Dt); return; }
     static const bool GuilianStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiGuilianStudy"));
     if (GuilianStudy)
     {
@@ -7701,7 +7717,10 @@ void ACourtHUD::DrawHUD()
     const FString Prompt=R->Prompt();
     if (!Prompt.IsEmpty())
     {
-        Box(W/2-174,H*.755f,348,48,Ink);
+        const bool Escape=R->Wet>0 && !R->Pad.UsingPad && JinCiGarden::Variant().Feimo;
+        const float Half=Escape ? 202.f : 174.f;
+        Box(W/2-Half,H*.755f,2*Half,48,Ink);
+        if (Escape) Gauge(W/2-Half+12,H*.755f+42,2*Half-24,1.f-R->Wet/3.f,Red);
         Text(Prompt,W/2,H*.755f+10,R->Wet>0 ? Red : Gold,1.43f,true);
         if (R->Gallery && R->Crown.Hold>0) Gauge(W/2-160,H*.755f+41,320,R->Crown.Hold/.8f,Jade);
         if (U.Hold>0) Gauge(W/2-160,H*.755f+41,320,U.Hold,Jade);
