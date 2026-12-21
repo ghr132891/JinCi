@@ -456,6 +456,20 @@ void AWaterPalace::BuildGallery()
     Decor(Arch,O+FVector(0,1340,20),-90);
     Glow(O+FVector(0,-1160,279),Honey,1520,834);
     Flood=Make(Cube,Water);
+    // The outdoor spring fades its panorama below ground. B2 uses a room-local
+    // reflection so the same shallow pool can descend with the drain animation.
+    bool UseGalleryWater=true;
+#if !UE_BUILD_SHIPPING
+    UseGalleryWater=!FParse::Param(FCommandLine::Get(),TEXT("JinCiOldYinqu"));
+#endif
+    if (UseGalleryWater)
+    {
+        if (auto* LocalWater=LoadObject<UMaterialInterface>(nullptr,
+            TEXT("/Game/Pujing/M_YinquWater.M_YinquWater")))
+            Flood->SetMaterial(0,LocalWater);
+    }
+    UE_LOG(LogTemp,Display,TEXT("JC_YINQU water=%s collision=%d"),
+        *GetNameSafe(Flood->GetMaterial(0)),int32(Flood->GetCollisionEnabled()));
 }
 
 void AWaterPalace::ShareTide(Mesh* Part)
