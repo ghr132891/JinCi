@@ -2185,9 +2185,14 @@ FVector ATempleWalk::ChooseRulerEye(FVector Player) const
     return Best;
 }
 
-float ATempleWalk::UpdateChannels(FVector Foot,bool Ground,bool Slow,double Dt)
+static void WriteChannelStep(UMaterialInstanceDynamic* Surface,int Slot,const JinCi::FShequ::Ring& S)
 {
     static const FName Parameters[]={TEXT("StepA"),TEXT("StepB"),TEXT("StepC")};
+    Surface->SetVectorParameterValue(Parameters[Slot],FLinearColor(S.X,S.Y,S.Age,S.Gain));
+}
+
+float ATempleWalk::UpdateChannels(FVector Foot,bool Ground,bool Slow,double Dt)
+{
     float Gain=0.f;
     for (int I=0;I<3;++I)
     {
@@ -2195,13 +2200,9 @@ float ATempleWalk::UpdateChannels(FVector Foot,bool Ground,bool Slow,double Dt)
         if (!Surface) continue;
         auto& State=Ford[I];
         const bool Live=State.Active();
-        const int Slot=State.Advance(Dt,Foot.X-State.Centre(I),Foot.Y,Foot.Z,Ground,Slow);
+        const int Slot=State.Advance(Dt,Foot.X-State.Centre(I),Foot.Y,Foot.Z,Ground,Slow,JinCiGarden::Variant().Lvbo);
         if (!Live && Slot<0) continue;
-        for (int K=0;K<3;++K)
-        {
-            const auto& S=State.Steps[K];
-            Surface->SetVectorParameterValue(Parameters[K],FLinearColor(S.X,S.Y,S.Age,S.Gain));
-        }
+        for (int K=0;K<3;++K) WriteChannelStep(Surface,K,State.Steps[K]);
         if (Slot>=0)
         {
             Gain=Slow ? .17f : .42f;
@@ -2215,9 +2216,10 @@ float ATempleWalk::UpdateChannels(FVector Foot,bool Ground,bool Slow,double Dt)
     return Gain;
 }
 
-void ATempleWalk::ChannelBoots(FVector Player,const FPilgrimVisual& Pose)
+float ATempleWalk::ChannelBoots(FVector Player,const FPilgrimVisual& Pose,bool Slow,FVector& Hit)
 {
     static const FName Boots[]={TEXT("BootL"),TEXT("BootR")};
+    float Gain=0.f;
     for (int I=0;I<3;++I)
     {
         if (!FordWater[I]) continue;
@@ -2226,9 +2228,11 @@ void ATempleWalk::ChannelBoots(FVector Player,const FPilgrimVisual& Pose)
         const bool Near=FMath::Abs(Player.X-X)<174. && FMath::Abs(Player.Y)<2480. && Player.Z<3730.;
         if (Near || State.WasNear)
         {
+            JinCi::FShequ::Boot Feet[2];
             for (int Foot=0;Foot<2;++Foot)
             {
                 const auto Line=Near ? Pose.BootWaterline(Foot,X,3594.) : FLinearColor::Transparent;
+                Feet[Foot]={Line.R,Line.G,Line.B};
                 FordWater[I]->SetVectorParameterValue(Boots[Foot],Line);
 #if !UE_BUILD_SHIPPING
                 static const bool Probe=FParse::Param(FCommandLine::Get(),TEXT("JinCiShequStudy"));
@@ -2237,9 +2241,23 @@ void ATempleWalk::ChannelBoots(FVector Player,const FPilgrimVisual& Pose)
                         I,Foot,Line.R,Line.G,Line.B);
 #endif
             }
+            const int Slot=State.Resolve(Feet,Player.X-X,Player.Y,Slow);
+            if (Slot>=0)
+            {
+                const auto& S=State.Steps[Slot];
+                WriteChannelStep(FordWater[I].Get(),Slot,S);
+                Gain=float(S.Gain*(Slow ? .17/.49 : .42));
+                Hit=FVector(S.X+X,S.Y,3594.);
+#if !UE_BUILD_SHIPPING
+                if (FParse::Param(FCommandLine::Get(),TEXT("JinCiShequStudy")))
+                    UE_LOG(LogTemp,Display,TEXT("JC_LVBO_STEP channel=%d slot=%d foot=%d x=%.2f y=%.2f power=%.3f sound=%.3f"),
+                        I,Slot,State.LastFoot,S.X,S.Y,S.Gain,Gain);
+#endif
+            }
         }
         State.WasNear=Near;
     }
+    return Gain;
 }
 
 FString ATempleWalk::CrossingHint(FVector Player,double Yaw) const
@@ -2259,7 +2277,24 @@ FString ATempleWalk::CrossingHint(FVector Player,double Yaw) const
             const int K=JinCi::FInkReading::Bearing(1.,0.,Yaw);
             return FString::Printf(TEXT("%s 去水镜台  ·  %s 回山门"),Keys[K],Keys[(K+4)%8]);
         }
-        if (State.Show>0.) return State.Exit>0 ? Forward[I] : Back[I];
+        if (State.Show>0.)
+        {
+            if (JinCiGarden::Variant().Lvbo)
+            {
+                using Landing=JinCi::FShequ::Landing;
+                if (State.Result==Landing::Return)
+                    return State.Side<0 ? TEXT("已退回原岸  ·  过渠后前往水镜台") : TEXT("已退回原岸  ·  过渠后返回山门");
+                if (State.Result==Landing::Jump)
+                {
+                    static const TCHAR* Jump[]={TEXT("跃过第一渠  ·  前往第二渠"),TEXT("跃过第二渠  ·  前往第三渠"),
+                        TEXT("跃过第三渠  ·  沿石道前往水镜台")};
+                    static const TCHAR* ReverseJump[]={TEXT("跃过第一渠  ·  已回到山门一侧"),TEXT("跃过第二渠  ·  返回第一渠"),
+                        TEXT("跃过第三渠  ·  返回第二渠")};
+                    return State.Exit>0 ? Jump[I] : ReverseJump[I];
+                }
+            }
+            return State.Exit>0 ? Forward[I] : Back[I];
+        }
         if (State.Entered || FMath::Abs(Delta)<=120.) return TEXT("浅渠两岸都有缓坡");
     }
     return {};

@@ -7,6 +7,52 @@ int main()
 {
     for (int fps:{30,60,120,144})
         for (int dir:{-1,1})
+            for (bool slow:{false,true})
+            {
+                const double dt=1./fps;
+                FShequ state;
+                auto tick=[&](double x,double z,bool ground=true) {
+                    assert(state.Advance(dt,dir*x,0.,z,ground,slow,true)<0);
+                };
+                tick(-186,3602);
+                tick(-100,3586);
+                FShequ::Boot feet[]={{-110.*dir,7.,1.},{-85.*dir,-12.,.08}};
+                assert(state.Resolve(feet,-100.*dir,0.,slow)<0 && !state.Active());
+                tick(-90,3586);
+                feet[0]={NAN,7.,1.};
+                feet[1].Depth=.7;
+                assert(state.Resolve(feet,-90.*dir,0.,slow)==0);
+                assert(state.Resolve(feet,-90.*dir,0.,slow)<0);
+                assert(state.LastFoot==1 && state.Steps[0].X==feet[1].X && state.Steps[0].Y==-12.);
+                assert(std::abs(state.Steps[0].Gain-(.66+.34*.7)*(slow ? .49 : 1.))<1.e-6);
+                for (int i=0;i<fps/3;++i)
+                {
+                    tick(-90,3568);
+                    assert(state.Resolve(feet,-90.*dir,0.,slow)<0);
+                }
+                tick(-12,3568);
+                feet[0]={-7.*dir,7.,.89};
+                feet[1]={-17.*dir,-7.,1.};
+                assert(state.Resolve(feet,-12.*dir,0.,slow)==1 && state.LastFoot==0);
+                tick(-150,3602);
+                assert(state.Result==FShequ::Landing::Return && !state.Exit && state.Show>0.);
+                const auto age=state.Steps[1].Age;
+                state.Advance(0.,0.,0.,3570.,true,slow,true);
+                assert(state.Steps[1].Age==age && state.Show==1.2);
+                tick(0,3730,false);
+                assert(!state.Show && !state.Exit);
+                tick(160,3602);
+                assert(state.Exit==dir && state.Result==FShequ::Landing::Jump);
+                for (int i=0;i<2*fps;++i) tick(222,3602);
+                assert(!state.Active() && !state.Show);
+                tick(0,3690,false);
+                tick(0,3570);
+                assert(state.Resolve(feet,0.,0.,slow)==2);
+                tick(-160,3602);
+                assert(state.Exit==-dir && state.Result==FShequ::Landing::Walk);
+            }
+    for (int fps:{30,60,120,144})
+        for (int dir:{-1,1})
             for (bool quiet:{false,true})
                 for (bool jump:{false,true})
                 {

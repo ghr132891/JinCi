@@ -3300,7 +3300,12 @@ void ACourtRunner::Pose(float Dt)
     if (WalkIn)
     {
         WalkIn->UpdateApron(GetActorLocation(),GetCharacterMovement()->IsMovingOnGround(),Dt);
-        if (Dt>0) WalkIn->ChannelBoots(GetActorLocation(),Visual);
+        if (Dt>0)
+        {
+            FVector Hit=FVector::ZeroVector;
+            const float Gain=WalkIn->ChannelBoots(GetActorLocation(),Visual,Quiet,Hit);
+            if (Gain>0.f) Sound(Cue::Splash,Hit,Gain);
+        }
     }
     if (NotesActor)
     {
@@ -3910,28 +3915,31 @@ void ACourtRunner::TakeProof(float Dt)
     if (ShequStudy)
     {
         static const bool Timing=FParse::Param(FCommandLine::Get(),TEXT("JinCiShequTiming"));
+        static const bool Lvbo=FParse::Param(FCommandLine::Get(),TEXT("JinCiLvboStudy"));
         auto* PC=CastChecked<APlayerController>(Controller);
-        const int Frame=TestInput++,Shot=FMath::Min(Frame/120,5),Step=Frame-Shot*120;
+        const int Frame=TestInput++,Shot=Frame>=840 ? 6 : FMath::Min(Frame/120,5);
+        const bool Retreat=Shot==6;
+        const int Step=Frame-(Retreat ? 840 : Shot*120);
         if (!Frame)
         {
             ReturnToStart(true);
             OpenApproach(false);
         }
-        if (!WalkIn || Frame>=840)
+        if (!WalkIn || Frame>=(Lvbo ? 960 : 840))
         {
-            UE_LOG(LogTemp,Display,TEXT("JC_SHEQU_END frames=660 pages=%d closed=%d"),Intro.Count(),int(!Reading));
+            UE_LOG(LogTemp,Display,TEXT("JC_SHEQU_END frames=%d pages=%d closed=%d"),Lvbo ? 750 : 660,Intro.Count(),int(!Reading));
             FPlatformMisc::RequestExit(false);
             return;
         }
         const bool Slow=Shot==1 || Shot==4,Reverse=Shot==4;
-        // Final take traverses all three continuously, camera facing north.
-        const int Id=Shot!=5 ? Shot/2 : FMath::Clamp(FMath::RoundToInt32((GetActorLocation().X+27900.)/1500.),0,2);
+        // Take 5 traverses all three, then take 6 retreats to the starting bank.
+        const int Id=Retreat ? 1 : Shot!=5 ? Shot/2 : FMath::Clamp(FMath::RoundToInt32((GetActorLocation().X+27900.)/1500.),0,2);
         const double Centre=FShequ::Centre(Id);
         if (!Step)
         {
             PC->SetViewTarget(this);
             const double Yaw=Shot==5 ? 90. : Reverse ? 180. : 0.;
-            const FVector Start=Shot==5 ? FVector(-28380,135,3695) : FVector(Centre+(Reverse ? 235. : Slow || Shot==3 ? -235. : -480.),-42.,3695.);
+            const FVector Start=Shot==5 ? FVector(-28380,135,3695) : FVector(Centre+(Reverse ? 235. : Slow || Shot==3 || Retreat ? -235. : -480.),-42.,3695.);
             GetCharacterMovement()->StopMovementImmediately();
             SetActorLocationAndRotation(Start,FRotator(0,Yaw,0),false,nullptr,ETeleportType::TeleportPhysics);
             PC->SetControlRotation(FRotator(-24,Yaw,0));
@@ -3944,8 +3952,9 @@ void ACourtRunner::TakeProof(float Dt)
             PC->InputKey(FInputKeyEventArgs::CreateSimulated(Code,Down ? IE_Pressed : IE_Released,Down ? 1.f : 0.f));
         };
         if (Slow && (Step==26 || Step==113)) Key(EKeys::LeftControl,Step==26);
-        const int End=Shot==5 ? 226 : Reverse ? 110 : Slow ? 92 : Shot==3 ? 58 : 78;
+        const int End=Retreat ? 45 : Shot==5 ? 226 : Reverse ? 110 : Slow ? 92 : Shot==3 ? 58 : 78;
         if (Step==30 || Step==End) Key(Shot==5 ? EKeys::A : EKeys::W,Step==30);
+        if (Retreat && (Step==45 || Step==68)) Key(EKeys::S,Step==45);
         if (Reverse && (Step==60 || Step==76)) Key(EKeys::W,Step==76);
         if (Shot==2 && (Step==44 || Step==48)) Key(EKeys::SpaceBar,Step==44);
         if (Step<30) return;
@@ -3956,8 +3965,9 @@ void ACourtRunner::TakeProof(float Dt)
         UE_LOG(LogTemp,Display,TEXT("JC_SHEQU_RUN shot=%d step=%d x=%.2f y=%.2f z=%.2f slow=%d ground=%d wet=%d live=%d exit=%d eye=%.2f,%.2f,%.2f tip=%s"),
             Shot,Step,At.X,At.Y,At.Z,int(Quiet),int(GetCharacterMovement()->IsMovingOnGround()),
             int(Ford.Wet),int(Ford.Active()),Ford.Exit,Eye.X,Eye.Y,Eye.Z,*Tip);
-        if (!Timing) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
-            FString::Printf(TEXT("Shequ/Shequ_%04d.png"),Shot*90+Step-30),false,false);
+        const int Index=(Retreat ? 660 : Shot*90)+Step-30;
+        if (!Timing && (!Lvbo || Index%2==0)) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+            FString::Printf(TEXT("Shequ/Shequ_%04d.png"),Lvbo ? Index/2 : Index),false,false);
         return;
     }
     static const bool HuimoStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiHuimoStudy"));

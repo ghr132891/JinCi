@@ -18,6 +18,9 @@
 | 莲摇 浮叶漂移 动态浮叶 叶片晃动 接触阴影 浮叶阴影 | 查南院浮叶运动、波相与接触阴影同步 | `Art/Surfaces.md#1.193 莲摇 · 浮叶与接触阴影` `Tools/lianyao_wave.py` `Tools/lianyao_import.py` | 内部 |
 | 睡莲 花苞 水线 莲隙 | 检查花茎、睡莲与水面的相交 | `Art/Surfaces.md#1.188 莲隙 · 南院睡莲水线` `Tools/lianxi_import.py` `Prep/UE59/test_lianxi.py` | 内部 |
 | 植被 植被层次 草叶 蒲草 花草 量泉池 | 分辨程序植被轮廓、密度和近景细节 | `Art/GardenLife.md#1.189 蒲纹 · 量泉池边的蒲草` `Source/JinCi/GardenLife.cpp` `Prep/UE59/test_garden.py` | 内部 |
+| 履波 浅渠脚步 浅渠波源 靴底落水 | 核对浅渠的踝膝水线、触水位置、波幅和声音源 | `Art/Surfaces.md#1.211 履波 · 浅渠落脚` `Source/JinCi/PilgrimVisual.cpp` `Source/JinCi/TempleWalk.cpp` | 内部 |
+| 浅渠折返 跃过浅渠 同岸返回 | 区分跳过、涉过和退回出发岸，检查跨渠状态与反馈 | `Source/JinCi/Shequ.h` `Source/JinCi/TempleWalk.cpp` `Prep/UE59/test_shequ.cpp` | 内部 |
+| 履波复测 靴底水纹验收 | 复测七段同路线水纹、落脚声事件、上岸提示和 GPU 帧耗 | `Tools/shequ_study.sh` `Tools/shequ_check.py` `Source/JinCi/Court.cpp` | 内部 |
 | 涉渠 山门三渠 浅渠水纹 靴边水线 | 查三渠踏水波、回波、腿部与水面交线及材质重建 | `Art/Surfaces.md#1.204 涉渠 · 山门三道浅渠` `Tools/shequ_import.py` `Source/JinCi/PilgrimVisual.cpp` | 内部 |
 | 浅渠上岸 过渠提示 浅渠跳跃 反向涉水 | 核对触水深度、缓坡方向、缓行声量和跨渠进度 | `Source/JinCi/Shequ.h` `Source/JinCi/TempleWalk.cpp` `Source/JinCi/FirstSteps.cpp` | 内部 |
 | 涉渠复测 三渠连过 | 复测停步、跨越、转身回程、实机水纹和 GPU 耗时 | `Tools/shequ_study.sh` `Tools/shequ_check.py` `Prep/UE59/test_shequ.cpp` | 内部 |

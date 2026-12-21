@@ -8,19 +8,25 @@ namespace JinCi
     struct FShequ
     {
         struct Ring { double X=0.,Y=0.,Age=0.,Gain=0.; };
+        struct Boot { double X=0.,Y=0.,Depth=0.; };
+        enum class Landing { Walk, Jump, Return };
+        Landing Result=Landing::Walk;
         Ring Steps[3];
         int Next=0,Side=0,Exit=0;
         double LastX=0.,LastY=0.,Cooldown=0.,Show=0.;
         bool Wet=false,Left=false,Entered=false,WasNear=false;
+        bool Pending=false,Air=false,Splashed=false;
+        int LastFoot=-1;
 
         static constexpr double Centre(int I) { return -27900.+1500.*I; }
         bool Active() const { return Steps[0].Gain+Steps[1].Gain+Steps[2].Gain>0.; }
 
         // Return the index of a fresh impact, or -1. Track the bank where the
         // player started, so backing out never counts as a complete crossing.
-        int Advance(double Dt,double X,double Y,double FootZ,bool Ground,bool Slow)
+        int Advance(double Dt,double X,double Y,double FootZ,bool Ground,bool Slow,bool FollowBoots=false)
         {
             if (!(Dt>0.) || !std::isfinite(Dt)) return -1;
+            Pending=false;
             for (auto& S:Steps)
                 if (S.Gain>0. && (S.Age+=Dt)>=1.14) S={};
             Cooldown=std::max(0.,Cooldown-Dt);
@@ -30,31 +36,85 @@ namespace JinCi
                 Wet=Entered=false;
                 Side=Exit=0;
                 Show=0.;
+                LastFoot=-1;
+                Air=Splashed=false;
+                Result=Landing::Walk;
                 return -1;
             }
             if (Ground && std::abs(X)>122.)
             {
                 const int Bank=X>0. ? 1 : -1;
-                if (Entered && Side==-Bank) { Exit=Bank; Show=1.2; }
+                if (Entered && Side==-Bank)
+                {
+                    Exit=Bank;
+                    Show=1.2;
+                    Result=Air && !Splashed ? Landing::Jump : Landing::Walk;
+                }
+                else if (FollowBoots && Entered && Side==Bank && Splashed)
+                {
+                    Exit=0;
+                    Show=1.2;
+                    Result=Landing::Return;
+                }
                 Side=Bank;
                 Entered=false;
+                Air=Splashed=false;
             }
-            if (std::abs(X)<=109.) { Entered=true; Show=0.; Exit=0; }
+            if (std::abs(X)<=109.)
+            {
+                Entered=true;
+                Show=0.;
+                Exit=0;
+                if (!Ground && FootZ>3600.) Air=true;
+            }
             // The capsule may briefly fall down the walkable ramp. Test the
             // sole against the actual surface, never the projected shadow.
             const bool Contact=std::abs(X)<107. && FootZ<3594. && FootZ>3550.;
             const bool First=Contact && !Wet;
             Wet=Contact;
+            if (!Wet) LastFoot=-1;
             if (!Wet || Cooldown>0.) return -1;
             const double DX=X-LastX,DY=Y-LastY;
             const double Stride=Slow ? 53. : 68.;
-            if (!First && (!Ground || DX*DX+DY*DY<Stride*Stride)) return -1;
+            const bool Awaiting=FollowBoots && LastFoot<0;
+            if (!First && !Awaiting && (!Ground || DX*DX+DY*DY<Stride*Stride)) return -1;
+            // Only consume a stride after the current animation pose has
+            // supplied a wet ankle. An early capsule contact can wait.
+            if (FollowBoots) { Pending=true; return -1; }
             LastX=X;
             LastY=Y;
             const int Slot=Next;
             Next=(Next+1)%3;
             Left=!Left;
             Steps[Slot]={X,Y+(Left ? 9. : -9.),0.,Slow ? .49 : 1.};
+            Cooldown=Slow ? .17 : .085;
+            return Slot;
+        }
+
+        int Resolve(const Boot (&Feet)[2],double X,double Y,bool Slow)
+        {
+            if (!Pending) return -1;
+            Pending=false;
+            int Foot=-1;
+            double Best=0.;
+            for (int I=0;I<2;++I)
+            {
+                const Boot& B=Feet[I];
+                if (!(B.Depth>=.16 && B.Depth<=1. && std::abs(B.X)<107. && std::abs(B.Y)<2458. &&
+                      std::hypot(B.X-X,B.Y-Y)<72.)) continue;
+                const double Score=B.Depth*(I==LastFoot ? .6 : 1.);
+                if (Score>Best) { Foot=I; Best=Score; }
+            }
+            if (Foot<0) return -1;
+            const auto& B=Feet[Foot];
+            const double Strength=(Slow ? .49 : 1.)*(.66+.34*B.Depth)*(Foot==LastFoot ? .74 : 1.);
+            LastX=X;
+            LastY=Y;
+            LastFoot=Foot;
+            Splashed=true;
+            const int Slot=Next;
+            Next=(Next+1)%3;
+            Steps[Slot]={B.X,B.Y,0.,Strength};
             Cooldown=Slow ? .17 : .085;
             return Slot;
         }
