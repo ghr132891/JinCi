@@ -4,6 +4,29 @@
 
 namespace JinCi
 {
+// A short tap never adjusts the camera. After release or manual movement
+// a new press at the table is required, even when the pour is still running.
+struct SpringWatch
+{
+    bool Armed=false;
+    double Held=0.,Blend=0.;
+    void Press() { Armed=true; Held=0.; }
+    double Amount() const { return Blend*Blend*(3.-2.*Blend); }
+    void Advance(double dt,bool down,bool free)
+    {
+        if (!down || !free) Armed=false;
+        if (!(dt>0.) || !std::isfinite(dt)) return;
+        if (Armed)
+        {
+            constexpr double Delay=.18, Rise=.41;
+            const double advance=std::max(0.,dt-std::max(0.,Delay-Held));
+            Held=std::min(Delay,Held+dt);
+            Blend=std::min(1.,Blend+advance/Rise);
+        }
+        else Blend=std::max(0.,Blend-dt/.29);
+    }
+};
+
 // An optional exhibit. Never write its temporary amounts to the palace puzzle.
 struct SpringLesson
 {

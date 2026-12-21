@@ -1,4 +1,6 @@
 #include "TempleWalk.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
@@ -12,7 +14,14 @@ namespace Liangquan
 void ATempleWalk::BuildMeasure()
 {
     auto* Model=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Liangquan/SM_Liangquan.SM_Liangquan"));
-    auto* Water=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Liangquan/M_LiangquanWater.M_LiangquanWater"));
+    UMaterialInterface* Water=nullptr;
+#if !UE_BUILD_SHIPPING
+    if (!FParse::Param(FCommandLine::Get(),TEXT("JinCiOldGuanquan")))
+#endif
+        Water=LoadObject<UMaterialInterface>(nullptr,
+            TEXT("/Game/Liangquan/M_LiangquanWater_Guanquan.M_LiangquanWater_Guanquan"));
+    ProfiledWater=Water!=nullptr;
+    if (!Water) Water=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Liangquan/M_LiangquanWater.M_LiangquanWater"));
     if (!Model || !Water) return;
     auto Attach=[this](UPrimitiveComponent* Body)
     {
@@ -34,6 +43,8 @@ void ATempleWalk::BuildMeasure()
     DrawMeasure();
     UE_LOG(LogTemp,Display,TEXT("JC_LIANGQUAN cups=%s water=%s"),*Model->GetName(),*Water->GetName());
 }
+
+FVector ATempleWalk::MeasureOrigin() const { return Liangquan::Table; }
 
 bool ATempleWalk::NearMeasures(FVector Position) const
 {
@@ -83,6 +94,7 @@ void ATempleWalk::DrawMeasure()
     const double Arrival=Time-Fall;
     const double Strength=Cup::Ease(Arrival/.12)*(1.-Cup::Ease((Arrival-Cup::Run)/.34));
     const FVector Hit(26.6+Cup::Speed*Fall,0,Cup::Outlet-Cup::HalfGravity*Fall*Fall);
+    const bool Shaped=ProfiledWater;
     auto Pool=[&](double X,double Z,double Scale,double Fraction,bool Receiving)
     {
         if (Fraction<=0.) return;
@@ -93,6 +105,8 @@ void ATempleWalk::DrawMeasure()
         const double Weight=Receiving ? Strength : .22*Cup::Ease(Time/.18)*(1.-Cup::Ease((Time-Cup::Run)/.28));
         constexpr int N=48;
         const int Start=Section.ProcVertexBuffer.Num();
+        // As the level falls the water sees more of the bronze inner wall.
+        const double Shade=Shaped ? .22+.47*Cup::Ease((72.-H)/38.) : 0.;
         for (int j=0;j<=10;++j)
         {
             const int Ring=Section.ProcVertexBuffer.Num();
@@ -106,9 +120,22 @@ void ATempleWalk::DrawMeasure()
                 const double Phase=D*.36-Arrival*10.;
                 const double Wave=Weight*(1.-U*U)/(1.+D*.03);
                 P.Z+=.92*Wave*FMath::Sin(Phase)+.32*FMath::Pow(U,12.);
-                const auto Normal=(FVector::UpVector-Offset.GetSafeNormal2D()*(.33*Wave*FMath::Cos(Phase))).GetSafeNormal();
-                const double Glint=.026*U*U+.62*Wave*FMath::Max(0.,1.-D/12.);
-                Vertex(P,Normal,FLinearColor(.013+Glint,.094+Glint,.086+Glint,1));
+                auto Gradient=Offset.GetSafeNormal2D()*(.33*Wave*FMath::Cos(Phase));
+                if (Shaped)
+                {
+                    // Differentiate the displaced disc along both the impact
+                    // radius and the bowl radius, including the raised meniscus.
+                    const double Sine=FMath::Sin(Phase);
+                    const double Slope=.92*Wave*(.36*FMath::Cos(Phase)-.03*Sine/(1.+D*.03));
+                    const double Rim=(3.84*FMath::Pow(U,11.)-1.84*Weight*U*Sine/(1.+D*.03))/R;
+                    Gradient=Offset.GetSafeNormal2D()*Slope+(P-Centre).GetSafeNormal2D()*Rim;
+                }
+                const auto Normal=(FVector::UpVector-Gradient).GetSafeNormal();
+                // Alpha distinguishes the water discs from the jet and spray.
+                const double Glint=.026*U*U+((!Shaped || Receiving) ? .62*Wave*FMath::Max(0.,1.-D/12.) : 0.);
+                const double Occlusion=Shade*(.19+.81*U*U*U);
+                Vertex(P,Normal,FLinearColor((.013+Glint)*(1.-Occlusion*.35)+.013*Occlusion,
+                    (.094+Glint)*(1.-Occlusion),(.086+Glint)*(1.-Occlusion*1.09),Shaped ? 0.f : 1.f));
                 if (j==1) Triangle(Start,Ring+(i+1)%N,Ring+i);
             }
             if (j>=2) Band(Ring,N);

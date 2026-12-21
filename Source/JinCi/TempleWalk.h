@@ -24,6 +24,8 @@ public:
     bool NearMeasures(FVector Position) const;
     bool StartMeasure() { return MeasureSurface && Demo.Begin(); }
     bool AdvanceMeasure(float Dt);
+    JinCi::SpringWatch Watch;
+    FVector MeasureOrigin() const;
     const JinCi::SpringLesson& Measure() const { return Demo; }
     void ReflectPaper(const FTransform& Pose);
     void MissedEcho(FVector Origin);
@@ -43,6 +45,7 @@ private:
     TObjectPtr<class USoundWave> TileVoice;
     JinCi::ListeningTiles TileSteps;
     JinCi::SpringLesson Demo;
+    bool ProfiledWater=false;
     void BuildMeasure();
     void DrawMeasure();
     UPROPERTY(Transient)

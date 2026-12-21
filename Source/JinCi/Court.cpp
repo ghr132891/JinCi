@@ -108,6 +108,19 @@ void ACourtRunner::CalcCamera(float DeltaTime,FMinimalViewInfo& OutResult)
         OutResult.FOV=65.f;
         return;
     }
+    if (WalkIn && WalkIn->Watch.Blend>0. && !ContinueMenu)
+    {
+        // Keep the live third-person view as the return point. An elevated
+        // arc clears the player's head when activating from beside the table.
+        const double T=WalkIn->Watch.Amount();
+        const FVector Table=WalkIn->MeasureOrigin();
+        const FVector Eye=Table+FVector(-15,237,426);
+        const FRotator Aim=(Table+FVector(0,0,88)-Eye).Rotation();
+        OutResult.Location=FMath::Lerp(OutResult.Location,Eye,T)+FVector(0,0,380.*T*(1.-T));
+        OutResult.Rotation=FQuat::Slerp(OutResult.Rotation.Quaternion(),Aim.Quaternion(),T).Rotator();
+        OutResult.FOV=FMath::Lerp(OutResult.FOV,67.f,float(T));
+        return;
+    }
     // Frame the entrance beside the journey cards. Never move the gameplay
     // spring arm or change where a returning player is looking.
     if (!ContinueMenu || FromPlay || !WalkIn || FVector::DistSquared2D(GetActorLocation(),River::Gate)>40000.) return;
@@ -2031,6 +2044,8 @@ void ACourtRunner::Use()
     {
     case Action::Rubbing: CollectPage(); return;
     case Action::Measure:
+        if (auto* PC=Cast<APlayerController>(Controller); PC && PC->IsInputKeyDown(EKeys::E))
+            WalkIn->Watch.Press();
         if (WalkIn->StartMeasure())
         {
             Sound(Cue::Splash,GetActorLocation(),.65f);
@@ -2147,8 +2162,10 @@ FString ACourtRunner::Prompt() const
     case Action::Measure:
     {
         const auto& Cups=WalkIn->Measure();
+        if (WalkIn->Watch.Blend>.95 && WalkIn->Watch.Armed)
+            return FString::Printf(TEXT("大杯 %.1f    小杯 %.1f    松开 E 返回"),Cups.Large,Cups.Small);
         if (Cups.Busy) return FString::Printf(TEXT("引泉中    大杯 %.1f / 5    小杯 %.1f / 3"),Cups.Large,Cups.Small);
-        return Cups.Played ? TEXT("E    换个水量再试") : TEXT("E    试引泉水");
+        return Cups.Played ? TEXT("E    换个水量再试    ·    按住俯看") : TEXT("E    试引泉水    ·    按住俯看");
     }
     case Action::Rubbing:
     {
@@ -3263,6 +3280,15 @@ void ACourtRunner::Tick(float Dt)
     if (!Paused)
     {
         MessageFor=FMath::Max(0.f,MessageFor-Dt);
+        if (WalkIn && (WalkIn->Watch.Armed || WalkIn->Watch.Blend>0.))
+        {
+            float DX,DY;
+            PC->GetInputMouseDelta(DX,DY);
+            const bool Still=GetCharacterMovement()->IsMovingOnGround() && GetVelocity().SizeSquared2D()<100 &&
+                GetPendingMovementInputVector().IsNearlyZero() && Spirit.Ready() && Locked<0 &&
+                FMath::Abs(DX)+FMath::Abs(DY)<2.f && WalkIn->NearMeasures(GetActorLocation());
+            WalkIn->Watch.Advance(Dt,PC->IsInputKeyDown(EKeys::E),Still);
+        }
         if (!Boss.ReplayOnly) ElapsedPlay+=Dt;
         Advance(Dt);
     }
@@ -5330,8 +5356,9 @@ void ACourtRunner::TakeProof(float Dt)
             FPlatformMisc::RequestExit(false);
             return;
         }
-        const bool Guide=FParse::Param(FCommandLine::Get(),TEXT("JinCiYardGuide"));
-        const auto Folder=FPaths::ProjectSavedDir()/(Guide ? TEXT("YardGuide") :
+        const bool Observe=FParse::Param(FCommandLine::Get(),TEXT("JinCiGuanquanStudy"));
+        const bool Guide=Observe || FParse::Param(FCommandLine::Get(),TEXT("JinCiYardGuide"));
+        const auto Folder=FPaths::ProjectSavedDir()/(Observe ? TEXT("Guanquan") : Guide ? TEXT("YardGuide") :
             Old ? TEXT("Liangquan/before") : TEXT("Liangquan/after"));
         if (Frame==30) FScreenshotRequest::RequestScreenshot(Folder/TEXT("Play.png"),false,false);
         if (!Guide && Frame==34)
@@ -5344,10 +5371,21 @@ void ACourtRunner::TakeProof(float Dt)
         if (!Old)
         {
             if (PC->WasInputKeyJustPressed(EKeys::E)) Controls(*PC,Dt);
-            if (Frame==56 || Frame==92 || Frame==189)
+            if (Frame==56 || (!Observe && Frame==92) || Frame==189)
                 PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::E,IE_Pressed,1.f));
-            if (Frame==57 || Frame==93 || Frame==190)
+            if (Observe ? (Frame==177 || Frame==268) : (Frame==57 || Frame==93 || Frame==190))
                 PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::E,IE_Released,0.f));
+            if (Observe)
+            {
+                if (Frame==240 || Frame==114 || Frame==174 || Frame==187 || Frame==302)
+                    UE_LOG(LogTemp,Display,TEXT("JC_GUANQUAN frame=%d amount=%.3f yaw=%.1f"),
+                        Frame,WalkIn->Watch.Amount(),PC->GetControlRotation().Yaw);
+                if (Frame==240) PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::D,IE_Pressed,1.f));
+                if (Frame==245) PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::D,IE_Released,0.f));
+                if (Frame>=241 && Frame<=245) Controls(*PC,Dt);
+                if (Frame==260) UE_LOG(LogTemp,Display,TEXT("JC_GUANQUAN_MOVE amount=%.3f held=%d x=%.1f"),
+                    WalkIn->Watch.Amount(),int(PC->IsInputKeyDown(EKeys::E)),GetActorLocation().X);
+            }
             const auto& Cups=WalkIn->Measure();
             if ((Frame==178 && (Cups.Busy || Cups.Large!=2. || Cups.Small!=3.)) ||
                 (Frame==314 && (Cups.Busy || Cups.Large!=0. || Cups.Small!=2.)) ||

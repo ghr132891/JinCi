@@ -47,7 +47,7 @@ void AJinCiMode::InitGame(const FString& MapName,const FString& Options,FString&
         TEXT("/Game/Yanying/SM_YanyingRoof.SM_YanyingRoof"),
         TEXT("/Game/Yanying/SM_YanyingSkirt.SM_YanyingSkirt"),
         TEXT("/Game/Liangquan/SM_Liangquan.SM_Liangquan"),
-        TEXT("/Game/Liangquan/M_LiangquanWater.M_LiangquanWater"),
+        TEXT("/Game/Liangquan/M_LiangquanWater_Guanquan.M_LiangquanWater_Guanquan"),
         TEXT("/Game/Yeju/M_YejuLeaf.M_YejuLeaf")})
         Paths.Emplace(Path);
     ApproachStart=FPlatformTime::Seconds();

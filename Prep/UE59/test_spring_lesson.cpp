@@ -2,8 +2,46 @@
 #include <cassert>
 #include <cstdio>
 
+static void TestObservation(int hz)
+{
+    JinCi::SpringWatch camera;
+    const double dt=1./hz;
+    camera.Advance(dt,true,true);
+    assert(!camera.Armed && camera.Amount()==0.); // E held before entering
+    camera.Press();
+    for (int frame=0;frame<hz/8;++frame) camera.Advance(dt,true,true);
+    camera.Advance(dt,false,true);
+    assert(!camera.Armed && camera.Amount()==0.);
+    camera.Press();
+    for (int frame=0;frame<hz;++frame)
+    {
+        const double last=camera.Amount();
+        camera.Advance(dt,true,true);
+        assert(camera.Amount()>=last && camera.Amount()<=1.);
+        if (frame+1<.18*hz) assert(camera.Amount()==0.);
+        if (frame+1>.59*hz) assert(camera.Amount()==1.);
+    }
+    camera.Advance(0.,true,true);
+    assert(camera.Amount()==1.);
+    camera.Advance(dt,true,false);
+    assert(!camera.Armed);
+    for (int frame=0;frame<hz;++frame)
+    {
+        const double last=camera.Amount();
+        camera.Advance(dt,true,true);
+        assert(camera.Amount()<=last && camera.Amount()>=0.);
+        if (frame+1>.29*hz) assert(camera.Amount()==0.);
+    }
+    camera.Press();
+    camera.Advance(.38,true,true);
+    assert(camera.Amount()>.4 && camera.Amount()<.6);
+    camera.Advance(.3,false,true);
+    assert(!camera.Armed && camera.Amount()==0.);
+}
+
 int main()
 {
+    for (int hz : {30,60,120,144}) TestObservation(hz);
     using Cup=JinCi::SpringLesson;
     double last=0.;
     for (int i=0;i<=1000;++i)
