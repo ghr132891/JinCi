@@ -38,7 +38,7 @@ UnderInput ACourtRunner::Sense() const
     I.Quiet=Quiet;
     I.Strong=Pulse;
     I.Water=I.Floor==1 ? Palace::Pool(P.X,P.Y) :
-            I.Floor==2 ? Palace::Shallow(P.X,P.Y) && GalleryFlow<.45f :
+            I.Floor==2 ? InGalleryWater(I,GalleryFlow) :
             P.Z<Below.Height()+15;
     I.Holding=LeverHeld && Spirit.Ready() && !I.Moving && Passage<=0;
     I.Interrupted=!Spirit.Ready();
@@ -218,7 +218,7 @@ void ACourtRunner::DeepStep(float Dt)
     auto I=Sense();
     Pulse=false;
     SplashTime=FMath::Max(0.f,SplashTime-Dt);
-    if (I.Grounded && I.Moving && I.Water && SplashTime<=0)
+    if (I.Floor!=2 && I.Grounded && I.Moving && I.Water && SplashTime<=0)
     {
         Sound(Cue::Splash,GetActorLocation(),Quiet ? .48f : 1.f);
         SplashTime=.4f;
@@ -233,6 +233,24 @@ void ACourtRunner::DeepStep(float Dt)
     bool Warning[6];
     for (int K=0;K<6;K++) Warning[K]=Below.Foes[K].Warning>0;
     const auto Hit=Below.Step(Dt,I);
+    // The same contact drives hearing, sound and the wave, including quiet movement.
+    FVector2D Motion=FVector2D::ZeroVector;
+    if (I.Floor==2 && I.Water && I.Moving && I.Grounded)
+    {
+        const FVector V=GetVelocity();
+        Motion=FVector2D(V.X,V.Y)/FMath::Max(600.,V.Size2D());
+    }
+    PalaceActor->StepGallery(Dt,I.Floor==2 && GalleryHeight(GalleryFlow)>0,
+        I.X,I.Y,Hit.GalleryStep ? (I.Quiet ? .38f : 1.f) : 0.f,Motion);
+    if (Hit.GalleryStep)
+    {
+        Sound(Cue::Splash,GetActorLocation(),I.Quiet ? .48f : 1.f);
+#if !UE_BUILD_SHIPPING
+        if (Capturing || Testing)
+            UE_LOG(LogTemp,Display,TEXT("JC_XINGLAN_STEP frame=%d quiet=%d x=%.2f y=%.2f z=%.2f"),
+                TestInput,int(I.Quiet),I.X,I.Y,I.Z);
+#endif
+    }
     for (int K=0;K<6;K++)
         if (!Warning[K] && Below.Foes[K].Warning>0)
             Sound(K==4 ? Cue::Chime : Cue::Surge,FocusPoint(K+2),K==5 ? 1.f : .7f);

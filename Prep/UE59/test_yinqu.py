@@ -18,6 +18,24 @@ class Yinqu(unittest.TestCase):
         self.assertNotIn(b'/Game/Detail/Textures/T_Court',asset)
         self.assertIn('Path="/Game/Pujing"',(ROOT/'Config/DefaultGame.ini').read_text())
 
+    def test_footsteps_share_the_existing_normal(self):
+        source=ast.parse((ROOT/'Tools/yinqu_water.py').read_text())
+        nodes={line.targets[0].id:line.value for line in source.body if isinstance(line,ast.Assign)}
+        asset=(ROOT/'Content/Pujing/M_XinglanWater.uasset').read_bytes()
+        cpp=(ROOT/'Source/JinCi/WaterPalace.cpp').read_text()
+        normal=ast.literal_eval(nodes['normal'])
+        response=ast.literal_eval(nodes['response'])
+        for code in (response,ast.literal_eval(nodes['bed']),
+                     normal.replace('return normalize(',ast.literal_eval(nodes['slope_code'])+'return normalize('),
+                     ast.literal_eval(nodes['reflection']).replace(
+                         'return (.11','return '+ast.literal_eval(nodes['crest_code'])+'(.11')):
+            self.assertEqual(asset.count(code.encode()),1)
+        for slot in ast.literal_eval(nodes['strikes']):
+            self.assertIn(slot.encode(),asset)
+            self.assertIn('TEXT("'+slot+'")',cpp)
+        self.assertIn('age<1.16',response)
+        self.assertIn('Wave.B+Dt>=1.16f',cpp)
+
     def test_gallery_alignment(self):
         # Revisit the reflection proxy if the room or lantern positions change.
         cpp=(ROOT/'Source/JinCi/WaterPalace.cpp').read_text()

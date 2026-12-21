@@ -59,6 +59,46 @@ void TestShades()
     assert(!U.Foes[0].Mist && U.Foes[0].Mode==UnderMode::Cleared);
 }
 
+void TestGallery(int Hz)
+{
+    UnderInput I{2,440,-120,2};
+    I.Moving=true;
+    I.Visible=false;
+    assert(InGalleryWater(I,0) && InGalleryWater(I,.25f));
+    assert(!InGalleryWater(I,.3f) && !InGalleryWater(I,1));
+    assert(!InGalleryWater({2,0,470,1},0)); // steps
+    assert(!InGalleryWater({2,797,0,22},0)); // edge of raised walkway
+    assert(!InGalleryWater({2,440,801,1},0));
+    assert(!InGalleryWater({2,440,100,-1},.35f));
+    I.Water=InGalleryWater(I,0);
+    const float Dt=1.f/Hz;
+    for (bool Quiet : {false,true})
+    {
+        Undercurrent U;
+        I.Quiet=Quiet;
+        I.Grounded=false;
+        assert(!U.Step(Dt,I).GalleryStep && !U.Foes[3].Alert);
+        I.Grounded=true;
+        assert(U.Step(Dt,I).GalleryStep);
+        assert(U.Foes[3].Alert==(Quiet ? 0 : 35)); // 483 cm from the shade
+        int Next=0;
+        do { ++Next; } while (!U.Step(Dt,I).GalleryStep && Next<Hz);
+        assert(Next*Dt>=.399f && Next*Dt<=.401f+Dt);
+        I.Moving=false;
+        for (int N=0;N<Hz;++N) assert(!U.Step(Dt,I).GalleryStep);
+        I.Moving=true;
+    }
+    Undercurrent Dry;
+    I.Water=InGalleryWater(I,.4f);
+    I.Quiet=false;
+    assert(!Dry.Step(Dt,I).GalleryStep && !Dry.Foes[3].Alert);
+    I.Water=true;
+    I.Floor=1;
+    assert(!Dry.Step(Dt,I).GalleryStep);
+    I.Floor=3;
+    assert(!Dry.Step(Dt,I).GalleryStep);
+}
+
 void TestBell()
 {
     Undercurrent U;
@@ -433,6 +473,7 @@ int main()
     TestPoolSound();
     for (int Hz : {30,60,120,144})
     {
+        TestGallery(Hz);
         TestNewtMotion(Hz);
         TestFloodDive(Hz);
         TestVictory(Hz);

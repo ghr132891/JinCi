@@ -483,14 +483,65 @@ void AWaterPalace::BuildGallery()
 #if !UE_BUILD_SHIPPING
     UseGalleryWater=!FParse::Param(FCommandLine::Get(),TEXT("JinCiOldYinqu"));
 #endif
-    if (UseGalleryWater)
+    UMaterialInterface* SourceWater=Flood->GetMaterial(0);
+    bool UseFootsteps=UseGalleryWater;
+#if !UE_BUILD_SHIPPING
+    UseFootsteps&=!FParse::Param(FCommandLine::Get(),TEXT("JinCiOldXinglan"));
+#endif
+    if (UseFootsteps)
+    {
+        if (auto* Source=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Pujing/M_XinglanWater.M_XinglanWater")))
+        {
+            GalleryWater=UMaterialInstanceDynamic::Create(Source,this);
+            if (GalleryWater)
+            {
+                Flood->SetMaterial(0,GalleryWater);
+                SourceWater=Source;
+            }
+        }
+    }
+    if (UseGalleryWater && !GalleryWater)
     {
         if (auto* LocalWater=LoadObject<UMaterialInterface>(nullptr,
             TEXT("/Game/Pujing/M_YinquWater.M_YinquWater")))
+        {
             Flood->SetMaterial(0,LocalWater);
+            SourceWater=LocalWater;
+        }
     }
     UE_LOG(LogTemp,Display,TEXT("JC_YINQU water=%s collision=%d"),
-        *GetNameSafe(Flood->GetMaterial(0)),int32(Flood->GetCollisionEnabled()));
+        *GetNameSafe(SourceWater),int32(Flood->GetCollisionEnabled()));
+}
+
+void AWaterPalace::StepGallery(float Dt,bool Flooded,float X,float Y,float Gain,FVector2D Motion)
+{
+    if (!GalleryWater) return;
+    static const FName Slots[]={TEXT("LeftTrace"),TEXT("MiddleTrace"),TEXT("RightTrace")};
+    // Short bow wave stays near the player even when a sprint takes the
+    // last point of contact out of the third-person camera's field of view.
+    if (!Motion.IsNearlyZero() || GalleryWake.B!=0 || GalleryWake.A!=0)
+    {
+        if (!Motion.IsNearlyZero()) GalleryWake=FLinearColor(X,Y,Motion.X,Motion.Y);
+        else
+        {
+            const float Speed=FMath::Sqrt(GalleryWake.B*GalleryWake.B+GalleryWake.A*GalleryWake.A);
+            const float Fade=Flooded && Speed>.001f ? FMath::Max(0.f,1-4*Dt/Speed) : 0.f;
+            GalleryWake.B*=Fade;
+            GalleryWake.A*=Fade;
+        }
+        GalleryWater->SetVectorParameterValue(TEXT("BowWake"),GalleryWake);
+    }
+    const int Write=Flooded && Gain>0 ? NextFootprint : -1;
+    if (Write>=0) NextFootprint=(Write+1)%3;
+    for (int K=0;K<3;++K)
+    {
+        auto& Wave=Footprints[K];
+        if (K==Write) Wave=FLinearColor(X,Y,0,Gain);
+        else if (Wave.B<0) continue;
+        else if (!Flooded || Wave.B+Dt>=1.16f) Wave=FLinearColor(0,0,-1,0);
+        else Wave.B+=Dt;
+        GalleryWater->SetVectorParameterValue(Slots[K],Wave);
+    }
 }
 
 void AWaterPalace::ShareTide(Mesh* Part)

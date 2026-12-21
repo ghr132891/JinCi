@@ -33,6 +33,8 @@
 | B2 量水台 双杯 杯量 复位 单步提示 双杯引水 | 复核地下水宫的杯量规则、最短提示、预览和键盘确认 | `Design/地宫遭遇开发说明.md#双杯引水` `Source/JinCi/Resonance.h` `Source/JinCi/Court.cpp` | 内部 |
 | 流盏 铜杯水位 双杯水面 杯体容积 双杯动画 | 核对 B2 铜杯内壁剖面和水位材质，区分南院演示与地宫机关 | `Source/JinCi/BowlProfile.h` `Tools/liuzhan_import.py` `Source/JinCi/WaterPalace.cpp` | 内部 |
 | 流盏复测 双杯验收 | 逐帧复测六次水位变化和结算时机 | `Design/地宫遭遇开发说明.md#流盏实机复测` `Tools/liuzhan_study.sh` `Tools/liuzhan_check.py` | 内部 |
+| 行澜 涉水脚步 脚步涟漪 缓行水声 盲影听觉 | 按水面实际高度判断接触，共用脚步声、惊动判定和波源 | `Design/地宫遭遇开发说明.md#行澜涉水反馈` `Source/JinCi/Undercurrent.h` `Source/JinCi/DepthGameplay.cpp` | 内部 |
+| 行澜复测 涉水验收 | 比较普通步、缓行、从干岸走入水中的同路线实机帧 | `Design/地宫遭遇开发说明.md#行澜涉水反馈` `Tools/xinglan_study.sh` `Tools/xinglan_check.py` | 内部 |
 | 引泉回廊 B2水面 回廊水面 廊漪 回廊灯影 地宫积水 | 核对 B2 浅水波纹、室内灯影和退水高度 | `Design/地宫遭遇开发说明.md#引泉回廊的水面` `Tools/yinqu_water.py` `Source/JinCi/WaterPalace.cpp` | 内部 |
 | 操作 输入 镜头 | 追踪输入和相机行为 | `Design/01-角色与操作.md#输入与镜头` `Source/JinCi/WayfarerInput.cpp` | 内部 |
 | 存档 读档 恢复 坏档 | 按恢复规则查存取逻辑和回归路线，使用隔离测试槽 | `Design/04-界面存档与表现.md#数据与恢复` `Source/JinCi/Expedition.cpp` `Source/JinCi/ArchiveRoute.cpp` | 内部 |

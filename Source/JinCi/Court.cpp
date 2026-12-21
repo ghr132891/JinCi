@@ -3548,6 +3548,43 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
 #if !UE_BUILD_SHIPPING
+    static const bool XinglanStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiXinglanStudy"));
+    if (XinglanStudy)
+    {
+        const int Frame=TestInput++, Shot=Frame/120, Step=Frame%120;
+        if (Shot>=3)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_XINGLAN_END frames=270"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        if (!Step)
+        {
+            ReturnToStart(true);
+            Progress.Phase=PondPhase::Exposed;
+            Bells[0].Clean(100); Bells[1].Clean(100); Drain=Court::Duration; Sync();
+            Puzzle.Faces={0,2,3,1};
+            for (int K=2;K<5;K++) Below.Foes[K].Mist=0;
+            SetActorLocationAndRotation(Palace::Second+FVector(440,Shot==2 ? 940 : 290,Shot==2 ? 114 : 94),
+                FRotator(0,-90,0),false,nullptr,ETeleportType::TeleportPhysics);
+            GetCharacterMovement()->StopMovementImmediately();
+            auto* PC=CastChecked<APlayerController>(Controller);
+            if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=Shot==2;
+            if (Shot==2)
+            {
+                PC->SetViewTarget(this);
+                PC->SetControlRotation(FRotator(-31,-90,0));
+            }
+            else ArtCamera(Palace::Second+FVector(92,-80,480),Palace::Second+FVector(440,0,16),65);
+        }
+        Quiet=Shot==1 || (Shot==2 && Step>=67);
+        if (Step>=36 && Step<(Shot==2 ? 97 : Shot==1 ? 90 : 62))
+            AddMovementInput(FVector(0,-1,0),1.f,true);
+        if (Step>=30)
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                FString::Printf(TEXT("Xinglan/Xinglan_%04d.png"),Shot*90+Step-30),false,false);
+        return;
+    }
     static const bool BowlStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiLiuzhanStudy"));
     if (BowlStudy)
     {
@@ -7267,8 +7304,13 @@ void ACourtHUD::DrawHUD()
             Text(Msg,W/2,80,F.Warning>0 ? Red : Jade,1.12f,true);
         }
         const TCHAR* Hint=nullptr;
-        if (Depth==2 && !Puzzle.Solved()) Hint=Foot.Water ? TEXT("脚下有水   ·   缓行可以减弱水声") :
-            TEXT("沿两侧石道可避开警钟   ·   从中央残拱跃下按 E 解开钟结");
+        if (Depth==2 && !Puzzle.Solved() && Foot.Grounded)
+        {
+            if (!Foot.Water) Hint=TEXT("沿两侧石道可避开警钟   ·   从中央残拱跃下按 E 解开钟结");
+            else if (!Foot.Moving) Hint=TEXT("脚下有水   ·   按住 Ctrl 缓行可减弱水声");
+            else Hint=Foot.Quiet ? TEXT("缓行涉水   ·   近处的盲影仍能听见") :
+                TEXT("水声会惊动盲影   ·   按住 Ctrl 缓行");
+        }
         if (Depth==3 && U.Level==2 && !U.Won())
             Hint=TEXT("伏地时可在池心施印，或从中央高台起跳，在巨鲵上方按 E 落印");
         if (Depth==3 && U.Level<2 && !U.Won() && U.Drain<=0)

@@ -19,10 +19,6 @@ namespace Palace
     inline FVector Origin(int Floor) { return Floor==1 ? First : Floor==2 ? Second : Third; }
     inline int Zone(int Index) { return Index<2 ? 1 : Index<5 ? 2 : 3; }
     inline bool Perch(double X,double Y) { return FMath::Abs(X)<=185 && Y>255 && Y<680; }
-    inline bool Shallow(double X,double Y)
-    {
-        return FMath::Abs(Y)<805 && FMath::Abs(X)<800 && !(FMath::Abs(X)<180 && Y>260);
-    }
     inline bool Pool(double X,double Y) { return FMath::Abs(X)>390 && FMath::Abs(Y)>390; }
     bool Channel(int I,const JinCi::Shrine& P);
 }
@@ -43,6 +39,7 @@ public:
     void Refresh(int Floor, bool Exposed, bool Collected, const JinCi::Shrine& Puzzle,
                  const JinCi::Undercurrent& Sounds, float Now, float Flow, float CarHeight,
                  const JinCi::CupStream* Stream=nullptr);
+    void StepGallery(float Dt,bool Flooded,float X,float Y,float Gain,FVector2D Motion);
     bool Ready() const;
 #if !UE_BUILD_SHIPPING
     void ShowStudyWater(bool Show);
@@ -91,6 +88,10 @@ private:
     bool MireReady=false;
     Mesh* Wheels[2]={};
     UMaterialInstanceDynamic* BowlWater[2]={};
+    UMaterialInstanceDynamic* GalleryWater=nullptr; // retained by Flood
+    FLinearColor Footprints[3]={{0,0,-1,0},{0,0,-1,0},{0,0,-1,0}};
+    FLinearColor GalleryWake{0,0,0,0};
+    int NextFootprint=0;
     float LastFill[2]={-1.f,-1.f};
     Mesh *Car=nullptr, *Trim=nullptr;
     Mesh *Pool=nullptr, *Flood=nullptr, *Reward=nullptr, *LightColumn=nullptr;

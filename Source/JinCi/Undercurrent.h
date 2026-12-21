@@ -16,10 +16,20 @@ struct UnderInput
     bool Holding=false, Interrupted=false, Strong=false, Visible=true;
 };
 
+// Match the top of the 12 cm flood mesh. The capsule rests slightly above
+// the floor and may still overlap the flood in XY while standing on the bank.
+inline float GalleryHeight(float Flow) { return 12.f-35.f*Flow; }
+inline bool InGalleryWater(const UnderInput& I,float Flow)
+{
+    const float Height=GalleryHeight(Flow);
+    return Height>0 && I.Z<Height && std::abs(I.X)<800 && std::abs(I.Y)<800 &&
+           !(std::abs(I.X)<172 && I.Y>260 && I.Y<750);
+}
+
 struct UnderHit
 {
     int Source=-1, Damage=0;
-    bool Echo=false, Chime=false;
+    bool Echo=false, Chime=false, GalleryStep=false;
     int Pump=0; // One-shot start of a three-second drain.
 };
 
@@ -119,6 +129,7 @@ struct Undercurrent
             Down(Footstep,Slice);
             const bool StepNoise=I.Moving && I.Grounded && !Footstep;
             if (StepNoise) Footstep=.4f;
+            if (StepNoise && Floor==2 && I.Water) Result.GalleryStep=true;
             if (Floor==3) Pool(Slice,I,StepNoise,Pulse,Result);
             else Hall(Slice,I,StepNoise,Pulse,Result);
             Pulse=false;

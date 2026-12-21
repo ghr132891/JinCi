@@ -8,9 +8,11 @@ sys.path.insert(0,str(root/'Tools'))
 import surface_materials as g
 
 folder='/Game/Pujing'
-name='M_YinquWater'
+args=u.SystemLibrary.get_command_line().lower().split()
+footfalls='-jincixinglan' in args
+name='M_XinglanWater' if footfalls else 'M_YinquWater'
 path=folder+'/'+name
-apply='-jinciyinquapply' in u.SystemLibrary.get_command_line().lower().split()
+apply=('-jincixinglanapply' if footfalls else '-jinciyinquapply') in args
 
 # BuildGallery is centred at Palace::Second. Water top moves from +12 to -23.
 # Use the existing spring normal in two directions and return small waves from
@@ -25,6 +27,67 @@ float2 backwash=.027*sign(P.xy)*sin(edge*.129-1.91*T)*exp2(-.021*max(edge,0.));
 backwash+=outward*.032*sin(distanceToSteps*.18-2.36*T)*exp2(-.018*distanceToSteps);
 return normalize(float3(Broad.xy*.44+Fine.yx*.23+backwash,1.));
 """
+
+# Reuse the B2 normal and its projected light. Three staggered 0.4 s steps
+# span the full 1.16 s decay. The age is supplied by gameplay, not UE Time.
+strikes=('LeftTrace','MiddleTrace','RightTrace','BowWake')
+response="""
+float2 edge=800.-abs(P.xy);
+float2 slope=float2(0.,0.);
+float strength=length(BowWake.zw);
+float2 rel=P.xy-BowWake.xy;
+[branch] if (strength>.001 && dot(rel,rel)<14400.)
+{
+    float2 forward=BowWake.zw/strength;
+    float2 side=float2(-forward.y,forward.x);
+    float along=dot(rel,forward);
+    float across=dot(rel,side);
+    float rear=max(0.,-along);
+    float bow=length(float2(across,max(0.,along)*.85));
+    float chop=dot(Broad.xy+Fine.yx,float2(.68,.89));
+    float dx=bow-16.-rear*.52+chop*(2.5+.06*rear);
+    float falloff=(1.-smoothstep(8.,106.,rear))*(1.-smoothstep(0.,14.,abs(dx)));
+    float2 waveDir=side*across+forward*(max(0.,along)+bow*.47);
+    slope+=waveDir*rsqrt(1.+dot(waveDir,waveDir))*strength*.29*falloff*sin(dx*.4+.72);
+}
+float4 traces[3]={LeftTrace,MiddleTrace,RightTrace};
+[unroll] for(int i=0;i<3;++i)
+{
+    float4 tr=traces[i];
+    float age=tr.z;
+    float2 arm=P.xy-tr.xy;
+    float rr=dot(arm,arm);
+    [branch] if (age>=0. && age<1.16 && rr<25600.)
+    {
+        float radius=sqrt(max(.001,rr));
+        float2 dir=arm/max(1.,radius);
+        float advance=(78.+29.*tr.w)*age+10.*sqrt(age);
+        float distortion=dot(dir,Broad.xy+.61*Fine.xy);
+        float delta=radius-advance+min(.047*radius,4.)*distortion;
+        float spread=delta>0. ? 8.+6.*age : 19.+21.*age;
+        float envelope=(1.-smoothstep(.03,1.,abs(delta)/spread))
+            *smoothstep(0.,.055,age)*(1.-smoothstep(.42,1.16,age));
+        float train=sin(delta*(.39-.073*age)-.0042*delta*delta);
+        slope+=dir*train*envelope*tr.w*.34/(1.+.012*radius);
+    }
+}
+slope*=smoothstep(0.,10.,min(edge.x,edge.y))*smoothstep(0.,5.,P.z);
+// Use a soft shoulder so even a 0.38-strength step can catch a strip of
+// reflected light. A quiet wake peaks below 0.12 before normal blending.
+float crest=smoothstep(.014,.145,length(slope));
+return float3(slope,crest*(.69+.31*saturate(3.*(Broad.x+Fine.y))));
+"""
+
+
+def events():
+    inputs={}
+    if footfalls:
+        for i,tag in enumerate(strikes):
+            node=g.node('VectorParameter',-2180,885+290*i,parameter_name=tag,
+                        default_value=u.LinearColor(0.,0.,0. if tag=='BowWake' else -1.,0.))
+            inputs[tag]=g.code(tag,'return float4(XYA,Gain);',-1740,885+290*i,
+                               4,XYA=node,Gain=(node,'A'))
+    return inputs
 
 bed="""
 float2 q=abs(P.xy);
@@ -73,6 +136,13 @@ return (.11+.68*fres)*wall+float3(.70,.367,.105)*shine
 """
 
 
+slope_code='backwash+=StepField.xy;\n'
+crest_code='float3(.016,.028,.029)*StepField.z+'
+if footfalls:
+    normal=normal.replace('return normalize(',slope_code+'return normalize(')
+    reflection=reflection.replace('return (.11','return '+crest_code+'(.11')
+
+
 def create():
     g.mat=g.tools.create_asset(name,folder,u.Material,u.MaterialFactoryNew())
     assert g.mat
@@ -84,19 +154,22 @@ def create():
                  -1960,-390,2,P=pos,T=time)
     fine=g.code('Cross current','return float2(P.x+.71*P.y,P.y-.71*P.x)/276.+T*float2(-.019,.017);',
                 -1960,285,2,P=pos,T=time)
-    wave=g.code('Ripples at steps and coping',normal,-1190,121,P=pos,T=time,
-                Broad=g.sample('Spring_N',-1580,-422,broad),Fine=g.sample('Spring_N',-1580,257,fine))
+    layers=dict(Broad=g.sample('Spring_N',-1580,-422,broad),Fine=g.sample('Spring_N',-1580,257,fine))
+    field={}
+    if footfalls:
+        field['StepField']=g.code('Foot contacts and bow wake',response,-1360,1120,P=pos,**layers,**events())
+    wave=g.code('Ripples at steps and coping',normal,-1190,121,P=pos,T=time,**layers,**field)
     g.output(wave,'NORMAL')
     g.output(g.code('Shallow stone and contact',bed,-514,-271,P=pos,N=wave),'BASE_COLOR')
     g.output(g.code('Gallery lamps and wall',reflection,-536,165,P=pos,N=wave,
-                    Eye=g.node('CameraVectorWS',-1071,612)),'EMISSIVE_COLOR')
+                    Eye=g.node('CameraVectorWS',-1071,612),**field),'EMISSIVE_COLOR')
     g.scalar(.205,'ROUGHNESS',437)
     g.scalar(.06,'SPECULAR',527)
     g.finish()
 
 
 if not g.al.does_asset_exist(path):
-    assert apply,'Supply -JinCiYinquApply to create the missing material'
+    assert apply,'Supply the matching Apply flag to create '+name
     create()
 material=u.load_asset(path)
 assert material and material.get_name()==name
@@ -105,4 +178,9 @@ codes=[n.get_editor_property('code') for n in g.mel.get_material_expressions(mat
 assert all(codes.count(s)==1 for s in (normal,bed,reflection))
 for slot in ('BASE_COLOR','NORMAL','ROUGHNESS','SPECULAR','EMISSIVE_COLOR'):
     assert g.mel.get_material_property_input_node(material,getattr(u.MaterialProperty,'MP_'+slot))
-u.log('JC_YINQU_ASSET lamps=4 room=B2')
+if footfalls:
+    assert codes.count(response)==1
+    assert set(map(str,g.mel.get_vector_parameter_names(material)))==set(strikes)
+    u.log('JC_XINGLAN_ASSET lamps=4 room=B2 traces=3 wake=1')
+else:
+    u.log('JC_YINQU_ASSET lamps=4 room=B2')

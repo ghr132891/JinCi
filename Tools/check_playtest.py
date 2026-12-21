@@ -1116,7 +1116,7 @@ def portraits():
 
 
 def main(*, scene_only=False, yinlin=False):
-    gallery_water="JC_YINQU water=M_YinquWater collision=0"
+    gallery_water="JC_YINQU water=M_XinglanWater collision=0"
     bowls="JC_LIUZHAN bowls=2"
     for name, walk, dive, order, used in (("run", "15 clues=1 pages=7", 0, "012", 3),
                                           ("sneak", "0 clues=2 pages=0", 1, "210", 2)):
