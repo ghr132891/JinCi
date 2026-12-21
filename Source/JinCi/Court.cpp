@@ -3263,7 +3263,7 @@ void ACourtRunner::Pose(float Dt)
     else if (Garden) Garden->Refresh(WalkIn!=nullptr,Exterior,PerformanceMode,GetActorLocation(),false);
     if (WalkIn && Garden)
     {
-        WalkIn->GuardCypresses(Garden->CypressAxes(),Garden->GateTrunks());
+        WalkIn->GuardCypresses(Garden->CypressAxes(),Garden->GateTrunks(),Garden->NorthTrunks());
         const auto* Viewer=Cast<APlayerController>(Controller);
         Garden->UpdateCypressView(Viewer && Viewer->GetViewTarget()==this && !IsHidden() ?
             GetActorLocation()+FVector(0,0,20) : FVector::ZeroVector);
@@ -3799,9 +3799,11 @@ void ACourtRunner::TakeProof(float Dt)
         return;
     }
     static const bool MenbaiStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiMenbaiStudy"));
-    if (MenbaiStudy)
+    static const bool TingbaiStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiTingbaiStudy"));
+    if (MenbaiStudy || TingbaiStudy)
     {
-        static const bool Timing=FParse::Param(FCommandLine::Get(),TEXT("JinCiMenbaiTiming"));
+        static const bool Timing=FParse::Param(FCommandLine::Get(),TingbaiStudy ? TEXT("JinCiTingbaiTiming") : TEXT("JinCiMenbaiTiming"));
+        const TCHAR* Tag=TingbaiStudy ? TEXT("TINGBAI") : TEXT("MENBAI");
         auto* PC=CastChecked<APlayerController>(Controller);
         const int Frame=TestInput++,Shot=Frame/120,Step=Frame%120;
         if (!Frame)
@@ -3811,30 +3813,32 @@ void ACourtRunner::TakeProof(float Dt)
         }
         if (!WalkIn || !Garden || Shot>=6)
         {
-            UE_LOG(LogTemp,Display,TEXT("JC_MENBAI_END frames=540 pages=%d closed=%d"),Intro.Count(),int(!Reading));
+            UE_LOG(LogTemp,Display,TEXT("JC_%s_END frames=%d pages=%d closed=%d"),Tag,Shot*90,Intro.Count(),int(!Reading));
             FPlatformMisc::RequestExit(false);
             return;
         }
         static const FVector Roots[]={{-30870,-1530,3600},{-27234,-1490,3600},
                                       {-30870,1530,3600},{-27234,1490,3600}};
-        const int Tree=Shot<2 ? 3 : Shot-2;
-        const FVector Root=Roots[Tree];
+        static const FVector North[]={{-15058,4740,3600},{-9945,4650,3600}};
+        const bool SideView=TingbaiStudy && Shot>=4;
+        const int Tree=TingbaiStudy ? (Shot<2 ? 1 : Shot%2) : (Shot<2 ? 3 : Shot-2);
+        const FVector Root=TingbaiStudy ? North[Tree] : Roots[Tree];
         const double Sign=Root.Y>0 ? 1. : -1.;
         if (!Step)
         {
             PC->SetViewTarget(this);
-            const FVector Start=Root+FVector(0,-Sign*(Shot<2 ? 1480. : 478.),92.15);
+            const FVector Start=Root+(SideView ? FVector(38,175,92.15) : FVector(0,-Sign*(Shot<2 ? 1480. : 478.),92.15));
             GetCharacterMovement()->StopMovementImmediately();
             SetActorLocationAndRotation(Start,FRotator(0,90*Sign,0),false,nullptr,ETeleportType::TeleportPhysics);
             PC->SetControlRotation(FRotator(Shot<2 ? 4 : -11,90*Sign,0));
             if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=Shot!=1;
             if (Shot==1) ArtCamera(Root+FVector(-341,-231,175),Root+FVector(0,0,196),61);
         }
-        if (Shot>=2 && Step==30)
+        if (Shot>=2 && !SideView && Step==30)
         {
-            const auto& Axes=Garden->GateTrunks();
+            const auto& Axes=TingbaiStudy ? Garden->NorthTrunks() : Garden->GateTrunks();
             int Hits=0;
-            if (Axes.Num()==20 && Axes[Tree*5].Equals(Root,.1))
+            if (Axes.Num()==(TingbaiStudy ? 10 : 20) && Axes[Tree*5].Equals(Root,.1))
                 for (int K=0;K<4;++K)
                 {
                     const int Id=Tree*5+K;
@@ -3844,7 +3848,7 @@ void ACourtRunner::TakeProof(float Dt)
                         ECC_Pawn,FCollisionQueryParams(NAME_None,false,this)) && Hit.GetActor()==WalkIn &&
                         Cast<UCapsuleComponent>(Hit.GetComponent())) ++Hits;
                 }
-            UE_LOG(LogTemp,Display,TEXT("JC_MENBAI_SWEEP tree=%d hits=%d"),Tree,Hits);
+            UE_LOG(LogTemp,Display,TEXT("JC_%s_SWEEP tree=%d hits=%d"),Tag,Tree,Hits);
         }
         if (Step>=26 && Shot!=1)
         {
@@ -3853,7 +3857,13 @@ void ACourtRunner::TakeProof(float Dt)
             {
                 PC->InputKey(FInputKeyEventArgs::CreateSimulated(Input,Down ? IE_Pressed : IE_Released,Down ? 1.f : 0.f));
             };
-            if (!Shot)
+            if (SideView)
+            {
+                if (Step==43 || Step==53) Key(EKeys::D,Step==43);
+                if (Step==63 || Step==73) Key(EKeys::A,Step==63);
+                if (Step>=84) PC->SetControlRotation(FRotator(-11,90+FMath::Min(180,8*(Step-84)),0));
+            }
+            else if (!Shot)
             {
                 if (Step==31 || Step==91) Key(EKeys::W,Step==31);
             }
@@ -3867,10 +3877,11 @@ void ACourtRunner::TakeProof(float Dt)
         if (Step<30) return;
         const FVector Local=GetActorLocation()-Root;
         const FVector Eye=PC->PlayerCameraManager->GetCameraLocation();
-        UE_LOG(LogTemp,Display,TEXT("JC_MENBAI_RUN shot=%d step=%d x=%.2f y=%.2f z=%.2f eye=%.2f,%.2f,%.2f"),
-            Shot,Step,Local.X,Local.Y,Local.Z,Eye.X,Eye.Y,Eye.Z);
+        UE_LOG(LogTemp,Display,TEXT("JC_%s_RUN shot=%d step=%d x=%.2f y=%.2f z=%.2f eye=%.2f,%.2f,%.2f"),
+            Tag,Shot,Step,Local.X,Local.Y,Local.Z,Eye.X,Eye.Y,Eye.Z);
+        const TCHAR* Folder=TingbaiStudy ? TEXT("Tingbai") : TEXT("Menbai");
         if (!Timing) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
-            FString::Printf(TEXT("Menbai/Menbai_%04d.png"),Shot*90+Step-30),false,false);
+            FString::Printf(TEXT("%s/%s_%04d.png"),Folder,Folder,Shot*90+Step-30),false,false);
         return;
     }
     static const bool ShequStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiShequStudy"));

@@ -1,12 +1,13 @@
 #!/bin/bash
-# Approach the gate cypress, inspect the crown and walk around four trunks. The ordinary court runs with an isolated -UserDir.
+# Approach, inspect and walk around trees using isolated user directories.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-[[ ( $# == 2 || ( $# == 3 && $3 == Toulin ) ) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ && ($2 == views || $2 == timing || $2 == keys) ]] ||
-    { echo 'Usage: bash Tools/menbai_study.sh NEW_LABEL views|timing|keys [Toulin]'; exit 2; }
+[[ ( $# == 2 || ( $# == 3 && ($3 == Toulin || $3 == Tingbai) ) ) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ && ($2 == views || $2 == timing || $2 == keys) ]] ||
+    { echo 'Usage: bash Tools/menbai_study.sh NEW_LABEL views|timing|keys [Toulin|Tingbai]'; exit 2; }
 study=${3:-Menbai}
 tag=MENBAI
 if [[ $study == Toulin ]]; then tag=TOULIN; fi
+if [[ $study == Tingbai ]]; then tag=TINGBAI; fi
 base="Saved/$study/$1"
 mkdir -p "Saved/$study"
 mkdir "$base"
@@ -19,6 +20,7 @@ esac
 for run in "${runs[@]}"; do
     if pgrep -x UnrealEditor >/dev/null; then echo "Editor already running"; exit 1; fi
     args=(-JinCiProof "-JinCi${study}Study" "-UserDir=$base/$run")
+    if [[ $study != Tingbai ]]; then args+=(-JinCiOldTingbai); fi
     if [[ $run == Base* || $run == before ]]; then args+=("-JinCiOld$study"); fi
     if [[ $2 == keys ]]; then
         args+=("-JinCi${study}Timing" -nullrhi)
@@ -37,7 +39,7 @@ for run in "${runs[@]}"; do
     "$ed" "$PWD/JinCi.uproject" /Game/Maps/L_JinCi_Detail -game -DisablePython -nosound \
         -unattended -NoSplash -NoLiveCoding -NoScreenMessages -stdout -FullStdOutLogOutput \
         -ModelContextProtocolPort=8615 "${args[@]}" -benchmark -fps=30 -seconds=31 > "$log" 2>&1
-    grep -E "JC_MENBAI trees=|JC_TOULIN beds=|JC_MENBAI_SWEEP|JC_${tag}_END|JC_FAIL" "$log" || true
+    grep -E "JC_MENBAI trees=|JC_TOULIN beds=|JC_${tag}_SWEEP|JC_${tag}_END|JC_FAIL" "$log" || true
     grep -q 'LogExit: Exiting.' "$log"
     if grep -E 'JC_FAIL|: Error:|Fatal error:|Ensure condition failed|Failed to compile Material' "$log"; then exit 1; fi
     if [[ $2 == timing ]]; then grep -q "JC_${tag}_RUN shot=1 step=110 " "$log"

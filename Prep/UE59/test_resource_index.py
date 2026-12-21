@@ -28,6 +28,8 @@ class IndexTest(unittest.TestCase):
             ("桥心莲纹", "Fengsui.cpp"), ("归莲复测", "guilian_check.py"),
             ("山门柏叶", "GardenLife.cpp"), ("银杏碰撞", "TempleWalk.cpp"),
             ("门柏复测", "menbai_check.py"),
+            ("北院柏树", "GardenLife.cpp"), ("北院银杏碰撞", "TempleWalk.cpp"),
+            ("亭柏复测", "menbai_check.py"),
             ("树干遮挡", "toulin_bark.py"), ("绕树转身", "menbai_check.py"),
             ("盲影红圈", "Undercurrent.h"), ("祭台灯影", "M_JingyiWater.uasset"),
             ("惊漪复测", "jingyi_check.py"),

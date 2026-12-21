@@ -38,6 +38,9 @@
 | 归莲复测 桥心复拍 莲心读写 | 比较走上莲台、踩踏高度、回到安全点和独立两次启动 | `Tools/guilian_study.sh` `Tools/guilian_check.py` | 内部 |
 | 泥踪 鱼沼退水 池底足迹 残水涟漪 白阶减速 | 检查鱼沼低水位的泥印、水沟波纹、脚掌着地与白阶通行 | `Art/Surfaces.md#1.199 泥踪 · 鱼沼退水后的脚步` `Source/JinCi/SiltTrail.h` `Tools/nizong.py` | 内部 |
 | 泥踪复测 白阶返桥 涉泥验收 | 复拍退水后的缓行、拾取桥墩拓印和返回飞梁，验证足迹随时间消退 | `Tools/nizong_study.sh` `Tools/nizong_check.py` `Tools/nizong_import.py` | 内部 |
+| 亭柏 北院柏树 亭旁小柏 北院低枝 | 检查北院东侧小柏的折叶、树皮、枝梢伸展和远近细节 | `Art/GardenLife.md#1.209 亭柏 · 北院池畔` `Source/JinCi/GardenLife.cpp` `Source/JinCi/GardenEdition.h` | 内部 |
+| 北院绕树 北院树干 北院银杏碰撞 | 核对北院银杏和柏树的碰撞轴、树后视线与绕行空间 | `Source/JinCi/TempleWalk.cpp` `Source/JinCi/GardenLife.cpp` `Source/JinCi/Court.cpp` | 内部 |
+| 亭柏复测 北院树冠验收 | 检查北院两株树的接近、转向、绕行和树冠帧耗 | `Tools/menbai_study.sh` `Tools/menbai_check.py` `Prep/UE59/test_garden.py` | 内部 |
 | 透林 树干遮挡 绕树视线 镜头穿树 树枝挡人 | 比较山门和南院侧移时的前景遮挡，检查树皮材质与肩背视线参数 | `Art/GardenLife.md#1.206 透林 · 绕树时的视线` `Tools/toulin_bark.py` `Source/JinCi/GardenLife.cpp` | 内部 |
 | 透林复测 绕树转身 树干遮挡验收 | 核对六株树前后的实机站位、镜头、角色轮廓和转身恢复 | `Tools/menbai_study.sh` `Tools/menbai_check.py` `Source/JinCi/Court.cpp` | 内部 |
 | 门柏 山门柏树 山门柏叶 山门低枝 | 核对山门两株配景柏的侧枝弧线、折面叶簇和视线 | `Art/GardenLife.md#1.205 门柏 · 山门与第一渠` `Source/JinCi/GardenLife.cpp` `Tools/quanbai_grove.py` | 内部 |

@@ -3145,10 +3145,10 @@ namespace JinCiGarden
         }
 
         // Junipers form low, off-centre shelves. A few golden trees frame the courtyard turns.
-        // Specialize the gate and south courtyard cypresses. Other beds keep the
+        // Specialize the gate and courtyard cypresses. Other beds keep the
         // original curve evaluation, ring spacing and seed sequence.
         template<bool Detailed=false>
-        void Tree(FVector P,double H,bool Pine,bool SplitTips=false,bool OpenCrown=false,bool Feather=false,bool GateTree=false)
+        void Tree(FVector P,double H,bool Pine,bool SplitTips=false,bool OpenCrown=false,bool Feather=false,bool TrackBole=false)
         {
             const bool Autumn=Qiuzhi && !Pine;
             const bool GateFan=Autumn && OpenCrown;
@@ -3172,7 +3172,7 @@ namespace JinCiGarden
             };
             // Five centreline samples on the actual generated trunk. Do not
             // derive collision from foliage bounds or consume a second seed.
-            if ((Detailed && Variant().Quanbai) || GateTree)
+            if ((Detailed && Variant().Quanbai) || TrackBole)
                 for (int32 K=0;K<=4;++K) Layer[Bark].BoleAxis.Add(Axis(K/6.));
             const auto Wood=Dye(Pine ? 0x674939 : 0x705442);
             if (Autumn || (Pine && Baigu)) FlutedTrunk<Detailed>(Axis,H,Wood,Phase);
@@ -3246,15 +3246,21 @@ namespace JinCiGarden
                 const FVector Base=Axis((Pine ? .21 : .37)+T*(Pine ? .73 : .57));
                 // The gate tree reaches over the open paving and draws back on
                 // the wall side. Reuse the branch phase to keep the bed seed stable.
-                const bool GatePine=GateTree && Pine;
+                const bool GatePine=TrackBole && Pine;
+                // At the pavilion the pond lies west of the tree. Let those
+                // shelves stretch out and sweep the east tips above the path.
+                const bool Pavilion=Detailed && Pine && P.Y>0. && !TrackBole;
+                const double Path=D.X*.82-D.Y*.57;
                 const double Outward=D.Y*(P.Y<0. ? -1. : 1.);
                 const double Reach=GateFan ? 1.+.146*D.Y+.105*FMath::Sin(A*3.+Phase) :
+                    Pavilion ? 1.-.14*Path+.11*FMath::Sin(A*2.+Phase) :
                     GatePine ? 1.+.084*Outward+.115*FMath::Sin(2.*A+Phase) : 1.;
                 const double Span=H*Pick(.32,.54)*(1.-.71*T)*Reach;
                 const FVector Bend=Base+D*Span*.46+Up*(Span*.19);
                 // Lift the lowest boughs towards the path. Preserve each
                 // tree's phase and all random draws in the rest of the bed.
-                const double LiftTip=GatePine ? .12*(1.-T)*(1.-Outward)+.056*FMath::Cos(3.*A) : 0.;
+                const double LiftTip=Pavilion ? .19*(1.-T)*(1.+Path)+.06*FMath::Cos(A*3.+Phase) :
+                    GatePine ? .12*(1.-T)*(1.-Outward)+.056*FMath::Cos(3.*A) : 0.;
                 const FVector End=Bend+D*Span*.54+Up*(Span*(Pine ? .04+LiftTip : .42));
                 const FVector Bow=Side(D)*(Span*.089*FMath::Sin(A+Phase));
                 const FVector LimbPath[]={Base,Base+(Bend-Base)*.73+Bow*.75,
@@ -4400,7 +4406,7 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
     {
         if (Approach)
             for (const FVector& Point:Layers[Bark].BoleAxis)
-                (Point.X<-24000. ? GateAxes : WalkAxes).Add(Point+FVector(0,0,Height));
+                (Point.X<-24000. ? GateAxes : Point.Y>0. ? NorthAxes : WalkAxes).Add(Point+FVector(0,0,Height));
         Rushes+=Layers[Ground].Rushes;
         Heads+=Layers[Ground].Heads;
         Asters+=Layers[Ground].Asters;
@@ -4444,7 +4450,8 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
             Patch->SetAffectDistanceFieldLighting(false);
             const bool Tree=Approach && (I==Sprays || I==Bark);
             const int32 Bed=Patches.Num()/LayerCount;
-            const bool SightTree=Tree && (Bed==6 || Bed==9 || (Style.Menbai && (Bed==0 || Bed==3)));
+            const bool SightTree=Tree && (Bed==6 || Bed==9 || (Style.Menbai && (Bed==0 || Bed==3)) ||
+                                          (Style.Tingbai && Bed==7));
             // The high quality profile grounds shrubs and stones in sunlight.
             // No extra components or shadow passes in the low cost profile.
             const bool Caster=Tree || Style.Qingbo;
@@ -5114,8 +5121,10 @@ namespace JinCiGarden
                 Yard.Tree<true>({-15058,S*4740,0},405,true,true,false,true);
             else
                 Yard.Tree({-15058,S*4740,0},North ? 706 : 405,!North,North ? Variant().Xingshao : Variant().Baishao,
-                          false,!North && Variant().Baiyu);
-            Yard.Tree({-9945,S*4650,0},North ? 402 : 640,North);
+                          false,!North && Variant().Baiyu,North && Variant().Tingbai);
+            if (North && Variant().Tingbai)
+                Yard.Tree<true>({-9945,4650,0},402,true,false,false,true);
+            else Yard.Tree({-9945,S*4650,0},North ? 402 : 640,North);
             Yard.Island({-14500,S*4990,0},.92,true);
             Yard.Island({-13340,S*5030,0},1.16);
             Yard.Island({-11550,S*4990,0},1.26,true);
@@ -5340,7 +5349,7 @@ void AGardenLife::PrepareWalk()
                 3*Shrubs+NewSpurs*168+972*Feet+InlineShoots*360);
             const bool Curved=Variant().Cuiyu;
             const bool Steps=Slot==8 && Variant().Jiebai;
-            const bool SpringPine=Slot==9 && Variant().Quanbai;
+            const bool SpringPine=(Slot==9 && Variant().Quanbai) || (Slot==7 && Variant().Tingbai);
             const bool GatePine=(Slot==0 || Slot==3) && Variant().Menbai;
             const int32 ExtraFans=Steps ? 840 : (SpringPine || GatePine || (Slot==6 && Variant().Baishao)) ? 560 : 0;
             Layers[Sprays].Reserve((Curved ? 10080 : 5040)*Size.Trees+ExtraFans*9,
@@ -5407,7 +5416,7 @@ void AGardenLife::UpdateCypressView(FVector Target)
             if (FVector::DistSquared2D(Target,Axes[I])<=800.*800.) return true;
         return false;
     };
-    if (!Nearby(WalkAxes) && !Nearby(GateAxes)) Target=FVector::ZeroVector;
+    if (!Nearby(WalkAxes) && !Nearby(GateAxes) && !Nearby(NorthAxes)) Target=FVector::ZeroVector;
     if (Target.Equals(LastSight,.01)) return;
     LastSight=Target;
     const FLinearColor Focus(Target.X,Target.Y,Target.Z,0);

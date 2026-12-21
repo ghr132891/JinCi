@@ -32,6 +32,7 @@ public:
     void Refresh(bool Approach, bool Enabled, bool Fast, FVector Eye, bool Trim);
     // Only data crosses from the planted beds to the walkable level.
     const TArray<FVector>& GateTrunks() const { return GateAxes; }
+    const TArray<FVector>& NorthTrunks() const { return NorthAxes; }
     const TArray<FVector>& CypressAxes() const { return WalkAxes; }
     void UpdateCypressView(FVector Target);
     void UpdateCanopies(FVector Eye,double Fov,bool Enabled);
@@ -58,7 +59,7 @@ private:
     UPROPERTY(Transient)
     TObjectPtr<UMaterialInstanceDynamic> SightBark;
     FVector LastSight=FVector::ZeroVector;
-    TArray<FVector> WalkAxes,GateAxes;
+    TArray<FVector> WalkAxes,GateAxes,NorthAxes;
     TArray<int32> WalkCasters,Canopies,ChannelPatches;
     int32 FanPatch=INDEX_NONE;
     FVector CanopyEye=FVector::ZeroVector;

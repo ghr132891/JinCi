@@ -264,10 +264,11 @@ class GardenTest(unittest.TestCase):
             body = body.replace("1931890", "2056260" if yeshao else "2004466")
             reeds = reeds.replace("75936", "130176" if yeshao else "148512")
             if yeshao and quanbai:
-                body = body.replace("2056260", "2093682")
+                body = body.replace("2056260", "2106156")
                 reeds += line(1,"JC_QUANBAI trees=2 guards=8 camera=0")
                 reeds += line(1,"JC_MENBAI trees=4 guards=16 camera=0")
-                reeds += line(1,"JC_TOULIN beds=4 base=M_ToulinBark")
+                reeds += line(1,"JC_TINGBAI trees=2 guards=8 camera=0")
+                reeds += line(1,"JC_TOULIN beds=5 base=M_ToulinBark")
         reflection = SHOAL.replace("M_XiliWater", "M_QiuyingWater") + line(1, "JC_QIUYING pools=9 profile=1281x3 material=M_QiuyingWater")
         reflection+=line(1, "JC_JIANYE active=1 beds=10")
         path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (reflection + PAVING + CHENTONG + QUSHI + RUNPO + YUANXING + LUOXING + SHEQU_FAN + SHEQU + GAUGE + ROOTS + reeds + SUIYING + CAST_GUI + ROOFS + LAMPS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
@@ -293,9 +294,10 @@ class GardenTest(unittest.TestCase):
         log=self.log(ROUTE)
         valid=log.read_text()
         check.inspect_log("route",zones=("walk","court"))
-        for old,new in (("2093682","2068734"),("guards=8","guards=7"),
+        for old,new in (("2106156","2093682"),("guards=8","guards=7"),
                         ("guards=16","guards=15"),("JC_MENBAI","missing"),
-                        ("JC_TOULIN beds=4","JC_TOULIN beds=3"),("M_ToulinBark","M_BaiguBark"),
+                        ("JC_TINGBAI","missing"),("JC_TINGBAI trees=2","JC_TINGBAI trees=1"),
+                        ("JC_TOULIN beds=5","JC_TOULIN beds=4"),("M_ToulinBark","M_BaiguBark"),
                         ("guards=8 camera=0","guards=8 camera=1"),("JC_QUANBAI","missing")):
             log.write_text(valid.replace(old,new))
             with self.assertRaises(ValueError):
@@ -305,6 +307,8 @@ class GardenTest(unittest.TestCase):
         self.assertEqual(max(totals)[1]-max(previous)[1],2240)
         gate=check.canopy_totals(jiebai=True,xingye=True,quanbai=True,menbai=True)
         self.assertEqual(max(gate)[1]-max(totals)[1],4480)
+        north=check.canopy_totals(jiebai=True,xingye=True,quanbai=True,menbai=True,tingbai=True)
+        self.assertEqual(max(north)[1]-max(gate)[1],2240)
 
     def test_bank_tips(self):
         pads = self.log(ROUTE,quanbai=False).read_text()

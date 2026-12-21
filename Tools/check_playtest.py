@@ -108,6 +108,9 @@ def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, ol
         if 'JC_MENBAI trees=' in text:
             require('JC_QUANBAI trees=' in text, f"{name} 山门树木缺少南院视线材质")
             faces += 2*(7994 + 280*2*8)
+        if 'JC_TINGBAI trees=' in text:
+            require('JC_MENBAI trees=' in text, f"{name} 北院树木缺少山门树干")
+            faces += 7994 + 280*2*8
         geometry = {**geometry, "walk": (40, faces)}
     elif yanjie:
         require(taihen, f"{name} 缺少前置石缝地被")
@@ -309,7 +312,7 @@ def inspect_quming(name, text, *, enabled=True):
     require(count and rows == expected, f"{name} 山门渠尺、材质槽、碰撞或投影异常")
 
 
-def canopy_totals(*, jiebai=False, xingye=False, quanbai=False, menbai=False):
+def canopy_totals(*, jiebai=False, xingye=False, quanbai=False, menbai=False, tingbai=False):
     # One folded evergreen spray drops four faces, as does a folded gold spray.
     # Each entry is a whole bed, in PlantBed order. Fewer than 2**10 subsets.
     totals = {(0, 0)}
@@ -317,7 +320,7 @@ def canopy_totals(*, jiebai=False, xingye=False, quanbai=False, menbai=False):
     for slot, (pine, gold) in enumerate(beds):
         # The juniper at the south entrance has 560 additional folded sprays.
         reduction = pine*4480 + gold*3360 + (560*4 if slot == 6 else 0)
-        if (quanbai and slot == 9) or (menbai and slot in (0,3)):
+        if (quanbai and slot == 9) or (menbai and slot in (0,3)) or (tingbai and slot == 7):
             reduction += 560*4
         if xingye and slot == 0:
             # The independent leaves stay in Grove at both distances.
@@ -347,7 +350,7 @@ def inspect_fan_range(name, text, *, enabled=True, travel=False, distant_only=Fa
 
 def inspect_canopies(name, text, *, jiebai=False, xingye=False):
     valid = canopy_totals(jiebai=jiebai, xingye=xingye, quanbai='JC_QUANBAI trees=' in text,
-                          menbai='JC_MENBAI trees=' in text)
+                          menbai='JC_MENBAI trees=' in text, tingbai='JC_TINGBAI trees=' in text)
     rows = re.findall(r"JC_YUANCUI enabled=(\d+) far=(\d+) beds=(\d+) saved=(\d+) changed=(\d+) reset=(\d+)", text)
     require(rows and rows[0][-1] == '1', f"{name} 未初始化远景树冠")
     previous = None
@@ -560,9 +563,12 @@ def inspect_log(name, *markers, zones=("walk", "court")):
         gate=re.findall(r"JC_MENBAI trees=[^\r\n]+",text)
         require(gate==["JC_MENBAI trees=4 guards=16 camera=0"]*len(guards),
                 f"{name} 山门树干阻挡或镜头通行异常")
+        north=re.findall(r"JC_TINGBAI trees=[^\r\n]+",text)
+        require(north==["JC_TINGBAI trees=2 guards=8 camera=0"]*len(guards),
+                f"{name} 北院柏树和银杏的树干阻挡或镜头通行异常")
         bark=re.findall(r"JC_TOULIN beds=[^\r\n]+",text)
-        require(bark==["JC_TOULIN beds=4 base=M_ToulinBark"]*text.count("JC_GARDEN_ZONE zone=walk "),
-                f"{name} 山门和南院四组树干的视线材质未正确绑定")
+        require(bark==["JC_TOULIN beds=5 base=M_ToulinBark"]*text.count("JC_GARDEN_ZONE zone=walk "),
+                f"{name} 山门和南北两院五组树干的视线材质未正确绑定")
         inspect_fan_range(name, text)
         inspect_paving(name, text, chentong=True, qushi=True, runpo=True)
         inspect_channels(name, text, chengli=True, piaoxing=True, huilan=True, shequ=True)

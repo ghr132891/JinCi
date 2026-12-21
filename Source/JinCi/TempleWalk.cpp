@@ -514,7 +514,7 @@ ATempleWalk::ATempleWalk()
     }
 }
 
-void ATempleWalk::GuardCypresses(const TArray<FVector>& Points,const TArray<FVector>& Gate)
+void ATempleWalk::GuardCypresses(const TArray<FVector>& Points,const TArray<FVector>& Gate,const TArray<FVector>& North)
 {
     if (GuardedTrees || Points.Num()!=10) return;
     GuardedTrees=true;
@@ -555,6 +555,11 @@ void ATempleWalk::GuardCypresses(const TArray<FVector>& Points,const TArray<FVec
     {
         const int32 Entry=Install(Gate,true);
         UE_LOG(LogTemp,Display,TEXT("JC_MENBAI trees=4 guards=%d camera=0"),Entry);
+    }
+    if (North.Num()==10)
+    {
+        const int32 Pavilion=Install(North,true);
+        UE_LOG(LogTemp,Display,TEXT("JC_TINGBAI trees=2 guards=%d camera=0"),Pavilion);
     }
 }
 
