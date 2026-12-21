@@ -40,7 +40,7 @@ public:
     const JinCi::FTileEcho& ListeningPractice() const { return EchoSteps; }
     bool HasListeningTiles() const { return TileVoice!=nullptr; }
     float UpdateChannels(FVector Foot,bool Ground,bool Slow,double Dt);
-    float ChannelBoots(FVector Player,const struct FPilgrimVisual& Pose,bool Slow,FVector& Hit);
+    float ChannelBoots(FVector Player,const struct FPilgrimVisual& Pose,bool Slow,FVector& Hit,float (&Soak)[2]);
     FString CrossingHint(FVector Player,double Yaw) const;
     bool HasChannels() const { return FordWater[0]!=nullptr; }
     const JinCi::FShequ& ChannelAt(int I) const { return Ford[I]; }

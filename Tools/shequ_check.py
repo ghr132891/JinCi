@@ -17,15 +17,66 @@ DROP=re.compile(r'\[\s*(\d+)\]LogTemp: Display: JC_LVBO_STEP channel=(\d) slot=(
                 r'x=([-.\d]+) y=([-.\d]+) power=([.\d]+) sound=([.\d]+)')
 
 
-def route(base,name,timed=False,lvbo=False):
+PRINT=re.compile(r'JC_YUSHI_STEP frame=(\d+) id=(\d) foot=(\d) x=([-.\d]+) y=([-.\d]+) '
+                 r'lo=([-.\d]+) hi=([-.\d]+) water=([.\d]+)')
+
+
+def prints(text,new,timed):
+    marks=PRINT.findall(text)
+    require(len(marks)==text.count('JC_YUSHI_STEP '),'unreadable wet mark')
+    require('JC_SHIYIN material=M_ShiyinStep collision=0' in text and
+            'JC_SHIYIN_STEP ' not in text,'unexpected pond stair marks')
+    if not timed:
+        require('JC_YUSHI_END active=0 visible=0' in text,'marks left after drying')
+    if not new:
+        require(not marks,'wet road in original capture')
+        return
+    events=RUN.findall(text)
+    boots=BOOT.findall(text)
+    counts=[0]*7
+    previous={}
+    for f,slot,foot,x,y,lo,hi,water in marks:
+        stamp=int(f)
+        shot=6 if stamp>=840 else min(stamp//120,5)
+        counts[shot]+=1
+        x,y,lo,hi,water=map(float,(x,y,lo,hi,water))
+        current=[r for r in events if int(r[0])==stamp]
+        require(len(current)==1 and current[0][7:9]==('1','0') and
+                np.hypot(float(current[0][3])-x,float(current[0][4])-y)<40.1,'floating shoe')
+        require(int(slot)<6 and abs(y)<=440 and -21<=lo<0<hi<=21 and .12<=water<=1,'mark limits')
+        channel=min(range(3),key=lambda k:abs(x+27900-1500*k))
+        dx=x+27900-1500*channel
+        require(dx+lo>=145.98 or dx+hi<=-145.98,'print on canal cap')
+        contacts=[r for r in boots if r[1:3]==(str(channel),foot) and
+                  0<=stamp-int(r[0])<65 and float(r[5])>=.16 and abs(float(r[3]))<107]
+        require(contacts,'dry foot stamped')
+        key=(shot,channel,foot)
+        require(water<previous.get(key,1.01),'foot did not dry')
+        previous[key]=water
+    require(counts==([3,1,0,0,0,0,0] if timed else [3,1,0,1,2,10,2]),str(counts))
+    if not timed:
+        tips={(int(r[1]),int(r[2])):r[-1] for r in events}
+        require('渠尺' in tips[0,114] and '渠尺' in tips[1,114],'ruler prompt masked')
+        for shot,step,msg in [(2,114,'W 去第三渠  ·  S 回第二渠'),(3,114,'W 去第三渠  ·  S 回第二渠'),
+                              (5,114,'A 去第二渠  ·  D 回第一渠'),(5,187,'A 去第三渠  ·  D 回第二渠'),
+                              (6,114,'W 去第二渠  ·  S 回第一渠')]:
+            require(tips[shot,step]==msg,'bank goal')
+        print('printed steps',counts,'dry jump and bank directions passed')
+
+
+def route(base,name,timed=False,lvbo=False,yushi=False):
     new=name.startswith('New') or name in ('after','keys')
-    posed=lvbo and new
+    posed=lvbo and (new or yushi)
     text=(base/f'{name}.log').read_text(errors='replace')
     require('LogExit: Exiting.' in text and '-JinCiShequStudy' in text and
             not re.search('JC_FAIL|: Error:|Fatal error:|Ensure condition failed|Failed to compile Material',text),name)
     require(('-JinCiLvboStudy' in text)==lvbo and ('-JinCiOldShequ' in text)==(not new and not lvbo) and
             (not lvbo or ('-JinCiOldLvbo' in text)!=posed) and ('-JinCiShequTiming' in text)==(timed or name=='keys'),
             'wrong edition')
+    require(('-JinCiYushiStudy' in text)==yushi and
+            (not yushi or ('-JinCiOldYushi' in text)!=new),'wrong road variant')
+    if yushi:
+        prints(text,new,timed)
     require('JC_SAVE ' not in text and 'JC_LOAD ' not in text,'journey access')
     inspect_channels(name,text,chengli=True,piaoxing=True,huilan=True,shequ=new or lvbo)
     events=RUN.findall(text)
@@ -121,8 +172,8 @@ def route(base,name,timed=False,lvbo=False):
     return result,text
 
 
-def views(base,lvbo=False):
-    runs=[route(base,name,lvbo=lvbo)[0] for name in ('before','after')]
+def views(base,lvbo=False,yushi=False):
+    runs=[route(base,name,lvbo=lvbo,yushi=yushi)[0] for name in ('before','after')]
     for a,b in zip(*runs):
         cols=list(range(1,8))+[11,12,13]
         if lvbo:
@@ -138,8 +189,26 @@ def views(base,lvbo=False):
             return np.asarray(im.convert('RGB'),np.int16)
     def pixels(i):
         diff=abs(frame('before',i)-frame('after',i)).max(axis=2)
+        if yushi:
+            return int(np.count_nonzero(diff[174:540,120:840]>9))
         crop=diff[174:504,120:840] if lvbo else diff[230:674,160:1120]
         return int(np.count_nonzero(crop>16))
+    if yushi:
+        # Check the ground only. Exclude bank directions in the upper right.
+        for shot,threshold in enumerate((70,900,None,600,80,120,75)):
+            start=shot*45 if shot!=6 else 330
+            samples=[pixels(start+i) for i in range(0,105 if shot==5 else 45,3)]
+            print('shot',shot,'peak',max(samples))
+            require(max(samples[:5])<40,'previous prints reached new take')
+            if shot==2:
+                require(max(samples)<40,'dry jump left a wet mark')
+            elif shot==5:
+                for a,b in ((6,13),(19,26),(32,35)):
+                    require(sum(n>threshold for n in samples[a:b])>=2,'missing avenue tracks')
+            else:
+                require(max(samples)>threshold,'no visible road marks')
+        print('PASS 750 steps, 375 matching views, dry jump and three bank exits')
+        return
     if lvbo:
         for shot in (0,1,2,3,4,6):
             start=shot*45 if shot!=6 else 330
@@ -173,26 +242,35 @@ def views(base,lvbo=False):
     print('PASS matched camera, 660 pairs, three channels and dry jump')
 
 
-def timings(base,lvbo=False):
+def timings(base,lvbo=False,yushi=False):
     from yuyin_check import read_capture
     anchor=None
     print('GPU median / P95 (ms), walk then slow wade')
     for name in ('Base01','New02','New03','Base04'):
-        runs,text=route(base,name,True,lvbo)
+        runs,text=route(base,name,True,lvbo,yushi)
         require('Tracing Screenshot' not in text,'capturing during profiling')
         cols,rows=read_capture(text,user_dir=base/name,expected_frames=236)
         positions=[]
         stats=[]
-        for take in runs:
+        split=[]
+        for shot,take in enumerate(runs):
             sample=[rows[int(i)] for i in take[10:70,0]]
             positions.extend([[float(r[cols.index('View/Pos'+axis)]) for axis in 'XYZ'] for r in sample])
             gpu=np.array([float(r[cols.index('GPUTime')]) for r in sample])
             require(np.isfinite(gpu).all() and np.min(gpu)>0,'GPU counters')
             stats.extend((np.median(gpu),np.sort(gpu)[56]))
+            if yushi:
+                # Pose logs frames 66 and 205, one past the zero-based step.
+                cut=(65,84)[shot]-40
+                if name.startswith('New'):
+                    require(f'JC_YUSHI_STEP frame={int(take[10+cut,0])} ' in text,'missing first stamp')
+                split.extend((np.median(gpu[:cut]),np.median(gpu[cut:])))
         if anchor is None:
             anchor=positions
         require(np.allclose(anchor,positions,atol=.25,rtol=0),'camera mismatch')
         print(name,*(round(float(x),3) for x in stats))
+        if yushi:
+            print('  medians before / after first mark',*(round(float(x),3) for x in split))
 
 
 if __name__=='__main__':
@@ -200,9 +278,11 @@ if __name__=='__main__':
     p.add_argument('base',type=Path)
     p.add_argument('mode',choices=('views','keys','timing'))
     p.add_argument('--lvbo',action='store_true',help='Compare boot positions, dry leap and same-bank retreat')
+    p.add_argument('--yushi',action='store_true',help='Check marks and guidance on dry paving')
     a=p.parse_args()
+    a.lvbo |= a.yushi
     if a.mode=='keys':
-        route(a.base,'keys',lvbo=a.lvbo)
+        route(a.base,'keys',lvbo=a.lvbo,yushi=a.yushi)
         print('PASS walk, jump, pause, '+('retreat, ' if a.lvbo else '')+'and three continuous crossings')
     else:
-        (views if a.mode=='views' else timings)(a.base,a.lvbo)
+        (views if a.mode=='views' else timings)(a.base,a.lvbo,a.yushi)

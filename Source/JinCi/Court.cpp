@@ -2649,9 +2649,10 @@ void ACourtRunner::UpdateWaterContact(float Dt,bool Open)
     const bool WasWet=WaterContact.Immersed;
     const int Slot=WaterContact.Update(At.X,At.Y,At.Z,Level,GetCharacterMovement()->IsMovingOnGround(),Open,Dt,StairWater.Num()==2);
     Wet=WaterContact.Immersed ? Wet+Dt : 0;
-    if (Prints.IsValid())
+    // Pose updates both feet on the avenue after the IK pass.
+    if (Prints.IsValid() && !(WalkIn && Dt>0 && Shoes.Avenue))
     {
-        if (!Open || Level<0.)
+        if (!Open || Level<0. || Shoes.Avenue)
         {
             Shoes={};
             if (Prints->IsVisible()) Prints->SetVisibility(false);
@@ -3293,7 +3294,7 @@ void ACourtRunner::Pose(float Dt)
         Spirit.Recoil>0 ? 1-Spirit.Recoil/.24f : -1,Spirit.Phase(MoveKind::Drink));
     if (SiltVisible && Dt>0)
         UpdateSilt(Dt,Progress.Phase==PondPhase::Exposed && !Hall && !WalkIn && !Gallery);
-    if (Dt>0 && Prints.IsValid() && (Shoes.Active() || Prints->IsVisible())) UpdatePrints();
+    if (!WalkIn && Dt>0 && Prints.IsValid() && (Shoes.Active() || Prints->IsVisible())) UpdatePrints();
     UpdatePieces();
     if (Gallery) Gallery->Refresh(Crown,Time,WeightTime);
     Surface->Refresh(Watch,Time,Routes(Progress).MainGate && !Gallery && !Hall && !WalkIn,Sluice);
@@ -3303,8 +3304,15 @@ void ACourtRunner::Pose(float Dt)
         if (Dt>0)
         {
             FVector Hit=FVector::ZeroVector;
-            const float Gain=WalkIn->ChannelBoots(GetActorLocation(),Visual,Quiet,Hit);
+            float Soak[2]{};
+            const FVector At=GetActorLocation();
+            const float Gain=WalkIn->ChannelBoots(At,Visual,Quiet,Hit,Soak);
             if (Gain>0.f) Sound(Cue::Splash,Hit,Gain);
+            if (Prints.IsValid() && JinCiGarden::Variant().Yushi)
+            {
+                Shoes.Road(Dt,At.X,At.Y,Soak);
+                if (Shoes.Active() || Prints->IsVisible()) UpdatePrints();
+            }
         }
     }
     if (NotesActor)
@@ -3917,6 +3925,7 @@ void ACourtRunner::TakeProof(float Dt)
         static const bool Timing=FParse::Param(FCommandLine::Get(),TEXT("JinCiShequTiming"));
         static const bool Lvbo=FParse::Param(FCommandLine::Get(),TEXT("JinCiLvboStudy"));
         auto* PC=CastChecked<APlayerController>(Controller);
+        static const bool Yushi=FParse::Param(FCommandLine::Get(),TEXT("JinCiYushiStudy"));
         const int Frame=TestInput++,Shot=Frame>=840 ? 6 : FMath::Min(Frame/120,5);
         const bool Retreat=Shot==6;
         const int Step=Frame-(Retreat ? 840 : Shot*120);
@@ -3925,6 +3934,14 @@ void ACourtRunner::TakeProof(float Dt)
             ReturnToStart(true);
             OpenApproach(false);
         }
+        if (Yushi && Frame>=960 && Frame<1080)
+        {
+            Controls(*PC,Dt);
+            return;
+        }
+        if (Yushi && Frame==1080)
+            UE_LOG(LogTemp,Display,TEXT("JC_YUSHI_END active=%d visible=%d"),int(Shoes.Active()),
+                int(Prints.IsValid() && Prints->IsVisible()));
         if (!WalkIn || Frame>=(Lvbo ? 960 : 840))
         {
             UE_LOG(LogTemp,Display,TEXT("JC_SHEQU_END frames=%d pages=%d closed=%d"),Lvbo ? 750 : 660,Intro.Count(),int(!Reading));
@@ -3944,7 +3961,8 @@ void ACourtRunner::TakeProof(float Dt)
             SetActorLocationAndRotation(Start,FRotator(0,Yaw,0),false,nullptr,ETeleportType::TeleportPhysics);
             PC->SetControlRotation(FRotator(-24,Yaw,0));
             if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=Shot!=1 && Shot!=3;
-            if (Shot==1 || Shot==3) ArtCamera({Centre-143.,-295,3782},{Centre,-42,3593},57);
+            if (Yushi && (Shot==1 || Shot==3)) ArtCamera({Centre+116.,-236,3798},{Centre+205.,-42,3600},54);
+            else if (Shot==1 || Shot==3) ArtCamera({Centre-143.,-295,3782},{Centre,-42,3593},57);
         }
         if (Step>=25) Controls(*PC,Dt);
         auto Key=[PC](FKey Code,bool Down)

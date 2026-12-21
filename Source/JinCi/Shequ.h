@@ -8,7 +8,15 @@ namespace JinCi
     struct FShequ
     {
         struct Ring { double X=0.,Y=0.,Age=0.,Gain=0.; };
-        struct Boot { double X=0.,Y=0.,Depth=0.; };
+        struct Boot
+        {
+            double X=0.,Y=0.,Depth=0.;
+            bool InWater(double PX,double PY) const
+            {
+                return Depth>=.16 && Depth<=1. && std::abs(X)<107. && std::abs(Y)<2458. &&
+                    std::hypot(X-PX,Y-PY)<72.;
+            }
+        };
         enum class Landing { Walk, Jump, Return };
         Landing Result=Landing::Walk;
         Ring Steps[3];
@@ -100,8 +108,7 @@ namespace JinCi
             for (int I=0;I<2;++I)
             {
                 const Boot& B=Feet[I];
-                if (!(B.Depth>=.16 && B.Depth<=1. && std::abs(B.X)<107. && std::abs(B.Y)<2458. &&
-                      std::hypot(B.X-X,B.Y-Y)<72.)) continue;
+                if (!B.InWater(X,Y)) continue;
                 const double Score=B.Depth*(I==LastFoot ? .6 : 1.);
                 if (Score>Best) { Foot=I; Best=Score; }
             }

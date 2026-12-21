@@ -2216,7 +2216,7 @@ float ATempleWalk::UpdateChannels(FVector Foot,bool Ground,bool Slow,double Dt)
     return Gain;
 }
 
-float ATempleWalk::ChannelBoots(FVector Player,const FPilgrimVisual& Pose,bool Slow,FVector& Hit)
+float ATempleWalk::ChannelBoots(FVector Player,const FPilgrimVisual& Pose,bool Slow,FVector& Hit,float (&Soak)[2])
 {
     static const FName Boots[]={TEXT("BootL"),TEXT("BootR")};
     float Gain=0.f;
@@ -2233,6 +2233,8 @@ float ATempleWalk::ChannelBoots(FVector Player,const FPilgrimVisual& Pose,bool S
             {
                 const auto Line=Near ? Pose.BootWaterline(Foot,X,3594.) : FLinearColor::Transparent;
                 Feet[Foot]={Line.R,Line.G,Line.B};
+                if (Near && Feet[Foot].InWater(Player.X-X,Player.Y))
+                    Soak[Foot]=Line.B;
                 FordWater[I]->SetVectorParameterValue(Boots[Foot],Line);
 #if !UE_BUILD_SHIPPING
                 static const bool Probe=FParse::Param(FCommandLine::Get(),TEXT("JinCiShequStudy"));

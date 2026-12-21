@@ -2,12 +2,12 @@
 # Approach, wade, jump, pause in the third channel, return. The ordinary court runs with an isolated -UserDir.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-[[ ( $# == 2 || ( $# == 3 && $3 == Lvbo ) ) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ && ($2 == views || $2 == timing || $2 == keys) ]] ||
-    { echo 'Usage: bash Tools/shequ_study.sh NEW_LABEL views|timing|keys [Lvbo]'; exit 2; }
+[[ ( $# == 2 || ( $# == 3 && ( $3 == Lvbo || $3 == Yushi ) ) ) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ && ($2 == views || $2 == timing || $2 == keys) ]] ||
+    { echo 'Usage: bash Tools/shequ_study.sh NEW_LABEL views|timing|keys [Lvbo|Yushi]'; exit 2; }
 study=${3:-Shequ}
 base="Saved/$study/$1"
 frames=660
-if [[ $study == Lvbo ]]; then frames=750; fi
+if [[ $study != Shequ ]]; then frames=750; fi
 mkdir -p "Saved/$study"
 mkdir "$base"
 ed="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
@@ -19,12 +19,13 @@ esac
 for run in "${runs[@]}"; do
     if pgrep -x UnrealEditor >/dev/null; then echo "Editor already running"; exit 1; fi
     args=(-JinCiProof -JinCiShequStudy "-UserDir=$base/$run")
-    if [[ $study == Lvbo ]]; then args+=(-JinCiLvboStudy); else args+=(-JinCiOldLvbo); fi
+    if [[ $study != Shequ ]]; then args+=(-JinCiLvboStudy); else args+=(-JinCiOldLvbo); fi
+    if [[ $study == Yushi ]]; then args+=(-JinCiYushiStudy); else args+=(-JinCiOldYushi); fi
     if [[ $run == Base* || $run == before ]]; then args+=("-JinCiOld$study"); fi
     if [[ $2 == keys ]]; then
         args+=(-JinCiShequTiming -nullrhi)
     else
-        if [[ $study == Lvbo && $2 == views ]]; then args+=(-ResX=960 -ResY=600)
+        if [[ $study != Shequ && $2 == views ]]; then args+=(-ResX=960 -ResY=600)
         else args+=(-ResX=1280 -ResY=800); fi
         args+=(-RenderOffscreen -windowed
               '-ini:Engine:[DevOptions.Shaders]:bAllowAsynchronousShaderCompiling=False')
@@ -38,7 +39,7 @@ for run in "${runs[@]}"; do
     log="$base/$run.log"
     "$ed" "$PWD/JinCi.uproject" /Game/Maps/L_JinCi_Detail -game -DisablePython -nosound \
         -unattended -NoSplash -NoLiveCoding -NoScreenMessages -stdout -FullStdOutLogOutput \
-        -ModelContextProtocolPort=8614 "${args[@]}" -benchmark -fps=30 -seconds=35 > "$log" 2>&1
+        -ModelContextProtocolPort=8614 "${args[@]}" -benchmark -fps=30 -seconds=39 > "$log" 2>&1
     grep -E 'JC_SHEQU_STEP|JC_LVBO_STEP|JC_SHEQU_END|JC_FAIL' "$log" || true
     grep -q 'LogExit: Exiting.' "$log"
     if grep -E 'JC_FAIL|: Error:|Fatal error:|Ensure condition failed|Failed to compile Material' "$log"; then exit 1; fi

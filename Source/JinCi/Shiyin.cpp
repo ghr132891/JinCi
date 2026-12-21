@@ -47,8 +47,24 @@ void ACourtRunner::UpdatePrints()
             Tracks.Held[Foot]=false;
             continue;
         }
-        if (Tracks.Held[Foot] || FMath::Abs(Anchor.Y)>392. || FMath::Abs(Anchor.X)<3000. ||
-            FVector::DistSquared2D(Anchor,GetActorLocation())>40.*40.) continue;
+        if (Tracks.Held[Foot] || FVector::DistSquared2D(Anchor,GetActorLocation())>40.*40.) continue;
+        if (Shoes.Avenue)
+        {
+            if (FMath::Abs(GetActorLocation().Z-3692.)>5.) continue;
+            const int Id=Shoes.Pave(Foot,Anchor.X,Anchor.Y,Yaw);
+#if !UE_BUILD_SHIPPING
+            if (Id>=0 && (Capturing || Testing))
+            {
+                const auto& Tile=Shoes.Stones[Id];
+                UE_LOG(LogTemp,Display,TEXT("JC_YUSHI_STEP frame=%d id=%d foot=%d x=%.2f y=%.2f lo=%.2f hi=%.2f water=%.3f"),
+                    TestInput,Id,Foot,Anchor.X,Anchor.Y,Tile.Low,Tile.High,Tile.Moisture);
+            }
+#else
+            (void)Id;
+#endif
+            continue;
+        }
+        if (FMath::Abs(Anchor.Y)>392. || FMath::Abs(Anchor.X)<3000.) continue;
         // The anchor is the ankle. Project it onto the solid stone rather
         // than the overlying sheet. Keep the quad on this single tread.
         const FCollisionQueryParams Query(NAME_None,false,this);

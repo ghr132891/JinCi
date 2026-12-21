@@ -271,6 +271,19 @@ FString ACourtRunner::ApproachGoal() const
         }
     }
     if (At.X<-28300 && (!Intro.Has(0) || !WalkIn || !WalkIn->HasRuler())) return TEXT("循石道前行，查看渠尺");
+    if (At.X<-23600 && At.X>FShequ::Centre(0)+120. && WalkIn && WalkIn->HasChannels() &&
+        !Pad.UsingPad && JinCiGarden::Variant().Yushi)
+    {
+        // Locate the player, including a retreat or a journey resumed on the
+        // far bank. The short landing cue and the earlier ruler prompt win.
+        static const TCHAR* Keys[]={TEXT("W"),TEXT("W+D"),TEXT("D"),TEXT("S+D"),
+            TEXT("S"),TEXT("S+A"),TEXT("A"),TEXT("W+A")};
+        const int K=FInkReading::Bearing(1.,0.,GetControlRotation().Yaw);
+        const int Bank=At.X>FShequ::Centre(2)+120. ? 2 : At.X>FShequ::Centre(1)+120. ? 1 : 0;
+        static const TCHAR* Next[]={TEXT("第二渠"),TEXT("第三渠"),TEXT("水镜台")};
+        static const TCHAR* Prior[]={TEXT("第一渠"),TEXT("第二渠"),TEXT("第三渠")};
+        return FString::Printf(TEXT("%s 去%s  ·  %s 回%s"),Keys[K],Next[Bank],Keys[(K+4)%8],Prior[Bank]);
+    }
     if (At.X<-23600) return TEXT("跨过三道浅渠，前往水镜台");
     if (At.X<-20600) return TEXT("沿石道靠近青衣纸偶");
     if (At.X<-18400) return Intro.Hint()==4 ? TEXT("穿过台门，前往献殿") : TEXT("随纸偶试印，或从台下穿过");

@@ -37,6 +37,8 @@ class IndexTest(unittest.TestCase):
             ("惊漪复测", "jingyi_check.py"),
             ("浅渠水纹", "shequ_import.py"), ("浅渠上岸", "Shequ.h"),
             ("三渠连过", "shequ_check.py"),
+            ("浅渠湿印", "Shiyin.h"), ("渠间指路", "FirstSteps.cpp"),
+            ("余湿复测", "shequ_check.py"),
             ("浅渠脚步", "PilgrimVisual.cpp"), ("浅渠折返", "Shequ.h"),
             ("履波复测", "shequ_check.py"),
             ("渠尺墨迹", "huimo_import.py"), ("长按观尺", "Huimo.h"),

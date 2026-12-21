@@ -13,6 +13,37 @@ int main()
 {
     int checks = 0;
     for (int Side : {-1,1})
+        for (int Channel=0;Channel<3;++Channel)
+            for (int Fps : {30,60,120,144})
+            {
+                const double X=FShequ::Centre(Channel),Bank=X+Side*150.;
+                const float Dt=1.f/Fps,Dry[2]{},Left[]={1.f,0.f};
+                FShiyin S;
+                S.Road(Dt,X,0,Dry);
+                CHECK(!S.Avenue && !S.Active());
+                S.Road(Dt,X,0,Left);
+                S.Road(Dt,X+Side*100.,0,Dry);
+                S.Road(Dt,Bank,0,Dry);
+                CHECK(S.Avenue && S.Damp[0]>.9 && S.Damp[1]==0);
+                CHECK(S.Pave(1,Bank,0,0)<0 && S.Pave(0,Bank,451,0)<0);
+                CHECK(S.Pave(0,X+Side*142.,0,0)<0 && !S.Trail.Active());
+                CHECK(S.Pave(0,Bank,0,0)==0 && S.Pave(0,Bank,0,0)<0);
+                CHECK(S.Stones[0].Low==(Side>0 ? -4.f : -21.f));
+                CHECK(S.Stones[0].High==(Side>0 ? 21.f : 4.f));
+                const float Film=S.Damp[0];
+                S.Road(0,X+600.,0,Dry);
+                CHECK(S.Trail.Marks[0].Age==0 && Film==S.Damp[0]);
+                for (int i=0;i<Fps/3;++i) S.Road(Dt,Bank,0,Dry);
+                S.Trail.Held[0]=false;
+                CHECK(S.Pave(0,Bank+80.*Side,0,0)==1);
+                CHECK(S.Stones[1].Moisture<S.Stones[0].Moisture);
+                for (int i=0;i<Fps*4;++i) S.Road(Dt,Bank,0,Dry);
+                CHECK(!S.Active() && !S.Avenue);
+                S.Road(Dt,X,0,Left);
+                S.Road(Dt,X+1200.,0,Dry);
+                CHECK(!S.Active() && S.Pave(0,Bank,0,0)<0);
+            }
+    for (int Side : {-1,1})
     {
         FShiyin S;
         S.Advance(.03f,Side*3300,0,-Side*360,false,false,false,true);
