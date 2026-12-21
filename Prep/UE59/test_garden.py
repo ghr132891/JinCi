@@ -1015,6 +1015,10 @@ class GardenTest(unittest.TestCase):
         check.inspect_zemai("contact",contact,contact=True)
         arch=contact.replace("M_QianhenBed","M_GongyingBed")
         check.inspect_zemai("arch",arch,arch=True)
+        tracks=arch.replace("M_GongyingBed","M_NizongBed")
+        check.inspect_zemai("tracks",tracks,arch=True,tracks=True)
+        with self.assertRaises(ValueError):
+            check.inspect_zemai("fallback",arch,arch=True,tracks=True)
         for broken in (bed, contact, arch.replace("bound=1","bound=0"),arch.replace("walkable=1","walkable=0")):
             with self.assertRaises(ValueError):
                 check.inspect_zemai("broken",broken,arch=True)

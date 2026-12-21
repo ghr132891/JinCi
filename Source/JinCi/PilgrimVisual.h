@@ -18,6 +18,8 @@ struct FPilgrimVisual
 
     void Create(ACharacter* Owner);
     bool Ready() const;
+    // Read the existing IK anchor without moving the rig or adding traces.
+    bool PlantedFoot(int32 Side,FVector& Point,float& Yaw) const;
     void SetCloak(bool Show);
     bool WearingCloak() const;
     // Negative means inactive. An active action traverses [0,1].

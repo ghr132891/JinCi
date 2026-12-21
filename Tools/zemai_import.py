@@ -7,7 +7,7 @@ sys.path.insert(0,str(Path(u.Paths.convert_relative_path_to_full(u.Paths.project
 import surface_materials as g
 
 
-def build(layout=None,*,arch=False):
+def build(layout=None,*,arch=False,tracks=False):
     assert g.detail,'Use -JinCiDetail for the courtyard panorama'
     edition='Qianhen' if layout is not None else 'Zemai'
     reflection='return lerp(trail,surface,Sheet);'
@@ -16,6 +16,9 @@ def build(layout=None,*,arch=False):
         from gongying import reflection
         edition='Gongying'
     g.M='/Game/'+edition
+    if tracks:
+        assert arch
+        edition='Nizong'
     g.start(edition+'Bed')
     g.mat.set_editor_property('two_sided',False)
     pos=g.node('WorldPosition',-2190,-176)
@@ -89,12 +92,21 @@ float height=32.+clamp((.17-Large.g)*191.+(.43-L)*62.+(.41-R)*38.,-25.,44.);
 height+=12.*"""+lag+"""+14.*Bed.a;
 return 1.-smoothstep(max(0.,height-20.),height+32.,-700.-Level);
 """,-885,-868,1,P=pos,Level=level,Large=broad,L=(broad,'A'),R=(fine,'A'),Bed=bed,**runoff_inputs)
+    marks={}
+    roughness='return lerp(clamp(.14+R,.29,.84),.143,max(Bed.a,Sheet));'
+    normal='return normalize(lerp(G,float3(.27*W.xy,1.),max(Bed.a,Sheet)));'
+    if tracks:
+        from nizong import stamps
+        impact,bed=stamps(g,u,pos,bed,runoff,fine)
+        marks=dict(Mark=impact)
+        roughness='return lerp(clamp(.14+R,.29,.84),.143,max(max(Bed.a,Sheet),Mark.z*.84));'
+        normal='return normalize(lerp(G,float3(.27*W.xy,1.),max(Bed.a,Sheet))+float3(Mark.xy,0.));'
     g.output(g.code('Bed colour','return lerp(Bed.rgb,float3(.027,.082,.073),Sheet);',
                     -465,-567,Bed=bed,Sheet=runoff),'BASE_COLOR')
-    g.output(g.code('Wet film','return lerp(clamp(.14+R,.29,.84),.143,max(Bed.a,Sheet));',
-                    -442,-308,1,R=(fine,'A'),Bed=bed,Sheet=runoff),'ROUGHNESS')
-    n=g.code('Stone and wave normals','return normalize(lerp(G,float3(.27*W.xy,1.),max(Bed.a,Sheet)));',
-             -813,67,G=norm,W=wave,Bed=bed,Sheet=runoff)
+    g.output(g.code('Wet film',roughness,
+                    -442,-308,1,R=(fine,'A'),Bed=bed,Sheet=runoff,**marks),'ROUGHNESS')
+    n=g.code('Stone and wave normals',normal,
+             -813,67,G=norm,W=wave,Bed=bed,Sheet=runoff,**marks)
     g.output(n,'NORMAL')
     ray=g.code('Broken sky','float3 v=reflect(-V,N); return float2(.5+atan2(v.y,v.x)*.15915494,1.-asin(saturate(v.z))*.63661977);',
                -927,476,2,N=n,V=eye)

@@ -3,9 +3,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 edition=Shuye
-if [[ ${1:-} == --gongying ]]; then edition=Gongying; shift; fi
+case "${1:-}" in
+    --gongying) edition=Gongying; shift ;;
+    --nizong) edition=Nizong; shift ;;
+esac
 [[ $# == 2 && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,60}$ ]] ||
-    { echo "Usage: bash Tools/shuye_study.sh [--gongying] NEW_LABEL tide|distance|timing"; exit 2; }
+    { echo "Usage: bash Tools/shuye_study.sh [--gongying|--nizong] NEW_LABEL tide|distance|timing"; exit 2; }
 runs=(before after)
 case "$2" in
     tide) study=Qianhen ;;
@@ -40,6 +43,7 @@ for run in "${runs[@]}"; do
     echo "$run"
     # Pin the historical plant comparison to the original bed.
     if [[ $edition == Shuye ]]; then mode+=(-JinCiOldGongying); fi
+    if [[ $edition == Gongying ]]; then mode+=(-JinCiOldNizong); fi
     "$ED" "$PWD/JinCi.uproject" /Game/Maps/L_JinCi_Detail "${jinci_standalone_args[@]}" \
         ${old:+"$old"} "-UserDir=$base/$run" -windowed "${mode[@]}" \
         -nosound -unattended -NoSplash -NoLiveCoding -NoScreenMessages -stdout \

@@ -1,6 +1,7 @@
 #include "FishPondRules.h"
 #include "../../Source/JinCi/BridgeGuide.h"
 #include "../../Source/JinCi/PondWake.h"
+#include "../../Source/JinCi/SiltTrail.h"
 #include <cstdio>
 using namespace JinCi;
 using A = PondAction;
@@ -10,6 +11,31 @@ using P = PondPhase;
 int main()
 {
     int checks = 0;
+    {
+        FSiltTrail T;
+        CHECK(!T.Active());
+        CHECK(T.Plant(0,true,123,456,1.f)==0 && T.Active());
+        CHECK(T.Plant(0,true,124,468,1.f)==-1);
+        T.Tick(0);
+        CHECK(T.Marks[0].Age==0 && T.Marks[0].X==123);
+        CHECK(T.Plant(0,false,0,0,0)==-1 && T.Plant(0,true,123,467,1.f)==-1);
+        T.Tick(.20f);
+        CHECK(T.Plant(1,true,205,495,-1.f)==1);
+        T.Tick(1.30f);
+        CHECK(T.Active() && T.Marks[0].Age<0 && T.Marks[1].Yaw==-1.f);
+        T.Tick(.20f);
+        CHECK(!T.Active());
+        T={};
+        for (int I=0;I<11;++I)
+        {
+            T.Tick(.11f);
+            T.Plant(I%2,false,0,0,0);
+            CHECK(T.Plant(I%2,true,I*60,0,0)==I%FSiltTrail::Count);
+        }
+        CHECK(T.Marks[4].X==600 && T.Marks[5].X==300);
+        T={};
+        CHECK(!T.Active() && !T.Held[0] && !T.Held[1]);
+    }
     {
         using namespace BridgeGuide;
         for (const auto Phase : {P::Flooded,P::CrossingOpen,P::Draining})

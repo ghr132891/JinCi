@@ -1023,8 +1023,13 @@ void ACourtRunner::BeginPlay()
         // Fall back to the analytic bed when the matched planting is absent.
         const bool Matched=JinCiGarden::Variant().Qianhen && HasBedContact;
         // The local reflection follows the four aligned arch mouths only.
-        auto* Bed=Matched && HasArchContact && JinCiGarden::Variant().Gongying ?
-            LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Gongying/M_GongyingBed.M_GongyingBed")) : nullptr;
+        if (JinCiGarden::Variant().Nizong) SiltFloor=PondFloor;
+        const bool Arch=Matched && HasArchContact && JinCiGarden::Variant().Gongying;
+        auto* Bed=Arch && SiltFloor.IsValid() ?
+            LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Gongying/M_NizongBed.M_NizongBed")) : nullptr;
+        SiltVisible=Bed!=nullptr;
+        if (!Bed && Arch) Bed=
+            LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Gongying/M_GongyingBed.M_GongyingBed"));
         if (!Bed && Matched) Bed=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Qianhen/M_QianhenBed.M_QianhenBed"));
         if (!Bed) Bed=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Zemai/M_ZemaiBed.M_ZemaiBed"));
         if (Bed)
@@ -1939,6 +1944,7 @@ void ACourtRunner::ReturnToStart(bool Reset)
     CupMenu={};
     InGust = false;
     UpdateWaterContact(0,false);
+    UpdateSilt(0,false);
     GetCharacterMovement()->StopMovementImmediately();
     const bool Mid = Progress.Phase==PondPhase::CrossingOpen;
     SetActorLocationAndRotation(Mid ? Court::South+FVector(0,0,100) : FVector(-4200,0,520),
@@ -2634,6 +2640,52 @@ void ACourtRunner::UpdateWaterContact(float Dt,bool Open)
 #endif
 }
 
+void ACourtRunner::UpdateSilt(float Dt,bool Exposed)
+{
+    if (!SiltVisible || !BedFinish.IsValid()) return;
+    const bool WasActive=Trail.Active();
+    if (!Exposed)
+    {
+        if (!WasActive && !Trail.Held[0] && !Trail.Held[1]) return;
+        Trail={};
+    }
+    else
+    {
+        Trail.Tick(Dt);
+        const bool OnMud=SiltFloor.IsValid() && GetMovementBaseObject()==SiltFloor.Get() &&
+            GetCharacterMovement()->IsMovingOnGround() && Spirit.Motion!=MoveKind::Dodge &&
+            GetVelocity().SizeSquared2D()>25.*25.;
+        for (int32 Foot=0;Foot<2;++Foot)
+        {
+            FVector Here=FVector::ZeroVector;
+            float Yaw=0.f;
+            const bool Down=OnMud && Visual.PlantedFoot(Foot,Here,Yaw);
+            const int Slot=Trail.Plant(Foot,Down,float(Here.X),float(Here.Y),Yaw);
+#if !UE_BUILD_SHIPPING
+            if (Slot>=0 && (Capturing || Testing))
+                UE_LOG(LogTemp,Display,TEXT("JC_NIZONG_STEP id=%d foot=%d x=%.2f y=%.2f yaw=%.2f quiet=%d"),
+                    Slot,Foot,Here.X,Here.Y,Yaw,int(Quiet));
+#else
+            (void)Slot;
+#endif
+        }
+    }
+    if (!WasActive && !Trail.Active()) return;
+    static const FName Names[]={TEXT("SiltStep0"),TEXT("SiltStep1"),TEXT("SiltStep2"),
+        TEXT("SiltStep3"),TEXT("SiltStep4"),TEXT("SiltStep5")};
+    static_assert(UE_ARRAY_COUNT(Names)==FSiltTrail::Count);
+    FBox2D Box(ForceInit);
+    for (int I=0;I<FSiltTrail::Count;++I)
+    {
+        const auto& M=Trail.Marks[I];
+        if (M.Age>=0) Box+=FVector2D(M.X,M.Y);
+        BedFinish->SetVectorParameterValue(Names[I],FLinearColor(M.X,M.Y,M.Age,M.Yaw));
+    }
+    const auto Mid=Box.bIsValid ? Box.GetCenter() : FVector2D::ZeroVector;
+    const float Reach=Box.bIsValid ? float(Box.GetExtent().GetMax()+75.) : 0.f;
+    BedFinish->SetVectorParameterValue(TEXT("SiltWindow"),FLinearColor(Mid.X,Mid.Y,Reach,0));
+}
+
 void ACourtRunner::Advance(float Dt)
 {
     Time+=Dt;
@@ -2682,7 +2734,11 @@ void ACourtRunner::Advance(float Dt)
     }
     auto* Move=GetCharacterMovement();
     const bool Sliding=Spirit.Motion==MoveKind::Dodge && Move->IsMovingOnGround();
-    Move->MaxWalkSpeed=Sliding ? 890 : (Wet>0 || Quiet) ? 240 : (InPond && Pos.Z<-550 ? 420 : 600);
+    // The bottom two return treads were inside the old low-Z mud volume.
+    // Keep air control and map fallbacks, but respect solid stairs on landing.
+    const bool Mud=InPond && Pos.Z<-550 && (!SiltFloor.IsValid() || !Move->IsMovingOnGround() ||
+        GetMovementBaseObject()==SiltFloor.Get());
+    Move->MaxWalkSpeed=Sliding ? 890 : (Wet>0 || Quiet) ? 240 : (Mud ? 420 : 600);
     if (Hall) Move->MaxWalkSpeed*=Boss.SpeedScale();
     if (Sliding)
     {
@@ -3132,6 +3188,8 @@ void ACourtRunner::Pose(float Dt)
     Visual.Animate(Dt,GetVelocity().Size2D(),GetCharacterMovement()->IsFalling(),
         Spirit.Phase(MoveKind::Dodge),Spirit.Phase(MoveKind::Seal),Spirit.Phase(MoveKind::Echo),
         Spirit.Recoil>0 ? 1-Spirit.Recoil/.24f : -1,Spirit.Phase(MoveKind::Drink));
+    if (SiltVisible && Dt>0)
+        UpdateSilt(Dt,Progress.Phase==PondPhase::Exposed && !Hall && !WalkIn && !Gallery);
     UpdatePieces();
     if (Gallery) Gallery->Refresh(Crown,Time,WeightTime);
     Surface->Refresh(Watch,Time,Routes(Progress).MainGate && !Gallery && !Hall && !WalkIn,Sluice);
@@ -3581,6 +3639,58 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
 #if !UE_BUILD_SHIPPING
+    static const bool NizongStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiNizongStudy"));
+    if (NizongStudy)
+    {
+        auto* PC=CastChecked<APlayerController>(Controller);
+        static const bool Timing=FParse::Param(FCommandLine::Get(),TEXT("JinCiNizongTiming"));
+        const int Frame=TestInput++, Shot=FMath::Min(2,Frame/120), Step=Frame-Shot*120;
+        if (Frame>=390)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_NIZONG_END frames=300 exposed=%d wet=%.2f high=%d page=%d"),
+                int(Progress.Phase==PondPhase::Exposed),Wet,int(WaterContact.Active()),int(Intro.Has(3)));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        const bool Stairs=Shot==2;
+        if (!Step)
+        {
+            ReturnToStart(true);
+            Progress.Phase=PondPhase::Exposed;
+            Drain=Court::Duration;
+            Sync();
+            PC->SetViewTarget(this);
+            const double Yaw=90.;
+            const FVector Start=Stairs ? FVector(1570,-2110,-600) : FVector(2600,-2540,-600);
+            SetActorLocationAndRotation(Start,FRotator(0,Yaw,0),false,nullptr,ETeleportType::TeleportPhysics);
+            GetCharacterMovement()->StopMovementImmediately();
+            PC->SetControlRotation(FRotator(Stairs ? -15. : -32.,Yaw,0));
+            if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=Shot!=1;
+            if (Shot==1) ArtCamera({2800,-2405,-581},{2600,-2280,-689},59);
+        }
+        if (Step>=33) Controls(*PC,Dt);
+        if (Stairs && (Step==46 || Step==47))
+            PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::E,Step==46 ? IE_Pressed : IE_Released,Step==46 ? 1.f : 0.f));
+        if (Step==32 || Step==(Stairs ? 136 : 80))
+        {
+            const bool Down=Step==32;
+            auto Key=[&](FKey K)
+            {
+                PC->InputKey(FInputKeyEventArgs::CreateSimulated(K,Down ? IE_Pressed : IE_Released,Down ? 1.f : 0.f));
+            };
+            Key(EKeys::W);
+            if (!Stairs) Key(EKeys::LeftControl);
+        }
+        if (Step>=30)
+        {
+            const auto At=GetActorLocation();
+            UE_LOG(LogTemp,Display,TEXT("JC_NIZONG_RUN shot=%d step=%d xyz=%.2f,%.2f,%.2f speed=%.0f quiet=%d marks=%d"),
+                Shot,Step,At.X,At.Y,At.Z,GetCharacterMovement()->MaxWalkSpeed,int(Quiet),int(Trail.Active()));
+            if (!Timing) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                FString::Printf(TEXT("Nizong/Nizong_%04d.png"),Shot*90+Step-30),false,false);
+        }
+        return;
+    }
     static const bool QuanbaiStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiQuanbaiStudy"));
     if (QuanbaiStudy)
     {

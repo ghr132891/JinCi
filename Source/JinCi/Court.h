@@ -16,6 +16,7 @@
 #include "InputRecovery.h"
 #include "PondRange.h"
 #include "PondWake.h"
+#include "SiltTrail.h"
 #include "Court.generated.h"
 
 struct FJinCiJourneyCard
@@ -106,6 +107,10 @@ private:
 #endif
     JinCiGarden::FPondRange PondRange;
     JinCi::FPondWake WaterContact;
+    TWeakObjectPtr<UStaticMeshComponent> SiltFloor;
+    JinCi::FSiltTrail Trail;
+    bool SiltVisible=false;
+    void UpdateSilt(float Dt,bool Exposed);
     TWeakObjectPtr<UStaticMeshComponent> PoolSurface;
     TArray<TWeakObjectPtr<UStaticMeshComponent>> StairWater,FarStairs;
     UPROPERTY(Transient)

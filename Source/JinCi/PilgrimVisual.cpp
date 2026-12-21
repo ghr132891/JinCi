@@ -217,6 +217,17 @@ void FPilgrimVisual::StudyExpression(float Blink,float Resolve)
 }
 #endif
 
+bool FPilgrimVisual::PlantedFoot(int32 Side,FVector& Point,float& Yaw) const
+{
+    if (!Body || Side<0 || Side>1 || !Feet[Side].Anchored) return false;
+    const auto& Leg=Feet[Side];
+    Point=Leg.Anchor;
+    const FQuat Shoe=Body->GetBoneQuaternion(Body->GetBoneName(Leg.Ankle))*Leg.InverseRest;
+    const FVector Direction=Shoe.RotateVector(FVector::ForwardVector);
+    Yaw=float(FMath::Atan2(Direction.Y,Direction.X));
+    return true;
+}
+
 void FPilgrimVisual::FitFeet(double Dt,double Weight)
 {
     // Component space is +X forward, +Y right. Solve on the original lengths

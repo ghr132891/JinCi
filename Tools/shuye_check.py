@@ -13,10 +13,11 @@ from yuyin_check import read_capture
 def log_for(base,run):
     log=(base/(run+'.log')).read_text()
     current=run=='after' or run.startswith('New')
-    arch=base.parent.name=='Gongying'
+    tracks=base.parent.name=='Nizong'
+    arch=base.parent.name=='Gongying' or tracks
     require((('JinCiOld'+base.parent.name) in log)!=current and 'LogExit: Exiting.' in log,run)
     tops=inspect_tingpu(run,log,ranges=not (arch or current),shuye=arch or current)
-    inspect_zemai(run,log,contact=True,arch=arch and current)
+    inspect_zemai(run,log,contact=True,arch=tracks or (arch and current),tracks=tracks and current)
     return log,tops
 
 
@@ -84,12 +85,14 @@ def timing(base):
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
-    parser.add_argument('--gongying',action='store_true')
+    mode=parser.add_mutually_exclusive_group()
+    mode.add_argument('--gongying',action='store_true')
+    mode.add_argument('--nizong',action='store_true')
     parser.add_argument('label')
     parser.add_argument('mode',choices=['tide','distance','timing'])
     args=parser.parse_args()
     require(re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9_-]{0,60}',args.label),'Invalid label')
-    base=Path('Saved/Gongying' if args.gongying else 'Saved/Shuye')/args.label
+    base=Path('Saved/Nizong' if args.nizong else 'Saved/Gongying' if args.gongying else 'Saved/Shuye')/args.label
     if args.mode=='timing':
         timing(base)
     else:

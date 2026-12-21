@@ -22,7 +22,9 @@ let directory = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true
 let output = URL(fileURLWithPath: CommandLine.arguments[2])
 let prefix = CommandLine.arguments.count > 3 ? CommandLine.arguments[3] : "Mire"
 let bowls = prefix == "Pool" && count == 210
-precondition(count > 0 && (count % 90 == 0 || bowls), "Expected 90-frame shots or the 210-frame B2 sequence")
+let pondReturn = prefix == "Nizong" && count == 300 // 90 + 90 + 120 frames
+precondition(count > 0 && (count % 90 == 0 || bowls || pondReturn),
+             "Expected 90-frame shots, 210 frames for Pool or 300 for Nizong")
 precondition(!FileManager.default.fileExists(atPath: output.path), "Choose a new output path")
 let writer = try AVAssetWriter(outputURL: output, fileType: .mp4)
 let settings: [String: Any] = [
