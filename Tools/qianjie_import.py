@@ -47,7 +47,7 @@ float3 sun=float3(.011,.019,.014)*highlight*highlight*(1.-smoothstep(.4,.86,Leng
 return Image+seal*layer*(jade+sun);
 """
 
-def configure(folder=folder,name=name,tide=tabo.tide,*,refract=True):
+def configure(folder=folder,name=name,tide=tabo.tide,*,refract=True,bed=None):
     g.M=folder
     g.folder='/Game/Courtyard'
     g.start(name)
@@ -74,15 +74,17 @@ def configure(folder=folder,name=name,tide=tabo.tide,*,refract=True):
     length=g.node('DepthFade',-1040,1656,opacity_default=1.,fade_distance_default=200.)
     eye=g.node('CameraVectorWS',-1030,1376)
     p=g.node('WorldPosition',-1050,1130)
-    g.output(g.code('Depth transmission and shore seal',opacity,-546,1310,1,
+    g.output(g.code('Depth transmission and shore seal',opacity if bed is None else bed.opacity,-546,1310,1,
                     P=p,Eye=eye,NormalWS=normal,Length01=length),'OPACITY')
     if refract:
         g.output(g.code('Shallow normal offset',bend,-541,1824,1,
                         P=p,Length01=length),'REFRACTION')
     mirror=g.mel.get_material_property_input_node(mat,u.MaterialProperty.MP_EMISSIVE_COLOR)
     time=g.node('Time',-1070,2040)
-    g.output(g.code('Scattering over submerged treads',scatter,-320,-686,3,
-                    Image=mirror,P=p,NormalWS=normal,Sec=time,Length01=length),'EMISSIVE_COLOR')
+    anchors={} if bed is None else dict(Camera=g.node('CameraPositionWS',-1070,2250),
+                                        RangeCm=g.node('PixelDepth',-1070,2440))
+    g.output(g.code('Scattering over submerged treads',scatter if bed is None else bed.scatter,-320,-686,3,
+                    Image=mirror,P=p,NormalWS=normal,Sec=time,Length01=length,**anchors),'EMISSIVE_COLOR')
     g.finish()
 
 if not g.al.does_asset_exist(path):

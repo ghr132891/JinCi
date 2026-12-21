@@ -1,4 +1,5 @@
 #include "Feimo.h"
+#include "Components/StaticMeshComponent.h"
 #include "Court.h"
 #include "GardenEdition.h"
 #include "GameFramework/PlayerController.h"
@@ -238,10 +239,20 @@ void ACourtRunner::SprayRoute(float Dt)
     auto* PC=CastChecked<APlayerController>(Controller);
     static const bool Study=FParse::Param(FCommandLine::Get(),TEXT("JinCiFenshuiStudy"));
     const bool East=Shot==2;
-    const bool Side=Study && Frame>=690;
-    const bool Timeout=Shot>=3 && !Side;
-    const bool Rescue=Frame>=540 && !Side;
-    const int Local=Side ? Frame-690 : Rescue ? Frame-540 : Timeout ? Frame-360 : Step;
+    static const bool Stairs=FParse::Param(FCommandLine::Get(),TEXT("JinCiZhaojieStudy"));
+    const bool Brake=Stairs && Frame>=810;
+    const bool Side=Study && Frame>=690 && !Brake;
+    const bool Timeout=Shot>=3 && !Side && !Brake;
+    const bool Rescue=Frame>=540 && !Side && !Brake;
+    const int Local=Brake ? Frame-810 : Side ? Frame-690 : Rescue ? Frame-540 : Timeout ? Frame-360 : Step;
+    if (Brake && Local>=270)
+    {
+        if (Wet>0 || WaterContact.Active() || Progress.Phase!=JinCi::PondPhase::Exposed)
+            UE_LOG(LogTemp,Error,TEXT("JC_FAIL stair drain"));
+        UE_LOG(LogTemp,Display,TEXT("JC_FEIMO_END frames=720 timeout=1 rescue=1 brake=1 drain=1"));
+        FPlatformMisc::RequestExit(false);
+        return;
+    }
     if (Side && Local>=120)
     {
         UE_LOG(LogTemp,Display,TEXT("JC_FEIMO_END frames=480 timeout=1 rescue=1"));
@@ -251,7 +262,7 @@ void ACourtRunner::SprayRoute(float Dt)
     if (!Local)
     {
         ReturnToStart(true);
-        SetActorLocationAndRotation({East ? 3440. : -3440.,0,245},FRotator(0,East ? 180. : 0.,0),
+        SetActorLocationAndRotation({Brake ? -3610. : East ? 3440. : -3440.,0,Brake ? 345. : 245.},FRotator(0,East ? 180. : 0.,0),
             false,nullptr,ETeleportType::TeleportPhysics);
         PC->SetViewTarget(this);
         PC->SetControlRotation(FRotator(-24,Side ? 90. : 0.,0));
@@ -263,8 +274,21 @@ void ACourtRunner::SprayRoute(float Dt)
     {
         PC->InputKey(FInputKeyEventArgs::CreateSimulated(K,Down ? IE_Pressed : IE_Released,Down ? 1.f : 0.f));
     };
-    if (Local==31 || Local==72) Key(Side ? EKeys::A : East ? EKeys::S : EKeys::W,Local==31);
-    if (!Timeout && (Local==72 || Local==109)) Key(Side ? EKeys::D : East ? EKeys::W : EKeys::S,Local==72);
+    if (Brake)
+    {
+        if (Local==31 || Local==78) Key(EKeys::W,Local==31);
+        if (Local==42 || Local==99) Key(EKeys::LeftControl,Local==42);
+        if (Local==100 || Local==138) Key(EKeys::S,Local==100);
+        if (Local==150)
+        {
+            Progress.Phase=JinCi::PondPhase::Draining;
+            GetCharacterMovement()->StopMovementImmediately();
+            if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+            ArtCamera({2660,375,452},{3090,0,83},64);
+        }
+    }
+    else if (Local==31 || Local==72) Key(Side ? EKeys::A : East ? EKeys::S : EKeys::W,Local==31);
+    if (!Brake && !Timeout && (Local==72 || Local==109)) Key(Side ? EKeys::D : East ? EKeys::W : EKeys::S,Local==72);
     if (Rescue && (Local==140 || Local==141)) Key(EKeys::R,Local==140);
     if (Local<30) return;
     const auto At=GetActorLocation();
@@ -275,7 +299,7 @@ void ACourtRunner::SprayRoute(float Dt)
             if (Mesh->IsMeshSectionVisible(I) && !Mesh->GetProcMeshSection(I)->ProcVertexBuffer.IsEmpty()) Mask|=1<<I;
     const auto Hint=Prompt();
     UE_LOG(LogTemp,Display,TEXT("JC_FEIMO_RUN shot=%d step=%d x=%.2f y=%.2f z=%.2f wet=%.3f shallow=%d mask=%d hint=%s"),
-        Side ? 5 : Rescue ? 4 : FMath::Min(3,Shot),Local,At.X,At.Y,At.Z,Wet,int(WaterContact.Wading),Mask,*Hint);
+        Brake ? 6 : Side ? 5 : Rescue ? 4 : FMath::Min(3,Shot),Local,At.X,At.Y,At.Z,Wet,int(WaterContact.Wading),Mask,*Hint);
     if (Study)
     {
         const auto Eye=PC->PlayerCameraManager->GetCameraLocation();
@@ -284,9 +308,17 @@ void ACourtRunner::SprayRoute(float Dt)
         for (const auto& H:Bow.History) if (H.Gain>0.) ++N;
         UE_LOG(LogTemp,Display,TEXT("JC_FENSHUI_RUN edge=%d depth=%.3f speed=%.3f crests=%d eye=%.2f,%.2f,%.2f"),
             int(Live),Bow.Depth,Bow.Speed,N,Eye.X,Eye.Y,Eye.Z);
+        if (Brake)
+        {
+            int Shown=0;
+            for (const auto& Sheet:StairWater)
+                if (Sheet.IsValid() && !Sheet->bHiddenInGame) ++Shown;
+            UE_LOG(LogTemp,Display,TEXT("JC_ZHAOJIE_RUN step=%d quiet=%d speed=%.2f drain=%.3f shown=%d"),
+                Local,int(Quiet),GetVelocity().Size2D(),Drain,Shown);
+        }
         if (!Timing && Local%2==0 && !Rescue && (!Timeout || Local<150))
         {
-            const int Index=(Side ? 390 : Timeout ? 270 : Shot*90)+Local-30;
+            const int Index=(Brake ? 480 : Side ? 390 : Timeout ? 270 : Shot*90)+Local-30;
             FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
                 FString::Printf(TEXT("Feimo/Feimo_%04d.png"),Index/2),false,false);
         }

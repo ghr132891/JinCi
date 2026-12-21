@@ -798,6 +798,9 @@ def inspect_bank(log, *, huitan=None, split=False, travel=False, xilan=False, ch
     require(not yingbo or qingwu,"映波缺少轻舞风纹")
     pond=YINGBO_POND if yingbo else QINGWU_POND if qingwu else XILAN_POND if xilan else HUITAN_POND if huitan else POND
     expected_water=YINGBO if yingbo else QINGWU if qingwu else XILAN if xilan else HUITAN
+    if yingbo and 'JC_HUITAN material=M_HuitanSteps_Zhaojie ' in log:
+        require('-JinCiOldZhaojie' not in log,'照阶回退无效')
+        expected_water=expected_water.replace('M_HuitanSteps','M_HuitanSteps_Zhaojie')
     require(not chuiman or (split and xilan),"垂蔓缺少分岸或细澜")
     crest=re.findall(r"\bJC_WANGCHI [^\r\n]+",log)
     require(crest==(['JC_WANGCHI mesh=SM_WangchiBank wet=1 cast=1 collision=0']*(len(parts)//4) if wangchi else []),
@@ -1021,6 +1024,7 @@ def inspect_fengsui(name,log, *, enabled=True, travel=False):
 
 
 def inspect_yuanjie(name,log):
+    near='HuitanSteps_Zhaojie' if 'JC_HUITAN material=M_HuitanSteps_Zhaojie ' in log else 'HuitanSteps'
     # The two keyboard routes enter from the hall, cross the warning band
     # on foot, fall in and return to the hall. No far material during a wake.
     far=False
@@ -1029,7 +1033,7 @@ def inspect_yuanjie(name,log):
     for record in re.findall(r"\bJC_(?:YUANJIE|TABO) [^\r\n]+",log):
         if record.startswith("JC_YUANJIE "):
             if far:
-                require(re.fullmatch(r"JC_YUANJIE far=0 material=MID_M_HuitanSteps_\d+ wake=[01]",record),
+                require(re.fullmatch(rf"JC_YUANJIE far=0 material=MID_M_{near}_\d+ wake=[01]",record),
                         f"{name} 浅水未恢复近景折射")
             else:
                 require(record=="JC_YUANJIE far=1 material=M_YuanjieSteps wake=0",

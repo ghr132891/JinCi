@@ -41,6 +41,9 @@
 | 湿印 石阶湿脚印 出水脚印 | 查找高水位返阶的脚底落点、踏面裁切与鞋底水迹材质 | `Art/Detail.md#1.208 湿印 · 鱼沼返阶` `Source/JinCi/Shiyin.cpp` `Tools/shiyin_import.py` | 内部 |
 | 返阶提示 重新靠水 上岸提示 | 核对离开深水、上岸与折返警告的切换条件 | `Source/JinCi/Shiyin.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_pond.cpp` | 内部 |
 | 湿印复测 上岸复拍 | 同机位验证东阶、西阶、慢行和折返的脚印、提示及帧耗 | `Tools/shiyin_study.sh` `Tools/shiyin_check.py` | 内部 |
+| 照阶 水下石阶 踏面焦散 水下透光 | 核对鱼沼近阶透光、踏面与立面光纹及退水遮挡 | `Art/Detail.md#1.216 照阶 · 鱼沼水下石阶` `Tools/zhaojie_import.py` `Tools/qianjie_import.py` | 内部 |
+| 入水距离 深水预警 浅水折返 | 核查高水位进阶预警、Ctrl 缓行与浅水折返提示 | `Source/JinCi/Zhaojie.h` `Source/JinCi/Court.cpp` `Source/JinCi/Shiyin.h` | 内部 |
+| 照阶复测 浅阶停步 | 同路线核查缓行松键、浅水折返、深水救援、退水和帧耗 | `Tools/feimo_study.sh` `Tools/feimo_check.py` `Prep/UE59/test_zhaojie.cpp` | 内部 |
 | 分水 深水水线 贴身尾波 | 定位高水位接触暗部、迎水亮边和折返时留在原处的波纹 | `Art/Detail.md#1.215 分水 · 鱼沼深水返阶` `Source/JinCi/Feimo.cpp` `Tools/fenshui_import.py` | 内部 |
 | 返阶距离 侧视返阶 | 核对由键位和镜头朝向推算的剩余米数、停步与退水清除 | `Source/JinCi/Fenshui.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_fenshui.cpp` | 内部 |
 | 分水复测 贴身水线验收 | 复拍东西两阶、侧视与停步，核对水线、救援和帧耗 | `Tools/feimo_study.sh` `Tools/feimo_check.py` `Content/Yingbo/M_FenshuiEdge.uasset` | 内部 |

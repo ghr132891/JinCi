@@ -8,6 +8,7 @@
 #include "CypressSites.h"
 #include "GardenLife.h"
 #include "GardenEdition.h"
+#include "Zhaojie.h"
 #include "BridgeGuide.h"
 #include "DistantRange.h"
 #include "TempleWalk.h"
@@ -949,7 +950,10 @@ void ACourtRunner::BeginPlay()
                         Calm=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Huitan/M_HuitanPool.M_HuitanPool"));
                         Wake=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Huitan/M_HuitanWake.M_HuitanWake"));
                     }
-                    auto* Steps=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Huitan/M_HuitanSteps.M_HuitanSteps"));
+                    UMaterialInterface* Steps=nullptr;
+                    if (JinCiGarden::Variant().Zhaojie)
+                        Steps=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Yingbo/M_HuitanSteps_Zhaojie.M_HuitanSteps_Zhaojie"));
+                    if (!Steps) Steps=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Huitan/M_HuitanSteps.M_HuitanSteps"));
                     if (Calm && Wake && Steps)
                     {
                         Spring=Calm;
@@ -2241,7 +2245,24 @@ FString ACourtRunner::Prompt() const
     case Action::Enter: return Won ? TEXT("E    回望莲座  ·  独立重演") : TEXT("E    进入圣母殿");
     default:
         if (Shoes.Returning && WaterContact.Warning)
+        {
+            if (JinCiGarden::Variant().Zhaojie && !Pad.UsingPad && !Shoes.FromDeep)
+                return WaterContact.Wading ? TEXT("浅水折返  ·  沿石阶上岸") : TEXT("已回到岸上");
             return WaterContact.Wading ? TEXT("已离开深水  ·  沿石阶上岸") : TEXT("已上岸  ·  深水计时解除");
+        }
+        if (JinCiGarden::Variant().Zhaojie && !Pad.UsingPad && !WalkIn && !Hall && !Gallery &&
+            StairWater.Num()==2 && (Progress.Phase==PondPhase::Flooded || Progress.Phase==PondPhase::CrossingOpen) &&
+            GetCharacterMovement()->IsMovingOnGround())
+        {
+            const auto P=GetActorLocation(),V=GetVelocity();
+            const int Gap=Zhaojie::Approach(P.X,P.Y,P.Z,V.X,V.Y,WaterContact.Warning);
+            if (Gap>=0)
+            {
+                const TCHAR* Tip=Quiet || WaterContact.Wading ? TEXT("限 3 秒") : TEXT("限 3 秒  ·  Ctrl 缓行");
+                if (!Gap) return FString::Printf(TEXT("前方深水 <0.1 m  ·  %s"),Tip);
+                return FString::Printf(TEXT("前方深水 %.1f m  ·  %s"),Gap*.1,Tip);
+            }
+        }
         return WaterContact.Warning ? TEXT("前方深水  ·  入水后 3 秒内离开") : FString{};
     }
 }
@@ -8278,7 +8299,8 @@ void ACourtHUD::DrawHUD()
     if (!Prompt.IsEmpty())
     {
         const bool Escape=R->Wet>0 && !R->Pad.UsingPad && JinCiGarden::Variant().Feimo;
-        const float Half=Escape ? (JinCiGarden::Variant().Fenshui ? 233.f : 202.f) : 174.f;
+        const bool Approach=JinCiGarden::Variant().Zhaojie && Prompt.StartsWith(TEXT("前方深水 ")) && Prompt.Contains(TEXT(" m "));
+        const float Half=Escape ? (JinCiGarden::Variant().Fenshui ? 233.f : 202.f) : Approach ? 228.f : 174.f;
         Box(W/2-Half,H*.755f,2*Half,48,Ink);
         if (Escape) Gauge(W/2-Half+12,H*.755f+42,2*Half-24,1.f-R->Wet/3.f,Red);
         Text(Prompt,W/2,H*.755f+10,R->Wet>0 ? Red : Gold,1.43f,true);

@@ -14,7 +14,7 @@ namespace JinCi
         FSiltTrail Trail;
         FStone Stones[FSiltTrail::Count]{};
         float Water=0,Tide=125;
-        bool Returning=false;
+        bool Returning=false,FromDeep=false;
         int Side=0;
         // The shallow canals share the mesh, but one ankle may stay dry.
         bool Avenue=false;
@@ -67,7 +67,7 @@ namespace JinCi
             if (Side && Side!=Bank) { *this=FShiyin{}; }
             if (std::abs(Y)>420 || Edge<2400 || Edge>4800)
             {
-                Returning=false;
+                Returning=FromDeep=false;
                 Water=0;
                 return;
             }
@@ -78,9 +78,12 @@ namespace JinCi
                 Water=1;
             }
             else Water=std::max(0.f,Water-Dt*.47f);
-            if (!Warning || Out< -25. || Wet) Returning=false;
+            if (!Warning || Out< -25. || Wet) Returning=FromDeep=false;
             else if ((WasWet || (Shallow && Out>25.)) && Edge>=3000. && Edge<3250.)
+            {
+                if (!Returning) FromDeep=WasWet;
                 Returning=true;
+            }
         }
         bool Active() const { return Water>0 || Trail.Active(); }
     };
