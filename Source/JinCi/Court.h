@@ -124,6 +124,7 @@ private:
 #if !UE_BUILD_SHIPPING
     void YinpuRoute(float Dt);
     void GuosunRoute(float Dt);
+    void MingliangRoute(float Dt);
     void SprayRoute(float Dt);
     void PrintRoute(float Dt);
 #endif
@@ -152,6 +153,10 @@ private:
     TWeakObjectPtr<UPrimitiveComponent> JumpTrim;
     bool MissedGap=false;
     void InstallJumpTrim();
+    TWeakObjectPtr<UProceduralMeshComponent> CrossTimber;
+    void InstallCrossTimber();
+    void RefreshCrossTimber();
+    FString CrossingGoal() const;
     FString RoofGoal() const;
     void InstallSilkGuide();
     void InstallWindSigns(FVector SouthEye,FVector UpperEye);

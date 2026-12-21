@@ -19,7 +19,7 @@ case "$2" in
 esac
 for run in "${runs[@]}"; do
     if pgrep -x UnrealEditor >/dev/null; then echo "Editor already running"; exit 1; fi
-    args=(-JinCiProof -JinCiGuosunStudy "-UserDir=$base/$run")
+    args=(-JinCiProof -JinCiOldMingliang -JinCiGuosunStudy "-UserDir=$base/$run")
     if [[ $series == Langbai ]]; then
         args+=(-JinCiLangbaiStudy)
         if [[ $run == Base* || $run == before ]]; then args+=(-JinCiOldLangbaiTrees); fi

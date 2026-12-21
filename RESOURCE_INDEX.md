@@ -41,6 +41,9 @@
 | 湿印 石阶湿脚印 出水脚印 | 查找高水位返阶的脚底落点、踏面裁切与鞋底水迹材质 | `Art/Detail.md#1.208 湿印 · 鱼沼返阶` `Source/JinCi/Shiyin.cpp` `Tools/shiyin_import.py` | 内部 |
 | 返阶提示 重新靠水 上岸提示 | 核对离开深水、上岸与折返警告的切换条件 | `Source/JinCi/Shiyin.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_pond.cpp` | 内部 |
 | 湿印复测 上岸复拍 | 同机位验证东阶、西阶、慢行和折返的脚印、提示及帧耗 | `Tools/shiyin_study.sh` `Tools/shiyin_check.py` | 内部 |
+| 鸣梁建模 高水横桥 铜铃 | 复查上层木板、包铜沿梁与铃坠，核对原底板和边缘碰撞 | `Art/Detail.md#1.220 鸣梁 · 高水横桥与北钟楼` `Source/JinCi/Fengsui.cpp` `Tools/build_court.py` | 内部 |
+| 横桥预警 过桥方向 退水留桥 | 核对回中方向、失足、阵卫目标切换和离桥收回 | `Source/JinCi/Mingliang.h` `Source/JinCi/Court.cpp` `Design/02-关卡与谜题.md#3　机关、水位与三处高差` | 内部 |
+| 鸣梁复测 横桥复拍 | 复测键鼠开桥、落水恢复、侧面悬铃与北台绞盘 | `Tools/mingliang_study.sh` `Tools/mingliang_check.py` `Prep/UE59/test_mingliang.cpp` | 内部 |
 | 廊柏建模 南廊柏林 分层枝梢 | 复核十二株柏树的近廊分叉、远侧折叶与材质槽 | `Art/GardenLife.md#1.219 廊柏 · 南廊树冠与乘风落点` `Tools/baixi.py` `Tools/langbai_import.py` | 内部 |
 | 廊柏复测 风眼落点 直跑偏航 | 核对原枝梢固定点、同机位柏林与键鼠偏航跑跳。两条实机脚本分别加 Langbai 和 --langbai | `Tools/langbai_fbx.py` `Tools/guosun_study.sh` `Tools/guosun_check.py` | 内部 |
 | 过榫 南廊铜羽 木廊铜包角 榫头 | 查南廊跳口铜饰、铆钉、卷叶和木面位置 | `Art/Detail.md#1.218 过榫 · 南廊跳跃与开桥` `Source/JinCi/Fengsui.cpp` `Tools/jinci_art.py` | 内部 |

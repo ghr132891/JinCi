@@ -11,6 +11,7 @@
 #include "Zhaojie.h"
 #include "Yinpu.h"
 #include "Guosun.h"
+#include "Mingliang.h"
 #include "BridgeGuide.h"
 #include "DistantRange.h"
 #include "TempleWalk.h"
@@ -551,6 +552,7 @@ void ACourtRunner::BeginPlay()
     if (Frame && Deck && JinCiGarden::Variant().Qingdai) InstallSilkGuide();
     if (Frame && Deck && JinCiGarden::Variant().Yinpu) InstallYinpu();
     if (Frame && Deck && JinCiGarden::Variant().Guosun) InstallJumpTrim();
+    if (Frame && Deck && JinCiGarden::Variant().Mingliang) InstallCrossTimber();
     if (Frame && Deck && JinCiGarden::Variant().Zhijin) InstallBridgeInlays();
     if (Hills && JinCiGarden::Variant().Lanxiu) InstallDistantRange(Hills);
     if (Frame && Doors && Orb) DressHall(Frame,Doors,Orb);
@@ -1953,9 +1955,27 @@ void ACourtRunner::Sync()
         }
         const bool IsVent = A->ActorHasTag("Vent");
         const bool Show = IsVent ? R.UpperVent : A->ActorHasTag("Door") ? !R.MainGate :
-                          (R.CrossCourt && (!R.MainGate || HoldCrossing));
+                          Mingliang::Deployed(Progress,HoldCrossing);
         A->SetActorHiddenInGame(!Show);
         A->SetActorEnableCollision(Show && !IsVent);
+    }
+    RefreshCrossTimber();
+}
+
+void ACourtRunner::RefreshCrossTimber()
+{
+    if (auto* Timber=CrossTimber.Get())
+    {
+        const bool Show=!WalkIn && !Hall && !Gallery && !Depth() && Mingliang::Deployed(Progress,HoldCrossing);
+        if (Timber->IsVisible()!=Show)
+        {
+            Timber->SetVisibility(Show);
+#if !UE_BUILD_SHIPPING
+            if (Testing || Capturing)
+                UE_LOG(LogTemp,Display,TEXT("JC_MINGLIANG_SHOW visible=%d phase=%d held=%d"),
+                    int(Show),int(Progress.Phase),int(HoldCrossing));
+#endif
+        }
     }
 }
 
@@ -2534,6 +2554,112 @@ FString ACourtRunner::RoofGoal() const
     }
 }
 
+#if !UE_BUILD_SHIPPING
+void ACourtRunner::MingliangRoute(float Dt)
+{
+    const int Frame=TestInput++;
+    const int Shot=Frame<440 ? 0 : Frame<630 ? 1 : Frame<810 ? 2 : 3;
+    const int Step=Frame-(Shot==0 ? 0 : Shot==1 ? 440 : Shot==2 ? 630 : 810);
+    static const bool Timing=FParse::Param(FCommandLine::Get(),TEXT("JinCiMingliangTiming"));
+    auto* PC=CastChecked<APlayerController>(Controller);
+    if (Frame>=1070)
+    {
+        UE_LOG(LogTemp,Display,TEXT("JC_MINGLIANG_END steps=1070"));
+        FPlatformMisc::RequestExit(false);
+        return;
+    }
+    if (!Step)
+    {
+        ReturnToStart(true);
+        PC->SetViewTarget(this);
+        if (Shot)
+        {
+            Apply(Progress,PondAction::SouthMechanism);
+            if (Shot==3) { Bells[0].Clean(100); Bells[1].Clean(100); }
+            Sync();
+        }
+        SetActorLocationAndRotation({300.,Shot==3 ? 3500. : Shot==1 ? -1090. : -3500.,1000.},
+            FRotator(0,90,0),false,nullptr,ETeleportType::TeleportPhysics);
+        PC->SetControlRotation(FRotator(-18.,Shot==3 ? -90. : 90.,0));
+        if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=Shot!=2;
+    }
+    if (Shot==2)
+    {
+        const double T=FMath::SmoothStep(20.,179.,double(Step));
+        const FVector Lens(995.-T*247.,-1622.+T*415.,1160.-T*471.),Point(510.,-1000.,894.-T*91.);
+        if (!Step) ArtCamera(Lens,Point,47);
+        else if (auto* Cam=Cast<ACameraActor>(PC->GetViewTarget()))
+            Cam->SetActorLocationAndRotation(Lens,(Point-Lens).Rotation());
+    }
+    if (Shot==1 && (Step==55 || Step==68)) PC->SetControlRotation(FRotator(-27.,Step==55 ? -90. : 90.,0));
+    if (Step>=30 && Shot!=2) Controls(*PC,Dt);
+    auto Key=[&](FKey K,int Start,int End)
+    {
+        if (Step==Start || Step==End)
+            PC->InputKey(FInputKeyEventArgs::CreateSimulated(K,Step==Start ? IE_Pressed : IE_Released,Step==Start ? 1.f : 0.f));
+    };
+    if (Shot==0)
+    {
+        Key(EKeys::E,35,36);
+        Key(EKeys::W,60,403);
+    }
+    if (Shot==1)
+    {
+        Key(EKeys::A,31,45);
+        Key(EKeys::D,72,86);
+        Key(EKeys::A,102,131);
+        Key(EKeys::R,166,167);
+    }
+    if (Shot==3)
+    {
+        Key(EKeys::E,35,36);
+        Key(EKeys::W,40,107);
+        Key(EKeys::S,163,230);
+    }
+    if (Step<30) return;
+    const FVector P=GetActorLocation(),Eye=PC->PlayerCameraManager->GetCameraLocation();
+    int Solid=0,Strips=0;
+    for (auto Ref:Linked)
+    {
+        auto* Bridge=Cast<AStaticMeshActor>(Ref.Get());
+        if (!Bridge || !Bridge->ActorHasTag(TEXT("Crosswalk"))) continue;
+        auto* Part=Bridge->GetStaticMeshComponent();
+        Solid+=int(Part->IsQueryCollisionEnabled() && Bridge->GetActorEnableCollision());
+        Strips+=int(Bridge->GetActorScale3D().X<1. && Part->IsVisible() && !Bridge->IsHidden());
+    }
+    UE_LOG(LogTemp,Display,TEXT("JC_MINGLIANG_RUN shot=%d step=%d p=%.2f,%.2f,%.2f eye=%.2f,%.2f,%.2f yaw=%.1f floor=%d phase=%d held=%d deck=%d stripes=%d trim=%d wet=%.3f bells=%d goal=%s hint=%s"),
+        Shot,Step,P.X,P.Y,P.Z,Eye.X,Eye.Y,Eye.Z,PC->GetControlRotation().Yaw,
+        int(GetCharacterMovement()->IsMovingOnGround()),int(Progress.Phase),int(HoldCrossing),Solid,Strips,
+        int(CrossTimber.IsValid() && CrossTimber->IsVisible()),Wet,Remaining(),*Objective(),*Prompt());
+    if (!Timing && Step%2==0)
+    {
+        const int I=(Shot==0 ? 0 : Shot==1 ? 205 : Shot==2 ? 285 : 360)+(Step-30)/2;
+        FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+            FString::Printf(TEXT("Mingliang/Mingliang_%04d.png"),I),false,false);
+    }
+}
+#endif
+
+FString ACourtRunner::CrossingGoal() const
+{
+    const auto P=GetActorLocation();
+    if (Wet>0.) return TEXT("深水  ·  按 R 回南台");
+    const auto Tip=Mingliang::Read(P.X,P.Y,P.Z,GetVelocity().X,Controller->GetControlRotation().Yaw,
+        GetCharacterMovement()->IsMovingOnGround());
+    static const TCHAR* Keys[]={TEXT("W"),TEXT("W+D"),TEXT("D"),TEXT("S+D"),
+        TEXT("S"),TEXT("S+A"),TEXT("A"),TEXT("W+A")};
+    switch (Tip.What)
+    {
+        case Mingliang::Signal::CentreLine: return FString::Printf(TEXT("北钟楼  ·  按 %s 对准桥心"),Keys[Tip.Key]);
+        case Mingliang::Signal::Edge: return FString::Printf(TEXT("临水桥沿  ·  按 %s 回中"),Keys[Tip.Key]);
+        case Mingliang::Signal::Fall: return TEXT("离开横桥  ·  按 R 回南台");
+        case Mingliang::Signal::North:
+            if (Tip.Key<0) return FString::Printf(TEXT("北钟楼 %.1f m  ·  对准桥心"),Tip.Metres);
+            return FString::Printf(TEXT("北钟楼 %.1f m  ·  按 %s"),Tip.Metres,Keys[Tip.Key]);
+        default: return {};
+    }
+}
+
 FString ACourtRunner::Objective() const
 {
     if (WalkIn) return ApproachGoal();
@@ -2573,10 +2699,17 @@ FString ACourtRunner::Objective() const
         }
         return TEXT("从左侧青色风场上廊");
     case PondPhase::CrossingOpen:
+        if (CrossTimber.IsValid() && !Pad.UsingPad && Controller && !Hall && !Depth())
+        {
+            const auto Goal=CrossingGoal();
+            if (!Goal.IsEmpty()) return Goal;
+        }
         if (!Remaining()) return TEXT("靠近钟楼绞盘放水");
         return FString::Printf(TEXT("北钟楼  ·  解开两座阵卫    %d / 2"),2-Remaining());
     case PondPhase::Draining: return TEXT("飞梁出水");
     default:
+        if (HoldCrossing && CrossTimber.IsValid() && !Pad.UsingPad && !Hall)
+            return GetActorLocation().Y>=0 ? TEXT("先回北台  ·  离桥即收") : TEXT("先回南台  ·  离桥即收");
         switch (Depth())
         {
         case 1: return Puzzle.Aligned() ? TEXT("中央祭坛下行   /   原路回桥") : TEXT("依壁画转动四尊兽首");
@@ -2646,6 +2779,7 @@ void ACourtRunner::RitualPieces()
 
 void ACourtRunner::UpdatePieces()
 {
+    RefreshCrossTimber();
     if (auto* Trim=JumpTrim.Get())
     {
         const bool Show=!WalkIn && !Hall && !Gallery && !Depth();
@@ -4519,6 +4653,8 @@ void ACourtRunner::TakeProof(float Dt)
     }
     static const bool ShiyinStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiShiyinStudy"));
     if (ShiyinStudy) { PrintRoute(Dt); return; }
+    static const bool MingliangStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiMingliangStudy"));
+    if (MingliangStudy) { MingliangRoute(Dt); return; }
     static const bool GuosunStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiGuosunStudy"));
     if (GuosunStudy) { GuosunRoute(Dt); return; }
     static const bool YinpuStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiYinpuStudy"));

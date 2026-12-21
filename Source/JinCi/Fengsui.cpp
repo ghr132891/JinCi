@@ -700,3 +700,167 @@ void ACourtRunner::InstallJumpTrim()
     UE_LOG(LogTemp,Display,TEXT("JC_GUOSUN material=%s leaves=%d tris=%d collision=%d"),
         *Brass->GetName(),Leaves,G.S.ProcIndexBuffer.Num()/3,int(Trim->GetCollisionEnabled()));
 }
+
+// The retractable high-water crossing is distinct from the stone bridge
+// below. Keep the map's slab, both edge colliders and their original shadows.
+void ACourtRunner::InstallCrossTimber()
+{
+    using namespace WindEye;
+    TArray<UStaticMeshComponent*> Stripes;
+    int Slabs=0;
+    for (auto Ref:Linked)
+    {
+        auto* Actor=Cast<AStaticMeshActor>(Ref.Get());
+        if (!Actor || !Actor->ActorHasTag(TEXT("Crosswalk"))) continue;
+        auto* Part=Actor->GetStaticMeshComponent();
+        const auto P=Actor->GetActorLocation(),S=Actor->GetActorScale3D();
+        if (!Part || !Part->GetStaticMesh() || Part->GetStaticMesh()->GetName()!=TEXT("Cube") ||
+            !Actor->GetActorRotation().IsNearlyZero()) return;
+        if (P.Equals({300.,0.,867.5},.1) && S.Equals({5.1,60.,.65},.001)) ++Slabs;
+        else if (FMath::Abs(FMath::Abs(P.X-300.)-240.)<.1 && FMath::Abs(P.Y)<.1 &&
+            FMath::Abs(P.Z-900.)<.1 && S.Equals({.2,60.,.18},.001)) Stripes.Add(Part);
+    }
+    if (Slabs!=1 || Stripes.Num()!=2) return;
+    auto* Timber=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Detail/Materials/M_Carved.M_Carved"));
+    auto* Metal=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Fengsui/M_Fengsui.M_Fengsui"));
+    if (!Timber || !Metal) return;
+    FWeave Boards,Copper;
+    FRandomStream R(220680);
+    const FLinearColor Oak(.243,.098,.046),Lacquer(.173,.042,.019),Shade(.039,.021,.012),
+        Bronze(.315,.149,.048),Rim(.69,.398,.125),Moss(.061,.139,.118),Jade(.048,.32,.252);
+    auto Plate=[&](FVector P,FLinearColor C,uint8 Kind=38){
+        Copper.Put(P,C,Kind,{(P.X+P.Z*.4)/87.,(P.Y-P.Z*.67)/87.});
+    };
+    auto Pin=[&](double X,double Y,double Z,double Size){
+        Copper.Grid(3,8,[&](double U,double V){
+            const double D=Size*(.04+.96*U);
+            Plate({X+D*FMath::Cos(Circle*V),Y+D*FMath::Sin(Circle*V),Z+Size*(.41-.47*U*U)},
+                U>.9 ? Shade : U>.5 ? Bronze : Rim,76);
+        });
+    };
+    // Timber has longitudinal fibres in V. Offset each board independently
+    // and let the traffic polish the centre, leaving dirt along both edges.
+    for (int I=0;I<120;++I)
+    {
+        const double Y=-2975.+I*50.,Seed=R.FRand(),Knot=R.FRand(),H=1.56+.58*R.FRand();
+        const float Age=.73f+.34f*R.FRand();
+        Boards.Grid(6,4,[&](double U,double V){
+            const double X=300.+(U-.5)*508.;
+            const double D=V==0 ? -24.77 : V==1 ? 24.77 : (V-.5)*92.;
+            const double Edge=FMath::Abs(2.*U-1.);
+            const bool Seam=V==0 || V==1;
+            const double Top=Seam ? 900.06 : 900.+H+.25*FMath::Cos(Seed*10.+U*5.+V);
+            const float Wear=1.08f-.41f*Edge*Edge+.055f*FMath::Sin(X*.05+D*.4);
+            Boards.Put({X,Y+D,Top},Seam ? Shade : Oak*(Age*Wear),255,{Seed-D/145.,Knot+X/282.});
+        });
+        for (int J : {-1,1})
+        {
+            const double X=300.+J*(211.+R.FRand()*5.);
+            Pin(X,Y,902.25,2.24);
+            if (R.FRand()<.52)
+            {
+                const double L=34.+59.*R.FRand(),Split=6.*R.FRand()-3.;
+                Copper.Grid(3,2,[&](double U,double V){
+                    Plate({X-J*U*L,Y+Split*U+1.3*FMath::Sin(6.*U)+J*(.5-V)*(1.76-1.7*U),902.54},
+                        Shade,0);
+                });
+            }
+        }
+    }
+    // Low edge beams, no waist-high false rail. Each six metre length is
+    // scarfed under a wrap. The old bright long yellow guides are hidden last.
+    for (int J : {-1,1})
+    {
+        const double Axis=300.+240.*J;
+        for (int I=0;I<10;++I)
+        {
+            const double Base=-3000.+I*600.;
+            const float Age=.85f+.22f*R.FRand();
+            Boards.Grid(6,3,[&](double U,double V){
+                const double Xs[]={-14.,-14.,-11.,0.,11.,14.,14.};
+                const double Zs[]={898.,910.,913.,913.6,913.,910.,898.};
+                const int K=FMath::RoundToInt(U*6.);
+                Boards.Put({Axis+Xs[K],Base+.4+599.2*V,Zs[K]},Lacquer*(Age*(K==3 ? 1.42f : K%6 ? 1.f : .48f)),
+                    255,{U*.29+I*.33,V*2.17});
+            });
+            for (int L : {-1,1})
+                Copper.Grid(2,1,[&](double U,double V){
+                    Plate({Axis+L*9.+(U-.5)*2.35,Base+.5+599.*V,913.55+.52*FMath::Sin(UE_DOUBLE_PI*U)},
+                        U==.5 ? Rim : Bronze,76);
+                });
+            for (int K=0;K<3;++K)
+            {
+                const double Y=Base+200.*K+(I==0 && K==0 ? 19. : 0.);
+                const double W=K ? 7.5 : 18.;
+                Copper.Grid(6,4,[&](double U,double V){
+                    const double Xs[]={-15.,-15.,-12.,0.,12.,15.,15.};
+                    const double Zs[]={901.,911.,914.8,915.2,914.8,911.,901.};
+                    const int N=FMath::RoundToInt(U*6.);
+                    Plate({Axis+Xs[N],Y+(2.*V-1.)*W,Zs[N]},V==0 || V==1 ? Rim : Moss);
+                });
+                Pin(Axis,Y,915.15,K ? 3. : 4.8);
+            }
+            // The return of each cast bracket laps the side of the bearer.
+            Copper.Grid(4,4,[&](double U,double V){
+                const double Z=833.+70.*U,W=16.+14.*U;
+                Plate({300.+J*(255.6+1.6*FMath::Sin(UE_DOUBLE_PI*U)),Base+300.+J*(1.-2.*V)*W,Z},
+                    V==0 || V==1 || U==1 ? Rim : Bronze);
+            });
+        }
+    }
+    // Projecting transverse ties with paired finials. A bell hangs clear
+    // of the fascia at each ten metre joint, visible from the lower bank.
+    for (int I=-2;I<=2;++I)
+    {
+        const double Y=I*1000.;
+        Boards.Grid(1,4,[&](double U,double V){
+            const int K=FMath::RoundToInt(V*4);
+            const double Dy[]={-17.,-17.,17.,17.,-17.},Z[]={805.,845.,845.,805.,805.};
+            Boards.Put({-5.+610.*U,Y+Dy[K],Z[K]},Lacquer,255,{V,U*2.55});
+        });
+        for (int J : {-1,1})
+        {
+            const double X=300.+J*283.;
+            Copper.Grid(1,1,[&](double U,double V){
+                Plate({300.+J*305.2,Y+J*(U-.5)*34.,805.+40.*V},Bronze);
+            });
+            Copper.Grid(12,12,[&](double U,double V){
+                const double Z[]={747.,750.,751.,756.,758.,761.,764.,783.,790.,794.,795.,802.,807.};
+                const double Radius[]={.2,4.,4.,2.,14.,15.,12.,9.,6.,2.,3.,2.,2.};
+                const int K=FMath::RoundToInt(U*12.);
+                const double A=-Circle*V;
+                const auto Dye=K==5 || K==8 || K==1 ? Rim : K==4 || K>9 ? Shade : Moss;
+                Plate({X+FMath::Cos(A)*Radius[K],Y+FMath::Sin(A)*Radius[K],Z[K]},Dye);
+            });
+            // Paired feathers point towards the bell tower without covering
+            // the central travel line. The middle pair holds a jade spine.
+            for (int L=0;L<3;++L)
+                Copper.Grid(8,4,[&](double U,double V){
+                    const double Q=2.*V-1.,W=.7+7.*FMath::Sin(UE_DOUBLE_PI*U);
+                    Plate({300.+J*(195.-U*82.)-Q*W,Y-47.+U*78.+L*19.-J*Q*W,
+                        902.65+(1.-Q*Q)*1.38},V==0 || V==1 ? Shade : V==.5 ? (L==1 ? Jade : Rim) : Moss,
+                        L==1 && V==.5 ? 112 : 38);
+                });
+        }
+    }
+    auto* Skin=NewObject<UProceduralMeshComponent>(this);
+    Skin->SetupAttachment(RootComponent);
+    Skin->SetAbsolute(true,true,true);
+    Skin->SetWorldLocation(FVector::ZeroVector);
+    Skin->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Skin->SetCanEverAffectNavigation(false);
+    Skin->SetGenerateOverlapEvents(false);
+    Skin->SetCastShadow(false);
+    Skin->SetVisibility(false);
+    Skin->SetMaterial(0,Timber);
+    Skin->SetMaterial(1,Metal);
+    Skin->SetProcMeshSection(0,Boards.S);
+    Skin->SetProcMeshSection(1,Copper.S);
+    Skin->RegisterComponent();
+    if (!Skin->IsRegistered()) return;
+    CrossTimber=Skin;
+    for (auto* Part:Stripes) Part->SetVisibility(false);
+    UE_LOG(LogTemp,Display,TEXT("JC_MINGLIANG boards=120 bells=10 tris=%d timber=%s bronze=%s collision=%d"),
+        (Boards.S.ProcIndexBuffer.Num()+Copper.S.ProcIndexBuffer.Num())/3,
+        *Timber->GetName(),*Metal->GetName(),int(Skin->GetCollisionEnabled()));
+}
