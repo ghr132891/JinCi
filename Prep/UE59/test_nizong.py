@@ -1,4 +1,5 @@
-"""The exposed-bed graph shares the archived arch and silt layout."""
+"""Wet stone and exposed silt share foot contacts but dry at different rates."""
+import ast
 from pathlib import Path
 import sys
 import unittest
@@ -32,4 +33,16 @@ class NizongTest(unittest.TestCase):
             self.assertIn(f'TEXT("{name}")',runtime)
             self.assertIn(name.encode(),bed)
         self.assertIn('smoothstep(.44,1.48,age)',nizong.contact)
-        self.assertIn('>=1.48f',header)
+        self.assertIn('float Lifetime=1.48f',header)
+        self.assertIn('(M.Age+=Dt)>=Lifetime',header)
+        self.assertIn('Trail.Tick(Dt);',runtime)
+
+    def test_wet_stone_material(self):
+        script=ast.parse((ROOT/'Tools/shiyin_import.py').read_text())
+        film=next(ast.literal_eval(n.value) for n in script.body if isinstance(n,ast.Assign)
+                  and getattr(n.targets[0],'id',None)=='film')
+        self.assertIn(film.encode(),(ROOT/'Content/Yingbo/M_ShiyinStep.uasset').read_bytes())
+        self.assertIn('+DirectoriesToAlwaysCook=(Path="/Game/Yingbo")',
+                      (ROOT/'Config/DefaultGame.ini').read_text().splitlines())
+        self.assertIn('/Game/Yingbo/M_ShiyinStep.M_ShiyinStep',
+                      (ROOT/'Source/JinCi/Shiyin.cpp').read_text())

@@ -39,6 +39,8 @@ class IndexTest(unittest.TestCase):
             ("听秋复测", "tingqiu_check.py"),
             ("鱼沼水花", "Feimo.cpp"), ("飞沫复测", "feimo_check.py"),
             ("深水返阶", "Feimo.h"),
+            ("石阶湿脚印", "Shiyin.cpp"), ("湿印复测", "shiyin_check.py"),
+            ("上岸提示", "Shiyin.h"),
             ("桥心安全点", "Expedition.cpp"),
             ("池底足迹", "SiltTrail.h"), ("泥踪复测", "nizong_check.py"),
             ("树干穿模", "TempleWalk.cpp"), ("泉柏复测", "quanbai_check.py"),

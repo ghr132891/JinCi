@@ -2,6 +2,7 @@
 #include "../../Source/JinCi/BridgeGuide.h"
 #include "../../Source/JinCi/PondWake.h"
 #include "../../Source/JinCi/SiltTrail.h"
+#include "../../Source/JinCi/Shiyin.h"
 #include <cstdio>
 using namespace JinCi;
 using A = PondAction;
@@ -11,6 +12,32 @@ using P = PondPhase;
 int main()
 {
     int checks = 0;
+    for (int Side : {-1,1})
+    {
+        FShiyin S;
+        S.Advance(.03f,Side*3300,0,-Side*360,false,false,false,true);
+        CHECK(!S.Returning && !S.Active());
+        S.Advance(.03f,Side*3125,0,-Side*360,false,false,true,true);
+        CHECK(!S.Returning && S.Water==1);
+        S.Advance(.03f,Side*2970,0,-Side*240,false,true,false,false);
+        CHECK(!S.Returning && S.Water==1);
+        S.Advance(.03f,Side*3010,0,Side*240,true,false,true,true);
+        CHECK(S.Returning && S.Water==1);
+        S.Advance(.1f,Side*3300,0,Side*240,false,false,false,true);
+        CHECK(S.Returning && S.Water>.9f && S.Water<1);
+        CHECK(S.Trail.Plant(1,true,Side*3300,0,0)==0);
+        S.Advance(0,Side*3300,0,-Side*240,false,false,false,true);
+        CHECK(S.Returning && S.Trail.Marks[0].Age==0);
+        S.Advance(.03f,Side*3290,0,-Side*240,false,false,false,true);
+        CHECK(!S.Returning && S.Active());
+        S.Advance(2.2f,Side*3510,0,0,false,false,false,false);
+        CHECK(!S.Returning && S.Water==0 && S.Trail.Active());
+        S.Advance(1.4f,Side*3510,0,0,false,false,false,false);
+        CHECK(!S.Active());
+        S.Advance(.03f,Side*3010,0,Side*240,true,false,true,true);
+        S.Advance(.03f,-Side*3300,0,0,false,false,false,true);
+        CHECK(!S.Returning && !S.Active());
+    }
     {
         FSiltTrail T;
         CHECK(!T.Active());

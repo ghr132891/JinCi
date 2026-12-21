@@ -2,6 +2,41 @@
 
 UE 5.9 直接打开 `/Game/Maps/L_JinCi_Detail`。建筑、美术材质和新增贴图在 `/Game/Detail`，沿用的青瓦、木纹、石材等贴图在 `/Game/Courtyard/Textures`。保留这两个目录。初版建筑、材质版和白盒地图可以单独打开。
 
+## 1.208 湿印 · 鱼沼返阶
+
+原来从深水退到石阶时，即使计时已经清零，玩家还会短暂看到「前方深水」。现在西阶和东阶分两步提示。回到浅阶时显示「已离开深水」，踏上干石后显示「已上岸」。折返朝水面移动立即恢复警告。仍按原来的三秒规则处理深水，机关交互优先于岸边提示。
+
+- [返阶状态](../Source/JinCi/Shiyin.h)沿用鱼沼的深浅水判定。鞋底离水约两秒后不再留下新痕迹。复用退水泥地的六枚足迹槽，水印最多保留 3.6 秒，泥地仍为 1.48 秒。暂停冻结，重置清除，不写入旅程。
+- [踏面投射](../Source/JinCi/Shiyin.cpp)读取左右脚动画的落点与朝向，向下检测水线以上的平整石面。遇到台阶高差沿 X 轴二分五次，把水印限制在同一级踏面。仅适用于当前朝向的两处石阶。静止、腾空和闪避时不盖新印。
+- [水印材质](../Tools/shiyin_import.py)以鞋跟、足弓和前掌的轮廓计算局部压暗、边缘碎光和水珠。一个半透明无光照网格最多 12 个三角形，不参与投影、碰撞或导航。亮边近似反光，未改变石面粗糙度、摩擦或角色衣料。
+
+### 湿印复测
+
+在项目根目录用 UE 5.9 Mac 开发版和带 NumPy、Pillow 的 Python 顺序运行。每次换新目录名。第一条编辑器命令只读检查[材质](../Content/Yingbo/M_ShiyinStep.uasset)，仅在缺件时追加 `-JinCiShiyinApply` 创建，随后去掉参数回读。开发版加 `-JinCiOldShiyin` 可恢复原提示并关闭水印，保留飞沫。
+
+```bash
+ED="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+"$ED" "$PWD/JinCi.uproject" -JinCiDetail -run=pythonscript -script="$PWD/Tools/shiyin_import.py" -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+bash Tools/jinci.sh build
+bash Tools/shiyin_study.sh Keys01 keys
+python3 -B Tools/shiyin_check.py Saved/Shiyin/Keys01 keys
+bash Tools/shiyin_study.sh Pair01 views
+python3 -B Tools/shiyin_check.py Saved/Shiyin/Pair01 views
+bash Tools/shiyin_study.sh Time01 timing
+python3 -B Tools/shiyin_check.py Saved/Shiyin/Time01 timing
+```
+
+每版录制 600 帧，1280 × 800，每秒模拟 30 帧。依次从西阶退回、按 Ctrl 慢行看近景、从东阶上岸、停下再向水边折返。两版的角色位置、镜头、深浅水状态与计时逐帧一致。四次均在第 92 步脱离深水。西阶正常速度第 103 步踏上干石。四段各记录 8、3、2、3 次落印。西阶在游玩画面和近景都能看到水印，东阶跟随镜头朝向殿门，印迹在身后，东阶以落点日志和屏幕提示验收。最后一段继续模拟至第 280 步，水印已消退。
+
+Mac Metal 另测四次，关闭截图与垂直同步。每次采集 356 帧，两个镜头各比较水印可见的第 128 至 169 步。下表单位为毫秒，Tick 为游戏线程上全部 Actor 的 Tick 独占耗时中位数。两次近景 GPU P95 一高一低，短路线内未见持续回退，无法据此推断其他设备或发行包的性能。
+
+| 顺序 | 西阶 GPU 中位数 / P95 | 西阶 Tick | 近景 GPU 中位数 / P95 | 近景 Tick |
+| --- | ---: | ---: | ---: | ---: |
+| 原版 1 | 20.32 / 22.19 | 0.229 | 13.09 / 14.60 | 0.211 |
+| 湿印 2 | 20.06 / 21.34 | 0.235 | 12.82 / 14.73 | 0.215 |
+| 湿印 3 | 19.43 / 20.73 | 0.202 | 12.67 / 14.55 | 0.211 |
+| 原版 4 | 20.60 / 22.46 | 0.187 | 13.89 / 15.73 | 0.205 |
+
 ## 1.201 飞沫 · 高水位返阶
 
 从献殿走向鱼沼，水面倒映着圣母殿。以前角色从浅阶迈进深水时只有向外扩散的波纹，肩膀旁几乎看不出水被推开。沿用[鱼沼水位和岸线设计](#157-苔汀--鱼沼南岸与退水石壁)，给高水位下的东西两段石阶加上水花和返阶引导。石阶尺度和浸水限时服务于关卡。

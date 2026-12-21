@@ -17,11 +17,11 @@ namespace JinCi
             for (const auto& M:Marks) if (M.Age>=0) return true;
             return false;
         }
-        void Tick(float Dt)
+        void Tick(float Dt,float Lifetime=1.48f)
         {
             if (Dt<=0) return;
             for (auto& M:Marks)
-                if (M.Age>=0 && (M.Age+=Dt)>=1.48f) M=FStep{};
+                if (M.Age>=0 && (M.Age+=Dt)>=Lifetime) M=FStep{};
         }
         int Plant(int Foot,bool Down,float X,float Y,float Yaw)
         {

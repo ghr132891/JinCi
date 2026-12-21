@@ -18,6 +18,7 @@
 #include "PondWake.h"
 #include "Feimo.h"
 #include "SiltTrail.h"
+#include "Shiyin.h"
 #include "Court.generated.h"
 
 struct FJinCiJourneyCard
@@ -112,8 +113,13 @@ private:
     TWeakObjectPtr<class UProceduralMeshComponent> SprayMesh;
     void InstallSpray();
     void UpdateSpray(int Slot,double TideZ);
+    JinCi::FShiyin Shoes;
+    TWeakObjectPtr<UProceduralMeshComponent> Prints;
+    void InstallPrints();
+    void UpdatePrints();
 #if !UE_BUILD_SHIPPING
     void SprayRoute(float Dt);
+    void PrintRoute(float Dt);
 #endif
     TWeakObjectPtr<UStaticMeshComponent> SiltFloor;
     JinCi::FSiltTrail Trail;

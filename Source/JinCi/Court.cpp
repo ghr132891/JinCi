@@ -1,4 +1,5 @@
 #include "Court.h"
+#include "ProceduralMeshComponent.h"
 #include "InputKeyEventArgs.h"
 #include "WaterPalace.h"
 #include "RafterGallery.h"
@@ -963,7 +964,11 @@ void ACourtRunner::BeginPlay()
                     PoolSurface=Water;
                     StillPool=Spring;
                     MovingPool=UMaterialInstanceDynamic::Create(Ripples,this);
-                    if (JinCiGarden::Variant().Feimo) InstallSpray();
+                    if (JinCiGarden::Variant().Feimo)
+                    {
+                        InstallSpray();
+                        InstallPrints();
+                    }
                     // The ±3000 cm pool ends below two 840 cm stairways.
                     // Continue the same plane up to the first dry riser.
                     auto* Sheet=JinCiGarden::Variant().Jinjie ?
@@ -2227,7 +2232,10 @@ FString ACourtRunner::Prompt() const
     case Action::Unknot: return TEXT("站定长按 E    解开悬索");
     case Action::Pillar: return TEXT("E    布置盘龙柱");
     case Action::Enter: return Won ? TEXT("E    回望莲座  ·  独立重演") : TEXT("E    进入圣母殿");
-    default: return WaterContact.Warning ? TEXT("前方深水  ·  入水后 3 秒内离开") : FString{};
+    default:
+        if (Shoes.Returning && WaterContact.Warning)
+            return WaterContact.Wading ? TEXT("已离开深水  ·  沿石阶上岸") : TEXT("已上岸  ·  深水计时解除");
+        return WaterContact.Warning ? TEXT("前方深水  ·  入水后 3 秒内离开") : FString{};
     }
 }
 
@@ -2640,6 +2648,20 @@ void ACourtRunner::UpdateWaterContact(float Dt,bool Open)
     const bool WasWet=WaterContact.Immersed;
     const int Slot=WaterContact.Update(At.X,At.Y,At.Z,Level,GetCharacterMovement()->IsMovingOnGround(),Open,Dt,StairWater.Num()==2);
     Wet=WaterContact.Immersed ? Wet+Dt : 0;
+    if (Prints.IsValid())
+    {
+        if (!Open || Level<0.)
+        {
+            Shoes={};
+            if (Prints->IsVisible()) Prints->SetVisibility(false);
+        }
+        else
+        {
+            Shoes.Advance(Dt,At.X,At.Y,GetVelocity().X,WasWet,WaterContact.Immersed,
+                WaterContact.Wading,WaterContact.Warning);
+            Shoes.Tide=Level;
+        }
+    }
     if (SprayMesh.IsValid() && (WasActive || WaterContact.Active())) UpdateSpray(Slot,Level);
     const bool Active=WaterContact.Active();
     auto* SurfaceMesh=PoolSurface.Get();
@@ -3263,6 +3285,7 @@ void ACourtRunner::Pose(float Dt)
         Spirit.Recoil>0 ? 1-Spirit.Recoil/.24f : -1,Spirit.Phase(MoveKind::Drink));
     if (SiltVisible && Dt>0)
         UpdateSilt(Dt,Progress.Phase==PondPhase::Exposed && !Hall && !WalkIn && !Gallery);
+    if (Dt>0 && Prints.IsValid() && (Shoes.Active() || Prints->IsVisible())) UpdatePrints();
     UpdatePieces();
     if (Gallery) Gallery->Refresh(Crown,Time,WeightTime);
     Surface->Refresh(Watch,Time,Routes(Progress).MainGate && !Gallery && !Hall && !WalkIn,Sluice);
@@ -4036,6 +4059,8 @@ void ACourtRunner::TakeProof(float Dt)
             FString::Printf(TEXT("Tingqiu/Tingqiu_%04d.png"),Shot*90+Step-30),false,false);
         return;
     }
+    static const bool ShiyinStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiShiyinStudy"));
+    if (ShiyinStudy) { PrintRoute(Dt); return; }
     static const bool FeimoStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiFeimoStudy"));
     if (FeimoStudy) { SprayRoute(Dt); return; }
     static const bool GuilianStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiGuilianStudy"));

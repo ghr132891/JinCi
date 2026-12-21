@@ -27,6 +27,9 @@
 | 听秋 银杏落叶 脚步扬叶 瓦间落叶 | 听瓦碑旁扇形落叶、叶脉、卷边和脚步风动 | `Art/GardenLife.md#1.202 听秋 · 北院听瓦碑` `Source/JinCi/Tingqiu.cpp` `Tools/tingqiu_import.py` | 内部 |
 | 北院听瓦 缓行练习 轻步过瓦 瓦声反馈 | 核对脚下青瓦判定、连续缓行和练习提示 | `Source/JinCi/ListeningTiles.h` `Source/JinCi/TileEcho.h` `Source/JinCi/FirstSteps.cpp` | 内部 |
 | 听秋复测 听瓦练习复测 | 同路线比较普通步与缓行，验证静音反馈和手记开关 | `Tools/tingqiu_study.sh` `Tools/tingqiu_check.py` `Prep/UE59/test_tingqiu.cpp` | 内部 |
+| 湿印 石阶湿脚印 出水脚印 | 查找高水位返阶的脚底落点、踏面裁切与鞋底水迹材质 | `Art/Detail.md#1.208 湿印 · 鱼沼返阶` `Source/JinCi/Shiyin.cpp` `Tools/shiyin_import.py` | 内部 |
+| 返阶提示 重新靠水 上岸提示 | 核对离开深水、上岸与折返警告的切换条件 | `Source/JinCi/Shiyin.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_pond.cpp` | 内部 |
+| 湿印复测 上岸复拍 | 同机位验证东阶、西阶、慢行和折返的脚印、提示及帧耗 | `Tools/shiyin_study.sh` `Tools/shiyin_check.py` | 内部 |
 | 飞沫 鱼沼水花 水阶飞溅 入水飞沫 | 核对西阶和东阶的水花、滴珠、反光材质与触发时机 | `Art/Detail.md#1.201 飞沫 · 高水位返阶` `Source/JinCi/Feimo.cpp` `Tools/feimo_import.py` | 内部 |
 | 深水返阶 落水倒计时 返阶按键 | 核对返阶路线、镜头朝向、可达性与高水位触水判定 | `Source/JinCi/Feimo.h` `Source/JinCi/PondWake.h` `Prep/UE59/test_feimo.cpp` | 内部 |
 | 飞沫复测 返阶复拍 | 测试两侧石阶往返、落水超时和水花帧耗 | `Tools/feimo_study.sh` `Tools/feimo_check.py` | 内部 |
