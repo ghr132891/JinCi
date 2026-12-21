@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
-#include "SpringLesson.h"
+#include "Huimo.h"
 #include "TileEcho.h"
 #include "TempleWalk.generated.h"
 
@@ -26,6 +26,12 @@ public:
     bool StartMeasure() { return MeasureSurface && Demo.Begin(); }
     bool AdvanceMeasure(float Dt);
     JinCi::SpringWatch Watch;
+    JinCi::FInkReading Ruler;
+    bool HasRuler() const { return RulerMID!=nullptr; }
+    void ResetRuler(bool Clear);
+    void ReadRuler(bool Clear,bool Hold,FVector Player);
+    void StepRuler(double Dt,bool Held,bool Still);
+    FVector RulerEye() const { return ReadingEye; }
     FVector MeasureOrigin() const;
     const JinCi::SpringLesson& Measure() const { return Demo; }
     void ReflectPaper(const FTransform& Pose);
@@ -45,6 +51,11 @@ public:
 private:
     UPROPERTY(Transient)
     TObjectPtr<class USoundWave> TileVoice;
+    UPROPERTY(Transient)
+    TObjectPtr<class UMaterialInstanceDynamic> RulerMID;
+    FVector ReadingEye=FVector::ZeroVector;
+    FVector ChooseRulerEye(FVector Player) const;
+    void RefreshInk();
     JinCi::ListeningTiles TileSteps;
     JinCi::FTileEcho EchoSteps;
     UPROPERTY(Transient)

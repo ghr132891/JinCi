@@ -18,6 +18,9 @@
 | 莲摇 浮叶漂移 动态浮叶 叶片晃动 接触阴影 浮叶阴影 | 查南院浮叶运动、波相与接触阴影同步 | `Art/Surfaces.md#1.193 莲摇 · 浮叶与接触阴影` `Tools/lianyao_wave.py` `Tools/lianyao_import.py` | 内部 |
 | 睡莲 花苞 水线 莲隙 | 检查花茎、睡莲与水面的相交 | `Art/Surfaces.md#1.188 莲隙 · 南院睡莲水线` `Tools/lianxi_import.py` `Prep/UE59/test_lianxi.py` | 内部 |
 | 植被 植被层次 草叶 蒲草 花草 量泉池 | 分辨程序植被轮廓、密度和近景细节 | `Art/GardenLife.md#1.189 蒲纹 · 量泉池边的蒲草` `Source/JinCi/GardenLife.cpp` `Prep/UE59/test_garden.py` | 内部 |
+| 洄墨 渠尺墨迹 墨线 水痕上行 | 对照浅渠石灰岩湿痕、材质槽和补记后的石面 | `Art/Prelude.md#1.203 洄墨 · 山门渠尺回访` `Source/JinCi/TempleWalk.cpp` `Tools/huimo_import.py` | 内部 |
+| 观尺 渠尺回访 渠尺方位 长按观尺 | 检查山门拓印、方向提示、长按镜头与补记条件 | `Source/JinCi/Huimo.h` `Source/JinCi/FirstSteps.cpp` `Source/JinCi/Court.cpp` | 内部 |
+| 洄墨复测 观尺复拍 | 复测拾取手记、六页与净泉组合、墨痕变动与帧耗 | `Tools/huimo_study.sh` `Tools/huimo_check.py` `Prep/UE59/test_huimo.cpp` | 内部 |
 | 听秋 银杏落叶 脚步扬叶 瓦间落叶 | 听瓦碑旁扇形落叶、叶脉、卷边和脚步风动 | `Art/GardenLife.md#1.202 听秋 · 北院听瓦碑` `Source/JinCi/Tingqiu.cpp` `Tools/tingqiu_import.py` | 内部 |
 | 北院听瓦 缓行练习 轻步过瓦 瓦声反馈 | 核对脚下青瓦判定、连续缓行和练习提示 | `Source/JinCi/ListeningTiles.h` `Source/JinCi/TileEcho.h` `Source/JinCi/FirstSteps.cpp` | 内部 |
 | 听秋复测 听瓦练习复测 | 同路线比较普通步与缓行，验证静音反馈和手记开关 | `Tools/tingqiu_study.sh` `Tools/tingqiu_check.py` `Prep/UE59/test_tingqiu.cpp` | 内部 |

@@ -108,6 +108,15 @@ void ACourtRunner::CalcCamera(float DeltaTime,FMinimalViewInfo& OutResult)
         OutResult.FOV=65.f;
         return;
     }
+    if (WalkIn && WalkIn->Ruler.Lens.Blend>0. && !ContinueMenu)
+    {
+        const double T=WalkIn->Ruler.Lens.Amount();
+        OutResult.Location=FMath::Lerp(OutResult.Location,WalkIn->RulerEye(),T)+FVector(0,0,405.*T*(1.-T));
+        const auto Aim=(FVector(-28095,-576,3693)-OutResult.Location).Rotation();
+        OutResult.Rotation=FQuat::Slerp(OutResult.Rotation.Quaternion(),Aim.Quaternion(),T).Rotator();
+        OutResult.FOV=FMath::Lerp(OutResult.FOV,50.f,float(T));
+        return;
+    }
     if (WalkIn && WalkIn->Watch.Blend>0. && !ContinueMenu)
     {
         // Keep the live third-person view as the return point. An elevated
@@ -2195,6 +2204,12 @@ FString ACourtRunner::Prompt() const
     case Action::Rubbing:
     {
         const int Id=NearPage();
+        if (Id==0 && WalkIn && WalkIn->HasRuler() && !Pad.UsingPad)
+        {
+            if (WalkIn->Ruler.Lens.Armed && WalkIn->Ruler.Lens.Blend>.90)
+                return WalkIn->Ruler.Clean ? TEXT("仅余一道墨线  ·  松开 E 返回") : TEXT("墨线上行一格  ·  松开 E 返回");
+            return Intro.Has(0) ? TEXT("E 回看  ·  按住 E 观尺") : TEXT("E 拓印山门渠尺  ·  按住观尺");
+        }
         return Id<0 ? FString{} : FString::Printf(TEXT("E    %s  ·  %s"),Intro.Has(Id) ? TEXT("回看") : TEXT("拓印"),River::Titles[Id]);
     }
     case Action::Lift: return TEXT("E    乘风上廊");
@@ -3400,6 +3415,15 @@ void ACourtRunner::Tick(float Dt)
     if (!Paused)
     {
         MessageFor=FMath::Max(0.f,MessageFor-Dt);
+        if (WalkIn && (WalkIn->Ruler.Time>=0. || WalkIn->Ruler.Lens.Armed || WalkIn->Ruler.Lens.Blend>0.))
+        {
+            float DX,DY;
+            PC->GetInputMouseDelta(DX,DY);
+            const bool Still=NearPage()==0 && GetVelocity().SizeSquared2D()<100 &&
+                GetPendingMovementInputVector().IsNearlyZero() && Spirit.Ready() && Locked<0 &&
+                FMath::Abs(DX)+FMath::Abs(DY)<2.f;
+            WalkIn->StepRuler(Dt,PC->IsInputKeyDown(EKeys::E),Still);
+        }
         if (WalkIn && (WalkIn->Watch.Armed || WalkIn->Watch.Blend>0.))
         {
             float DX,DY;
@@ -3695,6 +3719,78 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
 #if !UE_BUILD_SHIPPING
+    static const bool HuimoStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiHuimoStudy"));
+    if (HuimoStudy)
+    {
+        static const bool Timing=FParse::Param(FCommandLine::Get(),TEXT("JinCiHuimoTiming"));
+        auto* PC=CastChecked<APlayerController>(Controller);
+        const int Frame=TestInput++,Shot=Frame/120,Step=Frame%120;
+        if (!Frame)
+        {
+            ReturnToStart(true);
+            OpenApproach(false);
+        }
+        if (!WalkIn || Shot>=6)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_HUIMO_END frames=450 pages=%d closed=%d"),Intro.Count(),int(!Reading));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        if (!Step)
+        {
+            if (Shot==2)
+            {
+                // The sixth rubbing is the gauge. The mark must clear on
+                // collection, then be reconstructed on the next arrival.
+                Won=true;
+                Intro={};
+                for (int I=1;I<6;++I) Intro.Note(I);
+                OpenApproach(false);
+            }
+            if (Shot>=3)
+            {
+                // Compare the same six pages with and without the final victory.
+                Won=Shot!=4;
+                OpenApproach(false);
+            }
+            PC->SetViewTarget(this);
+            const FVector Start=!Shot ? FVector(-28705,-490,3695) :
+                Shot==4 ? FVector(-28251.55,-490,3695) : Shot==5 ? FVector(-28152,-583,3695) : FVector(-28212,-442,3695);
+            const double Angle=Shot && Shot<4 ? -24. : 0.;
+            GetCharacterMovement()->StopMovementImmediately();
+            SetActorLocationAndRotation(Start,FRotator(0,Angle,0),false,nullptr,ETeleportType::TeleportPhysics);
+            PC->SetControlRotation(FRotator(-13,Angle,0));
+            if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=Shot==0 || Shot>=3;
+            if (Shot==1 || Shot==2) ArtCamera({-28179,-510,3716},{-28095,-576,3693},50);
+        }
+        if (Step>=28) Controls(*PC,Dt);
+        auto Key=[PC](FKey Code,bool Down)
+        {
+            PC->InputKey(FInputKeyEventArgs::CreateSimulated(Code,Down ? IE_Pressed : IE_Released,Down ? 1.f : 0.f));
+        };
+        if (!Shot)
+        {
+            if (Step==30 || Step==56) Key(EKeys::W,Step==30);
+            if (Step==69 || Step==71) Key(EKeys::E,Step==69);
+            if (Step==85 || Step==86 || Step==99 || Step==100) Key(EKeys::Tab,Step==85 || Step==99);
+            if (Step==94 && (!Reading || SelectedPage!=0)) UE_LOG(LogTemp,Error,TEXT("JC_FAIL gauge journal"));
+        }
+        else
+        {
+            if (Step==34 || Step==(Shot<3 ? 36 : 96)) Key(EKeys::E,Step==34);
+            if (Shot==5 && (Step==73 || Step==82)) Key(EKeys::D,Step==73);
+        }
+        if (Step<30) return;
+        const auto At=GetActorLocation();
+        const auto& R=WalkIn->Ruler;
+        const auto Eye=PC->PlayerCameraManager->GetCameraLocation();
+        UE_LOG(LogTemp,Display,TEXT("JC_HUIMO_RUN shot=%d step=%d x=%.2f y=%.2f near=%d pages=%d read=%d clean=%d pulse=%.4f lens=%.4f key=%d eye=%.2f,%.2f,%.2f yaw=%.2f goal=%s"),
+            Shot,Step,At.X,At.Y,NearPage(),Intro.Count(),int(Reading),int(R.Clean),R.Rise(),R.Lens.Amount(),
+            int(PC->IsInputKeyDown(EKeys::E)),Eye.X,Eye.Y,Eye.Z,PC->GetControlRotation().Yaw,*ApproachGoal());
+        if (!Timing && Shot<5) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+            FString::Printf(TEXT("Huimo/Huimo_%04d.png"),Shot*90+Step-30),false,false);
+        return;
+    }
     static const bool TingqiuStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiTingqiuStudy"));
     if (TingqiuStudy)
     {
@@ -7755,7 +7851,8 @@ void ACourtHUD::DrawHUD()
             if (Plate)
                 DrawTexture(Plate,(X+12)*S,145*S,94*S,64*S,(Id%4)*.25f,(Id/4)*.5f,.25f,.5f,Gold);
             Text(R->Notice,Left,148,Gold,1.21f);
-            Text(River::Notes[Id],Left,180,Paper,1.24f);
+            Text(Id==0 && R->WalkIn && R->WalkIn->Ruler.Clean ? TEXT("泉水已清，渠尺只剩一道墨线。") :
+                River::Notes[Id],Left,180,Paper,1.24f);
         }
         else if (R->WalkIn && JinCiGarden::Variant().Yuancui)
         {

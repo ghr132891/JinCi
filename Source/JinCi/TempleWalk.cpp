@@ -1558,6 +1558,14 @@ void ATempleWalk::Build()
         Stone->SetupAttachment(RootComponent);
         Stone->SetMobility(EComponentMobility::Movable);
         Stone->SetStaticMesh(Gauge);
+        if (Style.Huimo)
+        {
+            const int Slot=Stone->GetMaterialIndex(TEXT("Stone"));
+            if (Slot!=INDEX_NONE)
+                if (auto* InkFinish=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Quming/M_HuimoGauge.M_HuimoGauge")))
+                    RulerMID=Stone->CreateDynamicMaterialInstance(Slot,InkFinish);
+            UE_LOG(LogTemp,Display,TEXT("JC_HUIMO slot=%d bound=%d"),Slot,int(RulerMID && Stone->GetMaterial(Slot)==RulerMID));
+        }
         Stone->SetCanEverAffectNavigation(false);
         Stone->SetGenerateOverlapEvents(false);
         Stone->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -2088,4 +2096,49 @@ void ATempleWalk::UpdateTiles(FVector Position,bool Grounded,bool Moving,bool Sl
 #if !UE_BUILD_SHIPPING
     UE_LOG(LogTemp,Display,TEXT("JC_TINGWA_STEP cell=%d quiet=%d gain=%.2f pitch=%.3f"),Cell,int(Slow),Level,Pitch);
 #endif
+}
+
+void ATempleWalk::ResetRuler(bool Clear)
+{
+    if (!RulerMID) return;
+    Ruler.Arrive(Clear);
+    RefreshInk();
+}
+
+void ATempleWalk::ReadRuler(bool Clear,bool Hold,FVector Player)
+{
+    if (!RulerMID) return;
+    // Keep this eye fixed even when a sidestep interrupts the return.
+    if (Ruler.Lens.Blend==0.) ReadingEye=ChooseRulerEye(Player);
+    Ruler.Read(Clear,Hold);
+    RefreshInk();
+}
+
+void ATempleWalk::RefreshInk()
+{
+    RulerMID->SetScalarParameterValue(TEXT("Clean"),Ruler.Clean ? 1.f : 0.f);
+    RulerMID->SetScalarParameterValue(TEXT("Rise"),0.f);
+}
+
+void ATempleWalk::StepRuler(double Dt,bool Held,bool Still)
+{
+    if (RulerMID && Ruler.Advance(Dt,Held,Still))
+        RulerMID->SetScalarParameterValue(TEXT("Rise"),Ruler.Rise());
+}
+
+FVector ATempleWalk::ChooseRulerEye(FVector Player) const
+{
+    // Pick an unobstructed ray across the bevel. Retain the ordinary pawn,
+    // boom, shadow and movement collision for the whole observation.
+    const FVector Mark(-28095,-576,3693);
+    FVector Best=Mark;
+    double Clearance=-1.;
+    for (const FVector& Offset:{FVector(-84,66,23),FVector(-91,-28,23),FVector(-33,93,26)})
+    {
+        const double Along=FMath::Clamp(FVector::DotProduct(Player-Mark,Offset.GetSafeNormal2D()),0.,Offset.Size2D());
+        const double Gap=FVector::Dist2D(Player,Mark+Offset.GetSafeNormal2D()*Along);
+        if (Gap>Clearance) { Best=Mark+Offset; Clearance=Gap; }
+        if (Gap>60.) break;
+    }
+    return Best;
 }

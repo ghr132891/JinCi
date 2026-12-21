@@ -84,6 +84,7 @@ void ACourtRunner::OpenApproach(bool AtExit)
             return;
         }
     }
+    WalkIn->ResetRuler(Intro.Epilogue(Won));
     Quiet=false;
     Pass(AtExit ? River::Exit-FVector(300,0,0) : River::Gate,AtExit ? 180.f : 0.f,
          AtExit ? TEXT("回到水镜台  ·  沿石径寻访两院") : TEXT("山门听水  ·  上游还有钟声"));
@@ -115,6 +116,12 @@ void ACourtRunner::CollectPage()
     const int Id=NearPage();
     if (Id<0) return;
     const bool Fresh=Intro.Note(Id);
+    if (WalkIn && WalkIn->HasRuler())
+    {
+        const auto* PC=Cast<APlayerController>(Controller);
+        if (Id==0) WalkIn->ReadRuler(Intro.Epilogue(Won),PC && PC->IsInputKeyDown(EKeys::E),GetActorLocation());
+        else if (Fresh && Intro.Epilogue(Won)) WalkIn->ResetRuler(true);
+    }
     SelectedPage=Id;
     Flash(FString::Printf(TEXT("%s  ·  %d / 6    %s"),River::Titles[Id],Intro.Count(),
         Fresh ? TEXT("已拓印，按 Tab 回看") : TEXT("已收录，按 Tab 回看")),2.8f);
@@ -245,7 +252,20 @@ FString ACourtRunner::ApproachGoal() const
 {
     const auto At=GetActorLocation();
     if (const TCHAR* Hint=YardHint(false)) return Hint;
-    if (At.X<-28300) return TEXT("循石道前行，查看渠尺");
+    if (WalkIn && WalkIn->HasRuler())
+    {
+        const auto To=River::Pages[0]-At;
+        const bool Clear=Intro.Epilogue(Won);
+        if (To.Size2D()<875. && (!Intro.Has(0) || (Clear && !WalkIn->Ruler.Reviewed)))
+        {
+            if (NearPage()==0) return Clear ? TEXT("泉水已清，重看墨线") : TEXT("拓下渠尺的水痕");
+            const int I=FInkReading::Bearing(To.X,To.Y,Controller ? Controller->GetControlRotation().Yaw : 0.);
+            static const TCHAR* Direction[]={TEXT("前方"),TEXT("右前方"),TEXT("右侧"),TEXT("右后方"),
+                TEXT("后方"),TEXT("左后方"),TEXT("左侧"),TEXT("左前方")};
+            return FString::Printf(TEXT("渠尺  ·  %s %d 米"),Direction[I],FMath::Max(1,FMath::RoundToInt32(To.Size2D()/100.)));
+        }
+    }
+    if (At.X<-28300 && (!Intro.Has(0) || !WalkIn || !WalkIn->HasRuler())) return TEXT("循石道前行，查看渠尺");
     if (At.X<-23600) return TEXT("跨过三道浅渠，前往水镜台");
     if (At.X<-20600) return TEXT("沿石道靠近青衣纸偶");
     if (At.X<-18400) return Intro.Hint()==4 ? TEXT("穿过台门，前往献殿") : TEXT("随纸偶试印，或从台下穿过");
