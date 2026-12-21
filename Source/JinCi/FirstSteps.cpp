@@ -188,6 +188,26 @@ const TCHAR* ACourtRunner::YardHint(bool Detail) const
         {
             if (ListeningTiles::Within(At.X,At.Y))
             {
+                if (JinCiGarden::Variant().Tingqiu && !Pad.UsingPad)
+                {
+                    const auto& Heard=WalkIn->ListeningPractice();
+                    if (Heard.SoundFor>0.)
+                    {
+                        if (!Heard.LastQuiet)
+                            return Detail ? TEXT("按住 Ctrl 连续缓行过三块青瓦    ·    按 Tab 查看线索") :
+                                TEXT("脚步声响亮");
+                        if (Heard.Count>=3)
+                            return Detail ? TEXT("缓行练习完成    ·    地宫涉水时也可按住 Ctrl 降低声响") :
+                                TEXT("轻步过瓦    3 / 3");
+                        if (Heard.Count==2)
+                            return Detail ? TEXT("保持缓行，再走一块青瓦") : TEXT("轻步过瓦    2 / 3");
+                        return Detail ? TEXT("继续按住 Ctrl，缓行过另外两块青瓦") : TEXT("轻步过瓦    1 / 3");
+                    }
+                    if (Heard.Learned)
+                        return Detail ? TEXT("地宫涉水时也可按住 Ctrl 降低声响    ·    按 Tab 查看线索") :
+                            TEXT("已学会轻步过瓦");
+                    return Detail ? TEXT("按住 Ctrl，连续缓行过三块不同的青瓦") : TEXT("听瓦    ·    试着放轻脚步");
+                }
                 if (Quiet) return Detail ? TEXT("松开 Ctrl 试试疾步    ·    按 Tab 查看线索") :
                     TEXT("缓行中，瓦声轻微");
                 return Detail ? TEXT("按住 Ctrl 缓行，放轻脚步    ·    按 Tab 查看线索") :

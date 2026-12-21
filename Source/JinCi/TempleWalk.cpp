@@ -1859,6 +1859,7 @@ void ATempleWalk::Build()
 #endif
         Listening->RegisterComponent();
         Parts.Add(Listening);
+        if (Style.Tingqiu) SetFans();
         UE_LOG(LogTemp,Display,TEXT("JC_TINGWA tiles=%d mesh=%s voice=%s slots=%d collision=%d"),
             Listening->GetInstanceCount(),*Listening->GetStaticMesh()->GetName(),*TileVoice->GetName(),
             Listening->GetNumMaterials(),int(Listening->GetCollisionEnabled()));
@@ -2072,7 +2073,14 @@ void ATempleWalk::UpdateTiles(FVector Position,bool Grounded,bool Moving,bool Sl
 {
     if (!TileVoice) return;
     using Tiles=JinCi::ListeningTiles;
-    const int Cell=TileSteps.Step(Position.X,Position.Y,Grounded && FMath::Abs(Position.Z-3692.)<40.,Moving,Dt);
+    const bool OnGround=Grounded && FMath::Abs(Position.Z-3692.)<40.;
+    const int Cell=TileSteps.Step(Position.X,Position.Y,OnGround,Moving,Dt);
+    if (JinCiGarden::Variant().Tingqiu)
+    {
+        const int Changed=EchoSteps.Advance(Dt,Cell,Slow,OnGround && Tiles::Within(Position.X,Position.Y),
+            Position.X,Position.Y);
+        if (Changed && FallenFans) UpdateFans(Changed);
+    }
     if (Cell<0) return;
     const float Level=Gain*Tiles::Gain(Slow), Pitch=Tiles::Pitch(Cell);
     if (Level>0.f)

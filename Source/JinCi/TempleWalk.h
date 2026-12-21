@@ -3,7 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "SpringLesson.h"
-#include "ListeningTiles.h"
+#include "TileEcho.h"
 #include "TempleWalk.generated.h"
 
 class UStaticMesh;
@@ -30,6 +30,7 @@ public:
     const JinCi::SpringLesson& Measure() const { return Demo; }
     void ReflectPaper(const FTransform& Pose);
     void MissedEcho(FVector Origin);
+    const JinCi::FTileEcho& ListeningPractice() const { return EchoSteps; }
     bool HasListeningTiles() const { return TileVoice!=nullptr; }
     void UpdateTiles(FVector Position,bool Grounded,bool Moving,bool Slow,float Gain,float Dt);
     void UpdateApron(FVector Position,bool Grounded,float Dt);
@@ -45,6 +46,11 @@ private:
     UPROPERTY(Transient)
     TObjectPtr<class USoundWave> TileVoice;
     JinCi::ListeningTiles TileSteps;
+    JinCi::FTileEcho EchoSteps;
+    UPROPERTY(Transient)
+    TObjectPtr<class UMaterialInstanceDynamic> FallenFans;
+    void SetFans();
+    void UpdateFans(int Changed);
     JinCi::SpringLesson Demo;
     bool ProfiledWater=false;
     void BuildMeasure();

@@ -3695,6 +3695,66 @@ void ACourtRunner::Drive(float Dt)
 void ACourtRunner::TakeProof(float Dt)
 {
 #if !UE_BUILD_SHIPPING
+    static const bool TingqiuStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiTingqiuStudy"));
+    if (TingqiuStudy)
+    {
+        static const bool Timing=FParse::Param(FCommandLine::Get(),TEXT("JinCiTingqiuTiming"));
+        auto* PC=CastChecked<APlayerController>(Controller);
+        const int Frame=TestInput++,Shot=Frame/120,Step=Frame%120;
+        if (!Frame)
+        {
+            ReturnToStart(true);
+            OpenApproach(false);
+        }
+        if (!WalkIn || !WalkIn->HasListeningTiles())
+        {
+            UE_LOG(LogTemp,Error,TEXT("JC_FAIL missing tiles"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        const bool Slow=Shot%2==1;
+        if (!Step && Shot<4)
+        {
+            GetCharacterMovement()->StopMovementImmediately();
+            SetActorLocationAndRotation({Slow ? -16368. : -16432.,5869.,3694.},FRotator::ZeroRotator,
+                false,nullptr,ETeleportType::TeleportPhysics);
+            PC->SetViewTarget(this);
+            PC->SetControlRotation(FRotator(-29,0,0));
+            if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=Shot<2;
+            if (Shot>=2) ArtCamera({-16230,5660,3721},{-16114,5865,3603},53);
+        }
+        auto Key=[PC](FKey Code,bool Down)
+        {
+            PC->InputKey(FInputKeyEventArgs::CreateSimulated(Code,Down ? IE_Pressed : IE_Released,Down ? 1.f : 0.f));
+        };
+        if (Shot>=4)
+        {
+            if (Step>=1) Controls(*PC,Dt);
+            if (Step==2 || Step==3 || Step==10 || Step==11) Key(EKeys::Tab,Step==2 || Step==10);
+            if (Step==6 && !Reading) UE_LOG(LogTemp,Error,TEXT("JC_FAIL missing listening journal"));
+            if (Step==19)
+            {
+                UE_LOG(LogTemp,Display,TEXT("JC_TINGQIU_END frames=360 clue=%d learned=%d closed=%d"),
+                    int(Intro.Knows(0)),int(WalkIn->ListeningPractice().Learned),int(!Reading));
+                FPlatformMisc::RequestExit(false);
+            }
+            return;
+        }
+        if (Step>=27) Controls(*PC,Dt);
+        if (Slow && (Step==26 || Step==114)) Key(EKeys::LeftControl,Step==26);
+        if (Step==32 || Step==(Slow ? 107 : 67)) Key(EKeys::W,Step==32);
+        if (Step<30) return;
+        const auto At=GetActorLocation();
+        const auto& Lesson=WalkIn->ListeningPractice();
+        double Lift=0.;
+        for (const auto& W:Lesson.Wave) Lift=FMath::Max(Lift,W.Lift());
+        const auto* Hint=YardHint(false);
+        UE_LOG(LogTemp,Display,TEXT("JC_TINGQIU_RUN shot=%d step=%d x=%.2f y=%.2f z=%.2f ctrl=%d n=%d amp=%.4f hint=%s"),
+            Shot,Step,At.X,At.Y,At.Z,int(Quiet),Lesson.Count,Lift,Hint ? Hint : TEXT(""));
+        if (!Timing) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+            FString::Printf(TEXT("Tingqiu/Tingqiu_%04d.png"),Shot*90+Step-30),false,false);
+        return;
+    }
     static const bool FeimoStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiFeimoStudy"));
     if (FeimoStudy) { SprayRoute(Dt); return; }
     static const bool GuilianStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiGuilianStudy"));

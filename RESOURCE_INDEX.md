@@ -18,6 +18,9 @@
 | 莲摇 浮叶漂移 动态浮叶 叶片晃动 接触阴影 浮叶阴影 | 查南院浮叶运动、波相与接触阴影同步 | `Art/Surfaces.md#1.193 莲摇 · 浮叶与接触阴影` `Tools/lianyao_wave.py` `Tools/lianyao_import.py` | 内部 |
 | 睡莲 花苞 水线 莲隙 | 检查花茎、睡莲与水面的相交 | `Art/Surfaces.md#1.188 莲隙 · 南院睡莲水线` `Tools/lianxi_import.py` `Prep/UE59/test_lianxi.py` | 内部 |
 | 植被 植被层次 草叶 蒲草 花草 量泉池 | 分辨程序植被轮廓、密度和近景细节 | `Art/GardenLife.md#1.189 蒲纹 · 量泉池边的蒲草` `Source/JinCi/GardenLife.cpp` `Prep/UE59/test_garden.py` | 内部 |
+| 听秋 银杏落叶 脚步扬叶 瓦间落叶 | 听瓦碑旁扇形落叶、叶脉、卷边和脚步风动 | `Art/GardenLife.md#1.202 听秋 · 北院听瓦碑` `Source/JinCi/Tingqiu.cpp` `Tools/tingqiu_import.py` | 内部 |
+| 北院听瓦 缓行练习 轻步过瓦 瓦声反馈 | 核对脚下青瓦判定、连续缓行和练习提示 | `Source/JinCi/ListeningTiles.h` `Source/JinCi/TileEcho.h` `Source/JinCi/FirstSteps.cpp` | 内部 |
+| 听秋复测 听瓦练习复测 | 同路线比较普通步与缓行，验证静音反馈和手记开关 | `Tools/tingqiu_study.sh` `Tools/tingqiu_check.py` `Prep/UE59/test_tingqiu.cpp` | 内部 |
 | 飞沫 鱼沼水花 水阶飞溅 入水飞沫 | 核对西阶和东阶的水花、滴珠、反光材质与触发时机 | `Art/Detail.md#1.201 飞沫 · 高水位返阶` `Source/JinCi/Feimo.cpp` `Tools/feimo_import.py` | 内部 |
 | 深水返阶 落水倒计时 返阶按键 | 核对返阶路线、镜头朝向、可达性与高水位触水判定 | `Source/JinCi/Feimo.h` `Source/JinCi/PondWake.h` `Prep/UE59/test_feimo.cpp` | 内部 |
 | 飞沫复测 返阶复拍 | 测试两侧石阶往返、落水超时和水花帧耗 | `Tools/feimo_study.sh` `Tools/feimo_check.py` | 内部 |
