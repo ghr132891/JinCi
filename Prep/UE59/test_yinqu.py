@@ -36,6 +36,22 @@ class Yinqu(unittest.TestCase):
         self.assertIn('age<1.16',response)
         self.assertIn('Wave.B+Dt>=1.16f',cpp)
 
+    def test_surges_and_submerged_lamps(self):
+        source=ast.parse((ROOT/'Tools/yinqu_water.py').read_text())
+        nodes={line.targets[0].id:line.value for line in source.body if isinstance(line,ast.Assign)}
+        asset=(ROOT/'Content/Pujing/M_JingyiWater.uasset').read_bytes()
+        cpp=(ROOT/'Source/JinCi/WaterPalace.cpp').read_text()
+        for name in ('compression','pedestal','water_lamps'):
+            self.assertEqual(asset.count(ast.literal_eval(nodes[name]).encode()),1,name)
+        for name in ('strikes','surges'):
+            for slot in ast.literal_eval(nodes[name]):
+                self.assertIn(slot.encode(),asset)
+                self.assertIn('TEXT("'+slot+'")',cpp)
+        self.assertIn('Decor(Seal,O+FVector(540*S,0,0),90,.86)',cpp)
+        self.assertIn('Decor(Lantern,O+FVector(540*S,0,80),90,.68)',cpp)
+        self.assertIn('Sounds.GallerySurge(2+I,Flow)',cpp)
+        self.assertIn('JinCiOldJingyi',cpp)
+
     def test_gallery_alignment(self):
         # Revisit the reflection proxy if the room or lantern positions change.
         cpp=(ROOT/'Source/JinCi/WaterPalace.cpp').read_text()

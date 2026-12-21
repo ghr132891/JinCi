@@ -490,7 +490,18 @@ void AWaterPalace::BuildGallery()
 #endif
     if (UseFootsteps)
     {
-        if (auto* Source=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Pujing/M_XinglanWater.M_XinglanWater")))
+        SurgeWater=true;
+#if !UE_BUILD_SHIPPING
+        SurgeWater=!FParse::Param(FCommandLine::Get(),TEXT("JinCiOldJingyi"));
+#endif
+        UMaterialInterface* Source=SurgeWater ? LoadObject<UMaterialInterface>(
+            nullptr,TEXT("/Game/Pujing/M_JingyiWater.M_JingyiWater")) : nullptr;
+        if (!Source)
+        {
+            SurgeWater=false;
+            Source=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Pujing/M_XinglanWater.M_XinglanWater"));
+        }
+        if (Source)
         {
             GalleryWater=UMaterialInstanceDynamic::Create(Source,this);
             if (GalleryWater)
@@ -784,6 +795,18 @@ void AWaterPalace::Refresh(int Floor,bool Exposed,bool Collected,const JinCi::Sh
     else if (Chamber==2)
     {
         Flood->SetWorldTransform(FTransform(FRotator::ZeroRotator,Palace::Second+FVector(0,0,6-35*Flow),FVector(16,16,.12)));
+        if (SurgeWater && GalleryWater)
+        {
+            static const FName Names[]={TEXT("WestSurge"),TEXT("EastSurge")};
+            for (int I=0;I<2;++I)
+            {
+                const auto Wave=Sounds.GallerySurge(2+I,Flow);
+                const FLinearColor Value(Wave.X,Wave.Y,Wave.Time,Wave.Radius);
+                if (LastSurge[I]==Value) continue;
+                GalleryWater->SetVectorParameterValue(Names[I],Value);
+                LastSurge[I]=Value;
+            }
+        }
         const float Fill[]={(Stream ? Stream->Large(Puzzle) : Puzzle.Large)/5.f,
                             (Stream ? Stream->Small(Puzzle) : Puzzle.Small)/3.f};
         for (int I=0;I<2;++I)

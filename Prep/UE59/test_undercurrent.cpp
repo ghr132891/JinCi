@@ -99,6 +99,49 @@ void TestGallery(int Hz)
     assert(!Dry.Step(Dt,I).GalleryStep);
 }
 
+void TestGallerySurge(int Hz)
+{
+    Undercurrent U;
+    UnderInput I{2,420,180};
+    U.Step(0,I);
+    auto& F=U.Foes[3];
+    F.Mode=UnderMode::Warning;
+    F.AimX=I.X; F.AimY=I.Y;
+    F.Warning=F.Duration=1.1f;
+    F.Radius=170;
+    assert(U.GalleryThreat(I)==3 && U.GallerySurge(3,0).Time==-1.1f);
+    assert(!U.GallerySurge(4,0).Radius && !U.GallerySurge(3,1).Radius);
+    I.X=590;
+    assert(U.GalleryThreat(I)==3);
+    I.X+=.01f;
+    assert(U.GalleryThreat(I)<0);
+    I.X=420; I.Z=146;
+    assert(U.GalleryThreat(I)<0);
+    I.Z=0;
+    auto& West=U.Foes[2];
+    West=F; West.Warning=.22f;
+    assert(U.GalleryThreat(I)==2 && U.GallerySurge(2,0).Radius==170);
+    assert(U.Clean(2,75) && !U.GallerySurge(2,0).Radius && U.GalleryThreat(I)==3);
+    F.AimY=810;
+    assert(!U.GallerySurge(3,0).Radius);
+    F.AimX=0; F.AimY=450;
+    assert(!U.GallerySurge(3,0).Radius);
+    F.AimX=420; F.AimY=180;
+    F.Warning=Undercurrent::AimLock;
+    I.X=530; I.Strong=I.Water=true;
+    const float Dt=1.f/Hz;
+    U.Step(Dt,I);
+    I.Strong=false;
+    assert(F.AimX==420);
+    for (int N=0;N<Hz && F.Warning>0;++N) U.Step(Dt,I);
+    assert(U.GalleryThreat(I)<0 && U.GallerySurge(3,0).Radius==170);
+    assert(U.GallerySurge(3,0).Time>=0 && U.GallerySurge(3,0).Time<Dt);
+    for (int N=0;N<Hz;++N) U.Step(Dt,I);
+    assert(!U.GallerySurge(3,0).Radius);
+    U.Step(0,{});
+    assert(U.GalleryThreat(I)<0 && !U.GallerySurge(3,0).Radius);
+}
+
 void TestBell()
 {
     Undercurrent U;
@@ -474,6 +517,7 @@ int main()
     for (int Hz : {30,60,120,144})
     {
         TestGallery(Hz);
+        TestGallerySurge(Hz);
         TestNewtMotion(Hz);
         TestFloodDive(Hz);
         TestVictory(Hz);

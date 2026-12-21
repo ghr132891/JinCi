@@ -9,10 +9,11 @@ import surface_materials as g
 
 folder='/Game/Pujing'
 args=u.SystemLibrary.get_command_line().lower().split()
-footfalls='-jincixinglan' in args
-name='M_XinglanWater' if footfalls else 'M_YinquWater'
+surge='-jincijingyi' in args
+footfalls=surge or '-jincixinglan' in args
+name='M_JingyiWater' if surge else 'M_XinglanWater' if footfalls else 'M_YinquWater'
 path=folder+'/'+name
-apply=('-jincixinglanapply' if footfalls else '-jinciyinquapply') in args
+apply=('-jincijingyiapply' if surge else '-jincixinglanapply' if footfalls else '-jinciyinquapply') in args
 
 # BuildGallery is centred at Palace::Second. Water top moves from +12 to -23.
 # Use the existing spring normal in two directions and return small waves from
@@ -79,10 +80,51 @@ return float3(slope,crest*(.69+.31*saturate(3.*(Broad.x+Fine.y))));
 """
 
 
+# XY follows the sound target until lock. Z is signed seconds from impact,
+# W the gameplay radius in cm. A zero radius also disables the bank echo.
+surges=('WestSurge','EastSurge')
+compression="""
+float4 marks[2]={WestSurge,EastSurge};
+[unroll] for(int k=0;k<2;++k)
+{
+    float4 mark=marks[k];
+    float2 arm=P.xy-mark.xy;
+    float r2=dot(arm,arm);
+    [branch] if (mark.w>0. && r2<108900.)
+    {
+        float range=sqrt(.01+r2);
+        float2 dir=arm/range;
+        float age=mark.z;
+        float progress=saturate(1.+age/1.1);
+        float reach=age<0. ? mark.w*(1.-progress) : age*298.;
+        float delta=range-reach+dot(Broad.xy+Fine.yx*.5,dir)*min(7.,.07*range);
+        float tail=age<0. ? delta : -delta;
+        float width=tail<0. ? 13. : 44.;
+        float envelope=1.-smoothstep(.03,1.,abs(tail)/width);
+        float strength=smoothstep(.0,.12,progress)*(1.-smoothstep(.16,.88,age));
+        float wave=sin(.293*tail+.002*tail*tail)*envelope;
+        float focus=exp2(-abs(age)*9.-range*.024);
+        float2 force=dir*((.19+.19*progress)*wave+.37*focus);
+        // Return a smaller crest from the nearest stone edge.
+        float2 axis=edge.x<edge.y ? float2(1.,0.) : float2(0.,1.);
+        float2 mirror=arm-2.*axis*(sign(P.xy)*800.-mark.xy);
+        float length2=dot(mirror,mirror);
+        float echo=sqrt(length2+.01)-reach+Fine.x*3.;
+        float falloff=1.-smoothstep(0.,28.,abs(echo));
+        force+=mirror*rsqrt(1.+length2)*sin(echo*.25)*falloff*.12*step(0.,age);
+        float2 stepDist=max(abs(P.xy-float2(0.,505.))-float2(172.,245.),0.);
+        slope+=force*strength*smoothstep(1.,18.,length(stepDist));
+    }
+}
+"""
+if surge:
+    response=response.replace('slope*=smoothstep',compression+'slope*=smoothstep')
+
+
 def events():
     inputs={}
     if footfalls:
-        for i,tag in enumerate(strikes):
+        for i,tag in enumerate(strikes+surges if surge else strikes):
             node=g.node('VectorParameter',-2180,885+290*i,parameter_name=tag,
                         default_value=u.LinearColor(0.,0.,0. if tag=='BowWake' else -1.,0.))
             inputs[tag]=g.code(tag,'return float4(XYA,Gain);',-1740,885+290*i,
@@ -138,6 +180,48 @@ return (.11+.68*fres)*wall+float3(.70,.367,.105)*shine
 
 slope_code='backwash+=StepField.xy;\n'
 crest_code='float3(.016,.028,.029)*StepField.z+'
+# Two submerged seal plinths. The lanterns are scaled to .68 and stand
+# on z=80. Their amber panels span z=100..136 in the unscaled housing.
+pedestal="""
+float plinth=length(float2(abs(P.x)-540.,P.y));
+float footing=lerp(37.,30.,smoothstep(4.,14.,P.z));
+float ledge=plinth-footing;
+ao*=.46+.54*smoothstep(0.,32.,ledge);
+"""
+water_lamps="""
+float3 bronze=float3(0.,0.,0.);
+float radial=length(float2(abs(P.x)-540.,P.y));
+float rim=radial-lerp(37.,30.,smoothstep(4.,14.,P.z));
+float film=1.-smoothstep(.3,4.,abs(rim));
+bronze+=float3(.024,.029,.021)*film*saturate(.65+N.y*6.+N.x*4.);
+float planar=max(.001,dot(ray.xy,ray.xy));
+[unroll] for(int j=0;j<2;++j)
+{
+    float2 centre=float2(j==0 ? -540. : 540.,0.);
+    float2 offset=centre-P.xy;
+    float travel=dot(offset,ray.xy)/planar;
+    float z=P.z+ray.z*travel;
+    float across=length(offset-ray.xy*travel);
+    [branch] if (travel>0. && across<64. && z>0. && z<233.)
+    {
+        float shade=(1.-smoothstep(24.,39.,across))*(1.-smoothstep(76.,98.,z));
+        float cap=exp2(-.029*pow(abs(z-82.),2.));
+        float trim=cap+exp2(-.051*pow(abs(z-22.),2.));
+        wall*=1.-.71*shade;
+        bronze+=float3(.087,.045,.012)*shade*(.19+trim);
+        float lanternZ=(z-80.)/.68;
+        float pane=smoothstep(87.,105.,lanternZ)*(1.-smoothstep(130.,149.,lanternZ));
+        float lattice=1.-.35*exp2(-.23*pow(abs(across-5.44),2.));
+        float glass=pane*lattice*(1.-smoothstep(10.,23.,across));
+        float halo=exp2(-.0015*across*across-.00082*pow(abs(z-160.24),2.));
+        bronze+=float3(.53,.278,.082)*(.72*glass+.14*halo)*saturate(670./max(1.,travel));
+    }
+}
+"""
+if surge:
+    bed=bed.replace('float2 paving=',pedestal+'float2 paving=')
+    reflection=reflection.replace('return (.11',water_lamps+'return (.11').replace(
+        'fres)*wall+', 'fres)*wall+bronze+')
 if footfalls:
     normal=normal.replace('return normalize(',slope_code+'return normalize(')
     reflection=reflection.replace('return (.11','return '+crest_code+'(.11')
@@ -180,7 +264,8 @@ for slot in ('BASE_COLOR','NORMAL','ROUGHNESS','SPECULAR','EMISSIVE_COLOR'):
     assert g.mel.get_material_property_input_node(material,getattr(u.MaterialProperty,'MP_'+slot))
 if footfalls:
     assert codes.count(response)==1
-    assert set(map(str,g.mel.get_vector_parameter_names(material)))==set(strikes)
-    u.log('JC_XINGLAN_ASSET lamps=4 room=B2 traces=3 wake=1')
+    assert set(map(str,g.mel.get_vector_parameter_names(material)))==set(strikes+surges if surge else strikes)
+    u.log('JC_JINGYI_ASSET lamps=6 room=B2 traces=3 surges=2' if surge else
+          'JC_XINGLAN_ASSET lamps=4 room=B2 traces=3 wake=1')
 else:
     u.log('JC_YINQU_ASSET lamps=4 room=B2')

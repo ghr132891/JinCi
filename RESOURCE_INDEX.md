@@ -59,6 +59,9 @@
 | B2 量水台 双杯 杯量 复位 单步提示 双杯引水 | 复核地下水宫的杯量规则、最短提示、预览和键盘确认 | `Design/地宫遭遇开发说明.md#双杯引水` `Source/JinCi/Resonance.h` `Source/JinCi/Court.cpp` | 内部 |
 | 流盏 铜杯水位 双杯水面 杯体容积 双杯动画 | 核对 B2 铜杯内壁剖面和水位材质，区分南院演示与地宫机关 | `Source/JinCi/BowlProfile.h` `Tools/liuzhan_import.py` `Source/JinCi/WaterPalace.cpp` | 内部 |
 | 流盏复测 双杯验收 | 逐帧复测六次水位变化和结算时机 | `Design/地宫遭遇开发说明.md#流盏实机复测` `Tools/liuzhan_study.sh` `Tools/liuzhan_check.py` | 内部 |
+| 惊漪 盲影红圈 落点锁定 循声闪避 | 区分寻声、锁定、受击与排水，检查哪一刻适合闪避 | `Design/地宫遭遇开发说明.md#惊漪与盲影落点` `Source/JinCi/Undercurrent.h` `Source/JinCi/Court.cpp` | 内部 |
+| 水中灯 祭台灯影 惊漪水纹 回廊冲击波 | 对照水中灯与印台的反射近似、预警水纹和冲击回波 | `Tools/yinqu_water.py` `Source/JinCi/WaterPalace.cpp` `Content/Pujing/M_JingyiWater.uasset` | 内部 |
+| 惊漪复测 盲影闪避验收 盲影追声测试 | 检查两处落点、同路线侧移与闪避、缓行、退水和 GPU 帧耗 | `Tools/jingyi_study.sh` `Tools/jingyi_check.py` `Prep/UE59/test_undercurrent.cpp` | 内部 |
 | 行澜 涉水脚步 脚步涟漪 缓行水声 盲影听觉 | 按水面实际高度判断接触，共用脚步声、惊动判定和波源 | `Design/地宫遭遇开发说明.md#行澜涉水反馈` `Source/JinCi/Undercurrent.h` `Source/JinCi/DepthGameplay.cpp` | 内部 |
 | 行澜复测 涉水验收 | 比较普通步、缓行、从干岸走入水中的同路线实机帧 | `Design/地宫遭遇开发说明.md#行澜涉水反馈` `Tools/xinglan_study.sh` `Tools/xinglan_check.py` | 内部 |
 | 引泉回廊 B2水面 回廊水面 廊漪 回廊灯影 地宫积水 | 核对 B2 浅水波纹、室内灯影和退水高度 | `Design/地宫遭遇开发说明.md#引泉回廊的水面` `Tools/yinqu_water.py` `Source/JinCi/WaterPalace.cpp` | 内部 |

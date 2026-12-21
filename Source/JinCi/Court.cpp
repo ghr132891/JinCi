@@ -4227,6 +4227,56 @@ void ACourtRunner::TakeProof(float Dt)
                 FString::Printf(TEXT("Quanbai/Quanbai_%04d.png"),Shot*90+Step-30),false,false);
         return;
     }
+    static const bool JingyiStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiJingyiStudy"));
+    if (JingyiStudy)
+    {
+        static const bool Timing=FParse::Param(FCommandLine::Get(),TEXT("JinCiJingyiTiming"));
+        const int Frame=TestInput++, Shot=Frame/120, Step=Frame%120;
+        if (Shot>=6)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_JINGYI_END frames=540"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        auto* PC=CastChecked<APlayerController>(Controller);
+        const bool West=Shot==1;
+        if (!Step)
+        {
+            ReturnToStart(true);
+            Progress.Phase=PondPhase::Exposed;
+            Bells[0].Clean(100); Bells[1].Clean(100); Drain=Court::Duration; Sync();
+            Puzzle.Faces={0,2,3,1};
+            Below.Foes[4].Mist=0; // isolate hearing from the bell's sight cone
+            SetActorLocationAndRotation(Palace::Second+FVector(West ? -460 : Shot==3 ? 240 : 435,560,94),
+                FRotator(0,-90,0),false,nullptr,ETeleportType::TeleportPhysics);
+            PC->SetViewTarget(this);
+            PC->SetControlRotation(FRotator(-34,-90,0));
+            if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=!West;
+            if (West) ArtCamera(Palace::Second+FVector(-193,102,380),Palace::Second+FVector(-460,90,8),68);
+        }
+        Controls(*PC,Dt);
+        auto Key=[PC](FKey Input,bool Down)
+        {
+            PC->InputKey(FInputKeyEventArgs::CreateSimulated(Input,Down ? IE_Pressed : IE_Released,Down ? 1.f : 0.f));
+        };
+        if (Shot==3 && (Step==22 || Step==105)) Key(EKeys::LeftControl,Step==22);
+        if (Step==26 || Step==(Shot==3 ? 90 : 53)) Key(EKeys::W,Step==26);
+        if ((Shot==2 || Shot==5) && (Step==61 || Step==79)) Key(EKeys::D,Step==61);
+        if (Shot==5 && (Step==78 || Step==80)) Key(EKeys::LeftShift,Step==78);
+        if (Shot==4 && Step==60) { Puzzle.Large=4; Puzzle.Small=3; }
+        if (Step<30) return;
+        const auto Feet=Sense();
+        const int Id=West ? 2 : 3;
+        const auto& F=Below.Foes[Id];
+        const auto Wave=Below.GallerySurge(Id,GalleryFlow);
+        const auto Eye=PC->PlayerCameraManager->GetCameraLocation();
+        UE_LOG(LogTemp,Display,TEXT("JC_JINGYI_RUN shot=%d step=%d x=%.2f y=%.2f life=%d quiet=%d wet=%d danger=%d warn=%.3f aim=%.2f,%.2f wave=%.3f,%.1f flow=%.3f eye=%.2f,%.2f,%.2f"),
+            Shot,Step,Feet.X,Feet.Y,Spirit.Life,int(Feet.Quiet),int(Feet.Water),Below.GalleryThreat(Feet),
+            F.Warning,F.AimX,F.AimY,Wave.Time,Wave.Radius,GalleryFlow,Eye.X,Eye.Y,Eye.Z);
+        if (!Timing) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+            FString::Printf(TEXT("Jingyi/Jingyi_%04d.png"),Shot*90+Step-30),false,false);
+        return;
+    }
     static const bool XinglanStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiXinglanStudy"));
     if (XinglanStudy)
     {
@@ -7999,7 +8049,17 @@ void ACourtHUD::DrawHUD()
             Text(Msg,W/2,80,F.Warning>0 ? Red : Jade,1.12f,true);
         }
         const TCHAR* Hint=nullptr;
-        if (Depth==2 && !Puzzle.Solved() && Foot.Grounded)
+        const int Threat=Depth==2 ? U.GalleryThreat(Foot) : -1;
+        const bool LockedWave=Threat>=0 && U.Foes[Threat].Warning<=Undercurrent::AimLock;
+        // A new footfall can pull the circle back even after stepping out.
+        const bool Tracking=Depth==2 && FMath::Abs(Foot.Z)<=145 &&
+            ((U.Foes[2].Mist && U.Foes[2].Warning>Undercurrent::AimLock) ||
+             (U.Foes[3].Mist && U.Foes[3].Warning>Undercurrent::AimLock));
+        if (LockedWave)
+            Hint=Foot.Grounded && R->Spirit.Ready() && R->Spirit.Breath>=25 ?
+                TEXT("落点已锁定   ·   立即闪避") : TEXT("落点已锁定   ·   避开红圈");
+        else if (Tracking) Hint=TEXT("盲影仍在循声   ·   红圈停住后再闪避");
+        else if (Depth==2 && !Puzzle.Solved() && Foot.Grounded)
         {
             if (!Foot.Water) Hint=TEXT("沿两侧石道可避开警钟   ·   从中央残拱跃下按 E 解开钟结");
             else if (!Foot.Moving) Hint=TEXT("脚下有水   ·   按住 Ctrl 缓行可减弱水声");
@@ -8013,7 +8073,7 @@ void ACourtHUD::DrawHUD()
         if (Hint && R->Prompt().IsEmpty())
         {
             Box(W/2-320,H-117,640,36,Ink);
-            Text(Hint,W/2,H-109,Paper,1.10f,true);
+            Text(Hint,W/2,H-109,LockedWave || Tracking ? Gold : Paper,1.10f,true);
         }
     }
     if (InHall && !Puzzle.Aligned())

@@ -10,7 +10,7 @@ base="Saved/Xinglan/$1"
 mkdir -p Saved/Xinglan
 mkdir "$base"
 for side in after before; do
-    args=(-JinCiProof -JinCiXinglanStudy)
+    args=(-JinCiProof -JinCiXinglanStudy -JinCiOldJingyi)
     water=M_XinglanWater
     if [[ $side == before ]]; then args+=(-JinCiOldXinglan); water=M_YinquWater; fi
     log="$base/$side.log"

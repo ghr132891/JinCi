@@ -48,6 +48,7 @@ struct UnderFoe
 
 struct Undercurrent
 {
+    static constexpr float AimLock=.3f, HallRecovery=2.f;
     // B1 shades, B2 shades, B2 chime, B3 newt.
     std::array<UnderFoe,6> Foes{};
     int Level=0;
@@ -76,6 +77,32 @@ struct Undercurrent
         if (I.Floor!=3 || !I.Grounded || Won() || Level>=2 || Drain>0) return 0;
         const float X=Level==0 ? 1240 : -1240, Z=Level==0 ? 270 : 150;
         return D2(I.X-X,I.Y-680)<=205*205 && std::abs(I.Z-Z)<=85 ? Level+1 : 0;
+    }
+    // Only the two B2 shades strike a point in this flood. Their target
+    // can move while they listen. Report the earliest threat at the player.
+    int GalleryThreat(const UnderInput& I) const
+    {
+        if (Floor!=2 || I.Floor!=2 || std::abs(I.Z)>145) return -1;
+        int First=-1;
+        for (int Id=2;Id<=3;++Id)
+        {
+            const auto& F=Foes[Id];
+            if (F.Mist && F.Warning>0 && Contains(F,I) &&
+                (First<0 || F.Warning<Foes[First].Warning)) First=Id;
+        }
+        return First;
+    }
+    struct Surge { float X=0,Y=0,Time=0,Radius=0; };
+    Surge GallerySurge(int Id,float Flow) const
+    {
+        if (Floor!=2 || Id<2 || Id>3 || !Here(Id)) return {};
+        const auto& F=Foes[Id];
+        if (F.Warning<=0 && (F.Mode!=UnderMode::Recover || F.Recover<=HallRecovery-.88f)) return {};
+        UnderInput At;
+        At.X=F.AimX;
+        At.Y=F.AimY;
+        if (!InGalleryWater(At,Flow)) return {};
+        return {At.X,At.Y,F.Warning>0 ? -F.Warning : HallRecovery-F.Recover,F.Radius};
     }
     // Id 4 only admits a plunge. Id 5 must be prone, including the frame
     // on which the low-water wave is reflected.
@@ -308,7 +335,7 @@ private:
 
             if (F.Warning>0)
             {
-                if (F.Warning>.3f && F.Since<.11f)
+                if (F.Warning>AimLock && F.Since<.11f)
                 {
                     F.AimX=F.LastX;
                     F.AimY=F.LastY;
@@ -316,7 +343,7 @@ private:
                 Down(F.Warning,Dt);
                 if (F.Warning>0) continue;
                 F.Mode=UnderMode::Recover;
-                F.Recover=2;
+                F.Recover=HallRecovery;
                 if (Chime)
                 {
                     F.Cooldown=12;

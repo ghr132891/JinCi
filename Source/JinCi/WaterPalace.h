@@ -89,6 +89,8 @@ private:
     Mesh* Wheels[2]={};
     UMaterialInstanceDynamic* BowlWater[2]={};
     UMaterialInstanceDynamic* GalleryWater=nullptr; // retained by Flood
+    bool SurgeWater=false;
+    FLinearColor LastSurge[2]={FLinearColor::Transparent,FLinearColor::Transparent};
     FLinearColor Footprints[3]={{0,0,-1,0},{0,0,-1,0},{0,0,-1,0}};
     FLinearColor GalleryWake{0,0,0,0};
     int NextFootprint=0;
