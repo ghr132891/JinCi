@@ -922,6 +922,8 @@ void ATempleWalk::Build()
         if (!BedWater) LegacyPool();
     }
     if (BedWater) PoolSurface=BedWater;
+    auto* AxisWater=Style.Chiwen && Profile ? LoadObject<UMaterialInterface>(nullptr,
+        TEXT("/Game/Chiwen/M_ChiwenWater.M_ChiwenWater"),nullptr,LOAD_NoWarn) : nullptr;
     UE_LOG(LogTemp,Display,TEXT("JC_POOL_LOAD legacy=%d shallow=%d fallback=%d material=%s"),
         LegacyLoads,ShallowLoads,Fallback,*GetNameSafe(PoolSurface));
     // Only the three measuring pools receive this material. The long pool
@@ -988,6 +990,9 @@ void ATempleWalk::Build()
         Sheet->SetMobility(EComponentMobility::Movable);
         Sheet->SetStaticMesh(Shapes[Block]);
         Sheet->SetMaterial(0,Surfaces[Spring]);
+#if !UE_BUILD_SHIPPING
+        UMaterialInterface* VerifiedPool=nullptr;
+#endif
         bool Flowing=false;
         if (ChannelSurface && Marks>0)
         {
@@ -1029,7 +1034,11 @@ void ATempleWalk::Build()
             const bool NorthPond=P.X==-12650. && P.Y==3970.;
             // Puqing specialises the reflection graph for these three PoolBox centres.
             const bool SouthGauge=Gauge && P.Y==-6940. && (P.X==-14220. || P.X==-12650. || P.X==-11080.);
-            auto* Finish=(NorthPond && NorthFinish) ? NorthFinish :
+            // The two pairs of axial pools share the original profile.
+            // Neither the gauges nor the listening pond use this surface.
+            const bool LongPool=(P.X==-12650. && FMath::Abs(P.Y)==1110.) ||
+                (P.X==-22600. && FMath::Abs(P.Y)==1020.);
+            auto* Finish=(LongPool && AxisWater) ? AxisWater : (NorthPond && NorthFinish) ? NorthFinish :
                 (SouthGauge && GaugeFinish) ? GaugeFinish : PoolSurface;
             if (Finish==Surfaces[Spring]) ++Pools;
             else if (auto* Surface=Sheet->CreateDynamicMaterialInstance(0,Finish))
@@ -1042,6 +1051,10 @@ void ATempleWalk::Build()
                     if (Surface->K2_GetTextureParameterValue(TEXT("RangeProfile"))==Profile)
                     {
                         ++Reflections;
+#if !UE_BUILD_SHIPPING
+                        if (LongPool && Style.Chiwen && Sheet->GetMaterial(0)==Surface)
+                            VerifiedPool=Finish;
+#endif
                         if (GaugeFinish && Finish==GaugeFinish) ++GaugeCount;
                         if (NorthFinish && Finish==NorthFinish) ++NorthCount;
                     }
@@ -1080,6 +1093,11 @@ void ATempleWalk::Build()
         Sheet->SetCastShadow(false);
         Sheet->RegisterComponent();
         Parts.Add(Sheet);
+#if !UE_BUILD_SHIPPING
+        if (VerifiedPool && Sheet->IsRegistered())
+            UE_LOG(LogTemp,Display,TEXT("JC_CHIWEN x=%.0f y=%.0f size=%.0fx%.0f material=%s collision=%d"),
+                P.X,P.Y,X,Y,*GetNameSafe(VerifiedPool),int(Sheet->GetCollisionEnabled()));
+#endif
         if (Style.Jianbo && !Rimmed && Marks==0)
             UE_LOG(LogTemp,Display,TEXT("JC_JIANBO material=%s size=%.0fx%.0f collision=%d"),
                 *GetNameSafe(ApronWater ? MirrorSurface : nullptr),X,Y,int(Sheet->GetCollisionEnabled()));

@@ -4488,6 +4488,102 @@ namespace JinCiGarden
             }
         }
 
+        // Western pools. Extend both cypress skirts along the outer bank.
+        // Leave the central cross path open and the coping free of foliage.
+        void CypressBays(double Sign)
+        {
+            const bool North=Sign>0.;
+            TGuardValue<FRandomStream> Restore(Seed,FRandomStream(North ? 62867 : 62869));
+#if !UE_BUILD_SHIPPING
+            const int Start[]={Layer[Ground].Section.ProcVertexBuffer.Num(),Layer[Grove].Section.ProcVertexBuffer.Num()};
+            const int Before=Layer[Ground].Section.ProcIndexBuffer.Num()+Layer[Grove].Section.ProcIndexBuffer.Num();
+#endif
+            for (int End=0;End<2;++End)
+            {
+                const double X=(End ? -21495. : -23530.)+Sign*91.;
+                const double Into=End ? -1. : 1.;
+                const double Y=End ? 1812. : 1720.;
+                const bool Large=North!=(End==0);
+                const double Span=Large ? 694. : 519.;
+                const double Phase=Pick(0.,Turn);
+                for (int I=0;I<6;++I)
+                {
+                    const double T=I*.2;
+                    const double Reach=1.-.48*T*T;
+                    const double Bend=49.*FMath::Sin(Phase+T*6.)+Pick(-21.,21.);
+                    const auto P=FVector(X+Into*(118.+Span*T),Sign*(Y+(1770.-Y)*T+Bend),0.);
+                    ApronSoil(Seed,P,147.*Reach,111.*Reach,13.*Reach,Dye(I%2 ? 0x665941 : 0x485131));
+                    if (I==1)
+                        Shrub(P+Up*5.,Large ? Pick(104.,123.) : Pick(70.,85.),false,true);
+                    if (I==2 || I==4)
+                        Fern(P+FVector(Into*19.,-Sign*27.,6.),Pick(54.,82.)*Reach);
+                    for (int J=0;J<3;++J)
+                    {
+                        const double Sideward=J==0 ? 1. : -1.;
+                        const auto Foot=P+FVector((J-1)*52.+Pick(-17.,17.),Sideward*Sign*Pick(56.,109.),0.)*Reach;
+                        const double Radius=Reach*Pick(17.,42.);
+                        MossCushion(Foot,FVector(1.,0.,0.),Radius*1.73,Radius*.29);
+                        if (J==1 || (J==0 && I%2))
+                            Stone(Foot,Radius,.78,Radius*Pick(.49,1.15));
+                        const auto Root=Foot+FVector(Into*Radius*.73,0.,3.);
+                        const double Size=Pick(36.,76.)*Reach;
+                        for (int L=0;L<9;++L)
+                        {
+                            const double A=L*Phyllotaxis+Phase+I+J*.73;
+                            const double U=L/8.;
+                            const auto Dir=Rad(A);
+                            const auto D=(Dir*(.14+.78*U)+Up*(1.09-U))*Size*Pick(.72,1.15);
+                            Sedge(Root+Dir*3.,D,Pick(2.1,3.8)*Reach,Size*(.15+.26*U),
+                                  Dye(L<3 ? 0x91A658 : L%2 ? 0x537544 : 0x41633D),4,true);
+                        }
+                    }
+                    // Rounded shade leaves in offset rosettes bridge the bare
+                    // shoulder between larger stones. Preserve the bed stream.
+                    TGuardValue<FRandomStream> Leaves(Seed,FRandomStream((North ? 72201 : 83121)+End*131+I));
+                    const auto Edge=P+FVector(Into*57.,-Sign*85.,0.)*Reach;
+                    MossCushion(Edge,FVector(1.,0.,0.),56.*Reach,8.*Reach);
+                    for (int J=0;J<3;++J)
+                    {
+                        const auto Centre=P+FVector(Into*((J-1.)*72.+Pick(-16.,16.)),
+                            Sign*((J==1 ? 17. : -63.)+Pick(-19.,19.)),0.)*Reach;
+                        const double Size=Reach*Pick(38.,72.)*(J==1 ? 1.18 : .94);
+                        if (J!=1)
+                            ApronSoil(Seed,Centre+FVector(0.,-Sign*44.*Reach,0.),47.*Reach,39.*Reach,
+                                      6.*Reach,Dye(0x526037),true);
+                        for (int L=0;L<11;++L)
+                        {
+                            const double U=L/10.;
+                            const auto D=Rad(L*Phyllotaxis+Phase+J*2.23+Pick(-.31,.31));
+                            const auto Axis=(D*(.24+.72*U)+Up*(1.04-.90*U))*Size*Pick(.69,1.1);
+                            const auto Hue=Dye(L<3 ? 0x95AD5E : J==1 ? 0x477954 : 0x63854A);
+                            Ovate(Centre+D*3.+Up*3.,Axis,Axis.Size()*.88,Hue,.76-.22*U);
+                        }
+                    }
+                }
+            }
+#if !UE_BUILD_SHIPPING
+            int Bad=0;
+            double Nearest=9999.,Peak=0.,Gap=9999.;
+            for (int Id=0;Id<2;++Id)
+            {
+                const auto& V=Layer[Id].Section.ProcVertexBuffer;
+                for (int K=Start[Id];K<V.Num();++K)
+                {
+                    const auto& Q=V[K];
+                    const auto& P=Q.Position;
+                    Nearest=FMath::Min(Nearest,P.Y*Sign);
+                    Peak=FMath::Max(Peak,P.Z);
+                    Gap=FMath::Min(Gap,FMath::Abs(P.X+22512.-Sign*91.));
+                    if (P.ContainsNaN() || Q.Normal.ContainsNaN() || Q.Normal.IsNearlyZero() ||
+                        P.X< -23800. || P.X> -21190. || P.Y*Sign>2090. || P.Z< -10.) ++Bad;
+                }
+            }
+            const int Tris=(Layer[Ground].Section.ProcIndexBuffer.Num()+Layer[Grove].Section.ProcIndexBuffer.Num()-Before)/3;
+            UE_LOG(LogTemp,Display,TEXT("JC_BAIWAN bank=%d tris=%d nearest=%.1f gap=%.1f height=%.1f invalid=%d"),
+                North ? 1 : -1,Tris,Nearest,Gap,Peak,Bad);
+#endif
+        }
+
         // Low plants in the outside joint of the stage apron. Leave gaps
         // opposite the puppet and a clear approach to the rubbing stand.
         void ApronMargin(double Sign)
@@ -5967,6 +6063,7 @@ namespace JinCiGarden
             // Behind the reversed characters and away from the lectern at Y=550.
             Stage.Verge({-19026,S*1065,0},{0,1,0},538,S>0 ? 62 : 51);
             Stage.Verge({-19325,S*1304,0},{0,1,0},220,S>0 ? 46 : 64);
+            if (Variant().Baiwan) Stage.CypressBays(S);
         }
         else if (Slot==2 || Slot==5)
         {
@@ -6233,14 +6330,15 @@ void AGardenLife::PrepareWalk()
             const int32 ShortRows=Variant().Yeshao ? BankShort : 6;
             const int32 ExtraRows=Reeds ? 66*(TuftRows-72)+48*12*(ShortRows-4) : 0;
             const int32 ExtraTips=Reeds ? 66*6*2 : 0;
-            Layers[Ground].Reserve(Budget+ExtraRows*3+ExtraTips+1641*Groups+252*Pads+130*Feet+145*Spikes+Leaves*DriftVerticesPerLeaf,
-                3*Budget+ExtraRows*12+7008*Groups+1404*Pads+540*Feet+696*Spikes+3*Leaves*DriftFacesPerLeaf);
+            const bool Bays=(Slot==1 || Slot==4) && Variant().Baiwan;
+            Layers[Ground].Reserve(Budget+(Bays ? 8000 : 0)+ExtraRows*3+ExtraTips+1641*Groups+252*Pads+130*Feet+145*Spikes+Leaves*DriftVerticesPerLeaf,
+                3*Budget+(Bays ? 28000 : 0)+ExtraRows*12+7008*Groups+1404*Pads+540*Feet+696*Spikes+3*Leaves*DriftFacesPerLeaf);
             const int32 Shrubs=Variant().Hanfang ? Size.Shrubs*4/3 : Size.Shrubs;
             const int32 NewSpurs=(Slot==7 && Variant().Xingshao) || (Slot==0 && Variant().Shuxing) ? 280 : 0;
             const int32 Shoots=Slot==0 && Variant().Xingye ? 840 : 0;
             const int32 InlineShoots=Variant().Yuanxing ? 0 : Shoots;
-            Layers[Grove].Reserve(Shrubs+NewSpurs*68+183*Feet+InlineShoots*150,
-                3*Shrubs+NewSpurs*168+972*Feet+InlineShoots*360);
+            Layers[Grove].Reserve(Shrubs+(Bays ? 14000 : 0)+NewSpurs*68+183*Feet+InlineShoots*150,
+                3*Shrubs+(Bays ? 46000 : 0)+NewSpurs*168+972*Feet+InlineShoots*360);
             const bool Curved=Variant().Cuiyu;
             const bool Steps=Slot==8 && Variant().Jiebai;
             const bool SpringPine=(Slot==9 && Variant().Quanbai) || (Slot==7 && Variant().Tingbai);

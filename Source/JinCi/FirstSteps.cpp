@@ -145,7 +145,8 @@ void ACourtRunner::LessonStep(float Dt,bool Hit)
 {
     if (!WalkIn) return;
     const auto Loc=GetActorLocation();
-    WalkIn->Visit.Advance(Loc.X,Loc.Y,River::Exit.X,JinCiGarden::Variant().Lianguang,Intro.Has(1));
+    WalkIn->Visit.Advance(Loc.X,Loc.Y,River::Exit.X,JinCiGarden::Variant().Lianguang,Intro.Has(1),
+        JinCiGarden::Variant().Chiwen);
     if (Loc.Z<3310)
     {
         OpenApproach(false);
@@ -199,10 +200,12 @@ const TCHAR* ACourtRunner::YardHint(bool Detail) const
     {
         // The old straight-ahead instruction points into the opposite yard
         // when the camera still faces across the avenue.
-        const auto Back=WalkIn->Visit.Guide(At.X,At.Y,GetControlRotation().Yaw);
+        const auto Back=WalkIn->Visit.Guide(At.X,At.Y,GetControlRotation().Yaw,JinCiGarden::Variant().Baiwan);
         if (Back.Path==Xianbian::Leg::Avenue) return TEXT("沿石道回到两院之间，转身可重入献殿");
         if (Back.Path==Xianbian::Leg::Junction) return TEXT("任选一侧院门，或沿中轴直行回水镜台");
         if (Back.Path==Xianbian::Leg::Theatre) return TEXT("沿两池之间的石道穿过台门，倒字在北侧柱旁");
+        if (Back.Path==Xianbian::Leg::Rim) return WalkIn->Visit.Gateward ?
+            TEXT("先从石灯旁回到路中，再沿石道前往第三渠") : TEXT("先从石灯旁回到路中，再沿石道前往水镜台");
         if (Back.Path==Xianbian::Leg::Centre) return Intro.Has(1) ?
             TEXT("倒字已收录，按 Tab 回看手记，或回到池面中央") : TEXT("回到池面中央，沿石道去山门");
         if (Back.Path==Xianbian::Leg::Channels) return At.X< -20100. ?
@@ -293,7 +296,7 @@ FString ACourtRunner::ApproachGoal() const
     // while the returning runner settles onto the paving.
     if (WalkIn && WalkIn->Visit.Active && !Pad.UsingPad && At.Z>=3660. && At.Z<=3750.)
     {
-        const auto Route=WalkIn->Visit.Guide(At.X,At.Y,GetControlRotation().Yaw);
+        const auto Route=WalkIn->Visit.Guide(At.X,At.Y,GetControlRotation().Yaw,JinCiGarden::Variant().Baiwan);
         switch (Route.Path)
         {
         case Xianbian::Leg::Avenue:
@@ -304,6 +307,7 @@ FString ACourtRunner::ApproachGoal() const
             if (Route.Key>=0)
                 return FString::Printf(TEXT("南院试水 %s  ·  北院听瓦 %s"),Keys[(Route.Key+4)%8],Keys[Route.Key]);
             return TEXT("南院试水  ·  北院听瓦");
+        case Xianbian::Leg::Rim:
         case Xianbian::Leg::Centre:
         case Xianbian::Leg::Channels:
         case Xianbian::Leg::Theatre:
@@ -312,7 +316,7 @@ FString ACourtRunner::ApproachGoal() const
             const bool Page=Route.Path==Xianbian::Leg::Print;
             if (Page && Intro.Has(1)) return TEXT("水镜台倒字  ·  已收录");
             if (Page && NearPage()==1) return TEXT("水镜台倒字  ·  按 E 拓印");
-            const TCHAR* Target=Route.Path==Xianbian::Leg::Centre ? TEXT("回中轴") :
+            const TCHAR* Target=(Route.Path==Xianbian::Leg::Centre || Route.Path==Xianbian::Leg::Rim) ? TEXT("回中轴") :
                 Route.Path==Xianbian::Leg::Channels ? TEXT("第三渠") : Page ? TEXT("倒字") : TEXT("水镜台");
             // The next hint takes over before the channel itself.
             const double Range=Route.Path==Xianbian::Leg::Channels ? At.X-FShequ::Centre(2) : Route.Range;

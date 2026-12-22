@@ -3,7 +3,7 @@
 
 namespace JinCi::Xianbian
 {
-    enum class Leg { None, Avenue, Junction, South, North, Theatre, Print, Centre, Channels };
+    enum class Leg { None, Avenue, Junction, South, North, Theatre, Print, Centre, Channels, Rim };
     struct Hint { Leg Path=Leg::None; int Key=-1; double Turn=0., Range=0.; };
 
     // Local to this visit. Reaching a side yard, passing the chosen exit,
@@ -11,24 +11,35 @@ namespace JinCi::Xianbian
     struct Visit
     {
         bool Active=false;
-        bool Gateward=false;
+        bool Gateward=false, AtRim=false;
         double West=0.,Side=0.,PrintX=0.,PrintY=0.;
 
         void Begin(bool FromHall,double X,double PageX=0.,double PageY=0.)
         {
             Active=FromHall;
-            Gateward=false;
+            Gateward=AtRim=false;
             West=X;
             Side=0.;
             PrintX=PageX;
             PrintY=PageY;
         }
 
-        void Advance(double X,double Y,double RingX,bool FollowGate=false,bool Collected=false)
+        void Advance(double X,double Y,double RingX,bool FollowGate=false,bool Collected=false,bool PoolGuide=false)
         {
             if (!Active) return;
             if (X<West) West=X;
             if (std::abs(Y)>Side) Side=std::abs(Y);
+            // A short look over the pool rim is not a turn into a courtyard.
+            // Hold the return cue until the runner has cleared the lamp line.
+            const bool AlongPool=PoolGuide && PrintX!=0. && ((X>=-15100. && X<=-10200.) ||
+                (X>=-23600. && X<=-20900.));
+            AtRim=AlongPool && std::abs(Y)>(AtRim ? 135. : 350.);
+            if (AlongPool && Side<=645. && X<=West+150.)
+            {
+                Side=0.;
+                Gateward=X<PrintX;
+                return;
+            }
             // Once the rubbing has been taken or passed, allow the return
             // from the north rim. Hand off before the first channel hint.
             if (FollowGate && PrintX!=0. && (Gateward || X<PrintX-150. || (Collected && X<=PrintX+100.)))
@@ -44,13 +55,21 @@ namespace JinCi::Xianbian
                 (Side>400. && std::abs(Y)<Side-180.)) Active=false;
         }
 
-        Hint Guide(double X,double Y,double Yaw) const
+        Hint Guide(double X,double Y,double Yaw,bool PanRim=false) const
         {
             constexpr double Rad=.017453292519943295;
             if (!Active) return {};
             if (X< -9750.)
             {
-                if (PrintX==0. || std::cos(Yaw*Rad)>.80) return {};
+                // Looking back across a pool is not a reversal on foot.
+                if (PrintX==0. || (!(PanRim && AtRim) && std::cos(Yaw*Rad)>.80)) return {};
+                if (AtRim)
+                {
+                    const int K=Guosun::Direction(0.,-Y,Yaw);
+                    const double Offset=std::remainder(Yaw+K*45.-(Y>0. ? -90. : 90.),360.);
+                    const bool Clear=std::abs(Y*std::tan(Offset*Rad))<=55.;
+                    return {Leg::Rim,Clear ? K : -1,-Offset,std::abs(Y)};
+                }
                 if (Gateward)
                 {
                     const bool Centre=std::abs(Y)>135.;

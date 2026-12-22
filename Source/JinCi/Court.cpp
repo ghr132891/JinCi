@@ -8935,11 +8935,14 @@ void ACourtRunner::TakeProof(float Dt)
         return;
     }
     const bool WaterReturn=Stage==430 && FParse::Param(FCommandLine::Get(),TEXT("JinCiLianguangStudy"));
-    if (WaterReturn || (Stage==430 && FParse::Param(FCommandLine::Get(),TEXT("JinCiJinglangStudy"))))
+    const bool PoolReturn=Stage==430 && FParse::Param(FCommandLine::Get(),TEXT("JinCiChiwenStudy"));
+    if (WaterReturn || PoolReturn || (Stage==430 && FParse::Param(FCommandLine::Get(),TEXT("JinCiJinglangStudy"))))
     {
         const int I=TestInput++-30;
         const bool Skip=WaterReturn && FParse::Param(FCommandLine::Get(),TEXT("JinCiLianguangSkip"));
-        const int Frames=WaterReturn ? 600 : 800;
+        const bool WestPool=PoolReturn && FParse::Param(FCommandLine::Get(),TEXT("JinCiChiwenWest"));
+        const bool SouthPool=PoolReturn && FParse::Param(FCommandLine::Get(),TEXT("JinCiChiwenSouth"));
+        const int Frames=PoolReturn ? 640 : WaterReturn ? 600 : 800;
         const bool Timed=FParse::Param(FCommandLine::Get(),TEXT("csvGpuStats"));
         const bool Shots=!Timed && !FParse::Param(FCommandLine::Get(),TEXT("nullrhi"));
         auto* PC=CastChecked<APlayerController>(Controller);
@@ -8947,7 +8950,9 @@ void ACourtRunner::TakeProof(float Dt)
         {
             ReturnToStart(true);
             OpenApproach(true);
-            if (WaterReturn)
+            if (WestPool)
+                SetActorLocation({-19550.,0.,3692.15},false,nullptr,ETeleportType::TeleportPhysics);
+            else if (WaterReturn)
                 SetActorLocation({-17600.,0.,3692.15},false,nullptr,ETeleportType::TeleportPhysics);
         }
         if (I<0 || I>=Frames) return;
@@ -8963,7 +8968,18 @@ void ACourtRunner::TakeProof(float Dt)
             if (I==Down || I==Release)
                 PC->InputKey(FInputKeyEventArgs::CreateSimulated(Button,I==Down ? IE_Pressed : IE_Released,I==Down ? 1.f : 0.f));
         };
-        if (!WaterReturn)
+        if (PoolReturn)
+        {
+            const double Look=FMath::SmoothStep(305.,342.,double(I))-FMath::SmoothStep(362.,402.,double(I));
+            const bool Circle=FParse::Param(FCommandLine::Get(),TEXT("JinCiBaiwanStudy"));
+            const double Pan=Circle && I>362 ? 1.+3.*FMath::SmoothStep(362.,416.,double(I)) : Look;
+            PC->SetControlRotation(FRotator(-9.-25.*Look,180.+(SouthPool ? 90. : -90.)*Pan,0.));
+            Key(EKeys::W,35,WestPool ? 171 : 238);
+            Key(SouthPool ? EKeys::D : EKeys::A,260,290);
+            Key(SouthPool ? EKeys::A : EKeys::D,420,450);
+            Key(EKeys::W,470,WestPool ? 552 : 605);
+        }
+        else if (!WaterReturn)
         {
             Key(EKeys::W,35,641);
             Key(EKeys::A,665,693);
@@ -8989,7 +9005,7 @@ void ACourtRunner::TakeProof(float Dt)
             I,P.X,P.Y,P.Z,Angle.Yaw,Angle.Pitch,NearPage(),int(Nearby()==Action::Rubbing),
             Intro.Rubbings,Intro.Clues,*ApproachGoal(),Tip ? Tip : TEXT(""));
         if (Shots)
-            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/(WaterReturn ? TEXT("Lianguang") : TEXT("Jinglang"))/
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/(PoolReturn ? TEXT("Chiwen") : WaterReturn ? TEXT("Lianguang") : TEXT("Jinglang"))/
                 FString::Printf(TEXT("Walk_%04d.png"),I),false,false);
         if (I==Frames-1)
         {

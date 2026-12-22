@@ -205,6 +205,12 @@
 | 木伶 悬梁影 戏台 | 复核悬索形体和姿态 | `Art/Rafters.md#1.42　千手木伶 · 弦音` `Source/JinCi/MulingPose.h` | 内部，图板另核 |
 | 邑姜 终战 首领 Boss | 区分战斗阶段、造型与动画 | `Design/03-敌人与首领.md#5.3　阶段时序` `Art/Sanctum.md#1.45　邑姜之影 · 澄漪` `Source/JinCi/YiJiangPose.h` | 内部，图板另核 |
 | 关卡 白盒 动线 谜题 水位 | 先核对玩家路径与机关约束，再定位白盒 | `Design/02-关卡与谜题.md#1　总图和玩家动线` `Design/02-关卡与谜题.md#3　机关、水位与三处高差` `Content/Maps/L_FishPond.umap` | 内部 |
+| 柏湾 西池柏下 长池地被 | 查看西段南北两岸柏树、折叶灌木与池岸通路 | `Art/GardenLife.md#1.268 柏湾 · 西池柏下与池边转身` `Source/JinCi/GardenLife.cpp` `Tools/check_playtest.py` | 内部 |
+| 池边转身 环顾回中轴 | 检查朝东回望时的键位、角度与反走退出 | `Source/JinCi/Xianbian.h` `Source/JinCi/FirstSteps.cpp` `Prep/UE59/test_chiwen.cpp` | 内部 |
+| 柏湾复测 西池环视复测 | 用 --baiwan 复测两岸转身、柏下植被、第三渠衔接与计时 | `Tools/quanan_study.sh` `Tools/baiwan_check.py` `Art/GardenLife.md#柏湾复测` | 内部 |
+| 池纹 中轴长池 长池反光 | 复用四座长池的水面、池岸与荷叶反射 | `Art/Surfaces.md#1.267 池纹 · 中轴长池与回程` `Tools/chiwen_water.py` `Content/Chiwen/M_ChiwenWater.uasset` | 内部 |
+| 池岸回中轴 石灯绕行 | 在东西两段石道靠近池沿后恢复回访路线 | `Source/JinCi/Xianbian.h` `Source/JinCi/FirstSteps.cpp` `Prep/UE59/test_chiwen.cpp` | 内部 |
+| 池纹复测 长池复测 | 用 --chiwen 检查四处独立材质、侧移、转向和远近水面 | `Tools/quanan_study.sh` `Tools/chiwen_check.py` `Art/Surfaces.md#池纹复测` | 内部 |
 | 潋光 水镜台逆光 教学池水面 | 查纸偶倒影、岸草、斜波和收录倒字时的水纹 | `Art/Surfaces.md#1.266 潋光 · 水镜台逆光与拓印回波` `Tools/lianguang_water.py` `Content/Lianguang/M_LianguangWater.uasset` | 内部 |
 | 拓印回波 第三渠返程 | 查首次拓印的落点与寿命、回中轴和距离交接 | `Source/JinCi/TempleWalk.cpp` `Source/JinCi/FirstSteps.cpp` `Source/JinCi/Xianbian.h` | 内部 |
 | 潋光复测 教学池复测 | 用 --lianguang 检查首拓、再看、略过与第三渠提示 | `Tools/quanan_study.sh` `Tools/lianguang_check.py` `Art/Surfaces.md#潋光复测` | 内部 |
