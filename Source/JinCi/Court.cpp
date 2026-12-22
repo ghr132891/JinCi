@@ -8934,6 +8934,120 @@ void ACourtRunner::TakeProof(float Dt)
                 TEXT("%s/reel/%s_%04d.png"),Label,Label,Take*90+Step-30),false,false);
         return;
     }
+    if (Stage==430 && FParse::Param(FCommandLine::Get(),TEXT("JinCiXianbianStudy")))
+    {
+        const int I=TestInput++-30;
+        const bool North=FParse::Param(FCommandLine::Get(),TEXT("JinCiXianbianNorth"));
+        const bool South=FParse::Param(FCommandLine::Get(),TEXT("JinCiXianbianSouth"));
+        const bool Timed=FParse::Param(FCommandLine::Get(),TEXT("csvGpuStats"));
+        const bool Shots=!Timed && !FParse::Param(FCommandLine::Get(),TEXT("nullrhi"));
+        auto* PC=CastChecked<APlayerController>(Controller);
+        if (I==-30)
+        {
+            ReturnToStart(true);
+            OpenApproach(false);
+            SetActorLocation({-9166.54,0.,3692.15},false,nullptr,ETeleportType::TeleportPhysics);
+            PC->SetControlRotation(FRotator(-15.,0.,0.));
+        }
+        if (I<0 || I>=660) return;
+        if (Puzzle.Large || Puzzle.Small || Measuring || (North && South))
+        {
+            UE_LOG(LogTemp,Error,TEXT("JC_FAIL hall transfer isolation"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        if (I>=70 && I<=160)
+        {
+            const double Tilt=FMath::SmoothStep(70.,109.,double(I))-FMath::SmoothStep(128.,160.,double(I));
+            PC->SetControlRotation(FRotator(-15.+26.*Tilt,0.,0.));
+        }
+        if (!North && !South && I>=425 && I<=465)
+            PC->SetControlRotation(FRotator(-9.,180.*(1.-FMath::SmoothStep(425.,465.,double(I))),0.));
+        Controls(*PC,Dt);
+        auto Key=[&](FKey Button,int Down,int Release)
+        {
+            if (I==Down || I==Release)
+                PC->InputKey(FInputKeyEventArgs::CreateSimulated(Button,I==Down ? IE_Pressed : IE_Released,I==Down ? 1.f : 0.f));
+        };
+        Key(EKeys::W,65,175);
+        Key(EKeys::E,190,191);
+        Key(EKeys::S,225,255);
+        Key(EKeys::E,275,276);
+        Key(EKeys::W,315,411);
+        if (North || South) Key(North ? EKeys::A : EKeys::D,430,620);
+        else
+        {
+            Key(EKeys::W,480,590);
+            Key(EKeys::E,610,611);
+        }
+        const auto P=GetActorLocation();
+        const auto Angle=PC->GetControlRotation();
+        const auto Act=Nearby();
+        const FString Goal=WalkIn ? ApproachGoal() : TEXT("献殿");
+        const TCHAR* Tip=WalkIn ? YardHint(true) : nullptr;
+        UE_LOG(LogTemp,Display,TEXT("JC_XIANBIAN_RUN i=%d x=%.2f y=%.2f z=%.2f yaw=%.2f pitch=%.2f walk=%d enter=%d back=%d pages=%d clues=%d goal=[%s] tip=[%s]"),
+            I,P.X,P.Y,P.Z,Angle.Yaw,Angle.Pitch,int(WalkIn!=nullptr),int(Act==Action::ToCourt),
+            int(Act==Action::ToWalk),Intro.Rubbings,Intro.Clues,*Goal,Tip ? Tip : TEXT(""));
+        if (Shots)
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Xianbian")/
+                FString::Printf(TEXT("Walk_%04d.png"),I),false,false);
+        if (I==659)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_XIANBIAN_END frames=660 walk=%d"),int(WalkIn!=nullptr));
+            if (!Timed) FPlatformMisc::RequestExit(false);
+        }
+        return;
+    }
+    if (Stage==430 && FParse::Param(FCommandLine::Get(),TEXT("JinCiGuihuanStudy")))
+    {
+        const int I=TestInput++-30;
+        const bool North=FParse::Param(FCommandLine::Get(),TEXT("JinCiGuihuanNorth"));
+        const bool Side=FParse::Param(FCommandLine::Get(),TEXT("JinCiGuihuanSide"));
+        const bool Timed=FParse::Param(FCommandLine::Get(),TEXT("csvGpuStats"));
+        const bool Shots=!Timed && !FParse::Param(FCommandLine::Get(),TEXT("nullrhi"));
+        auto* PC=CastChecked<APlayerController>(Controller);
+        const double Sign=North ? -1. : 1.;
+        if (I==-30)
+        {
+            ReturnToStart(true);
+            OpenApproach(false);
+            SetActorLocation({-9166.54,-5530.*Sign,3692.15},false,nullptr,ETeleportType::TeleportPhysics);
+            PC->SetControlRotation(FRotator(-15.,Sign*90.,0.));
+        }
+        if (I<0 || I>=510) return;
+        if (Puzzle.Large || Puzzle.Small || Measuring || (!WalkIn && I<470))
+        {
+            UE_LOG(LogTemp,Error,TEXT("JC_FAIL gate crossing"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        if (!Side && I>=300 && I<=330)
+            PC->SetControlRotation(FRotator(-15.,Sign*90.*(1.-FMath::SmoothStep(300.,330.,double(I))),0.));
+        Controls(*PC,Dt);
+        auto Key=[&](FKey Button,int Down,int Release)
+        {
+            if (I==Down || I==Release)
+                PC->InputKey(FInputKeyEventArgs::CreateSimulated(Button,I==Down ? IE_Pressed : IE_Released,I==Down ? 1.f : 0.f));
+        };
+        Key(EKeys::W,10,288);
+        Key(Side ? (North ? EKeys::D : EKeys::A) : EKeys::W,340,450);
+        Key(EKeys::E,470,471);
+        const auto P=GetActorLocation();
+        const FString Goal=WalkIn ? ApproachGoal() : TEXT("献殿");
+        const TCHAR* Guide=WalkIn ? YardHint(true) : nullptr;
+        UE_LOG(LogTemp,Display,TEXT("JC_GUIHUAN_RUN i=%d x=%.2f y=%.2f z=%.2f yaw=%.2f walk=%d ready=%d goal=[%s] hint=[%s]"),
+            I,P.X,P.Y,P.Z,PC->GetControlRotation().Yaw,int(WalkIn!=nullptr),int(Nearby()==Action::ToCourt),*Goal,Guide ? Guide : TEXT(""));
+        if (Shots)
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Guihuan")/
+                FString::Printf(TEXT("Walk_%04d.png"),I),false,false);
+        if (I==509)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_GUIHUAN_END frames=510 entered=%d clue=%d"),
+                int(!WalkIn && FVector::Dist2D(P,River::Home)<60.),int(Intro.Knows(1)));
+            if (!Timed) FPlatformMisc::RequestExit(false);
+        }
+        return;
+    }
     if (Stage==430 && FParse::Param(FCommandLine::Get(),TEXT("JinCiChixiStudy")))
     {
         const int I=TestInput++-30;

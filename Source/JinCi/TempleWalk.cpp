@@ -501,6 +501,23 @@ ATempleWalk::ATempleWalk()
          TEXT("/Game/Grotto/SM_Lamp"),TEXT("/Game/Grotto/SM_Cup"),TEXT("/Game/Grotto/SM_Stele"),
          TEXT("/Game/Grotto/SM_Arch")})
     {
+        // These four meshes are also used by the main court. Only the walk
+        // gets distance tiers. Keep its original paths as a fallback.
+        if (JinCiGarden::Variant().Guihuan && !IsRunningCommandlet())
+        {
+            const int Type=Shapes.Num();
+            const TCHAR* Path=Type==WalkGarden::Pagoda ? TEXT("/Game/Guihuan/SM_GuihuanNorth.SM_GuihuanNorth") :
+                Type==WalkGarden::Pavilion ? TEXT("/Game/Guihuan/SM_GuihuanSouth.SM_GuihuanSouth") :
+                Type==WalkGarden::Roof ? TEXT("/Game/Guihuan/SM_GuihuanRoof.SM_GuihuanRoof") :
+                Type==WalkGarden::Shades ? TEXT("/Game/Guihuan/SM_GuihuanLights.SM_GuihuanLights") : nullptr;
+            if (Path)
+                if (auto* Tiered=LoadObject<UStaticMesh>(nullptr,Path,nullptr,LOAD_NoWarn);
+                    Tiered && Tiered->GetStaticMaterials().Num()==6)
+                {
+                    Shapes.Add(Tiered);
+                    continue;
+                }
+        }
         ConstructorHelpers::FObjectFinder<UStaticMesh> Asset(Name);
         Shapes.Add(Asset.Object);
     }
@@ -1534,11 +1551,11 @@ void ATempleWalk::Build()
         }
         if (End) Place(Doors,{X+62,0,313},{1.46,1.44,1.02});
         const double Face=X-Depth-118, Top=H-8;
-        // Only the two named entrances use carved boards. Retain the plain
-        // gate and individual stroke fallback for legacy or incomplete installs.
-        if (!End && Style.Yunbian)
+        // Keep the original blocks and lettering as missing-asset fallbacks.
+        if (End ? Style.Xianbian : Style.Yunbian)
         {
-            const TCHAR* Path=Theatre ? TEXT("/Game/Yunbian/SM_YunbianStage.SM_YunbianStage") :
+            const TCHAR* Path=End ? TEXT("/Game/Xianbian/SM_Xianbian.SM_Xianbian") :
+                Theatre ? TEXT("/Game/Yunbian/SM_YunbianStage.SM_YunbianStage") :
                 TEXT("/Game/Yunbian/SM_YunbianGate.SM_YunbianGate");
             auto* Board=LoadObject<UStaticMesh>(nullptr,Path);
             if (Board && Board->GetStaticMaterials().Num()==2 && Board->GetMaterial(0) && Board->GetMaterial(1))
@@ -1554,8 +1571,8 @@ void ATempleWalk::Build()
                 Sign->RegisterComponent();
                 Parts.Add(Sign);
 #if !UE_BUILD_SHIPPING
-                UE_LOG(LogTemp,Display,TEXT("JC_YUNBIAN mesh=%s x=%.0f z=%.0f slots=%d collision=%d shadow=%d"),
-                    *Board->GetName(),Face,Top,Sign->GetNumMaterials(),
+                UE_LOG(LogTemp,Display,TEXT("JC_%s mesh=%s x=%.0f z=%.0f slots=%d collision=%d shadow=%d"),
+                    End ? TEXT("XIANBIAN") : TEXT("YUNBIAN"),*Board->GetName(),Face,Top,Sign->GetNumMaterials(),
                     int(Sign->GetCollisionEnabled()),int(Sign->CastShadow));
 #endif
                 return;
@@ -2071,6 +2088,12 @@ void ATempleWalk::Build()
                 int32(Mesh->GetCollisionEnabled()));
         }
         Mesh->RegisterComponent();
+#if !UE_BUILD_SHIPPING
+        if (Style.Guihuan && (Type==Pagoda || Type==Pavilion || Type==Roof || Type==Shades))
+            UE_LOG(LogTemp,Display,TEXT("JC_GUIHUAN mesh=%s pieces=%d slots=%d collision=%d shadow=%d"),
+                *GetNameSafe(Mesh->GetStaticMesh()),Mesh->GetInstanceCount(),Mesh->GetNumMaterials(),
+                int(Mesh->GetCollisionEnabled()),int(Mesh->CastShadow));
+#endif
         if (Type==Colonnade && Style.Chengyan)
         {
             // Match the existing roof transforms and reuse its shadow silhouette.

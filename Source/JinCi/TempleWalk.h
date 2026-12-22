@@ -6,6 +6,7 @@
 #include "Xinglu.h"
 #include "Luodi.h"
 #include "Shequ.h"
+#include "Xianbian.h"
 #include "TempleWalk.generated.h"
 
 class UStaticMesh;
@@ -27,6 +28,7 @@ public:
     bool NearMeasures(FVector Position) const;
     bool StartMeasure() { return MeasureSurface && Demo.Begin(); }
     bool AdvanceMeasure(float Dt);
+    JinCi::Xianbian::Visit Visit;
     JinCi::SpringWatch Watch;
     JinCi::FInkReading Ruler;
     bool HasRuler() const { return RulerMID!=nullptr; }

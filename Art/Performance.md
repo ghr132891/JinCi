@@ -3962,3 +3962,54 @@ bash Tools/gate_sky.sh leaves PhotosA
 bash Tools/gate_sky.sh leaves-bench TimesA
 python3 -B Tools/chuye_check.py Saved/Chuye/PhotosA --bench Saved/Chuye/TimesA
 ```
+
+## 1.263 归环 · 院门远景与金环引路
+
+沿[南院量泉池](GardenLife.md#1262-池隙--量泉池沿与返程)走到转角，抬头会同时看到近门的灯穗、两座院门的屋面和远处的楼阁。1.262 这段的帧耗在本机约 18 毫秒。分组诊断发现屋面、廊灯、楼阁和回廊占用较多的深度与基础着色时间。结合[庭院与实景的关系](Detail.md#实景依据与关卡取舍)，保留门楼比例与近景雕饰，仅在前院为远处物件增加细节层级。
+
+### 前院远景网格
+
+[制作脚本](../Tools/guihuan_import.py)复制精细地图的四件模型，按屏幕占比生成两档简化网格。近景沿用原三角面。每档均保留六组材质面和原有槽位顺序。首次试作的远处屋面只保留 18% 的面，丢失一组材质面，终版改为 35%。[前院](../Source/JinCi/TempleWalk.cpp)仍用原批次、位置、灯芯材质和九件屋面投影替身。26 个可见实例不新增碰撞。主庭院原件不变。新资源约 15 MiB，随 [Guihuan 目录](../Config/DefaultGame.ini)打包。开发参数 `-JinCiOldGuihuan` 可恢复原模型与指引。
+
+| 资源 | 实例 | 近、中、远三角面 | 进入中档与远档的屏幕占比 |
+| --- | ---: | --- | --- |
+| 北楼 | 3 | 146132、51147、17535 | 0.49、0.23 |
+| 南楼 | 7 | 87568、30649、10508 | 0.49、0.23 |
+| 屋顶 | 8 | 152748、84012、53462 | 0.46、0.24 |
+| 廊灯 | 8 | 110184、68314、41870 | 0.32、0.15 |
+
+从南北院出门后，先在两排石灯之间回到中央石道。转向金环后，[提示](../Source/JinCi/Guihuan.h)随镜头更新。横移、斜行和转身直走均可抵达。若方向偏差会错过金环，提示转动视角。按键引导以交互圈内 35 厘米为终点，进入原有 2.65 米交互范围便可按 E。下方提示随位置依次指向灯笼、石灯和朱门前的地面，避免玩家面朝另一院时误解为继续直走。南北院线索各自记录。
+
+### 院门帧耗
+
+UE 5.9 Mac Development，1280 × 800，精细地图，关闭截图，旧、新、新、旧四次独立启动。每次采集 570 帧，按回放序号对齐 510 帧角色和相机位置。表内为中位数与 P95，单位均为毫秒。
+
+| 路段与帧号 | 旧版首轮 | 新版首轮 | 新版次轮 | 旧版次轮 |
+| --- | --- | --- | --- | --- |
+| 面向院门 16–199 | 18.23 / 19.10 | 16.24 / 16.90 | 16.25 / 16.78 | 18.27 / 19.05 |
+| 回到中轴 205–294 | 16.03 / 16.51 | 14.51 / 15.04 | 14.54 / 15.21 | 16.06 / 16.67 |
+| 接近金环 340–464 | 12.93 / 13.52 | 12.91 / 13.44 | 12.97 / 13.50 | 12.89 / 13.49 |
+
+院门段的 GPU 深度预处理从约 1.91 降至 1.14 毫秒，基础着色从约 5.77 降至 4.45 毫秒。投影仍约 3.9 毫秒。院门段 P95 略高于 16.67 毫秒，金环段变化很小。仅代表本机开发版的这条路线。
+
+### 归环复测
+
+仓库已有网格。使用 UE 5.9 编译项目后，从根目录执行只读回验。仅在需要创建缺失副本时加 `-JinCiGuihuanApply`。原始素材保留在 `Content/Detail/Geometry`，生成工具不覆盖已有文件。
+
+```bash
+E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+  -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail \
+  -run=pythonscript -script="$PWD/Tools/guihuan_import.py" \
+  -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+```
+
+复测脚本使用 NumPy 和 Pillow。每次换新标签。按键复测包含南北两院，分别转身向前走和保持原视角横移。画面与耗时对照走南院路线，第 197 帧进入中轴指引，第 282 帧改为横移，转身后按 W，第 441 帧进入交互区，第 470 帧按 E，下一帧进入献殿。
+
+```sh
+tag=Gate01
+for mode in keys views timing; do
+  bash Tools/quanan_study.sh --guihuan "${tag}_$mode" "$mode" || break
+  python3 -B Tools/guihuan_check.py "Saved/Guihuan/${tag}_$mode" "$mode" || break
+done
+```

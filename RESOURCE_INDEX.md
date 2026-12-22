@@ -205,6 +205,13 @@
 | 木伶 悬梁影 戏台 | 复核悬索形体和姿态 | `Art/Rafters.md#1.42　千手木伶 · 弦音` `Source/JinCi/MulingPose.h` | 内部，图板另核 |
 | 邑姜 终战 首领 Boss | 区分战斗阶段、造型与动画 | `Design/03-敌人与首领.md#5.3　阶段时序` `Art/Sanctum.md#1.45　邑姜之影 · 澄漪` `Source/JinCi/YiJiangPose.h` | 内部，图板另核 |
 | 关卡 白盒 动线 谜题 水位 | 先核对玩家路径与机关约束，再定位白盒 | `Design/02-关卡与谜题.md#1　总图和玩家动线` `Design/02-关卡与谜题.md#3　机关、水位与三处高差` `Content/Maps/L_FishPond.umap` | 内部 |
+| 献匾 献殿匾额 朱门金字 | 查献殿入口笔画、材质、尺寸及回退 | `Art/Prelude.md#1.264 献匾 · 朱门与回访两院` `Art/JinCi_Xianbian.blend` `Content/Xianbian/SM_Xianbian.uasset` | 内部 |
+| 云匾 山门匾额 水镜台题字 牌匾制作 | 复用三处门额的铜边、卷云、笔画及独立导入流程 | `Tools/yunbian.py` `Tools/yunbian_import.py` `Art/Prelude.md#1.182 云匾 · 山门与水镜台` | 内部 |
+| 回访两院 献殿返回 两院岔路 | 验证回访后方向、石灯和柱脚净空，避免立刻指回金环 | `Source/JinCi/Xianbian.h` `Source/JinCi/FirstSteps.cpp` `Prep/UE59/test_xianbian.cpp` | 内部 |
+| 献匾复测 朱门往返 | 用 --xianbian 回放入殿与返回，检查两次前院重建、线索、画面及帧耗 | `Tools/quanan_study.sh` `Tools/xianbian_check.py` `Art/Prelude.md#献匾复测` | 内部 |
+| 归环 院门帧耗 前院远景网格 院门远景 | 检查楼阁、门顶、廊灯的三档几何和阴影 | `Art/Performance.md#1.263 归环 · 院门远景与金环引路` `Source/JinCi/TempleWalk.cpp` `Tools/guihuan_import.py` | 内部 |
+| 金环引路 先回中轴 献殿入口 | 核对南北院出口、石灯净空及按 E 进入献殿 | `Source/JinCi/Guihuan.h` `Source/JinCi/FirstSteps.cpp` `Prep/UE59/test_guihuan.cpp` | 内部 |
+| 归环复测 院门画面对照 | 按 --guihuan 回放横移、转身和入殿，比较帧时与材质绑定 | `Tools/quanan_study.sh` `Tools/guihuan_check.py` `Art/Performance.md#归环复测` | 内部 |
 | 池隙 池缝地被 量泉池沿 | 核对三池近侧的苔垫、垂茎、石缝位置与庭院批次 | `Art/GardenLife.md#1.262 池隙 · 量泉池沿与返程` `Source/JinCi/GardenLife.cpp` `Tools/check_playtest.py` | 内部 |
 | 沿池返程 南院出口 穿院门回石道 | 检查跳过试水、中途离开与转角按键 | `Source/JinCi/Chixi.h` `Source/JinCi/FirstSteps.cpp` `Prep/UE59/test_chixi.cpp` | 内部 |
 | 池隙复测 量泉池路线 | 使用 --chixi 回放沿池返程，对照键鼠轨迹、画面和帧耗 | `Tools/quanan_study.sh` `Tools/chixi_check.py` `Art/GardenLife.md#1.262 池隙 · 量泉池沿与返程` | 内部 |

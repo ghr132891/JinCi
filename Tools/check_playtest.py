@@ -54,6 +54,31 @@ def inspect_wanting(name, text):
     return base + int(tris)
 
 
+def inspect_xianbian(name, text, active=True):
+    builds = text.count('JC_TEMPLE_WALK pieces=')
+    pieces = 4291 if active else 4303
+    board = 'JC_XIANBIAN mesh=SM_Xianbian x=-6932 z=519 slots=2 collision=0 shadow=1'
+    require(builds and text.count(f'JC_TEMPLE_WALK pieces={pieces} supports=136 ready=1') == builds and
+            text.count('JC_XIANBIAN ') == text.count(board) == (builds if active else 0) and
+            ('-JinCiOldXianbian' in text) != active, f'{name} 献殿匾额、碰撞或回访重建异常')
+    for site in ('Gate x=-29702 z=519', 'Stage x=-19370 z=587'):
+        require(text.count(f'JC_YUNBIAN mesh=SM_Yunbian{site} slots=2 collision=0 shadow=1') == builds,
+                f'{name} 山门或水镜台匾额异常')
+
+
+def inspect_guihuan(name, text, active=True):
+    instances = 4291 if 'JC_XIANBIAN ' in text else 4303
+    starts = text.count(f'JC_TEMPLE_WALK pieces={instances} supports=136 ready=1')
+    groups = {'North': 3, 'South': 7, 'Roof': 8, 'Lights': 8}
+    count = starts if active else 0
+    require(starts and ('-JinCiOldGuihuan' in text) != active and
+            text.count('JC_YANYING groups=2 instances=9') == starts and
+            text.count('JC_GUIHUAN ') == len(groups)*count, f'{name} 前院远景批次或阴影异常')
+    for mesh, pieces in groups.items():
+        line = f'JC_GUIHUAN mesh=SM_Guihuan{mesh} pieces={pieces} slots=6 collision=0 shadow=0'
+        require(text.count(line) == count, f'{name} 远景网格 {mesh} 数目、材质或碰撞异常')
+
+
 def inspect_chixi(name, text):
     if 'JC_CHIXI ' not in text:
         return 0
@@ -1301,6 +1326,8 @@ def main(*, scene_only=False, yinlin=False):
                           f"JC_ENDING_LOAD used={used} prepared=3", "JC_PRIOR_JOURNAL versions=1,2,3",
                           "JC_PASS full court traversal")
         inspect_quanan(name, log)
+        inspect_guihuan(name, log)
+        inspect_xianbian(name, log)
         require(inspect_chixi(name, log) == 8460, f"{name} 缺少南院池缝地被")
         steps=re.findall(r"JC_LIUZHAN_STEP key=(\d) large=(\d) small=(\d) solved=(\d)",log)
         require([''.join(step) for step in steps]==['1500','5230','4200','5020','1520','5431'],

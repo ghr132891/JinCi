@@ -7,14 +7,17 @@ root=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))
 sys.path.insert(0,str(root/'Tools'))
 from mesh_io import sculpture_manifest,check_sculpture
 
-apply='-jinciyunbianapply' in u.SystemLibrary.get_command_line().lower().split()
-folder='/Game/Yunbian'
-src=root/'Saved/Yunbian/mesh'
-names=['YunbianGate','YunbianStage']
+args=u.SystemLibrary.get_command_line().lower().split()
+hall='-jincixianbian' in args
+label='Xianbian' if hall else 'Yunbian'
+apply=f'-jinci{label.lower()}apply' in args
+folder='/Game/'+label
+src=root/'Saved'/label/'mesh'
+names=[label] if hall else ['YunbianGate','YunbianStage']
 info=sculpture_manifest(src,folder,names,apply)
 mats={k:u.load_asset('/Game/Yuzhao/M_YuZhao'+k) for k in ('Wood','Bronze')}
 assert all(isinstance(m,u.Material) for m in mats.values())
-check_sculpture(src,folder,names,mats,info,apply,'JC_YUNBIAN_ASSET')
+check_sculpture(src,folder,names,mats,info,apply,f'JC_{label.upper()}_ASSET')
 for name in names:
     mesh=u.load_asset(folder+'/SM_'+name)
     box=mesh.get_bounding_box()
@@ -24,4 +27,4 @@ for name in names:
     agg=mesh.get_editor_property('body_setup').get_editor_property('agg_geom')
     for shape in ('sphere_elems','box_elems','sphyl_elems','convex_elems'):
         assert not agg.get_editor_property(shape)
-u.log(f'JC_YUNBIAN_OK apply={int(apply)} collision=0')
+u.log(f'JC_{label.upper()}_OK apply={int(apply)} collision=0')

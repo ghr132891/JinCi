@@ -8,9 +8,11 @@ root=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(root/'Tools'))
 import pilgrim_shapes as g
 
-out=root/'Saved/Yunbian/mesh'
+hall='--xianbian' in sys.argv
+label='Xianbian' if hall else 'Yunbian'
+out=root/'Saved'/label/'mesh'
 out.mkdir(parents=True,exist_ok=True)
-master=root/'Art/JinCi_Yunbian.blend' if '--publish' in sys.argv else out/'study.blend'
+master=root/f'Art/JinCi_{label}.blend' if '--publish' in sys.argv else out/'study.blend'
 if '--publish' in sys.argv and master.exists():
     raise FileExistsError(master)
 g.slots['Wood']=g.slots['Lacquer'].copy()
@@ -144,8 +146,29 @@ def ends(stage):
         g.ell((-18.3,y,0),(2.8,4,3),leaf,'Bronze',12,6)
 
 
-for name,row in [('YunbianGate',[(-85,jin),(85,ci)]),
-                 ('YunbianStage',[(-139,shui),(0,jing),(139,tai)])]:
+# The game entrance to the offering hall. Keep the two strokes of the
+# inner horns apart at the top and leave a gap under the roof of 殿.
+xian=[bar(5,18,46,3,5),down(26,3,28,7),down(7,30,63,6.4),bar(7,33,47,3,5),
+      [(44,29,4),(47,33,7),(46,62,6),(46,88,8),(42,94,7),(35,86,.5)],
+      [(15,39,1),(20,43,6),(23,51,3)],[(36,37,1),(35,42,7),(29,51,.5)],
+      bar(13,55,40,2,4),bar(11,68,41,2,4.6),down(26,54,32,6),
+      bar(51,39,95,5,6),
+      [(65,4,1),(70,10,8),(69,36,7),(65,63,8),(56,82,5),(44,97,.5)],
+      [(70,40,1),(75,61,6),(85,79,9),(95,89,11),(100,91,.5)],
+      [(80,11,.6),(88,16,9),(91,24,4)]]
+dian=[bar(12,12,49,3,5),[(46,8,4),(49,11,7),(47,25,6),(47,29,2)],bar(14,28,48,2,4.5),
+      [(10,9,1),(14,14,7),(13,44,7),(10,71,7),(1,92,.6)],
+      bar(16,46,50,3,5),down(24,32,32,6),down(40,31,32,6),bar(13,67,52,3,5.6),
+      [(26,71,1),(26,76,8),(18,86,6),(9,93,.6)],
+      [(36,73,.6),(43,78,7),(48,86,4)],
+      [(60,10,1),(64,14,7),(62,28,6),(52,42,.6)],bar(62,13,81,3,5),
+      [(78,9,3),(81,13,7),(80,30,7),(83,35,7),(96,34,7),(95,24,.5)],
+      bar(53,50,88,4,5.6),[(86,45,4),(88,49,8),(77,70,7),(60,86,6),(42,97,.5)],
+      [(58,53,.5),(65,66,6),(79,81,8),(93,89,11),(100,90,.5)]]
+
+boards=[('Xianbian',[(-83,xian),(83,dian)])] if hall else [
+    ('YunbianGate',[(-85,jin),(85,ci)]),('YunbianStage',[(-139,shui),(0,jing),(139,tai)])]
+for name,row in boards:
     g.joint(name,(0,0,0))
     frame()
     ends(len(row)==3)
@@ -161,4 +184,4 @@ for i,obj in enumerate(objects.values()):
     assert len(mesh.loop_triangles)<18000
 bpy.context.preferences.filepaths.save_version=0
 bpy.ops.wm.save_as_mainfile(filepath=str(master),compress=True)
-print('JC_YUNBIAN_SOURCE',spec)
+print(f"JC_{label.upper()}_SOURCE",spec)

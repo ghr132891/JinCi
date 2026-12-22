@@ -9,6 +9,7 @@
 #include "Engine/StreamableManager.h"
 #include "GardenEdition.h"
 #include "Quanan.h"
+#include "Guihuan.h"
 #include "Chixi.h"
 
 using namespace JinCi;
@@ -86,6 +87,7 @@ void ACourtRunner::OpenApproach(bool AtExit)
             return;
         }
     }
+    WalkIn->Visit.Begin(AtExit && JinCiGarden::Variant().Xianbian,River::Exit.X-300.);
     WalkIn->ResetRuler(Intro.Epilogue(Won));
     Quiet=false;
     Pass(AtExit ? River::Exit-FVector(300,0,0) : River::Gate,AtExit ? 180.f : 0.f,
@@ -141,6 +143,7 @@ void ACourtRunner::LessonStep(float Dt,bool Hit)
 {
     if (!WalkIn) return;
     const auto Loc=GetActorLocation();
+    WalkIn->Visit.Advance(Loc.X,Loc.Y,River::Exit.X);
     if (Loc.Z<3310)
     {
         OpenApproach(false);
@@ -189,6 +192,22 @@ const TCHAR* ACourtRunner::YardHint(bool Detail) const
 {
     if (!WalkIn) return nullptr;
     const FVector At=GetActorLocation();
+    if (Detail && JinCiGarden::Variant().Guihuan && !Pad.UsingPad && At.Z>=3660. && At.Z<=3750. &&
+        (WalkIn->Visit.Active || GetCharacterMovement()->IsMovingOnGround()))
+    {
+        // The old straight-ahead instruction points into the opposite yard
+        // when the camera still faces across the avenue.
+        const auto Back=WalkIn->Visit.Guide(At.X,At.Y,GetControlRotation().Yaw);
+        if (Back.Path==Xianbian::Leg::Avenue) return TEXT("沿石道回到两院之间，转身可重入献殿");
+        if (Back.Path==Xianbian::Leg::Junction) return TEXT("任选一侧院门，或沿中轴直行回水镜台");
+        if (Back.Path==Xianbian::Leg::South) return TEXT("走近石案按 E 试水，按住可俯看");
+        if (Back.Path==Xianbian::Leg::North) return TEXT("按住 Ctrl 缓行，听听瓦声的变化");
+        const auto Route=Guihuan::Guide(At.X,At.Y,GetControlRotation().Yaw,River::Exit.X);
+        if (Route.Path==Guihuan::Leg::Axis) return TEXT("从两盏石灯之间穿过，回到中央石道");
+        if (Route.Path==Guihuan::Leg::Ring) return TEXT("金环在朱门前的地面上，走近后按 E 入殿");
+        if (At.X>=-9750. && At.X<=-8650. && FMath::Abs(At.Y)>1900. && FMath::Abs(At.Y)<=2930.)
+            return TEXT("穿过灯笼下方，沿石道走向中轴");
+    }
     const auto& Cups=WalkIn->Measure();
     switch (YardAt(At.X,At.Y,WalkIn->HasMeasures(),WalkIn->NearMeasures(At),
                    Cups.Busy,Cups.Played,Cups.TargetSmall==3))
@@ -257,14 +276,47 @@ const TCHAR* ACourtRunner::YardHint(bool Detail) const
 FString ACourtRunner::ApproachGoal() const
 {
     const auto At=GetActorLocation();
+    static constexpr const TCHAR* Keys[]={TEXT("W"),TEXT("W+D"),TEXT("D"),TEXT("S+D"),
+        TEXT("S"),TEXT("S+A"),TEXT("A"),TEXT("W+A")};
+    // Pass starts just above the ground. Do not flash the entrance cue
+    // while the returning runner settles onto the paving.
+    if (WalkIn && WalkIn->Visit.Active && !Pad.UsingPad && At.Z>=3660. && At.Z<=3750.)
+    {
+        const auto Route=WalkIn->Visit.Guide(At.X,At.Y,GetControlRotation().Yaw);
+        switch (Route.Path)
+        {
+        case Xianbian::Leg::Avenue:
+            if (Route.Key>=0) return FString::Printf(TEXT("回访两院  ·  按 %s 沿石道走"),Keys[Route.Key]);
+            return FString::Printf(TEXT("回访两院  ·  向%s转 %d°"),Route.Turn>0. ? TEXT("右") : TEXT("左"),
+                FMath::Max(1,FMath::RoundToInt32(FMath::Abs(Route.Turn))));
+        case Xianbian::Leg::Junction:
+            if (Route.Key>=0)
+                return FString::Printf(TEXT("南院试水 %s  ·  北院听瓦 %s"),Keys[(Route.Key+4)%8],Keys[Route.Key]);
+            return TEXT("南院试水  ·  北院听瓦");
+        case Xianbian::Leg::South: return TEXT("南院  ·  沿池寻找铜杯");
+        case Xianbian::Leg::North: return TEXT("北院  ·  寻找听音砖");
+        default: break;
+        }
+    }
+    if (WalkIn && JinCiGarden::Variant().Guihuan && !Pad.UsingPad && At.Z>=3660. && At.Z<=3750. &&
+        GetCharacterMovement()->IsMovingOnGround())
+    {
+        const auto Route=Guihuan::Guide(At.X,At.Y,GetControlRotation().Yaw,River::Exit.X);
+        if (Route.Path!=Guihuan::Leg::None)
+        {
+            const TCHAR* Goal=Route.Path==Guihuan::Leg::Axis ? TEXT("金环  ·  先回中轴") : TEXT("前往金环");
+            if (Route.Key<0)
+                return FString::Printf(TEXT("%s  ·  向%s转 %d°"),Goal,Route.Turn>0. ? TEXT("右") : TEXT("左"),
+                    FMath::Max(1,FMath::RoundToInt32(FMath::Abs(Route.Turn))));
+            return FString::Printf(TEXT("%s  ·  按 %s  %.1f m"),Goal,Keys[Route.Key],Route.Travel*.01);
+        }
+    }
     if (WalkIn && JinCiGarden::Variant().Chixi && !Pad.UsingPad && WalkIn->HasMeasures() &&
         !WalkIn->NearMeasures(At) && At.Z>=3660. && At.Z<=3750. && GetCharacterMovement()->IsMovingOnGround())
     {
         const auto Exit=Chixi::Exit(At.X,At.Y,GetControlRotation().Yaw);
         if (Exit.Section!=Chixi::Leg::None)
         {
-            static constexpr const TCHAR* Keys[]={TEXT("W"),TEXT("W+D"),TEXT("D"),TEXT("S+D"),
-                TEXT("S"),TEXT("S+A"),TEXT("A"),TEXT("W+A")};
             const TCHAR* Goal=Exit.Section==Chixi::Leg::Gate ? TEXT("穿院门回石道") : TEXT("沿池去院门");
             if (Exit.Key>=0)
                 return FString::Printf(TEXT("%s  ·  按 %s"),Goal,Keys[Exit.Key]);
@@ -280,8 +332,6 @@ FString ACourtRunner::ApproachGoal() const
             Quanan::Approach(Delta.X,Delta.Y,GetControlRotation().Yaw) : Quanan::Advice{};
         if (Cue.Key>=0)
         {
-            static constexpr const TCHAR* Keys[]={TEXT("W"),TEXT("W+D"),TEXT("D"),TEXT("S+D"),
-                TEXT("S"),TEXT("S+A"),TEXT("A"),TEXT("W+A")};
             return FString::Printf(TEXT("可选试水  ·  按 %s  %.1f m"),Keys[Cue.Key],Cue.Travel*.01);
         }
         if (Cue.Turn!=0.)
@@ -313,8 +363,6 @@ FString ACourtRunner::ApproachGoal() const
     {
         // Locate the player, including a retreat or a journey resumed on the
         // far bank. The short landing cue and the earlier ruler prompt win.
-        static const TCHAR* Keys[]={TEXT("W"),TEXT("W+D"),TEXT("D"),TEXT("S+D"),
-            TEXT("S"),TEXT("S+A"),TEXT("A"),TEXT("W+A")};
         const int K=FInkReading::Bearing(1.,0.,GetControlRotation().Yaw);
         const int Bank=At.X>FShequ::Centre(2)+120. ? 2 : At.X>FShequ::Centre(1)+120. ? 1 : 0;
         static const TCHAR* Next[]={TEXT("第二渠"),TEXT("第三渠"),TEXT("水镜台")};

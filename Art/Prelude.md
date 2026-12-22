@@ -8,6 +8,48 @@
 | `/Game/Prelude/SM_Rubbing` | 54.87 × 91.72 × 86 | 9,926 | 4 |
 | `/Game/Prelude/SM_Cypress` | 987.50 × 881.05 × 1600 | 6,984 | 2 |
 
+## 1.264 献匾 · 朱门与回访两院
+
+从南北院回到中央石道，玩家能从朱门上方的“献殿”二字辨认前进方向。靠近门前的地面金环按 E 进入献殿。回身走到身后的金环，按 E 回访两院。
+
+### 献殿匾额
+
+沿用[云匾的晋祠参考与游戏取舍](#1182-云匾--山门与水镜台)，采用深底、铜框与暖金字面。前院到献殿之间的朱门是关卡过渡空间。笔画按照简体字从左至右自行绘制，未临摹现场题迹。原有七个菱形与平板共十二个实例仅在旧版或缺失新资源时显示。
+
+[制作脚本](../Tools/yunbian.py)将每笔的中心、宽度和高度沿曲线插值。铜色笔画根部埋入漆木表面，转角处收细，字面略微隆起。两侧各一对卷云，角部加折铜和钉头。[独立母版](JinCi_Xianbian.blend)与 [UE 网格](../Content/Xianbian/SM_Xianbian.uasset)均为 11,616 个三角形，宽 558 厘米、高 168 厘米，中心在前院局部坐标 (−6932, 0, 519)。材质复用鱼沼木材和氧化铜。保留阴影，无碰撞和导航。山门与水镜台仍用原匾额。前院批量实例从 4,303 降至 4,291，另增加一个独立网格组件，136 处支撑不变。
+
+### 回访两院
+
+从献殿返回时，落点离入殿金环只有 3 米。原本的目标会让玩家立刻按 S 回去。[回访方向](../Source/JinCi/Xianbian.h)现在从返回的第一帧引导玩家沿石道前往两院之间。视线偏斜时先提示转向。到达岔路后，只有通往两座门的方向都能留出柱脚净空时才显示对应按键。面向水镜台时按 D 去南院试水，按 A 去北院听瓦。也可以继续直走。
+
+想重进献殿时，转身面对朱门就能看到金环指引。走过岔路、进入院内或折返一段距离后，原有探索提示接管。本次回访方向只随前院实例存在，未写入存档。开发参数 `-JinCiOldXianbian` 可恢复 1.263 的门楼与引导。
+
+### 献匾复测
+
+仓库包含源文件和网格。在工程根目录运行。Blender 默认为实验输出，源文件缺失时可追加 `--publish`。UE 默认只读回验，缺少网格时可追加 `-JinCiXianbianApply`。新资源单独放入打包目录。两处已有匾额的制作命令不变。
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 -P Tools/yunbian.py -- --xianbian
+E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+  -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail -JinCiXianbian \
+  -run=pythonscript -script="$PWD/Tools/yunbian_import.py" \
+  '-ini:Engine:[ConsoleVariables]:Interchange.FeatureFlags.Import.FBX=False' \
+  -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+```
+
+编译 UE 5.9 后用新标签复测。检查脚本沿用 NumPy 和 Pillow。第 35 帧看远处门额，第 116、150 帧随角色抬头看字面，第 190 帧按 E 入殿，第 275 帧按 E 返回，第 420 帧查看岔路提示，第 610 帧按 E 再次入殿。键鼠复测另从岔路各走一次南北院。对照两侧保持同一角色、走速、相机与 1280 × 800 分辨率。关闭截图时另测帧耗。
+
+UE 5.9 Mac Development，关闭截图，旧、新、新、旧各采集 720 帧，逐帧对齐其中的 660 帧角色与相机轨迹。迎向朱门段的帧耗中位数依次为 13.15、13.11、13.28、13.07 毫秒。再次进入时为 13.20、13.14、13.19、13.14 毫秒。沿石道望回水镜台时，两轮新版的中位帧耗为 17.09 与 17.08 毫秒，P95 为 19.96 与 19.47 毫秒。该回程视角仍高于每帧 16.67 毫秒的参考值。
+
+```sh
+tag=Hall01
+for mode in keys views timing; do
+  bash Tools/quanan_study.sh --xianbian "${tag}_$mode" "$mode" || break
+  python3 -B Tools/xianbian_check.py "Saved/Xianbian/${tag}_$mode" "$mode" || break
+done
+```
+
 ## 1.203 洄墨 · 山门渠尺回访
 
 第一道浅渠的石尺在石道左侧。从玩家视角，旧提示只叫人沿路往前走，走过拓印台便会错过。现在，尚未拓印或净泉后第一次回来时，距台 8.75 米内会显示相对镜头的八方位和约数米。进入原交互范围后按 E 当即记录，松手不影响收集。按 Tab 可回看原始拓片。已经收过的拓片可以重看，手记不会重复计数。
