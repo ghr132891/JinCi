@@ -1400,3 +1400,150 @@ void ACourtRunner::InstallReturnWind(FVector Start,FVector End)
         ReturnDial.S.ProcIndexBuffer.Num()/3,LandingTrim.S.ProcIndexBuffer.Num()/3,
         int(Dial->GetCollisionEnabled()),int(Marks->GetCollisionEnabled()));
 }
+
+// Pavilion front and side beams in jinci_art.pavilion. Carved returns sit
+// below the tie, leaving the bell, bell swing space and playable deck clear.
+void ACourtRunner::InstallLiangcai(UStaticMeshComponent* Frame,int Side)
+{
+    using namespace WindEye;
+    const FVector Origin(300.,3500.*Side,900.);
+    if (!Frame || !Frame->GetComponentLocation().Equals(Origin,.5) ||
+        !Frame->GetComponentScale().Equals(FVector::OneVector,.001) ||
+        !Frame->GetComponentRotation().IsNearlyZero(.1)) return;
+    auto* Mat=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Fengsui/M_Fengsui.M_Fengsui"));
+    if (!Mat) return;
+    FWeave Trim;
+    const FLinearColor Ink(.025,.024,.018),Tea(.148,.046,.018),Red(.344,.069,.028),
+        Blue(.035,.119,.136),Green(.059,.205,.162),Celadon(.21,.343,.245),
+        Ochre(.54,.273,.079),Gold(.83,.558,.217);
+    for (int Face=0;Face<4;++Face)
+    {
+        const bool Front=Face%2==0;
+        const auto Out=Rad((Face-1)*Circle*.25),Across=FVector::CrossProduct(Up,Out);
+        const double Bay=Front ? 500. : 460.,Line=Front ? 460. : 500.;
+        const double Skin=Front ? 42.5 : 44.,Z=Front ? 705. : 706.;
+        const auto Point=[&](double X,double Y,double H){
+            return Across*X+Out*(Line+Y)+Up*(Z+H);
+        };
+        auto Paint=[&](double X,double Y,double H,FLinearColor Color,uint8 Kind=0)
+        {
+            // UV follows the length of the beam. Break up the surviving
+            // pigment at different intervals on each of the eight exposures.
+            const float Age=.89f+.13f*FMath::Sin(.023*X+Face*5.+Side)+
+                .082f*FMath::Cos(.072*X+.074*H+Face);
+            Trim.Put(Point(X,Y,H),Color*Age,Kind,{H/82.+Face*.53,X/187.+Side*.72});
+        };
+        // A rounded projecting moulding. The two ends die into the post blocks.
+        auto Rail=[&](double L,double R,double Y,double H,double Radius,FLinearColor Color){
+            Trim.Grid(6,4,[&](double U,double V){
+                const double A=(V-.5)*UE_DOUBLE_PI;
+                Paint(FMath::Lerp(L,R,U),Y+Radius*FMath::Cos(A),H+Radius*FMath::Sin(A),
+                    Color*(V<.24 ? .48f : V>.74 ? 1.15f : 1.f));
+            });
+        };
+        const double End=Bay-50.;
+        Trim.Grid(16,8,[&](double U,double V){
+            const double X=End*(2.*U-1.);
+            Paint(X,Skin+.62,64.*V-32.,V==0 || V==1 ? Ink : V==.125 || V==.875 ? Green : Blue);
+        });
+        for (int S:{-1,1})
+        {
+            Rail(-End,End,Skin+.18,36.*S,5.,Red);
+            Rail(-End,End,Skin+.6,27.*S,2.6,Ochre);
+            // Alternating pairs of water scrolls with a raised inner fillet.
+            for (int J=0;J<3;++J)
+            {
+                const double Mid=S*(.5+J)*End/3.;
+                for (int D:{-1,1})
+                    Trim.Grid(12,3,[&](double U,double V){
+                        const double T=U*Circle*.5,Bow=FMath::Sin(T);
+                        const double H=D*(14.*Bow+4.2*FMath::Sin(3.*T))+(V-.5)*(3.+6.*Bow);
+                        Paint(Mid+End/3.*(U-.5),Skin+1.+2.*FMath::Sin(V*UE_DOUBLE_PI),H,
+                            V==0 ? Ink : V==1 ? Ochre : Celadon);
+                    });
+                Trim.Grid(3,12,[&](double U,double V){
+                    const double A=-V*Circle,R=(.03+.97*U)*(9.+1.7*FMath::Cos(A*6.));
+                    Paint(Mid+R*FMath::Cos(A),Skin+1.+6.*(1.-U*U),R*FMath::Sin(A),
+                        U==1 ? Ink : U>.5 ? Gold : Ochre,49);
+                });
+            }
+            // Upper and lower projecting blocks lock the painted tie to
+            // the post. Bevel the visible sides and expose the end grain.
+            auto Block=[&](double X,double Y,double H,double W,double D,double T,FLinearColor C){
+                const double A=W*.5,B=D*.5,Q=FMath::Min(A,B)*.21;
+                const double PX[]={-A+Q,A-Q,A,A,A-Q,-A+Q,-A,-A,-A+Q};
+                const double PY[]={B,B,B-Q,-B+Q,-B,-B,-B+Q,B-Q,B};
+                Trim.Grid(8,3,[&](double U,double V){
+                    const int I=FMath::RoundToInt(U*8.);
+                    const double K=V==0 || V==1 ? .89 : 1.;
+                    const double Z0=V==0 ? -.5 : V==1 ? .5 : V<.5 ? -.38 : .38;
+                    Paint(X+PX[I]*K,Y+PY[I]*K,H+T*Z0,C*(V==0 ? .47f : V==1 ? 1.22f : 1.f));
+                });
+                for (int K:{-1,1})
+                    Trim.Grid(8,1,[&](double U,double V){
+                        const int I=FMath::RoundToInt((K>0 ? 1.-U : U)*8.);
+                        const double R=.89*(1.-.998*V);
+                        Paint(X+R*PX[I],Y+R*PY[I],H+K*T*.5,C*(K>0 ? .92f : .47f));
+                    });
+            };
+            // The intersecting 1090 and 1120 cm ties project by 85 and
+            // 60 cm past the respective post axes. Cap their actual ends.
+            const double Tip=Front ? 85. : 60.;
+            Block(S*Bay,Tip-2.,0.,94.,18.,91.,Tea);
+            Block(S*Bay,Tip+7.,0.,77.,9.,73.,Green);
+            Block(S*Bay,Tip+12.,0.,57.,6.,53.,Blue);
+            Trim.Grid(4,24,[&](double U,double V){
+                const double A=-Circle*V,R=(.03+.97*U)*(19.+4.5*FMath::Cos(6.*A));
+                Paint(S*Bay+R*FMath::Cos(A),Tip+14.+9.*(1.-U*U),R*FMath::Sin(A),
+                    U==1 ? Tea : U==.75 ? Ochre : U==.5 ? Celadon : Gold,49);
+            });
+            Block(S*(Bay-36.),19.,-50.,113.,57.,21.,Tea);
+            Block(S*(Bay-33.),20.,-64.,80.,49.,12.,Green);
+            Block(S*(Bay-25.),15.,-75.,60.,50.,12.,Red);
+            // Curved knee brace under the beam. Two carved faces and a
+            // curved soffit wrap the same hollowed profile at the post.
+            auto Lower=[](double U){ return -51.-131.*FMath::Pow(1.-U,2.6)-8.*FMath::Sin(3.*UE_DOUBLE_PI*U); };
+            for (int D:{-1,1})
+                Trim.Grid(18,5,[&](double U,double V){
+                    const double T=S*D==1 ? 1.-U : U;
+                    const double X=S*(Bay-20.-T*180.);
+                    const double H=FMath::Lerp(Lower(T),-40.,V);
+                    Paint(X,D*(16.+2.7*FMath::Sin(V*UE_DOUBLE_PI)),H,
+                        V==0 ? Tea : V<.3 ? Ochre : V>.75 ? Tea : Red);
+                });
+            Trim.Grid(18,3,[&](double U,double V){
+                const double T=S==1 ? U : 1.-U;
+                Paint(S*(Bay-20.-T*180.),32.*V-16.,Lower(T),V==0 || V==1 ? Tea : Ink);
+            });
+            for (int D:{-1,1})
+                Trim.Grid(16,2,[&](double U,double V){
+                    const double T=.17+.64*(S*D==1 ? 1.-U : U);
+                    const double L=Lower(T),H=FMath::Lerp(L,-40.,.37+.13*FMath::Sin(T*15.));
+                    Paint(S*(Bay-20.-180.*T),D*(19.+1.1*FMath::Sin(UE_DOUBLE_PI*V)),
+                        H+3.4*(V-.5),V==0 ? Tea : V==1 ? Ochre : Gold);
+                });
+        }
+    }
+    auto* Part=NewObject<UProceduralMeshComponent>(this);
+    Part->SetupAttachment(RootComponent);
+    Part->SetAbsolute(true,true,true);
+    Part->SetWorldLocation(Origin);
+    Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Part->SetGenerateOverlapEvents(false);
+    Part->SetCanEverAffectNavigation(false);
+    // The mapped pavilion silhouette remains the only shadow caster.
+    Part->SetCastShadow(false);
+    Part->SetMaterial(0,Mat);
+    Part->SetProcMeshSection(0,Trim.S);
+    Part->RegisterComponent();
+    if (!Part->IsRegistered()) return;
+    PaintedBeams.Add(Part);
+#if !UE_BUILD_SHIPPING
+    int Invalid=0;
+    for (const auto& V:Trim.S.ProcVertexBuffer)
+        if (V.Position.ContainsNaN() || V.Normal.ContainsNaN() || V.Normal.IsNearlyZero()) ++Invalid;
+    UE_LOG(LogTemp,Display,TEXT("JC_LIANGCAI side=%d tris=%d bottom=%.1f top=%.1f invalid=%d collision=%d shadow=%d"),
+        Side,Trim.S.ProcIndexBuffer.Num()/3,Origin.Z+Trim.S.SectionLocalBox.Min.Z,
+        Origin.Z+Trim.S.SectionLocalBox.Max.Z,Invalid,int(Part->GetCollisionEnabled()),int(Part->CastShadow));
+#endif
+}

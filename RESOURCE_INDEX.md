@@ -41,6 +41,9 @@
 | 湿印 石阶湿脚印 出水脚印 | 查找高水位返阶的脚底落点、踏面裁切与鞋底水迹材质 | `Art/Detail.md#1.208 湿印 · 鱼沼返阶` `Source/JinCi/Shiyin.cpp` `Tools/shiyin_import.py` | 内部 |
 | 返阶提示 重新靠水 上岸提示 | 核对离开深水、上岸与折返警告的切换条件 | `Source/JinCi/Shiyin.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_pond.cpp` | 内部 |
 | 湿印复测 上岸复拍 | 同机位验证东阶、西阶、慢行和折返的脚印、提示及帧耗 | `Tools/shiyin_study.sh` `Tools/shiyin_check.py` | 内部 |
+| 梁彩建模 两亭彩枋 雀替 钟楼包头 | 核对高桥两端梁枋投影、出头尺寸、卷草和雀替净空 | `Art/Detail.md#1.228 梁彩 · 两亭彩枋与钟楼解缚` `Source/JinCi/Fengsui.cpp` `Tools/jinci_art.py` | 内部 |
+| 背后解缚 绕后按键 北楼缓行 | 检查两座阵卫的接近方向、封结交互和钟波预警优先级 | `Source/JinCi/Liangcai.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_liangcai.cpp` | 内部 |
+| 梁彩复测 彩枋复拍 钟楼潜行 | 复拍高桥与北楼，检查从两侧先解缚、交战、回台和帧耗 | `Tools/zhusheng_study.sh` `Tools/liangcai_check.py` `Tools/zhusheng_check.py` | 内部 |
 | 澄波倒影 鱼沼反射 鱼沼倒影 倒影模糊 | 核对首次入场的庭院全景、法线、岸线与莲叶纹理加载 | `Art/Detail.md#1.227 澄波 · 鱼沼倒影与留桥返程` `Source/JinCi/Court.cpp` `Tools/yingbo.py` | 内部 |
 | 留桥返程 退水后撤桥 临边回中 | 检查退水后留桥期间的方向与桥侧预警，验证两端和斜向镜头 | `Source/JinCi/Chengbo.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_chengbo.cpp` | 内部 |
 | 澄波复测 倒影首帧 首次加载 | 用 --chengbo 复测鱼沼倒影、留桥撤离、归风盘与帧耗 | `Tools/guiting_study.sh` `Tools/chengbo_check.py` `Tools/luochao_check.py` | 内部 |

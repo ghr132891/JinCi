@@ -25,7 +25,7 @@ for run in "${runs[@]}"; do
     if pgrep -x UnrealEditor >/dev/null; then echo "Editor already running"; exit 1; fi
     args=(-JinCiProof -JinCiGuitingStudy "-UserDir=$base/$run")
     if [[ $edition == Chengbo ]]; then
-        args+=(-JinCiLuochaoStudy -JinCiChengboStudy)
+        args+=(-JinCiLuochaoStudy -JinCiChengboStudy -JinCiOldLiangcai)
     elif [[ $edition == Linying ]]; then
         args+=(-JinCiLuochaoStudy -JinCiLinyingStudy -JinCiOldChengbo)
     elif [[ $edition == Luochao ]]; then

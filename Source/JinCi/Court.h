@@ -74,7 +74,7 @@ private:
         FirstDown, FirstUp, SecondDown, SecondUp, Pump, Raise, Descend, SideDoor, LeaveSide, Plunge,
         Gallery, LeaveGallery, Unknot, QuietBird, Unseal, Latch, FlushTile, WaitFlow, ToCourt, ToWalk, Rubbing, Measure, ReturnFlight };
     Action Nearby() const;
-    FString Prompt() const;
+    FString Prompt(bool* CanUnbind=nullptr) const;
     FString Objective() const;
     FVector Target() const;
     void Use();
@@ -158,6 +158,9 @@ private:
     TWeakObjectPtr<UProceduralMeshComponent> CrossTimber;
     TWeakObjectPtr<UProceduralMeshComponent> TowerBell,WheelMarks;
     void InstallTowerBell();
+    void InstallLiangcai(UStaticMeshComponent* Frame,int Side);
+    TArray<TWeakObjectPtr<UProceduralMeshComponent>> PaintedBeams;
+    FString QuietGuide(bool CanUnbind) const;
     void InstallReturnWind(FVector Start,FVector End);
     TWeakObjectPtr<UProceduralMeshComponent> ReturnWind,ReturnMarks;
     TArray<TWeakObjectPtr<UPrimitiveComponent>> SiltFans;

@@ -11,8 +11,8 @@ RUN=re.compile(r'\[\s*(\d+)\]LogTemp: Display: JC_ZHUSHENG_RUN shot=(\d) step=(\
                r'mist=(\d+),(\d+) hp=(\d+) lock=(-?\d+) goal=(.*?) hint=(.*?) msg=([^\r\n]*)')
 
 
-def route(base,name,timed=False,*,tingzhen=False):
-    current=name in ('after','keys') or name.startswith('New')
+def route(base,name,timed=False,*,tingzhen=False,keep_columns=False):
+    current=keep_columns or name in ('after','keys') or name.startswith('New')
     new=current or tingzhen
     text=(base/f'{name}.log').read_text(errors='replace')
     require('LogExit: Exiting.' in text and '-JinCiZhushengStudy' in text and
@@ -150,12 +150,12 @@ def views(base,*,tingzhen=False):
     print('PASS matching route, lens, HP, seals and winch')
 
 
-def timings(base,*,tingzhen=False):
+def timings(base,*,tingzhen=False,sample_route=route):
     from yuyin_check import read_capture
     reference=None
     print('GPU median / P95 / actor median in ms, approach, arrival, combat'+(', both waves' if tingzhen else ''))
     for name in ('Base01','New02','New03','Base04'):
-        paths,text=route(base,name,True,tingzhen=tingzhen)
+        paths,text=sample_route(base,name,True,tingzhen=tingzhen)
         require('Tracing Screenshot' not in text,'profiling with screenshots')
         cols,rows=read_capture(text,user_dir=base/name,expected_frames=310)
         eyes=[]

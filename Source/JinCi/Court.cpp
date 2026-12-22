@@ -15,6 +15,7 @@
 #include "Luochao.h"
 #include "Linying.h"
 #include "Chengbo.h"
+#include "Liangcai.h"
 #include "Mingliang.h"
 #include "BridgeGuide.h"
 #include "DistantRange.h"
@@ -226,6 +227,11 @@ void ACourtRunner::BeginPlay()
         if (Part->GetStaticMesh() && Part->GetStaticMesh()->GetPathName().StartsWith(TEXT("/Game/Detail/Geometry/")))
         {
             const FString MeshName=Part->GetStaticMesh()->GetName();
+            if (JinCiGarden::Variant().Liangcai && Part->IsVisible())
+            {
+                if (MeshName==TEXT("SM_North_Pavilion")) InstallLiangcai(Part,1);
+                if (MeshName==TEXT("SM_South_Pavilion")) InstallLiangcai(Part,-1);
+            }
             if (JinCiGarden::Variant().Xiuzhi && Part->IsVisible() &&
                 MeshName.StartsWith(TEXT("SM_Grove_")) && !MeshName.StartsWith(TEXT("SM_Grove_Court_")))
             {
@@ -2201,7 +2207,8 @@ void ACourtRunner::Use()
         Remaining() && !Hall && !Gallery && !WalkIn && Spirit.Ready() && GetCharacterMovement()->IsMovingOnGround() &&
         FVector::Dist2D(GetActorLocation(),Court::North)<240. && FMath::Abs(GetActorLocation().Z-990.)<120.)
     {
-        Flash(FString::Printf(TEXT("绞盘锁定  ·  阵卫尚缚 %d/2"),Remaining()),1.15f);
+        const bool Sneaking=Quiet && JinCiGarden::Variant().Liangcai;
+        Flash(FString::Printf(TEXT("绞盘锁定  ·  阵卫尚缚 %d/2"),Remaining()),Sneaking ? .55f : 1.15f);
         return;
     }
     switch (Act)
@@ -2308,8 +2315,9 @@ void ACourtRunner::Use()
     UE_LOG(LogTemp,Display,TEXT("JC_USE action=%d phase=%d pos=%s"), int32(Act),int32(Progress.Phase),*GetActorLocation().ToString());
 }
 
-FString ACourtRunner::Prompt() const
+FString ACourtRunner::Prompt(bool* CanUnbind) const
 {
+    if (CanUnbind) *CanUnbind=false;
     if (InGust && Wet<=0 && !Pad.UsingPad && JumpTrim.IsValid()) return {};
     if (Wet>0)
     {
@@ -2347,7 +2355,9 @@ FString ACourtRunner::Prompt() const
         const int I=NearHead();
         return FString::Printf(TEXT("E    转动%s柱    /    朝%s"), Court::Side[I], Court::Facing[Puzzle.Faces[I]]);
     }
-    case Action::Unbind: return TEXT("E    解开阵卫封结");
+    case Action::Unbind:
+        if (CanUnbind) *CanUnbind=true;
+        return TEXT("E    解开阵卫封结");
     case Action::Cups: return TEXT("E    双杯引水");
     case Action::ToWalk: return TEXT("E    回访水镜台与两院");
     case Action::ToCourt: return TEXT("E    进入献殿");
@@ -2969,10 +2979,16 @@ void ACourtRunner::ZhushengRoute(float Dt)
     if (auto* Wheel=WheelMarks.Get())
         for (int I=0;I<2;++I) if (Wheel->IsMeshSectionVisible(I)) Mask|=1<<I;
     const auto P=GetActorLocation(),Eye=PC->PlayerCameraManager->GetCameraLocation();
+    static const bool LiangcaiStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiLiangcaiStudy"));
+    bool CanUnbind=false;
+    const auto CurrentPrompt=Prompt(&CanUnbind);
+    if (LiangcaiStudy && (Shot==1 || Shot==3))
+        UE_LOG(LogTemp,Display,TEXT("JC_LIANGCAI_CUE shot=%d step=%d quiet=%d text=%s"),
+            Shot,Step,int(Quiet),*QuietGuide(CanUnbind));
     UE_LOG(LogTemp,Display,TEXT("JC_ZHUSHENG_RUN shot=%d step=%d p=%.2f,%.2f,%.2f eye=%.2f,%.2f,%.2f yaw=%.1f floor=%d phase=%d wheel=%d mist=%d,%d hp=%d lock=%d goal=%s hint=%s msg=%s"),
         Shot,Step,P.X,P.Y,P.Z,Eye.X,Eye.Y,Eye.Z,PC->GetControlRotation().Yaw,
         int(GetCharacterMovement()->IsMovingOnGround()),int(Progress.Phase),Mask,Bells[0].Mist,Bells[1].Mist,
-        Spirit.Life,Locked,*Objective(),*Prompt(),MessageFor>0 ? *Notice : TEXT(""));
+        Spirit.Life,Locked,*Objective(),*CurrentPrompt,MessageFor>0 ? *Notice : TEXT(""));
     if (!Timing && Step%2==0)
     {
         const int I=(Shot==0 ? 0 : Shot==1 ? 135 : Shot==2 ? 270 : Shot==3 ? 330 : Shot==4 ? 400 : 460)+(Step-30)/2;
@@ -3066,6 +3082,45 @@ void ACourtRunner::MingliangRoute(float Dt)
 #endif
 
 // At the winch a closed seal is a useful objective even during combat.
+FString ACourtRunner::QuietGuide(bool CanUnbind) const
+{
+    if (!JinCiGarden::Variant().Liangcai || !Quiet || Pad.UsingPad || !Controller || !Spirit.Ready() ||
+        Progress.Phase!=PondPhase::CrossingOpen || !GetCharacterMovement()->IsMovingOnGround()) return {};
+    const auto P=GetActorLocation();
+    const auto& L=Court::Guardian[0];
+    const auto& R=Court::Guardian[1];
+    if (FMath::Abs(P.Z-L.Z-90.)>=110.) return {};
+    // Consume the interaction result already used to draw the E prompt.
+    const int Live=int(!Bells[0].Cleared())+2*int(!Bells[1].Cleared());
+    if (!Live) return {};
+    if (CanUnbind)
+        return TEXT("已到阵卫背后    ·    保持 Ctrl，按 E 解缚");
+    const int Busy=int(Bells[0].Warning>0)+2*int(Bells[1].Warning>0);
+    const auto Hint=Liangcai::Guide(P.X-(L.X+R.X)*.5,P.Y-L.Y,Controller->GetControlRotation().Yaw,
+        (R.X-L.X)*.5,Live,Busy);
+    static const TCHAR* Keys[]={TEXT("W"),TEXT("W+D"),TEXT("D"),TEXT("S+D"),
+        TEXT("S"),TEXT("S+A"),TEXT("A"),TEXT("W+A")};
+    using Step=Liangcai::Step;
+    if (Hint.What==Step::Approach && Hint.Key>=0 && Live==3 && !Busy && FMath::Abs(P.X-(L.X+R.X)*.5)<12.)
+    {
+        const auto Other=Liangcai::Guide(P.X-(L.X+R.X)*.5,P.Y-L.Y,Controller->GetControlRotation().Yaw,
+            (R.X-L.X)*.5,Hint.Target==0 ? 2 : 1,0);
+        if (Other.Key>=0 && Other.Key!=Hint.Key)
+            return FString::Printf(TEXT("保持 Ctrl    ·    按 %s 或 %s 靠近一侧封结"),
+                Keys[Hint.Target==0 ? Hint.Key : Other.Key],Keys[Hint.Target==0 ? Other.Key : Hint.Key]);
+    }
+    switch (Hint.What)
+    {
+        case Step::Centre: return FString::Printf(TEXT("保持 Ctrl    ·    按 %s 回到两座阵卫之间"),Keys[Hint.Key]);
+        case Step::Behind: return Hint.Key<0 ? FString(TEXT("保持 Ctrl    ·    对准两座阵卫间的空隙")) :
+            FString::Printf(TEXT("保持 Ctrl    ·    按 %s 穿过中间，绕到背后"),Keys[Hint.Key]);
+        case Step::Approach: return Hint.Key<0 ? FString(TEXT("保持 Ctrl    ·    对准阵卫背后的封结")) :
+            FString::Printf(TEXT("保持 Ctrl    ·    按 %s 靠近封结，出现提示后按 E"),Keys[Hint.Key]);
+        case Step::Wait: return TEXT("保持缓行    ·    等待解缚提示");
+        default: return {};
+    }
+}
+
 FString ACourtRunner::TowerGoal() const
 {
     const auto P=GetActorLocation();
@@ -4344,6 +4399,7 @@ void ACourtRunner::Pose(float Dt)
     if (Visible!=CourtVisible)
     {
         CourtVisible=Visible;
+        for (const auto& Ref:PaintedBeams) if (auto* Beam=Ref.Get()) Beam->SetVisibility(Visible);
         // A hidden caster ignores SetVisibility. Explicitly stop its shadow
         // when leaving the court and restore it for the return and finale.
         for (auto& Ref:GroveShadows)
@@ -9409,7 +9465,8 @@ void ACourtHUD::DrawHUD()
             Text(R->Notice,W/2,146,Gold,1.14f,true);
         }
     }
-    const FString Prompt=R->Prompt();
+    bool CanUnbind=false;
+    const FString Prompt=R->Prompt(&CanUnbind);
     if (!Prompt.IsEmpty())
     {
         const bool Escape=R->Wet>0 && !R->Pad.UsingPad && JinCiGarden::Variant().Feimo;
@@ -9451,7 +9508,11 @@ void ACourtHUD::DrawHUD()
             Accent=Guarded ? Jade : Open ? Red : Gold;
         }
         else if (R->Quiet)
-            Advice=TEXT("保持缓行，绕到阵卫背后    ·    看到提示时按 E 解缚");
+        {
+            Advice=R->QuietGuide(CanUnbind);
+            if (Advice.IsEmpty()) Advice=TEXT("保持缓行，绕到阵卫背后    ·    看到提示时按 E 解缚");
+            else if (CanUnbind) Accent=Jade;
+        }
         else if (!OnTower || At.Y<2570)
             Advice=TEXT("朱环合拢前按右键回响，或移出圆环    ·    按住 Ctrl 可缓行绕后");
         else if (!(Book.Lessons&1) && R->Locked<0)
