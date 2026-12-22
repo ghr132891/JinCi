@@ -2,10 +2,12 @@
 # North winch, wind landing on the stone arm, lotus and checkpoint.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+edition=Guiting
+if [[ ${1:-} == --luochao ]]; then edition=Luochao; shift; fi
 [[ $# == 2 && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ && ($2 == views || $2 == timing || $2 == keys) ]] ||
-    { echo 'Usage: bash Tools/guiting_study.sh NEW_LABEL views|timing|keys'; exit 2; }
-base="Saved/Guiting/$1"
-mkdir -p Saved/Guiting
+    { echo 'Usage: bash Tools/guiting_study.sh [--luochao] NEW_LABEL views|timing|keys'; exit 2; }
+base="Saved/$edition/$1"
+mkdir -p "Saved/$edition"
 mkdir "$base"
 ed="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 case "$2" in
@@ -16,7 +18,12 @@ esac
 for run in "${runs[@]}"; do
     if pgrep -x UnrealEditor >/dev/null; then echo "Editor already running"; exit 1; fi
     args=(-JinCiProof -JinCiGuitingStudy "-UserDir=$base/$run")
-    if [[ $run == Base* || $run == before ]]; then args+=(-JinCiOldGuiting); fi
+    if [[ $edition == Luochao ]]; then
+        args+=(-JinCiLuochaoStudy)
+    else
+        args+=(-JinCiOldLuochao)
+    fi
+    if [[ $run == Base* || $run == before ]]; then args+=("-JinCiOld$edition"); fi
     if [[ $2 == keys ]]; then
         args+=(-JinCiGuitingTiming -JinCiGuitingSweep -nullrhi)
     else

@@ -1,5 +1,7 @@
 #include "Court.h"
 #include "BridgeGuide.h"
+#include "GardenEdition.h"
+#include "GardenLife.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/StaticMesh.h"
@@ -808,6 +810,27 @@ void ACourtRunner::InstallCrossTimber()
             });
         }
     }
+    // The whitebox slab overlaps the pavilions by 80 cm. Cover both
+    // intersections with a shallow saddle that belongs to the moving deck.
+    if (JinCiGarden::Variant().Luochao)
+        for (int Dir:{-1,1})
+        {
+            Copper.Grid(24,8,[&](double U,double V){
+                const double X=300.+Dir*(U-.5)*453.;
+                const double Y=Dir*(2896.+V*110.);
+                const double Z=902.62+1.15*FMath::Sin(V*UE_DOUBLE_PI);
+                Plate({X,Y,Z},V==.125 || V==.875 ? Rim : V==.5 ? Moss : Bronze,76);
+            });
+            for (int Side:{-1,1})
+                Copper.Grid(4,6,[&](double U,double V){
+                    const double X=V*2.-1.;
+                    const double H=12.1-3.2*X*X;
+                    Plate({300.+Side*240.+Dir*X*14.2,Dir*(3000.+.87*FMath::Sin(UE_DOUBLE_PI*U)),
+                        901.8+U*H},U==1. || V==.5 ? Rim : Bronze,76);
+                });
+            for (int J=-3;J<=3;++J)
+                for (int End:{-1,1}) Pin(300.+J*66.,Dir*(2951.+End*28.),903.55,4.1);
+        }
     // Projecting transverse ties with paired finials. A bell hangs clear
     // of the fascia at each ten metre joint, visible from the lower bank.
     for (int I=-2;I<=2;++I)
@@ -863,6 +886,143 @@ void ACourtRunner::InstallCrossTimber()
     UE_LOG(LogTemp,Display,TEXT("JC_MINGLIANG boards=120 bells=10 tris=%d timber=%s bronze=%s collision=%d"),
         (Boards.S.ProcIndexBuffer.Num()+Copper.S.ProcIndexBuffer.Num())/3,
         *Timber->GetName(),*Metal->GetName(),int(Skin->GetCollisionEnabled()));
+}
+
+// Fit the two existing halves to a low spindle. The upper pavilion is
+// traversable, so no ornament should extend through a standing character.
+void ACourtRunner::InstallLuochao()
+{
+    using namespace WindEye;
+    auto* Bronze=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Fengsui/M_Fengsui.M_Fengsui"));
+    auto* Film=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Yingbo/M_FeimoSplash.M_FeimoSplash"));
+    auto* Leaf=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Yeju/M_YejuLeaf.M_YejuLeaf"));
+    if (!Bronze || !Film || !Leaf || !WheelMarks.IsValid() || !CrossTimber.IsValid()) return;
+
+    // Replace only the three nonblocking whitebox discs from marker().
+    // Keep the same footprint and support, at most 4.7 cm above the tiles.
+    TArray<UStaticMeshComponent*> Discs;
+    for (TActorIterator<AStaticMeshActor> It(GetWorld());It;++It)
+    {
+        const auto P=It->GetActorLocation();
+        if (FMath::Abs(P.X-300.)>.1 || FMath::Abs(P.Y-3500.)>.1) continue;
+        auto* Part=It->GetStaticMeshComponent();
+        if (!Part || !Part->GetStaticMesh() || Part->GetCollisionEnabled()!=ECollisionEnabled::NoCollision ||
+            Part->GetStaticMesh()->GetPathName()!=TEXT("/Engine/BasicShapes/Cylinder.Cylinder")) continue;
+        const auto Size=It->GetActorScale3D();
+        if ((FMath::Abs(P.Z-900.)<.1 && Size.Equals({3.30,3.30,.12},.001)) ||
+            (FMath::Abs(P.Z-906.)<.1 && Size.Equals({2.90,2.90,.08},.001)) ||
+            (FMath::Abs(P.Z-910.)<.1 && Size.Equals({2.48,2.48,.08},.001))) Discs.Add(Part);
+    }
+    FWeave Dial,Water,Backwash;
+    const FLinearColor Dark(.019,.031,.026),Moss(.037,.132,.103),Edge(.72,.413,.146),
+        Copper(.384,.182,.048),Blue(.106,.468,.346);
+    Dial.Band(.06,919.,12.,918.,Copper,76);
+    Dial.Band(12.,918.,15.,916.,Edge,76);
+    Dial.Band(15.,916.,44.,916.,Moss,38);
+    Dial.Band(44.,916.,47.,917.,Edge,76);
+    Dial.Band(47.,917.,49.,914.3,Dark,38);
+    Dial.Band(49.,914.3,118.,914.3,Moss,38);
+    Dial.Band(118.,914.3,120.,916.,Copper,76);
+    Dial.Band(120.,916.,124.,916.,Edge,76);
+    Dial.Band(124.,916.,126.,913.,Moss,38);
+    Dial.Band(126.,913.,154.,913.,Dark,38);
+    Dial.Band(154.,913.,158.,914.,Edge,76);
+    Dial.Band(158.,914.,164.,906.3,Copper,76);
+    for (int J=0;J<12;++J)
+    {
+        Dial.Grid(8,4,[&](double U,double V){
+            const double T=FMath::Sin(UE_DOUBLE_PI*U);
+            const auto P=Rad(Circle*J/12.+U*.51+(.025+.153*T)*(V*2.-1.))*(15.1+28.6*U)
+                +Up*(916.4+T*(.8+1.56*FMath::Sin(UE_DOUBLE_PI*V)));
+            Dial.Put(P,V==.5 ? Edge : Copper,76,{U,V});
+        });
+    }
+    // Three long polished teeth and a green index in each quarter. Shadows
+    // between ribs are actual gaps in the relief, not painted radial lines.
+    for (int J=0;J<48;++J)
+        Dial.Grid(4,4,[&](double U,double V){
+            const bool Index=J%12==0;
+            const double H=FMath::Sin(UE_DOUBLE_PI*V);
+            const double R=127.+U*(Index ? 26. : J%4 ? 15. : 23.);
+            const auto P=Rad(Circle*J/48.+.022*U+(V-.5)*.077)*(R)+Up*(913.2+H*(1.4+1.8*U));
+            Dial.Put(P,Index ? Blue : V==.5 ? Edge : Copper,Index ? 112 : 76,{U,V});
+        });
+
+    // Tangents run around the inner wall. Two trains of broken crests use the
+    // splash shader's vertex density (R) and aeration (G), faded at both ends.
+    FRandomStream R(490776);
+    auto Pick=[&](double A,double B){return A+(B-A)*R.FRand();};
+    for (int I=0;I<4;++I)
+    {
+        const FVector N=Rad(I*Circle*.25),D=Rad((I+1)*Circle*.25);
+        for (int J=-11;J<=11;++J)
+        {
+            if (!J || (I%2==0 && FMath::Abs(J)<3)) continue;
+            const double Along=J*244.+Pick(-57.,57.);
+            const double L=Pick(127.,275.),Phase=Pick(.4,6.2),Gap=Pick(11.,38.);
+            for (int K=0;K<3;++K)
+            {
+                const double Reach=K==0 ? L : L*Pick(.32,.81);
+                const double W=K==0 ? Pick(5.8,14.) : Pick(3.,8.);
+                const double Start=Along+Pick(-42.,42.);
+                const double Push=Gap+K*Pick(23.,35.);
+                auto& Line=K ? Backwash : Water;
+                const double Bend=Pick(3.8,9.3),Frequency=Pick(11.,31.),Seed=Pick(.1,6.);
+                Line.Grid(13,4,[&](double U,double V){
+                    const double Wave=FMath::Sin(Phase+U*Bend+K*.67);
+                    const double Foam=FMath::Sin(Seed+U*Frequency+K);
+                    const double Bow=FMath::Sin(U*UE_DOUBLE_PI),Lip=FMath::Sin(V*UE_DOUBLE_PI);
+                    const double Height=Bow*Lip*(2.9+Wave+Foam*.57);
+                    const auto P=D*(Start+(U-.5)*Reach)+N*(2973.-Push-12.*Wave-4.*Foam-
+                        W*(2.*V-1.)*(1.+.34*Foam))+Up*(.66+Height);
+                    const float Density=float(Bow*Lip*(.55+.36*Foam-.085*K));
+                    Line.Put(P,{Density,float(K ? .22 : .52+.24*Wave),0.f},0,{U,V});
+                });
+            }
+        }
+    }
+    auto Make=[&](FWeave& G,UMaterialInterface* M,FVector Centre){
+        auto* Part=NewObject<UProceduralMeshComponent>(this);
+        Part->SetupAttachment(RootComponent);
+        Part->SetAbsolute(true,true,true);
+        Part->SetWorldLocation(Centre);
+        Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Part->SetCanEverAffectNavigation(false);
+        Part->SetGenerateOverlapEvents(false);
+        Part->SetCastShadow(false);
+        Part->SetReceivesDecals(false);
+        Part->SetVisibility(false);
+        Part->SetMaterial(0,M);
+        Part->SetProcMeshSection(0,G.S);
+        Part->RegisterComponent();
+        return Part;
+    };
+    auto* Head=Make(Dial,Bronze,{300.,3500.,0.});
+    auto* Ripples=Make(Water,Film,FVector::ZeroVector);
+    if (Discs.Num()==3)
+    {
+        const FTransform FlushMount(FQuat::Identity,FVector(300.,3500.,902.55-906.3*.32),FVector(1.,1.,.32));
+        Head->SetWorldTransform(FlushMount);
+        WheelMarks->SetWorldTransform(FlushMount);
+        for (auto* Disc:Discs) Disc->SetVisibility(false);
+    }
+    WinchFace=Head;
+    ReturnFoam=Make(Backwash,Film,FVector::ZeroVector);
+    EbbLines=Ripples;
+    FProcMeshSection S;
+    JinCiGarden::MakeLuochaoBank(S);
+    SouthReeds=MakeReeds(S,Leaf,8200.f);
+#if !UE_BUILD_SHIPPING
+    int Bad=0;
+    for (const auto& V:S.ProcVertexBuffer)
+        if (V.Position.ContainsNaN() || V.Normal.ContainsNaN() || FMath::Abs(V.Position.X)<490. ||
+            V.Position.Z<115. || V.Position.Y> -2850.) ++Bad;
+    UE_LOG(LogTemp,Display,TEXT("JC_LUOCHAO face=%d top=%.2f water=%d reeds=%d invalid=%d collision=%d/%d/%d/%d discs=%d"),
+        Dial.S.ProcIndexBuffer.Num()/3,Head->GetComponentTransform().TransformPosition(Dial.S.SectionLocalBox.Max).Z,
+        (Water.S.ProcIndexBuffer.Num()+Backwash.S.ProcIndexBuffer.Num())/3,S.ProcIndexBuffer.Num()/3,Bad,
+        int(Head->GetCollisionEnabled()),int(Ripples->GetCollisionEnabled()),int(ReturnFoam->GetCollisionEnabled()),
+        int(SouthReeds->GetCollisionEnabled()),Discs.Num());
+#endif
 }
 
 // The belfry sits over the north winch. Preserve its two original simple

@@ -11,8 +11,8 @@ RUN=re.compile(r'\[\s*(\d+)\]LogTemp: Display: JC_GUITING_RUN shot=(\d+) step=(\
                r'sign=(\d) mark=(\d) ride=(\d) rest=(\d) wet=([.\d]+) goal=(.*?) hint=([^\r\n]*)')
 
 
-def route(base,name,timed=False):
-    new=name in ('after','keys') or name.startswith('New')
+def route(base,name,timed=False,ebb=False):
+    new=ebb or name in ('after','keys') or name.startswith('New')
     sweep=name=='keys'
     text=(base/f'{name}.log').read_text(errors='replace')
     require('LogExit: Exiting.' in text and '-JinCiGuitingStudy' in text and
@@ -40,7 +40,7 @@ def route(base,name,timed=False):
             return rows[i-30][-2]
         def hint(i):
             return rows[i-30][-1]
-        if shot in (0,2,3):
+        if shot in (0,2,3) or (shot==1 and ebb):
             require('转动绞盘' in hint(35) and np.array_equal(phase,np.where(step<36,1,np.where(step<142,2,3))),
                     'drain or duplicate winch event')
         if shot in (0,3):
@@ -48,10 +48,11 @@ def route(base,name,timed=False):
             if new:
                 require('归风盘 4.3 m' in goal(142) and 'W+A' in goal(142)
                         and '顺风落至飞梁' in hint(190),'return path')
-        if shot==1:
+        if shot==1 and not ebb:
             require(np.ptp(ex)>300 and np.ptp(ez)>84 and (phase==3).all(),'dial lens')
         if shot==2:
-            require(np.array_equal(held,step>=142) and floor.all() and '先回北台' in goal(151)
+            on_deck=(step>=142)&(y<3035.) if ebb else step>=142
+            require(np.array_equal(held,on_deck) and floor.all() and '先回北台' in goal(151)
                     and not ride.any() and not hint(151),'early return on retained bridge')
         if shot==3:
             if new:
@@ -102,12 +103,12 @@ def views(base):
     print('PASS matched views through activation, flight and lotus checkpoint')
 
 
-def timings(base):
+def timings(base,sample_route=route):
     from yuyin_check import read_capture
     reference=None
     print('GPU median / P95 / actor median in ms, drain, approach, standing')
     for name in ('Base01','New02','New03','Base04'):
-        paths,text=route(base,name,True)
+        paths,text=sample_route(base,name,True)
         require('Tracing Screenshot' not in text,'profiling with screenshots')
         cols,rows=read_capture(text,user_dir=base/name,expected_frames=290)
         eyes=[]

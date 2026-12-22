@@ -4197,6 +4197,56 @@ namespace JinCiGarden
 
     // Stone joints on the dry side of the west stair. The upper kerb at
     // |Y|=420 and the bank at X=-3000 share the same Z=150 walking plane.
+    // The cap is 45 cm deep and rises to Z=150. Keep roots on the
+    // lakeward half, leaving the central opening and both corners clear.
+    void MakeLuochaoBank(FProcMeshSection& Mesh)
+    {
+        FLayers Layers;
+        FBed Bed(Layers,219187);
+        auto& Out=Layers[Ground];
+        Out.Reserve(22000,73000);
+        FRandomStream R(974311);
+        auto Pick=[&](double A,double B){ return A+(B-A)*R.FRand(); };
+        struct FClump { double X,H,Radius; int Fans; };
+        constexpr FClump Sites[]={{-2708,61,59,3},{-2564,96,83,5},{-2405,44,48,2},
+            {-1840,56,44,3},{-1582,102,88,5},{-1412,74,65,3},{-1217,31,38,2},
+            {-722,56,58,3},{718,73,70,4},{861,39,39,2},{1293,86,66,4},
+            {1460,48,46,2},{1935,36,44,2},{2100,105,92,5},{2282,82,65,3},
+            {2490,38,39,2},{2743,65,55,3}};
+        for (const auto& B:Sites)
+        for (int I=0;I<B.Fans;++I)
+        {
+            const double U=(I+Pick(.18,.82))*2./B.Fans-1.;
+            const FVector Root(B.X+B.Radius*U,Pick(-3002.,-2980.),149.7);
+            const double H=B.H*Pick(.77,1.15)*(1.-U*U*.46);
+            const double Phase=Pick(.38,6.6);
+            Bed.ApronSoil(R,Root,24.,9.,5.,Dye(0x565937));
+            for (int J=0;J<12;++J)
+            {
+                const double T=J/11.;
+                const auto D=Rad(Phase+J*Phyllotaxis);
+                const auto P=Root+D*3.4;
+                const double Drop=J>=9 ? -Pick(7.,29.) : H*Pick(.67,1.17)*(1.-T*T);
+                const auto Aim=J>=9 ? FVector(D.X*H*.6,49.+H*.42,Drop) :
+                    D*(H*(.14+.51*T))+FVector(H*.12,H*.19,Drop);
+                auto& Vertices=Out.Section.ProcVertexBuffer;
+                const int First=Vertices.Num();
+                Bed.Sedge(P,Aim,Pick(1.47,2.78),H*(.065+.22*T),
+                    Dye(J==10 ? 0xC4914D : J%3 ? 0x728C37 : 0xA3B350),7,true);
+                for (int K=First;K<Vertices.Num();++K)
+                {
+                    const double Flex=1.-Vertices[K].UV0.Y;
+                    Vertices[K].UV1={10.+Phase+.14*J,Flex*Flex*H*.039};
+                }
+            }
+            if (H>62.) Bed.ApronSpike(Root,H*1.21,Phase,true);
+            for (int J=0;J<3;++J)
+                Bed.AsterLeaf(Root,Rad(Phase+Phyllotaxis*J),Pick(49.,89.),Phase+J);
+        }
+        Mesh=MoveTemp(Out.Section);
+        Mesh.bEnableCollision=false;
+    }
+
     // Low shelves of silt caught at bends of the residual channels. Keep
     // the open bed between fans so the contact ripples still read in motion.
     void MakeTinggen(FProcMeshSection& Mesh,int Quadrant)

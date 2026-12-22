@@ -12,6 +12,7 @@
 #include "Yinpu.h"
 #include "Guosun.h"
 #include "Tinggen.h"
+#include "Luochao.h"
 #include "Mingliang.h"
 #include "BridgeGuide.h"
 #include "DistantRange.h"
@@ -558,6 +559,7 @@ void ACourtRunner::BeginPlay()
     if (Frame && Deck && JinCiGarden::Variant().Guiting) InstallReturnWind(Court::ReturnEye,Court::ReturnFoot);
     if (Frame && Deck && JinCiGarden::Variant().Tingzhen) InstallTingzhen(Court::Guardian[0],Court::Guardian[1]);
     if (Frame && Deck && JinCiGarden::Variant().Mingliang) InstallCrossTimber();
+    if (Frame && Deck && JinCiGarden::Variant().Luochao) InstallLuochao();
     if (Frame && Deck && JinCiGarden::Variant().Zhijin) InstallBridgeInlays();
     if (Hills && JinCiGarden::Variant().Lanxiu) InstallDistantRange(Hills);
     if (Frame && Doors && Orb) DressHall(Frame,Doors,Orb);
@@ -1985,6 +1987,33 @@ void ACourtRunner::RefreshWheel()
     auto* Wheel=WheelMarks.Get();
     if (!Wheel) return;
     const bool Show=!WalkIn && !Hall && !Gallery && !Depth() && Progress.Phase!=PondPhase::Flooded;
+    if (auto* Face=WinchFace.Get())
+    {
+        const bool CourtOpen=!WalkIn && !Hall && !Gallery && !Depth();
+        const auto Tide=Luochao::At(Drain/Court::Duration);
+        const auto Turn=FRotator(0.,Tide.Drop*315.,0.);
+        if (!Wheel->GetComponentRotation().Equals(Turn,.001))
+        {
+            Wheel->SetWorldRotation(Turn);
+            Face->SetWorldRotation(Turn);
+        }
+        if (Face->IsVisible()!=CourtOpen) Face->SetVisibility(CourtOpen);
+        const bool Visible=Show && Tide.Foam && Progress.Phase==PondPhase::Draining;
+        auto Crest=[&](UProceduralMeshComponent* Foam,double Scale)
+        {
+            if (!Foam) return;
+            if (Visible && FMath::Abs(Foam->GetComponentLocation().Z-Tide.Level)>.001)
+                Foam->SetWorldTransform(FTransform(FQuat::Identity,FVector(0.,0.,Tide.Level),FVector(Scale,Scale,1.)));
+            if (Foam->IsVisible()!=Visible) Foam->SetVisibility(Visible);
+        };
+        Crest(EbbLines.Get(),Tide.Scale);
+        Crest(ReturnFoam.Get(),Tide.Scale-.034*Tide.Drop);
+        if (auto* Bank=SouthReeds.Get())
+        {
+            if (Bank->IsVisible()!=CourtOpen) Bank->SetVisibility(CourtOpen);
+            if (bool(Bank->CastShadow)==PerformanceMode) Bank->SetCastShadow(!PerformanceMode);
+        }
+    }
     for (int I=0;I<2;++I)
     {
         const bool Ready=Show && (Bells[I].Cleared() || Progress.Phase!=PondPhase::CrossingOpen);
@@ -2641,6 +2670,7 @@ void ACourtRunner::GuitingRoute(float Dt)
 {
     static const bool Timing=FParse::Param(FCommandLine::Get(),TEXT("JinCiGuitingTiming"));
     static const bool Sweep=FParse::Param(FCommandLine::Get(),TEXT("JinCiGuitingSweep"));
+    static const bool Ebb=FParse::Param(FCommandLine::Get(),TEXT("JinCiLuochaoStudy"));
     const int F=TestInput++;
     const int Shot=F<280 ? 0 : F<430 ? 1 : F<620 ? 2 : F<1040 ? 3 : 4+(F-1040)/130;
     const int Step=F-(Shot==0 ? 0 : Shot==1 ? 280 : Shot==2 ? 430 : Shot==3 ? 620 : 1040+(Shot-4)*130);
@@ -2659,7 +2689,7 @@ void ACourtRunner::GuitingRoute(float Dt)
         Apply(Progress,PondAction::SouthMechanism);
         Bells[0].Clean(100);
         Bells[1].Clean(100);
-        if (Shot==1 || Shot>=4)
+        if ((Shot==1 && !Ebb) || Shot>=4)
         {
             Apply(Progress,PondAction::NorthWinch);
             Apply(Progress,PondAction::FinishDrain);
@@ -2676,7 +2706,11 @@ void ACourtRunner::GuitingRoute(float Dt)
         PC->SetControlRotation(FRotator(-24.,-90.,0));
         if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=Shot!=1;
     }
-    if (Shot==1)
+    if (Shot==1 && Ebb)
+    {
+        if (!Step) ArtCamera({1960.,-2010.,538.},{1770.,-2930.,65.},69.);
+    }
+    else if (Shot==1)
     {
         const double U=FMath::SmoothStep(24.,149.,double(Step));
         const FVector Eye(492.-U*394.,3570.-U*95.,1190.-U*100.),Point(40.,3125.,959.);
@@ -2684,13 +2718,13 @@ void ACourtRunner::GuitingRoute(float Dt)
         else if (auto* Cam=Cast<ACameraActor>(PC->GetViewTarget()))
             Cam->SetActorLocationAndRotation(Eye,(Point-Eye).Rotation());
     }
-    if (Step>=30 && Shot!=1) Controls(*PC,Dt);
+    if (Step>=30 && (Shot!=1 || Ebb)) Controls(*PC,Dt);
     auto Key=[&](FKey K,int A,int B)
     {
         if (Step==A || Step==B)
             PC->InputKey(FInputKeyEventArgs::CreateSimulated(K,Step==A ? IE_Pressed : IE_Released,Step==A ? 1.f : 0.f));
     };
-    if (Shot!=1) Key(EKeys::E,35,36);
+    if (Shot!=1 || Ebb) Key(EKeys::E,35,36);
     if (Shot==0 || Shot==3)
     {
         Key(EKeys::E,74,75);
@@ -2712,10 +2746,20 @@ void ACourtRunner::GuitingRoute(float Dt)
     {
         Key(EKeys::W,40,86);
         Key(EKeys::E,151,152);
+        if (Ebb) Key(EKeys::S,151,185);
     }
     if (Shot==12) Key(EKeys::R,58,59);
     if (Step<30) return;
     const auto P=GetActorLocation(),Eye=PC->PlayerCameraManager->GetCameraLocation();
+    if (Ebb)
+    {
+        auto* Foam=EbbLines.Get();
+        const double Level=FPondWake::Surface(Drain/Court::Duration);
+        UE_LOG(LogTemp,Display,TEXT("JC_LUOCHAO_RUN shot=%d step=%d tide=%.3f yaw=%.3f post=%d foam=%d z=%.3f bank=%d"),
+            Shot,Step,Level,WheelMarks.IsValid() ? WheelMarks->GetComponentRotation().Yaw : 0.,
+            int(Pieces[24].Get() && Pieces[24]->IsVisible()),int(Foam && Foam->IsVisible()),
+            Foam ? Foam->GetComponentLocation().Z : 0.,int(SouthReeds.IsValid() && SouthReeds->IsVisible()));
+    }
     UE_LOG(LogTemp,Display,TEXT("JC_GUITING_RUN shot=%d step=%d p=%.2f,%.2f,%.2f eye=%.2f,%.2f,%.2f yaw=%.1f floor=%d phase=%d held=%d sign=%d mark=%d ride=%d rest=%d wet=%.2f goal=%s hint=%s"),
         Shot,Step,P.X,P.Y,P.Z,Eye.X,Eye.Y,Eye.Z,PC->GetControlRotation().Yaw,int(GetCharacterMovement()->IsMovingOnGround()),
         int(Progress.Phase),int(HoldCrossing),int(ReturnWind.IsValid() && ReturnWind->IsVisible()),
@@ -2954,6 +2998,23 @@ FString ACourtRunner::CrossingGoal() const
     }
 }
 
+FString ACourtRunner::DrainGoal() const
+{
+    if (!WinchFace.IsValid() || Pad.UsingPad || !Controller) return TEXT("飞梁出水");
+    const auto Tide=Luochao::At(Drain/Court::Duration);
+    const auto P=GetActorLocation();
+    if (P.Z<880.) return FString::Printf(TEXT("飞梁出水  ·  退水 %d%%"),Tide.Percent);
+    if (FMath::Abs(P.Y)>=3035. || FMath::Abs(P.X-300.)>=290.)
+        return FString::Printf(TEXT("退水 %d%%  ·  横桥将收"),Tide.Percent);
+    const auto* Target=P.Y<0 ? TEXT("南台") : TEXT("北台");
+    const int K=Luochao::TowardDeck(P.X,P.Y,Controller->GetControlRotation().Yaw);
+    if (K<0 || !GetCharacterMovement()->IsMovingOnGround())
+        return FString::Printf(TEXT("退水 %d%%  ·  对准%s"),Tide.Percent,Target);
+    static const TCHAR* Keys[]={TEXT("W"),TEXT("W+D"),TEXT("D"),TEXT("S+D"),
+        TEXT("S"),TEXT("S+A"),TEXT("A"),TEXT("W+A")};
+    return FString::Printf(TEXT("退水 %d%%  ·  %s 回%s"),Tide.Percent,Keys[K],Target);
+}
+
 FString ACourtRunner::BedGoal() const
 {
     if (!JinCiGarden::Variant().Tinggen || Pad.UsingPad || !Controller || Hall || Depth() || HoldCrossing ||
@@ -3055,7 +3116,7 @@ FString ACourtRunner::Objective() const
         }
         if (!Remaining()) return TEXT("靠近钟楼绞盘放水");
         return FString::Printf(TEXT("北钟楼  ·  解开两座阵卫    %d / 2"),2-Remaining());
-    case PondPhase::Draining: return TEXT("飞梁出水");
+    case PondPhase::Draining: return DrainGoal();
     default:
         if (const auto Goal=ReturnGoal(); !Goal.IsEmpty()) return Goal;
         if (const auto Goal=BedGoal(); !Goal.IsEmpty()) return Goal;
@@ -3228,9 +3289,10 @@ void ACourtRunner::UpdatePieces()
         const auto Base=I==0 ? Court::South : I==1 ? Court::North : Court::Pillar;
         const bool Open=I==0 ? Progress.Phase!=PondPhase::Flooded :
             I==1 ? Progress.Phase==PondPhase::Draining || Low : Progress.PillarReady;
-        Place(21+3*I,true,Base+FVector(0,0,10),0,.74);
-        Place(22+3*I,!Open,Base+FVector(0,0,87),Time*25,.56);
-        Place(23+3*I,Open,Base+FVector(0,0,87),-Time*25,.57);
+        const bool LowWheel=I==1 && WinchFace.IsValid();
+        Place(21+3*I,!LowWheel,Base+FVector(0,0,10),0,.74);
+        Place(22+3*I,!Open && !LowWheel,Base+FVector(0,0,87),Time*25,.56);
+        Place(23+3*I,Open && !LowWheel,Base+FVector(0,0,87),-Time*25,.57);
     }
     for (int I=0;I<CollisionPosts.Num();I++)
     {

@@ -169,6 +169,10 @@ private:
     void InstallTingzhen(FVector Left,FVector Right);
     TWeakObjectPtr<UProceduralMeshComponent> TowerBases,EchoDashes;
     void RefreshWheel();
+    void InstallLuochao();
+    TWeakObjectPtr<UProceduralMeshComponent> WinchFace,EbbLines,ReturnFoam;
+    TWeakObjectPtr<UPrimitiveComponent> SouthReeds;
+    FString DrainGoal() const;
     FString TowerGoal() const;
     void InstallCrossTimber();
     void RefreshCrossTimber();
