@@ -42,6 +42,10 @@
 | 返阶提示 重新靠水 上岸提示 | 核对离开深水、上岸与折返警告的切换条件 | `Source/JinCi/Shiyin.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_pond.cpp` | 内部 |
 | 湿印复测 上岸复拍 | 同机位验证东阶、西阶、慢行和折返的脚印、提示及帧耗 | `Tools/shiyin_study.sh` `Tools/shiyin_check.py` | 内部 |
 | 桥下长帧 启动峰值 木台复测 | 复查预热前后单帧峰值、渲染线程等待和帧记录完整性 | `Art/Detail.md#与木台和存档的交叉检查` `Tools/jiechu_check.py` `Prep/UE59/test_jiechu.py` | 内部 |
+| 湾汀 西岸石缝 鱼沼压顶石 | 核对西岸砌石缝、湿痕与垂水草叶的定位和样式 | `Art/GardenLife.md#1.247 湾汀 · 西岸石缝与深水方位` `Tools/tingying_shore.py` `Source/JinCi/GardenLife.cpp` | 内部 |
+| 湾汀复测 西岸退水 深水方位 | 用 --wanting 复测西岸高低水位、相机方位及离岸乘风 | `Tools/xiyin_check.py` `Tools/yinpu_study.sh` `Source/JinCi/Xiyin.h` | 内部 |
+| 西荫 献殿林缘 西岸灌木 | 查找柏下土坡、石缘、弯枝与折脊叶，核对石道净空 | `Art/GardenLife.md#1.246 西荫 · 献殿北侧林缘与风眼返程` `Source/JinCi/GardenLife.cpp` `Prep/UE59/test_xiyin.py` | 内部 |
+| 西荫复测 西岸折返 返程深水提示 | 从北端返回西阶，复查横移、反向镜头、风眼乘风和借风回桥远景 | `Tools/xiyin_check.py` `Tools/yinpu_study.sh` `Source/JinCi/Xiyin.h` | 内部 |
 | 吊阶 北岸绞盘 木梯收放 | 连接退水、铜轴转角与木梯碰撞，保留水中的固定木梯 | `Art/Detail.md#1.245 吊阶 · 北岸绞盘与转角回桥` `Source/JinCi/Fengsui.cpp` `Source/JinCi/Diaojie.h` | 内部 |
 | 吊阶复测 借风回桥 转角起跳 | 回放高水位返程、绞盘退水和柱间路线，对比镜头和帧耗 | `Tools/diaojie_check.py` `Tools/guilian_study.sh` `Tools/guiting_study.sh` | 内部 |
 | 吊阶碰撞 木梯通行时机 | 检查转轴运动、上下界及空中重复交互 | `Source/JinCi/Court.cpp` `Prep/UE59/test_diaojie.cpp` `Prep/UE59/test_diaojie.py` | 内部 |

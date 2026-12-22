@@ -1,0 +1,35 @@
+#pragma once
+#include "Linglan.h"
+
+namespace JinCi::Xiyin
+{
+    constexpr double Path=-3380.,Half=105.,Edge=705.;
+    enum class Leg { None, Centre, Follow, Align };
+    struct Hint { Leg State; int Key=-1; };
+
+    // The water-warning band is wider than the dry path. Keep the
+    // warning near the lip or when a key is taking the player eastward.
+    inline bool BesideWater(double X,double Y,double VX,double VY,double Yaw)
+    {
+        if (Y<=420. || Y>2950. || X< -3400. || X> -3250. || VX>=20.) return false;
+        return VX< -60. || std::abs(VY)>60. || std::cos(Yaw*.017453292519943295)<.35;
+    }
+
+    // The west coping runs along +Y. Its water is east of the path,
+    // regardless of the player's strafe or backward movement.
+    inline int WaterSide(double X,double Y,double Z,double Yaw)
+    {
+        if (X< -3400. || X> -3000. || Y<=Edge || Y>2950. || Z<210. || Z>310.) return -1;
+        return Guosun::Direction(1.,0.,Yaw);
+    }
+
+    // At the north end of the west apron, first leave the flood lip or
+    // planting edge. Project the next key to the dry landing at the stair.
+    inline Hint Guide(double X,double Y,double Z,double Yaw)
+    {
+        if (X< -3670. || X> -3020. || Y<=Edge || Y>2950. || Z<210. || Z>310.) return {Leg::None};
+        if (std::abs(X-Path)>Half) return {Leg::Centre,Guosun::Direction(Path-X,0.,Yaw)};
+        const int Key=Linglan::Toward(Y-520.,X-Path,-90.,Yaw,Half);
+        return Key<0 ? Hint{Leg::Align} : Hint{Leg::Follow,Key};
+    }
+}

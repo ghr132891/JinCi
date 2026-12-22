@@ -3,6 +3,7 @@
 #include "Jiechu.h"
 #include "Jieyi.h"
 #include "Diaojie.h"
+#include "Xiyin.h"
 #include "ProceduralMeshComponent.h"
 #include "InputKeyEventArgs.h"
 #include "WaterPalace.h"
@@ -2561,8 +2562,17 @@ FString ACourtRunner::Prompt(bool* CanUnbind) const
             const auto P=GetActorLocation(),V=GetVelocity();
             // The warning band also covers the dry spur to the wind eye.
             // Keep the warning on an actual approach, including backpedalling.
-            if (Yinpu::FollowingBank(P.X,P.Y,V.X,V.Y,Controller->GetControlRotation().Yaw))
+            const auto Yaw=Controller->GetControlRotation().Yaw;
+            if (Yinpu::FollowingBank(P.X,P.Y,V.X,V.Y,Yaw) ||
+                (JinCiGarden::Variant().Xiyin && Xiyin::BesideWater(P.X,P.Y,V.X,V.Y,Yaw)))
                 return {};
+            if (JinCiGarden::Variant().Wanting && !Shoes.Returning && GetCharacterMovement()->IsMovingOnGround())
+            {
+                const int Side=Xiyin::WaterSide(P.X,P.Y,P.Z,Yaw);
+                static const TCHAR* Bearing[]={TEXT("前方"),TEXT("右前方"),TEXT("右侧"),TEXT("右后方"),
+                    TEXT("后方"),TEXT("左后方"),TEXT("左侧"),TEXT("左前方")};
+                if (Side>=0) return FString::Printf(TEXT("%s深水  ·  入水后 3 秒内离开"),Bearing[Side]);
+            }
         }
         if (Shoes.Returning && WaterContact.Warning)
         {
@@ -3622,6 +3632,18 @@ FString ACourtRunner::Objective() const
             {
                 if (Wet>0) return TEXT("先脱离深水，再去西阶风眼");
                 if (WaterContact.Warning) return TEXT("退上西阶，沿岸前往风眼");
+            }
+            if (JinCiGarden::Variant().Xiyin && GetCharacterMovement()->IsMovingOnGround())
+            {
+                static const TCHAR* Along[]={TEXT("W"),TEXT("W+D"),TEXT("D"),TEXT("S+D"),
+                    TEXT("S"),TEXT("S+A"),TEXT("A"),TEXT("W+A")};
+                const auto Guide=Xiyin::Guide(P.X,P.Y,P.Z,Controller->GetControlRotation().Yaw);
+                using Leg=Xiyin::Leg;
+                if (Guide.State==Leg::Centre)
+                    return FString::Printf(TEXT("回到石道中间  ·  按 %s"),Along[Guide.Key]);
+                if (Guide.State==Leg::Align) return TEXT("沿岸去风眼  ·  对准西阶");
+                if (Guide.State==Leg::Follow)
+                    return FString::Printf(TEXT("沿岸去风眼  ·  按 %s"),Along[Guide.Key]);
             }
             const int Key=Yinpu::Bearing(P.X,P.Y,P.Z,Controller->GetControlRotation().Yaw,Court::Wind.X,Court::Wind.Y);
             if (Key>=0 && GetCharacterMovement()->IsMovingOnGround())
@@ -5814,6 +5836,75 @@ void ACourtRunner::TakeProof(float Dt)
     if (YinpuStudy) { YinpuRoute(Dt); return; }
     static const bool FeimoStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiFeimoStudy"));
     if (FeimoStudy) { SprayRoute(Dt); return; }
+    static const bool WestStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiXiyinStudy"));
+    if (WestStudy)
+    {
+        static const bool NoShots=FParse::Param(FCommandLine::Get(),TEXT("JinCiXiyinTiming"));
+        static const bool Bank=FParse::Param(FCommandLine::Get(),TEXT("JinCiWantingStudy"));
+        const int Frame=TestInput++,Shot=Frame<330 ? 0 : Frame<450 ? 1 : 2;
+        const int Step=Frame-(Shot==0 ? 0 : Shot==1 ? 330 : 450),I=Step-30;
+        auto* PC=CastChecked<APlayerController>(Controller);
+        if (Frame>=720)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_XIYIN_END frames=630"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        if (!Step)
+        {
+            ReturnToStart(true);
+            const auto P=Shot==2 ? FVector(-3110.,1850.,249.) : FVector(-3380.,2700.,249.);
+            const FRotator R(0.,Shot==2 ? 90. : -90.,0.);
+            PC->SetViewTarget(this);
+            SetActorLocationAndRotation(P,R,false,nullptr,ETeleportType::TeleportPhysics);
+            GetCharacterMovement()->StopMovementImmediately();
+            PC->SetControlRotation(FRotator(-17.,R.Yaw,0.));
+            if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=Shot!=1;
+            if (Shot==1 && Bank) ArtCamera({-2700.,1800.,212.},{-3000.,2110.,139.},62.);
+            else if (Shot==1) ArtCamera({-3420.,2130.,240.},{-3850.,1785.,229.},62.);
+        }
+        if (I<0) return;
+        if (!Shot && I<37)
+            PC->SetControlRotation(FRotator(-17.,-125.+35.*FMath::SmoothStep(0.,35.,double(I)),0.));
+        if (Shot==1)
+        {
+            const double T=FMath::SmoothStep(0.,89.,double(I));
+            const FVector Eye=Bank ? FVector(-2700.,1800.+422.*T,212.-109.*T)
+                                   : FVector(-3420.,2130.-319.*T,240.);
+            const FVector Aim=Bank ? FVector(-3000.,2110.+177.*T,139.) : FVector(-3850.,1785.,229.);
+            if (Bank && I>=30 && I<=65)
+            {
+                Drain=Court::Duration*FMath::SmoothStep(30.,65.,double(I));
+                Sync();
+            }
+            if (auto* Cam=Cast<ACameraActor>(PC->GetViewTarget()))
+                Cam->SetActorLocationAndRotation(Eye,(Aim-Eye).Rotation());
+        }
+        else if (!InGust) Controls(*PC,Dt);
+        auto Key=[&](FKey Button,int Down,int Up)
+        {
+            if (I==Down || I==Up)
+                PC->InputKey(FInputKeyEventArgs::CreateSimulated(Button,I==Down ? IE_Pressed : IE_Released,I==Down ? 1.f : 0.f));
+        };
+        if (!Shot)
+        {
+            Key(EKeys::W,36,217);
+            Key(EKeys::E,225,226);
+        }
+        if (Shot==2)
+        {
+            Key(EKeys::D,4,20);
+            Key(EKeys::S,26,165);
+            Key(EKeys::E,169,170);
+        }
+        const auto P=GetActorLocation();
+        const int Index=I+(Shot==0 ? 0 : Shot==1 ? 300 : 390);
+        UE_LOG(LogTemp,Display,TEXT("JC_XIYIN_RUN i=%d x=%.2f y=%.2f z=%.2f yaw=%.2f floor=%d wet=%.2f gust=%d goal=[%s] prompt=[%s]"),
+            Index,P.X,P.Y,P.Z,PC->GetControlRotation().Yaw,int(GetCharacterMovement()->IsMovingOnGround()),Wet,int(InGust),*Objective(),*Prompt());
+        if (!NoShots) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+            FString::Printf(TEXT("Xiyin/Xiyin_%04d.png"),Index),false,false);
+        return;
+    }
     static const bool LeapStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiDiaojieLeap"));
     if (LeapStudy)
     {

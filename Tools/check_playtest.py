@@ -26,6 +26,34 @@ def require(ok, message):
         raise ValueError(message)
 
 
+def inspect_xiyin(name, text):
+    # Earlier court recordings predate the joined strip of west bank plants.
+    if 'JC_XIYIN ' not in text:
+        return 126108
+    mark = re.findall(r'JC_XIYIN plants=(\d+) tris=(\d+) east=([-.\d]+) invalid=(\d+)', text)
+    require(len(mark) == text.count('JC_XIYIN ') == 1 and
+            not any(old in text for old in ('-JinCiOldXiyin', '-JinCiOldDiaojie', '-JinCiOldTaijing',
+                                            '-JinCiOldYinpu')), f'{name} 西岸植物版本或生成次数异常')
+    count, tris, east, bad = mark[0]
+    require(count == '10' and tris == '44796' and -3650. < float(east) <= -3522. and bad == '0',
+            f'{name} 西岸林缘超出步道边界或网格异常')
+    return 126108 + int(tris)
+
+
+def inspect_wanting(name, text):
+    base = inspect_xiyin(name, text)
+    if 'JC_WANTING ' not in text:
+        return base
+    marks = re.findall(r'JC_WANTING joints=(\d+) tris=(\d+) west=([-.\d]+) east=([-.\d]+) invalid=(\d+)', text)
+    require(base == 170904 and len(marks) == text.count('JC_WANTING ') == 1
+            and '-JinCiOldWanting' not in text, f'{name} 砌岸版本或生成次数异常')
+    joints, tris, west, east, invalid = marks[0]
+    require(joints == '9' and tris == '11388' and invalid == '0' and
+            -3070. <= float(west) < -3000. and -2940. < float(east) <= -2870.,
+            f'{name} 西岸石缝数量或植物范围异常')
+    return base + int(tris)
+
+
 def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, old_shrubs=False,
                    old_roots=False, old_grass=False, old_litter=False, old_boughs=False, old_fans=False,
                    old_bark=False, puying=False, qiuzhi=False, yeju=False, taijing=False, baishao=False, rongtai=False, xingshao=False, anpu=False, lianmai=False, puji=False, pusui=False, jiebai=False, jianshi=None, taihen=None, yanjie=None, suifeng=None, qutai=None, yuantai=None, shuxing=False, xingye=False, luoxing=False, qucao=False, yeshao=False, baimai=False, puwen=False, lianpan=False):
@@ -140,7 +168,7 @@ def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, ol
     elif puying or qiuzhi:
         geometry = {**geometry, "walk": (40, 1453256 if qiuzhi else 1359704)}
     if taijing:
-        geometry = {**geometry, "court": (8, 126108)}
+        geometry = {**geometry, "court": (8, inspect_wanting(name, text))}
     # The Mac standalone launch can set daylight before the first pawn tick.
     # Only that explicit frame-zero update moves the expected walk build to frame one.
     pair = "JC_QINIAN baseline original=1" if old_tree else "JC_QINIAN ready=1 meshes=3 collision=0 original=0"
