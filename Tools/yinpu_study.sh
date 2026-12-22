@@ -3,6 +3,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 case "${1:-}" in
+    --jiejue) edition=Jiejue; shift ;;
+    --qitai) edition=Qitai; shift ;;
+    --puxian) edition=Puxian; shift ;;
     --qibo) edition=Qibo; shift ;;
     --liuhen) edition=Liuhen; shift ;;
     --jilu) edition=Jilu; shift ;;
@@ -16,7 +19,7 @@ case "${1:-}" in
     *) edition=Yinpu ;;
 esac
 [[ $# == 2 && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ && ($2 == views || $2 == timing || $2 == keys || ( $edition == Liuhen && $2 == async ) || ( $edition == Wangshui && ( $2 == back || $2 == beam ) ) || ( $edition == Jierong && ( $2 == east || $2 == west || $2 == sideways ) ) || ( $edition == Chengjie && ( $2 == blocked || $2 == rescue || $2 == passage || $2 == traverse ) ) || ( $edition == Xiyin && $2 == leap ) || ( $edition == Tingzhao && ( $2 == bake || $2 == stairs ) )) ]] ||
-    { echo 'Usage: bash Tools/yinpu_study.sh [--qibo|--liuhen|--jilu|--wangshui|--rangzhu|--jierong|--xiyin|--wanting|--tingzhao|--chengjie] NEW_LABEL views|timing|async|keys|leap|bake|stairs|blocked|rescue|traverse|passage|east|west|sideways|back|beam'; exit 2; }
+    { echo 'Usage: bash Tools/yinpu_study.sh [--jiejue|--qitai|--puxian|--qibo|--liuhen|--jilu|--wangshui|--rangzhu|--jierong|--xiyin|--wanting|--tingzhao|--chengjie] NEW_LABEL views|timing|async|keys|leap|bake|stairs|blocked|rescue|traverse|passage|east|west|sideways|back|beam'; exit 2; }
 base="Saved/$edition/$1"
 mkdir -p "Saved/$edition"
 mkdir "$base"
@@ -25,7 +28,9 @@ case "$2" in
     timing|async) runs=(Base01 New02 New03 Base04) ;;
     keys|back|bake|stairs|blocked|rescue|traverse)
         runs=(keys)
-        if [[ $edition == Qibo ]]; then runs=(before after); fi ;;
+        if [[ $edition == Qibo ]]; then runs=(before after); fi
+        if [[ $edition == Puxian ]]; then runs=(before after mouse); fi
+        if [[ $edition == Qitai || $edition == Jiejue ]]; then runs=(before after reverse); fi ;;
     views|beam|leap|passage|east|west|sideways) runs=(after before) ;;
 esac
 for run in "${runs[@]}"; do
@@ -50,9 +55,22 @@ for run in "${runs[@]}"; do
     if [[ $2 == stairs ]]; then
         study=Yinpu
         args=(-JinCiProof -JinCiYinpuStudy -JinCiYinpuTiming -JinCiChengboStudy)
-    elif [[ $edition == Qibo ]]; then
+    elif [[ $edition == Qitai || $edition == Jiejue ]]; then
+        study=Xiyin
+        args+=(-JinCiTingzhaoStudy -JinCiQiboStudy -JinCiChengjieStudy -JinCiQitaiStudy)
+        if [[ $edition == Jiejue ]]; then args+=(-JinCiJiejueStudy)
+        else args+=(-JinCiOldJiejue); fi
+        if [[ $run == reverse ]]; then args+=(-JinCiQitaiReverse); fi
+        if [[ $2 == timing ]]; then args+=(-csvGpuStats); fi
+    elif [[ $edition == Qibo || $edition == Puxian ]]; then
         study=Xiyin
         args+=(-JinCiWantingStudy -JinCiTingzhaoStudy -JinCiQiboStudy)
+        if [[ $edition == Puxian ]]; then
+            args+=(-JinCiPuxianStudy -JinCiOldQitai)
+            if [[ $run == mouse ]]; then args+=(-JinCiPuxianMouse); fi
+        else
+            args+=(-JinCiOldPuxian)
+        fi
         if [[ $2 == timing ]]; then args+=(-csvGpuStats); fi
     elif [[ $edition == Jilu || $edition == Liuhen ]]; then
         study=Xiyin

@@ -50,6 +50,19 @@ class Xiyin(unittest.TestCase):
             with self.assertRaises(ValueError):
                 inspect_chengjie('walk', early, court=False)
         self.assertEqual(inspect_chengjie('terrace', base+wall+foot), 189084)
+        stone = wall.replace('18944', '32874') + 'JC_QITAI runs=5 courses=5 blocks=199\n'
+        self.assertEqual(inspect_chengjie('returns', base+stone+foot), 189084)
+        north = 'JC_BEIYIN beds=6 tris=10956 margin=142.00 low=42.23 invalid=0\n'
+        fern = 'JC_JIEJUE beds=7 fronds=35 tris=8638 invalid=0\n'
+        self.assertEqual(inspect_beiyin('fern', base+stone+foot+north+fern), 208678)
+        for bad in (fern, north+fern*2, north+fern.replace('8638', '3000'),
+                    north+fern.replace('invalid=0', 'invalid=1'), north+fern+'-JinCiOldJiejue'):
+            with self.assertRaises(ValueError):
+                inspect_beiyin('fern', base+stone+foot+bad)
+        for bad in (stone.replace('199', '198'), stone.replace('32874', '18944'),
+                    stone.replace('invalid=0', 'invalid=1'), stone+'-JinCiOldQitai'):
+            with self.assertRaises(ValueError):
+                inspect_chengjie('invalid', base+bad+foot)
         for bad in (wall, foot, wall+foot+foot, wall+wall+foot, wall.replace('collision=0', 'collision=1')+foot,
                     wall+foot.replace('-3495', '-3381'), wall+foot.replace('invalid=0', 'invalid=2'),
                     wall+foot.replace('beds=12', 'beds=10'), '-JinCiOldChengjie\n'+wall+foot):

@@ -60,6 +60,10 @@ def inspect_chengjie(name, text, *, court=True):
         return base
     # Stonework is installed at startup. Ground cover waits for the first court visit.
     wall = 'JC_CHENGJIE steps=8 walls=2 tris=18944 east=-3416.00 invalid=0 collision=0'
+    if 'JC_QITAI ' in text:
+        require(text.count('JC_QITAI ') == 1 and 'JC_QITAI runs=5 courses=5 blocks=199' in text and
+                '-JinCiOldQitai' not in text, f'{name} 献殿台基错缝石数量或版本不符')
+        wall = wall.replace('tris=18944', 'tris=32874')
     require('-JinCiOldChengjie' not in text and wall in text and text.count('JC_CHENGJIE ') == 1,
             f'{name} 献殿阶座缺失、重复或碰撞异常')
     if not court:
@@ -76,6 +80,11 @@ def inspect_chengjie(name, text, *, court=True):
 
 def inspect_beiyin(name, text, *, court=True):
     base = inspect_chengjie(name, text, court=court)
+    ferns = text.count('JC_JIEJUE ')
+    if ferns:
+        require(court and ferns == 1 and 'JC_BEIYIN ' in text and 'JC_QITAI ' in text and
+                '-JinCiOldJiejue' not in text and 'JC_JIEJUE beds=7 fronds=35 tris=8638 invalid=0' in text,
+                f'{name} 阶蕨数量、位置或版本异常')
     if 'JC_BEIYIN ' not in text:
         return base
     marks = re.findall(r'JC_BEIYIN beds=(\d+) tris=(\d+) margin=([-.\d]+) low=([-.\d]+) invalid=(\d+)', text)
@@ -86,7 +95,7 @@ def inspect_beiyin(name, text, *, court=True):
     require(beds == '6' and tris == '10956' and invalid == '0' and
             100. <= float(margin) <= 170. and 15. <= float(low) < 100.,
             f'{name} 北岸地被网格、离阶距离或最低点异常')
-    return base + int(tris)
+    return base + int(tris) + 8638 * ferns
 
 
 def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, old_shrubs=False,
@@ -900,6 +909,10 @@ def inspect_bank(log, *, huitan=None, split=False, travel=False, xilan=False, ch
     require(vines==([f'JC_CHUIMAN tile={i} leaf=M_ChuimanLeaf' for i in range(8)]*(len(parts)//4) if chuiman else []),"垂蔓叶材质或分段不匹配")
     tiles=re.findall(r"\bJC_FENAN [^\r\n]+",log)
     expected=[f"JC_FENAN mesh=SM_{family}{i} wet=1 cast=1 collision=0" for i in range(8)]
+    if any('SM_Puxian' in row for row in tiles):
+        require(chuiman and '-JinCiOldPuxian' not in log and 'JC_QIBO pair=1' in log,
+                "蒲弦岸段与水面版本不符")
+        expected[4]="JC_FENAN mesh=SM_Puxian4 wet=1 cast=1 collision=0"
     require(tiles==(expected*(len(parts)//4) if split else []),"鱼沼岸段缺件、水位或投影异常")
     states=re.findall(r"\bJC_FENAN_RANGE visible=(\d) far=(\d) shown=(\d+)",log)
     for visible,far,count in states:

@@ -1,5 +1,6 @@
 #pragma once
 #include "Linglan.h"
+#include <algorithm>
 
 namespace JinCi::Xiyin
 {
@@ -29,6 +30,27 @@ namespace JinCi::Xiyin
         return Guosun::Direction(1.,0.,Yaw);
     }
 
+    // Smallest camera correction to put a WASD axis parallel to the bank.
+    // Only offered if neither the direct nor the parallel key is safe yet.
+    inline double SouthTurn(double Yaw)
+    {
+        return std::remainder(90.-Yaw,45.);
+    }
+
+    // Project the sideways leg past the terrace corner. Never advise a
+    // diagonal back into the wall or beyond the near end of the stone path.
+    inline Hint TerraceCorner(double X,double Y,double Z,double Yaw)
+    {
+        const double Side=std::abs(Y);
+        if (X< -4500. || X>=-3670. || Side<900. || Side>1550. || Z<210. || Z>310.)
+            return {Leg::None};
+        const int Key=Guosun::Direction(1.,0.,Yaw);
+        const double A=(Yaw+45.*Key)*.017453292519943295;
+        const double End=Side+(Y>0. ? 1. : -1.)*(-3650.-X)*std::tan(A);
+        if (End<std::min(Side,910.)-1.e-6 || End>1550.+1.e-6) return {Leg::Align};
+        return {Leg::Clear,Key};
+    }
+
     // Coming back from the south, keep the route west of the warning lip.
     // Every possible endpoint of this lane is within 210 cm of the wind eye.
     inline Hint SouthGuide(double X,double Y,double Z,double Yaw)
@@ -38,7 +60,8 @@ namespace JinCi::Xiyin
         constexpr double Axis=-3345.,Limit=75.;
         if (std::abs(X-Axis)>Limit)
             return {Leg::Centre,Guosun::Direction(Axis-X,0.,Yaw)};
-        const int Key=Linglan::Toward(-910.-Y,Axis-X,90.,Yaw,Limit);
+        // A wrap to 360 degrees leaves a tiny nonzero tangent at the lane boundary.
+        const int Key=Linglan::Toward(-910.-Y,Axis-X,90.,Yaw,Limit+1.e-6);
         return Key<0 ? Hint{Leg::Align} : Hint{Leg::Follow,Key};
     }
 
@@ -54,12 +77,12 @@ namespace JinCi::Xiyin
             constexpr double Axis=-3345.,Limit=40.;
             if (std::abs(X-Axis)>Limit)
                 return {X<Axis ? Leg::Clear : Leg::Centre,Guosun::Direction(Axis-X,0.,Yaw)};
-            const int Key=Linglan::Toward(Y+470.,X-Axis,-90.,Yaw,Limit);
+            const int Key=Linglan::Toward(Y+470.,X-Axis,-90.,Yaw,Limit+1.e-6);
             return Key<0 ? Hint{Leg::Align} : Hint{Leg::Follow,Key};
         }
         if (Y<=Edge) return {Leg::None};
         if (std::abs(X-Path)>Half) return {Leg::Centre,Guosun::Direction(Path-X,0.,Yaw)};
-        const int Key=Linglan::Toward(Y-520.,X-Path,-90.,Yaw,Half);
+        const int Key=Linglan::Toward(Y-520.,X-Path,-90.,Yaw,Half+1.e-6);
         return Key<0 ? Hint{Leg::Align} : Hint{Leg::Follow,Key};
     }
 }

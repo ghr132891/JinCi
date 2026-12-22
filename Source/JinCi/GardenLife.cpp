@@ -2845,6 +2845,97 @@ namespace JinCiGarden
 #endif
         }
 
+        // Grow out of the stone joints, leaving the walk past both corners clear.
+        void StairFerns()
+        {
+            TGuardValue<FRandomStream> Restore(Seed,FRandomStream(78246));
+            auto& Frond=Layer[Ground];
+#if !UE_BUILD_SHIPPING
+            const int32 Start[]={Frond.Section.ProcVertexBuffer.Num(),Layer[Grove].Section.ProcVertexBuffer.Num()};
+            const int32 Before=Frond.Section.ProcIndexBuffer.Num()+Layer[Grove].Section.ProcIndexBuffer.Num();
+#endif
+            struct FJoint { double Y,Size; };
+            const FJoint Joints[]={{-794.,48.},{-745.,30.},{-691.,19.},{-532.,37.},
+                                   {507.,28.},{665.,53.},{738.,33.}};
+            const FVector Along(0.,1.,0.);
+            for (const auto& Joint:Joints)
+            {
+                const double R=Joint.Size;
+                const FVector Root(-3744.,Joint.Y,151.);
+                MossCushion(Root,Along,R*.76,6.);
+                MossCushion(Root+Along*R*.65+FVector(3.,0.,0.),Along,R*.39,3.);
+                for (int K=0;K<5;++K)
+                {
+                    const FVector D=Rad((K-2)*.64+Pick(-.12,.12));
+                    const double Reach=R*Pick(.63,1.11);
+                    const double Rise=R*Pick(1.85,2.43);
+                    const double Drop=Rise*Pick(.54,.94);
+                    const auto Green=Dye(K==1 ? 0x86A257 : K%2 ? 0x4F7437 : 0x618243);
+                    const FVector Sideways=Side(D);
+                    const FVector Base=Root+D*Pick(.5,4.)+Up*2.;
+                    // Build all five-sided rings before adding leaflets to the same buffer.
+                    constexpr int Steps=10,Edges=5;
+                    auto Centre=[&](double T){return Base+D*(Reach*T)+Up*((Rise-Drop*T)*T);};
+                    auto Axis=[&](double T){return (D*Reach+Up*(Rise-2.*Drop*T)).GetSafeNormal();};
+                    const int First=Frond.Section.ProcVertexBuffer.Num();
+                    for (int I=0;I<=Steps;++I)
+                    {
+                        const double T=double(I)/Steps;
+                        const FVector N=FVector::CrossProduct(Axis(T),Sideways);
+                        const FVector P=Centre(T);
+                        const auto Tint=Green*float(.8+.43*T);
+                        for (int J=0;J<Edges;++J)
+                        {
+                            const double A=Turn*J/Edges;
+                            const FVector Normal=Sideways*FMath::Cos(A)+N*FMath::Sin(A);
+                            Frond.Vertex(P+Normal*(.5-.37*T),Normal,Tint);
+                        }
+                        if (I>0)
+                        {
+                            const int Row=First+(I-1)*Edges;
+                            for (int J=0;J<Edges;++J)
+                            {
+                                const int A=Row+J,B=Row+(J+1)%Edges;
+                                Frond.Quad(A,B,B+Edges,A+Edges);
+                            }
+                        }
+                    }
+                    for (int I=2;I<=Steps;++I)
+                    {
+                        const double T=double(I)/Steps;
+                        const FVector P=Centre(T),Tangent=Axis(T);
+                        const FVector N=FVector::CrossProduct(Tangent,Sideways);
+                        const auto Tint=Green*float(.65+.57*T);
+                        if (I==Steps) Leaf(P,Tangent*(R*.21),R*.036,R*.024,Tint);
+                        else
+                        {
+                            const double L=R*(.074+.2*FMath::Sin(3.6*(T-.09)));
+                            for (double Sign:{-1.,1.})
+                                Leaf(P,(Tangent*(.42+.41*T)+Sideways*Sign*.8+N*Pick(-.3,.18))*L,
+                                     .17*L,.13*L,Tint*float(Pick(.84,1.13)));
+                        }
+                    }
+                }
+            }
+#if !UE_BUILD_SHIPPING
+            int Bad=0;
+            for (int Id=0;Id<2;++Id)
+            {
+                const auto& V=Layer[Id].Section.ProcVertexBuffer;
+                for (int K=Start[Id];K<V.Num();++K)
+                {
+                    const auto& Q=V[K];
+                    const auto& P=Q.Position;
+                    if (P.ContainsNaN() || Q.Normal.ContainsNaN() || Q.Normal.IsNearlyZero() ||
+                        P.X< -3770. || P.X> -3660. || FMath::Abs(P.Y)<440. || FMath::Abs(P.Y)>865. ||
+                        P.Z<147. || P.Z>224.) ++Bad;
+                }
+            }
+            const int32 Tris=(Frond.Section.ProcIndexBuffer.Num()+Layer[Grove].Section.ProcIndexBuffer.Num()-Before)/3;
+            UE_LOG(LogTemp,Display,TEXT("JC_JIEJUE beds=7 fronds=35 tris=%d invalid=%d"),Tris,Bad);
+#endif
+        }
+
         void TerraceFeet()
         {
             TGuardValue<FRandomStream> Restore(Seed,FRandomStream(94328));
@@ -6123,6 +6214,7 @@ void JinCiGarden::PlantCourt(FFinish Finish)
                 if (Variant().Wanting) Apron.WestWaterline();
                 if (Variant().Chengjie) Apron.TerraceFeet();
                 if (Variant().Beiyin) Apron.NorthCoping();
+                if (Variant().Jiejue) Apron.StairFerns();
             }
         }
         Finish(Scratch,0);

@@ -13,6 +13,8 @@ from yuyin_check import read_capture
 
 def replay(base, name, timed=False):
     data, log, rows, active = track(base, name, timed, side=True)
+    # Puxian compares vegetation and guidance with Qibo water active on both takes.
+    active = active or '-JinCiPuxianStudy' in log
     _, i, x, y, z, _, floor, _, gust = data.T
     require('-JinCiQiboStudy' in log and ('-JinCiOldQibo' in log) != active and
             re.findall(r'JC_QIBO pair=(\d)', log) == (['1'] if active else []) and
@@ -27,7 +29,10 @@ def replay(base, name, timed=False):
             ['1', '0'] * len(rings), 'missing, overlapping or stuck ripple')
     for k, event in enumerate(rings):
         px, py, cx, cy = map(float, event)
-        require(cx == -2888 and py == (-1850 if not k else 1850), 'wrong bank')
+        # Simulated mouse deltas can shift the path by a fraction of a centimetre.
+        target = -1850 if not k else 1850
+        tolerance = .1 if '-JinCiPuxianMouse' in log else 0.
+        require(cx == -2888 and abs(py-target) <= tolerance, 'wrong bank')
         if active or k:
             require(-3150 <= px < -3100 and cy == py, 'early or displaced ripple')
         else:

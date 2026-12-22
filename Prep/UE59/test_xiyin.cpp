@@ -1,9 +1,36 @@
 #include "../../Source/JinCi/Xiyin.h"
 #include <cassert>
 #include <cstdio>
+#include <initializer_list>
 int main()
 {
     using namespace JinCi::Xiyin;
+    assert(TerraceCorner(-3970.,910.,242.,-90.).Key==2);
+    assert(TerraceCorner(-3970.,-910.,242.,90.).Key==6);
+    assert(TerraceCorner(-3970.,910.,242.,-102.).State==Leg::Align);
+    assert(TerraceCorner(-3670.,910.,242.,-90.).State==Leg::None);
+    assert(TerraceCorner(-3970.,880.,242.,-90.).State==Leg::None);
+    assert(TerraceCorner(-3970.,910.,502.,-90.).State==Leg::None);
+    for (int S : {-1,1})
+    for (int Y=900;Y<=1550;Y+=10)
+    for (int X=-4500;X< -3670;X+=41)
+    for (int A=-180;A<180;++A)
+    {
+        auto H=TerraceCorner(X,Y*S,242.,A);
+        double Yaw=A;
+        if (H.State==Leg::Align)
+        {
+            Yaw+=SouthTurn(Yaw);
+            H=TerraceCorner(X,Y*S,242.,Yaw);
+        }
+        assert(H.State==Leg::Clear && H.Key>=0 && H.Key<8);
+        const double R=(Yaw+45.*H.Key)*.017453292519943295;
+        const double End=Y+S*(-3650.-X)*std::tan(R);
+        assert(std::cos(R)>.92 && End>=std::min(910,Y)-.0001 && End<=1550.0001);
+    }
+    assert(SouthTurn(75.)==15. && SouthTurn(105.)==-15.);
+    assert(SouthTurn(-105.)==15. && SouthTurn(-75.)==-15.);
+    assert(SouthTurn(67.5)==22.5 && SouthTurn(112.5)==-22.5);
     assert(SouthGuide(-3380,-1850,242,90).Key==0);
     assert(SouthGuide(-3380,-1850,242,-90).Key==4);
     assert(SouthGuide(-3126,-1850,242,90).Key==2);
@@ -15,7 +42,14 @@ int main()
     for (int Y=-2950; Y< -910; Y+=85)
     {
         const auto H=SouthGuide(X,Y,242,A);
-        if (H.Key<0) { assert(H.State==Leg::Align); continue; }
+        if (H.Key<0)
+        {
+            const double Turn=SouthTurn(A);
+            assert(H.State==Leg::Align && std::abs(Turn)>0. && std::abs(Turn)<=22.5);
+            const auto Fixed=SouthGuide(X,Y,242,A+Turn);
+            assert(Fixed.State==Leg::Follow && Fixed.Key>=0);
+            continue;
+        }
         const double R=(A+45.*H.Key)*.017453292519943295;
         if (H.State==Leg::Centre) assert((-3345.-X)*std::cos(R)>0.);
         else
@@ -24,6 +58,17 @@ int main()
             const double End=X+(-910.-Y)*std::cos(R)/std::sin(R);
             assert(End>=-3420.001 && End<=-3269.999 && std::abs(End+3210.)<240.);
         }
+    }
+    for (int X=-3385;X<=-3305;X+=5)
+    for (int Y=430;Y<=2950;Y+=35)
+    for (int A=-180;A<180;++A)
+    {
+        const auto H=Guide(X,Y,242.,A,true);
+        if (H.State!=Leg::Align) continue;
+        const double Delta=SouthTurn(A);
+        assert(std::abs(Delta)>0. && std::abs(Delta)<=22.5);
+        const auto Fixed=Guide(X,Y,242.,A+Delta,true);
+        assert(Fixed.State==Leg::Follow && Fixed.Key>=0);
     }
     assert(Guide(-3370,2700,242,-90).Key==0);
     assert(Guide(-3370,2700,242,90).Key==4);

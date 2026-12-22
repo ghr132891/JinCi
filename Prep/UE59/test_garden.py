@@ -1790,7 +1790,11 @@ class GardenTest(unittest.TestCase):
         check.inspect_bank(wind + finish, shuihen=True, **opts)
         reflected = wind.replace("M_Qingwu", "M_Yingbo") + finish
         check.inspect_bank(reflected, shuihen=True, yingbo=True, **opts)
-        for bad in (wind + finish, reflected.replace("M_YingboWake", "M_QingwuWake"),
+        rush = reflected.replace("SM_Chuiman4", "SM_Puxian4") + line(1, "JC_QIBO pair=1")
+        self.assertIn("SM_Puxian4", rush)
+        check.inspect_bank(rush, shuihen=True, yingbo=True, **opts)
+        for bad in (rush.replace("pair=1", "pair=0"), rush.replace("SM_Puxian4", "SM_Puxian5"),
+                    rush + "-JinCiOldPuxian", wind + finish, reflected.replace("M_YingboWake", "M_QingwuWake"),
                     reflected.replace("M_YingboPool", "M_QingwuPool", 1),
                     reflected.replace("dynamic=1", "dynamic=0")):
             with self.assertRaises(ValueError):

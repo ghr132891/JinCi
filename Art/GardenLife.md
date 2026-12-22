@@ -7,6 +7,65 @@
 - **南院**　草穗和浅色花灌木集中于水岸，三座小池外围用山石收边。两杯、石拱门与三块刻度碑前保留操作空间。
 - **主庭院**　以既有古柏为主，为献殿台脚、廊下与池沿补少量地被，退水后在四处白阶外露出浅滩，保留阶口净空。
 
+## 1.260 阶蕨 · 献殿阶蕨与北段视角纠偏
+
+从鱼沼西岸回望献殿，前阶两旁的勒脚与铺砖交界原来只有零星短草。参考[晋祠庭院的古柏和建筑布局](Detail.md#实景依据与关卡取舍)，在背阴石缝安排七处蕨丛，台阶和墙角都保留通道。位置与植物造型是游戏设计。
+
+[阶蕨](../Source/JinCi/GardenLife.cpp)沿用庭院的苔垫、叶片材质和风动。南侧四丛、北侧三丛，每丛五根叶轴。每根叶轴由十一圈五边形截面连接，沿曲线向外展开八对羽片，最前端收成一片小叶。先连好叶轴，再从各节长出羽片，避免叶片顶点打断叶轴。地被随庭院首次进入时生成，共增加 8,638 个三角形，仍为八个批次，无新增贴图和碰撞。
+
+[北段视角纠偏](../Source/JinCi/Xiyin.h)沿用南段的方向计算。若按当前视角直走会偏离通道，目标栏提示往哪边转、转多少度。安全走向一旦可用就恢复按键提示。台基绕行、深水警告与风盘交互的优先级不变，镜头仍由玩家控制。开发参数 `-JinCiOldJiejue` 恢复 1.259。
+
+### 阶蕨复测
+
+UE 5.9 编译后从工程根目录运行，每次换新标签。
+
+```sh
+tag=Fern01
+for mode in keys views timing; do
+  bash Tools/yinpu_study.sh --jiejue "${tag}_$mode" "$mode" || break
+  python3 -B Tools/qitai_check.py --jiejue "Saved/Jiejue/${tag}_$mode" "$mode" || break
+done
+```
+
+两版各 630 帧。前 300 帧从南段临水、折返、乘风上廊。第 300 至 389 帧压低镜头沿石脚移动。第 390 帧起从北段贴墙绕出，在第 452、457 帧检查 −105° 和 −75° 两个偏转角。模拟鼠标分别向右、向左回转 15°，确认恢复 W、靠近风盘、按 E 登廊。另从南侧按 A 绕行并验证交互。两次落地分别在第 217、628 帧。
+
+本机 Mac Development 以 1280 × 800 关闭截图，按旧、新、新、旧各采 450 帧。步行中位帧耗依次为 13.93、13.94、14.00、13.82 毫秒，P95 为 14.98、14.83、14.99、14.97 毫秒。沿墙低机位的 GPU 中位耗时依次为 8.03、7.95、7.95、7.92 毫秒。步行中位数均值增加约 0.10 毫秒。数据只覆盖本机和此路线，未测发行包及其他平台。
+
+## 1.258 蒲弦 · 西岸香蒲与视角纠偏
+
+从鱼沼西岸南段面朝风眼走，蒲草位于左手石岸。参考[鱼沼的砌岸和庭廊关系](Detail.md#实景依据与关卡取舍)，保留对岸柱影和水面之间的空隙。蒲草沿用关卡原有六丛的落点，退水后根仍留在石缝里。
+
+砌波复拍的第 301 帧能看见蒲叶中段的折角。[蒲弦生成器](../Tools/puxian.py)以原曲线上的六个位置为控制点，将 86 片叶子从五段细分到十段或十四段，沿主脉展开五列顶点。叶缘扭转，外层叶梢下垂，根部补 29 片较矮的旧叶鞘。六支蒲穗使用十一边横截面，保留原茎和穗尖。首版按面添加颜色差异，放大后出现方格。第二版沿穗轴和周向连续插值，穗颈略浅。
+
+只替换第 4 号近岸网格，原有 23,648 个三角形，新版 33,842 个。原来的石材、垂蔓叶材质和木色材质仍使用三个槽位。网格边界不变，无碰撞。未新增纹理或修改另外七块岸段。远景使用原来的简化岸线。水面倒影仍使用原来的静态烘焙，细叶风动和新增叶鞘不会逐帧映入水中。开发参数 `-JinCiOldPuxian` 恢复 1.257。
+
+[南段视角纠偏](../Source/JinCi/Xiyin.h)只在现有两个直行候选方向都不安全时显示。玩家转动鼠标，让最近的八方向移动键与岸线平行，最多转 22.5°。只要预测路径已进入安全范围，就提前换回按键提示。仍以水边退回石道、风盘交互和乘风状态为先。没有修改镜头灵敏度、角色速度、碰撞或存档格式。
+
+### 蒲弦复测
+
+工程内已包含 UE 网格。重建时使用 Blender 5.2.2 LTS，工程根目录执行以下命令。每次换用新的英文数字标签。[分岸工具](../Tools/fenan.py)核对整岸与第 4 号岸段增加的三角形数是否相同。可编辑源场景保留在 `Saved/Puxian/标签/source/study.blend`。[导入脚本](../Tools/puxian_import.py)只创建缺失网格，已有网格只做回读。使用 UE 5.9 Mac Development 及已有 NumPy、Pillow。
+
+```sh
+tag=Reed01
+blender=/Applications/Blender.app/Contents/MacOS/Blender
+"$blender" -b --factory-startup -t 3 --python-exit-code 1 -P Tools/puxian.py -- "$tag"
+"$blender" -b --factory-startup -t 3 --python-exit-code 1 -P Tools/fenan.py -- --puxian "$tag"
+ed="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+for stage in Apply Check; do
+  "$ed" "$PWD/JinCi.uproject" -JinCiDetail -run=pythonscript -script="$PWD/Tools/puxian_import.py" \
+    "-JinCiPuxian$stage" "-JinCiPuxianSource=$tag" -unattended -nullrhi -nosound -nop4 \
+    -NoShaderCompile -NoLiveCoding "-UserDir=Saved/Puxian/$tag/$stage" || break
+done
+for mode in keys views timing; do
+  bash Tools/yinpu_study.sh --puxian "${tag}_$mode" "$mode" || break
+  python3 -B Tools/puxian_check.py "Saved/Puxian/${tag}_$mode" "$mode" || break
+done
+```
+
+两版各 630 帧，键鼠回放包含从 75° 向右转和从 105° 向左转两种起始视角。用模拟鼠标轴分别转 15° 后，目标均显示沿岸按 W。画面对照采用固定角度序列，观察第 4 帧提示、第 50 帧临水、第 301 和 319 帧蒲穗。第 352、385 帧退水和第 401 帧北岸画面按 RGB 单通道差大于 8 检查，没有新增差异。两次着陆帧保持在 217 和 628。
+
+本机以 1280 × 800 关闭截图，旧、新、新、旧交替采样各 450 帧。步行中位帧耗为 13.47、13.89、13.93、14.02 毫秒，临水近景 GPU 中位耗时为 11.87、12.50、12.54、12.35 毫秒。新版在临水机位有额外绘制开销，远景未增加网格。其他平台和发行包未测。
+
 ## 1.247 湾汀 · 西岸石缝与深水方位
 
 从献殿台脚往北走，石道左边是鱼沼。相机朝北时，1.246 的警告仍显示“前方深水”。现在用镜头相对池水的八个方向描述险处。按 D 离开水边，回到石道后按 S 折返。镜头转向东时，池水才在正前方。保留原有的 3 秒离水时限、浅水折返、风眼按 E 和乘风落地流程。这个提示只在高水位、西岸北段、角色站在地面且已有水警告时替换键鼠文字。

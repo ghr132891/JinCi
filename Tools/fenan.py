@@ -9,14 +9,22 @@ import numpy as np
 root=Path(__file__).resolve().parents[1]
 vines='--chuiman' in sys.argv
 high='--wangchi' in sys.argv
-assert not (vines and high)
+rushes='--puxian' in sys.argv
+assert sum((vines,high,rushes))<=1
 edition='Wangchi' if high else 'Chuiman' if vines else 'Fenan'
 source='Chengting' if high else 'Chuiman' if vines else 'Taiting'
 out=root/'Saved'/edition/'mesh'
-out.mkdir(parents=True,exist_ok=True)
+master=root/f'Art/JinCi_{source}.blend'
+if rushes:
+    edition=source='Puxian'
+    tag=sys.argv[sys.argv.index('--puxian')+1]
+    assert tag.isascii() and tag.isalnum()
+    out=root/'Saved'/edition/tag/'mesh'
+    master=out.parent/'source/study.blend'
+out.mkdir(parents=True,exist_ok=not rushes)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.context.scene.unit_settings.scale_length=.01
-with bpy.data.libraries.load(str(root/f'Art/JinCi_{source}.blend'),link=False) as (_,dst):
+with bpy.data.libraries.load(str(master),link=False) as (_,dst):
     dst.objects=[f'SM_{source}Bank']
 bank,=dst.objects
 assert bank.matrix_world.is_identity
@@ -69,6 +77,7 @@ for face in src.polygons:
 assert all(sectors[a]==sectors[b] for a,b in (edge.vertices for edge in src.edges))
 manifest={}
 for i,group in enumerate(faces):
+    if rushes and i!=4: continue
     name='SM_'+edition+('Bank' if high else str(i))
     used=np.flatnonzero(sectors==i)
     indices=np.zeros(len(xyz),dtype=int)
@@ -104,7 +113,10 @@ for i,group in enumerate(faces):
     manifest[name]=dict(bounds=bounds,triangles=len(m.loop_triangles),slots=[mat.name for mat in m.materials])
     print('JC_FENAN',name,manifest[name],flush=True)
 total=sum(v['triangles'] for v in manifest.values())
-if high:
+if rushes:
+    assert total-23648==len(src.loop_triangles)-225074
+    assert 23648<total<38000 and manifest['SM_Puxian4']['slots']==['Stone','Leaf','Wood']
+elif high:
     assert total==sum(1 for f in src.loop_triangles if sectors[f.vertices[0]]==0)
     assert total<80000 and manifest['SM_WangchiBank']['slots']==['Stone','Leaf','Wood']
 else:

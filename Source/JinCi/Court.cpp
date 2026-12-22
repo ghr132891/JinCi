@@ -54,6 +54,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerInput.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -763,19 +764,29 @@ void ACourtRunner::BeginPlay()
                     if (Edition.Fenan)
                     {
                         // No partial shores. Keep the original mesh as a complete fallback.
-                        auto LoadBank=[&Sectors](const TCHAR* Name)
+                        auto LoadBank=[&Sectors](const TCHAR* Name,bool Rush=false)
                         {
                             for (int32 I=0;I<8;++I)
                             {
-                                auto* Tile=LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/%s/SM_%s%d"),Name,Name,I));
-                                if (!Tile || Tile->GetMaterialIndex(TEXT("Stone"))!=0 ||
-                                    Tile->GetMaterialIndex(TEXT("Leaf"))==INDEX_NONE ||
-                                    Tile->GetMaterialIndex(TEXT("Wood"))==INDEX_NONE) break;
+                                auto Valid=[](UStaticMesh* Mesh)
+                                {
+                                    return Mesh && Mesh->GetMaterialIndex(TEXT("Stone"))==0 &&
+                                        Mesh->GetMaterialIndex(TEXT("Leaf"))!=INDEX_NONE &&
+                                        Mesh->GetMaterialIndex(TEXT("Wood"))!=INDEX_NONE;
+                                };
+                                UStaticMesh* Tile=nullptr;
+                                if (Rush && I==4)
+                                {
+                                    Tile=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Chuiman/Puxian/SM_Puxian4.SM_Puxian4"),nullptr,LOAD_NoWarn);
+                                    if (!Valid(Tile)) Tile=nullptr;
+                                }
+                                if (!Tile) Tile=LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/%s/SM_%s%d"),Name,Name,I));
+                                if (!Valid(Tile)) break;
                                 Sectors.Add(Tile);
                             }
                             if (Sectors.Num()!=8) Sectors.Reset();
                         };
-                        if (Edition.Chuiman) LoadBank(TEXT("Chuiman"));
+                        if (Edition.Chuiman) LoadBank(TEXT("Chuiman"),Edition.Puxian);
                         if (Sectors.IsEmpty()) LoadBank(TEXT("Fenan"));
                     }
                     Shore=Sectors.IsEmpty() ? LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Taiting/SM_TaitingBank.SM_TaitingBank")) : Sectors[0];
@@ -3812,6 +3823,16 @@ FString ACourtRunner::Objective() const
             {
                 const double Yaw=Controller->GetControlRotation().Yaw;
                 const bool South=JinCiGarden::Variant().Qibo && P.Y< -910.;
+                const auto Corner=JinCiGarden::Variant().Qitai ?
+                    Xiyin::TerraceCorner(P.X,P.Y,P.Z,Yaw) : Xiyin::Hint{Xiyin::Leg::None};
+                if (Corner.State==Xiyin::Leg::Clear)
+                    return FString::Printf(TEXT("绕过台基  ·  按 %s 横移"),BankKeys[Corner.Key]);
+                if (Corner.State==Xiyin::Leg::Align)
+                {
+                    const double Angle=Xiyin::SouthTurn(Yaw);
+                    return FString::Printf(TEXT("绕台基  ·  视角向%s转 %d°"),Angle>0 ? TEXT("右") : TEXT("左"),
+                        FMath::Max(1,FMath::RoundToInt32(FMath::Abs(Angle))));
+                }
                 const auto Guide=South ? Xiyin::SouthGuide(P.X,P.Y,P.Z,Yaw) :
                     Xiyin::Guide(P.X,P.Y,P.Z,Yaw,JinCiGarden::Variant().Chengjie);
                 using Leg=Xiyin::Leg;
@@ -3820,7 +3841,15 @@ FString ACourtRunner::Objective() const
                 if (Guide.State==Leg::Centre)
                     return FString::Printf(TEXT("回到石道中间  ·  按 %s"),BankKeys[Guide.Key]);
                 if (Guide.State==Leg::Align)
+                {
+                    if (South ? JinCiGarden::Variant().Puxian : JinCiGarden::Variant().Jiejue)
+                    {
+                        const double Angle=Xiyin::SouthTurn(Yaw);
+                        return FString::Printf(TEXT("去风眼  ·  视角向%s转 %d°"),Angle>0 ? TEXT("右") : TEXT("左"),
+                            FMath::Max(1,FMath::RoundToInt32(FMath::Abs(Angle))));
+                    }
                     return South ? TEXT("沿岸去风眼  ·  对准青带") : TEXT("沿岸去风眼  ·  对准西阶");
+                }
                 if (Guide.State==Leg::Follow)
                     return FString::Printf(TEXT("沿岸去风眼  ·  按 %s"),BankKeys[Guide.Key]);
             }
@@ -6159,6 +6188,11 @@ void ACourtRunner::TakeProof(float Dt)
         static const bool Bank=FParse::Param(FCommandLine::Get(),TEXT("JinCiWantingStudy"));
         static const bool Strafe=FParse::Param(FCommandLine::Get(),TEXT("JinCiTingzhaoStudy"));
         static const bool SouthBank=Strafe && FParse::Param(FCommandLine::Get(),TEXT("JinCiQiboStudy"));
+        static const bool TerraceRun=SouthBank && FParse::Param(FCommandLine::Get(),TEXT("JinCiQitaiStudy"));
+        static const bool FernRun=TerraceRun && FParse::Param(FCommandLine::Get(),TEXT("JinCiJiejueStudy"));
+        static const bool ReverseCorner=TerraceRun && NoShots && FParse::Param(FCommandLine::Get(),TEXT("JinCiQitaiReverse"));
+        static const bool RushView=SouthBank && FParse::Param(FCommandLine::Get(),TEXT("JinCiPuxianStudy"));
+        static const bool TurnTest=RushView && NoShots && FParse::Param(FCommandLine::Get(),TEXT("JinCiPuxianMouse"));
         static const bool Steps=FParse::Param(FCommandLine::Get(),TEXT("JinCiChengjieStudy"));
         static const bool DoorRun=Steps && FParse::Param(FCommandLine::Get(),TEXT("JinCiChengjiePassage"));
         static const bool Straight=FParse::Param(FCommandLine::Get(),TEXT("JinCiChengjieBlocked"));
@@ -6193,18 +6227,21 @@ void ACourtRunner::TakeProof(float Dt)
                 Bells[1].Clean(100);
                 Sync();
             }
-            const auto P=SouthBank && !Shot ? FVector(-3380.,-1850.,249.)
+            const auto P=TerraceRun && Shot==2 ? FVector(-3970.,ReverseCorner ? -1200. : 1200.,249.)
+                : SouthBank && !Shot ? FVector(-3380.,-1850.,249.)
                 : DewRun ? FVector(-3370.,Shot==2 ? 330. : 0.,249.)
                 : Mouth && Shot==2 ? FVector(EastMouth ? 3440. : -3440.,0.,249.)
                 : DoorRun && !Shot ? FVector(-4210.,0.,509.) : Shot!=2 ? FVector(-3380.,2700.,249.)
                 : Steps ? FVector(-3483.,1200.,249.) : FVector(Strafe ? -3380. : -3110.,1850.,249.);
-            const FRotator R(0.,SouthBank && !Shot ? 90. : Mouth && Shot==2 ? (EastMouth ? 90. : 180.) : DoorRun && !Shot ? (Backward ? 180. : 0.) : Shot==2 && !Steps ? 90. : -90.,0.);
+            const FRotator R(0.,TerraceRun && Shot==2 ? (ReverseCorner ? 90. : -90.) : SouthBank && !Shot ? 90. : Mouth && Shot==2 ? (EastMouth ? 90. : 180.) : DoorRun && !Shot ? (Backward ? 180. : 0.) : Shot==2 && !Steps ? 90. : -90.,0.);
             PC->SetViewTarget(this);
             SetActorLocationAndRotation(P,R,false,nullptr,ETeleportType::TeleportPhysics);
             GetCharacterMovement()->StopMovementImmediately();
             PC->SetControlRotation(FRotator(-17.,R.Yaw,0.));
             if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=Shot!=1;
-            if (Shot==1 && SouthBank) ArtCamera({-3215.,-2080.,322.},{-2760.,-1790.,117.},65.);
+            if (Shot==1 && FernRun) ArtCamera({-3490.,-931.,225.},{-3735.,-788.,172.},58.);
+            else if (Shot==1 && TerraceRun) ArtCamera({-3380.,-1140.,256.},{-3820.,-782.,279.},64.);
+            else if (Shot==1 && SouthBank) ArtCamera({-3215.,-2080.,322.},{-2760.,-1790.,117.},65.);
             else if (Shot==1 && DewRun) ArtCamera({-2940.,-135.,109.},{-2140.,35.,6.},63.);
             else if (Shot==1 && Beam) ArtCamera({-3680.,-1410.,770.},{-3300.,-1930.,842.},63.);
             else if (Shot==1 && Mouth) ArtCamera({-3530.,-330.,340.},{-3030.,50.,104.},65.);
@@ -6215,13 +6252,40 @@ void ACourtRunner::TakeProof(float Dt)
         }
         if (I<0)
         {
-            if (Strafe && Shot==2)
+            if (Strafe && !TerraceRun && Shot==2)
             {
                 Controls(*PC,Dt);
                 if (I==-24 || I==-8)
                     PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::A,I==-24 ? IE_Pressed : IE_Released,I==-24 ? 1.f : 0.f));
             }
             return;
+        }
+        if (FernRun && Shot==2 && !ReverseCorner && I>=62 && I<72)
+        {
+            if (I==62 || I==67) PC->SetControlRotation(FRotator(-17.,I==62 ? -105. : -75.,0.));
+            if ((I==64 || I==69) && PC->PlayerInput)
+            {
+                const float Gain=.17f*LookSpeed*PC->PlayerInput->GetMouseSensitivityX();
+                if (Gain>0.f)
+                    PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::MouseX,IE_Axis,
+                        (I==64 ? 15.f : -15.f)/Gain,1));
+            }
+        }
+        if (RushView && !Shot && I<25)
+        {
+            if (TurnTest)
+            {
+                if (I==0 || I==12) PC->SetControlRotation(FRotator(-17.,I==0 ? 75. : 105.,0.));
+                if ((I==3 || I==15) && PC->PlayerInput)
+                {
+                    // InputKey is upstream of the engine's per-axis sensitivity.
+                    const float Gain=.17f*LookSpeed*PC->PlayerInput->GetMouseSensitivityX();
+                    if (Gain>0.f)
+                        PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::MouseX,IE_Axis,
+                            (I==3 ? 15.f : -15.f)/Gain,1));
+                }
+            }
+            else PC->SetControlRotation(FRotator(-17.,75.+15.*FMath::SmoothStep(8.,23.,double(I)),0.));
         }
         if (!Shot && !SouthBank && !DoorRun && I<37)
             PC->SetControlRotation(FRotator(-17.,-125.+35.*FMath::SmoothStep(0.,35.,double(I)),0.));
@@ -6232,7 +6296,9 @@ void ACourtRunner::TakeProof(float Dt)
             // the ashlar face in view instead of looking through the pavement.
             const double Pan=SouthBank ? FMath::SmoothStep(12.,43.,double(I)) : 0.;
             const double Draw=SouthBank ? FMath::SmoothStep(30.,65.,double(I)) : 0.;
-            const FVector Eye=SouthBank ? FVector(-3215.+704.*Pan,-2080.+361.*T,322.-109.*T)
+            const FVector Eye=FernRun ? FVector(-3490.-115.*T,-931.+320.*T,225.-29.*T)
+                : TerraceRun ? FVector(-3380.-786.*T,-1140.-107.*T,256.+119.*T)
+                : SouthBank ? FVector(-3215.+704.*Pan,-2080.+361.*T,322.-109.*T)
                 : DewRun ? FVector(-2940.+490.*T,-135.+258.*T,109.-56.*T)
                 : Beam ? FVector(-3680.+760.*T,-1410.-160.*T,770.+238.*T)
                 : Mouth ? FVector(-3530.+160.*T,-330.+520.*T,340.+85.*T)
@@ -6240,14 +6306,16 @@ void ACourtRunner::TakeProof(float Dt)
                 : Steps ? FVector(-3520.+389.*T,920.-299.*T,251.+104.*T)
                 : Bank ? FVector(-2700.,1800.+422.*T,212.-109.*T)
                                    : FVector(-3420.,2130.-319.*T,240.);
-            const FVector Aim=SouthBank ? FVector(-2760.-172.*Pan,-1790.+364.*T,117.-762.*Draw)
+            const FVector Aim=FernRun ? FVector(-3735.,-788.+249.*T,172.-6.*T)
+                : TerraceRun ? FVector(-3820.-182.*T,-782.-97.*T,279.+11.*T)
+                : SouthBank ? FVector(-2760.-172.*Pan,-1790.+364.*T,117.-762.*Draw)
                 : DewRun ? FVector(-2140.+380.*T,35.-101.*T,6.)
                 : Beam ? FVector(-3500.+400.*T,-1930.-90.*T,842.+58.*T)
                 : Mouth ? FVector(-3030.,50.-125.*T,104.-55.*T)
                 : DoorRun ? FVector(-3600.,-214.+206.*T,310.)
                 : Steps ? FVector(-3595.+27.*T,402.-267.*T,258.)
                 : Bank ? FVector(-3000.,2110.+177.*T,139.) : FVector(-3850.,1785.,229.);
-            if (!DewRun && !Beam && (Bank || Mouth) && I>=30 && I<=65)
+            if (!TerraceRun && !DewRun && !Beam && (Bank || Mouth) && I>=30 && I<=65)
             {
                 Drain=Court::Duration*FMath::SmoothStep(30.,65.,double(I));
                 Sync();
@@ -6288,7 +6356,14 @@ void ACourtRunner::TakeProof(float Dt)
         }
         if (Shot==2)
         {
-            if (DewRun)
+            if (TerraceRun)
+            {
+                Key(EKeys::W,3,25);
+                const int Start=FernRun && !ReverseCorner ? 25 : 31;
+                Key(ReverseCorner ? EKeys::A : EKeys::D,Start,Start+33);
+                if (!ReverseCorner) Key(EKeys::W,72,165);
+            }
+            else if (DewRun)
             {
                 Key(EKeys::D,20,36);
                 Key(EKeys::S,55,202);

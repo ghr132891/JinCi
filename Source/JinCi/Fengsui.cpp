@@ -648,6 +648,79 @@ void ACourtRunner::InstallBridgeInlays()
         G.S.ProcIndexBuffer.Num()/3,int(Marks->GetCollisionEnabled()));
 }
 
+// The original terrace owns the walking surface and collision. Extend the
+// facing by a few centimetres, with mitred returns along the two long walls.
+static void DressOfferingBase(WindEye::FWeave& G)
+{
+    FRandomStream Seed(85931);
+    const FVector Centre(-4825.,0.,0.);
+    struct FWall { FVector Out; double Depth,Start,End; bool JoinStart,JoinEnd; };
+    const FWall Runs[]={
+        {{ 1,0,0},1065.,-875.,-430.,true,false},
+        {{ 1,0,0},1065., 430., 875.,false,true},
+        {{0,-1,0}, 875.,-1065.,1065.,true,true},
+        {{0, 1,0}, 875.,-1065.,1065.,true,true},
+        {{-1,0,0},1065.,-875.,875.,true,true}
+    };
+    const double Zs[]={146.,181.,238.,296.,354.,405.};
+    const int Counts[][5]={{3,3,2,3,3},{13,11,12,11,13},{10,11,9,10,11}};
+    const FLinearColor Foot(.091f,.104f,.078f),Moss(.102f,.123f,.056f),Joint(.064f,.067f,.059f);
+    int Blocks=0;
+    for (int Side=0;Side<5;++Side)
+    {
+        const FWall& Run=Runs[Side];
+        const FVector Across(Run.Out.Y,-Run.Out.X,0.);
+        for (int Row=0;Row<5;++Row)
+        {
+            const int Count=Counts[Side<2 ? 0 : Side==4 ? 2 : 1][Row];
+            const double Span=(Run.End-Run.Start)/Count;
+            const double Rise=Zs[Row+1]-Zs[Row];
+            double Left=Run.Start;
+            for (int I=0;I<Count;++I)
+            {
+                ++Blocks;
+                const double Right=I+1==Count ? Run.End : Run.Start+Span*(I+1+
+                    (Row%2 ? -.19 : .14)+Seed.FRandRange(-.117f,.117f));
+                const auto Tone=FMath::Lerp(FLinearColor(.193,.207,.194),FLinearColor(.288,.263,.219),
+                    Seed.FRand())*Seed.FRandRange(.82f,1.06f);
+                const double Protrusion=Seed.FRandRange(-.4f,.6f);
+                const double Nick=Seed.FRandRange(0.f,2.2f);
+                G.Grid(5,7,[&](double U,double V){
+                    const int R=FMath::RoundToInt32(U*5.),K=FMath::RoundToInt32(V*7.);
+                    const double Band[]={0.,1.9,Rise*.31,Rise*.72,Rise-2.1,Rise};
+                    const double Bottom[]={1.,7.,8.4,8.1,4.,1.};
+                    const double Body[]={1.,3.1,3.7,3.6,3.,1.};
+                    const double Cap[]={1.,5.,9.2,10.8,10.6,8.};
+                    const bool End=K==0 || K==7;
+                    const bool Seam=End || R==0 || R==5;
+                    const double Z=Zs[Row]+Band[R];
+                    const double Course=(Row==0 ? Bottom : Row==4 ? Cap : Body)[R];
+                    const double Projection=End ? (Row==4 && R>1 ? 7.6 : 1.) : Course+
+                        (Seam ? 0. : Protrusion+Seed.FRandRange(-.21f,.21f));
+                    const double Edge=K==1 || K==6 ? Nick : 0.;
+                    const double Position=End ? FMath::Lerp(Left,Right,V) :
+                        FMath::Lerp(Left+1.7+Edge,Right-1.7-Edge,(K-1)/5.);
+                    const double Offset=K==0 && !I && Run.JoinStart ? -Projection :
+                        K==7 && I+1==Count && Run.JoinEnd ? Projection : 0.;
+                    const FVector P=Centre+Run.Out*(Run.Depth+Projection)+Across*(Position+Offset)+FVector(0.,0.,Z);
+                    const double Tide=Z+8.*FMath::Sin(.027*Position)+3.*FMath::Sin(.113*Position);
+                    const float Damp=float(1.-FMath::SmoothStep(150.,228.,Tide));
+                    const float Growth=float(FMath::SmoothStep(.2,1.,FMath::Sin(.078*Position+.021*Z)));
+                    const float Runoff=float(1.-FMath::SmoothStep(0.,27.,FMath::Min(Position-Left,Right-Position)));
+                    auto C=FMath::Lerp(Tone,FMath::Lerp(Foot,Moss,.45f*Growth),Damp);
+                    C*=float((Row==4 ? 1.18 : 1.)*(1.-.19*Runoff)*(R==1 ? .73 : R==4 ? 1.11 : 1.));
+                    G.Put(P,FMath::Lerp(C,Joint,Seam ? .71f : 0.f),0,
+                        {(Position+Offset)/44.,(Z+Row*77.)/44.});
+                });
+                Left=Right;
+            }
+        }
+    }
+#if !UE_BUILD_SHIPPING
+    UE_LOG(LogTemp,Display,TEXT("JC_QITAI runs=5 courses=5 blocks=%d"),Blocks);
+#endif
+}
+
 // The wind eye sits below and to the left of the landing. From the
 // original entry camera the screen hides it. Tie the same colours to
 // the inside of the southern post; leave the open bay clear.
@@ -768,6 +841,10 @@ void ACourtRunner::InstallOfferingStair()
             });
         }
     }
+#if !UE_BUILD_SHIPPING
+    const int32 StepVertices=G.S.ProcVertexBuffer.Num();
+#endif
+    if (JinCiGarden::Variant().Qitai) DressOfferingBase(G);
     auto* View=NewObject<UProceduralMeshComponent>(this);
     View->SetupAttachment(RootComponent);
     View->SetAbsolute(true,true,true);
@@ -783,9 +860,15 @@ void ACourtRunner::InstallOfferingStair()
     OfferingStair=View;
 #if !UE_BUILD_SHIPPING
     int Bad=0;
-    for (const auto& V:G.S.ProcVertexBuffer)
-        if (V.Normal.IsNearlyZero() || V.Normal.ContainsNaN() || V.Position.ContainsNaN() ||
-            V.Position.X> -3415. || FMath::Abs(V.Position.Y)>439. || V.Position.Z>427.) ++Bad;
+    for (int32 I=0;I<G.S.ProcVertexBuffer.Num();++I)
+    {
+        const auto& V=G.S.ProcVertexBuffer[I];
+        const auto& P=V.Position;
+        const bool Outside=I<StepVertices ? P.X> -3415. || FMath::Abs(P.Y)>439. || P.Z>427. :
+            P.X< -5902. || P.X> -3748. || FMath::Abs(P.Y)>887. || P.Z<146. || P.Z>405. ||
+            (P.X> -3760. && FMath::Abs(P.Y)<430.);
+        if (Outside || V.Normal.IsNearlyZero() || V.Normal.ContainsNaN() || P.ContainsNaN()) ++Bad;
+    }
     UE_LOG(LogTemp,Display,TEXT("JC_CHENGJIE steps=8 walls=2 tris=%d east=%.2f invalid=%d collision=%d"),
         G.S.ProcIndexBuffer.Num()/3,G.S.SectionLocalBox.Max.X,Bad,int(View->GetCollisionEnabled()));
 #endif

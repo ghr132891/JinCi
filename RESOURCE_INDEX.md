@@ -42,6 +42,15 @@
 | 返阶提示 重新靠水 上岸提示 | 核对离开深水、上岸与折返警告的切换条件 | `Source/JinCi/Shiyin.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_pond.cpp` | 内部 |
 | 湿印复测 上岸复拍 | 同机位验证东阶、西阶、慢行和折返的脚印、提示及帧耗 | `Tools/shiyin_study.sh` `Tools/shiyin_check.py` | 内部 |
 | 桥下长帧 启动峰值 木台复测 | 复查预热前后单帧峰值、渲染线程等待和帧记录完整性 | `Art/Detail.md#与木台和存档的交叉检查` `Tools/jiechu_check.py` `Prep/UE59/test_jiechu.py` | 内部 |
+| 献殿阶蕨 石脚蕨丛 叶轴 | 核对墙脚蕨叶、植被批次和转角净空 | `Art/GardenLife.md#1.260 阶蕨 · 献殿阶蕨与北段视角纠偏` `Source/JinCi/GardenLife.cpp` `Tools/check_playtest.py` | 内部 |
+| 北段视角纠偏 北段风眼转向 | 复查北侧绕出后的朝向修正和安全直行 | `Source/JinCi/Xiyin.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_xiyin.cpp` | 内部 |
+| 阶蕨复测 北段鼠标复测 | 对照石道与近景、偏转与两次乘风、步行和近景帧耗 | `Tools/yinpu_study.sh` `Tools/qitai_check.py` `Art/GardenLife.md#1.260 阶蕨 · 献殿阶蕨与北段视角纠偏` | 内部 |
+| 砌台 献殿台基 压顶 勒脚 | 核对错缝石饰面、台阶开口与碰撞边界 | `Art/Detail.md#1.259 砌台 · 献殿台基与绕行` `Source/JinCi/Fengsui.cpp` `Tools/check_playtest.py` | 内部 |
+| 台基绕行 献殿绕行 贴墙转角 | 复查镜头相对移动、避墙与风盘交互 | `Source/JinCi/Xiyin.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_xiyin.cpp` | 内部 |
+| 砌台复测 献殿台基复拍 | 对照两侧受阻、绕行、登廊、墙身和帧耗 | `Tools/yinpu_study.sh` `Tools/qitai_check.py` `Art/Detail.md#1.259 砌台 · 献殿台基与绕行` | 内部 |
+| 蒲弦 西岸香蒲 西岸蒲草 蒲穗 | 核对第 4 号近岸网格、蒲叶曲面和蒲穗顶点着色 | `Art/GardenLife.md#1.258 蒲弦 · 西岸香蒲与视角纠偏` `Tools/puxian.py` `Tools/puxian_import.py` | 内部 |
+| 南段视角纠偏 风眼转向角度 镜头偏斜 | 检查南段安全直行、镜头转向和方向边界 | `Source/JinCi/Xiyin.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_xiyin.cpp` | 内部 |
+| 蒲弦复测 西岸蒲叶复拍 | 复测鼠标左右转向、近岸网格、南北路线与水位变化 | `Tools/yinpu_study.sh` `Tools/puxian_check.py` `Art/GardenLife.md#1.258 蒲弦 · 西岸香蒲与视角纠偏` | 内部 |
 | 砌波 西岸回波 西岸水色 近岸浅水 | 检查西岸静水与脚步水材质、回波范围和退水淡出 | `Art/Surfaces.md#1.257 砌波 · 西岸回波与南段引路` `Tools/qibo.py` `Tools/yingbo_import.py` | 内部 |
 | 西岸南段 南侧回盘 深水与风眼 | 验证临水方位、按键回到石道、波心沿岸定位和风眼范围 | `Source/JinCi/Xiyin.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_xiyin.cpp` | 内部 |
 | 砌波复测 西岸退水对照 | 同路线检查南北横移、两次乘风、高低水位和帧耗 | `Tools/yinpu_study.sh` `Tools/qibo_check.py` `Art/Surfaces.md#1.257 砌波 · 西岸回波与南段引路` | 内部 |
