@@ -42,6 +42,18 @@
 | 返阶提示 重新靠水 上岸提示 | 核对离开深水、上岸与折返警告的切换条件 | `Source/JinCi/Shiyin.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_pond.cpp` | 内部 |
 | 湿印复测 上岸复拍 | 同机位验证东阶、西阶、慢行和折返的脚印、提示及帧耗 | `Tools/shiyin_study.sh` `Tools/shiyin_check.py` | 内部 |
 | 桥下长帧 启动峰值 木台复测 | 复查预热前后单帧峰值、渲染线程等待和帧记录完整性 | `Art/Detail.md#与木台和存档的交叉检查` `Tools/jiechu_check.py` `Prep/UE59/test_jiechu.py` | 内部 |
+| 砌波 西岸回波 西岸水色 近岸浅水 | 检查西岸静水与脚步水材质、回波范围和退水淡出 | `Art/Surfaces.md#1.257 砌波 · 西岸回波与南段引路` `Tools/qibo.py` `Tools/yingbo_import.py` | 内部 |
+| 西岸南段 南侧回盘 深水与风眼 | 验证临水方位、按键回到石道、波心沿岸定位和风眼范围 | `Source/JinCi/Xiyin.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_xiyin.cpp` | 内部 |
+| 砌波复测 西岸退水对照 | 同路线检查南北横移、两次乘风、高低水位和帧耗 | `Tools/yinpu_study.sh` `Tools/qibo_check.py` `Art/Surfaces.md#1.257 砌波 · 西岸回波与南段引路` | 内部 |
+| 风襟 风眼卷边 青玉盘沿 飘带立体感 | 核对两座风盘的折面、线芯、材质和动效 | `Art/Detail.md#1.256 风襟 · 风眼卷边与提前乘风` `Source/JinCi/Fengsui.cpp` `Tools/fengsui_import.py` | 内部 |
+| 提前乘风 风眼按住E 风盘就绪 | 复核按键保留、原交互优先级和释放取消 | `Source/JinCi/Fengjin.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_fengjin.cpp` | 内部 |
+| 风襟复测 风盘近景 飘带复拍 | 比较西北两处盘沿、正常跑动和提前乘风的键鼠结果与帧耗 | `Tools/guilian_study.sh` `Tools/fengjin_check.py` `Art/Detail.md#1.256 风襟 · 风眼卷边与提前乘风` | 内部 |
+| 北荫 北岸地被 北岸压顶 砌岸垂叶 | 复核北阶压顶的根位、垂茎叶片和石阶净空 | `Art/Detail.md#1.255 北荫 · 北岸压顶与风盘折返` `Source/JinCi/GardenLife.cpp` `Tools/check_playtest.py` | 内部 |
+| 风盘折返 北风眼走过头 三岔反向提示 | 核对跑离莲心时的按键、错过风盘后的回程和乘风交互优先级 | `Source/JinCi/Linglan.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_linglan.cpp` | 内部 |
+| 北荫复测 北阶植被复拍 北风眼折返验收 | 对照北臂跑动、折返、乘风到木台和入廊的实机画面与帧耗 | `Tools/guilian_study.sh` `Tools/beiyin_check.py` `Art/Detail.md#1.255 北荫 · 北岸压顶与风盘折返` | 内部 |
+| 留痕 莲纹湿铜 莲座铜绿 | 查看退水后莲座凹处的湿色、磨亮的铜缘和安全点亮纹 | `Art/Surfaces.md#1.254 留痕 · 莲纹湿铜与返回区` `Tools/guilian_import.py` `Content/Jilu/M_LiuhenBronze.uasset` | 内部 |
+| 莲心返回区 停步设置 盘沿距离 | 按视角选键，估算沿键盘方向进入莲心的距离，复核存档条件 | `Source/JinCi/BridgeGuide.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_pond.cpp` | 内部 |
+| 留痕复测 退水卡顿 退水编译 | 验证同路线退水、显露时的编译等待、返回提示和驻足亮纹 | `Tools/yinpu_study.sh` `Tools/liuhen_check.py` `Art/Surfaces.md#1.254 留痕 · 莲纹湿铜与返回区` | 内部 |
 | 积露 飞梁石缝 桥面湿斑 | 核对退水后桥面水膜、石缝定位和庭院反光 | `Art/Surfaces.md#1.253 积露 · 飞梁石缝与西桥口` `Tools/yurun_import.py` `Content/Jilu/M_JiluStone.uasset` | 内部 |
 | 西桥口对正 西阶过桥 退水后横移 | 从较宽的西阶回到桥面中间，核对镜头方向与白阶衔接 | `Source/JinCi/Zhuji.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_zhuji.cpp` | 内部 |
 | 积露复测 常速退水 飞梁湿痕复拍 | 复测桥面水位参数、过桥提示、低角度反光和帧耗 | `Tools/yinpu_study.sh` `Tools/jilu_check.py` `Art/Surfaces.md#1.253 积露 · 飞梁石缝与西桥口` | 内部 |

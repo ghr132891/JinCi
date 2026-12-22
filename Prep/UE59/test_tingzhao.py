@@ -35,6 +35,23 @@ class Tingzhao(unittest.TestCase):
             with self.assertRaises(ValueError):
                 tingzhao.triangles(data)
 
+    def test_qibo_assets(self):
+        self.assertIn('+DirectoriesToAlwaysCook=(Path="/Game/Tingzhao")',
+                      (ROOT/'Config/DefaultGame.ini').read_text().splitlines())
+        bind = (ROOT/'Source/JinCi/Court.cpp').read_text()
+        for kind in ('Pool', 'Wake'):
+            name = 'M_Yingbo'+kind
+            self.assertIn('/Game/Tingzhao/Qibo/'+name+'.'+name, bind)
+            original = (ROOT/'Content/Tingzhao'/(name+'.uasset')).read_bytes()
+            revised = (ROOT/'Content/Tingzhao/Qibo'/(name+'.uasset')).read_bytes()
+            for key in (b'float westSpan', b'float westGain', b'float3 mineral'):
+                self.assertIn(key, revised)
+                self.assertNotIn(key, original)
+            for key in (b'T_TingzhaoShore', b'T_XilanAshlar', b'T_Spring_N', b'T_YiheContact', b'T_Court'):
+                self.assertIn(key, revised)
+            for key in (b'Landing', b'StrideA', b'StrideB', b'StrideC'):
+                self.assertEqual(key in revised, kind == 'Wake')
+
     def test_cooked_pair(self):
         for kind in ('Pool', 'Wake'):
             name = 'M_Yingbo'+kind+'.uasset'

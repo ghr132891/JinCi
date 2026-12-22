@@ -12,6 +12,22 @@ int main()
     assert(Loft(2210.,2351.,0.)==0 && Loft(2670.,2350.,90.)==6);
     assert(Loft(2310.,2590.,0.)==Centre);
     assert(Loft(3830.,2330.,0.)==4);
+    assert(LeavingFork(0.,552.,0.,460.) && !LeavingFork(0.,552.,0.,-460.));
+    assert(!LeavingFork(0.,470.,0.,0.) && !LeavingFork(190.,470.,0.,480.));
+    assert(!LeavingFork(0.,240.,0.,200.) && !LeavingFork(-100.,410.,280.,130.));
+    assert(BackToVent(0.,2463.,90.)==4 && BackToVent(0.,2463.,-90.)==0);
+    for (int X=-265;X<=265;X+=10)
+    for (int Y=2180;Y<2540;Y+=10)
+    for (int Yaw=-180;Yaw<180;Yaw+=5)
+    {
+        const double DY=2180.-Y;
+        if (std::hypot(X,DY)<240.) continue;
+        const int K=BackToVent(X,Y,Yaw);
+        assert(K>=0 && K<8);
+        const double A=(Yaw+45.*K)*.017453292519943295;
+        const double Advance=-X*std::cos(A)+DY*std::sin(A);
+        assert(Advance>0. && std::hypot(X+Advance*std::cos(A),-DY+Advance*std::sin(A))<240.);
+    }
     int Clear=0,Align=0;
     for (int Along=250;Along<=1550;Along+=25)
     for (int Across=-180;Across<=180;Across+=10)

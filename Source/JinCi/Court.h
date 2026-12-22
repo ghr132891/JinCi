@@ -21,6 +21,7 @@
 #include "SiltTrail.h"
 #include "Shiyin.h"
 #include "Yuling.h"
+#include "Fengjin.h"
 #include "Court.generated.h"
 
 struct FJinCiJourneyCard
@@ -152,6 +153,9 @@ private:
     UPROPERTY(Transient)
     TObjectPtr<UMaterialInterface> DistantSteps;
     TArray<TWeakObjectPtr<UPrimitiveComponent>> WindSigns;
+    TWeakObjectPtr<class UMaterialInstanceDynamic> WindMetal[2];
+    bool WindReady[2]={};
+    JinCi::Fengjin::Hold WindHold;
     TWeakObjectPtr<UPrimitiveComponent> SilkGuide;
     TWeakObjectPtr<UPrimitiveComponent> WindGrass;
     void InstallYinpu();
@@ -221,6 +225,13 @@ private:
     bool LotusRest=false;
     float LotusLight=0;
     void UpdateLotusRest();
+    FString LotusCue(double Yaw) const;
+    bool RestAllowed() const;
+    bool SurfaceCalm() const;
+    bool WetLotus=false;
+#if WITH_EDITOR && PLATFORM_MAC
+    void PrepareRevealedMaterials();
+#endif
     void UpdateWaterContact(float Dt,bool Open);
     double NextPondWarmup=0.;
     void WarmPond();

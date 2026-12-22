@@ -6,7 +6,7 @@ import re
 import numpy as np
 from PIL import Image
 
-from check_playtest import inspect_chengjie, require
+from check_playtest import inspect_beiyin, require
 from diaojie_check import leap
 from guilian_check import read
 from yuyin_check import read_capture
@@ -18,7 +18,7 @@ def site(log, new, bank=False):
                 and ('JC_WANTING ' in log) == new, 'wrong shoreline')
         new = True  # Both takes include the west understory.
     require(('-JinCiOldXiyin' in log) != new, 'wrong west bank')
-    triangles = inspect_chengjie('west', log)
+    triangles = inspect_beiyin('west', log)
     require((triangles > 126108) == new and
             log.count(f'JC_GARDEN_ZONE zone=court batches=8 triangles={triangles} ready=1') == 1,
             'wrong court layers or plant count')

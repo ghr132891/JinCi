@@ -2750,6 +2750,101 @@ namespace JinCiGarden
 
         // Keep low plants against the two foundations. The step collision
         // and the flat line to the wind eye stay completely clear.
+        // The six north steps are 620 cm wide. Root plants in the separate
+        // 230 cm coping blocks on either side, never on the walkable treads.
+        void NorthCoping()
+        {
+            TGuardValue<FRandomStream> Restore(Seed,FRandomStream(94365));
+#if !UE_BUILD_SHIPPING
+            const int32 Start[]={Layer[Ground].Section.ProcVertexBuffer.Num(),Layer[Grove].Section.ProcVertexBuffer.Num()};
+            const int32 Before=Layer[Ground].Section.ProcIndexBuffer.Num()+Layer[Grove].Section.ProcIndexBuffer.Num();
+#endif
+            const FVector Along(1.,0.,0.),Out(0.,-1.,0.);
+            struct FJoint { double X,Span,Height; int Trails; };
+            // Alternate small dry seams with two deeper spilling pockets.
+            const FJoint Sites[]={
+                {-936.,42.,54.,3},{-705.,31.,25.,0},{-489.,22.,36.,1},
+                {477.,18.,21.,0},{674.,46.,59.,4},{918.,27.,28.,1}
+            };
+            for (const auto& Site:Sites)
+            {
+                const FVector Root(Site.X,FMath::Abs(Site.X)>840. ? 2963. : 2979.,149.);
+                const double H=Site.Height;
+                for (int J=-1;J<=1;++J)
+                {
+                    const FVector P=Root+Along*(Site.Span*J*.78)-Out*Pick(0.,10.);
+                    const double R=Site.Span*Pick(.38,.65);
+                    MossCushion(P,Along,R,Pick(3.,7.));
+                    Stone(P-Along*(R*.41),R*.55,.68,Pick(4.,9.),true);
+                    if (!J && H>30.) Fern(P,H*.88,true);
+                    for (int K=0;K<15;++K)
+                    {
+                        const auto D=Rad(K*Phyllotaxis+J);
+                        const double Size=H*Pick(.54,1.11)*(J ? .71 : 1.);
+                        const double Spread=Pick(.19,1.);
+                        const auto Run=D*Spread*Size+Up*Size*(1.-Spread*1.21);
+                        const auto Hue=Dye(K==6 ? 0xAC8740 : K%2 ? 0x688142 : 0x445F31);
+                        Arc(P+D*Pick(.4,4.),Run,Pick(1.35,2.71),Size*.43,Hue,Ground,6);
+                    }
+                    // The slender blades alone project below one pixel from
+                    // mid-bridge. A folded basal rosette holds the silhouette.
+                    for (int K=0;K<8;++K)
+                    {
+                        const double A=K*Phyllotaxis+.77*J+.02*Site.X;
+                        const FVector D=Rad(A);
+                        const double L=H*(J ? .78 : 1.08)*(.75+.24*FMath::Cos(A*.63));
+                        const auto Hue=Dye(K%3 ? 0x738C42 : 0x486A36);
+                        const double Spread=.66+.25*FMath::Sin(A*.73);
+                        Leaf(P+D*2.,L*(D*Spread+Up*(.92-Spread)),L*.128,L*.39,Hue);
+                    }
+                }
+                // A curved stem crosses the lip before turning down. Folded
+                // leaf pairs attach at the segment joints, with shorter tips.
+                for (int J=0;J<Site.Trails;++J)
+                {
+                    const double Drift=Pick(-26.,26.),Drop=H*Pick(.81,1.89);
+                    FVector P=Root+Along*Site.Span*((J+.5)/Site.Trails-.5)*1.65;
+                    const FVector Origin=P;
+                    for (int K=1;K<=12;++K)
+                    {
+                        const double T=K/12.;
+                        const FVector Q=Origin+Out*(26.*(1.-FMath::Pow(1.-T,6.))+3.*FMath::Sin(8.*T+J))
+                            +Along*(T*Drift+3.*FMath::Sin(9.*T))+Up*(30.*T*(1.-T)-Drop*T*T);
+                        Stem(P,Q,.79-.49*T,.74-.49*T,Dye(0x514B27),Grove,4);
+                        for (double Sign:{-1.,1.})
+                        {
+                            const double L=Pick(11.,19.)*(1.-.34*T*T);
+                            const FVector D=Along*Sign*Pick(.53,1.)+Out*Pick(.22,.92)+Up*Pick(-.84,.24);
+                            const auto Colour=Dye(K%3 ? 0x557437 : 0x729245)*float(.78+.4*T);
+                            Leaf(Q,L*D,L*.35,L*.28,Colour);
+                        }
+                        P=Q;
+                    }
+                }
+            }
+#if !UE_BUILD_SHIPPING
+            int32 Bad=0;
+            double Margin=9999.,Low=9999.;
+            for (int Id=0;Id<2;++Id)
+            {
+                const auto& V=Layer[Id].Section.ProcVertexBuffer;
+                for (int K=Start[Id];K<V.Num();++K)
+                {
+                    const auto& Q=V[K];
+                    const double X=FMath::Abs(Q.Position.X);
+                    Margin=FMath::Min(Margin,X-310.);
+                    Low=FMath::Min(Low,Q.Position.Z);
+                    if (Q.Position.ContainsNaN() || Q.Normal.ContainsNaN() || Q.Normal.IsNearlyZero() ||
+                        X<370. || X>1100. || Q.Position.Y<2860. || Q.Position.Y>3100. ||
+                        Q.Position.Z<15. || Q.Position.Z>240.) ++Bad;
+                }
+            }
+            const int32 Count=(Layer[Ground].Section.ProcIndexBuffer.Num()+Layer[Grove].Section.ProcIndexBuffer.Num()-Before)/3;
+            UE_LOG(LogTemp,Display,TEXT("JC_BEIYIN beds=%d tris=%d margin=%.2f low=%.2f invalid=%d"),
+                int(UE_ARRAY_COUNT(Sites)),Count,Margin,Low,Bad);
+#endif
+        }
+
         void TerraceFeet()
         {
             TGuardValue<FRandomStream> Restore(Seed,FRandomStream(94328));
@@ -6027,6 +6122,7 @@ void JinCiGarden::PlantCourt(FFinish Finish)
                 if (Variant().Xiyin) Apron.WestUnderstory();
                 if (Variant().Wanting) Apron.WestWaterline();
                 if (Variant().Chengjie) Apron.TerraceFeet();
+                if (Variant().Beiyin) Apron.NorthCoping();
             }
         }
         Finish(Scratch,0);

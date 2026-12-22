@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../../Prep/UE59/FishPondRules.h"
+#include "Guosun.h"
 #include <cmath>
 
 namespace JinCi::BridgeGuide
@@ -16,16 +17,30 @@ namespace JinCi::BridgeGuide
         return Routes(State).MainGate &&
                (Route==Way::Hall || (Route==Way::Palace ? State.HasWedge : State.PillarReady));
     }
+    constexpr double LotusRadius=240.;
     // Same 240 cm safe disc as the journal. Excludes the mud below and
     // the temporary upper crossing, even if their plan positions match.
     constexpr bool OnLotus(const PondProgress& State,double X,double Y,double CapsuleZ)
     {
         return State.Phase==PondPhase::Exposed && CapsuleZ>=52. && CapsuleZ<=142. &&
-               X*X+Y*Y<=240.*240.;
+               X*X+Y*Y<=LotusRadius*LotusRadius;
     }
     constexpr bool AtFork(const PondProgress& State,double X,double Y,double Z)
     {
         return Routes(State).MainGate && Z>45 && Z<176 && X*X+Y*Y<=620.*620.;
+    }
+    // Up to 620 cm, even the worst 22.5 degree keyboard heading intersects
+    // the disc. Measure along that heading, rounding up to the next 10 cm.
+    struct Approach { int Key,Decimetres; };
+    inline Approach ToLotus(double X,double Y,double Yaw)
+    {
+        const int K=Guosun::Direction(-X,-Y,Yaw);
+        const double A=(Yaw+45.*K)*.017453292519943295;
+        const double Along=-X*std::cos(A)-Y*std::sin(A);
+        const double Side=X*std::sin(A)-Y*std::cos(A);
+        const double Chord=LotusRadius*LotusRadius-Side*Side;
+        if (Chord<0. || Along<=0.) return {K,0};
+        return {K,int(std::ceil((Along-std::sqrt(Chord))*.1))};
     }
     // Target the exits, not the distant rooms. Each leg starts on the bridge.
     // Positive screen Y points down. Use the camera yaw even while standing still.

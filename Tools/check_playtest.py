@@ -74,6 +74,21 @@ def inspect_chengjie(name, text, *, court=True):
     return base + int(tris)
 
 
+def inspect_beiyin(name, text, *, court=True):
+    base = inspect_chengjie(name, text, court=court)
+    if 'JC_BEIYIN ' not in text:
+        return base
+    marks = re.findall(r'JC_BEIYIN beds=(\d+) tris=(\d+) margin=([-.\d]+) low=([-.\d]+) invalid=(\d+)', text)
+    require(court and base == 189084 and len(marks) == text.count('JC_BEIYIN ') == 1
+            and '-JinCiOldBeiyin' not in text and '-JinCiOldLiuhen' not in text,
+            f'{name} 北岸地被版本或生成次数异常')
+    beds, tris, margin, low, invalid = marks[0]
+    require(beds == '6' and tris == '10956' and invalid == '0' and
+            100. <= float(margin) <= 170. and 15. <= float(low) < 100.,
+            f'{name} 北岸地被网格、离阶距离或最低点异常')
+    return base + int(tris)
+
+
 def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, old_shrubs=False,
                    old_roots=False, old_grass=False, old_litter=False, old_boughs=False, old_fans=False,
                    old_bark=False, puying=False, qiuzhi=False, yeju=False, taijing=False, baishao=False, rongtai=False, xingshao=False, anpu=False, lianmai=False, puji=False, pusui=False, jiebai=False, jianshi=None, taihen=None, yanjie=None, suifeng=None, qutai=None, yuantai=None, shuxing=False, xingye=False, luoxing=False, qucao=False, yeshao=False, baimai=False, puwen=False, lianpan=False):
@@ -188,7 +203,7 @@ def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, ol
     elif puying or qiuzhi:
         geometry = {**geometry, "walk": (40, 1453256 if qiuzhi else 1359704)}
     if taijing:
-        geometry = {**geometry, "court": (8, inspect_chengjie(name, text, court="court" in expected))}
+        geometry = {**geometry, "court": (8, inspect_beiyin(name, text, court="court" in expected))}
     # The Mac standalone launch can set daylight before the first pawn tick.
     # Only that explicit frame-zero update moves the expected walk build to frame one.
     pair = "JC_QINIAN baseline original=1" if old_tree else "JC_QINIAN ready=1 meshes=3 collision=0 original=0"
@@ -1091,6 +1106,13 @@ def inspect_fengsui(name,log, *, enabled=True, travel=False):
     expect=["JC_FENGSUI site=0 triangles=15816 collision=0 material=M_Fengsui",
             "JC_FENGSUI site=1 triangles=14976 collision=0 material=M_Fengsui",
             "JC_FENGSUI_REPLACED discs=6 arrows=10 path=3"]
+    if 'JC_FENGJIN site=' in log:
+        hems=re.findall(r"\bJC_FENGJIN site=[^\r\n]+",log)
+        require(enabled and '-JinCiOldFengjin' not in log and
+                hems==[f"JC_FENGJIN site={i} bound=1 invalid=0" for i in (0,1)],
+                f"{name} 风眼卷边或材质绑定异常")
+        expect[:2]=["JC_FENGSUI site=0 triangles=21640 collision=0 material=M_Fengjin",
+                    "JC_FENGSUI site=1 triangles=20800 collision=0 material=M_Fengjin"]
     parts=re.findall(r"\bJC_FENGSUI(?:_REPLACED|_SKIP)? [^\r\n]+",log)
     require(parts==(expect if enabled else []),f"{name} 风眼装配、碰撞或白盒替换异常")
     if travel:

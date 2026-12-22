@@ -4,7 +4,7 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'Tools'))
-from check_playtest import inspect_xiyin, inspect_wanting, inspect_chengjie
+from check_playtest import inspect_xiyin, inspect_wanting, inspect_chengjie, inspect_beiyin
 
 
 class Xiyin(unittest.TestCase):
@@ -22,6 +22,22 @@ class Xiyin(unittest.TestCase):
                     '-JinCiOldWanting\n'+under+shore):
             with self.assertRaises(ValueError):
                 inspect_wanting('invalid', bad)
+
+    def test_north_landing(self):
+        court = ('JC_XIYIN plants=10 tris=44796 east=-3544.41 invalid=0\n'
+                 'JC_WANTING joints=9 tris=11388 west=-3027.72 east=-2888.20 invalid=0\n'
+                 'JC_CHENGJIE steps=8 walls=2 tris=18944 east=-3416.00 invalid=0 collision=0\n'
+                 'JC_CHENGJIE_FOOT beds=12 tris=6792 east=-3495.46 invalid=0\n')
+        beds = 'JC_BEIYIN beds=6 tris=10956 margin=142.00 low=42.23 invalid=0\n'
+        self.assertEqual(inspect_beiyin('prior', court), 189084)
+        self.assertEqual(inspect_beiyin('north', court+beds), 200040)
+        for bad in (beds+beds, beds.replace('10956', '0'), beds.replace('142.', '35.'),
+                    beds.replace('42.', '-7.'), beds.replace('invalid=0', 'invalid=1'),
+                    '-JinCiOldBeiyin\n'+beds):
+            with self.assertRaises(ValueError):
+                inspect_beiyin('invalid', court+bad)
+        with self.assertRaises(ValueError):
+            inspect_beiyin('early', beds, court=False)
 
     def test_terrace_clearance(self):
         base = ('JC_XIYIN plants=10 tris=44796 east=-3544.41 invalid=0\n'

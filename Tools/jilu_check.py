@@ -13,6 +13,8 @@ from yuyin_check import read_capture
 
 def route(base, name, timed=False):
     data, log, rows, active = track(base, name, timed, side=True)
+    if '-JinCiLiuhenStudy' in log:
+        active = True  # Both versions keep Jilu paving on the return-point route.
     require('-JinCiJiluStudy' in log and ('-JinCiOldJilu' in log) != active and
             'JC_YURUN surfaces=3 material=M_YurunStone' in log and
             'JC_HUITAN material=M_HuitanSteps_Jierong' in log and

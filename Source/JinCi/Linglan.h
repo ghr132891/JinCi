@@ -3,6 +3,7 @@
 
 namespace JinCi::Linglan
 {
+    constexpr double VentY=2180.;
     constexpr int Turn=-1,Centre=-2;
     inline bool Outbound(double VY,double Yaw)
     {
@@ -25,7 +26,23 @@ namespace JinCi::Linglan
     }
     inline int North(double X,double Y,double Yaw)
     {
-        return Toward(2180.-Y,-X,90.,Yaw,184.);
+        return Toward(VentY-Y,-X,90.,Yaw,184.);
+    }
+    // Only call out the north exit after the runner commits to it. A
+    // stationary player on the rim can still ask how to reach the lotus.
+    inline bool LeavingFork(double X,double Y,double VX,double VY)
+    {
+        return Y>240. && Y<=620. && std::abs(X)<=184. && VY>50. && VY>std::abs(VX);
+    }
+    // Past the vent the landing narrows into the foot of the stairs. Accept
+    // a key only if a straight walk reaches the 240 cm use disc.
+    inline int BackToVent(double X,double Y,double Yaw)
+    {
+        const double DY=VentY-Y;
+        const int K=Guosun::Direction(-X,DY,Yaw);
+        const double A=(Yaw+45.*K)*.017453292519943295;
+        if (std::abs(-X*std::sin(A)-DY*std::cos(A))>=240.) return Turn;
+        return K;
     }
     inline int Loft(double X,double Y,double Yaw)
     {

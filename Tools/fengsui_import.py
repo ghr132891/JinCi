@@ -7,9 +7,11 @@ sys.path.insert(0,str(root/'Tools'))
 import surface_materials as g
 
 folder='/Game/Fengsui'
-name='Fengsui'
+args=u.SystemLibrary.get_command_line().lower().split()
+fengjin='-jincifengjinapply' in args or '-jincifengjincheck' in args
+name='Fengjin' if fengjin else 'Fengsui'
 path=folder+'/M_'+name
-apply='-jincifengsuiapply' in u.SystemLibrary.get_command_line().lower().split()
+apply=('-jincifengjinapply' if fengjin else '-jincifengsuiapply') in args
 motion="""
 if (Kind<.53) return float3(0.,0.,0.);
 if (Kind<.69) {
@@ -68,6 +70,21 @@ if (Kind>.53) return Base*(.17+.66*pow(saturate(.5+.5*cos(Sec*3.9-UV.x*10.)),5.)
 if (Kind>.37) return Base*(.63+.3*sin(Sec*2.3+UV.x*5.));
 return Base*.022;
 """
+if fengjin:
+    # UV2.x scales the twist at the edge. The narrow tail needs less differential
+    # motion than the broad silk. Fold and rolled hems share centreline motion.
+    motion=motion.replace("float edge=UV.y*2.-1.;","float edge=(UV.y*2.-1.)*Delta.x;")
+    fabric=fabric.replace("float s=UV.x*11.;", """
+    float coverage=1.-smoothstep(.045,.21,fwidth(UV.y));
+    piping=lerp(.16,piping,coverage);
+    float s=UV.x*11.;""").replace("trim*knot", "trim*knot*coverage")
+    shine=shine.replace("if (Kind>.37) return Base*(.63+.3*sin(Sec*2.3+UV.x*5.));", """
+if (Kind>.475) {
+    float signal=.80+.20*sin(Sec*4.+UV.x*2.);
+    return Base*.022+float3(.09,.67,.47)*Ready*signal;
+}
+if (Kind>.37) return Base*(.50+.21*sin(Sec*2.3+UV.x*5.)+Ready*1.45);
+""")
 if not g.al.does_asset_exist(path):
     assert apply,path
     g.M=folder
@@ -80,7 +97,10 @@ if not g.al.does_asset_exist(path):
     grain=g.sample('Limestone_C',-1040,-790,uv)
     base=g.code('Woven borders and patinated casting',fabric,-611,-432,Dye=c,Kind=(c,'A'),UV=uv,Grain=grain)
     g.output(base,'BASE_COLOR')
-    g.output(g.code('Sunlit silk and celadon inlay',shine,-328,-208,Kind=(c,'A'),Base=base,Sec=t,UV=uv,Seed=data),'EMISSIVE_COLOR')
+    inputs=dict(Kind=(c,'A'),Base=base,Sec=t,UV=uv,Seed=data)
+    if fengjin:
+        inputs['Ready']=g.node('ScalarParameter',-900,105,parameter_name='LiftReady',default_value=0.)
+    g.output(g.code('Sunlit silk and celadon inlay',shine,-328,-208,**inputs),'EMISSIVE_COLOR')
     g.output(g.code('Oxidised bronze','return Kind>.09 && Kind<.37 ? .59 : .0;',-480,70,1,Kind=(c,'A')),'METALLIC')
     g.output(g.code('Stone metal and thread','return Kind<.09 ? .83 : Kind<.36 ? .42 : .57;',-480,220,1,Kind=(c,'A')),'ROUGHNESS')
     g.output(g.code('Updraft at two anchor points',motion,-567,676,Kind=(c,'A'),UV=uv,Sec=t,Data=data,Delta=delta,Size=size),'WORLD_POSITION_OFFSET')
@@ -93,4 +113,10 @@ sources=[n.get_editor_property('code') for n in nodes if isinstance(n,u.Material
 assert all(text in sources for text in (motion,fabric,shine))
 for pin in ('BASE_COLOR','EMISSIVE_COLOR','METALLIC','ROUGHNESS','WORLD_POSITION_OFFSET'):
     assert g.mel.get_material_property_input_node(mat,getattr(u.MaterialProperty,'MP_'+pin))
-u.log('JC_FENGSUI_ASSET opaque=1 silk=1 leaves=1')
+if fengjin:
+    assert set(map(str,g.mel.get_scalar_parameter_names(mat)))=={'LiftReady'}
+    assert 'Ready*signal' in shine and 'Delta.x' in motion and 'trim*knot*coverage' in fabric
+    assert sum(isinstance(n,u.MaterialExpressionTextureSample) for n in nodes)==1
+    u.log('JC_FENGJIN_ASSET opaque=1 silk=1 leaves=1 ready=1')
+else:
+    u.log('JC_FENGSUI_ASSET opaque=1 silk=1 leaves=1')

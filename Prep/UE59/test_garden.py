@@ -1601,6 +1601,13 @@ class GardenTest(unittest.TestCase):
         check.inspect_fengsui("old","",enabled=False)
         check.inspect_fengsui("ready",pair)
         check.inspect_fengsui("trip",route,travel=True)
+        hems=line(1,"JC_FENGJIN site=0 bound=1 invalid=0")+line(1,"JC_FENGJIN site=1 bound=1 invalid=0")
+        modern=hems+route.replace('15816','21640').replace('14976','20800').replace('M_Fengsui','M_Fengjin')
+        check.inspect_fengsui("modern",modern,travel=True)
+        for bad in (hems+route,modern.replace('bound=1','bound=0'),modern.replace('invalid=0','invalid=3'),
+                    '-JinCiOldFengjin\n'+modern,modern.replace('21640','15816'),modern+hems):
+            with self.assertRaisesRegex(ValueError,"风眼"):
+                check.inspect_fengsui("invalid",bad,travel=True)
         for invalid in (pair,route+high,route.replace("collision=0","collision=1"),
                         pair+low+high+drain,pair+high+drain+low,pair+low+high,
                         route.replace("2.65","2.25"),route.replace("signs=2","signs=1"),

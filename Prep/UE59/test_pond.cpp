@@ -109,6 +109,17 @@ int main()
             const PondProgress State=OnLoad({P::Exposed,bool(Mask&1),bool(Mask&2)});
             CHECK(AtFork(State,0,0,92) && AtFork(State,620,0,92));
             CHECK(OnLotus(State,0,0,92.15) && OnLotus(State,-240,0,92));
+            CHECK(ToLotus(-256.55,0,0).Decimetres==2 && ToLotus(-256.55,0,0).Key==0);
+            CHECK(ToLotus(-496.55,76.55,180).Decimetres==27 && ToLotus(-496.55,76.55,180).Key==4);
+            for (int Step=0;Step<720;++Step)
+            {
+                const double Yaw=.5*Step;
+                const auto Cue=ToLotus(-620,0,Yaw);
+                const double A=(Yaw+45.*Cue.Key)*.017453292519943295;
+                auto Inside=[&](double D) { return OnLotus(State,-620+D*std::cos(A),D*std::sin(A),96); };
+                CHECK(Cue.Key>=0 && Cue.Key<8 && Cue.Decimetres>=38);
+                CHECK(Inside(Cue.Decimetres*10.) && !Inside(Cue.Decimetres*10.-10.));
+            }
             CHECK(!OnLotus(State,0,241,92) && !OnLotus(State,200,200,92));
             CHECK(!OnLotus(State,0,0,-608) && !OnLotus(State,0,0,990));
             CHECK(OnLotus(State,1,1,52) && OnLotus(State,1,1,142));
@@ -137,7 +148,7 @@ int main()
         }
     }
     for (int fps:{30,60,120,144})
-    for (int y:{706,1850,2700,2950})
+    for (int y:{-2950,-2700,-1850,-706,706,1850,2700,2950})
     {
         FPondWake edge;
         auto approach=[&](double x) {return edge.Update(x,y,242.,125.,true,true,1.f/fps,true,true);};

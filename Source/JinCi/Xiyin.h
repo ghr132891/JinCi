@@ -7,6 +7,12 @@ namespace JinCi::Xiyin
     enum class Leg { None, Centre, Follow, Align, Clear };
     struct Hint { Leg State; int Key=-1; };
 
+    // Mirror only the bank eligibility, never the actual position or heading.
+    inline double BankStation(double Y,bool South)
+    {
+        return South && Y< -Edge && Y>=-2950. ? -Y : Y;
+    }
+
     // The water-warning band is wider than the dry path. Keep the
     // warning near the lip or when a key is taking the player eastward.
     inline bool BesideWater(double X,double Y,double VX,double VY,double Yaw)
@@ -21,6 +27,19 @@ namespace JinCi::Xiyin
     {
         if (X< -3400. || X> -3000. || Y<=Edge || Y>2950. || Z<210. || Z>310.) return -1;
         return Guosun::Direction(1.,0.,Yaw);
+    }
+
+    // Coming back from the south, keep the route west of the warning lip.
+    // Every possible endpoint of this lane is within 210 cm of the wind eye.
+    inline Hint SouthGuide(double X,double Y,double Z,double Yaw)
+    {
+        if (Y< -2950. || Y>=-910. || X< -3670. || X> -3000. || Z<210. || Z>310.)
+            return {Leg::None};
+        constexpr double Axis=-3345.,Limit=75.;
+        if (std::abs(X-Axis)>Limit)
+            return {Leg::Centre,Guosun::Direction(Axis-X,0.,Yaw)};
+        const int Key=Linglan::Toward(-910.-Y,Axis-X,90.,Yaw,Limit);
+        return Key<0 ? Hint{Leg::Align} : Hint{Leg::Follow,Key};
     }
 
     // At the north end of the west apron, first leave the flood lip or

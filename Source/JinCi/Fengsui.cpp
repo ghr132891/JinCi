@@ -70,13 +70,13 @@ namespace WindEye
                 Put(P,Color,Kind,{P.X/150.,P.Y/150.});
             });
         }
-        void Dial(bool North)
+        void Dial(bool North,bool Hem=false)
         {
             const FLinearColor Ink(.032f,.046f,.045f),Patina(.066f,.151f,.127f),Gold(.58f,.304f,.077f);
             Band(154,1,151,4,Ink,0);
             Band(155,-4,154,1,Ink,0);
             Band(151,4,146,6,Patina,38);
-            Band(146,6,144,6.8,Gold,76);
+            Band(146,6,144,6.8,Gold,Hem ? 126 : 76);
             Band(144,6.8,139,5,Patina,38);
             Band(139,5,128,5,Ink,0);
             Band(128,5,125,6,Gold,76);
@@ -138,7 +138,7 @@ namespace WindEye
             }
         }
 
-        void Streamers(bool North)
+        void Streamers(bool North,bool Hem)
         {
             const double Turn=North?1.57:0.;
             for(int32 I=0;I<2;++I)
@@ -154,19 +154,33 @@ namespace WindEye
                 for(int32 Tail=0;Tail<2;++Tail)
                 {
                     const double Seed=2.76*I+.51*Tail+Turn;
-                    Grid(52,6,[&](double U,double V){
+                    auto Strand=[&](double U,double V,double Roll){
                         const double W=2.*V-1.;
                         const double Bend=A+U*(1.71+.55*I-.45*Tail)+.14*FMath::Sin(9.*U);
                         const double Twist=2.24*FMath::Sin(U*7.1+Seed)*U;
                         const auto Width=Rad(Bend+1.570796)*FMath::Cos(Twist)+Rad(Bend)*FMath::Sin(Twist);
-                        const auto P=Rad(Bend)*(117.+U*(41.*FMath::Sin(U*8.+Seed)+27.*Tail))
+                        const auto Normal=Hem ? FVector::CrossProduct(Width,Up) : Rad(Bend);
+                        const double Fold=Hem ? (Tail ? 1.45 : 3.6)*W*W+
+                            (Tail ? .49 : 1.25)*FMath::Sin(UE_DOUBLE_PI*W)*FMath::Cos(Seed+8.*U) : 2.2*W*W;
+                        auto P=Rad(Bend)*(117.+U*(41.*FMath::Sin(U*8.+Seed)+27.*Tail))
                             +Width*(W*(Tail?4.:11.)*(.49+.51*FMath::Sin(2.64*U))+Tail*8.)
-                            +Rad(Bend)*(2.2*W*W)
+                            +Normal*Fold
                             +Up*(24.+U*(Tail?194.:315.-53.*I)+U*U*U*(11.*FMath::Abs(W)-6.));
-                        const FLinearColor Color=Tail?FLinearColor(.54f,.29f,.067f):
+                        FLinearColor Color=Tail?FLinearColor(.54f,.29f,.067f):
                             (I?FLinearColor(.031f,.38f,.345f):FLinearColor(.018f,.295f,.306f));
-                        Put(P,Color,153,{U,V},{Bend,Seed});
-                    });
+                        if (Roll>=0.)
+                        {
+                            // Match each row of the silk and its UV displacement exactly.
+                            // The round selvedge still reads when the cloth turns edge-on.
+                            const double R=(Tail ? .49 : .83)*(.69+.31*FMath::Sin(UE_DOUBLE_PI*U));
+                            P+=R*(Width*FMath::Cos(Roll)+Normal*FMath::Sin(Roll));
+                            Color=Tail ? FLinearColor(.72f,.43f,.095f) : FLinearColor(.13f,.44f,.35f);
+                        }
+                        Put(P,Color,153,{U,V},{Bend,Seed},{Hem ? (Tail ? .24 : .61) : 0.,0.,0.});
+                    };
+                    Grid(52,Hem ? 8 : 6,[&](double U,double V){ Strand(U,V,-1.); });
+                    if (Hem) for (double Edge:{0.,1.})
+                        Grid(52,6,[&](double U,double V){ Strand(U,Edge,Circle*V); });
                 }
             }
             // Each leaf is a creased, fluted fan. Centre and offset are stored
@@ -376,13 +390,16 @@ void ACourtRunner::InstallWindSigns(FVector SouthEye,FVector UpperEye)
         UE_LOG(LogTemp,Warning,TEXT("JC_FENGSUI_SKIP discs=%d arrows=%d path=%d"),Discs,Arrows,PathPieces);
         return;
     }
-    auto* Finish=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Fengsui/M_Fengsui.M_Fengsui"));
+    auto* Finish=JinCiGarden::Variant().Fengjin ?
+        LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Fengsui/M_Fengjin.M_Fengjin")) : nullptr;
+    const bool Hem=Finish!=nullptr;
+    if (!Finish) Finish=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Fengsui/M_Fengsui.M_Fengsui"));
     if (!Finish) return;
     for(int32 I=0;I<2;++I)
     {
         WindEye::FWeave Geometry;
-        Geometry.Dial(I!=0);
-        Geometry.Streamers(I!=0);
+        Geometry.Dial(I!=0,Hem);
+        Geometry.Streamers(I!=0,Hem);
         auto* Sign=NewObject<UProceduralMeshComponent>(this);
         Sign->SetupAttachment(RootComponent);
         Sign->SetAbsolute(true,true,true);
@@ -395,8 +412,20 @@ void ACourtRunner::InstallWindSigns(FVector SouthEye,FVector UpperEye)
         Sign->SetReceivesDecals(false);
         Sign->SetAffectDistanceFieldLighting(false);
         Sign->SetCastShadow(!PerformanceMode);
-        Sign->SetMaterial(0,Finish);
+        if (Hem) WindMetal[I]=UMaterialInstanceDynamic::Create(Finish,this);
+        Sign->SetMaterial(0,WindMetal[I].IsValid() ? WindMetal[I].Get() : Finish);
         Sign->SetProcMeshSection(0,Geometry.S);
+#if !UE_BUILD_SHIPPING
+        if (Hem)
+        {
+            int32 Bad=0;
+            for (const auto& V:Geometry.S.ProcVertexBuffer)
+                if (V.Color.A==153 && (V.Position.ContainsNaN() || V.Normal.ContainsNaN() ||
+                    V.Normal.IsNearlyZero() || V.Tangent.TangentX.IsNearlyZero())) ++Bad;
+            UE_LOG(LogTemp,Display,TEXT("JC_FENGJIN site=%d bound=%d invalid=%d"),
+                I,int(WindMetal[I].IsValid() && Sign->GetMaterial(0)==WindMetal[I].Get()),Bad);
+        }
+#endif
         Sign->RegisterComponent();
         WindSigns.Add(Sign);
         UE_LOG(LogTemp,Display,TEXT("JC_FENGSUI site=%d triangles=%d collision=%d material=%s"),
@@ -413,7 +442,10 @@ void ACourtRunner::InstallLotusRelief(UStaticMeshComponent* Deck)
     using namespace WindEye;
     if (!Deck) return;
     const int32 Slot=Deck->GetMaterialIndex(TEXT("Metal"));
-    auto* Source=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Yurun/M_GuilianBronze.M_GuilianBronze"));
+    auto* Source=JinCiGarden::Variant().Liuhen ?
+        LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Jilu/M_LiuhenBronze.M_LiuhenBronze")) : nullptr;
+    WetLotus=Source!=nullptr;
+    if (!Source) Source=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Yurun/M_GuilianBronze.M_GuilianBronze"));
     if (!Source || Slot==INDEX_NONE) return;
     auto* CastMetal=UMaterialInstanceDynamic::Create(Source,this);
     if (!CastMetal) return;

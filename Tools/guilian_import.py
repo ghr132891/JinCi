@@ -22,15 +22,36 @@ float3 aged=lerp(copper,verdigris,oxide*(1.-.78*polish));
 float gloss=lerp(.62,.235,polish)+.16*oxide-.044*turned;
 return float4(aged,clamp(gloss,.17,.83));
 """
+retention="""
+// Only the lotus, never the bronze waymarks on the three exits.
+// Raised ribs shed water first. Oxidised pits retain it after the drawdown.
+float lotus=1.-smoothstep(383.,394.,r);
+float low=1.-smoothstep(10.1,15.4,P.z);
+float reliefMask=saturate(.64*low+.52*oxide+.23*(1.-wear)-.38*peak);
+float trail=.17*sin(P.x*.058+Large.g*5.)+.13*cos(P.y*.074+Large.r*7.);
+float bead=smoothstep(.44,.87,reliefMask+trail);
+float flood=smoothstep(-750.,12.,Tide-P.z);
+float film=lotus*saturate(.08+.72*bead+.61*flood);
+float rim=1.-smoothstep(1.3,3.9,abs(r-240.));
+float worn=lotus*rim*(.38+.62*wear);
+aged=lerp(aged,copper*1.24,.77*worn);
+aged*=lerp(float3(1.,1.,1.),float3(.64,.73,.77),film);
+gloss=lerp(gloss,.155,film*.80+.15*worn);
+"""
+wet=source.replace('return float4(aged,',retention+'return float4(aged,')
+
 if __name__=='__main__':
-    g.M='/Game/Yurun'
-    path=g.M+'/M_GuilianBronze'
+    args=u.SystemLibrary.get_command_line().lower().split()
+    liuhen='-jinciliuhenapply' in args or '-jinciliuhencheck' in args
+    g.M='/Game/Jilu' if liuhen else '/Game/Yurun'
+    name='LiuhenBronze' if liuhen else 'GuilianBronze'
+    path=g.M+'/M_'+name
     deck=u.load_asset('/Game/Yuzhao/SM_YuZhaoDeck')
     slot,=[i for i,item in enumerate(deck.static_materials) if str(item.material_slot_name)=='Metal']
     assert slot>=0 and deck.get_material(slot).get_name()=='M_YuZhaoBronze'
     if not g.al.does_asset_exist(path):
-        assert '-jinciguilianapply' in u.SystemLibrary.get_command_line().lower().split()
-        g.start('GuilianBronze')
+        assert ('-jinciliuhenapply' if liuhen else '-jinciguilianapply') in args
+        g.start(name)
         pos=g.node('WorldPosition',-2310,-400)
         colour=g.node('VertexColor',-1080,-830)
         ready=g.node('ScalarParameter',-930,715,parameter_name='ReturnSeal',default_value=0.)
@@ -39,7 +60,10 @@ if __name__=='__main__':
         micro=g.sample('Limestone_C',-1510,-53,uv)
         coarse=g.sample('Limestone_C',-1510,-509,wide)
         relief=g.sample('Limestone_N',-1510,415,uv)
-        shade=g.code('Chased brass and verdigris',source,-875,-395,4,P=pos,Dye=colour,Grain=micro,Large=coarse)
+        inputs=dict(P=pos,Dye=colour,Grain=micro,Large=coarse)
+        if liuhen:
+            inputs['Tide']=g.node('ScalarParameter',-1530,-850,parameter_name='Waterline',default_value=125.)
+        shade=g.code('Chased brass and verdigris',wet if liuhen else source,-875,-395,4,**inputs)
         g.output(g.code('Patinated bronze','return Coat.rgb;',-398,-478,Coat=shade),'BASE_COLOR')
         g.output(g.code('Polished high points','return Coat.a;',-396,-176,1,Coat=shade),'ROUGHNESS')
         g.output(g.code('Metal exposed through oxide','return lerp(.78,.29,smoothstep(.35,.7,Coat.a));',-396,73,1,Coat=shade),'METALLIC')
@@ -54,9 +78,11 @@ return float3(.82,.40,.104)*Ready*max(seal,seeds);
         g.finish()
     mat=u.load_asset(path)
     nodes=g.mel.get_material_expressions(mat)
-    assert 'ReturnSeal' in set(map(str,g.mel.get_scalar_parameter_names(mat)))
-    assert any(n.get_editor_property('code')==source for n in nodes if isinstance(n,u.MaterialExpressionCustom))
+    params=set(map(str,g.mel.get_scalar_parameter_names(mat)))
+    assert params==({'ReturnSeal','Waterline'} if liuhen else {'ReturnSeal'})
+    assert any(n.get_editor_property('code')==(wet if liuhen else source) for n in nodes if isinstance(n,u.MaterialExpressionCustom))
     assert len([n for n in nodes if isinstance(n,u.MaterialExpressionTextureSample)])==3
     for prop in ('BASE_COLOR','ROUGHNESS','METALLIC','NORMAL','EMISSIVE_COLOR'):
         assert g.mel.get_material_property_input_node(mat,getattr(u.MaterialProperty,'MP_'+prop))
-    u.log('JC_GUILIAN_ASSET metal='+str(slot)+' samplers=3')
+    tag='JC_LIUHEN_ASSET' if liuhen else 'JC_GUILIAN_ASSET'
+    u.log(tag+' metal='+str(slot)+' samplers=3')

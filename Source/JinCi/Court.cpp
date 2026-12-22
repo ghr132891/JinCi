@@ -74,7 +74,7 @@ namespace Court
 {
 const FVector Wind(-3210,-910,150), South(300,-3500,900), North(300,3500,900);
 const FVector ReturnEye(40,3160,900),ReturnFoot(0,1370,0);
-const FVector Vent(0,2180,0), Pillar(3510,2330,1400), Wedge(0,-4970,-700), Altar(4750,0,230);
+const FVector Vent(0,Linglan::VentY,0), Pillar(3510,2330,1400), Wedge(0,-4970,-700), Altar(4750,0,230);
 constexpr float Duration = 3.5f;
 const FVector Guardian[2]={{90,3400,900},{510,3400,900}};
 const FVector Columns[4]={{-500,-5030,-700},{0,-5530,-700},{500,-5030,-700},{0,-4530,-700}};
@@ -1094,8 +1094,17 @@ void ACourtRunner::BeginPlay()
                     UMaterialInterface* Wake=nullptr;
                     if (JinCiGarden::Variant().Tingzhao)
                     {
-                        Calm=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Tingzhao/M_YingboPool.M_YingboPool"),nullptr,LOAD_NoWarn);
-                        Wake=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Tingzhao/M_YingboWake.M_YingboWake"),nullptr,LOAD_NoWarn);
+                        if (JinCiGarden::Variant().Qibo)
+                        {
+                            Calm=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Tingzhao/Qibo/M_YingboPool.M_YingboPool"),nullptr,LOAD_NoWarn);
+                            Wake=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Tingzhao/Qibo/M_YingboWake.M_YingboWake"),nullptr,LOAD_NoWarn);
+                            UE_LOG(LogTemp,Display,TEXT("JC_QIBO pair=%d"),int(Calm && Wake));
+                        }
+                        if (!Calm || !Wake)
+                        {
+                            Calm=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Tingzhao/M_YingboPool.M_YingboPool"),nullptr,LOAD_NoWarn);
+                            Wake=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Tingzhao/M_YingboWake.M_YingboWake"),nullptr,LOAD_NoWarn);
+                        }
                         WestReflection=Calm && Wake;
                         UE_LOG(LogTemp,Display,TEXT("JC_TINGZHAO pair=%d"),int(WestReflection));
                     }
@@ -1318,6 +1327,13 @@ void ACourtRunner::BeginPlay()
         Garden=GetWorld()->SpawnActor<AGardenLife>();
         if (!Garden || !Garden->Build()) UE_LOG(LogTemp,Warning,TEXT("JC_GARDEN unavailable"));
     }
+#if WITH_EDITOR && PLATFORM_MAC
+    // In synchronous renders, first visibility can otherwise block the game
+    // thread on a worker. Never recache a live Metal uniform buffer.
+    if (GFrameCounter==0 && GShaderCompilingManager &&
+        !GShaderCompilingManager->AllowAsynchronousShaderCompiling())
+        PrepareRevealedMaterials();
+#endif
     UE_LOG(LogTemp, Display, TEXT("JC_READY %d linked pieces"),Linked.Num());
     Sync();
     UpdatePieces();
@@ -2126,6 +2142,7 @@ void ACourtRunner::Sync()
                 }
                 if (auto* Finish=BankFinish.Get()) Finish->SetScalarParameterValue(TEXT("Waterline"),float(Tide));
                 if (auto* Finish=BridgeFinish.Get()) Finish->SetScalarParameterValue(TEXT("Waterline"),float(Tide));
+                if (WetLotus && LotusBronze.IsValid()) LotusBronze->SetScalarParameterValue(TEXT("Waterline"),float(Tide));
                 if (auto* Finish=DeckFilm.Get()) Finish->SetScalarParameterValue(TEXT("Waterline"),float(Tide));
                 if (auto* Finish=BedFinish.Get()) Finish->SetScalarParameterValue(TEXT("Waterline"),float(Tide));
                 for (auto& RefMesh:Floodable)
@@ -2633,11 +2650,13 @@ FString ACourtRunner::Prompt(bool* CanUnbind) const
             // Keep the warning on an actual approach, including backpedalling.
             const auto Yaw=Controller->GetControlRotation().Yaw;
             if (Yinpu::FollowingBank(P.X,P.Y,V.X,V.Y,Yaw) ||
-                (JinCiGarden::Variant().Xiyin && Xiyin::BesideWater(P.X,P.Y,V.X,V.Y,Yaw)))
+                (JinCiGarden::Variant().Xiyin && Xiyin::BesideWater(P.X,
+                    Xiyin::BankStation(P.Y,JinCiGarden::Variant().Qibo),V.X,V.Y,Yaw)))
                 return {};
             if (JinCiGarden::Variant().Wanting && !Shoes.Returning && GetCharacterMovement()->IsMovingOnGround())
             {
-                const int Side=Xiyin::WaterSide(P.X,P.Y,P.Z,Yaw);
+                const double Station=Xiyin::BankStation(P.Y,JinCiGarden::Variant().Qibo);
+                const int Side=Xiyin::WaterSide(P.X,Station,P.Z,Yaw);
                 static const TCHAR* Bearing[]={TEXT("前方"),TEXT("右前方"),TEXT("右侧"),TEXT("右后方"),
                     TEXT("后方"),TEXT("左后方"),TEXT("左侧"),TEXT("左前方")};
                 if (Side>=0) return FString::Printf(TEXT("%s深水  ·  入水后 3 秒内离开"),Bearing[Side]);
@@ -3606,7 +3625,13 @@ FString ACourtRunner::ReturnGoal() const
         if (P.Y>620. && P.Y<2540. && FMath::Abs(P.X)<270. && P.Z>60. && P.Z<140.)
         {
             if (Nearby()==Action::Up) return TEXT("北风眼  ·  乘风登高梁");
-            if (P.Y<2180. && Linglan::Outbound(GetVelocity().Y,Yaw))
+            if (JinCiGarden::Variant().Beiyin && P.Y>=Court::Vent.Y && !Progress.PillarReady && !Crown.Won())
+            {
+                const int K=Linglan::BackToVent(P.X,P.Y,Yaw);
+                if (K<0) return TEXT("北风眼  ·  对准风盘");
+                return FString::Printf(TEXT("北风眼 %.1f m  ·  按 %s 回盘"),FVector::Dist2D(P,Court::Vent)*.01,Keys[K]);
+            }
+            if (P.Y<Court::Vent.Y && Linglan::Outbound(GetVelocity().Y,Yaw))
             {
                 const int K=Linglan::North(P.X,P.Y,Yaw);
                 if (K==Linglan::Centre) return FString::Printf(TEXT("桥沿  ·  按 %s 回中"),Keys[Guosun::Direction(-P.X,0.,Yaw)]);
@@ -3785,14 +3810,17 @@ FString ACourtRunner::Objective() const
             }
             if (JinCiGarden::Variant().Xiyin && GetCharacterMovement()->IsMovingOnGround())
             {
-                const auto Guide=Xiyin::Guide(P.X,P.Y,P.Z,Controller->GetControlRotation().Yaw,
-                    JinCiGarden::Variant().Chengjie);
+                const double Yaw=Controller->GetControlRotation().Yaw;
+                const bool South=JinCiGarden::Variant().Qibo && P.Y< -910.;
+                const auto Guide=South ? Xiyin::SouthGuide(P.X,P.Y,P.Z,Yaw) :
+                    Xiyin::Guide(P.X,P.Y,P.Z,Yaw,JinCiGarden::Variant().Chengjie);
                 using Leg=Xiyin::Leg;
                 if (Guide.State==Leg::Clear)
                     return FString::Printf(TEXT("绕过献殿阶脚  ·  按 %s 横移"),BankKeys[Guide.Key]);
                 if (Guide.State==Leg::Centre)
                     return FString::Printf(TEXT("回到石道中间  ·  按 %s"),BankKeys[Guide.Key]);
-                if (Guide.State==Leg::Align) return TEXT("沿岸去风眼  ·  对准西阶");
+                if (Guide.State==Leg::Align)
+                    return South ? TEXT("沿岸去风眼  ·  对准青带") : TEXT("沿岸去风眼  ·  对准西阶");
                 if (Guide.State==Leg::Follow)
                     return FString::Printf(TEXT("沿岸去风眼  ·  按 %s"),BankKeys[Guide.Key]);
             }
@@ -4001,6 +4029,21 @@ void ACourtRunner::UpdatePieces()
             const bool Show=!WalkIn && !Hall && !Gallery && !Depth() && (!I || Routes(Progress).UpperVent);
             auto* Sign=WindSigns[I].Get();
             if (Sign->IsVisible()!=Show) Sign->SetVisibility(Show);
+            if (auto* Metal=WindMetal[I].Get())
+            {
+                const bool Eligible=Show && FVector::DistSquared2D(GetActorLocation(),I ? Court::Vent : Court::Wind)<240.*240. &&
+                    Nearby()==(I ? Action::Up : Action::Lift);
+                if (Eligible!=WindReady[I])
+                {
+                    WindReady[I]=Eligible;
+                    Metal->SetScalarParameterValue(TEXT("LiftReady"),Eligible ? 1.f : 0.f);
+#if !UE_BUILD_SHIPPING
+                    if (Capturing)
+                        UE_LOG(LogTemp,Display,TEXT("JC_FENGJIN_LIGHT site=%d ready=%.0f"),
+                            I,Metal->K2_GetScalarParameterValue(TEXT("LiftReady")));
+#endif
+                }
+            }
             if (bool(Sign->CastShadow)==PerformanceMode) Sign->SetCastShadow(!PerformanceMode);
         }
         const FVector Source=I==0 ? Court::Wind : Court::Vent;
@@ -4264,7 +4307,8 @@ void ACourtRunner::UpdateWaterContact(float Dt,bool Open)
     const double Level=FPondWake::Surface(FMath::Min(1.,Seconds/Court::Duration));
     const bool WasActive=WaterContact.Active();
     const bool WasWet=WaterContact.Immersed;
-    const bool West=JinCiGarden::Variant().Tingzhao && At.X<=-3000. && At.Y>Xiyin::Edge && At.Y<=2950.;
+    const double Station=Xiyin::BankStation(At.Y,JinCiGarden::Variant().Qibo);
+    const bool West=JinCiGarden::Variant().Tingzhao && At.X<=-3000. && Station>Xiyin::Edge && Station<=2950.;
     const int Slot=WaterContact.Update(At.X,At.Y,At.Z,Level,GetCharacterMovement()->IsMovingOnGround(),
         Open,Dt,StairWater.Num()==2,West);
     Wet=WaterContact.Immersed ? Wet+Dt : 0;
@@ -4579,14 +4623,47 @@ void ACourtRunner::UpdateLotusRest()
     UE_LOG(LogTemp,Display,TEXT("JC_GUILIAN_REST x=%.1f y=%.1f z=%.1f"),At.X,At.Y,At.Z);
 }
 
-bool ACourtRunner::AtRest() const
+bool ACourtRunner::SurfaceCalm() const
+{
+    for (const auto& B:Bells)
+        if (!B.Cleared() && (B.Warning>0 || B.Recover>0)) return false;
+    if (Watch.Combat()) return false;
+    for (const auto& F:Watch.Foes)
+        if (F.Mist && (F.Alert>=30 || F.Mode==JinCi::GateMode::Investigate ||
+                       F.Mode==JinCi::GateMode::Search)) return false;
+    return true;
+}
+
+FString ACourtRunner::LotusCue(double Yaw) const
+{
+    const FVector P=GetActorLocation();
+    if (!JinCiGarden::Variant().Liuhen || Pad.UsingPad || WalkIn || Won || Depth() ||
+        !BridgeGuide::AtFork(Progress,P.X,P.Y,P.Z) || P.Z<52. || P.Z>142. ||
+        !RestAllowed() || !SurfaceCalm()) return {};
+    if (LotusRest) return TEXT("莲心返回点已启用");
+    if (BridgeGuide::OnLotus(Progress,P.X,P.Y,P.Z)) return TEXT("停步设置返回点");
+    if (JinCiGarden::Variant().Beiyin && Routes(Progress).UpperVent &&
+        Linglan::LeavingFork(P.X,P.Y,GetVelocity().X,GetVelocity().Y)) return {};
+    const auto Cue=BridgeGuide::ToLotus(P.X,P.Y,Yaw);
+    static const TCHAR* Keys[]={TEXT("W"),TEXT("W+D"),TEXT("D"),TEXT("S+D"),
+                               TEXT("S"),TEXT("S+A"),TEXT("A"),TEXT("W+A")};
+    return FString::Printf(TEXT("返回区 %.1f m  ·  按 %s"),.1*Cue.Decimetres,Keys[Cue.Key]);
+}
+
+bool ACourtRunner::RestAllowed() const
 {
     const auto* Movement=GetCharacterMovement();
-    if (!Movement || !Movement->IsMovingOnGround() || GetVelocity().SizeSquared2D()>2500 ||
+    if (!Movement || !Movement->IsMovingOnGround() ||
         !Spirit.Ready() || Locked>=0 || InGust || Riding || Passage>0 || PendingDrop>=0 ||
         PlungeArmed || Wet>0 || Hall || Gallery || Turning>0 || Measuring ||
         Progress.Phase==JinCi::PondPhase::Draining) return false;
 
+    return true;
+}
+
+bool ACourtRunner::AtRest() const
+{
+    if (!RestAllowed() || GetVelocity().SizeSquared2D()>2500) return false;
     // Test feet against actual walkable levels, not just plan distance.
     const FVector Feet=GetActorLocation()-FVector(0,0,90);
     auto Near=[&](const FVector& Anchor,double Radius)
@@ -4626,22 +4703,20 @@ bool ACourtRunner::AtRest() const
         return false;
     }
 
-    for (const auto& B:Bells)
-        if (!B.Cleared() && (B.Warning>0 || B.Recover>0)) return false;
-    if (Watch.Combat()) return false;
-    for (const auto& F:Watch.Foes)
-        if (F.Mist && (F.Alert>=30 || F.Mode==JinCi::GateMode::Investigate ||
-                       F.Mode==JinCi::GateMode::Search)) return false;
+    if (!SurfaceCalm()) return false;
 
     if (Near(River::Home,360) || Near(River::Return,220)) return true;
     if (Progress.Phase==JinCi::PondPhase::CrossingOpen)
         return Near(Court::South,230);
     if (Progress.Phase!=JinCi::PondPhase::Exposed) return false;
-    return Near(Court::North,230) || Near(FVector(0,0,7),240) || Near(Lotus::Return,325);
+    return Near(Court::North,230) || Near(FVector(0,0,7),BridgeGuide::LotusRadius) || Near(Lotus::Return,325);
 }
 
 void ACourtRunner::Controls(APlayerController& PC,float Dt)
 {
+    // A menu, combat action or other early return cancels a pending approach.
+    const auto PreviousWind=WindHold;
+    WindHold={};
     if (!PrepareInput(PC) || PauseControls(PC)) return;
     if (Riding || (Hall && BattleControls(PC))) return;
     auto Tap=[&](FKey K){ return PC.WasInputKeyJustPressed(K); };
@@ -4746,7 +4821,33 @@ void ACourtRunner::Controls(APlayerController& PC,float Dt)
     else if (Pad.Echo || Tap(EKeys::RightMouseButton)) BeginMotion(MoveKind::Echo,Heading);
     else if (Pad.Seal || Tap(EKeys::LeftMouseButton)) BeginMotion(MoveKind::Seal,Heading);
     else if (Pad.Drink || Tap(EKeys::One)) BeginMotion(MoveKind::Drink,Heading);
-    else if (Pad.Interact || Tap(EKeys::E)) Use();
+    else if (Pad.Interact || Tap(EKeys::E) ||
+             (PreviousWind.Site>=0 && !Pad.Accept && !Tap(EKeys::SpaceBar)))
+    {
+        const bool Pressed=Tap(EKeys::E);
+        bool Launch=false;
+        if (JinCiGarden::Variant().Fengjin && !Pad.Interact && !Pad.UsingPad &&
+            !Keyboard.IsNearlyZero() && WindSigns.Num()==2 &&
+            !WalkIn && !Hall && !Gallery && !Depth() && !Won && Locked<0 &&
+            Passage<=0 && Spirit.Ready() && GetCharacterMovement()->IsMovingOnGround())
+        {
+            const auto Act=Nearby();
+            for (int I=0;I<2;++I)
+            {
+                const auto Target=I ? Action::Up : Action::Lift;
+                if (Act!=Action::None && Act!=Target) continue;
+                if (I && !Routes(Progress).UpperVent) continue;
+                const auto Delta=(I ? Court::Vent : Court::Wind)-(GetActorLocation()-FVector(0,0,90));
+                if (Delta.SizeSquared2D()>320.*320.) continue;
+                const auto Toward=Delta.GetSafeNormal2D();
+                Launch=Fengjin::Advance(PreviousWind,WindHold,GFrameCounter,Dt,I,Pressed,PC.IsInputKeyDown(EKeys::E),
+                    Delta.Size2D(),Delta.Z,FVector::DotProduct(Toward,Heading),
+                    FVector::DotProduct(Toward,GetVelocity()),Act==Target)==Fengjin::Result::Launch;
+                break;
+            }
+        }
+        if (Pressed || Pad.Interact || Launch) Use();
+    }
     else if ((Pad.Accept || Tap(EKeys::SpaceBar)) && Spirit.Ready()) JumpFromStone();
     if (Pad.JumpUp || PC.WasInputKeyJustReleased(EKeys::SpaceBar)) StopJumping();
     if (!Riding && Passage<=0 && PendingDrop<0 && !InGust && !Measuring && Spirit.Motion!=MoveKind::Dodge && Spirit.Motion!=MoveKind::Drink && Spirit.Recoil<=0)
@@ -4758,6 +4859,52 @@ const TCHAR* ACourtRunner::ShoreTexture() const
     return WestReflection ? TEXT("/Game/Tingzhao/T_TingzhaoShore.T_TingzhaoShore")
                           : TEXT("/Game/Taiting/T_TaitingShore.T_TaitingShore");
 }
+
+#if WITH_EDITOR && PLATFORM_MAC
+void ACourtRunner::PrepareRevealedMaterials()
+{
+    // The bridge, culverts and gate become visible in separate batches during
+    // drawdown. Request shaders only for resident materials, once per court.
+    if (!JinCiGarden::Variant().Liuhen || !DeckFilm.IsValid() ||
+        GIsEditor || !FApp::CanEverRender() || IsRunningCommandlet()) return;
+    const double Started=FPlatformTime::Seconds();
+    static const TCHAR* const Revealed[]={
+        TEXT("/Game/Yingbo/M_FeimoSplash.M_FeimoSplash"),
+        TEXT("/Game/Yurun/M_YurunStone.M_YurunStone"),
+        TEXT("/Game/Jilu/M_JiluStone.M_JiluStone"),
+        TEXT("/Game/Jilu/M_LiuhenBronze.M_LiuhenBronze"),
+        TEXT("/Game/Pilgrim/M_Ritual_Stone.M_Ritual_Stone"),
+        TEXT("/Game/Detail/Materials/M_Bank.M_Bank"),
+        TEXT("/Game/Detail/Materials/M_Coping.M_Coping"),
+        TEXT("/Game/Shoulan/M_Shoulan.M_Shoulan"),
+        TEXT("/Game/Grotto/M_Grotto_Radiance.M_Grotto_Radiance"),
+        TEXT("/Game/Pilgrim/M_Pilgrim_Silk.M_Pilgrim_Silk"),
+        TEXT("/Game/Zesui/M_ZesuiLeaf.M_ZesuiLeaf"),
+        TEXT("/Game/Taiting/M_TaitingLeaf.M_TaitingLeaf"),
+        TEXT("/Game/Portico/M_PorticoSilk.M_PorticoSilk"),
+        TEXT("/Game/Portico/M_PorticoJade.M_PorticoJade"),
+        TEXT("/Game/Yuling/M_Yuling.M_Yuling"),
+        TEXT("/Game/Detail/Materials/M_Spring.M_Spring"),
+        TEXT("/Game/Blockout/MI_Wind.MI_Wind"),
+        TEXT("/Game/Rangzhu/M_Pilgrim_Silk.M_Pilgrim_Silk"),
+        TEXT("/Game/Rangzhu/M_Pilgrim_Bronze.M_Pilgrim_Bronze"),
+        TEXT("/Game/Rangzhu/M_Pilgrim_Lacquer.M_Pilgrim_Lacquer"),
+        TEXT("/Game/Rangzhu/M_Ritual_Carving.M_Ritual_Carving"),
+        TEXT("/Game/Rangzhu/M_Ritual_Inlay.M_Ritual_Inlay"),
+    };
+    int32 Found=0,Requested=0;
+    for (const TCHAR* Path:Revealed)
+        if (auto* Mat=FindObject<UMaterialInterface>(nullptr,Path))
+        {
+            ++Found;
+            if (Mat->IsComplete() || Mat->IsCompiling()) continue;
+            Mat->CacheShaders(EMaterialShaderPrecompileMode::Background);
+            ++Requested;
+        }
+    UE_LOG(LogTemp,Display,TEXT("JC_LIUHEN resident=%d requested=%d ms=%.3f"),Found,Requested,
+        (FPlatformTime::Seconds()-Started)*1000.);
+}
+#endif
 
 void ACourtRunner::WarmPond()
 {
@@ -6011,16 +6158,22 @@ void ACourtRunner::TakeProof(float Dt)
         static const bool NoShots=FParse::Param(FCommandLine::Get(),TEXT("JinCiXiyinTiming"));
         static const bool Bank=FParse::Param(FCommandLine::Get(),TEXT("JinCiWantingStudy"));
         static const bool Strafe=FParse::Param(FCommandLine::Get(),TEXT("JinCiTingzhaoStudy"));
+        static const bool SouthBank=Strafe && FParse::Param(FCommandLine::Get(),TEXT("JinCiQiboStudy"));
         static const bool Steps=FParse::Param(FCommandLine::Get(),TEXT("JinCiChengjieStudy"));
         static const bool DoorRun=Steps && FParse::Param(FCommandLine::Get(),TEXT("JinCiChengjiePassage"));
         static const bool Straight=FParse::Param(FCommandLine::Get(),TEXT("JinCiChengjieBlocked"));
         static const bool Recover=FParse::Param(FCommandLine::Get(),TEXT("JinCiChengjieRescue"));
         static const bool Mouth=DoorRun && FParse::Param(FCommandLine::Get(),TEXT("JinCiJierongStudy"));
         static const bool DewRun=Mouth && FParse::Param(FCommandLine::Get(),TEXT("JinCiJiluStudy"));
+        static const bool TraceDew=DewRun && FParse::Param(FCommandLine::Get(),TEXT("JinCiLiuhenStudy"));
         static const bool Backward=Mouth && FParse::Param(FCommandLine::Get(),TEXT("JinCiWangshuiBack"));
         static const bool Beam=Mouth && FParse::Param(FCommandLine::Get(),TEXT("JinCiWangshuiBeam"));
         static const bool EastMouth=FParse::Param(FCommandLine::Get(),TEXT("JinCiJierongEast"));
-        const int Frame=TestInput++,Shot=Frame<330 ? 0 : Frame<450 ? 1 : 2;
+        // Optional high-water dwell for interactive (asynchronous) shader testing.
+        static const bool Dwell=TraceDew && FParse::Param(FCommandLine::Get(),TEXT("JinCiLiuhenApproach"));
+        const int Elapsed=TestInput++;
+        const int Frame=Dwell && Elapsed ? FMath::Max(1,Elapsed-240) : Elapsed;
+        const int Shot=Frame<330 ? 0 : Frame<450 ? 1 : 2;
         const int Step=Frame-(Shot==0 ? 0 : Shot==1 ? 330 : 450),I=Step-30;
         auto* PC=CastChecked<APlayerController>(Controller);
         if (Frame>=720)
@@ -6040,17 +6193,19 @@ void ACourtRunner::TakeProof(float Dt)
                 Bells[1].Clean(100);
                 Sync();
             }
-            const auto P=DewRun ? FVector(-3370.,Shot==2 ? 330. : 0.,249.)
+            const auto P=SouthBank && !Shot ? FVector(-3380.,-1850.,249.)
+                : DewRun ? FVector(-3370.,Shot==2 ? 330. : 0.,249.)
                 : Mouth && Shot==2 ? FVector(EastMouth ? 3440. : -3440.,0.,249.)
                 : DoorRun && !Shot ? FVector(-4210.,0.,509.) : Shot!=2 ? FVector(-3380.,2700.,249.)
                 : Steps ? FVector(-3483.,1200.,249.) : FVector(Strafe ? -3380. : -3110.,1850.,249.);
-            const FRotator R(0.,Mouth && Shot==2 ? (EastMouth ? 90. : 180.) : DoorRun && !Shot ? (Backward ? 180. : 0.) : Shot==2 && !Steps ? 90. : -90.,0.);
+            const FRotator R(0.,SouthBank && !Shot ? 90. : Mouth && Shot==2 ? (EastMouth ? 90. : 180.) : DoorRun && !Shot ? (Backward ? 180. : 0.) : Shot==2 && !Steps ? 90. : -90.,0.);
             PC->SetViewTarget(this);
             SetActorLocationAndRotation(P,R,false,nullptr,ETeleportType::TeleportPhysics);
             GetCharacterMovement()->StopMovementImmediately();
             PC->SetControlRotation(FRotator(-17.,R.Yaw,0.));
             if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=Shot!=1;
-            if (Shot==1 && DewRun) ArtCamera({-2940.,-135.,109.},{-2140.,35.,6.},63.);
+            if (Shot==1 && SouthBank) ArtCamera({-3215.,-2080.,322.},{-2760.,-1790.,117.},65.);
+            else if (Shot==1 && DewRun) ArtCamera({-2940.,-135.,109.},{-2140.,35.,6.},63.);
             else if (Shot==1 && Beam) ArtCamera({-3680.,-1410.,770.},{-3300.,-1930.,842.},63.);
             else if (Shot==1 && Mouth) ArtCamera({-3530.,-330.,340.},{-3030.,50.,104.},65.);
             else if (Shot==1 && DoorRun) ArtCamera({-2890.,-780.,390.},{-3600.,-214.,310.},63.);
@@ -6068,19 +6223,25 @@ void ACourtRunner::TakeProof(float Dt)
             }
             return;
         }
-        if (!Shot && !DoorRun && I<37)
+        if (!Shot && !SouthBank && !DoorRun && I<37)
             PC->SetControlRotation(FRotator(-17.,-125.+35.*FMath::SmoothStep(0.,35.,double(I)),0.));
         if (Shot==1)
         {
             const double T=FMath::SmoothStep(0.,89.,double(I));
-            const FVector Eye=DewRun ? FVector(-2940.+490.*T,-135.+258.*T,109.-56.*T)
+            // Cross the coping before following the retreating water, keeping
+            // the ashlar face in view instead of looking through the pavement.
+            const double Pan=SouthBank ? FMath::SmoothStep(12.,43.,double(I)) : 0.;
+            const double Draw=SouthBank ? FMath::SmoothStep(30.,65.,double(I)) : 0.;
+            const FVector Eye=SouthBank ? FVector(-3215.+704.*Pan,-2080.+361.*T,322.-109.*T)
+                : DewRun ? FVector(-2940.+490.*T,-135.+258.*T,109.-56.*T)
                 : Beam ? FVector(-3680.+760.*T,-1410.-160.*T,770.+238.*T)
                 : Mouth ? FVector(-3530.+160.*T,-330.+520.*T,340.+85.*T)
                 : DoorRun ? FVector(-2890.-97.*T,-780.+655.*T,390.+83.*T)
                 : Steps ? FVector(-3520.+389.*T,920.-299.*T,251.+104.*T)
                 : Bank ? FVector(-2700.,1800.+422.*T,212.-109.*T)
                                    : FVector(-3420.,2130.-319.*T,240.);
-            const FVector Aim=DewRun ? FVector(-2140.+380.*T,35.-101.*T,6.)
+            const FVector Aim=SouthBank ? FVector(-2760.-172.*Pan,-1790.+364.*T,117.-762.*Draw)
+                : DewRun ? FVector(-2140.+380.*T,35.-101.*T,6.)
                 : Beam ? FVector(-3500.+400.*T,-1930.-90.*T,842.+58.*T)
                 : Mouth ? FVector(-3030.,50.-125.*T,104.-55.*T)
                 : DoorRun ? FVector(-3600.,-214.+206.*T,310.)
@@ -6100,7 +6261,14 @@ void ACourtRunner::TakeProof(float Dt)
             if (I==Down || I==Up)
                 PC->InputKey(FInputKeyEventArgs::CreateSimulated(Button,I==Down ? IE_Pressed : IE_Released,I==Down ? 1.f : 0.f));
         };
-        if (DewRun && !Shot)
+        if (SouthBank && !Shot)
+        {
+            Key(EKeys::A,26,42);
+            Key(EKeys::D,62,78);
+            Key(EKeys::W,92,137);
+            Key(EKeys::E,148,149);
+        }
+        else if (DewRun && !Shot)
         {
             if (I==15) Apply(Progress,PondAction::NorthWinch);
             Key(EKeys::W,137,296);
@@ -6109,7 +6277,9 @@ void ACourtRunner::TakeProof(float Dt)
         {
             Key(Backward ? EKeys::S : EKeys::W,36,82);
             Key(Backward ? EKeys::D : EKeys::A,91,137);
-            Key(EKeys::E,148,149);
+            static const bool WestHold=NoShots && Mouth && FParse::Param(FCommandLine::Get(),TEXT("JinCiFengjinWest"));
+            if (WestHold) Key(EKeys::E,128,135);
+            else Key(EKeys::E,148,149);
         }
         else if (!Shot)
         {
@@ -6122,6 +6292,7 @@ void ACourtRunner::TakeProof(float Dt)
             {
                 Key(EKeys::D,20,36);
                 Key(EKeys::S,55,202);
+                if (TraceDew) Key(EKeys::S,206,228);
             }
             else if (Mouth)
             {
@@ -6150,6 +6321,10 @@ void ACourtRunner::TakeProof(float Dt)
         }
         const auto P=GetActorLocation();
         const int Index=I+(Shot==0 ? 0 : Shot==1 ? 300 : 390);
+        if (TraceDew)
+            UE_LOG(LogTemp,Display,TEXT("JC_LIUHEN_RUN i=%d bronze=%.3f rest=%d light=%.3f cue=[%s]"),
+                Index,WetLotus && LotusBronze.IsValid() ? LotusBronze->K2_GetScalarParameterValue(TEXT("Waterline")) : -9999.f,
+                int(LotusRest),LotusLight,*LotusCue(PC->GetControlRotation().Yaw));
         if (DewRun)
             UE_LOG(LogTemp,Display,TEXT("JC_JILU_RUN i=%d tide=%.3f stone=%.3f dry=%d"),
                 Index,WaterLilies.IsValid() ? WaterLilies->GetComponentLocation().Z : -9999.,
@@ -6457,7 +6632,12 @@ void ACourtRunner::TakeProof(float Dt)
         static const bool BellStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiYulingStudy"));
         static const bool NoShots=FParse::Param(FCommandLine::Get(),TEXT("JinCiLinglanKeys")) ||
             FParse::Param(FCommandLine::Get(),TEXT("JinCiYulingKeys"));
-        const int Frames=BellStudy ? 570 : 450;
+        static const bool NorthStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiBeiyinStudy"));
+        static const bool Overshoot=NorthStudy && !BellStudy && NoShots && FParse::Param(FCommandLine::Get(),TEXT("JinCiBeiyinRecover"));
+        static const bool RibbonStudy=NorthStudy && FParse::Param(FCommandLine::Get(),TEXT("JinCiFengjinStudy"));
+        static const bool Hold=RibbonStudy && NoShots && FParse::Param(FCommandLine::Get(),TEXT("JinCiFengjinHold"));
+        static const bool Release=RibbonStudy && NoShots && FParse::Param(FCommandLine::Get(),TEXT("JinCiFengjinRelease"));
+        const int Frames=BellStudy ? 570 : Overshoot ? 492 : 450;
         const int Frame=TestInput++,I=Frame-30;
         auto* PC=CastChecked<APlayerController>(Controller);
         if (I>=Frames)
@@ -6479,7 +6659,7 @@ void ACourtRunner::TakeProof(float Dt)
             PC->SetControlRotation(FRotator(-20.,90.,0.));
         }
         if (I<0) return;
-        if (!BellStudy && I>=270 && I<360)
+        if (!BellStudy && !Overshoot && I>=270 && I<360)
         {
             if (I==270)
             {
@@ -6517,8 +6697,11 @@ void ACourtRunner::TakeProof(float Dt)
                     PC->InputKey(FInputKeyEventArgs::CreateSimulated(K,I==Start ? IE_Pressed : IE_Released,
                         I==Start ? 1.f : 0.f));
             };
-            Key(EKeys::W,3,87);
-            Key(EKeys::E,98,99);
+            Key(EKeys::W,3,Overshoot ? 106 : 87);
+            if (Overshoot) Key(EKeys::S,113,129);
+            const int Delay=Overshoot ? 42 : 0;
+            if (Hold || Release) Key(EKeys::E,78,Hold ? 85 : 79);
+            if (!Hold) Key(EKeys::E,98+Delay,99+Delay);
             if (BellStudy)
             {
                 Key(EKeys::W,193,208);
@@ -6531,11 +6714,16 @@ void ACourtRunner::TakeProof(float Dt)
             }
             else
             {
-                Key(EKeys::W,193,254);
-                Key(EKeys::E,375,376);
+                Key(EKeys::W,193+Delay,254+Delay);
+                Key(EKeys::E,375+Delay,376+Delay);
             }
         }
         const auto P=GetActorLocation();
+        if (RibbonStudy && I<145)
+            UE_LOG(LogTemp,Display,TEXT("JC_FENGJIN_RUN i=%d held=%d pending=%d up=%d"),
+                I,int(PC->IsInputKeyDown(EKeys::E)),WindHold.Site,int(Nearby()==Action::Up));
+        if (NorthStudy && I<145)
+            UE_LOG(LogTemp,Display,TEXT("JC_BEIYIN_RUN i=%d cue=[%s]"),I,*LotusCue(PC->GetControlRotation().Yaw));
         UE_LOG(LogTemp,Display,TEXT("JC_LINGLAN_RUN i=%d x=%.2f y=%.2f z=%.2f floor=%d gust=%d gallery=%d goal=[%s] prompt=[%s]"),
             I,P.X,P.Y,P.Z,int(GetCharacterMovement()->IsMovingOnGround()),int(InGust),int(IsValid(Gallery)),*Objective(),*Prompt());
         if (BellStudy)
@@ -10495,7 +10683,10 @@ void ACourtHUD::DrawHUD()
     if (Fork)
     {
         using namespace BridgeGuide;
-        Text(TEXT("鱼沼飞梁    /    桥心三岔"),W-362,34,Jade);
+        const double Yaw=PlayerOwner->PlayerCameraManager->GetCameraRotation().Yaw;
+        const FString Cue=R->LotusCue(Yaw);
+        Text(Cue.IsEmpty() ? TEXT("鱼沼飞梁    /    桥心三岔") : TEXT("桥心三岔"),W-362,34,Jade);
+        if (!Cue.IsEmpty()) Text(Cue,W-147,34,R->LotusRest ? Jade : Gold,1.07f,true);
 #if !UE_BUILD_SHIPPING
         const int32 Mask=int(R->Progress.HasWedge)+2*int(R->Progress.PillarReady);
         if (Mask!=LastBridgeMask && (R->Capturing || R->FixedView))
@@ -10504,7 +10695,6 @@ void ACourtHUD::DrawHUD()
             LastBridgeMask=Mask;
         }
 #endif
-        const double Yaw=PlayerOwner->PlayerCameraManager->GetCameraRotation().Yaw;
         auto Row=[&](Way Path,float Y,const TCHAR* Label,const TCHAR* Note)
         {
             const auto D=Needle(Path,At.X,At.Y,Yaw);

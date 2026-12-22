@@ -4,6 +4,27 @@
 int main()
 {
     using namespace JinCi::Xiyin;
+    assert(SouthGuide(-3380,-1850,242,90).Key==0);
+    assert(SouthGuide(-3380,-1850,242,-90).Key==4);
+    assert(SouthGuide(-3126,-1850,242,90).Key==2);
+    assert(SouthGuide(-3380,-910,242,90).State==Leg::None);
+    assert(SouthGuide(-3380,-2951,242,90).State==Leg::None);
+    assert(SouthGuide(-3380,-1850,920,90).State==Leg::None);
+    for (int A=-180; A<180; ++A)
+    for (int X=-3670; X<=-3000; X+=10)
+    for (int Y=-2950; Y< -910; Y+=85)
+    {
+        const auto H=SouthGuide(X,Y,242,A);
+        if (H.Key<0) { assert(H.State==Leg::Align); continue; }
+        const double R=(A+45.*H.Key)*.017453292519943295;
+        if (H.State==Leg::Centre) assert((-3345.-X)*std::cos(R)>0.);
+        else
+        {
+            assert(H.State==Leg::Follow && std::sin(R)>.65);
+            const double End=X+(-910.-Y)*std::cos(R)/std::sin(R);
+            assert(End>=-3420.001 && End<=-3269.999 && std::abs(End+3210.)<240.);
+        }
+    }
     assert(Guide(-3370,2700,242,-90).Key==0);
     assert(Guide(-3370,2700,242,90).Key==4);
     assert(Guide(-3100,1400,242,90).Key==2);
@@ -23,6 +44,10 @@ int main()
     assert(WaterSide(-3110,1850,242,180)==4);
     assert(WaterSide(-3110,1850,242,0)==0);
     assert(WaterSide(-2999,1850,242,0)==-1);
+    assert(BankStation(-2951,true)==-2951 && BankStation(-2950,true)==2950);
+    assert(BankStation(-705,true)==-705 && BankStation(-706,true)==706);
+    assert(BankStation(-1850,false)==-1850 && BankStation(1850,true)==1850);
+    assert(WaterSide(-3110,BankStation(-1850,true),242,90)==6);
     assert(WaterSide(-3500,1850,242,0)==-1);
     assert(WaterSide(-3110,Edge,242,0)==-1);
     assert(WaterSide(-3110,2951,242,0)==-1);

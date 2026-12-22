@@ -2,6 +2,72 @@
 
 打开 `/Game/Maps/L_JinCi_Surface`。在内容浏览器的 `Courtyard` 下查看 Geometry、Materials、Textures。材质和贴图均已存入 UE 资源包，试玩不需要 Blender、Python 或 Saved 中的缓存。原始白盒、第一版建筑地图和展示用 .blend 与 .glb 保持原样。
 
+## 1.257 砌波 · 西岸回波与南段引路
+
+沿[晋祠鱼沼的石岸和庭廊](Detail.md#实景依据与关卡取舍)观察，近岸的石缝和草叶、稍远的树影、对岸朱柱应能同时辨认。上一轮西风眼的玩家视角里，石岸与开阔水面之间有一片变化很小的暗绿。原有板石回波在近岸两米左右减弱，池中风浪在离岸约三米处已经淡出。
+
+[砌波](../Tools/qibo.py)沿用石缝位置、风浪法线、荷叶遮挡和庭廊倒影。入射波和回波方向、间距不同。靠近石岸时压暗水线，避开草叶后再加入偏暖的浅水色和随法线变化的碎光。范围仅在西岸两段，向桥口、转角、池心和低水位淡出。用离岸距离和水位近似深浅，保留原先的岸线烘焙。没有新增反射相机或角色镜像。
+
+静水和波纹两份材质各复用原五张纹理。沿用 `/Game/Tingzhao` 的烘焙配置，新增 `Qibo` 子目录。只有两份材质都能加载才会启用，否则整对回到汀照。实际游玩沿用常驻波纹材质，水阶仍使用原本的独立材质。开发参数 `-JinCiOldQibo` 可对照上一版。
+
+**南侧回盘**　首次实测从西岸南侧向北看，按 A 靠水，右上角和深水提示都指向左侧。[西岸引路](../Source/JinCi/Xiyin.h)现在先提示离开水边。回到安全石道后，按当前镜头方向检查直行能否进入风眼范围。深水提示随视角转动，向水边走仍然显示，沿石道远离水面则收起。南北两段共用临水波纹的触发和复位距离，沿岸坐标保持角色当前的正负号。
+
+### 砌波复测
+
+沿用 UE 5.9 Mac Development 和已安装 NumPy、Pillow 的 Python。仓库包含材质。以下命令回读现有资源，缺少材质时先将 `-JinCiQiboCheck` 换成 `-JinCiQiboApply` 生成，再重新回读。每次复测用新的标签。
+
+```sh
+ed="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+"$ed" "$PWD/JinCi.uproject" -JinCiDetail -run=pythonscript -script="$PWD/Tools/yingbo_import.py" \
+  -JinCiQiboCheck -unattended -nullrhi -nosound -nop4 -NoShaderCompile -NoLiveCoding -UserDir=Saved/Qibo/Read01
+for mode in keys views timing; do
+  bash Tools/yinpu_study.sh --qibo "West01_$mode" "$mode" || break
+  python3 -B Tools/qibo_check.py "Saved/Qibo/West01_$mode" "$mode" || break
+done
+```
+
+两版各 630 帧。南段横移的波心原先偏离玩家 258.58 厘米，现在波心与玩家的沿岸坐标均为 −1850 厘米。北段复走时为 1850 厘米。两次乘风分别在第 217、628 帧着地。第 300 至 389 帧为独立观察镜头，退水加速，水位从 125 降到 −830 厘米。第 352 和 385 帧用 RGB 单通道差值大于 8 检查，未发现残留水纹。
+
+本机 1280 × 800 关闭截图，四轮依次运行旧、新、新、旧版。石道步行中位帧耗为 12.99、13.64、13.58、13.67 毫秒，临水近景 GPU 中位耗时为 11.57、12.51、12.52、12.33 毫秒。新版近景增加了着色开销。未测其他平台和发行包。
+
+## 1.254 留痕 · 莲纹湿铜与返回区
+
+在精细地图 `/Game/Maps/L_JinCi_Detail` 里，从献殿一侧走向圣母殿。原有[晋祠实景资料](Detail.md#实景依据与关卡取舍)用于核对水系和桥身环境。铜莲、机关退水和返回点属于关卡设计。
+
+[铜莲材质脚本](../Tools/guilian_import.py)沿用归莲的三次纹理采样、铜绿和锤纹。水位降低时，凸起的铜筋和莲子先显出较干的表面，凹处保留深色湿斑。以花瓣上距中心 240 厘米处的磨亮铜痕提示返回区边界。保留原来的停步确认亮纹。湿痕由高度、粗糙度纹理和当前水位推算，重复读档时能重现，不模拟逐滴流动。
+
+[飞梁](../Source/JinCi/Fengsui.cpp)的 Metal 槽与浮雕共用[新材质](../Content/Jilu/M_LiuhenBronze.uasset)的一个动态实例。水位沿用[桥面石材](#1253-积露--飞梁石缝与西桥口)的更新时机。范围限于莲座，三条岔路的铜标不沾湿。网格、碰撞、通路与存档格式保持原样。开发版 `-JinCiOldLiuhen` 可切回 1.253。
+
+### 退水时的材质准备
+
+Mac 开发版的固定画质回放关闭了异步着色器编译。桥身、渠口和门前装饰随水位分批显露，首次可见时可能让游戏线程等待编译。用进程采样核对到 UE 的着色器工作线程循环中有约 100 毫秒的等待。同步模式只在第零帧、初次生成庭院时检查相关的 22 个材质路径，使用已有资源准备着色器，不读入缺失资源。开销可能移到首帧，要连同启动段一起看。
+
+默认异步模式保持引擎原有的调度。试验中在游戏运行时重新缓存材质，Metal 在绑定统一缓冲区时触发资源释放断言，已移除这条路径。用 `async` 在同一高水位多停留 240 帧，核对默认模式和对照版都没有主动重新缓存。该组的启动段与 `timing` 不等长，帧耗只在各自组内比较。打包版不编入此项材质准备逻辑。
+
+### 复核莲座和返回提示
+
+在工程根目录运行。缺少新材质时先用 `-JinCiLiuhenApply` 创建，再以 `-JinCiLiuhenCheck` 启动独立进程只读检查。每次复测都换用新标签，分析依赖沿用 NumPy 和 Pillow。
+
+```bash
+ed="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+"$ed" "$PWD/JinCi.uproject" -JinCiDetail -run=pythonscript -script="$PWD/Tools/guilian_import.py" -JinCiLiuhenCheck -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+for mode in keys views timing async; do
+    bash Tools/yinpu_study.sh --liuhen "Lotus_$mode" "$mode" || break
+    python3 -B Tools/liuhen_check.py "Saved/Liuhen/Lotus_$mode" "$mode" || break
+done
+```
+
+### 实机复查记录
+
+UE 5.9 Mac Development，精细地图，1280 × 800，固定每秒 30 个模拟步。西阶用测试事件拉动北绞盘，退水由游戏推进 3.5 秒。前后各 630 帧，水面和铜材质水位最大偏差 0.001 厘米。第 10 帧的高水位对照和第 140、200 帧的石阶与桥面没有明显差异。第 25 帧可见水下桥面色调短暂变化。走到第 299 帧，莲瓣和外缘有深浅不一的湿色，铜筋保留亮部。两版的键鼠轨迹、落脚高度和返回点启用时机一致。
+
+- 面向圣母殿时，停在莲心以西 256.55 厘米处。外圈看起来已经踩到，实际上还差 16.55 厘米。此时显示“返回区 0.2 m · 按 W”，不亮确认纹。
+- 背向桥心时，提示按 S 前进 2.7 米。进入范围后提示停步，第 622 帧启用返回点，确认纹随之亮起。测试过程中只触发一次，没有自动代按保存键。
+
+无截图计时交替跑旧、新、新、旧四次，每次对齐 389 帧。同步回放旧版两轮各有 9 帧超过 90 毫秒，最长 104.29 和 104.20 毫秒。新版两轮最长 21.67 和 22.22 毫秒。新版预先提交任务耗时约 11 毫秒，含启动的前段耗时分别为 16.27 和 16.33 秒，对照为 16.15 和 15.17 秒，未确认总启动时间有改善。
+
+默认异步模式另跑四次，两版在对齐段内均没有超过 40 毫秒的帧。退水时新版第 95 百分位为 20.62 和 20.39 毫秒，对照为 20.30 和 20.08 毫秒。同步回放的改善不能外推到普通游戏帧率、其他平台或打包版本。
+
 ## 1.253 积露 · 飞梁石缝与西桥口
 
 从献殿一侧望向圣母殿，退水后沿石阶走上鱼沼飞梁。原[余润](#197-余润--飞梁退水)已有潮线、湿色和掠射反光。复看西阶的退水镜头，水面落下时桥面明暗较均匀，远处的石缝很快就看不清。以[原有庭院和水系参考](Detail.md#实景依据与关卡取舍)为背景，保留本作机关水位与铺设尺度。
