@@ -76,14 +76,14 @@ def views(base):
     print('PASS continuous run, bronze, lotus activation and return')
 
 
-def timing(base):
+def timing(base,*,keep_lotus=False,point='fork'):
     from yuyin_check import read_capture
     cameras={}
     print('Run, camera Z (cm), frame median / P95 / GPU median (ms)')
     for name in ('Base01','New02','New03','Base04'):
         active=name.startswith('New')
-        log=read(base,name,active)
-        require('JC_BENCH point=fork open=1 input=0 save=0' in log and
+        log=read(base,name,keep_lotus or active)
+        require(f'JC_BENCH point={point} open=1 input=0 save=0' in log and
                 '-benchmark' not in log and 'Tracing Screenshot' not in log,'not real time')
         cols,rows=read_capture(log,user_dir=base/name)
         idx=[cols.index(k) for k in ('FrameTime','GPUTime','View/PosX','View/PosY','View/PosZ')]
@@ -94,7 +94,7 @@ def timing(base):
         print(name,*(round(float(v),2) for v in (anchor[2],np.median(data[:,0]),
               np.sort(data[:,0])[151],np.median(data[:,1]))))
     require(np.allclose(cameras[True][:2],cameras[False][:2],atol=1,rtol=0) and
-            abs(cameras[True][2]-cameras[False][2])<17.,'unexpected camera divergence')
+            abs(cameras[True][2]-cameras[False][2])<(1. if keep_lotus else 17.),'unexpected camera divergence')
 
 
 if __name__=='__main__':

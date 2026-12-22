@@ -189,6 +189,10 @@ private:
     void InstallWindSigns(FVector SouthEye,FVector UpperEye);
     TWeakObjectPtr<UPrimitiveComponent> BridgeInlays;
     void InstallBridgeInlays();
+    void InstallLinglan();
+    TWeakObjectPtr<UPrimitiveComponent> UpperRail;
+    void InstallLanlian();
+    TWeakObjectPtr<UPrimitiveComponent> RailCaps;
     void InstallLotusRelief(UStaticMeshComponent* Deck);
     void InstallLotusSupport();
     TWeakObjectPtr<UPrimitiveComponent> LotusRelief;

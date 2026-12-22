@@ -763,6 +763,11 @@ def inspect_grove(name, log, *, legacy=False, travel=False):
     keys = [f"{i}_{j}" for i in range(3) for j in range(2)]
     expected = [f"JC_BAIXI tile={k} tips=M_BaixiTips shade=SM_BaixiShade_{k} collision=0 old=0"
                 for k in keys]
+    if 'JC_LINGLAN_GROVE ' in log:
+        require(not legacy and '-JinCiOldLinglan' not in log and
+                log.count('JC_LINGLAN_GROVE visible=SM_Linglan shade=SM_LinglanShade')==1,
+                f"{name} 高台柏树或投影装配异常")
+        expected[-1]=expected[-1].replace('SM_BaixiShade_2_1','SM_LinglanShade')
     rows = re.findall(r"\bJC_BAIXI [^\r\n]+",log)
     require(not rows if legacy else sorted(rows)==expected, f"{name} 柏林分区、材质或碰撞异常")
     border = [f"JC_XIUZHI tile={k} collision=0 shadow={int(not k.startswith('Ridge_'))} old=0"

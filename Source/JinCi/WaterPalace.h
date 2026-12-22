@@ -59,6 +59,7 @@ private:
     void Room(int Floor,int HalfX,int HalfY);
     void Balcony(FVector Center,float Height);
     void LightDescent();
+    void DressDescent();
     void BuildShrine();
     void BuildCanal(UMaterialInterface* WetStone);
     // Only the entrance belongs to the pond. The markers stay with the puzzle.

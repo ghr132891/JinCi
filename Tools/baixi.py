@@ -15,6 +15,7 @@ import grove_source as g
 flags=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
 langbai='--langbai' in flags
 zhongbai=flags==['--zhongbai']
+linglan=flags==['--linglan']
 yinlin='--yinlin' in flags
 cengbai='--cengbai' in flags
 assert not (cengbai and yinlin)
@@ -29,6 +30,8 @@ if langbai:
     out=root/'Saved/Langbai/mesh'
 if zhongbai:
     out=root/'Saved/Zhongbai/mesh'
+if linglan:
+    out=root/'Saved/Linglan/mesh'
 out.mkdir(parents=True,exist_ok=True)
 bpy.ops.object.select_all(action='DESELECT')
 manifest={}
@@ -307,13 +310,37 @@ for key,pieces in sorted(g.groups.items()):
             sector=0 if abs(y)<3500 else 1 if x<-3740 else 2
             live=sectors[sector]
             counts[sector]+=1
+        if linglan:
+            start_live,start_shade=len(live.verts),len(shade.verts)
         wood_count+=wood(p,q,live,shade)
         leaves=np.flatnonzero(g.materials[q])+q.start
         assert len(leaves)==768 and np.all(leaves[1::2]==leaves[::2]+1)
         for face in leaves[::2]:
             sprout(live,shade,face,cezhi and sector==0)
             shoots+=1
+        if linglan and key=='Court_2_1':
+            # Match the trunk base, not an ordinal in the source mesh.
+            root_ue=g.points[p.start:p.start+9].mean(axis=0)*(1,-1,1)
+            if np.linalg.norm(root_ue-(3738.,2177.,148.))<3.:
+                for batch,first in ((live,start_live),(shade,start_shade)):
+                    delta=V((480.,-1540.,0.))
+                    batch.verts[first:]=[V(v)+delta for v in batch.verts[first:]]
+                print('JC_LINGLAN_ROOT',root_ue,flush=True)
     suffix=key[6:]
+    if linglan:
+        # Generate all preceding sprays to preserve their random sequence.
+        if suffix!='2_1': continue
+        assert len(pieces)==10
+        for batch,shadow,n in ((live,False,'SM_Linglan'),(shade,True,'SM_LinglanShade')):
+            v=np.asarray(batch.verts)*(1,-1,1)
+            overlap=(v[:,0]>=1500)&(v[:,0]<=3980)&(v[:,1]>=1780)&(v[:,1]<=2880)
+            assert not overlap.any(),(n,int(overlap.sum()))
+            count=batch.export(n,shadow)
+            assert count==(18740 if shadow else 73460)
+            manifest[n]=dict(trees=10,triangles=count,slots=['Bark'] if shadow else ['Bark','Spray'],
+                             bounds=[v.min(axis=0).tolist(),v.max(axis=0).tolist()])
+            print('JC_LINGLAN_BAKE',n,manifest[n],flush=True)
+        continue
     if west:
         assert sum(counts)==len(pieces) and min(counts)>0
         for i,part in enumerate(sectors):
@@ -330,6 +357,10 @@ for key,pieces in sorted(g.groups.items()):
     dark=shade.export('SM_BaixiShade_'+suffix,True)
     manifest[suffix]=dict(trees=len(pieces),shoots=shoots,wood=wood_count,visible=bright,shade=dark)
     print('JC_BAIXI_BAKE',suffix,manifest[suffix],flush=True)
-assert len(manifest)==(1 if zhongbai else 4 if yinlin else 2 if langbai or dongbai or yunbai or cezhi else 6)
-assert sum(x['trees'] for x in manifest.values())==(7 if zhongbai else 12 if langbai else 63 if dongbai else 18 if yunbai else 8 if cezhi else 33 if west else 71)
-(out/('parts.json' if zhongbai or langbai or dongbai or yunbai or west else 'tiles.json')).write_text(json.dumps(manifest,indent=2)+'\n')
+if linglan:
+    assert len(manifest)==2
+    (out/'parts.json').write_text(json.dumps(manifest,indent=2)+'\n')
+else:
+    assert len(manifest)==(1 if zhongbai else 4 if yinlin else 2 if langbai or dongbai or yunbai or cezhi else 6)
+    assert sum(x['trees'] for x in manifest.values())==(7 if zhongbai else 12 if langbai else 63 if dongbai else 18 if yunbai else 8 if cezhi else 33 if west else 71)
+    (out/('parts.json' if zhongbai or langbai or dongbai or yunbai or west else 'tiles.json')).write_text(json.dumps(manifest,indent=2)+'\n')

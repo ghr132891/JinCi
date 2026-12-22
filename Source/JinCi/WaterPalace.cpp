@@ -1,4 +1,5 @@
 #include "WaterPalace.h"
+#include "GardenEdition.h"
 #include "Undercurrent.h"
 #include "Engine/PointLight.h"
 #include "Engine/World.h"
@@ -721,7 +722,11 @@ void AWaterPalace::Build(bool GuideDescent,bool AlignCanal,UMaterialInterface* W
     AlignedCanal=AlignCanal;
     BuildShrine();
     BuildCanal(WetStone);
-    if (GuideDescent) LightDescent();
+    if (GuideDescent)
+    {
+        LightDescent();
+        if (JinCiGarden::Variant().Xiejie) DressDescent();
+    }
     BuildingFloor=2;
     BuildGallery();
     BuildingFloor=3;

@@ -41,6 +41,16 @@
 | 湿印 石阶湿脚印 出水脚印 | 查找高水位返阶的脚底落点、踏面裁切与鞋底水迹材质 | `Art/Detail.md#1.208 湿印 · 鱼沼返阶` `Source/JinCi/Shiyin.cpp` `Tools/shiyin_import.py` | 内部 |
 | 返阶提示 重新靠水 上岸提示 | 核对离开深水、上岸与折返警告的切换条件 | `Source/JinCi/Shiyin.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_pond.cpp` | 内部 |
 | 湿印复测 上岸复拍 | 同机位验证东阶、西阶、慢行和折返的脚印、提示及帧耗 | `Tools/shiyin_study.sh` `Tools/shiyin_check.py` | 内部 |
+| 翎栏建模 高梁木栏 双菱格 | 确认上层木台尺寸、栏柱、铜帽和实机装配 | `Art/Detail.md#1.234 翎栏 · 北风眼到上层木台` `Tools/jinci_art.py` `Source/JinCi/Fengsui.cpp` | 内部 |
+| 高台柏树 穿模净空 树影避让 | 定位东侧柏树，复核树身、投影和风动权重，导入并读回两件资产 | `Tools/baixi.py` `Tools/linglan_fbx.py` `Tools/linglan_import.py` | 内部 |
+| 北臂登梁 北风眼方向 木台入口 | 核对出发与返程的按键、上层木台边界和风铃交互优先级 | `Source/JinCi/Linglan.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_linglan.cpp` | 内部 |
+| 翎栏复测 乘风登台 | 复测北风眼起飞、落地、拓印提示、进入梁廊和机位帧耗 | `Tools/guilian_study.sh` `Tools/linglan_check.py` `Tools/check_playtest.py` | 内部 |
+| 楔阶建模 水宫阶边石 石隙短蕨 | 查找石阶尺寸、铜楔双水纹、石缝苔垫和短蕨制作 | `Art/Detail.md#1.233 楔阶 · 水宫石阶与折返` `Tools/build_court.py` `Source/JinCi/Fengsui.cpp` | 内部 |
+| 水宫下阶 返桥上阶 前殿往返 | 核对离开桥心后的键鼠提示、阶边余量和前殿目标交接 | `Source/JinCi/Xiejie.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_xiejie.cpp` | 内部 |
+| 楔阶复测 水宫门口帧耗 | 核对既有石灯、阶边装配、来回路径和入口机位帧耗 | `Source/JinCi/WaterPalace.cpp` `Tools/guilian_study.sh` `Tools/xiejie_check.py` | 内部 |
+| 栏莲建模 飞梁铜饰 覆莲柱帽 | 对照原朱栏的开间和标高，复查柱帽、钉花和退水显隐 | `Art/Detail.md#1.232 栏莲 · 飞梁铜饰与桥心按键` `Tools/yuzhao.py` `Source/JinCi/Fengsui.cpp` | 内部 |
+| 桥心按键 三路方向 莲心选路 | 按镜头计算出口按键，检查栏角余量、回中和转向条件 | `Source/JinCi/Lanlian.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_lanlian.cpp` | 内部 |
+| 栏莲复测 三路离桥 | 复查同机位铜饰、三向离桥、归莲存档和桥心帧耗 | `Tools/guilian_study.sh` `Tools/lanlian_check.py` `Tools/guilian_check.py` | 内部 |
 | 池痕浅水 柱脚倒影 退水石座 | 复查柱脚残水分布、局部反射与六次材质采样 | `Art/Surfaces.md#1.231 池痕 · 鱼沼柱脚浅水与过柱方向` `Tools/chihen.py` `Tools/zemai_import.py` | 内部 |
 | 穿过柱间 桥下出口 柱间方向 | 核对显示石座和实际碰撞之间的通行区、方向提示和过柱路径 | `Source/JinCi/Chihen.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_chihen.cpp` | 内部 |
 | 池痕复测 浅水导入 柱脚帧耗 | 读回材质并复测两种穿柱方向、足迹、取拓和返桥 | `Tools/nizong_import.py` `Tools/nizong_study.sh` `Tools/chihen_check.py` | 内部 |

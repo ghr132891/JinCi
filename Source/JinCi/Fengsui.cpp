@@ -1,4 +1,5 @@
 #include "Court.h"
+#include "WaterPalace.h"
 #include "BridgeGuide.h"
 #include "GardenEdition.h"
 #include "GardenLife.h"
@@ -1545,5 +1546,376 @@ void ACourtRunner::InstallLiangcai(UStaticMeshComponent* Frame,int Side)
     UE_LOG(LogTemp,Display,TEXT("JC_LIANGCAI side=%d tris=%d bottom=%.1f top=%.1f invalid=%d collision=%d shadow=%d"),
         Side,Trim.S.ProcIndexBuffer.Num()/3,Origin.Z+Trim.S.SectionLocalBox.Min.Z,
         Origin.Z+Trim.S.SectionLocalBox.Max.Z,Invalid,int(Part->GetCollisionEnabled()),int(Part->CastShadow));
+#endif
+}
+
+// A chased bronze sleeve fits over the existing octagonal cap. Keep the
+// lotus crown below high water and inside the width of the stone plinth.
+void ACourtRunner::InstallLanlian()
+{
+    using namespace WindEye;
+    auto* Finish=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Fengsui/M_Fengsui.M_Fengsui"));
+    if (!Finish) return;
+    FWeave G;
+    const FLinearColor Fleck(.55f,.303f,.091f),Shadow(.062f,.038f,.018f),
+        Jade(.037f,.149f,.126f),Oxide(.036f,.072f,.059f),Brass(.32f,.151f,.043f);
+    struct FCast { double Z,R,Relief; FLinearColor Tint; };
+    const FCast Moulding[]={
+        {101.6,15.8,0.,Shadow},{102.4,17.35,.35,Brass},{103.8,17.75,.54,Fleck},
+        {104.5,17.65,.37,Brass},{105.2,16.9,.36,Shadow},{106.9,14.8,1.3,Brass},
+        {109.4,12.4,2.5,Jade},{112.4,10.3,2.9,Jade},{114.1,10.1,1.6,Oxide},
+        {115.1,10.3,.1,Fleck},{116.3,9.7,.1,Shadow},{118.4,8.6,.85,Brass},
+        {120.4,6.8,1.12,Fleck},{122.1,4.3,.68,Brass},{123.2,1.7,.17,Fleck},
+        {123.3,.04,0.,Brass}};
+    // Only the eight inside posts carry fine beading. Keep the rest
+    // in this section with a simpler profile and the same eight lobes.
+    const FCast Chased[]={
+        {101.,16.25,0.,Shadow},{101.45,16.85,.1,Brass},{102.,17.5,.16,Fleck},
+        {102.35,17.65,.15,Shadow},{103.35,17.68,.35,Jade},{103.62,17.85,.35,Shadow},
+        {104.,17.92,.36,Fleck},{104.45,17.9,.28,Brass},{104.9,16.65,.3,Shadow},
+        {105.25,16.45,.35,Oxide},{105.9,15.8,.58,Brass},{106.25,15.6,.66,Fleck},
+        {106.65,14.8,.83,Oxide},{107.45,13.64,1.84,Jade},{109.9,11.43,3.09,Jade},
+        {112.8,9.71,2.98,Jade},{113.9,9.85,1.5,Oxide},{114.22,10.13,.33,Shadow},
+        {114.62,11.05,.1,Brass},{115.21,11.15,.1,Fleck},{115.65,10.71,.1,Brass},
+        {115.92,9.57,.08,Shadow},{116.31,9.32,.4,Oxide},{117.7,8.34,1.18,Jade},
+        {119.9,6.26,1.46,Brass},{120.56,5.25,.64,Fleck},{121.03,4.47,.1,Shadow},
+        {121.46,4.71,.1,Brass},{122.07,4.47,.1,Fleck},{123.15,2.14,.02,Brass},
+        {123.3,.04,0.,Fleck}};
+    FRandomStream Wear(23221);
+    auto Rail=[&](FVector First,FVector Along,int32 Count,double Span)
+    {
+        const auto Side=FVector::CrossProduct(Up,Along);
+        for (int32 I=0;I<=Count;++I)
+        {
+            const auto Centre=First+Along*(I*Span);
+            const double Phase=Wear.FRand()*Circle;
+            const auto* Form=I==0 ? Chased : Moulding;
+            const int32 Steps=I==0 ? UE_ARRAY_COUNT(Chased)-1 : UE_ARRAY_COUNT(Moulding)-1;
+            G.Grid(Steps,I==0 ? 48 : 32,[&](double U,double V){
+                const int32 J=FMath::RoundToInt(U*Steps);
+                const auto& C=Form[J];
+                const double A=-Circle*V;
+                const double Petal=.5+.5*FMath::Cos(8.*A);
+                const double D=C.R+C.Relief*Petal*(.98+.065*FMath::Cos(5.*A+Phase));
+                const float Age=float(FMath::Clamp(.21+.22*FMath::Cos(3.*A+Phase)+.1*FMath::Sin(13.*A+Phase),0.,.49));
+                auto Tint=FMath::Lerp(C.Tint,Oxide,Age);
+                if (C.Z>=106.65 && C.Z<=114.1)
+                {
+                    Tint=FMath::Lerp(Shadow,Tint,float(FMath::Min(1.,Petal*2.)));
+                    Tint=FMath::Lerp(Tint,Fleck,float((.81-Age)*FMath::Pow(Petal,7.)));
+                }
+                const FVector P=Centre+Rad(A)*D+Up*C.Z;
+                G.Put(P,Tint,76,{V+Phase,P.Z/70.+.11*Phase});
+            });
+            if (I==Count) continue;
+            // Rosettes on both faces of each crossed brace.
+            for (int32 Sign:{-1,1})
+            {
+                const auto N=Side*Sign;
+                G.Grid(4,16,[&](double U,double V){
+                    const double A=-V*Circle;
+                    const double R=(1.-U)*7.55+.08;
+                    const double Flute=.5+.5*FMath::Cos(8.*A);
+                    const double H=6.18+5.2*FMath::Sin(U*UE_DOUBLE_PI*.5)+Flute*U*(1.-U)*3.2;
+                    const FVector P=Centre+Along*(Span*.5)+Up*55.+N*H+
+                        (Up*FMath::Cos(A)+Along*(Sign*FMath::Sin(A)))*R;
+                    G.Put(P,U==0. ? Shadow : U>=.74 ? Fleck : FMath::Lerp(Brass,Jade,float(1.-Flute)),
+                        76,{P.X/33.+Phase,P.Y/33.+P.Z/24.});
+                });
+            }
+        }
+    };
+    // Centre runs from Tools/yuzhao.py. The short arm has three bays
+    // and the long arm continues beyond the first three.
+    for (int32 X:{-1,1})
+    {
+        for (int32 Y:{-1,1})
+            Rail({438.*X,292.*Y,0.},{double(X),0.,0.},4,748./4.);
+        Rail({292.*X,448.,0.},{0.,1.,0.},3,2080./11.);
+        Rail({292.*X,-428.5,0.},{0.,-1.,0.},3,545./3.);
+    }
+    auto* Caps=NewObject<UProceduralMeshComponent>(this);
+    Caps->SetupAttachment(RootComponent);
+    Caps->SetAbsolute(true,true,true);
+    Caps->SetWorldLocation(FVector::ZeroVector);
+    Caps->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Caps->SetCanEverAffectNavigation(false);
+    Caps->SetGenerateOverlapEvents(false);
+    Caps->SetCastShadow(false);
+    Caps->SetHiddenInGame(true);
+    Caps->SetMaterial(0,Finish);
+    Caps->SetProcMeshSection(0,G.S);
+    Caps->RegisterComponent();
+    RailCaps=Caps;
+#if !UE_BUILD_SHIPPING
+    int32 Invalid=0;
+    for (const auto& V:G.S.ProcVertexBuffer)
+        if (V.Position.ContainsNaN() || V.Normal.ContainsNaN() || V.Normal.IsNearlyZero() ||
+            V.Position.Z>124. || V.Position.Z<45. || FMath::Min(FMath::Abs(V.Position.X),FMath::Abs(V.Position.Y))<273.)
+            ++Invalid;
+    UE_LOG(LogTemp,Display,TEXT("JC_LANLIAN tris=%d invalid=%d collision=%d shadow=%d max=%.2f"),
+        G.S.ProcIndexBuffer.Num()/3,Invalid,int(Caps->GetCollisionEnabled()),int(Caps->CastShadow),Caps->Bounds.GetBox().Max.Z);
+#endif
+}
+
+// Match the 25 treads in build_court.py. Keep clear of the existing
+// lantern bases on step 20 and of both jambs at the bottom of the stair.
+void AWaterPalace::DressDescent()
+{
+    using namespace WindEye;
+    auto* Finish=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Fengsui/M_Fengsui.M_Fengsui"));
+    if (!Finish) return;
+    FWeave G;
+    FRandomStream Wear(23309),Grain(23391),Sprig(23340);
+    const FLinearColor Seam(.038,.044,.034),Stone(.291,.295,.252),Wet(.074,.104,.094),
+        Patina(.031,.153,.128),Lip(.365,.17,.044),Gold(.81,.454,.115);
+    int32 Fronds=0;
+    for (int32 Sign:{-1,1})
+    for (int32 I=0;I<24;++I)
+    {
+        const double Z=-28.*I,Y=-1040.-I*80.;
+        const double Face=(I==20 ? 281. : 259.)+Wear.FRandRange(-1.f,1.f);
+        const auto Slab=FMath::Lerp(Stone,Wet,Wear.FRandRange(.02f,.23f)+I*.007f);
+        // Crown, worn bevel and dark heel. Each segment returns over
+        // the riser so the profile also reads on the way back up.
+        struct FEdge { double X,H; FLinearColor Color; };
+        const FEdge Silhouette[]={
+            {Face,-36.,Seam},{Face,3.,Wet},{Face-1.,6.,Seam},{Face-1.,9.,Slab},
+            {Face+1.,10.,Wet},{Face+1.,17.,Slab},{Face-1.,19.,Wet},
+            {Face-2.,22.,Slab},{Face+1.,25.,Stone},{Face+5.,26.,Slab},
+            {Face+7.,25.,Wet},{Face+9.,26.,Slab},{Face+11.,26.,Slab},
+            {FMath::Lerp(Face,305.,.57),26.,Slab},{FMath::Lerp(Face,305.,.74),26.,Slab},
+            {FMath::Lerp(Face,305.,.87),26.,Wet},{306.,24.,Wet}};
+        constexpr int32 Last=UE_ARRAY_COUNT(Silhouette)-1;
+        auto Edge=[&](double U,double V)
+        {
+            const auto& E=Silhouette[FMath::RoundToInt(U*Last)];
+            const double B=FMath::Max(0.,1.-FMath::Min(V,1.-V)*10.);
+            const double Chip=Grain.FRandRange(.05f,.81f);
+            return FVector(Sign*(E.X+1.6*B+Chip),Y+Sign*39.94*(2.*V-1.),Z+E.H-2.1*B-Chip);
+        };
+        G.Grid(Last,12,[&](double U,double V){
+            const auto P=Edge(U,V);
+            const auto C=Silhouette[FMath::RoundToInt(U*Last)].Color*Grain.FRandRange(.72f,1.08f);
+            G.Put(P,V==0. || V==1. ? Seam : C,0,{P.Y/59.,(P.Z+Sign*P.X)/59.});
+        });
+        const int32 Start=G.S.ProcVertexBuffer.Num()-(Last+1)*13;
+        // Join the exposed end underneath the bevel with a recessed
+        // riser. The top moulding has horizontal segments and cannot be
+        // projected onto the wall without folding the end face back.
+        G.Grid(3,2,[&](double U,double V){
+            const double W=Sign>0 ? 1.-V : V;
+            const FVector Q(Sign*FMath::Lerp(Face+1.1,305.,W),Y-39.3,Z-32.+55.*U);
+            G.Put(Q,U==0. ? Seam : W==1. ? Wet : Slab,0,{Q.X/65.,Q.Z/65.});
+        });
+
+        // A smaller version of the bridge wedge and double wave, on
+        // alternate courses along the outer edges of the usable steps.
+        if (I%4==0 && I!=20)
+        {
+            const FVector At(Sign*194.,Y,Z+5.8);
+            G.Grid(9,40,[&](double U,double V){
+                const double R[]={.02,19.,20.,21.,22.,23.8,24.5,26.5,28.5,30.};
+                const double H[]={0.,0.,.24,.14,-.12,-.14,.38,.6,.14,-1.15};
+                const FLinearColor Bands[]={Patina,Patina,Gold,Lip,Seam,Patina,Lip,Gold,Lip,Seam};
+                const int32 J=FMath::RoundToInt(9.*U);
+                const auto P=At+Rad(Circle*V)*R[J]+Up*H[J];
+                const auto C=FMath::Lerp(Bands[J],Wet,Grain.FRandRange(.04f,.45f));
+                G.Put(P,C,76,{P.X/40.,P.Y/40.});
+            });
+            auto Stroke=[&](double X,double D,double B,double T,double Width){
+                const FVector A(X,-D,0.),Delta(B-X,D-T,0.);
+                const auto Side=FVector::CrossProduct(Up,Delta).GetSafeNormal();
+                G.Grid(1,2,[&](double U,double V){
+                    const auto P=At+A+Delta*U+Delta.GetSafeNormal()*((U-.5)*1.4)+
+                        Side*((2.*V-1.)*Width)+Up*(V==.5 ? 1.3 : .34);
+                    G.Put(P,V==.5 ? Gold : Lip,76,{P.X/50.,P.Y/50.});
+                });
+            };
+            for (int S:{-1,1}) Stroke(S*8.,14.,S*.85,-6.,2.2);
+            Stroke(-9.,14.,9.,14.,2.);
+            Stroke(-6.,8.,6.,8.,1.35);
+            for (double D:{-10.,-15.})
+                for (int J=-4;J<4;++J)
+                    Stroke(J*3.,D+1.7*FMath::Sin(J*1.26),(J+1)*3.,D+1.7*FMath::Sin((J+1)*1.26),1.15);
+        }
+        if (I==0 || I>=19 || (Wear.FRand()>.4 && I!=4)) continue;
+        // Fold individual leaflets around an arching spine. The root
+        // sits inside the capping stone, with no transparent cards.
+        const FVector Base(292.*Sign,Y+Wear.FRandRange(-20.f,20.f),Z+23.);
+        // Darken the damp stone under the arching leaves and break up
+        // the wall joint with low cushions of moss around the rhizome.
+        for (int32 J=Start;J<Start+13*(Last+1);++J)
+        {
+            auto& Vertex=G.S.ProcVertexBuffer[J];
+            const FVector D=Vertex.Position-Base;
+            const double Occlusion=FMath::Clamp(1.-D.SizeSquared()/1950.,0.,1.);
+            const auto Shade=FMath::Lerp(Vertex.Color.ReinterpretAsLinear(),
+                FLinearColor(.035,.055,.016),float(Occlusion*Grain.FRandRange(.73f,1.f)));
+            Vertex.Color=Shade.ToFColor(false);
+            Vertex.Color.A=0;
+        }
+        for (int J=-3;J<=3;++J)
+        {
+            const auto Root=Base+FVector(Sign*Grain.FRandRange(-5.f,6.f),J*4.5,.65);
+            const double W=Grain.FRandRange(5.f,10.f),H=Grain.FRandRange(3.6f,5.3f);
+            G.Grid(3,7,[&](double U,double V){
+                const double A=U*1.52,Angle=-V*Circle;
+                const auto P=Root+Rad(Angle)*(W*FMath::Cos(A)*(.92+.12*FMath::Sin(3.*Angle+J)))+
+                    Up*(H*FMath::Sin(A));
+                G.Put(P,FMath::Lerp(Seam,FLinearColor(.061,.112,.023),U*Grain.FRandRange(.41f,1.f)),
+                    0,{P.X/12.,P.Y/12.});
+            });
+            // Short shoots interrupt the edge of the moss cushions.
+            for (int Shoot=0;Shoot<6;++Shoot)
+            {
+                const auto Aim=Rad(Sprig.FRand()*Circle);
+                const auto Width=FVector::CrossProduct(Up,Aim)*Sprig.FRandRange(.52f,1.26f);
+                const FVector Seat=Root+Aim*Sprig.FRandRange(1.f,5.f);
+                const double Reach=Sprig.FRandRange(2.f,7.f),Rise=Sprig.FRandRange(5.f,11.f);
+                auto Top=FMath::Lerp(FLinearColor(.048,.113,.024),FLinearColor(.23,.34,.048),Sprig.FRand());
+                G.Grid(2,1,[&](double U,double V){
+                    const auto P=Seat+Aim*(Reach*U*U)+Up*(Rise*U)+Width*((V-.5)*(1.25-U));
+                    G.Put(P,FMath::Lerp(Seam,Top,U*U),0,{U,V});
+                });
+            }
+        }
+        for (int N=0;N<6;++N)
+        {
+            ++Fronds;
+            const auto Dir=Rad((Sign>0 ? UE_DOUBLE_PI : 0.)+Wear.FRandRange(-1.43f,1.43f));
+            const auto Side=FVector::CrossProduct(Up,Dir);
+            const double L=Wear.FRandRange(20.f,54.f),H=Wear.FRandRange(18.f,48.f);
+            const double Sag=Wear.FRandRange(.38f,1.18f);
+            const FLinearColor Tip=FMath::Lerp(FLinearColor(.031,.119,.052),FLinearColor(.263,.414,.067),Wear.FRand());
+            auto Stem=[&](double T){ return Base+Dir*(L*T*T)+Up*(H*T*(2.-(1.+Sag)*T)); };
+            G.Grid(10,2,[&](double U,double V){
+                const auto P=Stem(U)+Side*((V-.5)*(1.3-U))+Up*(.28*FMath::Sin(V*UE_DOUBLE_PI));
+                G.Put(P,FMath::Lerp(Wet,Tip,U),0,{U,V});
+            });
+            for (int K=2;K<=9;++K)
+            for (int S:{-1,1})
+            {
+                const double T=.1*K+.016*S;
+                const double Size=(.35+.65*FMath::Sin(UE_DOUBLE_PI*T))*Grain.FRandRange(.85f,1.13f);
+                const FVector Root=Stem(T),Reach=Side*(S*L*.23*Size)+Dir*(L*.15)+Up*(H*.13);
+                const double Curl=Grain.FRandRange(3.f,8.f);
+                G.Grid(3,2,[&](double U,double V){
+                    const double W=(.04+FMath::Sin(UE_DOUBLE_PI*U))*Size;
+                    const auto P=Root+Reach*U+Dir*((V-.5)*W*4.3)+Up*(W*(V==.5 ? 1.55 : .81)-U*U*Curl);
+                    const auto Leaf=FMath::Lerp(Seam,Tip,.18+.57*U+.25*T);
+                    const float Light=V==.5 ? 1.22f : V==0. ? .76f : .58f;
+                    G.Put(P,Leaf*Light,0,{T+U*.15,V*.16});
+                });
+            }
+        }
+    }
+    auto* Border=NewObject<UProceduralMeshComponent>(this);
+    Border->SetupAttachment(RootComponent);
+    Border->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Border->SetCanEverAffectNavigation(false);
+    Border->SetGenerateOverlapEvents(false);
+    Border->SetCastShadow(false);
+    Border->SetMaterial(0,Finish);
+    Border->SetProcMeshSection(0,G.S);
+    Border->RegisterComponent();
+#if !UE_BUILD_SHIPPING
+    int32 Bad=0;
+    for (const auto& V:G.S.ProcVertexBuffer)
+        if (V.Position.ContainsNaN() || V.Normal.ContainsNaN() || V.Normal.IsNearlyZero() ||
+            FMath::Abs(V.Position.X)<163. || V.Position.Y> -999. || V.Position.Y< -2921.)
+        {
+            if (!Bad) UE_LOG(LogTemp,Warning,TEXT("JC_XIEJIE_VERTEX p=%s n=%s"),*V.Position.ToString(),*V.Normal.ToString());
+            ++Bad;
+        }
+    UE_LOG(LogTemp,Display,TEXT("JC_XIEJIE fronds=%d tris=%d invalid=%d collision=%d shadow=%d"),
+        Fronds,G.S.ProcIndexBuffer.Num()/3,Bad,int(Border->GetCollisionEnabled()),int(Border->CastShadow));
+#endif
+}
+
+// The outside of the two joined high decks has eleven posts, with
+// narrow clear openings between the mid rail and the red handrail.
+void ACourtRunner::InstallLinglan()
+{
+    using namespace WindEye;
+    auto* Finish=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Fengsui/M_Fengsui.M_Fengsui"));
+    if (!Finish) return;
+    FWeave G;
+    const FLinearColor Bronze(.29,.136,.044),Bright(.66,.35,.098),Verde(.036,.143,.114),
+        Dark(.045,.032,.017),Lacquer(.212,.042,.013);
+    FRandomStream Wear(23411);
+    for (int I=0;I<=10;++I)
+    {
+        const double X=1610.+224.*I,Phase=Wear.FRand()*Circle;
+        struct FProfile {double H,R,Flute; FLinearColor Dye;};
+        const FProfile Cap[]={
+            {1524.,16.7,0.,Dark},{1526.,21.6,0.,Bronze},{1527.,23.1,0.,Bright},
+            {1528.,23.,0.,Dark},{1530.,22.,0.,Verde},{1530.7,22.8,0.,Bright},
+            {1532.,22.6,0.,Bronze},{1533.,20.7,.7,Dark},{1536.,18.3,2.,Verde},
+            {1541.,14.8,3.4,Verde},{1544.,11.7,2.1,Verde},{1546.,10.,.4,Dark},
+            {1547.,11.1,.1,Bright},{1548.5,10.6,.1,Bronze},{1549.,8.4,.1,Dark},
+            {1552.,7.7,1.,Bronze},{1555.,5.1,1.2,Bright},{1557.,.08,0.,Bronze}};
+        constexpr int32 Last=UE_ARRAY_COUNT(Cap)-1;
+        G.Grid(Last,48,[&](double U,double V){
+            const auto& C=Cap[FMath::RoundToInt(U*Last)];
+            const double A=-Circle*V;
+            const double Leaf=.5+.5*FMath::Cos(A*8.+.16*(C.H-1537.));
+            const auto P=FVector(X,2750.,C.H)+Rad(A)*(C.R+C.Flute*Leaf);
+            const auto Dye=FMath::Lerp(C.Dye,Bright,float(C.Flute>.64 ? .76*FMath::Pow(Leaf,5.) : 0.));
+            G.Put(P,FMath::Lerp(Dye,Verde,float(.13+.12*FMath::Cos(A*5.+Phase))),76,{V+Phase,P.Z/64.});
+        });
+        if (I==10) break;
+        // Raised lattice fibres wrap around the stiles with gold worn edges.
+        auto Bar=[&](double A,double B,double C,double D,double Radius,FLinearColor Tone)
+        {
+            const FVector Begin(X+A,2750.,B),Axis(C-A,0.,D-B);
+            const auto Normal=FVector::CrossProduct(Axis,FVector::RightVector).GetSafeNormal();
+            G.Grid(4,8,[&](double U,double V){
+                const double Angle=V*Circle;
+                const auto P=Begin+Axis*U+(Normal*FMath::Cos(Angle)+FVector::RightVector*FMath::Sin(Angle))*Radius;
+                const auto Tint=FMath::Lerp(Tone,Bronze,Wear.FRandRange(.04f,.21f));
+                G.Put(P,U==0. || U==1. ? Dark : V==.625 ? Bright : Tint,76,{P.X/108.,P.Z/63.+Phase});
+            });
+        };
+        for (double S:{-1.,1.})
+        {
+            Bar(112.+95.*S,1472.,112.+62.*S,1472.,4.2,Lacquer);
+            for (double H:{-1.,1.})
+            {
+                Bar(112.+65.*S,1472.,112.+33.*S,1472.+22.*H,4.1,Verde);
+                Bar(112.+33.*S,1472.+22.*H,112.,1472.,4.1,Verde);
+                Bar(112.+87.*S,1472.,112.+68.*S,1472.+22.*H,2.5,Bronze);
+            }
+        }
+        for (double X0:{-64.,0.,64.})
+        {
+            G.Grid(7,24,[&](double U,double V){
+                const double A=Circle*V;
+                const double R=(9.4+1.3*FMath::Cos(A*6.))*FMath::Sin(.01+U*(UE_DOUBLE_PI-.02));
+                const FVector P(X+112.+X0+R*FMath::Cos(A),2750.-10.8*FMath::Cos(U*UE_DOUBLE_PI),1472.+R*FMath::Sin(A));
+                G.Put(P,U<.2 || U>.8 ? Bright : U<.34 || U>.66 ? Bronze : Verde,76,{P.X/44.,P.Z/42.});
+            });
+        }
+    }
+    auto* Rail=NewObject<UProceduralMeshComponent>(this);
+    Rail->SetupAttachment(RootComponent);
+    Rail->SetAbsolute(true,true,true);
+    Rail->SetWorldLocation(FVector::ZeroVector);
+    Rail->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Rail->SetCanEverAffectNavigation(false);
+    Rail->SetGenerateOverlapEvents(false);
+    Rail->SetCastShadow(false);
+    Rail->SetCullDistance(5400.f);
+    Rail->SetMaterial(0,Finish);
+    Rail->SetProcMeshSection(0,G.S);
+    Rail->RegisterComponent();
+    UpperRail=Rail;
+#if !UE_BUILD_SHIPPING
+    int32 Bad=0;
+    for (const auto& V:G.S.ProcVertexBuffer)
+        if (V.Position.ContainsNaN() || V.Normal.ContainsNaN() || V.Normal.IsNearlyZero() ||
+            V.Position.Y<2726. || V.Position.Y>2774. || V.Position.Z<1445. || V.Position.Z>1558.) ++Bad;
+    UE_LOG(LogTemp,Display,TEXT("JC_LINGLAN tris=%d invalid=%d collision=%d shadow=%d"),
+        G.S.ProcIndexBuffer.Num()/3,Bad,int(Rail->GetCollisionEnabled()),int(Rail->CastShadow));
 #endif
 }

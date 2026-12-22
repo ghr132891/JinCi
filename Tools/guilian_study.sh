@@ -2,24 +2,52 @@
 # Bridge return point, keyboard journal and the original lotus overview.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-[[ $# == 2 && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ && ($2 == archive || $2 == views || $2 == timing) ]] ||
-    { echo 'Usage: bash Tools/guilian_study.sh NEW_LABEL archive|views|timing'; exit 2; }
-base="Saved/Guilian/$1"
-mkdir -p Saved/Guilian
+edition=Guilian
+frames=270
+limit=23
+bench=Zhijin
+point=fork
+if [[ ${1:-} == --lanlian ]]; then
+    edition=Lanlian
+    frames=540
+    limit=30
+    shift
+elif [[ ${1:-} == --linglan ]]; then
+    edition=Linglan
+    frames=450
+    limit=24
+    bench=Linglan
+    point=upper
+    shift
+elif [[ ${1:-} == --xiejie ]]; then
+    edition=Xiejie
+    frames=450
+    limit=24
+    bench=Yindeng
+    point=descent
+    shift
+fi
+[[ $# == 2 && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ && ($2 == archive || $2 == views || $2 == timing || ( $edition != Guilian && $2 == keys )) ]] ||
+    { echo 'Usage: bash Tools/guilian_study.sh [--lanlian|--xiejie|--linglan] NEW_LABEL archive|views|timing|keys'; exit 2; }
+base="Saved/$edition/$1"
+mkdir -p "Saved/$edition"
 mkdir "$base"
 ed="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 case "$2" in
     archive) runs=(Write Resume); token=$(uuidgen) ;;
     timing) runs=(Base01 New02 New03 Base04) ;;
+    keys) runs=(keys) ;;
     views) runs=(after before) ;;
 esac
 for run in "${runs[@]}"; do
     if pgrep -x UnrealEditor >/dev/null; then echo "Editor already running"; exit 1; fi
     if [[ $2 == timing ]]; then
-        args=(-JinCiCourt -JinCiBench -JinCiZhijinBench "-UserDir=$base/$run" -RenderOffscreen
+        args=(-JinCiCourt -JinCiBench "-JinCi${bench}Bench" "-UserDir=$base/$run" -RenderOffscreen
               -windowed -ResX=1920 -ResY=1080 -novsync "-ExecCmds=t.MaxFPS 0"
               -csvCaptureFrames=220 -csvCompression=0 -ExitAfterCsvProfiling)
-        if [[ $run == Base* ]]; then args+=(-JinCiOldGuilian); fi
+        if [[ $run == Base* ]]; then args+=("-JinCiOld$edition"); fi
+    elif [[ $2 == keys ]]; then
+        args=(-JinCiProof -JinCiGuilianStudy "-JinCi${edition}Keys" "-UserDir=$base/keys" -nullrhi -fps=30)
     elif [[ $2 == archive ]]; then
         args=(-nullrhi -JinCiTest "-JinCiArchive=$token" -JinCiGuilianArchive "-JinCi$run" "-UserDir=$base/book" -fps=60)
     else
@@ -27,20 +55,35 @@ for run in "${runs[@]}"; do
         args=(-JinCiProof -JinCiGuilianStudy "-UserDir=$base/$run" -RenderOffscreen
               -windowed -ResX=1280 -ResY=800 -fps=30
               '-ini:Engine:[DevOptions.Shaders]:bAllowAsynchronousShaderCompiling=False')
-        if [[ $run == before ]]; then args+=(-JinCiOldGuilian); fi
+        if [[ $run == before ]]; then args+=("-JinCiOld$edition"); fi
     fi
-    if [[ $2 != timing ]]; then args+=(-benchmark -seconds=23); fi
+    if [[ $edition == Lanlian ]]; then
+        if [[ $2 == keys || $2 == views ]]; then args+=(-JinCiLanlianStudy); fi
+        args+=(-JinCiOldXiejie)
+    elif [[ $edition == Xiejie || $edition == Linglan ]]; then
+        if [[ $2 == keys || $2 == views ]]; then args+=("-JinCi${edition}Study"); fi
+        if [[ $edition == Xiejie ]]; then args+=(-JinCiOldLinglan); fi
+    elif [[ $2 != archive ]]; then
+        args+=(-JinCiOldLanlian)
+    fi
+    if [[ $2 != timing ]]; then args+=(-benchmark -seconds="$limit"); fi
     log="$base/$run.log"
     "$ed" "$PWD/JinCi.uproject" /Game/Maps/L_JinCi_Detail -game -DisablePython -nosound \
         -unattended -NoSplash -NoLiveCoding -NoScreenMessages -stdout -FullStdOutLogOutput \
         -ModelContextProtocolPort=8613 "${args[@]}" > "$log" 2>&1
-    grep -E 'JC_BENCH point=fork|JC_GUILIAN_(RELIEF|END|WRITE|RESUME)|JC_FAIL' "$log"
+    grep -E 'JC_BENCH point=|JC_LINGLAN_END|JC_XIEJIE_END|JC_GUILIAN_(RELIEF|END|WRITE|RESUME)|JC_FAIL' "$log"
     grep -q 'LogExit: Exiting.' "$log"
     if grep -E 'JC_FAIL|: Error:|Fatal error:|Ensure condition failed|Failed to compile Material' "$log"; then exit 1; fi
     case "$run" in
-        New*|Base*) grep -q 'JC_BENCH point=fork open=1 input=0 save=0' "$log" ;;
+        New*|Base*) grep -q "JC_BENCH point=$point open=1 input=0 save=0" "$log" ;;
         Write) grep -q 'JC_GUILIAN_WRITE lower=0 manual=1 auto=2' "$log" ;;
         Resume) grep -q 'JC_GUILIAN_RESUME manual=1 auto=2 retry=1' "$log" ;;
-        *) grep -q 'JC_GUILIAN_END frames=270 rest=1' "$log" ;;
+        *) if [[ $edition == Linglan ]]; then
+               grep -q "JC_LINGLAN_END frames=$frames " "$log"
+           elif [[ $edition == Xiejie ]]; then
+               grep -q "JC_XIEJIE_END frames=$frames " "$log"
+           else
+               grep -q "JC_GUILIAN_END frames=$frames rest=1" "$log"
+           fi ;;
     esac
 done
