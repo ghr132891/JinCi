@@ -332,6 +332,7 @@ private:
     UPROPERTY()
     TObjectPtr<class ARafterGallery> Gallery;
     JinCi::Canopy Crown;
+    float WindSeconds=0;
     FVector LastBoard=FVector::ZeroVector;
     float WeightTime=-1, LoftTimer=0;
     int LoftStage=0;
@@ -340,6 +341,7 @@ private:
     UPROPERTY()
     TObjectPtr<class AWaterPalace> PalaceActor;
     JinCi::Undercurrent Below;
+    bool BackFromLoft=false;
     float GalleryFlow=0, Passage=0;
     bool LeverHeld=false, Pulse=false, PlungeArmed=false, Cloak=false;
     FString Profile=TEXT("JinCi_WaterPalace_v1");

@@ -41,6 +41,12 @@
 | 湿印 石阶湿脚印 出水脚印 | 查找高水位返阶的脚底落点、踏面裁切与鞋底水迹材质 | `Art/Detail.md#1.208 湿印 · 鱼沼返阶` `Source/JinCi/Shiyin.cpp` `Tools/shiyin_import.py` | 内部 |
 | 返阶提示 重新靠水 上岸提示 | 核对离开深水、上岸与折返警告的切换条件 | `Source/JinCi/Shiyin.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_pond.cpp` | 内部 |
 | 湿印复测 上岸复拍 | 同机位验证东阶、西阶、慢行和折返的脚印、提示及帧耗 | `Tools/shiyin_study.sh` `Tools/shiyin_check.py` | 内部 |
+| 台柏 木台柏林 东侧柏梢 | 按木台步行距离分配枝梢细节，保留原树干和投影 | `Art/GardenLife.md#1.239 台柏 · 木台枝梢与风铃补拓` `Tools/baixi.py` `Tools/langbai_fbx.py` | 内部 |
+| 台柏导入 木台枝叶 | 导入十株柏树，复核材质槽与碰撞，随地图打包 | `Tools/taibai_import.py` `Content/Taibai/SM_Taibai.uasset` `Config/DefaultGame.ini` | 内部 |
+| 风铃补拓 木台回程 台柏复测 | 从梁廊退回、补拓、回看、再次进廊，检查双向路径与画面 | `Source/JinCi/Court.cpp` `Tools/guilian_study.sh` `Tools/taibai_check.py` | 内部 |
+| 梁荫 高阁阴影 梁廊帧耗 | 检查室内投影距离、画质切换和返回庭院时恢复的日照 | `Art/Daylight.md#1.238 梁荫 · 高阁投影与风痕预警` `Source/JinCi/Daylight.cpp` `Source/JinCi/Liangyin.h` | 内部 |
+| 风痕材质 羽纹边界 羽人地面预警 | 核对羽纹投影宽度、朝向、锁定时刻及原材质回退 | `Tools/liangyin_import.py` `Source/JinCi/RafterGallery.cpp` `Source/JinCi/Canopy.h` | 内部 |
+| 风痕闪避 梁荫复测 受击预警 | 验证风痕内外提示、闪避、原地解索与画质恢复 | `Tools/guilian_study.sh` `Tools/liangyin_check.py` `Prep/UE59/test_liangyin.cpp` | 内部 |
 | 翎隙材质 羽翼遮挡 羽人挡住角色 | 查梁廊前景翅膀让出视线的材质副本、视点和分配位置 | `Art/Rafters.md#1.237 翎隙 · 穿过羽翼的视线` `Tools/lingxi_import.py` `Source/JinCi/RafterGallery.cpp` | 内部 |
 | 翎隙复测 羽人近身 南索回撤 | 对照背向撤退时的视野、受击时刻、解索和复位 | `Tools/guilian_study.sh` `Tools/lingxi_check.py` `Source/JinCi/Court.cpp` | 内部 |
 | 垂绶织锦 梁廊金线 解索垂带 | 定位三索的双面刺绣、卷边法线、风动和展开机位 | `Art/Rafters.md#1.236 垂绶 · 梁廊的三枚铃穗` `Tools/chuishou_import.py` `Source/JinCi/Fengsui.cpp` | 内部 |

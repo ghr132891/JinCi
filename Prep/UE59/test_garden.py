@@ -1673,6 +1673,14 @@ class GardenTest(unittest.TestCase):
         travel = "".join(line(2,f"JC_{label}_SHADE visible={v} active={v*n}")
                          for v in (0,1,0) for label,n in (("GROVE",6),("COURT",5)))
         check.inspect_grove("court",tiles+travel,travel=True)
+        deck=tiles.replace("SM_BaixiShade_2_1","SM_LinglanShade")
+        crown=line(2,"JC_LINGLAN_GROVE visible=SM_Taibai shade=SM_LinglanShade")
+        check.inspect_grove("terrace",deck+crown)
+        check.inspect_grove("terrace",deck+crown.replace("SM_Taibai","SM_Linglan"))
+        for bad in (deck+crown+crown,deck+crown+"-JinCiOldTaibai",tiles+crown,
+                    deck+crown.replace("SM_Taibai","SM_Test"),deck+crown.replace("SM_LinglanShade","SM_Test")):
+            with self.assertRaises(ValueError):
+                check.inspect_grove("terrace",bad)
         with self.assertRaises(ValueError):
             check.inspect_grove("legacy",tiles,legacy=True)
         for bad in (tiles+records[0],tiles.replace(records[2],""),tiles.replace("collision=0","collision=1"),

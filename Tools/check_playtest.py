@@ -764,8 +764,10 @@ def inspect_grove(name, log, *, legacy=False, travel=False):
     expected = [f"JC_BAIXI tile={k} tips=M_BaixiTips shade=SM_BaixiShade_{k} collision=0 old=0"
                 for k in keys]
     if 'JC_LINGLAN_GROVE ' in log:
+        mesh='SM_Taibai' if 'JC_LINGLAN_GROVE visible=SM_Taibai ' in log else 'SM_Linglan'
         require(not legacy and '-JinCiOldLinglan' not in log and
-                log.count('JC_LINGLAN_GROVE visible=SM_Linglan shade=SM_LinglanShade')==1,
+                not (mesh=='SM_Taibai' and '-JinCiOldTaibai' in log) and
+                log.count('JC_LINGLAN_GROVE ')==log.count(f'JC_LINGLAN_GROVE visible={mesh} shade=SM_LinglanShade')==1,
                 f"{name} 高台柏树或投影装配异常")
         expected[-1]=expected[-1].replace('SM_BaixiShade_2_1','SM_LinglanShade')
     rows = re.findall(r"\bJC_BAIXI [^\r\n]+",log)

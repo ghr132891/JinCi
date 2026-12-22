@@ -70,6 +70,20 @@ struct Canopy
         return true;
     }
 
+    // Use exactly the hit test and line of sight used by Patrol. A bird
+    // across the well should not interrupt an unrelated knot prompt.
+    float WindThreat(const CanopyInput& I) const
+    {
+        float First=0;
+        for (int Id=0;Id<2;++Id)
+        {
+            const auto& B=Birds[Id];
+            if (B.Mist && B.Warning>0 && Visible(I,Id) && InStripe(B,I) &&
+                (!First || B.Warning<First)) First=B.Warning;
+        }
+        return First;
+    }
+
     int NearKnot(const CanopyInput& I) const
     {
         if (!OnDeck(I)) return -1;

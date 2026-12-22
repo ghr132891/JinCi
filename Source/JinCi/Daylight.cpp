@@ -1,4 +1,6 @@
 #include "Daylight.h"
+#include "GardenEdition.h"
+#include "Liangyin.h"
 #include "AltarView.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
@@ -141,6 +143,14 @@ void FJinCiDaylight::Apply(UWorld* World,bool Enabled,bool Approach,bool Fast,bo
     {
         // The upper room has shutters and a ceiling. Keep some cool sky
         // seepage for the outer rail. Local lamps model the figure.
+        if (JinCiGarden::Variant().Liangyin)
+        {
+            const auto Profile=JinCi::Liangyin::Loft(Fast);
+            V.Cascades=FMath::Min(Original.Cascades,Profile.Cascades);
+            V.ShadowRange=FMath::Min(Original.ShadowRange,Profile.Range);
+            V.Distribution=Profile.Exponent;
+            V.Fade=.12f;
+        }
         V.SkyPower*=.33f;
         V.BouncePower*=.43f;
         V.KeyPower*=.54f;
@@ -181,6 +191,11 @@ void FJinCiDaylight::Apply(UWorld* World,bool Enabled,bool Approach,bool Fast,bo
         V.Vignette=.252f;
     }
     Install(V);
+#if !UE_BUILD_SHIPPING
+    if (Next==ELook::Loft && Sun.IsValid())
+        UE_LOG(LogTemp,Display,TEXT("JC_LIANGYIN cascades=%d range=%.0f fast=%d"),
+            Sun->DynamicShadowCascades,Sun->DynamicShadowDistanceMovableLight,int(Fast));
+#endif
     UE_LOG(LogTemp,Display,TEXT("JC_LIGHT region=%s sun=%.2f yaw=%.1f csm=%.0f ao=%.0f"),
         Next==ELook::Cistern ? TEXT("cistern") : Next==ELook::Original ? TEXT("original") : Next==ELook::Sanctuary ? TEXT("sanctuary") : Next==ELook::Loft ? TEXT("loft") : Approach ? TEXT("approach") : TEXT("court"),
         V.KeyPower,V.Direction.Yaw,V.ShadowRange,V.AOQuality);

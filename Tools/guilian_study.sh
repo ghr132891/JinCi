@@ -7,7 +7,24 @@ frames=270
 limit=23
 bench=Zhijin
 point=fork
-if [[ ${1:-} == --lingxi ]]; then
+if [[ ${1:-} == --taibai ]]; then
+    edition=Taibai
+    frames=330
+    bench=Linglan
+    point=upper
+    shift
+elif [[ ${1:-} == --liangyin ]]; then
+    edition=Liangyin
+    frames=480
+    bench=Lingxi
+    point=wing
+    shift
+    if [[ $# == 2 && $2 == silk ]]; then
+        bench=Chuishou
+        point=silk
+        set -- "$1" timing
+    fi
+elif [[ ${1:-} == --lingxi ]]; then
     edition=Lingxi
     frames=480
     bench=Lingxi
@@ -44,8 +61,8 @@ elif [[ ${1:-} == --xiejie ]]; then
     point=descent
     shift
 fi
-[[ $# == 2 && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ && ($2 == archive || $2 == views || $2 == timing || ( $edition != Guilian && $2 == keys )) ]] ||
-    { echo 'Usage: bash Tools/guilian_study.sh [--lanlian|--xiejie|--linglan|--yuling|--chuishou|--lingxi] NEW_LABEL archive|views|timing|keys'; exit 2; }
+[[ $# == 2 && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ && ($2 == archive || $2 == views || $2 == timing || ( $edition == Liangyin && $2 == dodge ) || ( $edition != Guilian && $2 == keys )) ]] ||
+    { echo 'Usage: bash Tools/guilian_study.sh [--lanlian|--xiejie|--linglan|--yuling|--chuishou|--lingxi|--liangyin|--taibai] NEW_LABEL archive|views|timing|keys|dodge|silk'; exit 2; }
 base="Saved/$edition/$1"
 mkdir -p "Saved/$edition"
 mkdir "$base"
@@ -53,7 +70,7 @@ ed="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}/Binaries/Mac/UnrealEdit
 case "$2" in
     archive) runs=(Write Resume); token=$(uuidgen) ;;
     timing) runs=(Base01 New02 New03 Base04) ;;
-    keys) runs=(keys) ;;
+    keys|dodge) runs=("$2") ;;
     views) runs=(after before) ;;
 esac
 for run in "${runs[@]}"; do
@@ -63,7 +80,7 @@ for run in "${runs[@]}"; do
               -windowed -ResX=1920 -ResY=1080 -novsync "-ExecCmds=t.MaxFPS 0"
               -csvCaptureFrames=220 -csvCompression=0 -ExitAfterCsvProfiling)
         if [[ $run == Base* ]]; then args+=("-JinCiOld$edition"); fi
-    elif [[ $2 == keys ]]; then
+    elif [[ $2 == keys || $2 == dodge ]]; then
         args=(-JinCiProof -JinCiGuilianStudy "-JinCi${edition}Keys" "-UserDir=$base/keys" -nullrhi -fps=30)
     elif [[ $2 == archive ]]; then
         args=(-nullrhi -JinCiTest "-JinCiArchive=$token" -JinCiGuilianArchive "-JinCi$run" "-UserDir=$base/book" -fps=60)
@@ -77,7 +94,16 @@ for run in "${runs[@]}"; do
     if [[ $edition == Lanlian ]]; then
         if [[ $2 == keys || $2 == views ]]; then args+=(-JinCiLanlianStudy); fi
         args+=(-JinCiOldXiejie)
+    elif [[ $edition == Taibai ]]; then
+        if [[ $2 == keys || $2 == views ]]; then args+=(-JinCiTaibaiStudy); fi
+        if [[ $2 == keys ]]; then args+=(-JinCiChuishouKeys); fi
+    elif [[ $edition == Liangyin ]]; then
+        args+=(-JinCiOldTaibai)
+        if [[ $2 != timing && $2 != archive ]]; then args+=(-JinCiChuishouStudy -JinCiLiangyinStudy); fi
+        if [[ $2 == keys || $2 == dodge ]]; then args+=(-JinCiChuishouKeys); fi
+        if [[ $2 == dodge ]]; then args+=(-JinCiLiangyinDodge); frames=555; fi
     elif [[ $edition == Chuishou || $edition == Lingxi ]]; then
+        if [[ $edition == Lingxi ]]; then args+=(-JinCiOldLiangyin); fi
         if [[ $edition == Chuishou ]]; then args+=(-JinCiOldLingxi); fi
         if [[ $edition == Lingxi && $2 == keys ]]; then args+=(-JinCiChuishouKeys); fi
         if [[ $2 == keys || $2 == views ]]; then args+=(-JinCiChuishouStudy); fi
@@ -103,7 +129,7 @@ for run in "${runs[@]}"; do
         New*|Base*) grep -q "JC_BENCH point=$point open=1 input=0 save=0" "$log" ;;
         Write) grep -q 'JC_GUILIAN_WRITE lower=0 manual=1 auto=2' "$log" ;;
         Resume) grep -q 'JC_GUILIAN_RESUME manual=1 auto=2 retry=1' "$log" ;;
-        *) if [[ $edition == Chuishou || $edition == Lingxi ]]; then
+        *) if [[ $edition == Chuishou || $edition == Lingxi || $edition == Liangyin || $edition == Taibai ]]; then
                grep -q "JC_CHUISHOU_END frames=$frames " "$log"
            elif [[ $edition == Linglan || $edition == Yuling ]]; then
                grep -q "JC_LINGLAN_END frames=$frames " "$log"

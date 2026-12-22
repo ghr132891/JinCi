@@ -31,8 +31,10 @@ void ACourtRunner::OpenLoft()
     if (Gallery || !Routes(Progress).UpperVent || Crown.Won()) return;
     Gallery=GetWorld()->SpawnActor<ARafterGallery>();
     if (!Gallery) return;
+    BackFromLoft=false;
     Gallery->Build();
     Crown.Reset();
+    WindSeconds=0;
     LastBoard=Loft::Entry;
     WeightTime=-1;
     Gallery->Refresh(Crown,Time,WeightTime);
@@ -43,7 +45,9 @@ void ACourtRunner::OpenLoft()
 void ACourtRunner::CloseLoft()
 {
     if (IsValid(Gallery)) Gallery->Destroy();
+    BackFromLoft=false;
     Gallery=nullptr;
+    WindSeconds=0;
     WeightTime=-1;
     Crown.Reset();
 }
@@ -88,6 +92,7 @@ void ACourtRunner::LoftStep(float Dt)
         if (I.X<1990 || I.X>3810) LastBoard={I.X<1990 ? 1800. : 4000.,FMath::Clamp(I.Y,3100.f,4800.f),4600};
         else if (I.Y<3290 || I.Y>4610) LastBoard={I.X,I.Y<3290 ? 3100. : 4800.,4600};
     }
+    WindSeconds=0;
     const bool Fall=I.Z<4340;
     if (Fall)
     {
@@ -100,6 +105,7 @@ void ACourtRunner::LoftStep(float Dt)
     {
         const bool Ring=Crown.Warning<=0;
         const auto H=Crown.Step(Dt,I);
+        WindSeconds=Crown.WindThreat(I);
         if (Ring && Crown.Warning>0) Sound(Cue::Chime,FocusPoint(Crown.Active+10),.7f);
         if (H.Knot>=0)
         {
@@ -130,6 +136,7 @@ void ACourtRunner::LoftStep(float Dt)
     if (!Spirit.Life)
     {
         Spirit={};
+        WindSeconds=0;
         Crown.Reset();
         LastBoard=Loft::Entry;
         Pass(LastBoard,0,Crown.Won() ? TEXT("回到东侧青环  ·  木伶已归静") : TEXT("回到梁廊入口  ·  三索复位"));

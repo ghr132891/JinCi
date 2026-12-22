@@ -47,6 +47,7 @@ private:
     {
         Piece *Figure=nullptr, *Wake=nullptr, *Flash=nullptr;
         UInstancedStaticMeshComponent* Stripe=nullptr;
+        UMaterialInstanceDynamic* Trace=nullptr; // held by Flash's override material
     };
     StringSet Knots[3];
     WingSet Wings[2];

@@ -15,6 +15,7 @@ import grove_source as g
 flags=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
 langbai='--langbai' in flags
 zhongbai=flags==['--zhongbai']
+taibai=flags==['--taibai']
 linglan=flags==['--linglan']
 yinlin='--yinlin' in flags
 cengbai='--cengbai' in flags
@@ -32,6 +33,8 @@ if zhongbai:
     out=root/'Saved/Zhongbai/mesh'
 if linglan:
     out=root/'Saved/Linglan/mesh'
+if taibai:
+    out=root/'Saved/Taibai/mesh'
 out.mkdir(parents=True,exist_ok=True)
 bpy.ops.object.select_all(action='DESELECT')
 manifest={}
@@ -173,6 +176,11 @@ def sprays(live,face,origin,chord,w,n,span,bend,roll,lift,side,rgb,branch,second
     high=(f*.73+w*rand(-.47,.47)-n*rand(.43,.87)).normalized()
     fork(7,high,length*rand(.29,.45),span*rand(.18,.31),rand(-1.4,1.4))
 
+    if taibai:
+        for hand in (-1.,1.):
+            spur=(f*.78+w*hand*.76+n*rand(-.45,.47)).normalized()
+            fork(7,spur,length*rand(.25,.42),span*rand(.15,.24),hand*rand(.55,1.34))
+
 
 def sprout(live,shade,face,layered=False,compact=False):
     # Each original leaf is two folded quads. Blender stores their vertices
@@ -197,6 +205,14 @@ def sprout(live,shade,face,layered=False,compact=False):
     lift=pick(.035,.16)
     side=1 if pick(0,1)<.5 else -1
     rgb=V(g.colors[a,:3])
+    if taibai:
+        rng_tip=Random(int(face)//8+23971).uniform
+        sun=.5+.5*cos(.006*origin.x+.005*origin.z-.008*origin.y)
+        span*=rng_tip(.74,.94)
+        roll+=rng_tip(-.44,.44)
+        lift+=rng_tip(-.07,.091)
+        tint=.68+.28*sun
+        rgb=V((rgb.x*tint*(.76+.22*sun),rgb.y*tint,rgb.z*tint*(1.26-.22*sun)))
     if zhongbai:
         # Break the dense green wall behind the bell. The whole bough
         # shares the same local shade, individual sprays turn across it.
@@ -256,6 +272,44 @@ def sprout(live,shade,face,layered=False,compact=False):
 
 
 for key,pieces in sorted(g.groups.items()):
+    if taibai:
+        if key!='Court_2_1': continue
+        # Rank sprays by distance to the full walking segment in UE space.
+        # Keep the existing Linglan offset, including its Y convention.
+        ranked=[]
+        stems=[]
+        for p,q,_ in pieces:
+            base=g.points[p.start:p.start+9].mean(axis=0)*(1,-1,1)
+            moved=np.linalg.norm(base-(3738.,2177.,148.))<3.
+            delta=V((480.,-1540.,0.)) if moved else V((0.,0.,0.))
+            leaves=np.flatnonzero(g.materials[q])+q.start
+            assert len(leaves)==768 and np.all(leaves[1::2]==leaves[::2]+1)
+            stems.append((p,q,delta,leaves[::2]))
+            for face in leaves[::2]:
+                a=g.starts[face]
+                x,y,z=g.points[g.loops[a:a+8]].mean(axis=0)+np.asarray(delta)
+                distance=(x-min(3530,max(2180,x)))**2+(y+2330)**2+2*(z-1540)**2
+                ranked.append((distance,face))
+        assert len(stems)==10 and sum(d.length>0 for _,_,d,_ in stems)==1
+        detailed={face for _,face in sorted(ranked)[:640]}
+        live=Mesh()
+        for p,q,delta,faces in stems:
+            first=len(live.verts)
+            wood(p,q,live,None)
+            for face in faces:
+                sprout(live,None,face,layered=face in detailed,compact=face not in detailed)
+            if delta.length>0:
+                live.verts[first:]=[V(v)+delta for v in live.verts[first:]]
+        v=np.asarray(live.verts)*(1,-1,1)
+        assert np.isfinite(v).all() and np.isfinite(live.colors).all()
+        assert not ((v[:,0]>=1500)&(v[:,0]<=3980)&(v[:,1]>=1780)&(v[:,1]<=2880)).any()
+        name='SM_Taibai'
+        triangles=live.export(name,False)
+        assert triangles==19700+640*32+3200*10
+        manifest[name]=dict(trees=10,folded=640,compact=3200,triangles=triangles,
+                            slots=['Bark','Spray'],bounds=[v.min(0).tolist(),v.max(0).tolist()])
+        print('JC_TAIBAI_BAKE',manifest[name],flush=True)
+        continue
     if langbai or zhongbai:
         if zhongbai and key!='Court_1_1': continue
         if langbai and key not in ('Court_0_0','Court_1_0'): continue
@@ -357,8 +411,8 @@ for key,pieces in sorted(g.groups.items()):
     dark=shade.export('SM_BaixiShade_'+suffix,True)
     manifest[suffix]=dict(trees=len(pieces),shoots=shoots,wood=wood_count,visible=bright,shade=dark)
     print('JC_BAIXI_BAKE',suffix,manifest[suffix],flush=True)
-if linglan:
-    assert len(manifest)==2
+if linglan or taibai:
+    assert len(manifest)==(1 if taibai else 2)
     (out/'parts.json').write_text(json.dumps(manifest,indent=2)+'\n')
 else:
     assert len(manifest)==(1 if zhongbai else 4 if yinlin else 2 if langbai or dongbai or yunbai or cezhi else 6)

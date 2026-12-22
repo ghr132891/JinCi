@@ -34,7 +34,8 @@ def sample(file):
 
 
 north='--zhongbai' in sys.argv
-pairs=[('Baixi/SM_Baixi_1_1.fbx','Zhongbai/mesh/SM_Zhongbai_1_1.fbx',7)] if north else [
+terrace='--taibai' in sys.argv
+pairs=[('Linglan/mesh/SM_Linglan.fbx','Taibai/mesh/SM_Taibai.fbx',10)] if terrace else [('Baixi/SM_Baixi_1_1.fbx','Zhongbai/mesh/SM_Zhongbai_1_1.fbx',7)] if north else [
     ('Xibai/mesh/SM_Xibai_0_0_2.fbx','Langbai/mesh/SM_Langbai_0_0.fbx',4),
     ('Baixi/SM_Baixi_1_0.fbx','Langbai/mesh/SM_Langbai_1_0.fbx',8)]
 for i,(old,new,count) in enumerate(pairs):
@@ -42,5 +43,5 @@ for i,(old,new,count) in enumerate(pairs):
     b,t=sample(new)
     assert len(r)==len(t)==384*count
     assert a.shape==b.shape and np.allclose(a,b,rtol=0,atol=1e-4) and np.allclose(r,t,rtol=0,atol=1e-4)
-    print('JC_ZHONGBAI_FBX' if north else 'JC_LANGBAI_FBX',i,len(r),'anchors, max bark delta',np.max(abs(a-b)),'root delta',np.max(abs(r-t)))
+    print('JC_TAIBAI_FBX' if terrace else 'JC_ZHONGBAI_FBX' if north else 'JC_LANGBAI_FBX',i,len(r),'anchors, max bark delta',np.max(abs(a-b)),'root delta',np.max(abs(r-t)))
 print('PASS',sum(n*384 for _,_,n in pairs),'anchors, bark, UV and vertex dye')

@@ -692,6 +692,8 @@ void ARafterGallery::BuildEffects()
     Nails=Instances(Nail);
     if (!Theatre()) Dew=Instances(Droplet);
     if (!OpenShaft()) Splashes=Instances(Droplet);
+    auto* Imprint=Langying() && JinCiGarden::Variant().Liangyin ?
+        LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Liangyin/M_Liangyin.M_Liangyin")) : nullptr;
     Weight=Create(BellWeight);
     LiftCord=Create(Turning,OakBoard);
     for (int I=0;I<2;++I)
@@ -702,6 +704,8 @@ void ARafterGallery::BuildEffects()
         Wings[I].Wake=Create(Tide);
         Wings[I].Flash=Create(BeamBox,OldBrass);
         Wings[I].Stripe=Batch(SilkRed);
+        if (Imprint)
+            Wings[I].Trace=Wings[I].Flash->CreateDynamicMaterialInstance(0,Imprint);
     }
     if (Langying() && JinCiGarden::Variant().Lingxi) PrepareWingView();
     for (auto& Line : Knots)
@@ -1226,6 +1230,31 @@ void ARafterGallery::Refresh(const JinCi::Canopy& C,float Time,float FallTime)
         Ring(W.Wake,Flying && Still && !Warn,Site+Up*9,55*T,43+5*FMath::Sin(4*T));
         const FQuat Frame=FRotator(0,B.AimYaw,0).Quaternion();
         const FVector Aim(B.AimX,B.AimY,4610+3*I);
+        if (W.Trace)
+        {
+            // One thin, non-colliding cuboid. Only the upper face shades
+            // the boards. The yaw and remaining time come straight from Patrol.
+            if (Warn)
+            {
+                W.Trace->SetVectorParameterValue(TEXT("Anchor"),
+                    FLinearColor(B.AimX,B.AimY,FMath::DegreesToRadians(B.AimYaw),0.f));
+                W.Trace->SetScalarParameterValue(TEXT("Seconds"),B.Warning);
+            }
+            Place(W.Flash,Warn,Aim,Frame,{4.2,1.4,.004});
+#if !UE_BUILD_SHIPPING
+            static const bool Study=FParse::Param(FCommandLine::Get(),TEXT("JinCiLiangyinStudy"));
+            if (Study && Warn)
+            {
+                const auto A=W.Trace->K2_GetVectorParameterValue(TEXT("Anchor"));
+                const auto Size=W.Flash->GetComponentScale();
+                UE_LOG(LogTemp,Display,TEXT("JC_LIANGYIN_STRIPE id=%d age=%.4f span=%.1f width=%.1f xy=%.3f yaw=%.5f collision=%d"),
+                    I,W.Trace->K2_GetScalarParameterValue(TEXT("Seconds")),Size.X*100.,Size.Y*100.,
+                    FMath::Abs(A.R-B.AimX)+FMath::Abs(A.G-B.AimY),FMath::Abs(A.B-FMath::DegreesToRadians(B.AimYaw)),
+                    int(W.Flash->GetCollisionEnabled()));
+            }
+#endif
+            continue;
+        }
         if (Warn)
         {
             auto Stripe=[&](double X,double Y,double L,double Width,double A)
