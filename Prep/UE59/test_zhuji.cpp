@@ -8,6 +8,27 @@ int main()
     assert(Deck(1450.,-383.,75.,600.,90.).Step==Leg::None);
     assert(Deck(1450.,-383.,89.,600.,90.).Key==0);
     assert(Deck(1450.,-181.,92.,-21.,90.).Step==Leg::None);
+    assert(West(-3370.,330.,242.,180.).Key==2);
+    assert(West(-3370.,0.,242.,180.).Key==4);
+    assert(West(-3370.,0.,242.,0.).Key==0);
+    assert(West(-2870.,0.,990.,0.).Step==Leg::None);
+    assert(West(-2400.,0.,-608.,0.).Step==Leg::None);
+    assert(West(-2400.,270.,92.,0.).Step==Leg::None);
+    assert(West(-1670.,0.,92.,0.).Step==Leg::None);
+    for (int A=-180;A<180;++A)
+        for (int Start=-350;Start<=350;Start+=25)
+        {
+            double X=-3350.,Y=Start;
+            for (int I=0;X< -1670.;++I)
+            {
+                const auto Tip=West(X,Y,X< -3000.?242.:92.,A);
+                assert(Tip.Step!=Leg::None && I<160);
+                const double Angle=(A+Tip.Key*45.)*.017453292519943295;
+                X+=20.*std::cos(Angle);
+                Y+=20.*std::sin(Angle);
+                if (X> -3050.) assert(std::abs(Y)<160.);
+            }
+        }
     assert(Deck(1450.,191.,92.,600.,-90.).Step==Leg::None);
     assert(Deck(1570.,-100.,92.,0.,90.).Key==6);
     assert(Deck(-1450.,0.,92.,0.,-90.).Key==2);

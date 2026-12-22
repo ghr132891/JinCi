@@ -7,9 +7,32 @@ sys.path.insert(0,str(Path(u.Paths.convert_relative_path_to_full(u.Paths.project
 import surface_materials as g
 
 
-def build():
-    g.M='/Game/Yurun'
-    g.start('YurunStone')
+# Only the optional deck variant changes the original shader.
+reservoir="""
+// Water retreats toward pores and mortar, with patches that break up per slab.
+// Waterline is the same analytic height used by the pond and the save restore.
+float2 cell=floor((P.xy-float2(0.,abs(P.y)>300.?5.:0.))/size);
+float seed=frac(dot(frac(cell*float2(.1031,.11369)),float2(19.19,23.41)));
+float basin=.34*sin(dot(P.xy,float2(.043,-.017))+Macro.r*5.3)+.22*cos(P.y*.079-P.x*.021+air);
+float rough=.92*pores+.50*basin+.27*(seed-.5)+.06*(Grain.g-.5);
+float border=1.-smoothstep(1.,7.+6.*seed,min(gap.x,gap.y));
+float held=smoothstep(.055,.226,rough+.24*border);
+float edgeWet=1.-smoothstep(0.,.95,(-Level+rough*90.)/825.);
+float pool=slab*saturate(.15+.29*edgeWet+.65*held+.19*border);
+float fresh=slab*saturate(.5*pool+.31*held+.11*border);
+damp=lerp(damp,1.,fresh);
+film=lerp(film,1.,pool);
+"""
+reflection="""
+float paving=(1.-smoothstep(3.,4.,abs(P.z)))*smoothstep(410.,440.,length(P.xy));
+float glint=smoothstep(.62,.99,Coat.a);
+float shine=paving*glint*(.035+.25*pow(1.-saturate(Eye.z),1.65));
+"""
+
+
+def build(jilu=False):
+    g.M='/Game/Jilu' if jilu else '/Game/Yurun'
+    g.start('JiluStone' if jilu else 'YurunStone')
     g.mat.set_editor_property('two_sided',False)
     pos=g.node('WorldPosition',-1970,-550)
     level=g.node('ScalarParameter',-1530,-790,parameter_name='Waterline',default_value=125.)
@@ -40,7 +63,7 @@ float submerged=1.-smoothstep(103.,132.,P.z+pores*32.);
 float retained=smoothstep(-.21,.20,pores+.21*rim);
 float damp=max(wetEdge,submerged*(.17+.55*retained+.21*rim));
 float film=max(wetEdge,submerged*(.08+.78*retained*retained+.13*rim));
-return float4(tint*lerp(float3(1.,1.,1.),float3(.48,.54,.58),damp),film);
+"""+(reservoir if jilu else "")+"""return float4(tint*lerp(float3(1.,1.,1.),float3(.48,.54,.58),damp),film);
 """,-873,-441,4,P=pos,Level=level,Dye=dye,Grain=grain,Macro=large)
     g.output(g.code('Saturated stone','return Coat.rgb;',-360,-480,Coat=coat),'BASE_COLOR')
     g.output(g.code('Thin film','return lerp(lerp(.39,.67,smoothstep(-120.,144.,P.z)),.21,Coat.a)+.10*(R-.5);',
@@ -57,28 +80,37 @@ return float2(.5+atan2(R.y,R.x)*.15915494,1.-asin(saturate(R.z))*.63661977);
     g.output(g.code('Broken grazing reflection',"""
 float deck=1.-smoothstep(12.,17.,abs(P.z));
 float grazing=pow(1.-saturate(Eye.z),3.);
-return Sky*float3(.74,.87,.94)*deck*Coat.a*Coat.a*(.028+.34*grazing);
+"""+(reflection if jilu else "float shine=0.;")+"""
+return Sky*float3(.74,.87,.94)*(deck*Coat.a*Coat.a*(.028+.34*grazing)+shine);
 """,-341,468,Sky=sky,Coat=coat,P=pos,Eye=eye),'EMISSIVE_COLOR')
     g.scalar(.32,'SPECULAR',291)
     g.finish()
 
 
-def install(apply):
-    path='/Game/Yurun/M_YurunStone'
+def install(apply,jilu=False):
+    path='/Game/Jilu/M_JiluStone' if jilu else '/Game/Yurun/M_YurunStone'
     for name in ('Deck','Piers','Rails'):
         mesh=u.load_asset('/Game/Yuzhao/SM_YuZhao'+name)
         assert mesh and mesh.get_material_index('Stone')>=0,name
     if not g.al.does_asset_exist(path):
         assert apply,path
-        build()
+        build(jilu)
     mat=u.load_asset(path)
     assert isinstance(mat,u.Material) and not mat.get_editor_property('two_sided')
     params=[n for n in g.mel.get_material_expressions(mat)
             if isinstance(n,u.MaterialExpressionScalarParameter)]
     assert len(params)==1 and str(params[0].get_editor_property('parameter_name'))=='Waterline'
     assert params[0].get_editor_property('default_value')==125.
-    u.log(f'JC_YURUN_ASSET apply={int(apply)} slots=3 tide=125')
+    if jilu:
+        code=''.join(n.get_editor_property('code') for n in g.mel.get_material_expressions(mat)
+                     if isinstance(n,u.MaterialExpressionCustom))
+        assert reservoir in code and reflection in code
+        u.log(f'JC_JILU_ASSET apply={int(apply)} slots=1 tide=125')
+    else:
+        u.log(f'JC_YURUN_ASSET apply={int(apply)} slots=3 tide=125')
 
 
 if __name__=='__main__':
-    install('-jinciyurunapply' in u.SystemLibrary.get_command_line().lower())
+    args=u.SystemLibrary.get_command_line().lower().split()
+    jilu='-jincijiluapply' in args or '-jincijilucheck' in args
+    install(('-jincijiluapply' if jilu else '-jinciyurunapply') in args,jilu)

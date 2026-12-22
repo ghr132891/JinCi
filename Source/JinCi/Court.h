@@ -225,7 +225,7 @@ private:
     double NextPondWarmup=0.;
     void WarmPond();
     void RefreshPond(bool Visible);
-    TWeakObjectPtr<class UMaterialInstanceDynamic> BankFinish, BridgeFinish, BedFinish;
+    TWeakObjectPtr<class UMaterialInstanceDynamic> BankFinish, BridgeFinish, DeckFilm, BedFinish;
     void DressHall(UStaticMeshComponent* Frame,UStaticMeshComponent* Doors,UStaticMeshComponent* Orb);
     void ShowOffering(bool Open);
     TWeakObjectPtr<UStaticMeshComponent> Votive,Backcloth,Knockers;

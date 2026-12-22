@@ -25,6 +25,27 @@ int main()
     assert(!FollowingBank(-3310.,0.,0.,0.,0.));
     assert(!FollowingBank(-3140.,-200.,0.,-240.,180.));
     assert(!FollowingBank(3340.,-200.,0.,-240.,180.));
+    using JinCi::Yinpu::Descent;
+    assert(Descent(-4210.,0.,502.,0.)==0 && Descent(-4210.,0.,502.,180.)==4);
+    assert(Descent(-3848.,0.,502.,90.)==6 && Descent(-3848.,0.,502.,-90.)==2);
+    assert(Descent(-3400.,0.,242.,0.)<0 && Descent(-4290.,351.,502.,0.)<0);
+    assert(Descent(-5550.,0.,502.,0.)<0 && Descent(-4210.,0.,580.,0.)<0);
+    for (int A=-180;A<180;++A)
+        for (int Start=-350;Start<=350;Start+=25)
+        {
+            double X=-5200.,Y=Start;
+            for (int I=0;X< -3400.;++I)
+            {
+                const int Key=Descent(X,Y,502.,A);
+                assert(Key>=0 && Key<8 && I<150);
+                const double Angle=(A+Key*45.)*3.141592653589793/180.;
+                X+=20.*std::cos(Angle);
+                Y+=20.*std::sin(Angle);
+                assert(std::abs(Y)<=350.01);
+            }
+            assert(std::abs(Y)<90. && Arrow(X,Y,A)>=0);
+        }
+    std::printf("PASS 10440 sampled descents to the landing\n");
     int Runs=0;
     for (int A=-180;A<180;++A)
         for (int I=-3640;I<=-3250;I+=65)

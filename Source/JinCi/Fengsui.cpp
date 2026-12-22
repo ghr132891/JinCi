@@ -197,6 +197,148 @@ namespace WindEye
             S.SectionLocalBox+=FVector(240,240,566);
         }
     };
+
+    // LaunchLanding, see timber_ways() in Tools/jinci_art.py. The six
+    // joists end 32 cm beyond the deck. +Y faces the incoming gust.
+    void BuildSouthLanding(FWeave& G,FWeave& Wood)
+    {
+        const FLinearColor Ink(.035,.023,.013),Green(.053,.165,.133),
+            Gold(.58,.296,.087),Copper(.254,.103,.031),Red(.245,.042,.018);
+        FRandomStream Wear(2523300);
+        auto Face=[&](double X,double Y,double Z,FLinearColor Dye,uint8 Kind=38)
+        {
+            G.Put({X,Y,Z},Dye,Kind,{X/78.,Z/78.});
+        };
+        // Rounded horizontal moulding projected forward from the fascia.
+        auto Lip=[&](double Z,double Width,FLinearColor Dye)
+        {
+            G.Grid(4,40,[&](double U,double V){
+                const double T=2.*U-1.,R=1.-T*T;
+                Face(-3776.+952.*V,-1918.6+3.6*R,Z+Width*T,Dye*(.47+.47*R+.12*Wear.FRand()));
+            });
+        };
+        Lip(884.,4.,Copper);
+        Lip(874.,5.,Green);
+        Lip(837.,3.,Gold);
+        for (int J=0;J<6;++J)
+        {
+            const double X=-3775.+(J+.5)*950./6.;
+            const float Age=.68f+.29f*Wear.FRand();
+            // A splayed shoe embraces the exposed timber beneath each band.
+            const double Heights[]={778.,784.,805.,810.,825.,842.,875.,892.,903.,904.};
+            const double Depths[]={-1901.,-1894.,-1894.,-1901.,-1913.,-1913.,-1913.,-1914.,-1914.,-1924.};
+            const double Half[]={16.,20.,20.,32.,39.,23.,18.,26.,26.,25.};
+            for (int K=0;K<9;++K)
+            {
+                G.Grid(1,12,[&](double U,double V){
+                    const double D=2.*V-1.,A=FMath::Abs(D);
+                    const double W=FMath::Lerp(Half[K],Half[K+1],U);
+                    const auto C=A>.94 ? Ink : A>.76 ? Gold : K==1 ? Red : K==3 ? Copper : Green;
+                    Face(X+D*W,FMath::Lerp(Depths[K],Depths[K+1],U)-FMath::Max(0.,A-.83)*51.,
+                        FMath::Lerp(Heights[K],Heights[K+1],U),C*Age);
+                });
+            }
+            // Domed bosses with a recessed rim.
+            for (int Level=0;Level<2;++Level)
+                G.Grid(4,12,[&](double U,double V){
+                    const double A=V*Circle,R=(.02+.98*U)*(Level ? 10. : 7.);
+                    Face(X+R*FMath::Cos(A),(Level ? -1913.3 : -1894.3)+4.2*(1.-U*U),
+                        (Level ? 856. : 794.)-R*FMath::Sin(A),(U>.9 ? Ink : U>.63 ? Copper : Gold)*Age,76);
+                });
+            // Fold each small leaf toward its midrib, with the edge let
+            // into the shoe rather than floating parallel to the metal.
+            for (int Leaf=-1;Leaf<=1;++Leaf)
+                G.Grid(7,4,[&](double U,double V){
+                    const double Q=2.*V-1.,H=Leaf==0 ? 28. : 18.;
+                    const double W=(Leaf==0 ? 4.2 : 3.4)*FMath::Sin(UE_DOUBLE_PI*U)+.18;
+                    Face(X+Leaf*(2.8+U*11.)+Q*W,-1913.-U+2.*(1.-Q*Q),
+                        869.+H*U-Leaf*Q*W*.52,(Q==0. ? Gold : Copper)*Age);
+                });
+            // Paired curling stems, tapering and lifted off the face.
+            for (int Side : {-1,1})
+                G.Grid(22,4,[&](double U,double V){
+                    const double T=2.*V-1.,A=U*6.6,R=18.-14.*U+(3.6-2.5*U)*T;
+                    Face(X+Side*(49.+R*FMath::Cos(A)),-1918.3+3.1*(1.-T*T),855.+Side*.81*R*FMath::Sin(A),
+                        (FMath::Abs(T)>.8 ? Green : Gold)*Age);
+                });
+        }
+        // Pair the two outriggers with the existing post under SouthWalk.
+        // Keep the floor and the whole walkable space below the landing free.
+        const FLinearColor Oak(.25,.101,.044),Umber(.10,.037,.016);
+        auto Beam=[&](FVector A,FVector B,double Width,double Height,FLinearColor Dye)
+        {
+            const auto Along=(B-A).GetSafeNormal();
+            const auto Across=FVector::CrossProduct(Up,Along).GetSafeNormal();
+            const FVector Axis[]={Across*Width,FVector::CrossProduct(Along,Across)*Height,B-A};
+            const double Seed=Wear.FRand()*5.;
+            for (int K=0;K<3;++K)
+                for (int Sign : {-1,1})
+                {
+                    const auto U=Axis[K==0 ? 1 : 0]*(K==1 ? -Sign : Sign);
+                    const auto V=Axis[K==2 ? 1 : 2];
+                    const auto Origin=(A+B+Axis[K]*Sign-U-V)*.5;
+                    Wood.Grid(1,1,[&](double T,double R){
+                        Wood.Put(Origin+T*U+R*V,K==2 ? Umber : Dye,255,
+                            {Seed+T*U.Size()/125.,Seed+R*V.Size()/290.});
+                    });
+                }
+        };
+        Beam({-3710.,-3500.,743.},{-2880.,-3500.,743.},72.,82.,Red);
+        Beam({-2960.,-3500.,540.},{-3625.,-3500.,725.},52.,52.,Oak);
+        for (double Y : {-3050.,-2500.,-2090.})
+            Beam({-3730.,Y,765.},{-2870.,Y,765.},59.,54.,Red);
+        for (double X : {-3620.,-2980.})
+        {
+            Beam({X,-3580.,707.},{X,-2020.,707.},56.,68.,Umber);
+            Beam({-2950.,-3500.,540.},{X,-2350.,696.},49.,54.,Red);
+            for (double Y : {-3050.,-2500.,-2090.})
+            {
+                Beam({X,Y-100.,704.},{X,Y+100.,704.},72.,37.,Red);
+                Beam({X,Y-71.,731.},{X,Y+71.,731.},84.,27.,Oak);
+            }
+        }
+        // The original surface is Z=903.5. Crown individual boards slightly
+        // and carry the longitudinal grain in V, as on the retractable bridge.
+        for (int J=0;J<20;++J)
+        {
+            const double X=-3775.+(J+.5)*47.5;
+            double End=-1942.;
+            for (int N=0;N<4;++N)
+            {
+                const double Start=N==3 ? -3738. : -2380.-N*454.+(J%2 ? 85. : -74.)+65.*(Wear.FRand()-.5);
+                const double Seed=Wear.FRand()*7.,Knot=Wear.FRand()*4.;
+                const float Tone=.79f+.34f*Wear.FRand();
+                Wood.Grid(6,6,[&](double U,double V){
+                    const double T=2.*U-1.;
+                    const double DX=U==0. || U==1. ? 23.35*T : T*33.2;
+                    const double Y=V==0. ? Start+.25 : V==1. ? End-.25 :
+                        FMath::Lerp(Start+1.95,End-1.95,(6.*V-1.)*.25);
+                    const bool Edge=V==0. || V==1. || U==0. || U==1.;
+                    const double Centre=1.-FMath::SmoothStep(63.,355.,FMath::Abs(X+DX+3300.));
+                    const double Z=Edge ? 903.52 : 904.15+.27*(1.-T*T)+.12*FMath::Sin(Seed+V*5.);
+                    const auto Finish=FLinearColor::LerpUsingHSV(Umber,Oak,.56f+.37f*Centre);
+                    Wood.Put({X+DX,Y,Z},Edge ? Ink : Finish*(Tone*(1.-.18*T*T)),255,
+                        {Seed+DX/115.,Knot+(Y-Start)/246.});
+                });
+                for (int Side : {-1,1})
+                {
+                    const double Peg=X+Side*(13.+Wear.FRand()*3.);
+                    G.Grid(3,8,[&](double U,double V){
+                        const double A=V*Circle,R=.03+U*2.25;
+                        G.Put({Peg+R*FMath::Cos(A),End-9.+R*FMath::Sin(A),904.19+.84*(1.-U*U)},
+                            U>.8 ? Ink : U>.5 ? Green : Copper,38,{U,V});
+                    });
+                    if (Wear.FRand()<.56) continue;
+                    const double L=14.+Wear.FRand()*48.;
+                    G.Grid(2,4,[&](double U,double V){
+                        G.Put({Peg+(U-.5)*(.15+1.3*(1.-V))+Side*2.*V*V,End-10.-L*V,904.65},
+                            U==0. ? Copper : Ink,0,{U,V});
+                    });
+                }
+                End=Start;
+            }
+        }
+    }
 }
 
 void ACourtRunner::InstallWindSigns(FVector SouthEye,FVector UpperEye)
@@ -847,6 +989,48 @@ void ACourtRunner::InstallJumpTrim()
     JumpTrim=Trim;
     UE_LOG(LogTemp,Display,TEXT("JC_GUOSUN material=%s leaves=%d tris=%d collision=%d"),
         *Brass->GetName(),Leaves,G.S.ProcIndexBuffer.Num()/3,int(Trim->GetCollisionEnabled()));
+
+    if (!JinCiGarden::Variant().Wangshui) return;
+    auto* Timber=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Detail/Materials/M_Carved.M_Carved"));
+    if (!Timber) return;
+    // Keep the jump markers' original bounds and cull distance unchanged.
+    FWeave Metal,Wood;
+    BuildSouthLanding(Metal,Wood);
+    auto* Deck=NewObject<UProceduralMeshComponent>(this);
+    Deck->SetupAttachment(RootComponent);
+    Deck->SetAbsolute(true,true,true);
+    Deck->SetWorldLocation(FVector::ZeroVector);
+    Deck->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Deck->SetCanEverAffectNavigation(false);
+    Deck->SetGenerateOverlapEvents(false);
+    Deck->SetCastShadow(true);
+    Deck->SetCullDistance(7200.f);
+    Deck->SetMaterial(0,Timber);
+    Deck->SetMaterial(1,Brass);
+    Deck->SetProcMeshSection(0,Wood.S);
+    Deck->SetProcMeshSection(1,Metal.S);
+    Deck->RegisterComponent();
+#if !UE_BUILD_SHIPPING
+    int32 Invalid=0;
+    for (const auto* Section : {&Wood.S,&Metal.S})
+    {
+        const auto& V=Section->ProcVertexBuffer;
+        const auto& Indices=Section->ProcIndexBuffer;
+        for (const auto& Vertex:V)
+        {
+            const FVector P=Vertex.Position;
+            Invalid+=P.ContainsNaN() || !Vertex.Normal.IsNormalized() || Vertex.UV0.ContainsNaN() ||
+                P.Z<500. || P.Z>906. || P.X< -3790. || P.X> -2810. || P.Y< -3750. || P.Y> -1880.;
+        }
+        for (int32 I=0;I<Indices.Num();I+=3)
+        {
+            const auto A=V[Indices[I]].Position;
+            Invalid+=FVector::CrossProduct(V[Indices[I+1]].Position-A,V[Indices[I+2]].Position-A).SizeSquared()<1.e-10;
+        }
+    }
+    UE_LOG(LogTemp,Display,TEXT("JC_WANGSHUI beams=6 boards=80 wood=%d metal=%d sections=%d invalid=%d collision=%d"),
+        Wood.S.ProcIndexBuffer.Num()/3,Metal.S.ProcIndexBuffer.Num()/3,Deck->GetNumSections(),Invalid,int(Deck->GetCollisionEnabled()));
+#endif
 }
 
 // The retractable high-water crossing is distinct from the stone bridge

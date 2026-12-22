@@ -1,8 +1,19 @@
 #pragma once
+#include "Guosun.h"
+#include <algorithm>
 #include <cmath>
 
 namespace JinCi::Yinpu
 {
+    // Keep the approach on the wide central flight until the dry apron.
+    // Limit lateral correction so even an oblique camera makes progress.
+    inline int Descent(double X,double Y,double Z,double Yaw)
+    {
+        if (X< -5500. || X>= -3400. || std::abs(Y)>350. || Z<210. || Z>535.) return -1;
+        const double DX=std::min(450.,-3310.-X);
+        return Guosun::Direction(DX,std::clamp(-Y,-DX*.65,DX*.65),Yaw);
+    }
+
     inline bool FollowingBank(double X,double Y,double VX,double VY,double Yaw)
     {
         if (X> -3250. || X< -3400. || Y>420. || Y< -1090. || VX>=20.) return false;

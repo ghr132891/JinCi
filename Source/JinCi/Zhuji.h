@@ -22,6 +22,18 @@ namespace JinCi::Zhuji
         return {Leg::Foot,Safe ? K : -1};
     }
 
+    // The 840 cm western stair narrows to a six-metre deck. Centre on
+    // the apron first, then steer between the rail bases toward the lotus.
+    inline Cue West(double X,double Y,double Z,double Yaw)
+    {
+        if (X< -3480. || X>= -1670. || Z<75. || Z>310. ||
+            std::abs(Y)>(X< -3000. ? 370. : 250.) || (X> -2950. && Z>115.))
+            return {Leg::None};
+        if (std::abs(Y)>125.)
+            return {Leg::Centre,Guosun::Direction(0.,-Y,Yaw)};
+        return {Leg::Hall,Guosun::Direction(255.,-Y,Yaw)};
+    }
+
     // In the 5 m breaks between the rails, first clear the end of the
     // flight, then face east. Keep diagonal keyboard travel inside the lane.
     inline Cue Deck(double X,double Y,double Z,double VY,double Yaw)

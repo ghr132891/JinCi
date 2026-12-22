@@ -2,6 +2,37 @@
 
 打开 `/Game/Maps/L_JinCi_Surface`。在内容浏览器的 `Courtyard` 下查看 Geometry、Materials、Textures。材质和贴图均已存入 UE 资源包，试玩不需要 Blender、Python 或 Saved 中的缓存。原始白盒、第一版建筑地图和展示用 .blend 与 .glb 保持原样。
 
+## 1.253 积露 · 飞梁石缝与西桥口
+
+从献殿一侧望向圣母殿，退水后沿石阶走上鱼沼飞梁。原[余润](#197-余润--飞梁退水)已有潮线、湿色和掠射反光。复看西阶的退水镜头，水面落下时桥面明暗较均匀，远处的石缝很快就看不清。以[原有庭院和水系参考](Detail.md#实景依据与关卡取舍)为背景，保留本作机关水位与铺设尺度。
+
+### 材质与范围
+
+[材质脚本](../Tools/yurun_import.py)复用石灰岩颜色、法线和庭院环境图，在[独立桥面材质](../Content/Jilu/M_JiluStone.uasset)中，按[铺装](../Tools/yuzhao.py)每块 150 × 100 厘米的网格定位接缝。缝边保留较窄的水膜，板面低处用石纹和缓变起伏打散湿区。水位下降时先减弱大面积反光，最后留下零散湿斑。靠近地面斜看时，湿斑能映出庭院里的明暗变化。倒影取自预采样环境图，无法实时映出玩家。湿度取决于水位，回到同一水位时会重现相同的湿痕。
+
+[运行时](../Source/JinCi/Court.cpp)只替换 SM_YuZhaoDeck 的 Stone 槽。新增效果用高度和半径掩码避开桥心莲座。铜饰、桥墩、栏座、岸墙、返阶及其他地图沿用原材质。没有增加网格、碰撞、采样贴图或存档字段。材质缺失时桥面继续使用余润。开发版 `-JinCiOldJilu` 可对照 1.252。
+
+### 复测
+
+在工程根目录运行。UE 5.9 编辑器命令默认只检查，缺少积露材质时改用 `-JinCiJiluApply` 创建，再开新进程只读复查。键鼠、画面和帧耗分别使用全新标签，分析需要 NumPy 和 Pillow。
+
+```bash
+ed="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+"$ed" "$PWD/JinCi.uproject" -JinCiDetail -run=pythonscript -script="$PWD/Tools/yurun_import.py" -JinCiJiluCheck -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+for mode in keys views timing; do
+    bash Tools/yinpu_study.sh --jilu "Review_$mode" "$mode" || break
+    python3 -B Tools/jilu_check.py "Saved/Jilu/Review_$mode" "$mode" || break
+done
+```
+
+### 实机结果
+
+在 UE 5.9 Mac Development 精细地图中，从西阶触发北绞盘的测试事件，游戏自身用 3.5 秒推进退水。旧版和新版各记录 630 帧。两版位置与朝向一致，桥面材质参数与池面高度最大偏差 0.001 厘米。第 45 帧石板刚露出时，缝边可见碎反光。第 205 帧走在桥上，第 345 帧贴近桥面，湿斑在斜视时更明显。第 394 帧背向桥面，献殿台阶对照区域没有超过 8 色阶的差异。
+
+低水位靠北站在西阶边上时，先按 D 从偏离中线 330 厘米处横移至 76.55 厘米处，随后按 S 倒退上桥。面向圣母殿时按 W 直行，两条路线均可抵达桥心附近。引路条件与白阶的交接见 [Zhuji.h](../Source/JinCi/Zhuji.h)。
+
+Apple M4，1280 × 800，关闭截图，按旧、新、新、旧各测 450 帧。桥面行进段的 GPU 中位数依次为 20.16、20.16、20.19、20.10 毫秒，低角度为 16.73、16.67、16.67、16.70 毫秒。四轮在低水位切换后的第 124 至 127 帧都有持续约 102 至 104 毫秒的单帧耗时。第 125 至 127 帧渲染线程的事件等待约 100 毫秒。尚未定位等待来源，也未在发行包中复测。
+
 ## 1.250 融阶 · 两岸水阶与深水方位
 
 从献殿下阶，面向圣母殿停在鱼沼前，过去会看见一道横贯入水口的暗带。沿用[庭院实景依据](Detail.md#实景依据与关卡取舍)的殿池关系。台阶尺寸、水位和深水倒计时取自本作的机关设计。

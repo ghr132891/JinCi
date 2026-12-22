@@ -42,6 +42,12 @@
 | 返阶提示 重新靠水 上岸提示 | 核对离开深水、上岸与折返警告的切换条件 | `Source/JinCi/Shiyin.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_pond.cpp` | 内部 |
 | 湿印复测 上岸复拍 | 同机位验证东阶、西阶、慢行和折返的脚印、提示及帧耗 | `Tools/shiyin_study.sh` `Tools/shiyin_check.py` | 内部 |
 | 桥下长帧 启动峰值 木台复测 | 复查预热前后单帧峰值、渲染线程等待和帧记录完整性 | `Art/Detail.md#与木台和存档的交叉检查` `Tools/jiechu_check.py` `Prep/UE59/test_jiechu.py` | 内部 |
+| 积露 飞梁石缝 桥面湿斑 | 核对退水后桥面水膜、石缝定位和庭院反光 | `Art/Surfaces.md#1.253 积露 · 飞梁石缝与西桥口` `Tools/yurun_import.py` `Content/Jilu/M_JiluStone.uasset` | 内部 |
+| 西桥口对正 西阶过桥 退水后横移 | 从较宽的西阶回到桥面中间，核对镜头方向与白阶衔接 | `Source/JinCi/Zhuji.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_zhuji.cpp` | 内部 |
+| 积露复测 常速退水 飞梁湿痕复拍 | 复测桥面水位参数、过桥提示、低角度反光和帧耗 | `Tools/yinpu_study.sh` `Tools/jilu_check.py` `Art/Surfaces.md#1.253 积露 · 飞梁石缝与西桥口` | 内部 |
+| 望水 南廊梁端 铜包卷草 南廊木台 | 核对南廊挑梁、六组铜包与木板错缝，检查乘风视角 | `Art/Detail.md#1.252 望水 · 西阶引路与南廊木台` `Source/JinCi/Fengsui.cpp` `Tools/jinci_art.py` | 内部 |
+| 循青带下阶 西阶引路 下阶方向 | 核对镜头方向、阶脚横移与风眼落点 | `Source/JinCi/Yinpu.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_yinpu.cpp` | 内部 |
+| 望水复测 南廊梁底 倒退下阶 | 对照正反向下阶、乘风落点、梁端近景和退水帧耗 | `Tools/yinpu_study.sh` `Tools/wangshui_check.py` `Art/Detail.md#1.252 望水 · 西阶引路与南廊木台` | 内部 |
 | 让柱 东阶镜头 门环遮挡 前廊相机 | 复查门扇前横移、柱廊侧视和过门后的视距 | `Art/Detail.md#1.251 让柱 · 东阶上岸与檐下视线` `Source/JinCi/Rangzhu.h` `Source/JinCi/Court.cpp` | 内部 |
 | 渊将遮挡 近战视线 轮盘挡人 | 核对门前渊将的独立遮罩材质、角色位置和原始资源 | `Tools/rangzhu_import.py` `Source/JinCi/GateProcession.cpp` `Prep/UE59/test_rangzhu.py` | 内部 |
 | 让柱复测 东阶上岸复拍 沿廊侧身 | 实测门前碰撞、原路折返、退水通行与两组镜头耗时 | `Tools/yinpu_study.sh` `Tools/rangzhu_check.py` `Prep/UE59/test_rangzhu.cpp` | 内部 |

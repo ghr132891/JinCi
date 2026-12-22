@@ -3,6 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 case "${1:-}" in
+    --jilu) edition=Jilu; shift ;;
+    --wangshui) edition=Wangshui; shift ;;
     --rangzhu) edition=Rangzhu; shift ;;
     --jierong) edition=Jierong; shift ;;
     --chengjie) edition=Chengjie; shift ;;
@@ -11,16 +13,16 @@ case "${1:-}" in
     --xiyin) edition=Xiyin; shift ;;
     *) edition=Yinpu ;;
 esac
-[[ $# == 2 && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ && ($2 == views || $2 == timing || $2 == keys || ( $edition == Jierong && ( $2 == east || $2 == west || $2 == sideways ) ) || ( $edition == Chengjie && ( $2 == blocked || $2 == rescue || $2 == passage || $2 == traverse ) ) || ( $edition == Xiyin && $2 == leap ) || ( $edition == Tingzhao && ( $2 == bake || $2 == stairs ) )) ]] ||
-    { echo 'Usage: bash Tools/yinpu_study.sh [--rangzhu|--jierong|--xiyin|--wanting|--tingzhao|--chengjie] NEW_LABEL views|timing|keys|leap|bake|stairs|blocked|rescue|traverse|passage|east|west|sideways'; exit 2; }
+[[ $# == 2 && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ && ($2 == views || $2 == timing || $2 == keys || ( $edition == Wangshui && ( $2 == back || $2 == beam ) ) || ( $edition == Jierong && ( $2 == east || $2 == west || $2 == sideways ) ) || ( $edition == Chengjie && ( $2 == blocked || $2 == rescue || $2 == passage || $2 == traverse ) ) || ( $edition == Xiyin && $2 == leap ) || ( $edition == Tingzhao && ( $2 == bake || $2 == stairs ) )) ]] ||
+    { echo 'Usage: bash Tools/yinpu_study.sh [--jilu|--wangshui|--rangzhu|--jierong|--xiyin|--wanting|--tingzhao|--chengjie] NEW_LABEL views|timing|keys|leap|bake|stairs|blocked|rescue|traverse|passage|east|west|sideways|back|beam'; exit 2; }
 base="Saved/$edition/$1"
 mkdir -p "Saved/$edition"
 mkdir "$base"
 ed="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 case "$2" in
     timing) runs=(Base01 New02 New03 Base04) ;;
-    keys|bake|stairs|blocked|rescue|traverse) runs=(keys) ;;
-    views|leap|passage|east|west|sideways) runs=(after before) ;;
+    keys|back|bake|stairs|blocked|rescue|traverse) runs=(keys) ;;
+    views|beam|leap|passage|east|west|sideways) runs=(after before) ;;
 esac
 for run in "${runs[@]}"; do
     if pgrep -x UnrealEditor >/dev/null; then echo "Editor already running"; exit 1; fi
@@ -28,7 +30,7 @@ for run in "${runs[@]}"; do
     study=$edition
     capture=412
     if [[ $edition == Rangzhu ]]; then
-        args=(-JinCiProof -JinCiRangzhuStudy)
+        args=(-JinCiProof -JinCiRangzhuStudy -JinCiOldWangshui)
         capture=535
     elif [[ $edition == Yinpu ]]; then
         args=(-JinCiProof -JinCiOldGuosun -JinCiYinpuStudy)
@@ -43,6 +45,16 @@ for run in "${runs[@]}"; do
     if [[ $2 == stairs ]]; then
         study=Yinpu
         args=(-JinCiProof -JinCiYinpuStudy -JinCiYinpuTiming -JinCiChengboStudy)
+    elif [[ $edition == Jilu ]]; then
+        study=Xiyin
+        args+=(-JinCiChengjieStudy -JinCiChengjiePassage -JinCiJierongStudy -JinCiJiluStudy)
+        if [[ $2 == timing ]]; then args+=(-csvGpuStats); fi
+    elif [[ $edition == Wangshui ]]; then
+        study=Xiyin
+        args+=(-JinCiChengjieStudy -JinCiChengjiePassage -JinCiJierongStudy -JinCiWangshuiStudy -JinCiOldJilu)
+        if [[ $2 == timing ]]; then args+=(-csvGpuStats); fi
+        if [[ $2 == back ]]; then args+=(-JinCiWangshuiBack); fi
+        if [[ $2 == beam ]]; then args+=(-JinCiWangshuiBeam); fi
     elif [[ $edition == Jierong ]]; then
         study=Xiyin
         args+=(-JinCiChengjieStudy -JinCiChengjiePassage -JinCiJierongStudy -JinCiOldRangzhu)
@@ -69,7 +81,7 @@ for run in "${runs[@]}"; do
     fi
     args+=("-UserDir=$folder")
     if [[ $run == Base* || $run == before ]]; then args+=("-JinCiOld$edition"); fi
-    if [[ $2 == keys || $2 == west || $2 == east || $2 == bake || $2 == blocked || $2 == rescue || $2 == traverse ]]; then
+    if [[ $2 == keys || $2 == back || $2 == west || $2 == east || $2 == bake || $2 == blocked || $2 == rescue || $2 == traverse ]]; then
         args+=("-JinCi${study}Timing" -nullrhi)
     else
         args+=(-RenderOffscreen -windowed -ResX=1280 -ResY=800
