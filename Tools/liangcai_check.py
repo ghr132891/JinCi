@@ -10,9 +10,9 @@ from check_playtest import require
 from zhusheng_check import RUN, route, timings
 
 
-def check(base,name,timed=False,*,tingzhen=True):
+def check(base,name,timed=False,*,tingzhen=True,keep_beams=False):
     paths,text=route(base,name,timed,tingzhen=tingzhen,keep_columns=True)
-    new=name in ('keys','after') or name.startswith('New')
+    new=keep_beams or name in ('keys','after') or name.startswith('New')
     require('-JinCiLiangcaiStudy' in text and ('-JinCiOldLiangcai' in text)!=new,'pavilion switch')
     meshes=re.findall(r'JC_LIANGCAI side=(-?\d+) tris=(\d+) bottom=([\d.]+) top=([\d.]+) '
                       r'invalid=(\d+) collision=(\d+) shadow=(\d+)',text)

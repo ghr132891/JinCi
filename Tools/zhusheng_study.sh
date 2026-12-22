@@ -2,8 +2,8 @@
 # North tower approach, combat, two quiet seals, bell and checkpoint.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-[[ ( $# == 2 || ( $# == 3 && ( $3 == Tingzhen || $3 == Liangcai ) ) ) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ && ($2 == views || $2 == timing || $2 == keys) ]] ||
-    { echo 'Usage: bash Tools/zhusheng_study.sh NEW_LABEL views|timing|keys [Tingzhen|Liangcai]'; exit 2; }
+[[ ( $# == 2 || ( $# == 3 && ( $3 == Tingzhen || $3 == Liangcai || $3 == Zhongbai ) ) ) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ && ($2 == views || $2 == timing || $2 == keys) ]] ||
+    { echo 'Usage: bash Tools/zhusheng_study.sh NEW_LABEL views|timing|keys [Tingzhen|Liangcai|Zhongbai]'; exit 2; }
 series=${3:-Zhusheng}
 base="Saved/$series/$1"
 mkdir -p "Saved/$series"
@@ -18,8 +18,15 @@ for run in "${runs[@]}"; do
     if pgrep -x UnrealEditor >/dev/null; then echo "Editor already running"; exit 1; fi
     args=(-JinCiProof -JinCiZhushengStudy "-UserDir=$base/$run")
     steps=920
-    if [[ $series != Liangcai ]]; then args+=(-JinCiOldGuiting); fi
-    if [[ $series == Liangcai ]]; then
+    seconds=45
+    if [[ $series != Liangcai && $series != Zhongbai ]]; then args+=(-JinCiOldGuiting); fi
+    if [[ $series == Zhongbai ]]; then
+        args+=(-JinCiTingzhenStudy -JinCiLiangcaiStudy -JinCiZhongbaiStudy)
+        steps=1410
+        seconds=53
+        if [[ $run == Base* || $run == before ]]; then args+=(-JinCiOldZhongbai); fi
+    elif [[ $series == Liangcai ]]; then
+        args+=(-JinCiOldZhongbai)
         args+=(-JinCiTingzhenStudy -JinCiLiangcaiStudy)
         steps=1230
         if [[ $run == Base* || $run == before ]]; then args+=(-JinCiOldLiangcai); fi
@@ -46,8 +53,8 @@ for run in "${runs[@]}"; do
     log="$base/$run.log"
     "$ed" "$PWD/JinCi.uproject" /Game/Maps/L_JinCi_Detail -game -DisablePython -nosound \
         -unattended -NoSplash -NoLiveCoding -NoScreenMessages -stdout -FullStdOutLogOutput \
-        -ModelContextProtocolPort=8613 "${args[@]}" -benchmark -fps=30 -seconds=45 > "$log" 2>&1
-    grep -E 'JC_LIANGCAI side=|JC_TINGZHEN posts=|JC_ZHUSHENG metal=|JC_ZHUSHENG_END|JC_FAIL' "$log" || true
+        -ModelContextProtocolPort=8613 "${args[@]}" -benchmark -fps=30 -seconds="$seconds" > "$log" 2>&1
+    grep -E 'JC_ZHONGBAI mesh=|JC_LIANGCAI side=|JC_TINGZHEN posts=|JC_ZHUSHENG metal=|JC_ZHUSHENG_END|JC_FAIL' "$log" || true
     grep -q 'LogExit: Exiting.' "$log"
     if grep -E 'JC_FAIL|: Error:|Fatal error:|Ensure condition failed|Failed to compile Material' "$log"; then exit 1; fi
     if [[ $2 == timing ]]; then grep -q 'JC_ZHUSHENG_RUN shot=0 step=299 ' "$log"

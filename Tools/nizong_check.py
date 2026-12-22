@@ -14,22 +14,24 @@ def route(base,name,new,timed=False):
     require('LogExit: Exiting.' in log and 'JinCiNizongStudy' in log,name)
     require(('-JinCiOldNizong' in log)!=new and ('-JinCiNizongTiming' in log)==timed,name)
     inspect_zemai(name,log,arch=True,tracks=new)
+    pier="-JinCiZhujiStudy" in log
+    pool="-JinCiChihenStudy" in log
     stamps=re.findall(r'JC_NIZONG_STEP id=(\d+) foot=(\d+) x=([-.\d]+) y=([-.\d]+) yaw=([-.\d]+) quiet=(\d+)',log)
     require(len(stamps)==((10 if timed else 13) if new else 0),f'{name}: unexpected stamp count {len(stamps)}')
     for i,(slot,foot,x,y,yaw,quiet) in enumerate(stamps):
         require(int(slot)==i%5 and int(foot)==(i%5)%2 and int(quiet)==int(i<10),'planted foot sequence')
-        require(abs(float(yaw)-np.pi/2)<.28 and abs(float(x)-(2600 if i<10 else 1570))<15,'shoe position or facing')
+        require(abs(float(yaw)-np.pi/2)<.28 and abs(float(x)-(2060 if pool and i<5 else 2390 if pier and i<5 else 2600 if i<10 else 1570))<15,'shoe position or facing')
         if i>=10:
             require(float(y)<-1850,'stamp continued onto a stone step')
     takes=[]
     for shot in range(2 if timed else 3):
         seq=re.findall(rf'\[\s*(\d+)\]LogTemp: Display: JC_NIZONG_RUN shot={shot} step=(\d+) xyz=([-.\d]+),([-.\d]+),([-.\d]+) speed=(\d+) quiet=(\d+) marks=(\d+)',log)
-        end=111 if timed else (150 if shot==2 else 120)
+        end=111 if timed else ((210 if pier else 150) if shot==2 else 120)
         require([int(v[1]) for v in seq[:end-30]]==list(range(30,end)),f'{name}: missing steps')
         data=np.array(seq[:end-30],dtype=float)
         require(np.isfinite(data).all() and data[0,7]==0 and np.max(data[:,7])==int(new),'trail activation')
         if shot!=2:
-            require(np.all(data[4:51,5:7]==[240,1]) and abs(data[-1,3]+2164)<1,'Ctrl + W or stop')
+            require(np.all(data[4:51,5:7]==[240,1]) and abs(data[-1,3]-(431 if pool and shot==0 else -484 if pier and shot==0 else -2164))<1,'Ctrl + W or stop')
             require(np.max(abs(data[:,4]+607.85))<.8,'left the floor')
         else:
             require(np.all(data[:25,5]==420) and np.all(data[25:29,5]==(600 if new else 420)),'first stair speed')
@@ -37,9 +39,10 @@ def route(base,name,new,timed=False):
         takes.append(data)
     if not timed:
         require(log.count('JC_RUBBING id=3 count=1 new=1')==1 and 'JC_LIUMO_PAPER id=3 ink=1 visible=1' in log,'bridge rubbing')
-        require('JC_NIZONG_END frames=300 exposed=1 wet=0.00 high=0 page=1' in log,'terminal state')
+        count=360 if pier else 300
+        require(f'JC_NIZONG_END frames={count} exposed=1 wet=0.00 high=0 page=1' in log,'terminal state')
         folder=base/name/'Saved/Nizong'
-        require(sorted(p.name for p in folder.glob('Nizong_*.png'))==[f'Nizong_{i:04d}.png' for i in range(300)],'missing frames')
+        require(sorted(p.name for p in folder.glob('Nizong_*.png'))==[f'Nizong_{i:04d}.png' for i in range(count)],'missing frames')
     return takes,log
 
 

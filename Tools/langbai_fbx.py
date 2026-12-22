@@ -1,6 +1,7 @@
 """Run in background Blender after the original Baixi, Xibai and Langbai exports."""
 from pathlib import Path
 
+import sys
 import bpy
 import numpy as np
 
@@ -32,10 +33,14 @@ def sample(file):
     return np.column_stack([points[loops],uv,colors])[wood],roots
 
 
-for i,old in enumerate(('Xibai/mesh/SM_Xibai_0_0_2.fbx','Baixi/SM_Baixi_1_0.fbx')):
+north='--zhongbai' in sys.argv
+pairs=[('Baixi/SM_Baixi_1_1.fbx','Zhongbai/mesh/SM_Zhongbai_1_1.fbx',7)] if north else [
+    ('Xibai/mesh/SM_Xibai_0_0_2.fbx','Langbai/mesh/SM_Langbai_0_0.fbx',4),
+    ('Baixi/SM_Baixi_1_0.fbx','Langbai/mesh/SM_Langbai_1_0.fbx',8)]
+for i,(old,new,count) in enumerate(pairs):
     a,r=sample(old)
-    b,t=sample(f'Langbai/mesh/SM_Langbai_{i}_0.fbx')
-    assert len(r)==len(t)==384*(4 if not i else 8)
+    b,t=sample(new)
+    assert len(r)==len(t)==384*count
     assert a.shape==b.shape and np.allclose(a,b,rtol=0,atol=1e-4) and np.allclose(r,t,rtol=0,atol=1e-4)
-    print('JC_LANGBAI_FBX',i,len(r),'anchors, max bark delta',np.max(abs(a-b)),'root delta',np.max(abs(r-t)))
-print('PASS 4608 anchors, bark, UV and vertex dye')
+    print('JC_ZHONGBAI_FBX' if north else 'JC_LANGBAI_FBX',i,len(r),'anchors, max bark delta',np.max(abs(a-b)),'root delta',np.max(abs(r-t)))
+print('PASS',sum(n*384 for _,_,n in pairs),'anchors, bark, UV and vertex dye')

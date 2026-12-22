@@ -41,6 +41,15 @@
 | 湿印 石阶湿脚印 出水脚印 | 查找高水位返阶的脚底落点、踏面裁切与鞋底水迹材质 | `Art/Detail.md#1.208 湿印 · 鱼沼返阶` `Source/JinCi/Shiyin.cpp` `Tools/shiyin_import.py` | 内部 |
 | 返阶提示 重新靠水 上岸提示 | 核对离开深水、上岸与折返警告的切换条件 | `Source/JinCi/Shiyin.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_pond.cpp` | 内部 |
 | 湿印复测 上岸复拍 | 同机位验证东阶、西阶、慢行和折返的脚印、提示及帧耗 | `Tools/shiyin_study.sh` `Tools/shiyin_check.py` | 内部 |
+| 池痕浅水 柱脚倒影 退水石座 | 复查柱脚残水分布、局部反射与六次材质采样 | `Art/Surfaces.md#1.231 池痕 · 鱼沼柱脚浅水与过柱方向` `Tools/chihen.py` `Tools/zemai_import.py` | 内部 |
+| 穿过柱间 桥下出口 柱间方向 | 核对显示石座和实际碰撞之间的通行区、方向提示和过柱路径 | `Source/JinCi/Chihen.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_chihen.cpp` | 内部 |
+| 池痕复测 浅水导入 柱脚帧耗 | 读回材质并复测两种穿柱方向、足迹、取拓和返桥 | `Tools/nizong_import.py` `Tools/nizong_study.sh` `Tools/chihen_check.py` | 内部 |
+| 柱矶建模 桥柱浅滩 柱脚沉积 | 检查八角柱身的底座半径、砾石分布、湿草和远近层级 | `Art/GardenLife.md#1.230 柱矶 · 退水柱脚与阶顶转向` `Tools/yuzhao_piers.py` `Source/JinCi/GardenLife.cpp` | 内部 |
+| 阶顶转向 走到桥中线 返桥入殿 | 检查键鼠登阶后回中、向正殿转向和反向下阶 | `Source/JinCi/Zhuji.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_zhuji.cpp` | 内部 |
+| 柱矶复测 池底缓行 柱础近景 | 复拍贴近水沟的步行、桥墩砾岸、取拓后上桥和支路往返 | `Tools/nizong_study.sh` `Tools/zhuji_check.py` `Tools/tinggen_check.py` | 内部 |
+| 钟柏建模 北楼柏林 迎桥枝梢 | 从原木骨生成七株柏树，核对 UE 材质和碰撞 | `Art/GardenLife.md#1.229 钟柏 · 北楼枝梢与施印距离` `Tools/baixi.py` `Tools/langbai_import.py` | 内部 |
+| 施印距离 北楼超距 气力保留 | 复核锁定阵卫后的距离提示、施印起手与气力 | `Source/JinCi/Zhongbai.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_zhongbai.cpp` | 内部 |
+| 钟柏复测 柏梢锚点 北楼施印复测 | 核对树干与锚点，回放高桥路线和超距施印 | `Tools/langbai_fbx.py` `Tools/zhusheng_study.sh` `Tools/zhongbai_check.py` | 内部 |
 | 梁彩建模 两亭彩枋 雀替 钟楼包头 | 核对高桥两端梁枋投影、出头尺寸、卷草和雀替净空 | `Art/Detail.md#1.228 梁彩 · 两亭彩枋与钟楼解缚` `Source/JinCi/Fengsui.cpp` `Tools/jinci_art.py` | 内部 |
 | 背后解缚 绕后按键 北楼缓行 | 检查两座阵卫的接近方向、封结交互和钟波预警优先级 | `Source/JinCi/Liangcai.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_liangcai.cpp` | 内部 |
 | 梁彩复测 彩枋复拍 钟楼潜行 | 复拍高桥与北楼，检查从两侧先解缚、交战、回台和帧耗 | `Tools/zhusheng_study.sh` `Tools/liangcai_check.py` `Tools/zhusheng_check.py` | 内部 |

@@ -161,6 +161,7 @@ private:
     void InstallLiangcai(UStaticMeshComponent* Frame,int Side);
     TArray<TWeakObjectPtr<UProceduralMeshComponent>> PaintedBeams;
     FString QuietGuide(bool CanUnbind) const;
+    int SealGap() const;
     void InstallReturnWind(FVector Start,FVector End);
     TWeakObjectPtr<UProceduralMeshComponent> ReturnWind,ReturnMarks;
     TArray<TWeakObjectPtr<UPrimitiveComponent>> SiltFans;

@@ -7,7 +7,7 @@ sys.path.insert(0,str(Path(u.Paths.convert_relative_path_to_full(u.Paths.project
 import surface_materials as g
 
 
-def build(layout=None,*,arch=False,tracks=False):
+def build(layout=None,*,arch=False,tracks=False,pools=False):
     assert g.detail,'Use -JinCiDetail for the courtyard panorama'
     edition='Qianhen' if layout is not None else 'Zemai'
     reflection='return lerp(trail,surface,Sheet);'
@@ -19,6 +19,13 @@ def build(layout=None,*,arch=False,tracks=False):
     if tracks:
         assert arch
         edition='Nizong'
+    if pools:
+        assert tracks
+        from chihen import bank,glint
+        edition='Chihen'
+        marker='[branch] if (support*wet>.001)'
+        assert reflection.count(marker)==1
+        reflection=reflection.replace(marker,glint+marker)
     g.start(edition+'Bed')
     g.mat.set_editor_property('two_sided',False)
     pos=g.node('WorldPosition',-2190,-176)
@@ -66,6 +73,8 @@ float pit=sin(.008*p.x+.006*p.y);
 film*=1.-.72*Contact;
 base*=1.-.44*Contact;
 """ if layout is not None else ''
+    if pools:
+        shade+=bank
     bed=g.code('Four shallows, exposed gravel and damp banks',"""
 float2 p=P.xy;
 float lo=(Large.g-.17)*2.7+(L-.43)*.61;

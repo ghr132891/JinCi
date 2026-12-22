@@ -118,6 +118,48 @@ xcrun swiftc Tools/mire_reel.swift -o "$base/encode"
 "$base/encode" "$base/after/Saved/Shequ" "$base/Compare.mp4" Shequ 660 --compare "$base/before/Saved/Shequ" "原浅渠水面" "涉渠　水纹与上岸指引"
 ```
 
+## 1.231 池痕 · 鱼沼柱脚浅水与过柱方向
+
+前一阶段在[二十处柱础](GardenLife.md#1230-柱矶--退水柱脚与阶顶转向)加入砾石和湿草。从池底行走时，石座外的泥面仍然偏干。参考[鱼沼飞梁的柱础与水系](Detail.md#实景依据与关卡取舍)，让积水在退水时向低洼处聚拢。水下步道和积水的分布按游戏关卡设计。
+
+### 浅水边缘与反射
+
+[材质生成脚本](../Tools/zemai_import.py)复用泥踪的六次采样、当前水位和脚步记录。用[池痕](../Tools/chihen.py)计算像素到最近八角形石座的距离，按石座所在一侧、泥沙起伏、碎石和原有浅沟分布调整水膜。第一版浅水沿整圈石座连续出现，在掠射角下过亮。第二版让浅水留在局部低处，外缘被泥沙分割，迎光一侧能看见潮湿的泥面。
+
+水膜的法线受原有细波和鞋底冲击影响。用反射方向在石座上方 12、42 和 91 厘米处取三个截面，近似石座、莲瓣外缘和柱身遮住的天光。它不会映出角色和动态敌人，石座外 107 厘米以外仍使用原有地表。局部水痕没有额外碰撞和落水判定。高水和收桥过程仍由原有鱼沼驱动。
+
+### 生成与回退
+
+[新材质](../Content/Gongying/M_ChihenBed.uasset)与泥踪共用已纳入打包设置的目录。脚本在资产不存在且显式指定 `-JinCiChihenApply` 时创建，已有资产使用 `-JinCiChihenCheck` 独立回读。开发版加 `-JinCiOldChihen` 可回到柱矶版的材质与方向提示，材质缺失时仍能使用泥踪。以下命令在工程根目录执行，`UE` 为 UE 5.9 的 UnrealEditor 路径。每次复测换用新的本地目录名。
+
+```sh
+"$UE" "$PWD/JinCi.uproject" -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail -JinCiChihenCheck   -run=pythonscript -script="$PWD/Tools/nizong_import.py" -unattended -nullrhi -nosound -nop4 -NoLiveCoding
+bash Tools/jinci.sh build
+bash Tools/nizong_study.sh --chihen Pair02
+python3 -B Tools/chihen_check.py Saved/Chihen/Pair02 views
+bash Tools/nizong_study.sh --chihen Keys01 --keys
+python3 -B Tools/chihen_check.py Saved/Chihen/Keys01 keys
+bash Tools/nizong_study.sh --chihen Time01 --timing
+python3 -B Tools/chihen_check.py Saved/Chihen/Time01 timing
+```
+
+### 柱间双向通行与帧耗
+
+**键鼠**　旧版在角色仍处于桥下时会显示过桥入殿。新版以可见石座和原关卡碰撞之间的交集判定空隙，为半径 35 厘米的胶囊保留余量。镜头偏转可能使行进路线撞上柱脚时，会提示先对准柱间。角色从 X=20.60 米、Y=0.55 米开始缓行，第 78 步提示按 W 穿过柱间，到第 79 步交给原有阶前指引。另一次从 Y=−0.55 米开始按 S，走到 −11.87 米。两侧的方向和过渡均通过。自动路线分别测试朝两侧穿柱，另起一段检查取拓上桥。
+
+**同机位**　Mac Metal，1280 × 800。两版各 360 帧，第 20 帧柱间缓行，第 135 帧贴近石座，第 204 帧观测白阶两侧，第 295 帧登桥后没有像素差值超过 12。逐步核对角色位置、速度、缓行和脚印状态均一致。新材质经独立进程回读，原有六个脚印和水位参数仍可用。未验证发行包。
+
+**性能**　关闭截图，按旧、新、新、旧的顺序单独启动。每轮采集 236 帧，在两段相同相机路径中各取 52 帧，单位为毫秒。
+
+| 轮次 | 柱间 GPU 中位数 / P95 | 柱脚 GPU 中位数 / P95 |
+| --- | --- | --- |
+| 旧 1 | 11.85 / 13.00 | 11.06 / 12.69 |
+| 新 2 | 11.65 / 12.51 | 10.90 / 11.79 |
+| 新 3 | 11.18 / 12.38 | 10.83 / 11.93 |
+| 旧 4 | 11.19 / 12.25 | 10.74 / 11.84 |
+
+两版测量值有重叠，本轮没有测出稳定的帧耗变化。
+
 ## 1.199 泥踪 · 鱼沼退水后的脚步
 
 在鱼沼东南角沿水痕走到白阶。退水后，原先的深水脚步涟漪会停下，露出的池底只剩随时间流动的反光。角色爬上石阶时，前两级还会触发淤泥减速。沿用[拱影](#1160-拱影--鱼沼白阶下的退水倒影)的桥下反射、残水分布和石脚遮挡。退水与池底行走是关卡设计，足迹尺寸按游戏鞋底设定。

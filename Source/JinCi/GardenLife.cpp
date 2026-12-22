@@ -3888,23 +3888,28 @@ namespace JinCiGarden
 
         // A flattened mound with buried edges, a shaded centre and
         // irregular pads of moss along the exposed side of the stone.
-        void ApronSoil(FRandomStream& Stream,FVector Centre,double Length,double Breadth,double Rise,FLinearColor Tint)
+        void ApronSoil(FRandomStream& Stream,FVector Centre,double Length,double Breadth,double Rise,FLinearColor Tint,bool Small=false)
         {
             auto& Out=Layer[Ground];
             const FVector Along(1.,0.,0.);
             auto Range=[&](double A,double B){return A+(B-A)*Stream.FRand();};
             const int32 C=Out.Vertex(Centre+Up*Rise,Up,Along,Tint*.56f,-3.,-3.);
-            constexpr int32 N=12;
-            for (int32 J=0;J<N;++J)
+            // Advance the full sequence for both shapes. Otherwise reducing
+            // a small pebble also moves every later root in this quadrant.
+            constexpr int32 Sides=12;
+            const int32 N=Small ? Sides/2 : Sides;
+            for (int32 J=0;J<Sides;++J)
             {
-                const double A=Turn*J/N;
+                const double A=Turn*J/Sides;
                 const FVector Dir=Rad(A);
                 const FVector Radius(Dir.X*Length,Dir.Y*Breadth,0.);
                 const FVector Normal=(Up+Dir*.46).GetSafeNormal();
                 const auto Hue=Tint*float(Range(.63,1.19));
-                Out.Vertex(Centre+Radius*Range(.53,.73)+Up*(Rise*Range(.37,.94)),
-                    Normal,TangentFor(Normal),Hue,-3.,-3.);
-                Out.Vertex(Centre+Radius*Range(.92,1.2)-Up*.63,
+                const FVector Shoulder=Centre+Radius*Range(.53,.73)+Up*(Rise*Range(.37,.94));
+                const double Rim=Range(.92,1.2);
+                if (Small && (J&1)) continue;
+                Out.Vertex(Shoulder,Normal,TangentFor(Normal),Hue,-3.,-3.);
+                Out.Vertex(Centre+Radius*Rim-Up*.63,
                     Normal,TangentFor(Normal),Hue*.51f,-3.,-3.);
             }
             for (int32 J=0;J<N;++J)
@@ -4259,6 +4264,7 @@ namespace JinCiGarden
         FRandomStream Margin(651861+259*Quadrant);
         auto Pick=[&](double A,double B){return A+(B-A)*R.FRand();};
         const double SX=Quadrant&1 ? -1. : 1., SY=Quadrant&2 ? 1. : -1.;
+        const bool PierBanks=Variant().Zhuji;
         struct FShelf { double X,Y,Angle,H,Span; int Count; };
         constexpr FShelf Sites[]={
             {2040,1884,.29,62,82,4},{2176,1970,.68,39,59,3},{2294,2087,.92,24,32,2},
@@ -4278,7 +4284,7 @@ namespace JinCiGarden
                 const double Radius=Pick(3.,14.)*(1.25-.48*FMath::Abs(U));
                 const auto Pebble=Centre+Along*(Span*U)+Across*(Pick(-24.,24.)+8.*U*U);
                 Bed.ApronSoil(R,Pebble,Radius,Radius*Pick(.51,1.03),Radius*Pick(.31,.76),
-                    Dye(J%3 ? 0x646352 : 0x817660));
+                    Dye(J%3 ? 0x646352 : 0x817660),PierBanks && Radius<14.);
             }
             for (int J=0;J<B.Count;++J)
             {
@@ -4319,6 +4325,88 @@ namespace JinCiGarden
                     }
                 }
             }
+        }
+        if (PierBanks)
+        {
+            // Octagonal seats in yuzhao_piers.py, radius 84 cm. Drift collects
+            // on the exposed faces. Turn the inner two fans away from the steps.
+            FRandomStream Drift(487991+Quadrant*3727);
+            auto Draw=[&](double A,double B){return A+(B-A)*Drift.FRand();};
+#if !UE_BUILD_SHIPPING
+            const int32 Start=Out.Section.ProcIndexBuffer.Num();
+            const int32 RootStart=Out.Section.ProcVertexBuffer.Num();
+#endif
+            for (double X:{743.,1160.,1800.,2280.,2740.})
+            {
+                const FVector Axis(X*SX,218.*SY,-700.32);
+                const double Bend=X==1160. ? .88 : X==1800. ? -.88 : Draw(-.38,.38);
+                const double Phase=Draw(.2,6.);
+                auto Face=[&](double Angle){
+                    return FVector(SX*FMath::Sin(Angle),SY*FMath::Cos(Angle),0.);
+                };
+                const double Scale=Draw(.72,1.13);
+                const double Spread=.84+.21*FMath::Cos(Phase*3.+X);
+                for (int I=0;I<11;++I)
+                {
+                    const double T=(I-5.)*.176+Draw(-.047,.047);
+                    const double A=T*Spread-Bend;
+                    const double Edge=77.606/FMath::Cos(A-FMath::RoundToDouble(A*4./PI)*PI*.25);
+                    const auto D=Face(A);
+                    const double L=Draw(13.,23.)*(1.-.33*FMath::Abs(T));
+                    const auto Foot=Axis+D*(Edge+Draw(2.,10.));
+                    Bed.ApronSoil(Drift,Foot,L,L*Draw(.7,1.4),Draw(4.,13.)*Scale,
+                        Dye(I%3 ? 0x817F6A : 0xA9A381),true);
+                    if (I%2)
+                    {
+                        const auto Chip=Foot+D*Draw(14.,36.);
+                        Bed.ApronSoil(Drift,Chip,Draw(6.,11.),Draw(5.,10.),Draw(3.,6.),
+                            Dye(I%3 ? 0xBBAE89 : 0x83846E),true);
+                    }
+                }
+                for (int J=0;J<2;++J)
+                {
+                    const double Offset=.24*FMath::Sin(Phase*2.);
+                    const auto D=Face(-Bend+Spread*(Offset+(J ? .37 : -.34))+Draw(-.12,.12));
+                    const auto Root=Axis+D*Draw(92.,100.);
+                    const bool Small=(X==2740. || X==743.) ? !J : J;
+                    const double H=Scale*Draw(36.,57.)*(Small ? .49+.29*FMath::Sin(Phase) : 1.);
+                    Bed.ApronSoil(Drift,Root,18.,17.,5.,Dye(0x636645),true);
+                    // Low lobed leaves spread out of the joints between stones.
+                    // Vary the lean by pier without disturbing the sediment seed.
+                    const auto S=Side(D);
+                    const double Lean=FMath::Sin(Phase+2.4*J);
+                    Bed.AsterLeaf(Root+D*9.+Up*1.5,(D+S*(J ? 1.4 : -1.4)).GetSafeNormal(),
+                        (J ? 99. : 130.)+Lean*23.,Phase+J);
+                    for (int K=0;K<8;++K)
+                    {
+                        const auto V=Rad(Phase+K*Phyllotaxis+J);
+                        const bool Dry=K>=6;
+                        const auto Aim=V*(H*(.14+.072*K))+D*(H*.42)+S*(Lean*H*.25)+
+                            Up*(Dry ? 2. : H*(1.-.14*K));
+                        const auto Tone=Dye(Dry ? 0xCF9C59 : K%3 ? 0x829C42 : 0xB8C76A);
+                        auto& Vertices=Out.Section.ProcVertexBuffer;
+                        const int32 First=Vertices.Num();
+                        Bed.Sedge(Root+V*2.,Aim,Draw(1.4,2.3),Dry ? 4. : H*.19,Tone,Far ? 2 : 4,true);
+                        if (!Dry)
+                            for (int N=First;N<Vertices.Num();++N)
+                            {
+                                const double U=1.-Vertices[N].UV0.Y;
+                                Vertices[N].UV1={10.+Phase+.21*K,U*U*H*.015};
+                            }
+                    }
+                }
+            }
+#if !UE_BUILD_SHIPPING
+            int Bad=0;
+            for (int I=RootStart;I<Out.Section.ProcVertexBuffer.Num();++I)
+            {
+                const auto& V=Out.Section.ProcVertexBuffer[I];
+                if (V.Position.ContainsNaN() || V.Normal.ContainsNaN() || V.Position.Z< -702. ||
+                    V.Position.Z> -620. || FMath::Abs(FMath::Abs(V.Position.X)-1450.)<235.) ++Bad;
+            }
+            UE_LOG(LogTemp,Display,TEXT("JC_ZHUJI q=%d far=%d piers=5 added=%d invalid=%d"),Quadrant,int(Far),
+                (Out.Section.ProcIndexBuffer.Num()-Start)/3,Bad);
+#endif
         }
         Mesh=MoveTemp(Out.Section);
         Mesh.bEnableCollision=false;

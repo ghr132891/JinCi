@@ -1,0 +1,44 @@
+#pragma once
+#include "Guosun.h"
+
+namespace JinCi::Zhuji
+{
+    enum class Leg { None, Foot, Centre, Hall };
+    struct Cue { Leg Step; int Key=-1; };
+
+    // Below the deck there is no direct route through the stair side.
+    // Follow the open strip to the bottom riser before turning across.
+    inline Cue Skirt(double X,double Y,double Z,double Yaw)
+    {
+        const double AX=std::abs(X),AY=std::abs(Y);
+        const bool Outer=AX>=1800. && AX<=2930.;
+        const bool Inner=AX>=475. && AX<=1100.;
+        if ((!Outer && !Inner) || AY<410. || AY>=1840. || Z< -620. || Z> -600.) return {Leg::None};
+        const double Heading=Y>0. ? 90. : -90.;
+        const int K=Guosun::Direction(0.,Y,Yaw);
+        const double Slope=std::tan((Yaw+K*45.-Heading)*.017453292519943295);
+        const double EndX=std::copysign(1.,X)*(X-std::copysign(1890.-AY,Y)*Slope);
+        const bool Safe=Outer ? EndX>=1800. && EndX<=2930. : EndX>=475. && EndX<=1100.;
+        return {Leg::Foot,Safe ? K : -1};
+    }
+
+    // In the 5 m breaks between the rails, first clear the end of the
+    // flight, then face east. Keep diagonal keyboard travel inside the lane.
+    inline Cue Deck(double X,double Y,double Z,double VY,double Yaw)
+    {
+        const double AX=std::abs(X),AY=std::abs(Y);
+        if (AX<1230. || AX>1670. || AY>405. || Z<=75. || Z>107. ||
+            (AY>110. && std::copysign(1.,Y)*VY>20.)) return {Leg::None};
+        const bool Centre=AY>110.;
+        const double Heading=Centre ? (Y>0. ? -90. : 90.) : 0.;
+        const int K=Centre ? Guosun::Direction(0.,-Y,Yaw) : Guosun::Direction(1.,0.,Yaw);
+        const double Slope=std::tan((Yaw+K*45.-Heading)*.017453292519943295);
+        if (Centre)
+        {
+            const double EndX=X+Y*Slope;
+            return {Leg::Centre,std::abs(std::abs(EndX)-1450.)<=205. ? K : -1};
+        }
+        const double EndY=Y+((X>0. ? 1780. : -1120.)-X)*Slope;
+        return {Leg::Hall,std::abs(EndY)<210. ? K : -1};
+    }
+}

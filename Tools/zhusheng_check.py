@@ -53,7 +53,7 @@ def route(base,name,timed=False,*,tingzhen=False,keep_columns=False):
         require(handoff,'lock target changed the first threat or no handoff')
     events=RUN.findall(text)
     paths=[]
-    lengths=(300,300,150,170)+((150,160) if tingzhen else ())
+    lengths=(300,300,150,170)+((150,160) if tingzhen else ())+((180,) if "-JinCiZhongbaiStudy" in text else ())
     for shot,end in enumerate((300,) if timed else lengths):
         rows=[r for r in events if int(r[1])==shot]
         require([int(r[2]) for r in rows]==list(range(30,end)),f'missing steps {shot}')

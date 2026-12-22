@@ -66,7 +66,7 @@ def compare(base):
     print('PASS gameplay view, close-up, E and return via the first riser')
 
 
-def keys(base):
+def keys(base,count=300):
     canal=(base/'canal.qa').read_text(errors='replace')
     walk=(base/'keys.qa').read_text(errors='replace')
     for log in (canal,walk):
@@ -80,7 +80,7 @@ def keys(base):
     require('上白阶 15.9 m' in advice[74][0] and '过桥入殿' in advice[177][0],'gate to deck')
     require('水宫侧洞 11.1 m' in advice[249][0] and advice[249][0].endswith('按 W')
             and '侧洞进入镇水前殿' in advice[314][1],'deck to gate')
-    require('JC_NIZONG_END frames=300 exposed=1 wet=0.00 high=0 page=1' in walk
+    require(f'JC_NIZONG_END frames={count} exposed=1 wet=0.00 high=0 page=1' in walk
             and walk.count('JC_RUBBING id=3 count=1 new=1')==1,'rubbing')
     steps=re.findall(r'JC_TINGGEN_RUN shot=2 step=(\d+) active=4 known=1 goal=\[上白阶 [^\]]+按 W\]',walk)
     require(list(map(int,steps))==list(range(47,128)),'missing stair cue')
