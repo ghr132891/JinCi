@@ -953,7 +953,13 @@ def inspect_baijie(name, log, *, enabled=True):
 def inspect_zemai(name, log, *, enabled=True, contact=False, arch=False, tracks=False):
     bound = re.findall(r"\bJC_ZEMAI [^\r\n]+",log)
     material = "M_NizongBed" if tracks else "M_GongyingBed" if arch else "M_QianhenBed" if contact else "M_ZemaiBed"
-    if 'JC_CHIHEN bed=' in log:
+    if 'JC_JIEYI bed=' in log:
+        require(tracks and log.count('JC_JIEYI bed=')==log.count('JC_JIEYI bed=M_JieyiBed')==1 and
+                'JC_CHIHEN bed=' not in log and '-JinCiOldChihen' not in log and
+                '-JinCiOldJieyi' not in log and '-JinCiOldJiechu' not in log,
+                f"{name} 阶下浅水材质未正确挂接")
+        material="M_JieyiBed"
+    elif 'JC_CHIHEN bed=' in log:
         require(tracks and log.count('JC_CHIHEN bed=M_ChihenBed')==1 and
                 '-JinCiOldChihen' not in log, f"{name} 柱脚浅水未正确挂接")
         material="M_ChihenBed"

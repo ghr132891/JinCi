@@ -7,8 +7,10 @@ frames=270
 limit=23
 bench=Zhijin
 point=fork
-if [[ ${1:-} == --jiechu ]]; then
+if [[ ${1:-} == --jiechu || ${1:-} == --jieyi || ${1:-} == --diaojie ]]; then
     edition=Jiechu
+    if [[ $1 == --jieyi ]]; then edition=Jieyi; fi
+    if [[ $1 == --diaojie ]]; then edition=Diaojie; fi
     frames=420
     bench=Jiechu
     point=seats
@@ -75,19 +77,21 @@ elif [[ ${1:-} == --xiejie ]]; then
     point=descent
     shift
 fi
-[[ $# == 2 && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ && ($2 == archive || $2 == views || $2 == timing || ( $edition == Liangyin && $2 == dodge ) || ( $edition != Guilian && $2 == keys )) ]] ||
-    { echo 'Usage: bash Tools/guilian_study.sh [--lanlian|--xiejie|--linglan|--yuling|--chuishou|--lingxi|--liangyin|--taibai|--lingcui|--longchu|--zhejie|--jiechu] NEW_LABEL archive|views|timing|keys|dodge|silk|upper'; exit 2; }
+[[ $# == 2 && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ && ($2 == archive || $2 == views || $2 == timing || ( $edition == Liangyin && $2 == dodge ) || ( $edition == Diaojie && $2 == leap ) || ( $edition != Guilian && $2 == keys )) ]] ||
+    { echo 'Usage: bash Tools/guilian_study.sh [--lanlian|--xiejie|--linglan|--yuling|--chuishou|--lingxi|--liangyin|--taibai|--lingcui|--longchu|--zhejie|--jiechu|--jieyi|--diaojie] NEW_LABEL archive|views|timing|keys|dodge|silk|upper|leap'; exit 2; }
 base="Saved/$edition/$1"
 mkdir -p "Saved/$edition"
 mkdir "$base"
 ed="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 case "$2" in
     archive) runs=(Write Resume); token=$(uuidgen) ;;
+    leap) runs=(leap) ;;
     timing) runs=(Base01 New02 New03 Base04) ;;
     keys|dodge)
         runs=("$2")
         if [[ $edition == Lingcui ]]; then runs+=(recover); fi
-        if [[ $edition == Jiechu ]]; then runs+=(block side stair); fi
+        if [[ $edition == Jiechu || $edition == Jieyi ]]; then runs+=(block side stair); fi
+        if [[ $edition == Diaojie ]]; then runs+=(block side stair winch leap); fi
         if [[ $edition == Longchu ]]; then runs+=(valve); fi ;;
     views) runs=(after before) ;;
 esac
@@ -112,7 +116,21 @@ for run in "${runs[@]}"; do
     if [[ $edition == Lanlian ]]; then
         if [[ $2 == keys || $2 == views ]]; then args+=(-JinCiLanlianStudy); fi
         args+=(-JinCiOldXiejie)
-    elif [[ $edition == Jiechu ]]; then
+    elif [[ $edition == Diaojie && $run == leap ]]; then
+        args+=(-JinCiDiaojieLeap -JinCiDiaojieReview)
+    elif [[ $edition == Diaojie && ( $run == winch || $2 == views ) ]]; then
+        args+=(-JinCiDiaojieStudy)
+    elif [[ $edition == Jiechu || $edition == Jieyi || $edition == Diaojie ]]; then
+        if [[ $edition == Diaojie ]]; then
+            args+=(-JinCiDiaojieReview)
+            if [[ $2 == keys ]]; then args+=(-JinCiJiechuKeys); fi
+        elif [[ $edition == Jiechu ]]; then
+            args+=(-JinCiOldJieyi)
+        else
+            args+=(-JinCiOldDiaojie)
+            args+=(-JinCiJieyiReview)
+            if [[ $2 == keys ]]; then args+=(-JinCiJiechuKeys); fi
+        fi
         if [[ $run == stair ]]; then
             args+=(-JinCiTaibaiStudy -JinCiLongchuStudy -JinCiZhejieStudy -JinCiChuishouKeys)
         elif [[ $2 == keys || $2 == views ]]; then args+=(-JinCiJiechuStudy); fi
@@ -156,15 +174,18 @@ for run in "${runs[@]}"; do
     "$ed" "$PWD/JinCi.uproject" /Game/Maps/L_JinCi_Detail -game -DisablePython -nosound \
         -unattended -NoSplash -NoLiveCoding -NoScreenMessages -stdout -FullStdOutLogOutput \
         -ModelContextProtocolPort=8613 "${args[@]}" > "$log" 2>&1
-    grep -E 'JC_BENCH point=|JC_JIECHU_END|JC_CHUISHOU_END|JC_LINGLAN_END|JC_XIEJIE_END|JC_GUILIAN_(RELIEF|END|WRITE|RESUME)|JC_FAIL' "$log"
+    grep -E 'JC_BENCH point=|JC_DIAOJIE_LEAP_END|JC_DIAOJIE_END|JC_JIECHU_END|JC_CHUISHOU_END|JC_LINGLAN_END|JC_XIEJIE_END|JC_GUILIAN_(RELIEF|END|WRITE|RESUME)|JC_FAIL' "$log"
     grep -q 'LogExit: Exiting.' "$log"
     if grep -E 'JC_FAIL|: Error:|Fatal error:|Ensure condition failed|Failed to compile Material' "$log"; then exit 1; fi
     case "$run" in
         New*|Base*) grep -q "JC_BENCH point=$point open=1 input=0 save=0" "$log" ;;
         Write) grep -q 'JC_GUILIAN_WRITE lower=0 manual=1 auto=2' "$log" ;;
         Resume) grep -q 'JC_GUILIAN_RESUME manual=1 auto=2 retry=1' "$log" ;;
+        leap) grep -q 'JC_DIAOJIE_LEAP_END frames=450' "$log" ;;
         stair) grep -q 'JC_CHUISHOU_END frames=570 gallery=0' "$log" ;;
-        *) if [[ $edition == Jiechu ]]; then
+        *) if [[ $edition == Diaojie && ( $run == winch || $2 == views ) ]]; then
+               grep -q 'JC_DIAOJIE_END frames=450' "$log"
+           elif [[ $edition == Jiechu || $edition == Jieyi || $edition == Diaojie ]]; then
                grep -q "JC_JIECHU_END frames=$frames high=0 dry=1" "$log"
            elif [[ $edition == Chuishou || $edition == Lingxi || $edition == Liangyin || $edition == Taibai || $edition == Lingcui || $edition == Longchu || $edition == Zhejie ]]; then
                grep -q "JC_CHUISHOU_END frames=$frames " "$log"

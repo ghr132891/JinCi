@@ -2512,7 +2512,24 @@ void ACourtRunner::InstallZhejie()
     Mesh->SetMaterial(1,Metal);
     Mesh->RegisterComponent();
 
-    FWeave Wood,Trim,Stone,Leaves;
+    FWeave Wood,Trim,Stone,Leaves,LeafBoards,LeafTrim;
+    const auto& First=Runs[0];
+    const FVector Pivot(First.X,First.Y,First.Z);
+    UProceduralMeshComponent* Hinge=nullptr;
+    bool Moving=false;
+    if (JinCiGarden::Variant().Diaojie)
+    {
+        Hinge=NewObject<UProceduralMeshComponent>(Frame);
+        Hinge->SetupAttachment(Mesh);
+        Hinge->SetRelativeLocation(Pivot);
+        Hinge->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Hinge->SetGenerateOverlapEvents(false);
+        Hinge->SetCanEverAffectNavigation(false);
+        Hinge->SetMaterial(0,Grain);
+        Hinge->SetMaterial(1,Metal);
+        Hinge->RegisterComponent();
+        DrawFlight=Hinge;
+    }
     FRandomStream Riverbed(72143);
     const bool NewFeet=JinCiGarden::Variant().Jiechu;
     auto* Limestone=NewFeet ? LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Yuzhao/M_YuZhaoStone.M_YuZhaoStone")) : nullptr;
@@ -2527,7 +2544,13 @@ void ACourtRunner::InstallZhejie()
     {
         const auto Turn=(B-A).Rotation();
         auto* Box=NewObject<UBoxComponent>(Frame);
-        Box->SetupAttachment(Mesh);
+        Box->SetupAttachment(Moving ? Hinge : Mesh);
+        if (Moving)
+        {
+            A-=Pivot;
+            B-=Pivot;
+            FlightBoxes.Add(Box);
+        }
         Box->InitBoxExtent({(B-A).Size()*.5,W*.5,Height*.5});
         Box->SetRelativeLocationAndRotation((A+B)*.5-Turn.RotateVector(Up)*(Height*.5),Turn);
         Box->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
@@ -2554,7 +2577,17 @@ void ACourtRunner::InstallZhejie()
             const auto V=Axis[K==2 ? 1 : 2]*(K==1 ? -S : S);
             const auto O=(A+B+Axis[K]*S-U-V)*.5;
             G.Grid(1,1,[&](double T,double R){
-                G.Put(O+T*U+R*V,Dye,Brass ? 76 : 0,{Seed+T*U.Size()/52.,Seed+R*V.Size()/49.});
+                const FVector P=O+T*U+R*V;
+                auto Finish=Dye;
+                if (Hinge && !Brass && P.Z<180.)
+                {
+                    // Persistent stain below the high-water mark. Modulate
+                    // the edge in world space without changing the grain UVs.
+                    const double H=P.Z+8.*FMath::Sin(.043*P.X+.029*P.Y);
+                    const float WetEdge=1.-FMath::SmoothStep(90.,163.,H);
+                    Finish*=FMath::Lerp(FLinearColor::White,FLinearColor(.47f,.66f,.68f),WetEdge);
+                }
+                G.Put(P,Finish,Brass ? 76 : 0,{Seed+T*U.Size()/52.,Seed+R*V.Size()/49.});
             });
         }
     };
@@ -2599,6 +2632,7 @@ void ACourtRunner::InstallZhejie()
     };
     for (const auto& R:Runs)
     {
+        Moving=Hinge && &R==&First;
         const FVector A(R.X,R.Y,R.Z),Run(R.DX,R.DY,0),B=A+Run-Up*Rise*R.Steps;
         const auto Along=Run.GetSafeNormal(),Across=FVector::CrossProduct(Up,Along);
         const double Span=Run.Size()/R.Steps;
@@ -2621,6 +2655,23 @@ void ACourtRunner::InstallZhejie()
             Rail(A+J,B+J,R.Steps/4,true);
         }
         Beam(A-Up*34.,B-Up*34.,17.,26.,Umber);
+        if (Moving)
+        {
+            // Reuse the same tread, lattice and rail builders in the same
+            // seed order. Only this flight has a local frame at its axle.
+            Swap(LeafBoards.S,Wood.S);
+            Swap(LeafTrim.S,Trim.S);
+            for (auto* G:{&LeafBoards,&LeafTrim})
+            {
+                G->S.SectionLocalBox.Init();
+                for (auto& V:G->S.ProcVertexBuffer)
+                {
+                    V.Position-=Pivot;
+                    G->S.SectionLocalBox+=V.Position;
+                }
+            }
+            Moving=false;
+        }
     }
     auto Landing=[&](double Y,double Z,double Length,double Right)
     {
@@ -2665,6 +2716,25 @@ void ACourtRunner::InstallZhejie()
         Beam({X,1505,RestZ+29.},{X,1395,RestZ+29.},7.,8.,Umber);
         Solid({X,1505,RestZ+98.},{X,1395,RestZ+98.},13.,91.,true);
     }
+    if (Hinge)
+    {
+        // Turned copper journals on the outer stringers. Lacquered rims,
+        // verdigris in the recesses and a fluted end cap rotate together.
+        struct FCollar { double Depth,Radius; FLinearColor Dye; };
+        const FCollar Rings[]={{107.,11.,Patina},{120.,11.,Patina},{120.,18.,Bronze},
+            {126.,18.,Glint},{128.,15.,Patina},{129.,15.,Bronze},{130.,16.,Glint},
+            {132.,16.,Bronze},{132.,9.,Patina},{136.,8.,Glint},{137.,.1,Umber}};
+        for (double Side:{-1.,1.})
+            LeafTrim.Grid(10,32,[&](double T,double V){
+                const auto& Ring=Rings[FMath::RoundToInt(T*10.)];
+                const double A=V*Circle*Side;
+                const auto Spoke=E*FMath::Cos(A)+Up*FMath::Sin(A);
+                const double Flute=Ring.Depth>132. ? .065*FMath::Cos(A*8.) : 0.;
+                LeafTrim.Put(N*(Side*Ring.Depth)+Spoke*(Ring.Radius*(1.+Flute)),Ring.Dye,76,{V,T});
+            });
+        Hinge->SetProcMeshSection(0,LeafBoards.S);
+        Hinge->SetProcMeshSection(1,LeafTrim.S);
+    }
     Mesh->SetProcMeshSection(0,Wood.S);
     Mesh->SetProcMeshSection(1,Trim.S);
     if (ShoesReady)
@@ -2679,13 +2749,16 @@ void ACourtRunner::InstallZhejie()
     NorthStair=Frame;
 #if !UE_BUILD_SHIPPING
     int32 Bad=0;
-    for (const auto* G:{&Wood,&Trim,&Stone,&Leaves})
+    for (const auto* G:{&Wood,&Trim,&Stone,&Leaves,&LeafBoards,&LeafTrim})
         for (const auto& V:G->S.ProcVertexBuffer)
             if (V.Position.ContainsNaN() || V.Normal.ContainsNaN() || V.Normal.IsNearlyZero()) ++Bad;
     if (NewFeet)
         UE_LOG(LogTemp,Display,TEXT("JC_JIECHU stone=%d sedge=%d ready=%d"),
             Stone.S.ProcIndexBuffer.Num()/3,Leaves.S.ProcIndexBuffer.Num()/3,int(ShoesReady));
+    const int32 DrawWood=LeafBoards.S.ProcIndexBuffer.Num()/3,DrawMetal=LeafTrim.S.ProcIndexBuffer.Num()/3;
+    if (Hinge)
+        UE_LOG(LogTemp,Display,TEXT("JC_DIAOJIE boards=%d metal=%d boxes=%d"),DrawWood,DrawMetal,FlightBoxes.Num());
     UE_LOG(LogTemp,Display,TEXT("JC_ZHEJIE wood=%d fittings=%d boxes=%d invalid=%d"),
-        Wood.S.ProcIndexBuffer.Num()/3,Trim.S.ProcIndexBuffer.Num()/3,Bodies,Bad);
+        Wood.S.ProcIndexBuffer.Num()/3+DrawWood,Trim.S.ProcIndexBuffer.Num()/3+DrawMetal,Bodies,Bad);
 #endif
 }

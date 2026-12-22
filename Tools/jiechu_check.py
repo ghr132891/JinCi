@@ -14,13 +14,26 @@ from zhejie_check import route as upper
 
 def inspect(base, name):
     log = read(base, name, True)
-    new = name not in ('before', 'Base01', 'Base04')
+    stair_film = '-JinCiJieyiReview' in log
+    changed = name not in ('before', 'Base01', 'Base04')
+    draw = '-JinCiDiaojieReview' in log or '-JinCiDiaojieStudy' in log
+    new = changed or stair_film or draw
     require(('-JinCiOldJiechu' in log) != new and '-JinCiOldZhejie' not in log, 'wrong stair')
     require(log.count('JC_JIECHU stone=10812 sedge=4608 ready=1') == log.count('JC_JIECHU ') == int(new),
             'stone or sedge fallback')
     target = 'fittings=15840 boxes=25' if new else 'fittings=13896 boxes=19'
+    if draw:
+        require(('-JinCiOldDiaojie' in log) != changed and '-JinCiOldJieyi' not in log, 'wrong hinge')
+        require(log.count('JC_DIAOJIE ') == int(changed), 'missing hinge or fallback')
+        if changed:
+            target = 'fittings=17120 boxes=25'
     require(f'JC_ZHEJIE wood=6276 {target} invalid=0' in log, 'stair collision or invalid normals')
-    require('JC_ZEMAI bed=M_ChihenBed top=-700.0 walkable=1 bound=1' in log, 'pond material')
+    if stair_film:
+        require(('-JinCiOldJieyi' in log) != changed, 'wrong stair film')
+    material = 'M_JieyiBed' if draw or (stair_film and changed) else 'M_ChihenBed'
+    require(f'JC_ZEMAI bed={material} top=-700.0 walkable=1 bound=1' in log, 'pond material')
+    if material == 'M_JieyiBed':
+        require(log.count('JC_JIEYI bed=M_JieyiBed') == 1 and 'JC_CHIHEN bed=' not in log, 'film fallback')
     return log
 
 
@@ -45,7 +58,7 @@ def trace(base, name):
     else:
         require(np.allclose(x[:160], 1000, atol=1) and np.min(np.diff(y[:150])) >= 0, 'central lane')
         require('穿过柱间' in rows[0][-1] and '白阶入口' in rows[150][-1], 'approach or exit cue')
-        require(('穿过阶下双柱' in rows[40][-1]) == (name != 'before'), 'missing guide')
+        require(('穿过阶下双柱' in rows[40][-1]) == ('-JinCiOldJiechu' not in log), 'missing guide')
     print(name, 'first row', x[40], y[40], 'foot', x[164], y[164], 'bridge', *data[-1, 1:4])
     return data
 

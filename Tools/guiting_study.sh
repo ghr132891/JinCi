@@ -4,12 +4,13 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 edition=Guiting
 case ${1:-} in
+    --diaojie) edition=Diaojie; shift ;;
     --luochao) edition=Luochao; shift ;;
     --linying) edition=Linying; shift ;;
     --chengbo) edition=Chengbo; shift ;;
 esac
-[[ $# == 2 && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ && ($2 == views || $2 == timing || $2 == keys || ( $edition == Chengbo && $2 == opening )) ]] ||
-    { echo 'Usage: bash Tools/guiting_study.sh [--luochao|--linying|--chengbo] NEW_LABEL views|timing|keys|opening (Chengbo only)'; exit 2; }
+[[ $# == 2 && ( $edition != Diaojie || $2 == timing ) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ && ($2 == views || $2 == timing || $2 == keys || ( $edition == Chengbo && $2 == opening )) ]] ||
+    { echo 'Usage: bash Tools/guiting_study.sh [--luochao|--linying|--chengbo|--diaojie (timing only)] NEW_LABEL views|timing|keys|opening (Chengbo only)'; exit 2; }
 base="Saved/$edition/$1"
 mkdir -p "Saved/$edition"
 mkdir "$base"
@@ -24,7 +25,9 @@ esac
 for run in "${runs[@]}"; do
     if pgrep -x UnrealEditor >/dev/null; then echo "Editor already running"; exit 1; fi
     args=(-JinCiProof -JinCiGuitingStudy "-UserDir=$base/$run")
-    if [[ $edition == Chengbo ]]; then
+    if [[ $edition == Diaojie ]]; then
+        args+=(-JinCiLuochaoStudy -JinCiDiaojieReview)
+    elif [[ $edition == Chengbo ]]; then
         args+=(-JinCiLuochaoStudy -JinCiChengboStudy -JinCiOldLiangcai)
     elif [[ $edition == Linying ]]; then
         args+=(-JinCiLuochaoStudy -JinCiLinyingStudy -JinCiOldChengbo)

@@ -7,7 +7,7 @@ sys.path.insert(0,str(Path(u.Paths.convert_relative_path_to_full(u.Paths.project
 import surface_materials as g
 
 
-def build(layout=None,*,arch=False,tracks=False,pools=False):
+def build(layout=None,*,arch=False,tracks=False,pools=False,stair=False):
     assert g.detail,'Use -JinCiDetail for the courtyard panorama'
     edition='Qianhen' if layout is not None else 'Zemai'
     reflection='return lerp(trail,surface,Sheet);'
@@ -26,6 +26,12 @@ def build(layout=None,*,arch=False,tracks=False,pools=False):
         marker='[branch] if (support*wet>.001)'
         assert reflection.count(marker)==1
         reflection=reflection.replace(marker,glint+marker)
+    if stair:
+        assert pools
+        import jieyi
+        edition='Jieyi'
+        bank+=jieyi.bank
+        reflection=reflection.replace(marker,jieyi.glint+marker)
     g.start(edition+'Bed')
     g.mat.set_editor_property('two_sided',False)
     pos=g.node('WorldPosition',-2190,-176)

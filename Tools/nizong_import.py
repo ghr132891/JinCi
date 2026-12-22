@@ -11,7 +11,11 @@ from gongying import reflection
 
 flags=set(u.SystemLibrary.get_command_line().lower().split())
 pools=bool(flags & {'-jincichihenapply','-jincichihencheck'})
-edition='Chihen' if pools else 'Nizong'
+stair=bool(flags & {'-jincijieyiapply','-jincijieyicheck'})
+if stair:
+    assert not pools and u.load_asset('/Game/Gongying/M_ChihenBed')
+    pools=True
+edition='Jieyi' if stair else 'Chihen' if pools else 'Nizong'
 path=f'/Game/Gongying/M_{edition}Bed'
 if pools:
     assert u.load_asset('/Game/Gongying/M_NizongBed')
@@ -20,13 +24,17 @@ if not g.al.does_asset_exist(path):
     assert f'-jinci{edition.lower()}apply' in flags
     layout=u.load_asset('/Game/Qianhen/T_Qianhen')
     assert layout
-    build(layout,arch=True,tracks=True,pools=pools)
+    build(layout,arch=True,tracks=True,pools=pools,stair=stair)
 mat=u.load_asset(path)
 assert mat and not mat.get_editor_property('two_sided')
 nodes=g.mel.get_material_expressions(mat)
 code='\n'.join(n.get_editor_property('code') for n in nodes if isinstance(n,u.MaterialExpressionCustom))
 if pools:
     from chihen import bank,glint
+    if stair:
+        import jieyi
+        assert code.count(jieyi.bank)==1 and code.count(jieyi.glint)==1
+        code=code.replace(jieyi.glint,'')
     assert bank in code and glint in code and code.replace(glint,'').count(reflection)==1
 else:
     assert reflection in code

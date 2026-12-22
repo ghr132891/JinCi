@@ -73,7 +73,7 @@ private:
     friend class ACourtHUD;
     enum class Action { None, Lift, Switch, Lower, Up, Wedge, Pillar, Enter, Unbind, Rotate, Cups,
         FirstDown, FirstUp, SecondDown, SecondUp, Pump, Raise, Descend, SideDoor, LeaveSide, Plunge,
-        Gallery, LeaveGallery, Unknot, QuietBird, Unseal, Latch, FlushTile, WaitFlow, ToCourt, ToWalk, Rubbing, Measure, ReturnFlight };
+        Gallery, LeaveGallery, Unknot, QuietBird, Unseal, Latch, FlushTile, WaitFlow, ToCourt, ToWalk, Rubbing, Measure, ReturnFlight, BridgeLeap };
     Action Nearby() const;
     FString Prompt(bool* CanUnbind=nullptr) const;
     FString Objective() const;
@@ -203,6 +203,9 @@ private:
     void InstallLinglan();
     void InstallZhejie();
     TWeakObjectPtr<AActor> NorthStair;
+    TWeakObjectPtr<UPrimitiveComponent> DrawFlight;
+    TArray<TWeakObjectPtr<UPrimitiveComponent>> FlightBoxes;
+    void PoseStair(bool Visible);
     int StairTurn=0;
     TWeakObjectPtr<UPrimitiveComponent> UpperRail;
     void InstallLanlian();

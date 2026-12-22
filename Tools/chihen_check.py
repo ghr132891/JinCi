@@ -13,9 +13,12 @@ from zhuji_check import inspect, turn
 
 def passage(log,current,back=False):
     require('-JinCiChihenStudy' in log and ('-JinCiOldChihen' in log)!=current,'pool variant')
-    mat='M_ChihenBed' if current else 'M_NizongBed'
+    steps='JC_JIEYI bed=' in log
+    if steps:
+        require(current and '-JinCiOldJieyi' not in log and log.count('JC_JIEYI bed=M_JieyiBed')==1, 'stair film')
+    mat='M_JieyiBed' if steps else 'M_ChihenBed' if current else 'M_NizongBed'
     require(log.count(f'JC_ZEMAI bed={mat} top=-700.0 walkable=1 bound=1')==1 and
-            log.count('JC_CHIHEN bed=M_ChihenBed')==int(current),'bed binding')
+            log.count('JC_CHIHEN bed=M_ChihenBed')==int(current and not steps),'bed binding')
     inspect(log,True)
     coords=re.findall(r'JC_NIZONG_RUN shot=0 step=(\d+) xyz=([-.\d]+),([-.\d]+),([-.\d]+)',log)
     cues={int(i):v for i,v in re.findall(r'JC_TINGGEN_RUN shot=0 step=(\d+) active=4 known=0 goal=\[(.*?)\]',log)}

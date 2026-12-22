@@ -1,6 +1,8 @@
 #include "Court.h"
 #include "Zhejie.h"
 #include "Jiechu.h"
+#include "Jieyi.h"
+#include "Diaojie.h"
 #include "ProceduralMeshComponent.h"
 #include "InputKeyEventArgs.h"
 #include "WaterPalace.h"
@@ -1159,9 +1161,15 @@ void ACourtRunner::BeginPlay()
         const bool Arch=Matched && HasArchContact && JinCiGarden::Variant().Gongying;
         const bool Tracks=Arch && SiltFloor.IsValid();
         const bool Pools=Tracks && JinCiGarden::Variant().Chihen;
-        auto* Bed=Pools ? LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Gongying/M_ChihenBed.M_ChihenBed")) : nullptr;
-        if (Pools)
+        const bool Steps=Pools && UpperRail.IsValid() && JinCiGarden::Variant().Jieyi;
+        auto* Bed=Steps ? LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Gongying/M_JieyiBed.M_JieyiBed")) : nullptr;
+        if (Steps)
+            UE_LOG(LogTemp,Display,TEXT("JC_JIEYI bed=%s"),*GetNameSafe(Bed));
+        if (Pools && !Bed)
+        {
+            Bed=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Gongying/M_ChihenBed.M_ChihenBed"));
             UE_LOG(LogTemp,Display,TEXT("JC_CHIHEN bed=%s"),*GetNameSafe(Bed));
+        }
         if (Tracks && !Bed)
             Bed=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Gongying/M_NizongBed.M_NizongBed"));
         SiltVisible=Bed!=nullptr;
@@ -1994,6 +2002,8 @@ void ACourtRunner::StudyCanal(float Dt)
     const FVector P=GetActorLocation();
     UE_LOG(LogTemp,Display,TEXT("JC_YINGUI_VIEW frame=%d shot=%d floor=%d x=%.1f y=%.1f z=%.1f yaw=%.2f"),
         At,Shot,Depth(),P.X,P.Y,P.Z,PC->GetControlRotation().Yaw);
+    if (!Shot && Aligned)
+        UE_LOG(LogTemp,Display,TEXT("JC_JIEYI_REST i=%d yaw=%.2f goal=[%s]"),At,PC->GetControlRotation().Yaw,*Objective());
     const FString Folder=FPaths::ProjectSavedDir()/(Aligned ? TEXT("Yingui/after") : TEXT("Yingui/before"));
     FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("Yingui_%04d.png"),At),false,false);
 }
@@ -2006,6 +2016,9 @@ void ACourtRunner::EndPlay(const EEndPlayReason::Type Reason)
     CloseApproach();
     DisconnectInput();
     Daylight.Reset();
+    if (auto* Stair=NorthStair.Get()) Stair->Destroy();
+    FlightBoxes.Reset();
+    DrawFlight.Reset();
     if (IsValid(Garden)) Garden->Destroy();
     if (IsValid(NotesActor)) NotesActor->Destroy();
     if (IsValid(Surface)) Surface->Destroy();
@@ -2257,6 +2270,8 @@ ACourtRunner::Action ACourtRunner::Nearby() const
     if (NearPage()>=0) return Action::Rubbing;
     if (Near(River::Return)) return Action::ToWalk;
     if (Near(Court::Wind)) return Action::Lift;
+    if (DrawFlight.IsValid() && CrossTimber.IsValid() && Progress.Phase==PondPhase::CrossingOpen &&
+        Diaojie::CanReturn(Feet.X,Feet.Y,Feet.Z)) return Action::BridgeLeap;
     if (Near(Court::South) && Progress.Phase==PondPhase::Flooded) return Action::Switch;
     if (Near(Court::North) && Progress.Phase==PondPhase::CrossingOpen && !Remaining()) return Action::Lower;
     if (Routes(Progress).MainGate)
@@ -2313,7 +2328,10 @@ void ACourtRunner::Landed(const FHitResult& Hit)
     {
         InGust = false;
         GetCharacterMovement()->StopMovementImmediately();
-        Controller->SetControlRotation(TakingWind ? FRotator(-19,-90,0) : FRotator(-10,0,0));
+        const bool OnCrossing=DrawFlight.IsValid() && Progress.Phase==PondPhase::CrossingOpen &&
+            FVector::DistSquared2D(GetActorLocation(),FVector(300.,2330.,0.))<100.*100.;
+        Controller->SetControlRotation(OnCrossing ? FRotator(-16,90,0) :
+            TakingWind ? FRotator(-19,-90,0) : FRotator(-10,0,0));
         TakingWind=false;
     }
 }
@@ -2359,6 +2377,9 @@ void ACourtRunner::Use()
     case Action::Lower:
         Apply(Progress,PondAction::NorthWinch);
         Controller->SetControlRotation(FRotator(-24,-90,0));
+        break;
+    case Action::BridgeLeap:
+        Gust({300.,2330.,900.},Diaojie::FlightTime);
         break;
     case Action::ReturnFlight:
         TakingWind=true;
@@ -2519,6 +2540,7 @@ FString ACourtRunner::Prompt(bool* CanUnbind) const
     case Action::Lift: return TEXT("E    乘风上廊");
     case Action::Switch: return TEXT("E    开启南侧机关");
     case Action::Lower: return TEXT("E    转动绞盘");
+    case Action::BridgeLeap: return TEXT("E    借风跃回木桥");
     case Action::ReturnFlight: return TEXT("E    顺风落至飞梁");
     case Action::Up: return TEXT("E    乘风登上三层");
     case Action::Wedge: return TEXT("E    取镇水铜楔");
@@ -3334,7 +3356,13 @@ FString ACourtRunner::BedGoal() const
         InGust || Passage>0 || !GetCharacterMovement()->IsMovingOnGround()) return {};
     const auto P=GetActorLocation();
     if (Locked>=0 || !Spirit.Ready()) return {};
-    if (Routes(Progress).Underground && DeepAction()!=Action::None) return {};
+    const bool Canal=JinCiGarden::Variant().Jieyi && !Gallery && !Won && !TakingWind && Routes(Progress).Underground;
+    if (Routes(Progress).Underground)
+    {
+        const auto Act=DeepAction();
+        if (Canal && Act==Action::SideDoor) return TEXT("水宫侧洞  ·  可进入镇水前殿");
+        if (Act!=Action::None) return {};
+    }
     static const TCHAR* Keys[]={TEXT("W"),TEXT("W+D"),TEXT("D"),TEXT("S+D"),
         TEXT("S"),TEXT("S+A"),TEXT("A"),TEXT("W+A")};
     if (JinCiGarden::Variant().Xiejie && !Won && !Gallery && !TakingWind && Routes(Progress).Underground)
@@ -3363,6 +3391,16 @@ FString ACourtRunner::BedGoal() const
     const auto A=Tinggen::Guide(P.X,P.Y,P.Z,Controller->GetControlRotation().Yaw,
         Intro.Has(3),NearPage()==3,Page.X,Page.Y,GetVelocity().Y);
     using Cue=Tinggen::Cue;
+    if (Canal && A.State==Cue::Climb)
+    {
+        const int Key=Jieyi::AtRest(P.X,P.Y,GetVelocity().Size2D(),Controller->GetControlRotation().Yaw);
+        if (Key==Linglan::Turn) return TEXT("水宫侧洞  ·  对准两盏石灯");
+        if (Key>=0)
+        {
+            if (FMath::Abs(P.X-1450.)>148.) return FString::Printf(TEXT("回到阶心  ·  按 %s"),Keys[Key]);
+            return FString::Printf(TEXT("水宫侧洞 %.1f m  ·  按 %s"),(2130.-P.Y)*.01,Keys[Key]);
+        }
+    }
     if (A.State==Cue::None)
     {
         if (!JinCiGarden::Variant().Zhuji) return {};
@@ -3597,6 +3635,17 @@ FString ACourtRunner::Objective() const
     case PondPhase::CrossingOpen:
         if (CrossTimber.IsValid() && !Pad.UsingPad && Controller && !Hall && !Depth())
         {
+            if (DrawFlight.IsValid())
+            {
+                const FVector P=GetActorLocation();
+                if (InGust && P.Y>2100. && P.Y<2500.) return TEXT("跃回木桥  ·  落稳后前往北台");
+                if (GetCharacterMovement()->IsMovingOnGround() && FMath::Abs(P.X-1000.)<=125. &&
+                    P.Y>=1000. && P.Y<=2455. && FMath::Abs(P.Z-92.-Zhejie::Surface(P.X,P.Y))<32.)
+                {
+                    if (Nearby()==Action::BridgeLeap) return TEXT("吊阶未落  ·  可借风回桥");
+                    return P.Y<2205. ? TEXT("吊阶未落  ·  再上行至转角回桥") : TEXT("移到转角台心  ·  可借风回桥");
+                }
+            }
             if (WheelMarks.IsValid())
             {
                 const auto Tower=TowerGoal();
@@ -4733,6 +4782,27 @@ void ACourtRunner::RefreshDaylight()
     if (JinCiGarden::Variant().Linying) RefreshReeds();
 }
 
+void ACourtRunner::PoseStair(bool Visible)
+{
+    auto* Stairs=NorthStair.Get();
+    if (!Stairs) return;
+    auto* Flight=DrawFlight.Get();
+    const bool Open=Routes(Progress).UpperVent;
+    const bool Show=Visible && (Flight || Open);
+    if (Stairs->IsHidden()==Show) Stairs->SetActorHiddenInGame(!Show);
+    if (Stairs->GetActorEnableCollision()!=Show) Stairs->SetActorEnableCollision(Show);
+    if (!Flight || !Show) return;
+    const double Fraction=Progress.Phase==PondPhase::Draining ? Drain/Court::Duration : 0.;
+    const double Angle=Diaojie::Degrees(Fraction,Open);
+    const FQuat Rotation(FVector::RightVector,FMath::DegreesToRadians(Angle));
+    if (!Flight->GetRelativeRotation().Quaternion().Equals(Rotation,1.e-8))
+        Flight->SetRelativeRotation(Rotation);
+    // Do not let a player ride the moving treads to the sealed upper deck.
+    const auto Mode=Open ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision;
+    for (auto& Ref:FlightBoxes)
+        if (auto* Box=Ref.Get(); Box && Box->GetCollisionEnabled()!=Mode) Box->SetCollisionEnabled(Mode);
+}
+
 void ACourtRunner::Pose(float Dt)
 {
     const bool HomeShot=Hall && Boss.State==SanctumState::Finale && Boss.EndingTime>=7.f;
@@ -4769,12 +4839,7 @@ void ACourtRunner::Pose(float Dt)
     }
     if (ChimeStand.IsValid()) RefreshYuling(Visible && !Depth() && Routes(Progress).UpperVent);
     if (PillarBase.IsValid()) RefreshLongchu(Visible && !Depth());
-    if (auto* Stairs=NorthStair.Get())
-    {
-        const bool Open=Visible && Routes(Progress).UpperVent;
-        if (Stairs->IsHidden()==Open) Stairs->SetActorHiddenInGame(!Open);
-        if (Stairs->GetActorEnableCollision()!=Open) Stairs->SetActorEnableCollision(Open);
-    }
+    PoseStair(Visible);
     ShowOffering(Visible && Routes(Progress).MainGate);
     RefreshDaylight();
     if (WalkIn && Garden)
@@ -5031,6 +5096,25 @@ void ACourtRunner::Tick(float Dt)
     if ((!Testing || ArchiveTest) && !Capturing && !FixedView && !Hall && !Paused) Remember();
     if (!Intermission) Pose(Paused ? 0 : Dt);
 #if !UE_BUILD_SHIPPING
+    static const bool TrackWinch=FParse::Param(FCommandLine::Get(),TEXT("JinCiDiaojieStudy"));
+    if (Capturing && TrackWinch && TestInput>0 && TestInput<=540 && (TestInput-1)%180>=30)
+    {
+        const int I=(TestInput-1)/180*150+(TestInput-1)%180-30;
+        const auto* Stairs=NorthStair.Get();
+        const auto* Flight=DrawFlight.Get();
+        auto HasTread=[&](FVector Point)
+        {
+            FHitResult Hit;
+            const auto D=FVector::UpVector*46.;
+            return GetWorld()->LineTraceSingleByChannel(Hit,Point+D,Point-D,ECC_Pawn) &&
+                Hit.GetActor()==Stairs && FMath::Abs(Hit.ImpactPoint.Z-Point.Z)<1.;
+        };
+        const auto Tip=Flight ? Flight->GetComponentTransform().TransformPosition(FVector(-460.,0.,-336.)) :
+            FVector(1125.,2330.,1064.);
+        UE_LOG(LogTemp,Display,TEXT("JC_DIAOJIE_RUN i=%d phase=%d level=%.2f visible=%d fixed=%d top=%d x=%.2f z=%.2f"),
+            I,int(Progress.Phase),FPondWake::Surface(Drain/Court::Duration),int(Stairs && !Stairs->IsHidden()),
+            int(HasTread({1000.,1450.,476.})),int(HasTread({1355.,2330.,1232.})),Tip.X,Tip.Z);
+    }
     if (FixedView && EntryProbe==121)
         UE_LOG(LogTemp,Display,TEXT("JC_ENTRY pose_ms=%.3f ready=%d x=%.0f y=%.0f"),
             (FPlatformTime::Seconds()-EntryClock)*1000.,int(WalkIn && Garden && Garden->Ready()),
@@ -5730,6 +5814,85 @@ void ACourtRunner::TakeProof(float Dt)
     if (YinpuStudy) { YinpuRoute(Dt); return; }
     static const bool FeimoStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiFeimoStudy"));
     if (FeimoStudy) { SprayRoute(Dt); return; }
+    static const bool LeapStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiDiaojieLeap"));
+    if (LeapStudy)
+    {
+        static const bool KeysOnly=FParse::Param(FCommandLine::Get(),TEXT("JinCiDiaojieKeys"));
+        const int Frame=TestInput++,Shot=Frame/180,Step=Frame%180,I=Step-30;
+        auto* PC=CastChecked<APlayerController>(Controller);
+        if (Shot>=3)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_DIAOJIE_LEAP_END frames=450"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        if (!Step)
+        {
+            ReturnToStart(true);
+            Apply(Progress,PondAction::SouthMechanism);
+            Sync();
+            PC->SetViewTarget(this);
+            PC->SetControlRotation(FRotator(-17.,90.,0.));
+            const FVector Start=Shot==0 ? FVector(1000.,1680.,728.) :
+                Shot==1 ? FVector(995.,2210.,1160.) : FVector(1079.,2399.,1160.);
+            SetActorLocationAndRotation(Start,FRotator(0,90,0),false,nullptr,ETeleportType::TeleportPhysics);
+            GetCharacterMovement()->StopMovementImmediately();
+        }
+        if (I<0) return;
+        Controls(*PC,Dt);
+        auto Key=[&](FKey Button,int Down,int Up)
+        {
+            if (I==Down || I==Up)
+                PC->InputKey(FInputKeyEventArgs::CreateSimulated(Button,I==Down ? IE_Pressed : IE_Released,I==Down ? 1.f : 0.f));
+        };
+        if (!Shot) Key(EKeys::W,3,35);
+        Key(EKeys::E,45,46);
+        Key(EKeys::E,60,61);
+        Key(EKeys::W,119,134);
+        const auto P=GetActorLocation();
+        UE_LOG(LogTemp,Display,TEXT("JC_DIAOJIE_LEAP i=%d x=%.2f y=%.2f z=%.2f floor=%d gust=%d phase=%d guard=%d goal=[%s] prompt=[%s]"),
+            Shot*150+I,P.X,P.Y,P.Z,int(GetCharacterMovement()->IsMovingOnGround()),int(InGust),
+            int(Progress.Phase),Remaining(),*Objective(),*Prompt());
+        if (!KeysOnly && !Shot) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+            FString::Printf(TEXT("Guilian/Guilian_%04d.png"),I),false,false);
+        return;
+    }
+    static const bool WinchStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiDiaojieStudy"));
+    if (WinchStudy)
+    {
+        static const bool KeysOnly=FParse::Param(FCommandLine::Get(),TEXT("JinCiDiaojieKeys"));
+        const int Frame=TestInput++,Shot=Frame/180,Step=Frame%180;
+        auto* PC=CastChecked<APlayerController>(Controller);
+        if (Shot>=3)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_DIAOJIE_END frames=450"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        if (!Step)
+        {
+            ReturnToStart(true);
+            Apply(Progress,PondAction::SouthMechanism);
+            Bells[0].Clean(100);
+            Bells[1].Clean(100);
+            Sync();
+            PC->SetViewTarget(this);
+            PC->SetControlRotation(FRotator(-24.,-90.,0.));
+            SetActorLocationAndRotation({300.,3500.,1000.},FRotator(0,-90,0),false,nullptr,ETeleportType::TeleportPhysics);
+            GetCharacterMovement()->StopMovementImmediately();
+            if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=!Shot;
+            if (Shot==1) ArtCamera({452.,1230.,1465.},{1285.,2330.,1500.},70.);
+            if (Shot==2) ArtCamera({510.,310.,345.},{1000.,970.,-70.},73.);
+        }
+        if (Step<30) return;
+        Controls(*PC,Dt);
+        if (Step==35 || Step==36)
+            PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::E,Step==35 ? IE_Pressed : IE_Released,Step==35 ? 1.f : 0.f));
+        const int I=Shot*150+Step-30;
+        if (!KeysOnly) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+            FString::Printf(TEXT("Guilian/Guilian_%04d.png"),I),false,false);
+        return;
+    }
     static const bool JiechuStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiJiechuStudy"));
     if (JiechuStudy)
     {

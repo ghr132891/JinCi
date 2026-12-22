@@ -21,6 +21,8 @@ def inspect(base, name):
     if active:
         timber, trim, boxes, bad = map(int, mesh[0])
         target = (6276, 15840, 25, 0) if name == 'stair' else (6276, 13896, 19, 0)
+        if name == 'stair' and '-JinCiDiaojieReview' in log:
+            target = (6276, 17120, 25, 0)
         require((timber, trim, boxes, bad) == target, str(mesh))
     return log
 

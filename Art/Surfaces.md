@@ -2,6 +2,46 @@
 
 打开 `/Game/Maps/L_JinCi_Surface`。在内容浏览器的 `Courtyard` 下查看 Geometry、Materials、Textures。材质和贴图均已存入 UE 资源包，试玩不需要 Blender、Python 或 Saved 中的缓存。原始白盒、第一版建筑地图和展示用 .blend 与 .glb 保持原样。
 
+## 1.244 阶漪 · 木梯柱脚浅水与侧洞停步
+
+实机入口是 `/Game/Maps/L_JinCi_Detail`。退水后站到飞梁下，沿两列木梯柱脚之间向东北白阶走。经过第一排时看铜箍下方的暗影，第二排看碎石与草叶旁断开的水边。上到白阶后回头对准门前两盏石灯，停步时看右上角。按提示下阶，进入青圈后按 E 进水宫。
+
+### 积水如何贴住柱脚
+
+旧版已有桥墩反射，新增的六个八角石座却横穿水膜。[阶漪](../Tools/jieyi.py)在原池痕材质上叠加这六处局部计算。石座中心与折阶共用同一布局，横向为 902、1098 厘米，纵向为 570、1450、2330 厘米。按八边形边距压暗湿泥，借原有泥沙噪声和碎石分布打断积水边缘，向柱外侧留出草缝。影响范围在距中心 96 厘米处归零，两列中线保持原有水膜。
+
+从波纹法线偏转后的视线估算石座、铜箍与木柱的倒影，保留原有桥墩、鞋印扰动和六个贴图采样。这个近似只覆盖固定柱脚，移动人物没有实时镜像。新增独立材质包 `/Game/Gongying/M_JieyiBed`，保留旧包。启动时用 `-JinCiOldJieyi` 可对照 1.243。
+
+### 同路线验收
+
+1. 两版各录制 420 帧，1280 × 800。从池底穿过柱间走上白阶，终点均为 (1446.36, −6.79, 92.15) 厘米。第 42、108 帧画面下部的变化像素分别为 11906、9824（任一通道差值大于 8），第 280、344 帧该区域均为 0。另测直撞后横移脱离、外侧绕行及上层木梯返桥。
+2. 白阶下段朝侧洞停步，78° 至 102° 共 90 帧均显示向前下阶。能按 E 时目标显示「水宫侧洞 · 可进入镇水前殿」。复查进出、返桥、拓印及独立存档读回，池底仍禁止保存。
+3. 桥下固定机位高度 −436.39 厘米，1920 × 1080，关闭垂直同步。每次开独立进程，记录 220 帧，舍去前 60 帧。表内为帧耗中位数 / P95，单位为毫秒。
+
+| 轮次 | 旧版第一次 | 阶漪第一次 | 阶漪第二次 | 旧版第二次 |
+| --- | --- | --- | --- | --- |
+| 1 | 20.56 / 46.69 | 19.23 / 21.41 | 20.28 / 39.69 | 21.90 / 24.91 |
+| 2 | 24.00 / 32.38 | 21.55 / 24.77 | 18.77 / 19.38 | 18.84 / 19.75 |
+
+两版均未达到 60 帧所需的 16.67 毫秒预算。首轮阶漪第二次在第 116 帧耗时 720.89 毫秒，同帧游戏线程等待 714.69 毫秒、GPU 73.02 毫秒。第二轮未复现同级停顿，但阶漪仍有 118.19 毫秒的长帧。尚不能判断长帧成因或据此断言性能提升。
+
+### 复测命令
+
+在工程根目录执行，UE 指向本机编辑器可执行文件。已有材质用 Check 只读核对。仅在包缺失、需从源码创建时把 `-JinCiJieyiCheck` 换为 `-JinCiJieyiApply`，完成后另起进程执行 Check。回放脚本使用独立目录，每次更换 tag。
+
+```bash
+"$UE" "$PWD/JinCi.uproject" -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail \
+  -JinCiJieyiCheck -run=pythonscript -script="$PWD/Tools/nizong_import.py" \
+  -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding -stdout -FullStdOutLogOutput
+tag=Wet01
+for mode in views keys timing archive; do
+  bash Tools/guilian_study.sh --jieyi "${tag}_$mode" "$mode"
+  python3 -B Tools/jieyi_check.py "Saved/Jieyi/${tag}_$mode" "$mode"
+done
+bash Tools/nizong_study.sh --chihen "$tag" --keys
+python3 -B Tools/jieyi_check.py "Saved/Chihen/$tag" canal
+```
+
 ## 1.212 余湿 · 山门石道
 
 从山门向水镜台走，缓行穿过第一渠，看两只靴子离水后留下的深浅变化。走进第二渠再退回原岸，等短提示消失。原先会重新提示「跨过三道浅渠」，现在朝水镜台时显示「W 去第二渠  ·  S 回第一渠」，镜头转向侧面时键位随之变化。靠近渠尺仍优先提示拓印。方向由所在岸和镜头朝向决定，读档后无需重走路线。

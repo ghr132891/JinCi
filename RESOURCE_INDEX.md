@@ -42,6 +42,12 @@
 | 返阶提示 重新靠水 上岸提示 | 核对离开深水、上岸与折返警告的切换条件 | `Source/JinCi/Shiyin.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_pond.cpp` | 内部 |
 | 湿印复测 上岸复拍 | 同机位验证东阶、西阶、慢行和折返的脚印、提示及帧耗 | `Tools/shiyin_study.sh` `Tools/shiyin_check.py` | 内部 |
 | 桥下长帧 启动峰值 木台复测 | 复查预热前后单帧峰值、渲染线程等待和帧记录完整性 | `Art/Detail.md#与木台和存档的交叉检查` `Tools/jiechu_check.py` `Prep/UE59/test_jiechu.py` | 内部 |
+| 吊阶 北岸绞盘 木梯收放 | 连接退水、铜轴转角与木梯碰撞，保留水中的固定木梯 | `Art/Detail.md#1.245 吊阶 · 北岸绞盘与转角回桥` `Source/JinCi/Fengsui.cpp` `Source/JinCi/Diaojie.h` | 内部 |
+| 吊阶复测 借风回桥 转角起跳 | 回放高水位返程、绞盘退水和柱间路线，对比镜头和帧耗 | `Tools/diaojie_check.py` `Tools/guilian_study.sh` `Tools/guiting_study.sh` | 内部 |
+| 吊阶碰撞 木梯通行时机 | 检查转轴运动、上下界及空中重复交互 | `Source/JinCi/Court.cpp` `Prep/UE59/test_diaojie.cpp` `Prep/UE59/test_diaojie.py` | 内部 |
+| 阶漪 柱脚浅水 铜箍倒影 | 木梯下六个石座的积水、湿边与反射，核对材质和导入 | `Art/Surfaces.md#1.244 阶漪 · 木梯柱脚浅水与侧洞停步` `Tools/jieyi.py` `Content/Gongying/M_JieyiBed.uasset` | 内部 |
+| 阶漪导入 六柱水膜 | 生成独立池底材质，检查贴图数、桥墩和脚印参数 | `Tools/nizong_import.py` `Tools/zemai_import.py` `Prep/UE59/test_jieyi.py` | 内部 |
+| 阶漪复测 侧洞停步 白阶岔路 | 复查柱脚变化范围、白阶朝向、侧洞交互和退水路线 | `Tools/jieyi_check.py` `Source/JinCi/Jieyi.h` `Prep/UE59/test_jieyi.cpp` | 内部 |
 | 阶础 阶下双柱 侧身绕柱 | 退水后木梯六根支柱的湿石座、铜箍、碎石与草叶，核对过柱净空和横移按键 | `Art/Detail.md#1.243 阶础 · 退水后的柱间通道` `Source/JinCi/Fengsui.cpp` `Source/JinCi/Jiechu.h` | 内部 |
 | 阶础复测 池底绕柱 双柱通道 | 重放柱间、直撞脱离、外侧绕行、白阶和上层木梯，测量桥下帧耗 | `Tools/guilian_study.sh` `Tools/jiechu_check.py` `Prep/UE59/test_jiechu.cpp` | 内部 |
 | 折阶 木台步行回桥 木梯 | 定位西端木梯三跑、转角扶栏、踏板与白阶搭接 | `Art/Detail.md#1.242 折阶 · 从木台走回飞梁` `Source/JinCi/Fengsui.cpp` `Source/JinCi/Zhejie.h` | 内部 |
