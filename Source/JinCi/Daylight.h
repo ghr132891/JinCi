@@ -11,7 +11,7 @@ class APostProcessVolume;
 // One owner per game world. No actor, tick, recapture or world setting of its own.
 struct FJinCiDaylight
 {
-    void Apply(UWorld* World,bool Enabled,bool Approach,bool Fast,bool Theatre,bool Sanctuary,bool Cistern);
+    void Apply(UWorld* World,bool Enabled,bool Approach,bool Fast,bool Theatre,bool Sanctuary,bool Cistern,const FVector* Upper=nullptr);
     void Reset();
 #if WITH_EDITOR && PLATFORM_MAC
     void BakeGateSky();
@@ -19,7 +19,7 @@ struct FJinCiDaylight
 #endif
 
 private:
-    enum class ELook : uint8 { Original, Avenue, Court, Loft, Sanctuary, Cistern };
+    enum class ELook : uint8 { Original, Avenue, Court, Deck, Loft, Sanctuary, Cistern };
     ELook Look=ELook::Original;
     TWeakObjectPtr<UWorld> Scene;
     TWeakObjectPtr<UDirectionalLightComponent> Sun, Bounce;

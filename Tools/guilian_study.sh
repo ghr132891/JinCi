@@ -7,10 +7,22 @@ frames=270
 limit=23
 bench=Zhijin
 point=fork
-if [[ ${1:-} == --taibai || ${1:-} == --lingcui || ${1:-} == --longchu ]]; then
+if [[ ${1:-} == --jiechu ]]; then
+    edition=Jiechu
+    frames=420
+    bench=Jiechu
+    point=seats
+    shift
+    if [[ $# == 2 && $2 == upper ]]; then
+        bench=Linglan
+        point=upper
+        set -- "$1" timing
+    fi
+elif [[ ${1:-} == --taibai || ${1:-} == --lingcui || ${1:-} == --longchu || ${1:-} == --zhejie ]]; then
     edition=Taibai
     if [[ $1 == --lingcui ]]; then edition=Lingcui; fi
     frames=330
+    if [[ $1 == --zhejie ]]; then edition=Zhejie; frames=570; limit=31; fi
     if [[ $1 == --longchu ]]; then edition=Longchu; frames=300; fi
     bench=Linglan
     point=upper
@@ -64,7 +76,7 @@ elif [[ ${1:-} == --xiejie ]]; then
     shift
 fi
 [[ $# == 2 && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ && ($2 == archive || $2 == views || $2 == timing || ( $edition == Liangyin && $2 == dodge ) || ( $edition != Guilian && $2 == keys )) ]] ||
-    { echo 'Usage: bash Tools/guilian_study.sh [--lanlian|--xiejie|--linglan|--yuling|--chuishou|--lingxi|--liangyin|--taibai|--lingcui|--longchu] NEW_LABEL archive|views|timing|keys|dodge|silk'; exit 2; }
+    { echo 'Usage: bash Tools/guilian_study.sh [--lanlian|--xiejie|--linglan|--yuling|--chuishou|--lingxi|--liangyin|--taibai|--lingcui|--longchu|--zhejie|--jiechu] NEW_LABEL archive|views|timing|keys|dodge|silk|upper'; exit 2; }
 base="Saved/$edition/$1"
 mkdir -p "Saved/$edition"
 mkdir "$base"
@@ -75,6 +87,7 @@ case "$2" in
     keys|dodge)
         runs=("$2")
         if [[ $edition == Lingcui ]]; then runs+=(recover); fi
+        if [[ $edition == Jiechu ]]; then runs+=(block side stair); fi
         if [[ $edition == Longchu ]]; then runs+=(valve); fi ;;
     views) runs=(after before) ;;
 esac
@@ -99,7 +112,16 @@ for run in "${runs[@]}"; do
     if [[ $edition == Lanlian ]]; then
         if [[ $2 == keys || $2 == views ]]; then args+=(-JinCiLanlianStudy); fi
         args+=(-JinCiOldXiejie)
-    elif [[ $edition == Longchu ]]; then
+    elif [[ $edition == Jiechu ]]; then
+        if [[ $run == stair ]]; then
+            args+=(-JinCiTaibaiStudy -JinCiLongchuStudy -JinCiZhejieStudy -JinCiChuishouKeys)
+        elif [[ $2 == keys || $2 == views ]]; then args+=(-JinCiJiechuStudy); fi
+        if [[ $run == block ]]; then args+=(-JinCiJiechuBlock); fi
+        if [[ $run == side ]]; then args+=(-JinCiJiechuSide); fi
+    elif [[ $edition == Longchu || $edition == Zhejie ]]; then
+        if [[ $edition == Zhejie ]]; then args+=(-JinCiOldJiechu); fi
+        if [[ $edition == Longchu ]]; then args+=(-JinCiOldZhejie); fi
+        if [[ $edition == Zhejie && ( $2 == keys || $2 == views ) ]]; then args+=(-JinCiZhejieStudy); fi
         if [[ $2 == keys || $2 == views ]]; then args+=(-JinCiTaibaiStudy -JinCiLongchuStudy); fi
         if [[ $2 == keys ]]; then args+=(-JinCiChuishouKeys); fi
         if [[ $run == valve ]]; then args+=(-JinCiLongchuValve); fi
@@ -134,14 +156,17 @@ for run in "${runs[@]}"; do
     "$ed" "$PWD/JinCi.uproject" /Game/Maps/L_JinCi_Detail -game -DisablePython -nosound \
         -unattended -NoSplash -NoLiveCoding -NoScreenMessages -stdout -FullStdOutLogOutput \
         -ModelContextProtocolPort=8613 "${args[@]}" > "$log" 2>&1
-    grep -E 'JC_BENCH point=|JC_CHUISHOU_END|JC_LINGLAN_END|JC_XIEJIE_END|JC_GUILIAN_(RELIEF|END|WRITE|RESUME)|JC_FAIL' "$log"
+    grep -E 'JC_BENCH point=|JC_JIECHU_END|JC_CHUISHOU_END|JC_LINGLAN_END|JC_XIEJIE_END|JC_GUILIAN_(RELIEF|END|WRITE|RESUME)|JC_FAIL' "$log"
     grep -q 'LogExit: Exiting.' "$log"
     if grep -E 'JC_FAIL|: Error:|Fatal error:|Ensure condition failed|Failed to compile Material' "$log"; then exit 1; fi
     case "$run" in
         New*|Base*) grep -q "JC_BENCH point=$point open=1 input=0 save=0" "$log" ;;
         Write) grep -q 'JC_GUILIAN_WRITE lower=0 manual=1 auto=2' "$log" ;;
         Resume) grep -q 'JC_GUILIAN_RESUME manual=1 auto=2 retry=1' "$log" ;;
-        *) if [[ $edition == Chuishou || $edition == Lingxi || $edition == Liangyin || $edition == Taibai || $edition == Lingcui || $edition == Longchu ]]; then
+        stair) grep -q 'JC_CHUISHOU_END frames=570 gallery=0' "$log" ;;
+        *) if [[ $edition == Jiechu ]]; then
+               grep -q "JC_JIECHU_END frames=$frames high=0 dry=1" "$log"
+           elif [[ $edition == Chuishou || $edition == Lingxi || $edition == Liangyin || $edition == Taibai || $edition == Lingcui || $edition == Longchu || $edition == Zhejie ]]; then
                grep -q "JC_CHUISHOU_END frames=$frames " "$log"
            elif [[ $edition == Linglan || $edition == Yuling ]]; then
                grep -q "JC_LINGLAN_END frames=$frames " "$log"

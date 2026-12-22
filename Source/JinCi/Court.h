@@ -201,6 +201,9 @@ private:
     TWeakObjectPtr<UPrimitiveComponent> ChimeStand,ChimeBody,ChimeWater,ChimeGuard;
     TWeakObjectPtr<class UMaterialInstanceDynamic> ChimeImage;
     void InstallLinglan();
+    void InstallZhejie();
+    TWeakObjectPtr<AActor> NorthStair;
+    int StairTurn=0;
     TWeakObjectPtr<UPrimitiveComponent> UpperRail;
     void InstallLanlian();
     TWeakObjectPtr<UPrimitiveComponent> RailCaps;

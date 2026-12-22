@@ -1,4 +1,6 @@
 #include "Court.h"
+#include "Zhejie.h"
+#include "Jiechu.h"
 #include "ProceduralMeshComponent.h"
 #include "InputKeyEventArgs.h"
 #include "WaterPalace.h"
@@ -1232,6 +1234,7 @@ void ACourtRunner::BeginPlay()
     }
     if (UpperRail.IsValid() && JinCiGarden::Variant().Yuling) InstallYuling();
     if (UpperRail.IsValid() && JinCiGarden::Variant().Longchu) InstallLongchu(Court::Pillar);
+    if (UpperRail.IsValid() && JinCiGarden::Variant().Zhejie) InstallZhejie();
     NewLight=!FParse::Param(FCommandLine::Get(),TEXT("JinCiLegacyLight"));
     if (!FParse::Param(FCommandLine::Get(),TEXT("JinCiBare")))
     {
@@ -1547,6 +1550,16 @@ void ACourtRunner::BeginPlay()
             OpenLoft();
             ArtCamera({2430.,3190.,4760.},{2900.,2977.,4830.},62);
             UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=silk open=%d input=0 save=0"),int(Gallery && Gallery->Ready()));
+        }
+        else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiJiechuBench")))
+        {
+            Progress.Phase=PondPhase::Exposed;
+            Drain=Court::Duration;
+            Sync();
+            SetActorLocationAndRotation({1000.,455.,-600.},FRotator(0.,90.,0.),false,nullptr,ETeleportType::TeleportPhysics);
+            GetCharacterMovement()->StopMovementImmediately();
+            if (Controller) Controller->SetControlRotation(FRotator(-17.,90.,0.));
+            UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=seats open=%d input=0 save=0"),int(Routes(Progress).MainGate));
         }
         else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiLinglanBench")))
         {
@@ -3338,7 +3351,8 @@ FString ACourtRunner::BedGoal() const
     }
     if (P.Z>75.)
     {
-        if (!JinCiGarden::Variant().Zhuji || Gallery || Won || Sluice || TakingWind) return {};
+        const bool Returning=NorthStair.IsValid() && P.X>1230. && P.X<1670. && P.Y>110. && P.Y<=405.;
+        if (!JinCiGarden::Variant().Zhuji || Gallery || Won || (Sluice && !Returning) || TakingWind) return {};
         const auto Turn=Zhuji::Deck(P.X,P.Y,P.Z,GetVelocity().Y,Controller->GetControlRotation().Yaw);
         if (Turn.Step==Zhuji::Leg::None) return {};
         const auto* Target=Turn.Step==Zhuji::Leg::Centre ? TEXT("走到桥中线") : TEXT("过桥入殿");
@@ -3357,6 +3371,20 @@ FString ACourtRunner::BedGoal() const
             const int Key=Chihen::Passage(P.X,P.Y,P.Z,Controller->GetControlRotation().Yaw);
             if (Key>=0) return FString::Printf(TEXT("穿过柱间  ·  按 %s"),Keys[Key]);
             if (Key==-1) return TEXT("避开柱脚  ·  对准两柱之间");
+        }
+        if (NorthStair.IsValid() && JinCiGarden::Variant().Jiechu)
+        {
+            const auto Step=Jiechu::Guide(P.X,P.Y,P.Z,Controller->GetControlRotation().Yaw);
+            using Leg=Jiechu::Leg;
+            switch (Step.State)
+            {
+            case Leg::Through: return FString::Printf(TEXT("穿过阶下双柱  ·  按 %s"),Keys[Step.Key]);
+            case Leg::Outside: return FString::Printf(TEXT("沿木阶外侧  ·  按 %s"),Keys[Step.Key]);
+            case Leg::Shift: return FString::Printf(TEXT("绕开柱础  ·  按 %s"),Keys[Step.Key]);
+            case Leg::Retreat: return FString::Printf(TEXT("先离开柱侧  ·  按 %s"),Keys[Step.Key]);
+            case Leg::Turn: return TEXT("沿木阶下方  ·  对准柱间空隙");
+            case Leg::None: break;
+            }
         }
         const auto Side=Zhuji::Skirt(P.X,P.Y,P.Z,Controller->GetControlRotation().Yaw);
         if (Side.Step!=Zhuji::Leg::Foot) return {};
@@ -3398,6 +3426,20 @@ FString ACourtRunner::ReturnGoal() const
             }
         }
         const bool OnDeck=P.Z>1460. && P.Z<1530. && P.X>1585. && P.X<3875. && P.Y>1930. && P.Y<2770.;
+        if (NorthStair.IsValid() && (Progress.PillarReady || !OnDeck))
+        {
+            const auto Tip=Zhejie::Guide(P.X,P.Y,P.Z,Yaw);
+            using Direction=Zhejie::Goal;
+            switch (Tip.State)
+            {
+            case Direction::Westward: return FString::Printf(TEXT("西端折阶  ·  按 %s 下行"),Keys[Tip.Key]);
+            case Direction::South: return FString::Printf(TEXT("顺木阶下行  ·  按 %s"),Keys[Tip.Key]);
+            case Direction::East: return FString::Printf(TEXT("转上白石阶  ·  按 %s"),Keys[Tip.Key]);
+            case Direction::Centre: return FString::Printf(TEXT("木阶边缘  ·  按 %s 回中"),Keys[Tip.Key]);
+            case Direction::Turn: return TEXT("回桥  ·  对准木阶长边");
+            case Direction::None: break;
+            }
+        }
         if (OnDeck && Crown.Won() && JinCiGarden::Variant().Longchu)
         {
             const auto Tip=Longchu::Guide(P.X,P.Y,Yaw,Progress.PillarReady,Sluice,Nearby()==Action::Latch);
@@ -4644,8 +4686,10 @@ void ACourtRunner::RefreshDaylight()
     static const bool OriginalCistern=FParse::Param(FCommandLine::Get(),TEXT("JinCiOldMire"));
     Cistern=Cistern && !OriginalCistern;
 #endif
+    const auto Here=GetActorLocation();
+    const bool Terrace=Exterior && !WalkIn && NorthStair.IsValid() && Routes(Progress).UpperVent;
     Daylight.Apply(GetWorld(),NewLight && (Exterior || Gallery || InSanctuary || Cistern),WalkIn!=nullptr,
-                   PerformanceMode,Gallery!=nullptr,InSanctuary,Cistern);
+                   PerformanceMode,Gallery!=nullptr,InSanctuary,Cistern,Terrace ? &Here : nullptr);
     if (Garden && WalkIn && Exterior && (!PerformanceMode || JinCiGarden::Variant().Yuancui))
     {
         bool Trim=NewLight && JinCiGarden::Variant().Lianjing;
@@ -4725,6 +4769,12 @@ void ACourtRunner::Pose(float Dt)
     }
     if (ChimeStand.IsValid()) RefreshYuling(Visible && !Depth() && Routes(Progress).UpperVent);
     if (PillarBase.IsValid()) RefreshLongchu(Visible && !Depth());
+    if (auto* Stairs=NorthStair.Get())
+    {
+        const bool Open=Visible && Routes(Progress).UpperVent;
+        if (Stairs->IsHidden()==Open) Stairs->SetActorHiddenInGame(!Open);
+        if (Stairs->GetActorEnableCollision()!=Open) Stairs->SetActorEnableCollision(Open);
+    }
     ShowOffering(Visible && Routes(Progress).MainGate);
     RefreshDaylight();
     if (WalkIn && Garden)
@@ -5163,9 +5213,14 @@ void ACourtRunner::Drive(float Dt)
             }
             if (Approach(3090,2350) && Nearby()==Action::Latch) Use();
         }
+        else if (NorthStair.IsValid()) { StairTurn=0; Walk(1000,2330); }
         else Walk(2070,2340);
         break;
-    case 22: Walk(1450,1030); break;
+    case 22:
+        if (!NorthStair.IsValid()) Walk(1450,1030);
+        else if (!StairTurn) { if (Approach(1000,570)) ++StairTurn; }
+        else Walk(1450,570);
+        break;
     case 23: Walk(1450,0); break;
     case 24:
         if (SneakTest && Watch.Foes[2].Mist)
@@ -5675,6 +5730,59 @@ void ACourtRunner::TakeProof(float Dt)
     if (YinpuStudy) { YinpuRoute(Dt); return; }
     static const bool FeimoStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiFeimoStudy"));
     if (FeimoStudy) { SprayRoute(Dt); return; }
+    static const bool JiechuStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiJiechuStudy"));
+    if (JiechuStudy)
+    {
+        static const bool NoShots=FParse::Param(FCommandLine::Get(),TEXT("JinCiJiechuKeys"));
+        static const bool Block=FParse::Param(FCommandLine::Get(),TEXT("JinCiJiechuBlock"));
+        static const bool Side=FParse::Param(FCommandLine::Get(),TEXT("JinCiJiechuSide"));
+        const int Frame=TestInput++,I=Frame-30;
+        auto* PC=CastChecked<APlayerController>(Controller);
+        if (!Frame)
+        {
+            ReturnToStart(true);
+            Progress.Phase=PondPhase::Exposed;
+            Drain=Court::Duration;
+            Sync();
+            PC->SetViewTarget(this);
+            SetActorLocationAndRotation({Block ? 902. : Side ? 730. : 1000.,Block || Side ? 435. : 55.,-600.},
+                FRotator(0.,90.,0.),false,nullptr,ETeleportType::TeleportPhysics);
+            GetCharacterMovement()->StopMovementImmediately();
+            PC->SetControlRotation(FRotator(-17.,90.,0.));
+        }
+        if (I<0) return;
+        if (I>=420)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_JIECHU_END frames=420 high=%d dry=%d"),
+                int(WaterContact.Active()),int(Progress.Phase==PondPhase::Exposed));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        if (I==165) PC->SetControlRotation(FRotator(-15.,0.,0.));
+        if (I==224) PC->SetControlRotation(FRotator(-12.,-90.,0.));
+        if (I==386) PC->SetControlRotation(FRotator(-12.,0.,0.));
+        Controls(*PC,Dt);
+        auto Key=[&](FKey K,int Start,int End){
+            if (I==Start || I==End)
+                PC->InputKey(FInputKeyEventArgs::CreateSimulated(K,I==Start ? IE_Pressed : IE_Released,
+                    I==Start ? 1.f : 0.f));
+        };
+        if (Block)
+        {
+            Key(EKeys::W,6,32);
+            Key(EKeys::A,44,53);
+            Key(EKeys::W,57,160);
+        }
+        else Key(EKeys::W,6,Side ? 113 : 141);
+        Key(EKeys::W,171,Side ? 224 : 205);
+        Key(EKeys::W,238,338);
+        const auto P=GetActorLocation();
+        UE_LOG(LogTemp,Display,TEXT("JC_JIECHU_RUN i=%d x=%.2f y=%.2f z=%.2f floor=%d marks=%d goal=[%s]"),
+            I,P.X,P.Y,P.Z,int(GetCharacterMovement()->IsMovingOnGround()),int(Trail.Active()),*Objective());
+        if (!NoShots) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+            FString::Printf(TEXT("Guilian/Guilian_%04d.png"),I),false,false);
+        return;
+    }
     static const bool SilkStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiChuishouStudy"));
     static const bool TerraceStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiTaibaiStudy"));
     if (SilkStudy || TerraceStudy)
@@ -5688,7 +5796,8 @@ void ACourtRunner::TakeProof(float Dt)
         static const bool SealStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiLongchuStudy"));
         static const bool FirstValve=FParse::Param(FCommandLine::Get(),TEXT("JinCiLongchuValve"));
         const int Delay=Overshoot ? 80 : 0;
-        const int Frames=SealStudy ? 300 : TerraceStudy ? 330+Delay : EvadeStudy ? 555 : 480;
+        static const bool StairStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiZhejieStudy"));
+        const int Frames=StairStudy ? 570 : SealStudy ? 300 : TerraceStudy ? 330+Delay : EvadeStudy ? 555 : 480;
         if (I>=Frames)
         {
             UE_LOG(LogTemp,Display,TEXT("JC_CHUISHOU_END frames=%d gallery=%d"),Frames,int(IsValid(Gallery)));
@@ -5721,6 +5830,13 @@ void ACourtRunner::TakeProof(float Dt)
                 PC->SetControlRotation(FRotator(-16.,0.,0.));
             }
             if (I==204 && !FirstValve) PC->SetControlRotation(FRotator(-14.,180.,0.));
+            if (StairStudy)
+            {
+                if (I==275) PC->SetControlRotation(FRotator(-27.,180.,0.));
+                if (I==333) PC->SetControlRotation(FRotator(-32.,-90.,0.));
+                if (I==448) PC->SetControlRotation(FRotator(-21.,0.,0.));
+                if (I==490) PC->SetControlRotation(FRotator(-18.,-90.,0.));
+            }
         }
         else if (TerraceStudy)
         {
@@ -5745,7 +5861,13 @@ void ACourtRunner::TakeProof(float Dt)
             Key(EKeys::S,156,174);
             Key(EKeys::E,193,194);
             Key(EKeys::E,199,200);
-            Key(EKeys::W,212,FirstValve ? 230 : 257);
+            Key(EKeys::W,212,StairStudy ? 320 : FirstValve ? 230 : 257);
+            if (StairStudy)
+            {
+                Key(EKeys::W,342,434);
+                Key(EKeys::W,455,481);
+                Key(EKeys::W,500,532);
+            }
             if (FirstValve) { Key(EKeys::E,250,251); Key(EKeys::E,260,261); }
             if (I==38 || I==65 || I==201 || I==288)
             {

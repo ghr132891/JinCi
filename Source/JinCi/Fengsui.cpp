@@ -1,4 +1,6 @@
 #include "Court.h"
+#include "Zhejie.h"
+#include "Jiechu.h"
 #include "WaterPalace.h"
 #include "RiverNotes.h"
 #include "RafterGallery.h"
@@ -2414,4 +2416,276 @@ void ACourtRunner::RefreshLongchu(bool Visible)
         PillarTurn=Turn;
         PillarSeal->SetWorldRotation(FRotator(0.,Turn*60.,0.));
     }
+}
+
+namespace WindEye
+{
+    // A wet footblock, a fluted drum and a thin drip moulding below the wood.
+    // Follow the colours of the original bridge piers. Keep the centre lane free.
+    static void StairShoe(FWeave& Stone,FWeave& Trim,FWeave& Leaves,FVector P,FRandomStream& Seed)
+    {
+        struct Course { double Z,R; FLinearColor Tone; };
+        const FLinearColor Moss(.088,.112,.078),Ash(.232,.222,.177),Rim(.438,.388,.286),
+            Slate(.166,.175,.14),Verdigris(.055,.147,.117),Brass(.453,.245,.086);
+        const Course Profile[]={{-5.,34.,Moss},{3.,34.,Moss},{6.,33.,Slate},{7.,29.,Ash},
+            {10.,29.,Rim},{11.,26.,Slate},{14.,24.,Slate},{17.,25.,Ash},{22.,27.,Ash},
+            {26.,24.,Rim},{28.,22.,Slate},{30.,20.,Slate},{43.,19.,Ash},{46.,21.,Ash},
+            {47.,24.,Rim},{51.,24.,Ash},{53.,22.,Rim},{53.2,.05,Ash}};
+        const double Phase=Seed.FRand()*Circle;
+        Stone.Grid(UE_ARRAY_COUNT(Profile)-1,32,[&](double U,double V){
+            const auto& K=Profile[FMath::RoundToInt(U*(UE_ARRAY_COUNT(Profile)-1))];
+            const double A=-Circle*V;
+            const double Sector=FMath::Fmod(Circle*V,UE_DOUBLE_PI/4.)-UE_DOUBLE_PI/8.;
+            const double Scale=K.Z<14. ? FMath::Cos(UE_DOUBLE_PI/8.)/FMath::Cos(Sector) : 1.;
+            const double Flute=.5+.5*FMath::Cos(A*12.);
+            const double Relief=K.Z>14. && K.Z<27. ? 2.45*Flute : K.Z>=30. && K.Z<=43. ? .7*Flute : 0.;
+            const double Damp=FMath::Clamp(.43+.22*FMath::Cos(Phase+3.*A)+.19*FMath::Sin(Phase+9.*A)-K.Z*.011,0.,.87);
+            const auto Dye=FMath::Lerp(K.Tone,Moss,float(Damp));
+            const double R=K.R*Scale+Relief;
+            const auto X=P+Rad(A)*R+Up*K.Z;
+            Stone.Put(X,Dye,0,K.Z>53. ? FVector2D(X.X/48.,X.Y/48.) : FVector2D(Phase+V*3.,K.Z/49.));
+        });
+        const Course Collar[]={{53.,23.,Verdigris},{55.,23.,Brass},{56.,21.,Verdigris},
+            {67.,21.,Verdigris},{68.,22.,Brass},{70.,22.,Brass},{71.,20.,Verdigris},{71.1,.05,Verdigris}};
+        Trim.Grid(7,24,[&](double U,double V){
+            const auto& K=Collar[FMath::RoundToInt(U*7.)];
+            Trim.Put(P+Rad(-V*Circle)*K.R+Up*K.Z,K.Tone,76,{V+Phase,K.Z/45.});
+        });
+
+        // Stranded river stones, each sunk below the silt. Grow clumps
+        // between them on the outer faces, away from the running line.
+        const double Outer=P.X<JinCi::Jiechu::Axis ? UE_DOUBLE_PI : 0.;
+        for (int I=0;I<17;++I)
+        {
+            const double A=Outer+Seed.FRandRange(-2.05f,2.05f);
+            const double D=Seed.FRandRange(34.f,63.f),L=Seed.FRandRange(3.f,9.5f);
+            const auto Centre=P+Rad(A)*D-Up*.8;
+            const auto Dye=FMath::Lerp(Slate,Ash,Seed.FRand());
+            Stone.Grid(3,7,[&](double U,double V){
+                const double T=U*1.72-.18,R=L*FMath::Cos(T);
+                const auto Q=Centre+Rad(A)*(R*FMath::Cos(-Circle*V))+
+                    Rad(A+UE_DOUBLE_PI*.5)*(R*.64*FMath::Sin(-Circle*V))+Up*(L*.59*FMath::Sin(T));
+                Stone.Put(Q,Dye,0,{Q.X/46.,Q.Y/46.});
+            });
+        }
+        for (int Patch=0;Patch<4;++Patch)
+        {
+            const auto Root=P+Rad(Outer+(Patch-1.5)*.94+Seed.FRandRange(-.23f,.23f))*Seed.FRandRange(31.f,46.f);
+            const double Height=Seed.FRandRange(16.f,41.f);
+            for (int Blade=0;Blade<12;++Blade)
+            {
+                const double A=Seed.FRand()*Circle,H=Height*Seed.FRandRange(.44f,1.15f);
+                const auto F=Rad(A),Base=Root+F*Seed.FRandRange(.2f,7.f)-Up*2.;
+                const double W=Seed.FRandRange(.54f,1.43f),Bend=Seed.FRandRange(.15f,.82f);
+                const auto Tip=Blade%7 ? FLinearColor(.195,.259,.064) : FLinearColor(.36,.251,.083);
+                Leaves.Grid(4,2,[&](double U,double V){
+                    const auto Side=Rad(A+UE_DOUBLE_PI*.5+.59*U);
+                    const double Fold=1.-FMath::Abs(2.*V-1.);
+                    const auto Q=Base+Up*(H*(U-.43*Bend*U*U*U)+.31*Fold*(1.-U))+
+                        F*(H*Bend*U*U)+Side*((2.*V-1.)*W*(.04+1.-U*U));
+                    const auto Tint=FMath::Lerp(FLinearColor(.021,.032,.006),Tip,float(.12+.78*U+.10*Fold));
+                    Leaves.Put(Q,Tint,0,{U,V});
+                });
+            }
+        }
+    }
+}
+
+// Fold the return stair along the west side of the existing NE escape steps.
+// The rails and wood share two sections. Only the running surfaces and outer
+// rails have simple collision, so chasing, pins and tread lips cannot snag feet.
+void ACourtRunner::InstallZhejie()
+{
+    using namespace JinCi::Zhejie;
+    using namespace WindEye;
+    auto* Grain=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Yuzhao/M_YuZhaoWood.M_YuZhaoWood"));
+    auto* Metal=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Fengsui/M_Fengsui.M_Fengsui"));
+    if (!Grain || !Metal) return;
+    auto* Frame=GetWorld()->SpawnActor<AActor>();
+    if (!Frame) return;
+    auto* Mesh=NewObject<UProceduralMeshComponent>(Frame);
+    Frame->SetRootComponent(Mesh);
+    Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Mesh->SetGenerateOverlapEvents(false);
+    Mesh->SetCanEverAffectNavigation(false);
+    Mesh->SetMaterial(0,Grain);
+    Mesh->SetMaterial(1,Metal);
+    Mesh->RegisterComponent();
+
+    FWeave Wood,Trim,Stone,Leaves;
+    FRandomStream Riverbed(72143);
+    const bool NewFeet=JinCiGarden::Variant().Jiechu;
+    auto* Limestone=NewFeet ? LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Yuzhao/M_YuZhaoStone.M_YuZhaoStone")) : nullptr;
+    auto* Sedge=NewFeet ? LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Yuzhao/M_YuZhaoLeaf.M_YuZhaoLeaf")) : nullptr;
+    const bool ShoesReady=Limestone && Sedge;
+    FRandomStream Age(72104);
+    const FLinearColor Fir(.206,.084,.036),Umber(.086,.035,.016),Red(.284,.051,.019),
+        Bronze(.38,.187,.052),Patina(.054,.149,.119),Glint(.59,.339,.116);
+    const FVector E(1,0,0),N(0,1,0);
+    int32 Bodies=0;
+    auto Solid=[&](FVector A,FVector B,double W,double Height,bool Guard)
+    {
+        const auto Turn=(B-A).Rotation();
+        auto* Box=NewObject<UBoxComponent>(Frame);
+        Box->SetupAttachment(Mesh);
+        Box->InitBoxExtent({(B-A).Size()*.5,W*.5,Height*.5});
+        Box->SetRelativeLocationAndRotation((A+B)*.5-Turn.RotateVector(Up)*(Height*.5),Turn);
+        Box->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+        Box->SetCollisionResponseToAllChannels(ECR_Ignore);
+        Box->SetCollisionResponseToChannel(ECC_Pawn,ECR_Block);
+        if (!Guard) Box->SetCollisionResponseToChannel(ECC_Visibility,ECR_Block);
+        Box->SetGenerateOverlapEvents(false);
+        Box->SetCanEverAffectNavigation(false);
+        Box->CanCharacterStepUpOn=Guard ? ECB_No : ECB_Yes;
+        Box->RegisterComponent();
+        ++Bodies;
+    };
+    auto Beam=[&](FVector A,FVector B,double W,double H,FLinearColor Dye,bool Brass=false)
+    {
+        auto& G=Brass ? Trim : Wood;
+        const auto X=(B-A).GetSafeNormal();
+        const auto Y=FMath::Abs(X.Z)>.999 ? N : FVector::CrossProduct(Up,X).GetSafeNormal();
+        const FVector Axis[]={B-A,Y*W,FVector::CrossProduct(X,Y)*H};
+        const double Seed=Age.FRand()*6.;
+        for (int K=0;K<3;++K)
+        for (int S:{-1,1})
+        {
+            const auto U=Axis[K==0 ? 1 : 0];
+            const auto V=Axis[K==2 ? 1 : 2]*(K==1 ? -S : S);
+            const auto O=(A+B+Axis[K]*S-U-V)*.5;
+            G.Grid(1,1,[&](double T,double R){
+                G.Put(O+T*U+R*V,Dye,Brass ? 76 : 0,{Seed+T*U.Size()/52.,Seed+R*V.Size()/49.});
+            });
+        }
+    };
+    auto Finial=[&](FVector P)
+    {
+        struct Ring { double H,R; };
+        static constexpr Ring Profile[]={{-4,9.1},{0,9.1},{1.4,7.4},{3,7.4},{4,9.2},{6,8.8},
+            {7,6.3},{10,5.5},{12,6.8},{16,4.4},{19,.06}};
+        Trim.Grid(10,12,[&](double U,double V){
+            const auto& K=Profile[FMath::RoundToInt(10.*U)];
+            const double A=-Circle*V;
+            Trim.Put(P+Up*K.H+Rad(A)*(K.R*(1.+.065*FMath::Cos(A*6.))),
+                K.H==4. || K.H>=16. ? Glint : K.H>6. ? Patina : Bronze,76,{V,U});
+        });
+    };
+    auto Rail=[&](FVector A,FVector B,int Bays,bool End,bool Start=true)
+    {
+        const FVector D=(B-A)/Bays;
+        Solid(A+Up*98.,B+Up*98.,13.,91.,true);
+        Beam(A+Up*94.,B+Up*94.,11.,10.,Red);
+        Beam(A+Up*86.,B+Up*86.,7.,4.,Bronze,true);
+        Beam(A+Up*29.,B+Up*29.,7.,8.,Umber);
+        for (int I=0;I<=Bays;++I)
+        {
+            const auto P=A+D*I;
+            if ((I || Start) && (I<Bays || End))
+            {
+                Beam(P-Up*28.,P+Up*103.,13.,13.,Red);
+                Beam(P+Up*9.,P+Up*15.,16.,16.,Patina,true);
+                Finial(P+Up*102.);
+            }
+            if (I==Bays) break;
+            const auto Mid=P+D*.5;
+            for (double S:{-1.,1.})
+            {
+                const auto H=Mid+S*D*.31+Up*57.;
+                Beam(Mid+Up*30.,H,5.,5.,Red);
+                Beam(Mid+Up*84.,H,5.,5.,Red);
+            }
+            Beam(Mid+Up*31.,Mid+Up*85.,4.,4.,Bronze,true);
+        }
+    };
+    for (const auto& R:Runs)
+    {
+        const FVector A(R.X,R.Y,R.Z),Run(R.DX,R.DY,0),B=A+Run-Up*Rise*R.Steps;
+        const auto Along=Run.GetSafeNormal(),Across=FVector::CrossProduct(Up,Along);
+        const double Span=Run.Size()/R.Steps;
+        Solid(A,B,250.,22.,false);
+        for (int I=0;I<R.Steps;++I)
+        {
+            const auto P=A+(B-A)*(double(I)/R.Steps);
+            const auto T=P+Along*(Span*.5)-Up*15.5;
+            const auto L=P+Along*(Span-1.)-Up*11.;
+            Beam(T-Across*125.,T+Across*125.,Span-.7,9.,Fir*Age.FRandRange(.79f,1.13f));
+            Beam(L-Across*125.,L+Across*125.,3.,3.,I%4 ? Red : Bronze,I%4==0);
+            const auto Back=P+Along*3.-Up*5.;
+            Beam(Back-Across*123.,Back+Across*123.,5.,15.,Umber);
+        }
+        for (double S:{-1.,1.})
+        {
+            const auto J=Across*(S*116.);
+            Beam(A+J-Up*26.,B+J-Up*26.,20.,33.,Umber);
+            Beam(A+J-Up*4.,B+J-Up*4.,17.,7.,Red);
+            Rail(A+J,B+J,R.Steps/4,true);
+        }
+        Beam(A-Up*34.,B-Up*34.,17.,26.,Umber);
+    }
+    auto Landing=[&](double Y,double Z,double Length,double Right)
+    {
+        const FVector P(875.,Y,Z),Q(Right,Y,Z);
+        Solid(P,Q,Length,24.,false);
+        const int Count=FMath::CeilToInt(Length/27.);
+        for (int I=0;I<Count;++I)
+        {
+            const auto J=N*(Length*((I+.5)/Count-.5))-Up*6.;
+            Beam(P+J,Q+J,Length/Count-.8,12.,Fir*Age.FRandRange(.86f,1.21f));
+        }
+        for (double S:{-1.,1.})
+        {
+            const auto J=N*(S*(Length*.5-12.))-Up*28.;
+            Beam(P+J,Q+J,24.,34.,Red);
+            const FVector Top(West+S*JinCi::Jiechu::Offset,Y,Z-26.);
+            Beam({Top.X,Y,-705.},Top,29.,29.,Umber);
+            if (ShoesReady)
+            {
+                const FVector Socket(Top.X,Y,-700.);
+                WindEye::StairShoe(Stone,Trim,Leaves,Socket,Riverbed);
+                constexpr double R=JinCi::Jiechu::Footprint;
+                Solid(Top-E*R,Top+E*R,2.*R,Top.Z+700.,true);
+            }
+            else Beam({Top.X,Y,-704.},{Top.X,Y,-625.},43.,43.,Patina,true);
+            Beam(Top-Up*204.,Top+N*(Length*.5+66.),14.,17.,Red);
+            Beam(Top-Up*204.,Top-N*(Length*.5+66.),14.,17.,Red);
+            Beam(Top-Up*82.,Top-Up*64.,36.,36.,Bronze,true);
+        }
+    };
+    Landing(North,TurnZ,250.,1125.);
+    Landing(1450.,RestZ,110.,1125.);
+    Landing(Foot,FootZ,250.,1216.);
+    Rail({1125,2446,TurnZ},{884,2446,TurnZ},2,false,false);
+    Rail({884,2446,TurnZ},{884,2205,TurnZ},2,false);
+    Rail({884,695,FootZ},{884,454,FootZ},2,false,false);
+    Rail({884,454,FootZ},{1210,454,FootZ},3,true);
+    Rail({1116,695,FootZ},{1210,695,FootZ},1,true,false);
+    for (double X:{884.,1116.})
+    {
+        Beam({X,1505,RestZ+94.},{X,1395,RestZ+94.},11.,10.,Red);
+        Beam({X,1505,RestZ+29.},{X,1395,RestZ+29.},7.,8.,Umber);
+        Solid({X,1505,RestZ+98.},{X,1395,RestZ+98.},13.,91.,true);
+    }
+    Mesh->SetProcMeshSection(0,Wood.S);
+    Mesh->SetProcMeshSection(1,Trim.S);
+    if (ShoesReady)
+    {
+        Mesh->SetMaterial(2,Limestone);
+        Mesh->SetMaterial(3,Sedge);
+        Mesh->SetProcMeshSection(2,Stone.S);
+        Mesh->SetProcMeshSection(3,Leaves.S);
+    }
+    Frame->SetActorEnableCollision(false);
+    Frame->SetActorHiddenInGame(true);
+    NorthStair=Frame;
+#if !UE_BUILD_SHIPPING
+    int32 Bad=0;
+    for (const auto* G:{&Wood,&Trim,&Stone,&Leaves})
+        for (const auto& V:G->S.ProcVertexBuffer)
+            if (V.Position.ContainsNaN() || V.Normal.ContainsNaN() || V.Normal.IsNearlyZero()) ++Bad;
+    if (NewFeet)
+        UE_LOG(LogTemp,Display,TEXT("JC_JIECHU stone=%d sedge=%d ready=%d"),
+            Stone.S.ProcIndexBuffer.Num()/3,Leaves.S.ProcIndexBuffer.Num()/3,int(ShoesReady));
+    UE_LOG(LogTemp,Display,TEXT("JC_ZHEJIE wood=%d fittings=%d boxes=%d invalid=%d"),
+        Wood.S.ProcIndexBuffer.Num()/3,Trim.S.ProcIndexBuffer.Num()/3,Bodies,Bad);
+#endif
 }

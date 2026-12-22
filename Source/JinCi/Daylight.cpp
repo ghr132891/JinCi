@@ -74,9 +74,14 @@ bool FJinCiDaylight::Bind(UWorld* World)
     return true;
 }
 
-void FJinCiDaylight::Apply(UWorld* World,bool Enabled,bool Approach,bool Fast,bool Theatre,bool Sanctuary,bool Cistern)
+void FJinCiDaylight::Apply(UWorld* World,bool Enabled,bool Approach,bool Fast,bool Theatre,bool Sanctuary,bool Cistern,const FVector* Upper)
 {
-    const ELook Next=!Enabled || !World ? ELook::Original : Cistern ? ELook::Cistern : Sanctuary ? ELook::Sanctuary : Theatre ? ELook::Loft : Approach ? ELook::Avenue : ELook::Court;
+    // Stay in the upper profile through the first turn. Leave a margin at
+    // the edges so that a small jump or a pause on a riser cannot toggle it.
+    const double Margin=Look==ELook::Deck ? 110. : 0.;
+    const bool OnDeck=Upper && Upper->Z>1100.-Margin && Upper->Z<1820.+Margin &&
+        Upper->X>850.-Margin && Upper->X<3890.+Margin && Upper->Y>1900.-Margin && Upper->Y<2780.+Margin;
+    const ELook Next=!Enabled || !World ? ELook::Original : Cistern ? ELook::Cistern : Sanctuary ? ELook::Sanctuary : Theatre ? ELook::Loft : Approach ? ELook::Avenue : OnDeck ? ELook::Deck : ELook::Court;
     if (Next==ELook::Original && Look==ELook::Original) return;
     if (Scene.Get()!=World)
     {
@@ -175,6 +180,12 @@ void FJinCiDaylight::Apply(UWorld* World,bool Enabled,bool Approach,bool Fast,bo
         if (Fast) V.ShadowRange=FMath::Min(V.ShadowRange,9800.f);
         V.Distribution=Fast ? 1.85f : 2.36f;
         V.Fade=.14f;
+        if (Next==ELook::Deck && !Fast)
+        {
+            V.Cascades=FMath::Min(Original.Cascades,2);
+            V.ShadowRange=FMath::Min(Original.ShadowRange,9400.f);
+            V.Distribution=3.4f;
+        }
 
         // The avenue stands 36 m above the pond. Keep the stonework clear,
         // letting the distant court recede beyond the stage.
@@ -197,7 +208,7 @@ void FJinCiDaylight::Apply(UWorld* World,bool Enabled,bool Approach,bool Fast,bo
             Sun->DynamicShadowCascades,Sun->DynamicShadowDistanceMovableLight,int(Fast));
 #endif
     UE_LOG(LogTemp,Display,TEXT("JC_LIGHT region=%s sun=%.2f yaw=%.1f csm=%.0f ao=%.0f"),
-        Next==ELook::Cistern ? TEXT("cistern") : Next==ELook::Original ? TEXT("original") : Next==ELook::Sanctuary ? TEXT("sanctuary") : Next==ELook::Loft ? TEXT("loft") : Approach ? TEXT("approach") : TEXT("court"),
+        Next==ELook::Cistern ? TEXT("cistern") : Next==ELook::Original ? TEXT("original") : Next==ELook::Sanctuary ? TEXT("sanctuary") : Next==ELook::Loft ? TEXT("loft") : Approach ? TEXT("approach") : OnDeck ? TEXT("deck") : TEXT("court"),
         V.KeyPower,V.Direction.Yaw,V.ShadowRange,V.AOQuality);
 }
 

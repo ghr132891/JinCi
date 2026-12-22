@@ -41,6 +41,11 @@
 | 湿印 石阶湿脚印 出水脚印 | 查找高水位返阶的脚底落点、踏面裁切与鞋底水迹材质 | `Art/Detail.md#1.208 湿印 · 鱼沼返阶` `Source/JinCi/Shiyin.cpp` `Tools/shiyin_import.py` | 内部 |
 | 返阶提示 重新靠水 上岸提示 | 核对离开深水、上岸与折返警告的切换条件 | `Source/JinCi/Shiyin.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_pond.cpp` | 内部 |
 | 湿印复测 上岸复拍 | 同机位验证东阶、西阶、慢行和折返的脚印、提示及帧耗 | `Tools/shiyin_study.sh` `Tools/shiyin_check.py` | 内部 |
+| 桥下长帧 启动峰值 木台复测 | 复查预热前后单帧峰值、渲染线程等待和帧记录完整性 | `Art/Detail.md#与木台和存档的交叉检查` `Tools/jiechu_check.py` `Prep/UE59/test_jiechu.py` | 内部 |
+| 阶础 阶下双柱 侧身绕柱 | 退水后木梯六根支柱的湿石座、铜箍、碎石与草叶，核对过柱净空和横移按键 | `Art/Detail.md#1.243 阶础 · 退水后的柱间通道` `Source/JinCi/Fengsui.cpp` `Source/JinCi/Jiechu.h` | 内部 |
+| 阶础复测 池底绕柱 双柱通道 | 重放柱间、直撞脱离、外侧绕行、白阶和上层木梯，测量桥下帧耗 | `Tools/guilian_study.sh` `Tools/jiechu_check.py` `Prep/UE59/test_jiechu.cpp` | 内部 |
+| 折阶 木台步行回桥 木梯 | 定位西端木梯三跑、转角扶栏、踏板与白阶搭接 | `Art/Detail.md#1.242 折阶 · 从木台走回飞梁` `Source/JinCi/Fengsui.cpp` `Source/JinCi/Zhejie.h` | 内部 |
+| 折阶复测 木台落差 回桥测试 | 检查转角按键、角色持续着地、同输入回放与木台帧耗 | `Tools/guilian_study.sh` `Tools/zhejie_check.py` `Prep/UE59/test_zhejie.cpp` | 内部 |
 | 龙础 设柱台 青铜龙纹 | 识别三块原底盘，装配盘龙浮雕、三锁和可转动的柱心 | `Art/Detail.md#1.241 龙础 · 设柱台与侧闸水轮` `Source/JinCi/Fengsui.cpp` `Source/JinCi/Court.cpp` | 内部 |
 | 侧闸回程 龙础复测 布柱顺序 | 复测梁廊撤回、布柱、开闸、反向操作、重复交互和存档字段 | `Source/JinCi/Longchu.h` `Tools/guilian_study.sh` `Tools/longchu_check.py` | 内部 |
 | 岭翠 东岭前排 柏冠高亮 | 定位木台正前方亮叶簇，调整扭转、叶幅及背光色 | `Art/GardenLife.md#1.240 岭翠 · 东岭柏冠与风铃折返` `Tools/cengbai.py` `Tools/yunbai.py` | 内部 |
