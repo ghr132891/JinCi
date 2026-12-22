@@ -4,7 +4,7 @@ import argparse
 import re
 import numpy as np
 from PIL import Image
-from check_playtest import require
+from check_playtest import inspect_chixi, require
 from quanbai_check import beds
 
 EVENT=(r'\[\s*(\d+)\]LogTemp: Display: JC_%s_RUN shot=(\d) step=(\d+) '
@@ -37,6 +37,7 @@ def route(base,name,timed=False,study='Menbai'):
     require('JC_QUANBAI trees=2 guards=8 camera=0' in text,'south trees')
     require(('JC_MENBAI trees=4 guards=16 camera=0' in text)==guarded,'gate guards')
     faces=2106156 if pavilion else (2093682 if guarded else 2068734)
+    faces+=inspect_chixi(name,text)
     require(f'JC_GARDEN_ZONE zone=walk batches=40 triangles={faces} ready=1' in text,
             'garden geometry')
     if not timed:

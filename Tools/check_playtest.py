@@ -54,6 +54,23 @@ def inspect_wanting(name, text):
     return base + int(tris)
 
 
+def inspect_chixi(name, text):
+    if 'JC_CHIXI ' not in text:
+        return 0
+    beds = re.findall(r'JC_CHIXI joints=12 stems=48 tris=8460 low=([\d.]+) invalid=0', text)
+    require(len(beds) == text.count('JC_CHIXI ') and '-JinCiOldChixi' not in text and
+            all(3.5 <= float(low) < 15. for low in beds), f'{name} 南院池沿植株数量或水线异常')
+    return 8460
+
+
+def inspect_quanan(name, text, active=True):
+    cups = text.count('JC_LIANGQUAN cups=SM_Liangquan water=M_LiangquanWater_Guanquan')
+    stone = 'JC_QUANAN trays=2 tris=21312 invalid=0 collision=0'
+    require(cups == text.count('JC_LIANGQUAN cups=') > 0 and
+            text.count('JC_QUANAN ') == text.count(stone) == (cups if active else 0) and
+            ('-JinCiOldQuanan' in text) != active, f'{name} 南院石案、铜杯、水面或碰撞异常')
+
+
 def inspect_chengjie(name, text, *, court=True):
     base = inspect_wanting(name, text)
     if 'JC_CHENGJIE_FOOT ' not in text and 'JC_CHENGJIE ' not in text:
@@ -183,6 +200,7 @@ def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, ol
         if 'JC_TINGBAI trees=' in text:
             require('JC_MENBAI trees=' in text, f"{name} 北院树木缺少山门树干")
             faces += 7994 + 280*2*8
+        faces += inspect_chixi(name, text)
         geometry = {**geometry, "walk": (40, faces)}
     elif yanjie:
         require(taihen, f"{name} 缺少前置石缝地被")
@@ -1282,6 +1300,8 @@ def main(*, scene_only=False, yinlin=False):
                           f"JC_PALACE_COMPLETE plunge={dive}", "JC_RAFTERS_COMPLETE order=" + order,
                           f"JC_ENDING_LOAD used={used} prepared=3", "JC_PRIOR_JOURNAL versions=1,2,3",
                           "JC_PASS full court traversal")
+        inspect_quanan(name, log)
+        require(inspect_chixi(name, log) == 8460, f"{name} 缺少南院池缝地被")
         steps=re.findall(r"JC_LIUZHAN_STEP key=(\d) large=(\d) small=(\d) solved=(\d)",log)
         require([''.join(step) for step in steps]==['1500','5230','4200','5020','1520','5431'],
                 f"{name} 双杯水量、结算时机或次数异常 {steps}")

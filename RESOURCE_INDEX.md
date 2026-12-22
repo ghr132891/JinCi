@@ -205,6 +205,12 @@
 | 木伶 悬梁影 戏台 | 复核悬索形体和姿态 | `Art/Rafters.md#1.42　千手木伶 · 弦音` `Source/JinCi/MulingPose.h` | 内部，图板另核 |
 | 邑姜 终战 首领 Boss | 区分战斗阶段、造型与动画 | `Design/03-敌人与首领.md#5.3　阶段时序` `Art/Sanctum.md#1.45　邑姜之影 · 澄漪` `Source/JinCi/YiJiangPose.h` | 内部，图板另核 |
 | 关卡 白盒 动线 谜题 水位 | 先核对玩家路径与机关约束，再定位白盒 | `Design/02-关卡与谜题.md#1　总图和玩家动线` `Design/02-关卡与谜题.md#3　机关、水位与三处高差` `Content/Maps/L_FishPond.umap` | 内部 |
+| 池隙 池缝地被 量泉池沿 | 核对三池近侧的苔垫、垂茎、石缝位置与庭院批次 | `Art/GardenLife.md#1.262 池隙 · 量泉池沿与返程` `Source/JinCi/GardenLife.cpp` `Tools/check_playtest.py` | 内部 |
+| 沿池返程 南院出口 穿院门回石道 | 检查跳过试水、中途离开与转角按键 | `Source/JinCi/Chixi.h` `Source/JinCi/FirstSteps.cpp` `Prep/UE59/test_chixi.cpp` | 内部 |
+| 池隙复测 量泉池路线 | 使用 --chixi 回放沿池返程，对照键鼠轨迹、画面和帧耗 | `Tools/quanan_study.sh` `Tools/chixi_check.py` `Art/GardenLife.md#1.262 池隙 · 量泉池沿与返程` | 内部 |
+| 泉案 量泉石案 接水波纹 杯脚潮痕 | 检查南院石案束腰、两处承盘与落水点凹陷 | `Art/Liangquan.md#1.261 泉案 · 量泉石案与接水波纹` `Source/JinCi/MeasureFlow.cpp` `Source/JinCi/Quanan.h` | 内部 |
+| 南院试水引路 石案步行距离 铜杯转向 | 核对可选试水的安全走向、距离和交互交接 | `Source/JinCi/Quanan.h` `Source/JinCi/FirstSteps.cpp` `Prep/UE59/test_quanan.cpp` | 内部 |
+| 泉案复测 南院试水路线 | 独立回放并核对键鼠方向、两次停流、引水画面与帧耗 | `Tools/quanan_study.sh` `Tools/quanan_check.py` `Art/Liangquan.md#1.261 泉案 · 量泉石案与接水波纹` | 内部 |
 | 观泉 南院量泉 试引泉水 长按俯看 南院铜杯 | 复核长按 E 与轻按的区别、铜杯内壁折射和两次停流条件 | `Art/Liangquan.md#1.197 观泉` `Source/JinCi/MeasureFlow.cpp` `Tools/guanquan_water.py` | 内部 |
 | 观泉复测 南院试水验收 | 对照俯看水位、松手与移动退出，检查地宫杯量隔离 | `Tools/guanquan_study.sh` `Tools/guanquan_check.py` `Prep/UE59/test_spring_lesson.cpp` | 内部 |
 | B2 量水台 双杯 杯量 复位 单步提示 双杯引水 | 复核地下水宫的杯量规则、最短提示、预览和键盘确认 | `Design/地宫遭遇开发说明.md#双杯引水` `Source/JinCi/Resonance.h` `Source/JinCi/Court.cpp` | 内部 |

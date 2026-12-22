@@ -2845,6 +2845,82 @@ namespace JinCiGarden
 #endif
         }
 
+        // The gauge pools have fourteen capstones along the near side.
+        // Grow from the joints. The inner lip is at Y=-6041.5, water at Z=3.2.
+        void GaugeJoints()
+        {
+            TGuardValue<FRandomStream> Restore(Seed,FRandomStream(60326));
+#if !UE_BUILD_SHIPPING
+            const int32 Start[]={Layer[Ground].Section.ProcVertexBuffer.Num(),Layer[Grove].Section.ProcVertexBuffer.Num()};
+            const int32 Before=Layer[Ground].Section.ProcIndexBuffer.Num()+Layer[Grove].Section.ProcIndexBuffer.Num();
+#endif
+            constexpr double Pitch=1503./14.;
+            const int Joints[][4]={{-6,-4,3,6},{-5,-3,4,5},{-6,-5,3,5}};
+            const FVector Along(1,0,0);
+            for (int Pool=0;Pool<3;++Pool)
+            for (int Slot:Joints[Pool])
+            {
+                const double X=-14220.+1570.*Pool+Pitch*Slot;
+                const FVector Root(X,-6033.,18.2);
+                const double Span=Pick(13.,25.);
+                MossCushion(Root,Along,Span,Pick(3.,6.));
+                MossCushion(Root+FVector(3.,13.,0.),Along,Span*.58,3.5);
+                MossCushion(Root+FVector(-4.,24.,0.),Along,Span*.42,2.7);
+                for (int I=0;I<6;++I)
+                {
+                    const double H=Pick(6.,21.);
+                    const FVector P=Root+FVector(Pick(-3.,3.),Pick(6.,21.),0.);
+                    Leaf(P,Rad(I*Phyllotaxis)*Pick(5.,12.)+Up*H,Pick(.64,1.26),H*.21,
+                         Dye(I==1 ? 0x928341 : I%2 ? 0x547237 : 0x68843E));
+                }
+                for (int K=0;K<4;++K)
+                {
+                    const double Sign=K%2 ? 1. : -1.;
+                    const bool Hang=K<2;
+                    const double Run=Hang ? Pick(12.,29.) : Pick(21.,35.);
+                    const double Reach=Hang ? Pick(17.,26.) : Pick(11.,22.);
+                    const double Rise=Hang ? Pick(-12.,-6.) : Pick(6.,14.);
+                    FVector P=Root+Along*Sign*2.;
+                    for (int I=1;I<=6;++I)
+                    {
+                        const double T=I/6.;
+                        const double Fall=FMath::SmoothStep(.53,1.,T);
+                        const FVector Q=Root+FVector(Sign*(2.+Run*T),Reach*(Hang ? -T : T),
+                            5.5*FMath::Sin(T*UE_DOUBLE_PI*.5)+Rise*(Hang ? Fall : T));
+                        Stem(P,Q,.59-.32*(I-1)/6.,.59-.32*T,Dye(0x556038),Ground,4);
+                        for (double Hand:{-1.,1.})
+                        {
+                            const FVector Axis=Side(Q-P).GetSafeNormal()*Hand;
+                            const double L=Pick(4.4,8.2)*(1.-.31*T);
+                            const FVector D=(Axis*.8+(Q-P).GetSafeNormal()*.47+Up*Pick(.1,.49))*L;
+                            const auto Tint=Dye((K+I)%3 ? 0x567B39 : 0x769744);
+                            Leaf(Q,D,L*.31,L*.16,Tint*float(.65+.55*T));
+                        }
+                        P=Q;
+                    }
+                }
+            }
+#if !UE_BUILD_SHIPPING
+            int Bad=0;
+            double Low=9999.;
+            for (int Id=0;Id<2;++Id)
+            {
+                const auto& V=Layer[Id].Section.ProcVertexBuffer;
+                for (int K=Start[Id];K<V.Num();++K)
+                {
+                    const auto& Q=V[K];
+                    const auto& P=Q.Position;
+                    Low=FMath::Min(Low,P.Z);
+                    if (P.ContainsNaN() || Q.Normal.ContainsNaN() || Q.Normal.IsNearlyZero() ||
+                        P.X< -14920. || P.X> -10380. || P.Y< -6075. || P.Y> -5985. ||
+                        P.Z<3.5 || P.Z>50.) ++Bad;
+                }
+            }
+            const int Tris=(Layer[Ground].Section.ProcIndexBuffer.Num()+Layer[Grove].Section.ProcIndexBuffer.Num()-Before)/3;
+            UE_LOG(LogTemp,Display,TEXT("JC_CHIXI joints=12 stems=48 tris=%d low=%.2f invalid=%d"),Tris,Low,Bad);
+#endif
+        }
+
         // Grow out of the stone joints, leaving the walk past both corners clear.
         void StairFerns()
         {
@@ -6039,6 +6115,7 @@ namespace JinCiGarden
             Springs.Fern({-15254,-6774,0},84);
             Springs.Verge({-15158,-6100,0},{1,0,0},264,55);
             Springs.Verge({-12942,-5963,0},{1,0,0},297,37);
+            if (Variant().Chixi) Springs.GaugeJoints();
         }
 
     }

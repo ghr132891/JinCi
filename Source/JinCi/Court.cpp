@@ -8934,17 +8934,88 @@ void ACourtRunner::TakeProof(float Dt)
                 TEXT("%s/reel/%s_%04d.png"),Label,Label,Take*90+Step-30),false,false);
         return;
     }
-    if (Stage==430)
+    if (Stage==430 && FParse::Param(FCommandLine::Get(),TEXT("JinCiChixiStudy")))
     {
-        const int Frame=TestInput++;
-        const bool Old=FParse::Param(FCommandLine::Get(),TEXT("JinCiOldLiangquan"));
+        const int I=TestInput++-30;
+        const bool Skip=FParse::Param(FCommandLine::Get(),TEXT("JinCiChixiSkip"));
+        const bool Timed=FParse::Param(FCommandLine::Get(),TEXT("csvGpuStats"));
+        const bool Shots=!Timed && !FParse::Param(FCommandLine::Get(),TEXT("nullrhi"));
         auto* PC=CastChecked<APlayerController>(Controller);
-        if (!Frame)
+        if (I==-30)
         {
             ReturnToStart(true);
             OpenApproach(false);
-            SetActorLocation({-16100,-5560,3692.15},false,nullptr,ETeleportType::TeleportPhysics);
-            PC->SetControlRotation(FRotator(-15,-90,0));
+            SetActorLocation({-16100.,-5530.,3692.15},false,nullptr,ETeleportType::TeleportPhysics);
+            PC->SetControlRotation(FRotator(-15.,-90.,0.));
+        }
+        if (I<0 || I>=740) return;
+        if (!WalkIn || Puzzle.Large || Puzzle.Small || Measuring)
+        {
+            UE_LOG(LogTemp,Error,TEXT("JC_FAIL south pool isolation"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        if (I<650)
+        {
+            if (I>=50 && I<=72)
+                PC->SetControlRotation(FRotator(-15.,-90.+45.*FMath::SmoothStep(50.,72.,double(I)),0.));
+            if (I>=428 && I<=448)
+                PC->SetControlRotation(FRotator(-15.,-45.+135.*FMath::SmoothStep(428.,448.,double(I)),0.));
+            Controls(*PC,Dt);
+            auto Key=[&](FKey Button,int Down,int Release)
+            {
+                if (I==Down || I==Release)
+                    PC->InputKey(FInputKeyEventArgs::CreateSimulated(Button,I==Down ? IE_Pressed : IE_Released,I==Down ? 1.f : 0.f));
+            };
+            if (!Skip) Key(EKeys::E,4,5);
+            Key(EKeys::W,75,425);
+            Key(EKeys::D,75,425);
+            Key(EKeys::W,450,645);
+        }
+        else
+        {
+            const double T=FMath::SmoothStep(650.,739.,double(I));
+            const FVector Eye(-14954.+204.*T,-5880.-28.*T,3692.-22.*T);
+            const FVector Aim(-14862.+207.*T,-6031.,3624.);
+            if (I==650)
+            {
+                if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+                ArtCamera(Eye,Aim,59.);
+            }
+            if (auto* Cam=Cast<ACameraActor>(PC->GetViewTarget()))
+                Cam->SetActorLocationAndRotation(Eye,(Aim-Eye).Rotation());
+        }
+        const auto P=GetActorLocation();
+        const auto& State=WalkIn->Measure();
+        UE_LOG(LogTemp,Display,TEXT("JC_CHIXI_RUN i=%d x=%.2f y=%.2f z=%.2f yaw=%.2f near=%d tried=%d busy=%d goal=[%s] hint=[%s]"),
+            I,P.X,P.Y,P.Z,PC->GetControlRotation().Yaw,int(WalkIn->NearMeasures(P)),int(State.Played),
+            int(State.Busy),*ApproachGoal(),YardHint(true) ? YardHint(true) : TEXT(""));
+        if (Shots)
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Chixi")/
+                FString::Printf(TEXT("Walk_%04d.png"),I),false,false);
+        if (I==739)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_CHIXI_END frames=740 clue=%d"),int(Intro.Knows(1)));
+            if (!Timed) FPlatformMisc::RequestExit(false);
+        }
+        return;
+    }
+    if (Stage==430)
+    {
+        static const bool Walk=FParse::Param(FCommandLine::Get(),TEXT("JinCiQuananStudy"));
+        static const bool Mirror=Walk && FParse::Param(FCommandLine::Get(),TEXT("JinCiQuananMirror"));
+        static const bool TurnIn=Walk && FParse::Param(FCommandLine::Get(),TEXT("JinCiQuananTurn"));
+        static const bool Timed=Walk && FParse::Param(FCommandLine::Get(),TEXT("csvGpuStats"));
+        static const bool Pictures=!Walk || (!Timed && !FParse::Param(FCommandLine::Get(),TEXT("nullrhi")));
+        const int Frame=TestInput++-(Walk ? 105 : 0);
+        const bool Old=FParse::Param(FCommandLine::Get(),TEXT("JinCiOldLiangquan"));
+        auto* PC=CastChecked<APlayerController>(Controller);
+        if (Frame==(Walk ? -105 : 0))
+        {
+            ReturnToStart(true);
+            OpenApproach(false);
+            SetActorLocation({-16100,Walk ? -4900. : -5560.,3692.15},false,nullptr,ETeleportType::TeleportPhysics);
+            PC->SetControlRotation(FRotator(-15,TurnIn ? -70 : Walk ? (Mirror ? -134 : -46) : -90,0));
         }
         if (!WalkIn)
         {
@@ -8956,7 +9027,41 @@ void ACourtRunner::TakeProof(float Dt)
         const bool Guide=Observe || FParse::Param(FCommandLine::Get(),TEXT("JinCiYardGuide"));
         const auto Folder=FPaths::ProjectSavedDir()/(Observe ? TEXT("Guanquan") : Guide ? TEXT("YardGuide") :
             Old ? TEXT("Liangquan/before") : TEXT("Liangquan/after"));
-        if (Frame==30) FScreenshotRequest::RequestScreenshot(Folder/TEXT("Play.png"),false,false);
+        if (Walk && Frame>=-75 && Frame<325)
+        {
+            if (Frame<0)
+            {
+                Controls(*PC,Dt);
+                if (TurnIn && Frame==-73 && PC->PlayerInput)
+                {
+                    const float Gain=.17f*LookSpeed*PC->PlayerInput->GetMouseSensitivityX();
+                    if (Gain>0.f)
+                        PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::MouseX,IE_Axis,-20.f/Gain,1));
+                }
+                if (Frame==-68 || Frame==-33)
+                {
+                    const bool Down=Frame==-68;
+                    for (FKey Key : {EKeys::W,Mirror ? EKeys::D : EKeys::A})
+                    {
+                        if (TurnIn && Key!=EKeys::W) continue;
+                        PC->InputKey(FInputKeyEventArgs::CreateSimulated(Key,Down ? IE_Pressed : IE_Released,Down ? 1.f : 0.f));
+                    }
+                }
+                if (!TurnIn && Frame>=-26)
+                {
+                    const double Alpha=FMath::SmoothStep(-26.,-4.,double(Frame));
+                    PC->SetControlRotation(FRotator(-15,FMath::Lerp(Mirror ? -134. : -46.,-90.,Alpha),0.));
+                }
+            }
+            const auto P=GetActorLocation();
+            const auto& State=WalkIn->Measure();
+            UE_LOG(LogTemp,Display,TEXT("JC_QUANAN_RUN i=%d x=%.2f y=%.2f z=%.2f yaw=%.2f near=%d big=%.2f small=%.2f goal=[%s] prompt=[%s]"),
+                Frame+75,P.X,P.Y,P.Z,PC->GetControlRotation().Yaw,int(WalkIn->NearMeasures(P)),
+                State.Large,State.Small,*ApproachGoal(),*Prompt());
+            if (Pictures)
+                FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("Walk_%04d.png"),Frame+75),false,false);
+        }
+        if (!Walk && Frame==30) FScreenshotRequest::RequestScreenshot(Folder/TEXT("Play.png"),false,false);
         if (!Guide && Frame==34)
         {
             if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
@@ -9002,12 +9107,12 @@ void ACourtRunner::TakeProof(float Dt)
         if (Guide && (Frame==30 || Frame==114 || Frame==178 || Frame==210 || Frame==242 || Frame==314))
             UE_LOG(LogTemp,Display,TEXT("JC_YARD_GUIDE frame=%d goal=%s prompt=%s"),
                 Frame,*ApproachGoal(),*Prompt());
-        if (Frame>=50 && Frame<320 && (!Old || Frame==114 || Frame==242))
+        if (!Walk && Frame>=50 && Frame<320 && (!Old || Frame==114 || Frame==242))
             FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("Flow_%04d.png"),Frame-50),false,false);
         if (Frame==324)
         {
             UE_LOG(LogTemp,Display,TEXT("JC_LIANGQUAN_PROOF old=%d clue=%d"),int(Old),int(Intro.Knows(1)));
-            FPlatformMisc::RequestExit(false);
+            if (!Timed) FPlatformMisc::RequestExit(false);
         }
         return;
     }

@@ -8,6 +8,8 @@
 #include "Engine/AssetManager.h"
 #include "Engine/StreamableManager.h"
 #include "GardenEdition.h"
+#include "Quanan.h"
+#include "Chixi.h"
 
 using namespace JinCi;
 
@@ -229,6 +231,9 @@ const TCHAR* ACourtRunner::YardHint(bool Detail) const
         return Detail ? TEXT("按住 Ctrl 缓行，听听瓦声的变化    ·    按 Tab 查看线索") :
             TEXT("沿院墙前行，留意脚下瓦声");
     case YardCue::SeekCups:
+        if (JinCiGarden::Variant().Chixi && !Pad.UsingPad &&
+            Chixi::Exit(At.X,At.Y,GetControlRotation().Yaw).Section==Chixi::Leg::Pools)
+            return Detail ? TEXT("可直接前往另一侧院门    ·    也可折返试水") : TEXT("沿池去院门");
         return Detail ? TEXT("走近铜杯后按 E 试水    ·    也可沿院墙继续前行") :
             TEXT("可到石案旁试引泉水");
     case YardCue::TryCups:
@@ -252,6 +257,37 @@ const TCHAR* ACourtRunner::YardHint(bool Detail) const
 FString ACourtRunner::ApproachGoal() const
 {
     const auto At=GetActorLocation();
+    if (WalkIn && JinCiGarden::Variant().Chixi && !Pad.UsingPad && WalkIn->HasMeasures() &&
+        !WalkIn->NearMeasures(At) && At.Z>=3660. && At.Z<=3750. && GetCharacterMovement()->IsMovingOnGround())
+    {
+        const auto Exit=Chixi::Exit(At.X,At.Y,GetControlRotation().Yaw);
+        if (Exit.Section!=Chixi::Leg::None)
+        {
+            static constexpr const TCHAR* Keys[]={TEXT("W"),TEXT("W+D"),TEXT("D"),TEXT("S+D"),
+                TEXT("S"),TEXT("S+A"),TEXT("A"),TEXT("W+A")};
+            const TCHAR* Goal=Exit.Section==Chixi::Leg::Gate ? TEXT("穿院门回石道") : TEXT("沿池去院门");
+            if (Exit.Key>=0)
+                return FString::Printf(TEXT("%s  ·  按 %s"),Goal,Keys[Exit.Key]);
+            return FString::Printf(TEXT("%s  ·  向%s转 %d°"),Goal,Exit.Turn>0. ? TEXT("右") : TEXT("左"),
+                FMath::Max(1,FMath::RoundToInt32(FMath::Abs(Exit.Turn))));
+        }
+    }
+    if (WalkIn && JinCiGarden::Variant().Quanan && !Pad.UsingPad && WalkIn->HasMeasures() &&
+        !WalkIn->Measure().Played && !WalkIn->NearMeasures(At) && GetCharacterMovement()->IsMovingOnGround())
+    {
+        const FVector Delta=WalkIn->MeasureOrigin()-At;
+        const auto Cue=FMath::Abs(Delta.Z)<130. ?
+            Quanan::Approach(Delta.X,Delta.Y,GetControlRotation().Yaw) : Quanan::Advice{};
+        if (Cue.Key>=0)
+        {
+            static constexpr const TCHAR* Keys[]={TEXT("W"),TEXT("W+D"),TEXT("D"),TEXT("S+D"),
+                TEXT("S"),TEXT("S+A"),TEXT("A"),TEXT("W+A")};
+            return FString::Printf(TEXT("可选试水  ·  按 %s  %.1f m"),Keys[Cue.Key],Cue.Travel*.01);
+        }
+        if (Cue.Turn!=0.)
+            return FString::Printf(TEXT("试水  ·  视角向%s转 %d°"),Cue.Turn>0 ? TEXT("右") : TEXT("左"),
+                FMath::RoundToInt32(FMath::Abs(Cue.Turn)));
+    }
     if (const TCHAR* Hint=YardHint(false)) return Hint;
     if (WalkIn && WalkIn->HasChannels() && !Pad.UsingPad)
     {

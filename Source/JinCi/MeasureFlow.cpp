@@ -1,4 +1,6 @@
 #include "TempleWalk.h"
+#include "GardenEdition.h"
+#include "Quanan.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Components/StaticMeshComponent.h"
@@ -9,6 +11,115 @@
 namespace Liangquan
 {
     const FVector Table(-16100,-5934,3697);
+    // Local to the cup origins. The original stone boxes and their collision
+    // remain in TempleWalk, with the centre of the slab 33 cm behind the cups.
+    static FProcMeshSection Carve()
+    {
+        constexpr double Circle=2.*UE_DOUBLE_PI;
+        FProcMeshSection S;
+        S.bEnableCollision=false;
+        auto Put=[&](FVector P,FLinearColor Colour,FVector2D UV)
+        {
+            auto& V=S.ProcVertexBuffer.AddDefaulted_GetRef();
+            V.Position=P;
+            V.Color=Colour.ToFColor(false);
+            V.UV0=UV;
+            S.SectionLocalBox+=P;
+        };
+        auto Grid=[&](int Rows,int Columns,auto Make)
+        {
+            auto& B=S.ProcVertexBuffer;
+            const int First=B.Num(),Stride=Columns+1;
+            for (int I=0;I<=Rows;++I)
+                for (int J=0;J<=Columns;++J) Make(I,double(J)/Columns);
+            for (int I=0;I<=Rows;++I)
+            for (int J=0;J<=Columns;++J)
+            {
+                const int A=First+I*Stride+J,C=A+Stride;
+                const FVector U=(B[I<Rows ? C : A].Position-B[I ? A-Stride : A].Position).GetSafeNormal();
+                const FVector V=(B[J<Columns ? A+1 : A].Position-B[J ? A-1 : A].Position).GetSafeNormal();
+                B[A].Normal=FVector::CrossProduct(U,V).GetSafeNormal();
+                B[A].Tangent.TangentX=U;
+                if (I<Rows && J<Columns)
+                {
+                    const uint32 K=A,L=C;
+                    S.ProcIndexBuffer.Append({K,K+1,L,L,K+1,L+1});
+                }
+            }
+        };
+        const FLinearColor Ash(.23f,.239f,.21f),Damp(.062f,.082f,.057f),Salt(.39f,.35f,.28f);
+        struct FProfile { double Z,Out; float Shade; };
+        // Overlapping the old slab by less than a centimetre keeps the stone
+        // visible at grazing angles. The drip edge rolls onto the top face.
+        const FProfile Bands[]={
+            {-97.4,6,.43f},{-94,9,.79f},{-87,9,.88f},{-84,7,1.f},{-82,4,.89f},{-81,2,.54f},
+            {-78,2,.66f},{-77,5,1.08f},{-74,5,.96f},{-72,1,.5f},{-70,1,.7f},
+            {-66,1,.91f},{-62,1,1.f},{-58,1,1.f},{-54,1,1.f},{-50,1,1.f},{-46,1,1.f},
+            {-42,1,1.f},{-38,1,1.f},{-34,1,.8f},{-33,1,.48f},{-31,5,1.12f},
+            {-27,5,.94f},{-26,3,.55f},{-24,3,.76f},{-21,8,1.f},{-19,11,.84f},
+            {-18.7,12.4,.62f},{-17,14,.89f},{-14,14,1.16f},{-13,13,.73f},
+            {-12,13,.79f},{-10,14,1.16f},{-1,14,1.06f},{.32,12.6,1.12f},
+            {.45,10,1.2f},{.4,7,.78f},{.24,6,.72f}
+        };
+        for (int Face=0;Face<4;++Face)
+        {
+            const bool Long=Face%2==0;
+            const double A=Face*Circle*.25;
+            const FVector N(FMath::Sin(A),FMath::Cos(A),0.),Along(N.Y,-N.X,0.);
+            const double Span=Long ? 255. : 102.5;
+            auto Cut=[&](int I,double V)
+            {
+                const auto& Band=Bands[I];
+                const double X=(V*2.-1.)*Span;
+                const double Z=Band.Z;
+                const double Course=(Long ? 10. : 4.)*V*Circle;
+                const double Edge=FMath::SmoothStep(0.,20.,Span-FMath::Abs(X));
+                // Low flowing relief under the lip, with two interleaved crests.
+                const double Y=(Z+52.)/16.;
+                const double Wave=FMath::Square(Y-.48*FMath::Sin(Course));
+                const double Curl=FMath::Square(Y+.45*FMath::Sin(Course+.63));
+                const double Relief=FMath::Abs(Y)<1. ? Edge*(1.-Y*Y)*
+                    (2.1*FMath::Exp(-19.*Wave)+1.1*FMath::Exp(-22.*Curl)) : 0.;
+                const double Rain=.5+.5*FMath::Sin(.066*X+.014*Z+Face*3.+FMath::Cos(.17*X));
+                const float Wet=float(1.-FMath::SmoothStep(-93.,-81.+Rain*17.,Z));
+                const auto Tint=FMath::Lerp(Z> -19. ? Salt : Ash,Damp,Wet);
+                const double Flare=Z>=-18.7 ? 2.5 : 0.;
+                const FVector P=FVector(0.,-33.,Z)+N*((Long ? 102.5+Flare : 255.)+Band.Out+Relief)
+                    +Along*((2.*V-1.)*(Span+Band.Out+(Long ? 0. : Flare)));
+                Put(P,Tint*(Band.Shade*float(1.-.14*Rain+.16*Relief)),{(Z-Band.Out)/42.,X/42.});
+            };
+            // Keep sixteen samples per crest on the relief and four on flat
+            // mouldings. The two seams follow the recessed horizontal joints.
+            const int Flat=Long ? 40 : 16;
+            Grid(9,Flat,Cut);
+            Grid(11,Flat*4,[&](int I,double V){Cut(I+9,V);});
+            Grid(UE_ARRAY_COUNT(Bands)-21,Flat,[&](int I,double V){Cut(I+20,V);});
+        }
+        // A low, scalloped catch dish around each bronze foot. Vary the damp
+        // ring rather than baking a single circular shadow into the stone.
+        for (int Bowl=0;Bowl<2;++Bowl)
+        {
+            const double Foot=Bowl ? 32.5 : 55.5;
+            const double X=Bowl ? 97. : -97.;
+            const FProfile Rim[]={{.32,0,.52f},{.4,2,.61f},{.38,5,.79f},{.54,8,1.05f},
+                {1.6,11,1.12f},{1.95,13,1.22f},{1.1,15,.91f},{.47,16,.62f},
+                {.52,17,.87f},{1.,18,1.14f},{.74,19,1.08f},{-.15,20,.56f}};
+            Grid(UE_ARRAY_COUNT(Rim)-1,128,[&](int I,double V)
+            {
+                const double A=V*Circle;
+                const auto& B=Rim[I];
+                const double Petal=.5+.5*FMath::Cos(16.*A);
+                const double Lift=(I>=3 && I<=6) ? Petal : 0.;
+                const double R=Foot+B.Out+Lift;
+                const double DX=R*FMath::Cos(A),DY=R*FMath::Sin(A);
+                const float Dry=float(FMath::SmoothStep(0.,11.+2.*FMath::Sin(5.*A)+FMath::Cos(11.*A),B.Out));
+                Put({X+DX,DY,B.Z+Lift*.7},FMath::Lerp(Damp,Salt,Dry)*(B.Shade*float(.8+.21*Lift)),
+                    {DX/42.,DY/42.});
+            });
+        }
+        return S;
+    }
+
 }
 
 void ATempleWalk::BuildMeasure()
@@ -36,6 +147,30 @@ void ATempleWalk::BuildMeasure()
     auto* Cups=NewObject<UStaticMeshComponent>(this);
     Cups->SetStaticMesh(Model);
     Attach(Cups);
+    if (JinCiGarden::Variant().Quanan)
+    {
+        if (auto* Stone=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Yuzhao/M_YuZhaoStone.M_YuZhaoStone")))
+        {
+            auto* Plinth=NewObject<UProceduralMeshComponent>(this);
+            Plinth->SetMaterial(0,Stone);
+            const auto Facing=Liangquan::Carve();
+            Plinth->SetProcMeshSection(0,Facing);
+            Plinth->SetGenerateOverlapEvents(false);
+            Plinth->SetAffectDistanceFieldLighting(false);
+            Attach(Plinth);
+#if !UE_BUILD_SHIPPING
+            int Bad=0;
+            for (const auto& V:Facing.ProcVertexBuffer)
+            {
+                const auto& P=V.Position;
+                if (P.ContainsNaN() || V.Normal.ContainsNaN() || V.Normal.IsNearlyZero() ||
+                    FMath::Abs(P.X)>269.01 || FMath::Abs(P.Y+33.)>119.01 || P.Z< -98. || P.Z>2.7) ++Bad;
+            }
+            UE_LOG(LogTemp,Display,TEXT("JC_QUANAN trays=2 tris=%d invalid=%d collision=%d"),
+                Facing.ProcIndexBuffer.Num()/3,Bad,int(Plinth->GetCollisionEnabled()));
+#endif
+        }
+    }
     MeasureSurface=NewObject<UProceduralMeshComponent>(this);
     MeasureSurface->SetMaterial(0,Water);
     MeasureSurface->SetCastShadow(false);
@@ -48,7 +183,7 @@ FVector ATempleWalk::MeasureOrigin() const { return Liangquan::Table; }
 
 bool ATempleWalk::NearMeasures(FVector Position) const
 {
-    return MeasureSurface && FVector::DistSquared2D(Position,Liangquan::Table)<475.*475. &&
+    return MeasureSurface && FVector::DistSquared2D(Position,Liangquan::Table)<JinCi::Quanan::Reach*JinCi::Quanan::Reach &&
         FMath::Abs(Position.Z-Liangquan::Table.Z)<130.;
 }
 
@@ -95,6 +230,7 @@ void ATempleWalk::DrawMeasure()
     const double Strength=Cup::Ease(Arrival/.12)*(1.-Cup::Ease((Arrival-Cup::Run)/.34));
     const FVector Hit(26.6+Cup::Speed*Fall,0,Cup::Outlet-Cup::HalfGravity*Fall*Fall);
     const bool Shaped=ProfiledWater;
+    const bool Plunge=Shaped && JinCiGarden::Variant().Quanan;
     auto Pool=[&](double X,double Z,double Scale,double Fraction,bool Receiving)
     {
         if (Fraction<=0.) return;
@@ -130,9 +266,12 @@ void ATempleWalk::DrawMeasure()
                     const double Rim=(3.84*FMath::Pow(U,11.)-1.84*Weight*U*Sine/(1.+D*.03))/R;
                     Gradient=Offset.GetSafeNormal2D()*Slope+(P-Centre).GetSafeNormal2D()*Rim;
                 }
+                const auto Dent=Plunge && Receiving ? JinCi::Quanan::Impact(Arrival,D,U,R) : JinCi::Quanan::Profile{};
+                P.Z+=Dent.Height;
+                Gradient+=Offset.GetSafeNormal2D()*Dent.Radial+(P-Centre).GetSafeNormal2D()*Dent.Edge;
                 const auto Normal=(FVector::UpVector-Gradient).GetSafeNormal();
                 // Alpha distinguishes the water discs from the jet and spray.
-                const double Glint=.026*U*U+((!Shaped || Receiving) ? .62*Wave*FMath::Max(0.,1.-D/12.) : 0.);
+                const double Glint=.026*U*U+Dent.Foam+((!Shaped || Receiving) ? .62*Wave*FMath::Max(0.,1.-D/12.) : 0.);
                 const double Occlusion=Shade*(.19+.81*U*U*U);
                 Vertex(P,Normal,FLinearColor((.013+Glint)*(1.-Occlusion*.35)+.013*Occlusion,
                     (.094+Glint)*(1.-Occlusion),(.086+Glint)*(1.-Occlusion*1.09),Shaped ? 0.f : 1.f));
