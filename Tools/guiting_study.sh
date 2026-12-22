@@ -3,9 +3,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 edition=Guiting
-if [[ ${1:-} == --luochao ]]; then edition=Luochao; shift; fi
+case ${1:-} in
+    --luochao) edition=Luochao; shift ;;
+    --linying) edition=Linying; shift ;;
+esac
 [[ $# == 2 && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ && ($2 == views || $2 == timing || $2 == keys) ]] ||
-    { echo 'Usage: bash Tools/guiting_study.sh [--luochao] NEW_LABEL views|timing|keys'; exit 2; }
+    { echo 'Usage: bash Tools/guiting_study.sh [--luochao|--linying] NEW_LABEL views|timing|keys'; exit 2; }
 base="Saved/$edition/$1"
 mkdir -p "Saved/$edition"
 mkdir "$base"
@@ -18,8 +21,10 @@ esac
 for run in "${runs[@]}"; do
     if pgrep -x UnrealEditor >/dev/null; then echo "Editor already running"; exit 1; fi
     args=(-JinCiProof -JinCiGuitingStudy "-UserDir=$base/$run")
-    if [[ $edition == Luochao ]]; then
-        args+=(-JinCiLuochaoStudy)
+    if [[ $edition == Linying ]]; then
+        args+=(-JinCiLuochaoStudy -JinCiLinyingStudy)
+    elif [[ $edition == Luochao ]]; then
+        args+=(-JinCiLuochaoStudy -JinCiOldLinying)
     else
         args+=(-JinCiOldLuochao)
     fi
@@ -39,7 +44,7 @@ for run in "${runs[@]}"; do
     log="$base/$run.log"
     "$ed" "$PWD/JinCi.uproject" /Game/Maps/L_JinCi_Detail -game -DisablePython -nosound \
         -unattended -NoSplash -NoLiveCoding -NoScreenMessages -stdout -FullStdOutLogOutput \
-        -ModelContextProtocolPort=8613 "${args[@]}" -benchmark -fps=30 -seconds=85 > "$log" 2>&1
+        -ModelContextProtocolPort=8613 "${args[@]}" -benchmark -fps=30 -seconds=95 > "$log" 2>&1
     grep -E 'JC_GUITING cast=|JC_GUITING_END|JC_FAIL' "$log" || true
     grep -q 'LogExit: Exiting.' "$log"
     if grep -E 'JC_FAIL|: Error:|Fatal error:|Ensure condition failed|Failed to compile Material' "$log"; then exit 1; fi

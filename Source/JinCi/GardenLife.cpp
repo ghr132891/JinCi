@@ -4199,7 +4199,7 @@ namespace JinCiGarden
     // |Y|=420 and the bank at X=-3000 share the same Z=150 walking plane.
     // The cap is 45 cm deep and rises to Z=150. Keep roots on the
     // lakeward half, leaving the central opening and both corners clear.
-    void MakeLuochaoBank(FProcMeshSection& Mesh)
+    void MakeLuochaoBank(FProcMeshSection& Mesh,bool Far)
     {
         FLayers Layers;
         FBed Bed(Layers,219187);
@@ -4232,7 +4232,7 @@ namespace JinCiGarden
                 auto& Vertices=Out.Section.ProcVertexBuffer;
                 const int First=Vertices.Num();
                 Bed.Sedge(P,Aim,Pick(1.47,2.78),H*(.065+.22*T),
-                    Dye(J==10 ? 0xC4914D : J%3 ? 0x728C37 : 0xA3B350),7,true);
+                    Dye(J==10 ? 0xC4914D : J%3 ? 0x728C37 : 0xA3B350),Far ? 3 : 7,true);
                 for (int K=First;K<Vertices.Num();++K)
                 {
                     const double Flex=1.-Vertices[K].UV0.Y;
@@ -4249,7 +4249,7 @@ namespace JinCiGarden
 
     // Low shelves of silt caught at bends of the residual channels. Keep
     // the open bed between fans so the contact ripples still read in motion.
-    void MakeTinggen(FProcMeshSection& Mesh,int Quadrant)
+    void MakeTinggen(FProcMeshSection& Mesh,int Quadrant,bool Far)
     {
         FLayers Layers;
         FBed Bed(Layers,318337+Quadrant);
@@ -4299,7 +4299,7 @@ namespace JinCiGarden
                         Bed.AsterLeaf(Low,D,43.+48.*Margin.FRand(),Phase+N);
                     else
                         Bed.Sedge(Low,D*(18.+18.*Margin.FRand())+Along*18.+Up*1.1,1.64,
-                            3.+7.*Margin.FRand(),Dye(N==2 ? 0xAC8843 : 0x8E913D),4,true);
+                            3.+7.*Margin.FRand(),Dye(N==2 ? 0xAC8843 : 0x8E913D),Far ? 2 : 4,true);
                 }
                 for (int K=0;K<13;++K)
                 {
@@ -4311,7 +4311,7 @@ namespace JinCiGarden
                     const auto Tone=Dye(K>10 ? 0xC99F54 : K%3 ? 0x7E923F : 0xADBD62);
                     auto& V=Out.Section.ProcVertexBuffer;
                     const int First=V.Num();
-                    Bed.Sedge(Foot,Aim,Pick(1.3,2.26),H*(.044+.21*T),Tone,6,true);
+                    Bed.Sedge(Foot,Aim,Pick(1.3,2.26),H*(.044+.21*T),Tone,Far ? 3 : 6,true);
                     for (int I=First;I<V.Num();++I)
                     {
                         const double Flex=1.-V[I].UV0.Y;

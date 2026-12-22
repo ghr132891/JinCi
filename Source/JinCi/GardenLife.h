@@ -10,8 +10,8 @@ struct FProcMeshSection;
 namespace JinCiGarden
 {
     struct FPreparedWalk;
-    void MakeLuochaoBank(FProcMeshSection& Mesh);
-    void MakeTinggen(FProcMeshSection& Mesh,int Quadrant);
+    void MakeLuochaoBank(FProcMeshSection& Mesh,bool Far=false);
+    void MakeTinggen(FProcMeshSection& Mesh,int Quadrant,bool Far=false);
     void MakeYinpu(FProcMeshSection& Mesh);
     void MakeFloatingFans(FProcMeshSection& Mesh);
 }

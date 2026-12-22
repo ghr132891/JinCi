@@ -9,9 +9,9 @@ from check_playtest import require
 from guiting_check import route, RUN, timings
 
 
-def sample(base,name,timed=False):
+def sample(base,name,timed=False,keep_dial=False):
     paths,log=route(base,name,timed,ebb=True)
-    new=name in ('after','keys') or name.startswith('New')
+    new=keep_dial or name in ('after','keys') or name.startswith('New')
     require('-JinCiLuochaoStudy' in log and ('-JinCiOldLuochao' in log)!=new,'edition')
     geometry=re.findall(r'JC_LUOCHAO face=(\d+) top=([.\d]+) water=(\d+) reeds=(\d+) invalid=(\d+) collision=(\S+) discs=3',log)
     require(len(geometry)==int(new),'failed to install')

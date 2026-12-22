@@ -13,6 +13,7 @@
 #include "Guosun.h"
 #include "Tinggen.h"
 #include "Luochao.h"
+#include "Linying.h"
 #include "Mingliang.h"
 #include "BridgeGuide.h"
 #include "DistantRange.h"
@@ -2427,7 +2428,8 @@ FVector ACourtRunner::Target() const
     }
 }
 
-UPrimitiveComponent* ACourtRunner::MakeReeds(const FProcMeshSection& S,UMaterialInterface* Leaf,float Distance)
+UPrimitiveComponent* ACourtRunner::MakeReeds(const FProcMeshSection& S,UMaterialInterface* Leaf,float Distance,
+    FProcMeshSection* Reduced)
 {
     auto* Patch=NewObject<UProceduralMeshComponent>(this);
     Patch->SetupAttachment(RootComponent);
@@ -2444,6 +2446,31 @@ UPrimitiveComponent* ACourtRunner::MakeReeds(const FProcMeshSection& S,UMaterial
     Patch->SetBoundsScale(1.07f);
     Patch->SetMaterial(0,Leaf);
     Patch->SetProcMeshSection(0,S);
+    if (Reduced && !Reduced->ProcIndexBuffer.IsEmpty() && Reduced->ProcIndexBuffer.Num()<S.ProcIndexBuffer.Num())
+    {
+        Reduced->bSectionVisible=false;
+        Reduced->SectionLocalBox=S.SectionLocalBox;
+        Patch->SetMaterial(1,Leaf);
+        Patch->SetProcMeshSection(1,*Reduced);
+#if !UE_BUILD_SHIPPING
+        TArray<FVector> Anchors;
+        for (const auto& V:S.ProcVertexBuffer)
+            if (V.UV0.X==2.5 && (V.UV0.Y==1. || V.UV0.Y==0.)) Anchors.Add(V.Position);
+        int I=0,Errors=0;
+        for (const auto& V:Reduced->ProcVertexBuffer)
+        {
+            if (V.Position.ContainsNaN() || V.Normal.ContainsNaN()) ++Errors;
+            if (V.UV0.X==2.5 && (V.UV0.Y==1. || V.UV0.Y==0.))
+            {
+                if (!Anchors.IsValidIndex(I) || !V.Position.Equals(Anchors[I],.001)) ++Errors;
+                ++I;
+            }
+        }
+        UE_LOG(LogTemp,Display,TEXT("JC_LINYING patch=%d far=%d anchors=%d invalid=%d collision=%d"),
+            S.ProcIndexBuffer.Num()/3,Reduced->ProcIndexBuffer.Num()/3,I,Errors+FMath::Abs(I-Anchors.Num()),
+            int(Patch->GetCollisionEnabled()));
+#endif
+    }
     Patch->RegisterComponent();
     return Patch;
 }
@@ -2456,7 +2483,9 @@ void ACourtRunner::InstallTinggen()
     {
         FProcMeshSection S;
         JinCiGarden::MakeTinggen(S,Q);
-        auto* Fan=MakeReeds(S,Leaf,3850.f);
+        FProcMeshSection Far;
+        if (JinCiGarden::Variant().Linying) JinCiGarden::MakeTinggen(Far,Q,true);
+        auto* Fan=MakeReeds(S,Leaf,3850.f,&Far);
         Fan->SetHiddenInGame(true);
         SiltFans.Add(Fan);
 #if !UE_BUILD_SHIPPING
@@ -2675,6 +2704,53 @@ void ACourtRunner::GuitingRoute(float Dt)
     const int Shot=F<280 ? 0 : F<430 ? 1 : F<620 ? 2 : F<1040 ? 3 : 4+(F-1040)/130;
     const int Step=F-(Shot==0 ? 0 : Shot==1 ? 280 : Shot==2 ? 430 : Shot==3 ? 620 : 1040+(Shot-4)*130);
     const int End=Sweep ? 1040+130*10 : 1040;
+    static const bool ShadeStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiLinyingStudy"));
+    if (ShadeStudy && F>=End && F<End+220)
+    {
+        const int I=F-End;
+        auto* View=CastChecked<APlayerController>(Controller);
+        if (!I)
+        {
+            ReturnToStart(true);
+            Progress.Phase=PondPhase::Exposed;
+            Drain=Court::Duration;
+            Sync();
+            View->SetViewTarget(this);
+            View->SetControlRotation(FRotator(-26.,90.,0.));
+            SetActorLocationAndRotation({2600.,-2540.,-600.},{0.,90.,0.},false,nullptr,ETeleportType::TeleportPhysics);
+            GetCharacterMovement()->StopMovementImmediately();
+        }
+        if (I>=30) Controls(*View,Dt);
+        auto Send=[&](FKey Button,int Press,int Release){
+            if (I==Press || I==Release)
+                View->InputKey(FInputKeyEventArgs::CreateSimulated(Button,I==Press ? IE_Pressed : IE_Released,I==Press ? 1.f : 0.f));
+        };
+        Send(EKeys::F10,38,39);
+        for (int J=43;J<=55;J+=4) Send(EKeys::Down,J,J+1);
+        Send(EKeys::SpaceBar,71,151);
+        Send(EKeys::Right,97,98);
+        Send(EKeys::Left,132,133);
+        Send(EKeys::F10,161,162);
+        Send(EKeys::W,175,200);
+        if (I>=30)
+        {
+            int Casts=0,Far=0;
+            for (auto& Ref:SiltFans)
+                if (auto* Bed=Cast<UProceduralMeshComponent>(Ref.Get()))
+                {
+                    Casts+=int(Bed->CastShadow);
+                    Far+=int(Bed->GetNumSections()>1 && Bed->IsMeshSectionVisible(1));
+                }
+            const auto At=GetActorLocation();
+            UE_LOG(LogTemp,Display,TEXT("JC_LINYING_MENU step=%d p=%.2f,%.2f,%.2f pause=%d row=%d held=%d fast=%d casts=%d far=%d"),
+                I,At.X,At.Y,At.Z,int(Intermission),PauseItem,int(View->IsInputKeyDown(EKeys::SpaceBar)),int(PerformanceMode),Casts,Far);
+            if (!Timing && I%2==0)
+                FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                    FString::Printf(TEXT("Guiting/Guiting_%04d.png"),460+(I-30)/2),false,false);
+        }
+        if (I==219) UE_LOG(LogTemp,Display,TEXT("JC_LINYING_END frames=555"));
+        return;
+    }
     if (F>=End)
     {
         UE_LOG(LogTemp,Display,TEXT("JC_GUITING_END steps=%d"),End);
@@ -2751,6 +2827,23 @@ void ACourtRunner::GuitingRoute(float Dt)
     if (Shot==12) Key(EKeys::R,58,59);
     if (Step<30) return;
     const auto P=GetActorLocation(),Eye=PC->PlayerCameraManager->GetCameraLocation();
+    if (ShadeStudy && (Step%5==0 || Step==279))
+    {
+        int Far=0,Saved=0,Visible=0;
+        auto Count=[&](UPrimitiveComponent* Ref){
+            auto* Mesh=Cast<UProceduralMeshComponent>(Ref);
+            if (!Mesh || Mesh->bHiddenInGame || !Mesh->IsVisible()) return;
+            ++Visible;
+            if (Mesh->GetNumSections()>1 && Mesh->IsMeshSectionVisible(1))
+            {
+                ++Far;
+                Saved+=(Mesh->GetProcMeshSection(0)->ProcIndexBuffer.Num()-Mesh->GetProcMeshSection(1)->ProcIndexBuffer.Num())/3;
+            }
+        };
+        Count(SouthReeds.Get());
+        for (auto& Ref:SiltFans) Count(Ref.Get());
+        UE_LOG(LogTemp,Display,TEXT("JC_LINYING_RANGE shot=%d step=%d visible=%d far=%d saved=%d"),Shot,Step,Visible,Far,Saved);
+    }
     if (Ebb)
     {
         auto* Foam=EbbLines.Get();
@@ -4086,39 +4179,39 @@ void ACourtRunner::RefreshBoughs(bool Visible)
 #endif
 }
 
-void ACourtRunner::Pose(float Dt)
+void ACourtRunner::RefreshReeds()
+{
+    const auto* PC=Cast<APlayerController>(Controller);
+    if (!PC || !PC->PlayerCameraManager || WalkIn || Gallery || Hall || Depth()) return;
+    const auto Eye=PC->PlayerCameraManager->GetCameraLocation();
+    const double Fov=PC->PlayerCameraManager->GetFOVAngle();
+    auto Update=[&](UPrimitiveComponent* Part)
+    {
+        auto* Patch=Cast<UProceduralMeshComponent>(Part);
+        if (!Patch) return;
+        if (bool(Patch->CastShadow)==PerformanceMode) Patch->SetCastShadow(!PerformanceMode);
+        if (Patch->bHiddenInGame || Patch->GetNumSections()<2) return;
+        const double D2=Patch->Bounds.GetBox().ComputeSquaredDistanceToPoint(Eye);
+        const bool Last=Patch->IsMeshSectionVisible(1);
+        const bool Far=Linying::Far(D2,Fov,Last,PerformanceMode);
+        if (Far!=Last)
+        {
+            Patch->SetMeshSectionVisible(0,!Far);
+            Patch->SetMeshSectionVisible(1,Far);
+        }
+    };
+    Update(SouthReeds.Get());
+    for (const auto& Ref:SiltFans) Update(Ref.Get());
+    if (auto* Wind=WindGrass.Get(); Wind && bool(Wind->CastShadow)==PerformanceMode)
+        Wind->SetCastShadow(!PerformanceMode);
+    for (auto& Ref:WindSigns)
+        if (auto* Sign=Ref.Get(); Sign && bool(Sign->CastShadow)==PerformanceMode) Sign->SetCastShadow(!PerformanceMode);
+}
+
+void ACourtRunner::RefreshDaylight()
 {
     const bool HomeShot=Hall && Boss.State==SanctumState::Finale && Boss.EndingTime>=7.f;
     const bool Exterior=(!Hall || HomeShot) && !Gallery && !Depth();
-    const bool Visible=!WalkIn && (!Hall || HomeShot) && !Gallery && Depth()<2;
-    RefreshBoughs(Visible);
-    if (Visible || Visible!=CourtVisible) RefreshPond(Visible);
-    if (Visible!=CourtVisible)
-    {
-        CourtVisible=Visible;
-        // A hidden caster ignores SetVisibility. Explicitly stop its shadow
-        // when leaving the court and restore it for the return and finale.
-        for (auto& Ref:GroveShadows)
-            if (auto* Tree=Ref.Get()) Tree->SetCastShadow(Visible);
-        for (auto& Ref:CourtShadows)
-            if (auto* Shade=Ref.Get()) Shade->SetCastShadow(Visible);
-#if !UE_BUILD_SHIPPING
-        if (Testing || Capturing)
-        {
-            int32 Trees=0;
-            for (auto& Ref:GroveShadows)
-                if (Ref.IsValid() && Ref->CastShadow) ++Trees;
-            UE_LOG(LogTemp,Display,TEXT("JC_GROVE_SHADE visible=%d active=%d"),int(Visible),Trees);
-            int32 Active=0;
-            for (auto& Ref:CourtShadows)
-                if (Ref.IsValid() && Ref->CastShadow) ++Active;
-            UE_LOG(LogTemp,Display,TEXT("JC_COURT_SHADE visible=%d active=%d"),int(Visible),Active);
-        }
-#endif
-        for (auto& Ref:CourtDecor) if (UStaticMeshComponent* Mesh=Ref.Get()) Mesh->SetVisibility(Visible);
-        for (auto& Ref:SiltFans) if (auto* Fan=Ref.Get()) Fan->SetVisibility(Visible);
-    }
-    ShowOffering(Visible && Routes(Progress).MainGate);
     const bool InSanctuary=Hall && !HomeShot;
     bool Cistern=Depth()==3 && !Gallery && !Hall;
 #if !UE_BUILD_SHIPPING
@@ -4165,6 +4258,44 @@ void ACourtRunner::Pose(float Dt)
         if (!PerformanceMode) Garden->UpdateWalkShadows(Eye,Trim);
     }
     else if (Garden) Garden->Refresh(WalkIn!=nullptr,Exterior,PerformanceMode,GetActorLocation(),false);
+    if (auto* Tips=CypressTips.Get(); Tips && bool(Tips->CastShadow)==PerformanceMode)
+        Tips->SetCastShadow(!PerformanceMode);
+    if (JinCiGarden::Variant().Linying) RefreshReeds();
+}
+
+void ACourtRunner::Pose(float Dt)
+{
+    const bool HomeShot=Hall && Boss.State==SanctumState::Finale && Boss.EndingTime>=7.f;
+    const bool Visible=!WalkIn && (!Hall || HomeShot) && !Gallery && Depth()<2;
+    RefreshBoughs(Visible);
+    if (Visible || Visible!=CourtVisible) RefreshPond(Visible);
+    if (Visible!=CourtVisible)
+    {
+        CourtVisible=Visible;
+        // A hidden caster ignores SetVisibility. Explicitly stop its shadow
+        // when leaving the court and restore it for the return and finale.
+        for (auto& Ref:GroveShadows)
+            if (auto* Tree=Ref.Get()) Tree->SetCastShadow(Visible);
+        for (auto& Ref:CourtShadows)
+            if (auto* Shade=Ref.Get()) Shade->SetCastShadow(Visible);
+#if !UE_BUILD_SHIPPING
+        if (Testing || Capturing)
+        {
+            int32 Trees=0;
+            for (auto& Ref:GroveShadows)
+                if (Ref.IsValid() && Ref->CastShadow) ++Trees;
+            UE_LOG(LogTemp,Display,TEXT("JC_GROVE_SHADE visible=%d active=%d"),int(Visible),Trees);
+            int32 Active=0;
+            for (auto& Ref:CourtShadows)
+                if (Ref.IsValid() && Ref->CastShadow) ++Active;
+            UE_LOG(LogTemp,Display,TEXT("JC_COURT_SHADE visible=%d active=%d"),int(Visible),Active);
+        }
+#endif
+        for (auto& Ref:CourtDecor) if (UStaticMeshComponent* Mesh=Ref.Get()) Mesh->SetVisibility(Visible);
+        for (auto& Ref:SiltFans) if (auto* Fan=Ref.Get()) Fan->SetVisibility(Visible);
+    }
+    ShowOffering(Visible && Routes(Progress).MainGate);
+    RefreshDaylight();
     if (WalkIn && Garden)
     {
         WalkIn->GuardCypresses(Garden->CypressAxes(),Garden->GateTrunks(),Garden->NorthTrunks());
@@ -4179,8 +4310,6 @@ void ACourtRunner::Pose(float Dt)
         Garden->UpdateCypressView(Focus,Eye,ArmEnd);
         if (NotesActor) NotesActor->RevealTrunk(Eye,Focus,ArmEnd);
     }
-    if (auto* Tips=CypressTips.Get(); Tips && bool(Tips->CastShadow)==PerformanceMode)
-        Tips->SetCastShadow(!PerformanceMode);
     if (auto* Bronze=LotusBronze.Get())
     {
         const float Next=FMath::FInterpConstantTo(LotusLight,LotusRest ? 1.f : 0.f,Dt,2.2f);

@@ -41,6 +41,9 @@
 | 湿印 石阶湿脚印 出水脚印 | 查找高水位返阶的脚底落点、踏面裁切与鞋底水迹材质 | `Art/Detail.md#1.208 湿印 · 鱼沼返阶` `Source/JinCi/Shiyin.cpp` `Tools/shiyin_import.py` | 内部 |
 | 返阶提示 重新靠水 上岸提示 | 核对离开深水、上岸与折返警告的切换条件 | `Source/JinCi/Shiyin.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_pond.cpp` | 内部 |
 | 湿印复测 上岸复拍 | 同机位验证东阶、西阶、慢行和折返的脚印、提示及帧耗 | `Tools/shiyin_study.sh` `Tools/shiyin_check.py` | 内部 |
+| 林影建模 池岸远景 远景水草 | 对照南岸和退水区的叶脊、根尖、视场角和远近切换距离 | `Art/GardenLife.md#1.226 林影 · 池岸远景与日光预览` `Source/JinCi/GardenLife.cpp` `Source/JinCi/Linying.h` | 内部 |
+| 日光预览 暂歇阴影 阴影切换 | 核对户外键鼠暂停、实时投影切换与返回操作 | `Source/JinCi/Intermission.cpp` `Source/JinCi/Court.cpp` `Prep/UE59/test_linying.cpp` | 内部 |
+| 林影复测 水草分级 阴影复拍 | 用 --linying 复拍退水、回桥和暂歇，检查路线、投影与帧耗 | `Tools/guiting_study.sh` `Tools/linying_check.py` `Tools/luochao_check.py` | 内部 |
 | 落潮建模 绞盘铜轮 南岸草带 退水碎波 | 核对贴地铜轮、横桥接缝、南岸叶丛和退水时的两层波峰 | `Art/Detail.md#1.225 落潮 · 北楼绞盘与鱼沼退水` `Source/JinCi/Fengsui.cpp` `Source/JinCi/GardenLife.cpp` | 内部 |
 | 退水进度 回台方向 撤桥预警 | 检查实际水位、向最近平台退回的按键和收桥时机 | `Source/JinCi/Luochao.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_luochao.cpp` | 内部 |
 | 落潮复测 绞盘复拍 退水复拍 | 用 --luochao 复拍北台、南岸和离桥收回，校验方向提示与帧耗 | `Tools/guiting_study.sh` `Tools/luochao_check.py` `Tools/guiting_check.py` | 内部 |

@@ -1,4 +1,5 @@
 #include "Court.h"
+#include "GardenEdition.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "GameFramework/PlayerController.h"
@@ -168,7 +169,13 @@ bool ACourtRunner::PauseControls(APlayerController& PC)
             if (PauseItem==SpeedRow) LookSpeed=FMath::Clamp(LookSpeed+Amount,.5f,2.f);
             if (PauseItem==InvertRow) FlipVertical=!FlipVertical;
             if (PauseItem==AudioRow) Volume=FMath::Clamp(Volume+Amount,0.f,1.f);
-            if (PauseItem==ShadowsRow) PerformanceMode=!PerformanceMode;
+            if (PauseItem==ShadowsRow)
+            {
+                PerformanceMode=!PerformanceMode;
+                // Only refresh lighting and foliage. Pose would advance other
+                // visual state while the player is studying the paused view.
+                if (JinCiGarden::Variant().Linying && !Pad.UsingPad) RefreshDaylight();
+            }
             if (PauseItem==EchoRow) ExtendedEcho=!ExtendedEcho;
         }
         return true;
@@ -213,6 +220,15 @@ void ACourtHUD::DrawIntermission(const ACourtRunner& R,float S,float W,float H)
         if (Align) GetTextSize(Value,Width,Th,GEngine->GetMediumFont(),S*Scale);
         DrawText(Value,Color,(X+L)*S-Width,(Y+T)*S,GEngine->GetMediumFont(),S*Scale);
     };
+    const bool Preview=JinCiGarden::Variant().Linying && !R.Pad.UsingPad &&
+        R.PauseItem==ShadowsRow && !R.Hall && !R.Gallery && !R.Depth();
+    if (Preview && PlayerOwner && PlayerOwner->IsInputKeyDown(EKeys::SpaceBar))
+    {
+        Box(18,H-Y-75,528,50,Ink);
+        Text(R.PerformanceMode ? TEXT("流畅") : TEXT("精细"),38,H-Y-63,1.25,Jade);
+        Text(TEXT("←  →  切换阴影      松开空格返回菜单"),140,H-Y-62,1.12,Paper);
+        return;
+    }
     Box(-X,-Y,W,H,FLinearColor(0,.012,.015,.47f));
     Box(0,0,564,Height,Ink); Box(0,0,564,3,Gold);
     Text(TEXT("暂  歇"),39,27,1.95,Gold);
@@ -239,7 +255,9 @@ void ACourtHUD::DrawIntermission(const ACourtRunner& R,float S,float W,float H)
         Text(Detail,515,Top+11,1.13,Allowed ? Jade : Dim,true);
     }
     Box(39,Height-(R.Hall ? 78 : 109),486,1,Line);
-    if (!R.Hall)
+    if (Preview)
+        Text(TEXT("按住空格预览场景    ←  →  切换日光阴影"),41,Height-86,1.10,Jade);
+    else if (!R.Hall)
         Text(!CanReturn ? TEXT("待落稳且机关停止后可载入记录") :
              R.Pad.UsingPad ? TEXT("X  载入手动档         Y  载入自动档") : TEXT("F8  载入手动档         F9  载入自动档"),
              41,Height-86,1.10,CanReturn ? Jade : Dim);

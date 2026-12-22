@@ -1011,7 +1011,9 @@ void ACourtRunner::InstallLuochao()
     EbbLines=Ripples;
     FProcMeshSection S;
     JinCiGarden::MakeLuochaoBank(S);
-    SouthReeds=MakeReeds(S,Leaf,8200.f);
+    FProcMeshSection Far;
+    if (JinCiGarden::Variant().Linying) JinCiGarden::MakeLuochaoBank(Far,true);
+    SouthReeds=MakeReeds(S,Leaf,8200.f,&Far);
 #if !UE_BUILD_SHIPPING
     int Bad=0;
     for (const auto& V:S.ProcVertexBuffer)

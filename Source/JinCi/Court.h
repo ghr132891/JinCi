@@ -161,7 +161,10 @@ private:
     void InstallReturnWind(FVector Start,FVector End);
     TWeakObjectPtr<UProceduralMeshComponent> ReturnWind,ReturnMarks;
     TArray<TWeakObjectPtr<UPrimitiveComponent>> SiltFans;
-    UPrimitiveComponent* MakeReeds(const struct FProcMeshSection& Mesh,UMaterialInterface* Leaf,float Distance);
+    UPrimitiveComponent* MakeReeds(const struct FProcMeshSection& Mesh,UMaterialInterface* Leaf,float Distance,
+        struct FProcMeshSection* Reduced=nullptr);
+    void RefreshReeds();
+    void RefreshDaylight();
     void InstallTinggen();
     FString BedGoal() const;
     FString ReturnGoal() const;
