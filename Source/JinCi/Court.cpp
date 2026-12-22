@@ -52,6 +52,7 @@ using namespace JinCi;
 namespace Court
 {
 const FVector Wind(-3210,-910,150), South(300,-3500,900), North(300,3500,900);
+const FVector ReturnEye(40,3160,900),ReturnFoot(0,1370,0);
 const FVector Vent(0,2180,0), Pillar(3510,2330,1400), Wedge(0,-4970,-700), Altar(4750,0,230);
 constexpr float Duration = 3.5f;
 const FVector Guardian[2]={{90,3400,900},{510,3400,900}};
@@ -553,6 +554,7 @@ void ACourtRunner::BeginPlay()
     if (Frame && Deck && JinCiGarden::Variant().Yinpu) InstallYinpu();
     if (Frame && Deck && JinCiGarden::Variant().Guosun) InstallJumpTrim();
     if (Frame && Deck && JinCiGarden::Variant().Zhusheng) InstallTowerBell();
+    if (Frame && Deck && JinCiGarden::Variant().Guiting) InstallReturnWind(Court::ReturnEye,Court::ReturnFoot);
     if (Frame && Deck && JinCiGarden::Variant().Tingzhen) InstallTingzhen(Court::Guardian[0],Court::Guardian[1]);
     if (Frame && Deck && JinCiGarden::Variant().Mingliang) InstallCrossTimber();
     if (Frame && Deck && JinCiGarden::Variant().Zhijin) InstallBridgeInlays();
@@ -2040,6 +2042,7 @@ void ACourtRunner::ReturnToStart(bool Reset)
     Locked=-1;
     Reading=Quiet=Measuring=false;
     CupMenu={};
+    TakingWind=false;
     InGust = false;
     UpdateWaterContact(0,false);
     UpdateSilt(0,false);
@@ -2090,6 +2093,9 @@ ACourtRunner::Action ACourtRunner::Nearby() const
     if (Near(Court::North) && Progress.Phase==PondPhase::CrossingOpen && !Remaining()) return Action::Lower;
     if (Routes(Progress).MainGate)
     {
+        if (ReturnWind.IsValid() && !Pad.UsingPad && !HoldCrossing && !Depth() &&
+            FMath::Abs(Feet.Z-Court::ReturnEye.Z)<45. && FVector::DistSquared2D(Feet,Court::ReturnEye)<=155.*155.)
+            return Action::ReturnFlight;
         if (Near(Court::Vent)) return Action::Up;
         const auto Gate=GateAction();
         if (Gate!=Action::None) return Gate;
@@ -2139,7 +2145,8 @@ void ACourtRunner::Landed(const FHitResult& Hit)
     {
         InGust = false;
         GetCharacterMovement()->StopMovementImmediately();
-        Controller->SetControlRotation(FRotator(-10,0,0));
+        Controller->SetControlRotation(TakingWind ? FRotator(-19,-90,0) : FRotator(-10,0,0));
+        TakingWind=false;
     }
 }
 
@@ -2183,6 +2190,11 @@ void ACourtRunner::Use()
     case Action::Lower:
         Apply(Progress,PondAction::NorthWinch);
         Controller->SetControlRotation(FRotator(-24,-90,0));
+        break;
+    case Action::ReturnFlight:
+        TakingWind=true;
+        Gust(Court::ReturnFoot,1.86f);
+        Controller->SetControlRotation(FRotator(-29,-90,0));
         break;
     case Action::Up: Gust({2200,2350,1400},2.65f); break;
     case Action::Unbind:
@@ -2317,6 +2329,7 @@ FString ACourtRunner::Prompt() const
     case Action::Lift: return TEXT("E    乘风上廊");
     case Action::Switch: return TEXT("E    开启南侧机关");
     case Action::Lower: return TEXT("E    转动绞盘");
+    case Action::ReturnFlight: return TEXT("E    顺风落至飞梁");
     case Action::Up: return TEXT("E    乘风登上三层");
     case Action::Wedge: return TEXT("E    取镇水铜楔");
     case Action::Latch: return TEXT("E    开启正门侧闸");
@@ -2577,6 +2590,97 @@ FString ACourtRunner::RoofGoal() const
 }
 
 #if !UE_BUILD_SHIPPING
+void ACourtRunner::GuitingRoute(float Dt)
+{
+    static const bool Timing=FParse::Param(FCommandLine::Get(),TEXT("JinCiGuitingTiming"));
+    static const bool Sweep=FParse::Param(FCommandLine::Get(),TEXT("JinCiGuitingSweep"));
+    const int F=TestInput++;
+    const int Shot=F<280 ? 0 : F<430 ? 1 : F<620 ? 2 : F<1040 ? 3 : 4+(F-1040)/130;
+    const int Step=F-(Shot==0 ? 0 : Shot==1 ? 280 : Shot==2 ? 430 : Shot==3 ? 620 : 1040+(Shot-4)*130);
+    const int End=Sweep ? 1040+130*10 : 1040;
+    if (F>=End)
+    {
+        UE_LOG(LogTemp,Display,TEXT("JC_GUITING_END steps=%d"),End);
+        FPlatformMisc::RequestExit(false);
+        return;
+    }
+    auto* PC=CastChecked<APlayerController>(Controller);
+    if (!Step)
+    {
+        ReturnToStart(true);
+        PC->SetViewTarget(this);
+        Apply(Progress,PondAction::SouthMechanism);
+        Bells[0].Clean(100);
+        Bells[1].Clean(100);
+        if (Shot==1 || Shot>=4)
+        {
+            Apply(Progress,PondAction::NorthWinch);
+            Apply(Progress,PondAction::FinishDrain);
+            Drain=Court::Duration;
+        }
+        Sync();
+        FVector Origin(300,3500,1000);
+        if (Shot>=4)
+        {
+            const double A=Shot==13 ? UE_DOUBLE_PI*.5 : (Shot-4)*UE_DOUBLE_PI*.25;
+            Origin=Court::ReturnEye+FVector(FMath::Cos(A),FMath::Sin(A),0)*(Shot==13 ? 170. : 153.)+FVector(0,0,100);
+        }
+        SetActorLocationAndRotation(Origin,FRotator(0,-90,0),false,nullptr,ETeleportType::TeleportPhysics);
+        PC->SetControlRotation(FRotator(-24.,-90.,0));
+        if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=Shot!=1;
+    }
+    if (Shot==1)
+    {
+        const double U=FMath::SmoothStep(24.,149.,double(Step));
+        const FVector Eye(492.-U*394.,3570.-U*95.,1190.-U*100.),Point(40.,3125.,959.);
+        if (!Step) ArtCamera(Eye,Point,56);
+        else if (auto* Cam=Cast<ACameraActor>(PC->GetViewTarget()))
+            Cam->SetActorLocationAndRotation(Eye,(Point-Eye).Rotation());
+    }
+    if (Step>=30 && Shot!=1) Controls(*PC,Dt);
+    auto Key=[&](FKey K,int A,int B)
+    {
+        if (Step==A || Step==B)
+            PC->InputKey(FInputKeyEventArgs::CreateSimulated(K,Step==A ? IE_Pressed : IE_Released,Step==A ? 1.f : 0.f));
+    };
+    if (Shot!=1) Key(EKeys::E,35,36);
+    if (Shot==0 || Shot==3)
+    {
+        Key(EKeys::E,74,75);
+        Key(EKeys::W,158,181);
+        Key(EKeys::A,158,181);
+        if (Shot==0)
+        {
+            if (Step==225 || Step==250) PC->SetControlRotation(FRotator(-36.,Step==225 ? -60. : -90.,0));
+        }
+        else
+        {
+            Key(EKeys::E,192,193);
+            Key(EKeys::E,212,213);
+            Key(EKeys::W,269,337);
+            Key(EKeys::R,381,382);
+        }
+    }
+    if (Shot==2)
+    {
+        Key(EKeys::W,40,86);
+        Key(EKeys::E,151,152);
+    }
+    if (Shot==12) Key(EKeys::R,58,59);
+    if (Step<30) return;
+    const auto P=GetActorLocation(),Eye=PC->PlayerCameraManager->GetCameraLocation();
+    UE_LOG(LogTemp,Display,TEXT("JC_GUITING_RUN shot=%d step=%d p=%.2f,%.2f,%.2f eye=%.2f,%.2f,%.2f yaw=%.1f floor=%d phase=%d held=%d sign=%d mark=%d ride=%d rest=%d wet=%.2f goal=%s hint=%s"),
+        Shot,Step,P.X,P.Y,P.Z,Eye.X,Eye.Y,Eye.Z,PC->GetControlRotation().Yaw,int(GetCharacterMovement()->IsMovingOnGround()),
+        int(Progress.Phase),int(HoldCrossing),int(ReturnWind.IsValid() && ReturnWind->IsVisible()),
+        int(ReturnMarks.IsValid() && ReturnMarks->IsVisible()),int(TakingWind),int(LotusRest),Wet,*Objective(),*Prompt());
+    if (!Timing && Step%2==0)
+    {
+        const int I=(Shot==0 ? 0 : Shot==1 ? 125 : Shot==2 ? 185 : 265)+(Step-30)/2;
+        FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+            FString::Printf(TEXT("Guiting/Guiting_%04d.png"),I),false,false);
+    }
+}
+
 void ACourtRunner::ZhushengRoute(float Dt)
 {
     static const bool Detail=FParse::Param(FCommandLine::Get(),TEXT("JinCiTingzhenStudy"));
@@ -2803,6 +2907,35 @@ FString ACourtRunner::CrossingGoal() const
     }
 }
 
+FString ACourtRunner::ReturnGoal() const
+{
+    if (!ReturnWind.IsValid() || Pad.UsingPad || !Controller || Hall || Gallery || Depth() || HoldCrossing)
+        return {};
+    if (TakingWind) return TEXT("顺风落向飞梁");
+    const FVector P=GetActorLocation();
+    if (InGust || !GetCharacterMovement()->IsMovingOnGround()) return {};
+    const auto Yaw=Controller->GetControlRotation().Yaw;
+    static const TCHAR* Keys[]={TEXT("W"),TEXT("W+D"),TEXT("D"),TEXT("S+D"),
+        TEXT("S"),TEXT("S+A"),TEXT("A"),TEXT("W+A")};
+    if (P.Y>2915. && P.Y<=4080. && FMath::Abs(P.X-300.)<=625. && FMath::Abs(P.Z-990.)<45.)
+    {
+        const FVector D=Court::ReturnEye-P;
+        if (D.Size2D()<=155.) return TEXT("归风盘  ·  乘风回桥");
+        const int K=Guosun::Direction(D.X,D.Y,Yaw);
+        return FString::Printf(TEXT("归风盘 %.1f m  ·  按 %s"),D.Size2D()*.01,Keys[K]);
+    }
+    if (FMath::Abs(P.X)<270. && P.Y>620. && P.Y<1800. && P.Z>60. && P.Z<140.)
+    {
+        const int K=Guosun::Direction(-P.X,-P.Y,Yaw);
+        const double A=(Yaw+K*45.+90.)*.017453292519943295;
+        const double D=P.Size2D()*.01;
+        if (FMath::Abs(P.X+P.Y*FMath::Tan(A))>205.)
+            return FString::Printf(TEXT("莲心 %.1f m  ·  对准桥心"),D);
+        return FString::Printf(TEXT("莲心 %.1f m  ·  按 %s"),D,Keys[K]);
+    }
+    return {};
+}
+
 FString ACourtRunner::Objective() const
 {
     if (WalkIn) return ApproachGoal();
@@ -2856,6 +2989,7 @@ FString ACourtRunner::Objective() const
         return FString::Printf(TEXT("北钟楼  ·  解开两座阵卫    %d / 2"),2-Remaining());
     case PondPhase::Draining: return TEXT("飞梁出水");
     default:
+        if (const auto Goal=ReturnGoal(); !Goal.IsEmpty()) return Goal;
         if (HoldCrossing && CrossTimber.IsValid() && !Pad.UsingPad && !Hall)
             return GetActorLocation().Y>=0 ? TEXT("先回北台  ·  离桥即收") : TEXT("先回南台  ·  离桥即收");
         switch (Depth())
@@ -2972,6 +3106,12 @@ void ACourtRunner::UpdatePieces()
         Place(3*I+2,Warn && !Dashed,Base+FVector(0,0,24),0,.25+2.95*B.Warning/1.20);
     }
     const bool Low=Routes(Progress).MainGate;
+    if (auto* Eye=ReturnWind.Get())
+    {
+        const bool Show=Low && !HoldCrossing && !WalkIn && !Hall && !Gallery && !Depth() && !Pad.UsingPad;
+        if (Eye->IsVisible()!=Show) Eye->SetVisibility(Show);
+        if (auto* Marks=ReturnMarks.Get(); Marks && Marks->IsVisible()!=Show) Marks->SetVisibility(Show);
+    }
     if (auto* Relief=LotusRelief.Get())
     {
         const bool Show=Low && !WalkIn && !Hall && !Gallery && !Depth();
@@ -4824,6 +4964,8 @@ void ACourtRunner::TakeProof(float Dt)
     }
     static const bool ShiyinStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiShiyinStudy"));
     if (ShiyinStudy) { PrintRoute(Dt); return; }
+    static const bool GuitingStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiGuitingStudy"));
+    if (GuitingStudy) { GuitingRoute(Dt); return; }
     static const bool ZhushengStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiZhushengStudy"));
     if (ZhushengStudy) { ZhushengRoute(Dt); return; }
     static const bool MingliangStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiMingliangStudy"));

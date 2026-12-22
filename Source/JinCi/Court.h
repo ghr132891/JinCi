@@ -72,7 +72,7 @@ private:
     friend class ACourtHUD;
     enum class Action { None, Lift, Switch, Lower, Up, Wedge, Pillar, Enter, Unbind, Rotate, Cups,
         FirstDown, FirstUp, SecondDown, SecondUp, Pump, Raise, Descend, SideDoor, LeaveSide, Plunge,
-        Gallery, LeaveGallery, Unknot, QuietBird, Unseal, Latch, FlushTile, WaitFlow, ToCourt, ToWalk, Rubbing, Measure };
+        Gallery, LeaveGallery, Unknot, QuietBird, Unseal, Latch, FlushTile, WaitFlow, ToCourt, ToWalk, Rubbing, Measure, ReturnFlight };
     Action Nearby() const;
     FString Prompt() const;
     FString Objective() const;
@@ -124,6 +124,7 @@ private:
 #if !UE_BUILD_SHIPPING
     void YinpuRoute(float Dt);
     void GuosunRoute(float Dt);
+    void GuitingRoute(float Dt);
     void ZhushengRoute(float Dt);
     void MingliangRoute(float Dt);
     void SprayRoute(float Dt);
@@ -157,6 +158,10 @@ private:
     TWeakObjectPtr<UProceduralMeshComponent> CrossTimber;
     TWeakObjectPtr<UProceduralMeshComponent> TowerBell,WheelMarks;
     void InstallTowerBell();
+    void InstallReturnWind(FVector Start,FVector End);
+    TWeakObjectPtr<UProceduralMeshComponent> ReturnWind,ReturnMarks;
+    FString ReturnGoal() const;
+    bool TakingWind=false;
     void InstallTingzhen(FVector Left,FVector Right);
     TWeakObjectPtr<UProceduralMeshComponent> TowerBases,EchoDashes;
     void RefreshWheel();

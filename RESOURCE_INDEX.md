@@ -41,6 +41,9 @@
 | 湿印 石阶湿脚印 出水脚印 | 查找高水位返阶的脚底落点、踏面裁切与鞋底水迹材质 | `Art/Detail.md#1.208 湿印 · 鱼沼返阶` `Source/JinCi/Shiyin.cpp` `Tools/shiyin_import.py` | 内部 |
 | 返阶提示 重新靠水 上岸提示 | 核对离开深水、上岸与折返警告的切换条件 | `Source/JinCi/Shiyin.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_pond.cpp` | 内部 |
 | 湿印复测 上岸复拍 | 同机位验证东阶、西阶、慢行和折返的脚印、提示及帧耗 | `Tools/shiyin_study.sh` `Tools/shiyin_check.py` | 内部 |
+| 归汀建模 归风盘 青绶铜羽 | 核对北台盘面、飘带运动和飞梁石板嵌纹 | `Art/Detail.md#1.223 归汀 · 北楼退水与飞梁归路` `Source/JinCi/Fengsui.cpp` `Tools/fengsui_import.py` | 内部 |
+| 乘风回桥 北楼回桥 退水落点 | 核对高桥留桥、北台乘风、下层落点和莲心安全点 | `Design/02-关卡与谜题.md#3　机关、水位与三处高差` `Source/JinCi/Court.cpp` `Source/JinCi/BridgeGuide.h` | 内部 |
+| 归汀复测 归风盘复拍 | 核对绞盘至桥心、方向边界、空中中断和重复按键 | `Tools/guiting_study.sh` `Tools/guiting_check.py` | 内部 |
 | 听阵建模 北台柱脚 高台柱础 | 核对北钟楼朱柱穿过高台的位置、石座和靠柱落叶 | `Art/Detail.md#1.222 听阵 · 北台柱脚与双波预警` `Source/JinCi/Fengsui.cpp` `Tools/jinci_art.py` | 内部 |
 | 双波预警 钟波重叠 先响 后响 | 检查可命中的波次、锁定目标和收圈切换 | `Source/JinCi/Resonance.h` `Source/JinCi/Court.cpp` `Design/02-关卡与谜题.md#3　机关、水位与三处高差` | 内部 |
 | 听阵复测 柱脚复拍 | 复用铸声路线，运行脚本加 Tingzhen，检查脚本加 --tingzhen | `Tools/zhusheng_study.sh` `Tools/zhusheng_check.py` | 内部 |

@@ -1143,3 +1143,98 @@ void ACourtRunner::InstallTingzhen(FVector Left,FVector Right)
         (Rock.S.ProcIndexBuffer.Num()+Trim.S.ProcIndexBuffer.Num())/3,
         int(Bases->GetCollisionEnabled()),int(Lines->GetCollisionEnabled()));
 }
+
+// Feathered rim for the return wind. The leaf vanes have a thick bronze
+// leading edge and a free silk end, animated by the existing wind material.
+void ACourtRunner::InstallReturnWind(FVector Start,FVector End)
+{
+    using namespace WindEye;
+    auto* Mat=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Fengsui/M_Fengsui.M_Fengsui"));
+    if (!Mat || !TowerBell.IsValid() || WindSigns.Num()!=2) return;
+    const FLinearColor Jade(.027,.39,.34),Bronze(.32,.141,.043),Rim(.62,.368,.116),
+        Ink(.054,.061,.034),Oxide(.044,.141,.121);
+    FWeave ReturnDial,LandingTrim;
+    ReturnDial.Dial(true);
+    auto Leaf=[&](FWeave& G,FVector P,double Angle,double Length,double Width,bool Lit){
+        const auto D=Rad(Angle),Side=Rad(Angle+Circle*.25);
+        G.Grid(12,6,[&](double U,double V){
+            const double A=2.*V-1.,Rise=FMath::Sin(UE_DOUBLE_PI*U);
+            const auto Q=P+D*(Length*U)+Side*(A*(.36+Width*Rise)+Width*.24*Rise*Rise)
+                +Up*(.11+Rise*(.16+.83*(1.-A*A)));
+            const bool Border=V==0 || V==1;
+            G.Put(Q,Border ? Ink : V==.5 ? Rim : Lit ? Jade : Oxide,
+                Border ? 0 : V==.5 ? 76 : Lit ? 112 : 38,{U,V});
+        });
+    };
+    for (int J:{-1,1})
+    {
+        // Low ribs fan out from each eye. Keep the sight line between them.
+        for (int I=0;I<6;++I)
+        {
+            const double H=36.+I*11.,L=43.+10.*I;
+            ReturnDial.Grid(14,6,[&](double U,double V){
+                const double W=2.*V-1.,Bow=FMath::Sin(UE_DOUBLE_PI*U);
+                const FVector P(J*(120.+(.14+.105*I)*L*U+7.*Bow),
+                    23.-I*12.-U*L*.72+W*(1.2+10.*Bow),6.+H*U+14.*Bow+W*W*4.*Bow);
+                ReturnDial.Put(P,V==0 || V==1 ? Bronze : V==.5 ? Rim : Oxide,38,{U,V});
+            });
+        }
+        for (int I=0;I<2;++I)
+        {
+            ReturnDial.Grid(38,6,[&](double U,double V){
+                const double W=2.*V-1.,T=I ? .76 : 1.,A=U*6.45+J*.46+I;
+                const double Width=(I ? 4. : 9.)*(1.-.57*U)*W;
+                const FVector P(J*(120.+T*(21.*U+13.*FMath::Sin(A)*U)+Width*FMath::Cos(A)),
+                    -22.-326.*U+Width*FMath::Sin(A),
+                    22.+T*(164.*FMath::Sin(U*2.58)-122.*U*U)+Width*FMath::Sin(.78*A)+U*U*W*W*8.);
+                ReturnDial.Put(P,I ? Rim : Jade,153,{U,V},{J*1.62,2.2*I+J});
+            });
+        }
+        for (int I=0;I<3;++I)
+            Leaf(ReturnDial,{J*(70.-I*14.),-145.-I*23.,.22},-1.57-J*.85,52.,7.,I==1);
+        // Paired feathers inset just beyond the landing, outside the lotus.
+        for (int I=0;I<6;++I)
+        {
+            const double Y=119.-I*100.;
+            Leaf(LandingTrim,{J*234.,Y,2.15},-1.57-J*.64,65.,6.,I%3==0);
+            Leaf(LandingTrim,{J*247.,Y-24.,2.15},-1.57-J*.52,38.,4.5,false);
+        }
+    }
+    const FVector From(300.-Start.X,3500.-Start.Y,0.);
+    const double Axis=FMath::Atan2(-From.Y,-From.X);
+    for (int I=0;I<3;++I)
+        for (int J:{-1,1})
+            Leaf(ReturnDial,From+Rad(Axis)*(171.+I*38.)+Rad(Axis+J*Circle*.25)*28.+Up*.32,
+                Axis-J*.89,33.,5.,I==1);
+
+    auto Make=[&](FWeave& G,FVector P,bool Shadow){
+        auto* Marker=NewObject<UProceduralMeshComponent>(this);
+        Marker->SetupAttachment(RootComponent);
+        Marker->SetAbsolute(true,true,true);
+        Marker->SetWorldLocation(P);
+        Marker->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Marker->SetCanEverAffectNavigation(false);
+        Marker->SetGenerateOverlapEvents(false);
+        Marker->SetCastShadow(Shadow);
+        Marker->SetVisibility(false);
+        Marker->SetMaterial(0,Mat);
+        Marker->SetProcMeshSection(0,G.S);
+        Marker->SetBoundsScale(1.32f);
+        Marker->SetCullDistance(4800.f);
+        Marker->RegisterComponent();
+        return Marker;
+    };
+    auto* Dial=Make(ReturnDial,Start+Up*2.1,true);
+    auto* Marks=Make(LandingTrim,End,false);
+    if (!Dial->IsRegistered() || !Marks->IsRegistered())
+    {
+        Dial->DestroyComponent();
+        Marks->DestroyComponent();
+        return;
+    }
+    ReturnWind=Dial;
+    ReturnMarks=Marks;
+    UE_LOG(LogTemp,Display,TEXT("JC_GUITING cast=%d marks=%d collision=%d/%d"),
+        ReturnDial.S.ProcIndexBuffer.Num()/3,LandingTrim.S.ProcIndexBuffer.Num()/3,
+        int(Dial->GetCollisionEnabled()),int(Marks->GetCollisionEnabled()));
+}
