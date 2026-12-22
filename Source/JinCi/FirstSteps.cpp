@@ -11,6 +11,7 @@
 #include "Quanan.h"
 #include "Guihuan.h"
 #include "Chixi.h"
+#include "Zhongbai.h"
 
 using namespace JinCi;
 
@@ -146,7 +147,8 @@ void ACourtRunner::LessonStep(float Dt,bool Hit)
     if (!WalkIn) return;
     const auto Loc=GetActorLocation();
     WalkIn->Visit.Advance(Loc.X,Loc.Y,River::Exit.X,JinCiGarden::Variant().Lianguang,Intro.Has(1),
-        JinCiGarden::Variant().Chiwen,JinCiGarden::Variant().Shuguang);
+        JinCiGarden::Variant().Chiwen,JinCiGarden::Variant().Shuguang,
+        JinCiGarden::Variant().Shilu && !Pad.UsingPad && Locked==23 && FVector::Dist2D(Loc,River::Paper)<780.);
     if (Loc.Z<3310)
     {
         OpenApproach(false);
@@ -175,7 +177,13 @@ void ACourtRunner::LessonStep(float Dt,bool Hit)
     if (Event.Changed)
     {
         UE_LOG(LogTemp,Display,TEXT("JC_LESSON learned=%d life=%d"),Intro.Lessons,Spirit.Life);
-        if (Intro.Hint()==4) { Locked=-1; Flash(TEXT("纸偶归静  ·  穿过台门，前往献殿")); }
+        if (Intro.Hint()==4)
+        {
+            Locked=-1;
+            const bool Returning=JinCiGarden::Variant().Tinglu && !Pad.UsingPad &&
+                WalkIn->Visit.Active && WalkIn->Visit.Gateward;
+            Flash(Returning ? TEXT("纸偶归静") : TEXT("纸偶归静  ·  穿过台门，前往献殿"));
+        }
     }
     for (int Id=0;Id<2;Id++)
     {
@@ -191,6 +199,47 @@ void ACourtRunner::LessonStep(float Dt,bool Hit)
     }
 }
 
+bool ACourtRunner::PractisingOnReturn() const
+{
+    return Locked==23 && WalkIn && WalkIn->Visit.Active && WalkIn->Visit.Gateward &&
+        !Pad.UsingPad && JinCiGarden::Variant().Shilu && Intro.Hint()<4 &&
+        FVector::Dist2D(GetActorLocation(),River::Paper)<780.;
+}
+
+FString ACourtRunner::PaperTip() const
+{
+    // F updates the target immediately. LessonStep consumes that change
+    // on the next tick, so preview the corresponding page for this frame.
+    const bool Context=WalkIn && JinCiGarden::Variant().Tinglu && !Pad.UsingPad;
+    auto Display=Intro;
+    if (Context && Locked==23) Display.Teach(0);
+    const int Step=Display.Hint();
+    const bool Relock=(Step==1 || Step==2) && Locked!=23 && Intro.Warning<=0;
+    if (Context)
+    {
+        if (Step==4 && WalkIn->Visit.Active && WalkIn->Visit.Gateward)
+            return TEXT("试印完成  ·  可沿石道去第三渠");
+        if (JinCiGarden::Variant().Shilu && Locked==23 && Step==1 && Intro.Warning<=0)
+        {
+            if (Spirit.Motion==MoveKind::Seal && Spirit.Aim==23) return TEXT("施印中，留意金环");
+            const int Gap=SealGap();
+            if (Gap>0) return FString::Printf(TEXT("再靠近 %.1f 米，按左键施印"),.1*Gap);
+            if (Gap<0 || !CanSee(23,Zhongbai::Reach)) return TEXT("绕开遮挡，靠近纸偶");
+            return TEXT("已在范围内，按左键施印");
+        }
+        if (Step==0 || Relock)
+        {
+            const auto Delta=River::Paper-GetActorLocation();
+            if (Delta.Size2D()<1.) return TEXT("退开一步，面向纸偶");
+            if (FVector::DotProduct(GetControlRotation().Vector().GetSafeNormal2D(),Delta)<=0.)
+                return TEXT("转向纸偶，可练习试印");
+            if (ChooseBell(850)!=23) return TEXT("绕开遮挡，面向纸偶");
+            return Relock ? TEXT("按 F 重新锁定，接着试印") : TEXT("按 F 锁定纸偶，开始练习");
+        }
+    }
+    return Relock ? TEXT("按 F 重新锁定，接着试印") : River::Tips[Step];
+}
+
 const TCHAR* ACourtRunner::YardHint(bool Detail) const
 {
     if (!WalkIn) return nullptr;
@@ -200,14 +249,23 @@ const TCHAR* ACourtRunner::YardHint(bool Detail) const
     {
         // The old straight-ahead instruction points into the opposite yard
         // when the camera still faces across the avenue.
+        if (PractisingOnReturn()) return TEXT("按 F 解除锁定，可继续前往第三渠");
         const auto Back=WalkIn->Visit.Guide(At.X,At.Y,GetControlRotation().Yaw,JinCiGarden::Variant().Baiwan);
         if (Back.Path==Xianbian::Leg::Avenue) return TEXT("沿石道回到两院之间，转身可重入献殿");
         if (Back.Path==Xianbian::Leg::Junction) return TEXT("任选一侧院门，或沿中轴直行回水镜台");
         if (Back.Path==Xianbian::Leg::Theatre) return TEXT("沿两池之间的石道穿过台门，倒字在北侧柱旁");
         if (Back.Path==Xianbian::Leg::Rim) return WalkIn->Visit.Gateward ?
             TEXT("先从石灯旁回到路中，再沿石道前往第三渠") : TEXT("先从石灯旁回到路中，再沿石道前往水镜台");
+        if (Back.Path==Xianbian::Leg::Centre && JinCiGarden::Variant().Shilu && Intro.Hint()==4)
+            return TEXT("回到石道中央，前往第三渠");
         if (Back.Path==Xianbian::Leg::Centre) return Intro.Has(1) ?
             TEXT("倒字已收录，按 Tab 回看手记，或回到池面中央") : TEXT("回到池面中央，沿石道去山门");
+        if (Back.Path==Xianbian::Leg::Channels && JinCiGarden::Variant().Tinglu)
+        {
+            if (At.X>=-20100. && Intro.Hint()!=4 && FVector::Dist2D(At,River::Paper)<780.)
+                return TEXT("可在纸偶前试印，或沿石道去第三渠");
+            return TEXT("沿两列石灯之间的石道走向第三渠");
+        }
         if (Back.Path==Xianbian::Leg::Channels) return At.X< -20100. ?
             TEXT("沿两列石灯之间的石道走向山门前的浅渠") : TEXT("可随纸偶练习，或穿过浅池走向山门");
         if (Back.Path==Xianbian::Leg::Print && JinCiGarden::Variant().Lianqu)
@@ -302,6 +360,17 @@ FString ACourtRunner::ApproachGoal() const
     // while the returning runner settles onto the paving.
     if (WalkIn && WalkIn->Visit.Active && !Pad.UsingPad && At.Z>=3660. && At.Z<=3750.)
     {
+        // A channel key would walk away from the locked practice target.
+        if (PractisingOnReturn())
+        {
+            if (Intro.Hint()<=1 && SealGap()>0)
+            {
+                const auto To=River::Paper-At;
+                const int K=Guosun::Direction(To.X,To.Y,GetControlRotation().Yaw);
+                return FString::Printf(TEXT("试印  ·  按 %s 靠近纸偶"),Keys[K]);
+            }
+            return TEXT("水镜台  ·  试印练习");
+        }
         const auto Route=WalkIn->Visit.Guide(At.X,At.Y,GetControlRotation().Yaw,JinCiGarden::Variant().Baiwan);
         switch (Route.Path)
         {

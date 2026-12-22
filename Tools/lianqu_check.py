@@ -11,11 +11,11 @@ from jinglang_check import read_walk, timing
 from xiyin_check import frames
 
 
-def validate(name, log, enabled):
+def validate(name, log, enabled, *, lesson=False):
     require('-JinCiLianquStudy' in log and ('-JinCiOldLianqu' in log) != enabled and
             'LogExit: Exiting.' in log and 'JC_QUANTING_LILIES count=45 mesh=SM_QuantingLily collision=0' in log and
             not re.search(r'JC_FAIL|: Error:|Failed to compile Material|Fatal error:|Ensure condition failed|'
-                          r'JC_SAVE |JC_LOAD |JC_LIANGQUAN_START |JC_LESSON ', log),
+                          r'JC_SAVE |JC_LOAD |JC_LIANGQUAN_START ', log) and (lesson or 'JC_LESSON ' not in log),
             'version, shader, lesson or save')
     inspect_shuguang(name, log)
     require(inspect_baiwan(name, log) == 44148, 'missing outer banks')
@@ -36,10 +36,10 @@ def walk(base, name, junction=False):
     return data, log
 
 
-def rubbing(base, name):
-    enabled = name == 'print'
+def rubbing(base, name, *, lotus=None, lesson=False):
+    enabled = name == 'print' if lotus is None else lotus
     log = (base/(name+'.log')).read_text(errors='replace')
-    validate(name, log, enabled)
+    validate(name, log, enabled, lesson=lesson)
     inspect_chiwen(name, log, grouped=enabled)
     rows = read_walk(log)
     require(len(rows) == 1330 and '-JinCiLianquPrint' in log and

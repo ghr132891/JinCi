@@ -205,6 +205,12 @@
 | 木伶 悬梁影 戏台 | 复核悬索形体和姿态 | `Art/Rafters.md#1.42　千手木伶 · 弦音` `Source/JinCi/MulingPose.h` | 内部，图板另核 |
 | 邑姜 终战 首领 Boss | 区分战斗阶段、造型与动画 | `Design/03-敌人与首领.md#5.3　阶段时序` `Art/Sanctum.md#1.45　邑姜之影 · 澄漪` `Source/JinCi/YiJiangPose.h` | 内部，图板另核 |
 | 关卡 白盒 动线 谜题 水位 | 先核对玩家路径与机关约束，再定位白盒 | `Design/02-关卡与谜题.md#1　总图和玩家动线` `Design/02-关卡与谜题.md#3　机关、水位与三处高差` `Content/Maps/L_FishPond.umap` | 内部 |
+| 石露 侧道石面 铺石高光 | 查庭院地坪的粗糙度、石缝破边和树根遮罩 | `Art/Surfaces.md#1.272 石露 · 侧道石面与池边反光` `Tools/shilu_court.py` `Content/Shilu/M_ShiluCourt.uasset` | 内部 |
+| 纸偶施印 试印气力 练习后返程 | 复核锁定距离、超距气力、闪避后侧移返回第三渠 | `Source/JinCi/FirstSteps.cpp` `Source/JinCi/Xianbian.h` `Prep/UE59/test_shilu.cpp` | 内部 |
+| 石露复测 试印复测 | 回放两岸石材、超距施印、回响闪避及第三渠交接 | `Tools/quanan_study.sh` `Tools/shilu_check.py` `Art/Surfaces.md#石露复测` | 内部 |
+| 汀麓 东池树下 东池远岸 | 查看献殿一侧两岸的低灌木、蕨草与通路范围 | `Art/GardenLife.md#1.271 汀麓 · 东池树下与纸偶锁定` `Source/JinCi/GardenLife.cpp` `Prep/UE59/test_tinglu.py` | 内部 |
+| 纸偶锁定 背向纸偶 试印提示 | 检查纸偶朝向、遮挡、锁定和第三渠返程提示 | `Source/JinCi/FirstSteps.cpp` `Source/JinCi/Court.cpp` `Tools/tinglu_check.py` | 内部 |
+| 汀麓复测 东池复测 | 用 --tinglu 回放东池两岸、取卷后试印与直达第三渠 | `Tools/quanan_study.sh` `Tools/tinglu_check.py` `Art/GardenLife.md#汀麓复测` | 内部 |
 | 莲曲 长池睡莲 睡莲倒影 | 检查四座长池二十丛花叶的布局、倒影和接触波纹 | `Art/Surfaces.md#1.270 莲曲 · 长池睡莲与拓印` `Source/JinCi/Lianqu.h` `Tools/lianqu_water.py` | 内部 |
 | 台门分路 拓印按键 卷轴提示 | 复核倒字与第三渠方向、互动距离和手记收录 | `Source/JinCi/FirstSteps.cpp` `Source/JinCi/Court.cpp` `Tools/lianqu_check.py` | 内部 |
 | 莲曲复测 睡莲复测 | 用 --lianqu 复测花叶、两段石道、拓印与第三渠衔接 | `Tools/quanan_study.sh` `Tools/lianqu_check.py` `Art/Surfaces.md#莲曲复测` | 内部 |

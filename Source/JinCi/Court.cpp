@@ -4302,6 +4302,8 @@ void ACourtRunner::Pour(int Key)
 
 int ACourtRunner::SealGap() const
 {
+    if (WalkIn && Locked==23 && !Pad.UsingPad && JinCiGarden::Variant().Shilu)
+        return Zhongbai::Gap(FVector::Dist2D(GetActorLocation(),River::Paper));
     if (Locked<0 || Locked>=2 || !JinCiGarden::Variant().Zhongbai || Pad.UsingPad ||
         WalkIn || Hall || Gallery || Depth() || Progress.Phase!=PondPhase::CrossingOpen ||
         Bells[Locked].Cleared()) return -1;
@@ -4312,7 +4314,8 @@ void ACourtRunner::BeginMotion(MoveKind K,FVector Heading)
 {
     if (!Spirit.Ready() || InGust || Wet>0 || !GetCharacterMovement()->IsMovingOnGround()) return;
     const int Aim=K==MoveKind::Seal ? ChooseBell(Zhongbai::Reach) : -1;
-    if (K==MoveKind::Seal && Aim<0 && SealGap()>0)
+    if (K==MoveKind::Seal && Aim<0 && (SealGap()>0 ||
+        (WalkIn && Locked==23 && !Pad.UsingPad && JinCiGarden::Variant().Shilu)))
     {
         Flash(TEXT("尚未施印    ·    气力保留"),.55f);
         return;
@@ -8946,7 +8949,10 @@ void ACourtRunner::TakeProof(float Dt)
         const bool Reverse=Circle && FParse::Param(FCommandLine::Get(),TEXT("JinCiShuguangReturn"));
         const bool ThroughTheatre=Reverse && !WestPool;
         const bool TakePrint=ThroughTheatre && FParse::Param(FCommandLine::Get(),TEXT("JinCiLianquPrint"));
-        const int Frames=TakePrint ? 1330 : ThroughTheatre ? 1150 : PoolReturn ? 640 : WaterReturn ? 600 : 800;
+        const bool TryLock=TakePrint && FParse::Param(FCommandLine::Get(),TEXT("JinCiTingluLock"));
+        const bool StoneStudy=PoolReturn && FParse::Param(FCommandLine::Get(),TEXT("JinCiShiluStudy"));
+        const bool SealStudy=StoneStudy && TakePrint;
+        const int Frames=SealStudy ? 1620 : TakePrint ? 1330 : ThroughTheatre ? 1150 : PoolReturn ? 640 : WaterReturn ? 600 : 800;
         const bool Timed=FParse::Param(FCommandLine::Get(),TEXT("csvGpuStats"));
         const bool Shots=!Timed && !FParse::Param(FCommandLine::Get(),TEXT("nullrhi"));
         auto* PC=CastChecked<APlayerController>(Controller);
@@ -8987,7 +8993,28 @@ void ACourtRunner::TakeProof(float Dt)
                 Key(EKeys::E,960,961);
                 Key(EKeys::E,993,994);
                 Key(EKeys::A,1010,1038);
-                Key(EKeys::S,1060,1283);
+                if (SealStudy)
+                {
+                    Key(EKeys::S,1060,1117);
+                    Key(EKeys::F,1130,1131);
+                    Key(EKeys::LeftMouseButton,1140,1141);
+                    Key(EKeys::F,1152,1153);
+                    Key(EKeys::F,1156,1157);
+                    Key(EKeys::W,1160,1178);
+                    Key(EKeys::LeftMouseButton,1200,1201);
+                    Key(EKeys::RightMouseButton,1262,1263);
+                    Key(EKeys::D,1287,1298);
+                    Key(EKeys::LeftShift,1289,1290);
+                    Key(EKeys::A,1345,1363);
+                    Key(EKeys::S,1385,1572);
+                }
+                else Key(EKeys::S,1060,1283);
+                if (TryLock)
+                {
+                    Key(EKeys::F,1056,1057);
+                    Key(EKeys::F,1100,1101);
+                    Key(EKeys::F,1106,1107);
+                }
             }
             else Key(Reverse ? EKeys::S : EKeys::W,470,ThroughTheatre ? 1096 : WestPool ? 552 : 605);
         }
@@ -9016,7 +9043,20 @@ void ACourtRunner::TakeProof(float Dt)
         UE_LOG(LogTemp,Display,TEXT("JC_JINGLANG_RUN i=%d x=%.2f y=%.2f z=%.2f yaw=%.2f pitch=%.2f near=%d rub=%d pages=%d clues=%d goal=[%s] tip=[%s]"),
             I,P.X,P.Y,P.Z,Angle.Yaw,Angle.Pitch,NearPage(),int(Nearby()==Action::Rubbing),
             Intro.Rubbings,Intro.Clues,*ApproachGoal(),Tip ? Tip : TEXT(""));
-        if (Shots)
+        if (TakePrint && FParse::Param(FCommandLine::Get(),TEXT("JinCiTingluStudy")) &&
+            FVector::Dist2D(P,River::Paper)<780.)
+            UE_LOG(LogTemp,Display,TEXT("JC_TINGLU_PAPER i=%d aim=%d locked=%d lessons=%d tip=[%s]"),
+                I,ChooseBell(850),Locked,Intro.Lessons,*PaperTip());
+        if (SealStudy && I>=1120 && I<1330)
+            UE_LOG(LogTemp,Display,TEXT("JC_SHILU_SEAL i=%d locked=%d gap=%d lessons=%d motion=%d aim=%d breath=%.2f warning=%.3f tip=[%s]"),
+                I,Locked,SealGap(),Intro.Lessons,int(Spirit.Motion),Spirit.Aim,Spirit.Breath,Intro.Warning,*PaperTip());
+        // Use the same continuous movement, retaining short runs and fixed
+        // reference frames instead of writing another full pair of movies.
+        const bool KeepFrame=SealStudy ? ((I>=1120 && I<1330 && I%3==0) ||
+            I==1141 || I==1153 || I==1157 || I==1201 || I==1262 || I==1380 || I==1480 || I==1610) :
+            (I==35 || I==65 || (I>=84 && I<=102) || I==130 || I==163 || I==175 || I==210 ||
+             I==260 || I==290 || I==330 || I==350 || I==365 || I==383 || I==460 || I==515 || I==615);
+        if (Shots && (!StoneStudy || KeepFrame))
             FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/(PoolReturn ? TEXT("Chiwen") : WaterReturn ? TEXT("Lianguang") : TEXT("Jinglang"))/
                 FString::Printf(TEXT("Walk_%04d.png"),I),false,false);
         if (I==Frames-1)
@@ -11157,12 +11197,11 @@ void ACourtHUD::DrawHUD()
             const float Y=Side ? (Low ? 144 : 114) : 24;
             const float Width=Side ? 357 : 390;
             const float Label=Side ? X+21 : W*.5f;
-            const bool Relock=(Book.Hint()==1 || Book.Hint()==2) && R->Locked!=23 && Book.Warning<=0;
             const bool Pulse=Book.Warning>0;
             Box(X,Y,Width,Side && !Pulse ? 79 : 92,Ink);
             if (Side) Box(X+Width-3,Y,3,Pulse ? 92 : 79,Pulse ? Jade : Gold);
             Text(R->Locked==23 ? TEXT("水镜纸偶   /   已锁定") : TEXT("水 镜 纸 偶"),Label,Y+9,Gold,1.24f,!Side);
-            Text(Relock ? TEXT("按 F 重新锁定，接着试印") : River::Tips[Book.Hint()],Label,Y+43,Paper,1.14f,!Side);
+            Text(R->PaperTip(),Label,Y+43,Paper,1.14f,!Side);
             if (Pulse) Gauge(X+(Side ? 21 : 39),Y+74,Side ? Width-42 : 312,Book.Warning/Book.Duration,Jade);
         }
         const bool AtCanal=!R->Pad.UsingPad && !R->WalkIn->CrossingHint(At,R->GetControlRotation().Yaw).IsEmpty();

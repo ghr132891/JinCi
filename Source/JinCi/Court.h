@@ -309,6 +309,8 @@ private:
     void LessonStep(float Dt,bool Hit);
     void WalkTest(float Dt);
     bool VerifyPriorJournals() const;
+    bool PractisingOnReturn() const;
+    FString PaperTip() const;
     const TCHAR* YardHint(bool Detail) const;
     FString ApproachGoal() const;
     UPROPERTY()

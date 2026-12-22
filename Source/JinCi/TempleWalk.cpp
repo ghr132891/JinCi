@@ -1181,6 +1181,13 @@ void ATempleWalk::Build()
                 ++Aligned;
         UE_LOG(LogTemp,Display,TEXT("JC_TAIGEN_ANCHORS materials=%d"),Aligned);
     }
+    if (Style.Shilu && Style.Taigen && CourtMaterial)
+    {
+        // The copy retains Taigen's ground mask and all three limestone samples.
+        auto* Flags=LoadObject<UMaterialInterface>(nullptr,
+            TEXT("/Game/Shilu/M_ShiluCourt.M_ShiluCourt"),nullptr,LOAD_NoWarn);
+        if (Flags) CourtMaterial=Flags;
+    }
     const bool Paved=RoadMaterial && CourtMaterial;
     int Slabs=0, Strips=0;
     const bool Edging=Paved && Style.Chentong && Inlay;
@@ -2134,6 +2141,9 @@ void ATempleWalk::Build()
         if (I/TintCount==Shades) Mesh->SetMaterial(2,Surfaces[Flame]);
         Mesh->AddInstances(Group,false,false,false);
 #if !UE_BUILD_SHIPPING
+        if (I%TintCount==CourtStone)
+            UE_LOG(LogTemp,Display,TEXT("JC_SHILU court=%s count=%d bound=%d"),
+                *GetNameSafe(CourtMaterial),Mesh->GetInstanceCount(),int(Mesh->GetMaterial(0)==CourtMaterial));
         if (I%TintCount==WornBrass || I%TintCount==InkStone)
             UE_LOG(LogTemp,Display,TEXT("JC_WENJIN part=%s count=%d material=%s collision=%d"),
                 I%TintCount==InkStone ? TEXT("tablet") : Type==Block ? TEXT("rim") : TEXT("glyph"),

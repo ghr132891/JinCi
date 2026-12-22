@@ -25,7 +25,7 @@ namespace JinCi::Xianbian
         }
 
         void Advance(double X,double Y,double RingX,bool FollowGate=false,bool Collected=false,bool PoolGuide=false,
-                     bool KeepReturn=false)
+                     bool KeepReturn=false,bool Practising=false)
         {
             if (!Active) return;
             if (X<West) West=X;
@@ -49,6 +49,13 @@ namespace JinCi::Xianbian
             // from the north rim. Hand off before the first channel hint.
             if (FollowGate && PrintX!=0. && (Gateward || X<PrintX-150. || (Collected && X<=PrintX+100.)))
             {
+                // Closing the seal gap while targeting the puppet is part
+                // of the visit. On release measure a reversal from here.
+                if (Practising && Gateward && X<=PrintX-150.)
+                {
+                    West=X;
+                    Rejoined=true;
+                }
                 Gateward=true;
                 if (X< -23600. || X>West+150. || std::abs(Y)>810. || (X<PrintX-800. && std::abs(Y)>380.))
                     Active=false;

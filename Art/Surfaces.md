@@ -2,6 +2,48 @@
 
 打开 `/Game/Maps/L_JinCi_Surface`。在内容浏览器的 `Courtyard` 下查看 Geometry、Materials、Textures。材质和贴图均已存入 UE 资源包，试玩不需要 Blender、Python 或 Saved 中的缓存。原始白盒、第一版建筑地图和展示用 .blend 与 .glb 保持原样。
 
+## 1.272 石露 · 侧道石面与池边反光
+
+沿用[青阶的石板尺度](#159-青阶--山门至南北两院)和[晋祠水系的取景依据](Detail.md#实景依据与关卡取舍)。从献殿回到水镜台，石灯附近的侧道和长池连成一条亮带。石露让侧面铺地的高光散开，水面仍保留原来的反光，树根下的湿痕和暗缝以苔根的遮罩定位。
+
+[生成脚本](../Tools/shilu_court.py)从苔根的庭院材质复制出 [M_ShiluCourt](../Content/Shilu/M_ShiluCourt.uasset)。改变石板交界处的错动与破边，按原有矿物纹理变化缝宽。把湿处最低粗糙度从 0.31 提高至 0.48，增强细小凹凸。保留同一张树根遮罩和三处石灰岩纹理采样。共用一个材质的六块地坪一并更新，七列中轴石道的 1,834 块石板、池水、灯光和支撑体沿用原版。
+
+[前院](../Source/JinCi/TempleWalk.cpp)优先使用新材质，资源缺失则回到苔根。开发版用 `-JinCiOldShilu` 同时复原原版铺石和纸偶练习。项目已包含资源。下面的命令只核验现有资源，需要在缺少副本的工作树中创建时才加 `-JinCiShiluApply`。
+
+```sh
+E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+  -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail \
+  -run=pythonscript -script="$PWD/Tools/shilu_court.py" \
+  -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+```
+
+### 石露复测
+
+沿用 UE 5.9 Mac Development 和安装 NumPy、Pillow 的 Python。两岸各跑 640 帧，留下移动中的连续 19 帧及岔路、池边和回望等机位。另一路取卷、施印并走到第三渠，保留按键和动作前后的关键帧。计时组关闭截图。
+
+```sh
+bash Tools/jinci.sh build
+tag="Stone$(date +%Y%m%d%H%M%S)"
+for mode in keys views timing rubbing; do
+  bash Tools/quanan_study.sh --shilu "${tag}_$mode" "$mode" || break
+  python3 -B Tools/shilu_check.py "Saved/Shilu/${tag}_$mode" "$mode" || break
+done
+```
+
+在 1280 × 800 下统计截图的 RGB 通道均值，亮度范围 0–255。第 84–102 帧右侧铺地的亮度 P95 从 206 降至 200。第 175 帧石灯左侧区域（x 910–1089，y 416–509）高于 220 的像素占比从 5.02% 降至 0.07%。第 350 帧北池中段的均值从 73.390 变为 73.396，南池两版都是 87.577。这些数值仅描述所选区域。
+
+北岸每轮取 700 帧，对齐行走轨迹，以下为总帧时 P95，单位为毫秒。
+
+| 路段 | 汀麓一 | 石露一 | 石露二 | 汀麓二 |
+| --- | ---: | ---: | ---: | ---: |
+| 献殿岔路 40–163 帧 | 18.64 | 18.55 | 18.65 | 18.56 |
+| 靠近池岸 305–361 帧 | 16.56 | 16.62 | 16.70 | 16.44 |
+| 池边转身 362–416 帧 | 16.32 | 16.01 | 16.56 | 16.04 |
+| 石道行走 35–604 帧 | 17.74 | 17.66 | 17.67 | 17.73 |
+
+石道行走开销相近，池岸两次略高，岔路的 P95 仍超过每秒 60 帧所需的 16.67 毫秒。
+
 ## 1.270 莲曲 · 长池睡莲与拓印
 
 沿用[晋祠水系取景依据](Detail.md#实景依据与关卡取舍)。中轴长池和睡莲布置是游戏里的取舍。原来每座长池五丛花沿长边等距排开，转身面对池岸时很容易看出重复。这一版在四座长池分别留下不同大小的空水面，让树影和台门倒影从花丛之间露出来。
