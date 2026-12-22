@@ -7,9 +7,11 @@ frames=270
 limit=23
 bench=Zhijin
 point=fork
-if [[ ${1:-} == --taibai ]]; then
+if [[ ${1:-} == --taibai || ${1:-} == --lingcui || ${1:-} == --longchu ]]; then
     edition=Taibai
+    if [[ $1 == --lingcui ]]; then edition=Lingcui; fi
     frames=330
+    if [[ $1 == --longchu ]]; then edition=Longchu; frames=300; fi
     bench=Linglan
     point=upper
     shift
@@ -62,7 +64,7 @@ elif [[ ${1:-} == --xiejie ]]; then
     shift
 fi
 [[ $# == 2 && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ && ($2 == archive || $2 == views || $2 == timing || ( $edition == Liangyin && $2 == dodge ) || ( $edition != Guilian && $2 == keys )) ]] ||
-    { echo 'Usage: bash Tools/guilian_study.sh [--lanlian|--xiejie|--linglan|--yuling|--chuishou|--lingxi|--liangyin|--taibai] NEW_LABEL archive|views|timing|keys|dodge|silk'; exit 2; }
+    { echo 'Usage: bash Tools/guilian_study.sh [--lanlian|--xiejie|--linglan|--yuling|--chuishou|--lingxi|--liangyin|--taibai|--lingcui|--longchu] NEW_LABEL archive|views|timing|keys|dodge|silk'; exit 2; }
 base="Saved/$edition/$1"
 mkdir -p "Saved/$edition"
 mkdir "$base"
@@ -70,7 +72,10 @@ ed="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}/Binaries/Mac/UnrealEdit
 case "$2" in
     archive) runs=(Write Resume); token=$(uuidgen) ;;
     timing) runs=(Base01 New02 New03 Base04) ;;
-    keys|dodge) runs=("$2") ;;
+    keys|dodge)
+        runs=("$2")
+        if [[ $edition == Lingcui ]]; then runs+=(recover); fi
+        if [[ $edition == Longchu ]]; then runs+=(valve); fi ;;
     views) runs=(after before) ;;
 esac
 for run in "${runs[@]}"; do
@@ -81,7 +86,7 @@ for run in "${runs[@]}"; do
               -csvCaptureFrames=220 -csvCompression=0 -ExitAfterCsvProfiling)
         if [[ $run == Base* ]]; then args+=("-JinCiOld$edition"); fi
     elif [[ $2 == keys || $2 == dodge ]]; then
-        args=(-JinCiProof -JinCiGuilianStudy "-JinCi${edition}Keys" "-UserDir=$base/keys" -nullrhi -fps=30)
+        args=(-JinCiProof -JinCiGuilianStudy "-JinCi${edition}Keys" "-UserDir=$base/$run" -nullrhi -fps=30)
     elif [[ $2 == archive ]]; then
         args=(-nullrhi -JinCiTest "-JinCiArchive=$token" -JinCiGuilianArchive "-JinCi$run" "-UserDir=$base/book" -fps=60)
     else
@@ -94,7 +99,14 @@ for run in "${runs[@]}"; do
     if [[ $edition == Lanlian ]]; then
         if [[ $2 == keys || $2 == views ]]; then args+=(-JinCiLanlianStudy); fi
         args+=(-JinCiOldXiejie)
-    elif [[ $edition == Taibai ]]; then
+    elif [[ $edition == Longchu ]]; then
+        if [[ $2 == keys || $2 == views ]]; then args+=(-JinCiTaibaiStudy -JinCiLongchuStudy); fi
+        if [[ $2 == keys ]]; then args+=(-JinCiChuishouKeys); fi
+        if [[ $run == valve ]]; then args+=(-JinCiLongchuValve); fi
+    elif [[ $edition == Taibai || $edition == Lingcui ]]; then
+        if [[ $edition == Lingcui ]]; then args+=(-JinCiOldLongchu); fi
+        if [[ $edition == Taibai ]]; then args+=(-JinCiOldLingcui); fi
+        if [[ $run == recover ]]; then args+=(-JinCiLingcuiReturn); frames=410; fi
         if [[ $2 == keys || $2 == views ]]; then args+=(-JinCiTaibaiStudy); fi
         if [[ $2 == keys ]]; then args+=(-JinCiChuishouKeys); fi
     elif [[ $edition == Liangyin ]]; then
@@ -129,7 +141,7 @@ for run in "${runs[@]}"; do
         New*|Base*) grep -q "JC_BENCH point=$point open=1 input=0 save=0" "$log" ;;
         Write) grep -q 'JC_GUILIAN_WRITE lower=0 manual=1 auto=2' "$log" ;;
         Resume) grep -q 'JC_GUILIAN_RESUME manual=1 auto=2 retry=1' "$log" ;;
-        *) if [[ $edition == Chuishou || $edition == Lingxi || $edition == Liangyin || $edition == Taibai ]]; then
+        *) if [[ $edition == Chuishou || $edition == Lingxi || $edition == Liangyin || $edition == Taibai || $edition == Lingcui || $edition == Longchu ]]; then
                grep -q "JC_CHUISHOU_END frames=$frames " "$log"
            elif [[ $edition == Linglan || $edition == Yuling ]]; then
                grep -q "JC_LINGLAN_END frames=$frames " "$log"

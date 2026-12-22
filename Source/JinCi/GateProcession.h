@@ -20,7 +20,7 @@ public:
     AGateProcession();
     void Build();
     bool Ready() const;
-    void Refresh(const JinCi::GateWatch& Watch,float Time,bool Shown,bool Sluice);
+    void Refresh(const JinCi::GateWatch& Watch,float Time,bool Shown,bool Sluice,bool Solved);
 private:
     UPROPERTY()
     TArray<TObjectPtr<UStaticMesh>> Shapes;

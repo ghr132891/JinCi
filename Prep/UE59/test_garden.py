@@ -1106,6 +1106,11 @@ class GardenTest(unittest.TestCase):
         check.inspect_outer_crowns("both",west+east,True,east=True)
         layered=east.replace("SM_Dongbai_", "SM_Cengbai_")
         check.inspect_outer_crowns("ridge",west+layered,True,east=True,cengbai=True)
+        front=layered.replace("SM_Cengbai_Ridge_E1","SM_Lingcui_Ridge_E1")
+        check.inspect_outer_crowns("front",west+front,True,east=True,cengbai=True)
+        for bad in (front+"-JinCiOldLingcui",front.replace("SM_Cengbai_","SM_Lingcui_"),front+front):
+            with self.assertRaises(ValueError):
+                check.inspect_outer_crowns("front",west+bad,True,east=True,cengbai=True)
         for bad in (east,layered.replace("SM_Cengbai_", "SM_Dongbai_",1),
                     layered.replace("shadow=0","shadow=1",1),layered.replace("collision=0","collision=1",1),
                     layered.replace("M_BaixiTips","M_Bark",1)):

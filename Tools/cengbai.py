@@ -6,7 +6,7 @@ from mathutils import Vector as V
 import grove_source as g
 
 
-def spray(mesh, face, distant, upper):
+def spray(mesh, face, distant, upper, terrace=False):
     start = g.starts[face]
     ids = g.loops[start:start+8]
     a, b, c, d = (V(g.points[ids[i]]) for i in (0,3,5,6))
@@ -23,6 +23,17 @@ def spray(mesh, face, distant, upper):
     base = V(g.colors[start,:3])
     tint = V((rand(.88,1.06),rand(.93,1.07),rand(.95,1.16)))
     rgb = V([s*t for s,t in zip(base,tint)])
+    roll_offset = 0.
+    if terrace:
+        # Coherent shadow pockets within a bough, with a few yellow-green
+        # outer shoots. Keep the parent joint and wind weights fixed.
+        turn = Random(8039+int(face)).uniform
+        light = .5+.5*cos(.006*root.x-.011*root.y+.009*root.z)
+        value = (.46+.32*light)*turn(.90,1.08)
+        rgb = V((rgb.x*value*(.61+.23*light), rgb.y*value,
+                 rgb.z*value*(1.59-.27*light)))
+        span *= turn(.67,.87)
+        roll_offset = turn(-.64,.64)
     verts, uv, colors, faces = [], [], [], []
 
     def point(pos, st, gain, weight):
@@ -41,6 +52,10 @@ def spray(mesh, face, distant, upper):
         bend = rand(.054,.15)*chord.length
         curl = rand(-.19,.19)*width
         drop = rand(.135,.231)*width
+        if terrace:
+            drop *= 1.32
+            curl *= 1.27
+            bend *= 1.19
         rows = ((.44,.49),) if distant or short else ((.34,.46),(.67,.40))
         for t, half in rows:
             center = origin+chord*t+up*(bend*sin(t*3.14159))+side*(curl*t*t)
@@ -65,13 +80,15 @@ def spray(mesh, face, distant, upper):
 
     # Match the original wooden fork. All side shoots start exactly on the
     # bent spine and inherit the movement weight at that point.
-    joints = fold(root,0.,axis,span*rand(.47,.64),w,rand(-.77,.77),1.)
+    joints = fold(root,0.,axis,span*rand(.47,.64),w,rand(-.77,.77)+roll_offset,1.)
     handed = 1 if rand(-1,1)>0 else -1
     sparse = distant and not upper
     for i in range(1 if sparse else 2):
         sign = handed if not i else -handed
         anchor = joints[min(i,len(joints)-1)]
         branch = (f*rand(.46,.92)+w*(sign*rand(.46,.95))+n*rand(-.51,.61)).normalized()
+        if terrace:
+            branch = (branch+n*sign*turn(.18,.53)).normalized()
         length = axis.length*(rand(.61,.84) if not i or distant else rand(.42,.63))
         lateral = (w*.61+n*sign*rand(.45,.98)).normalized()
         width = min(length*.93,span*rand(.35,.49))

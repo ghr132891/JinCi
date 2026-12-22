@@ -79,17 +79,19 @@ def distant(mesh,face):
                                              (1.18,1),(.92,.48),(1.01,.48),(1.23,.94))])
 
 
-def build(key,pieces,mesh,wood,sprout,yinlin=False,cengbai=False):
+def build(key,pieces,mesh,wood,sprout,yinlin=False,cengbai=False,lingcui=False):
     if cengbai:
         from cengbai import spray
     reference_heights=[]
     east=key.startswith('Ridge_E')
     ranges=[]
-    back=0
+    back=front=0
     for p,q,_ in pieces:
         x,y,_=g.points[p.start:p.start+9].mean(axis=0)
         far=east and (x>8000 or abs(y)>6000)
         back+=int(far)
+        terrace=lingcui and key=='Ridge_E1' and not far and 1000<=-y<=4600
+        front+=int(terrace)
         # Use the previous crown height for the lean transform so the
         # trunk and woody forks stay fixed when only leaf geometry changes.
         reference=type(mesh)() if cengbai else mesh
@@ -110,10 +112,13 @@ def build(key,pieces,mesh,wood,sprout,yinlin=False,cengbai=False):
                 else:
                     sprout(reference,None,face,layered=j>=33)
                 if cengbai:
-                    spray(mesh,face,far,j>=33)
+                    spray(mesh,face,far,j>=33,terrace)
         reference_heights.append(np.float32(max(v[2] for v in reference.verts)) if cengbai else None)
         tree=slice(offset,len(mesh.verts))
         ranges.append((tree,None,None))
+    # The southern tile consumes the previous random sequence used for the
+    # reference crown heights. Keep it out of this single-asset export.
+    if lingcui and key=='Ridge_E0': return {}
     xyz=np.asarray(mesh.verts,dtype=np.float32)
     before=[xyz[s.start:s.start+9].copy() for s,_,_ in ranges]
     shapes=[crown(xyz[s],p.start,h) for (s,_,_),(p,_,_),h in zip(ranges,pieces,reference_heights)]
@@ -135,6 +140,10 @@ def build(key,pieces,mesh,wood,sprout,yinlin=False,cengbai=False):
         from yinlin import trim
         name='SM_Yinlin_'+key
         return trim(name,mesh,indices,counts,expected,len(pieces))
+    if lingcui:
+        assert cengbai and key=='Ridge_E1' and front==7 and len(pieces)==31
+        name='SM_Lingcui_Ridge_E1'
+        print('JC_LINGCUI_BAKE trees',len(pieces),'reshaped',front,'sprays',front*153)
     count=mesh.export(name,False)
     assert count==expected,(count,expected)
     ue=xyz*(1,-1,1)

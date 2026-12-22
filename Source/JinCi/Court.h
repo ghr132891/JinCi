@@ -190,6 +190,10 @@ private:
     void InstallWindSigns(FVector SouthEye,FVector UpperEye);
     TWeakObjectPtr<UPrimitiveComponent> BridgeInlays;
     void InstallBridgeInlays();
+    void InstallLongchu(FVector Foot);
+    void RefreshLongchu(bool Visible);
+    TWeakObjectPtr<UPrimitiveComponent> PillarBase,PillarLocks,PillarSeal;
+    float PillarStart=-1.f,PillarTurn=-1.f;
     void InstallYuling();
     void RefreshYuling(bool Show);
     void RingYuling();

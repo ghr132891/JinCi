@@ -2217,3 +2217,201 @@ void ARafterGallery::WeaveSashes()
     }
     UE_LOG(LogTemp,Display,TEXT("JC_CHUISHOU pairs=3 triangles=%d invalid=%d collision=%d"),Triangles,Bad,Blocking);
 }
+
+// A shallow chased casting seated just above the deck boards. The original
+// three marker cylinders stay in the map and are hidden only as a complete set.
+void ACourtRunner::InstallLongchu(FVector Foot)
+{
+    using namespace WindEye;
+    UStaticMeshComponent* Old[3]={};
+    const double Z[]={0.,6.,10.},D[]={3.30,2.90,2.48};
+    for (TActorIterator<AStaticMeshActor> It(GetWorld());It;++It)
+    {
+        auto* Part=It->GetStaticMeshComponent();
+        if (!Part || !Part->GetStaticMesh() || !Part->IsVisible() ||
+            Part->GetCollisionEnabled()!=ECollisionEnabled::NoCollision ||
+            Part->GetStaticMesh()->GetPathName()!=TEXT("/Engine/BasicShapes/Cylinder.Cylinder")) continue;
+        const FVector P=It->GetActorLocation()-Foot;
+        if (P.SizeSquared2D()>.01) continue;
+        for (int I=0;I<3;++I)
+            if (FMath::Abs(P.Z-Z[I])<.1 && It->GetActorScale3D().Equals({D[I],D[I],I ? .08 : .12},.001))
+            {
+                if (Old[I]) return;
+                Old[I]=Part;
+            }
+    }
+    auto* Finish=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Fengsui/M_Fengsui.M_Fengsui"));
+    if (!Finish || !Old[0] || !Old[1] || !Old[2]) return;
+    FWeave Base,Keys,Seal;
+    const FLinearColor Ink(.025,.034,.028),Verdigris(.035,.135,.108),Bronze(.272,.118,.041),
+        Rim(.61,.328,.104),Jade(.042,.399,.308),Ivory(.64,.532,.265);
+    Base.Band(163.,2.,161.,4.7,Ink,0);
+    Base.Band(159.,5.1,161.,4.7,Bronze,38);
+    Base.Band(156.,5.8,159.,5.1,Rim,76);
+    Base.Band(142.,5.1,156.,5.8,Verdigris,38);
+    Base.Band(140.,5.7,142.,5.1,Bronze,76);
+    Base.Band(137.,5.7,140.,5.7,Rim,76);
+    Base.Band(134.,4.5,137.,5.7,Ink,0);
+    Base.Band(65.,4.6,134.,4.5,Ink,0);
+    Base.Band(62.,5.5,65.,4.6,Bronze,76);
+    Base.Band(58.,5.8,62.,5.5,Rim,76);
+    Base.Band(54.,4.6,58.,5.8,Verdigris,38);
+    Base.Band(.1,4.6,54.,4.6,Ink,0);
+
+    auto Stud=[&](FWeave& G,FVector At,double Radius,double Rise,FLinearColor Dye,uint8 Kind)
+    {
+        G.Grid(3,10,[&](double U,double V){
+            const auto P=At+Rad(Circle*V)*(.05+U*Radius)+Up*(Rise*(1.-U*U));
+            G.Put(P,Dye*(1.05f-.28f*float(U)),Kind,{P.X/43.,P.Y/43.});
+        });
+    };
+    // Three locks are spaced between the three pairs of rim fasteners.
+    for (int I=0;I<24;++I)
+    {
+        const double A=Circle*I/24.;
+        if (I%8==0)
+        {
+            for (int Layer=0;Layer<3;++Layer)
+            {
+                auto& G=Layer==2 ? Keys : Base;
+                G.Grid(6,4,[&](double U,double V){
+                    const double H=.12+.88*FMath::Sin(UE_DOUBLE_PI*U);
+                    const double W=(2.*V-1.)*H*(.11-Layer*.022);
+                    auto P=Rad(A+W)*(139.+Layer*2.+U*(21.-Layer*4.));
+                    P.Z=5.76+Layer*.33+H*(.3+.38*FMath::Sin(UE_DOUBLE_PI*V));
+                    G.Put(P,Layer==2 ? Jade : Layer ? Ink : Rim,Layer==2 ? 112 : 76,{U,V});
+                });
+            }
+        }
+        else if (!(I%4)) Stud(Base,Rad(A)*149.+Up*5.5,3.6,1.35,Rim,76);
+        else
+        {
+            Base.Grid(3,4,[&](double U,double V){
+                const double T=FMath::Sin(UE_DOUBLE_PI*U);
+                auto P=Rad(A+(V-.5)*(.038+.13*T)+.053*U)*(144.+10.*U);
+                P.Z=5.62+.61*T*FMath::Sin(UE_DOUBLE_PI*V);
+                Base.Put(P,Bronze,76,{U,V});
+            });
+        }
+    }
+
+    // The relief narrows from the brow to the tail. Offset the spine and
+    // overlap the rows of scales so the highlights follow the coil.
+    auto Radius=[](double T){ return 97.+10.*FMath::Sin(T*Circle*2.-.74); };
+    auto Width=[](double T){ return 3.+18.*FMath::Sqrt(1.-T); };
+    auto Coil=[&](double T,double R){
+        auto P=Rad(.38+5.44*T)*(Radius(T)+Width(T)*R);
+        P.Z=4.72+(1.-T*.52)*(1.-R*R)*2.15;
+        return P;
+    };
+    Base.Grid(8,96,[&](double U,double V){
+        const auto P=Coil(V,2.*U-1.);
+        Base.Put(P,Verdigris,38,{P.X/96.,P.Y/96.});
+    });
+    for (int J=0;J<44;++J)
+    for (int Side:{-1,1})
+    {
+        Base.Grid(3,4,[&](double U,double V){
+            const double T=(J+.35+V*.72+.47*U+.27*FMath::Sin(UE_DOUBLE_PI*U))/45.;
+            auto P=Coil(T,Side*(.03+.92*U));
+            P.Z+=.14+.55*FMath::Sin(UE_DOUBLE_PI*V);
+            const float Wear=.64f+.25f*float(FMath::Cos(13.5*J+Side))+.11f*float(U);
+            Base.Put(P,(V==0. ? Rim : Bronze)*Wear,76,{P.X/48.,P.Y/48.});
+        });
+    }
+    const auto Brow=Rad(.32)*92.;
+    Stud(Base,Brow+Up*4.8,23.,2.4,Verdigris,38);
+    // Chased scrolls use a raised centre and taper to a fine point.
+    auto Trace=[&](FVector A,FVector B,FVector C,double Wide,FLinearColor Tone)
+    {
+        Base.Grid(3,12,[&](double U,double V){
+            const double T=1.-V;
+            const auto Tangent=((B-A)*T+(C-B)*V).GetSafeNormal2D();
+            const auto Across=FVector::CrossProduct(Tangent,Up);
+            auto P=Brow+A*T*T+B*2.*T*V+C*V*V+Across*((U-.5)*Wide*(.13+T));
+            P.Z+=.36*FMath::Sin(UE_DOUBLE_PI*U);
+            Base.Put(P,Tone*float(.72+.28*FMath::Sin(UE_DOUBLE_PI*U)),76,{P.X/51.,P.Y/51.});
+        });
+    };
+    Base.Grid(8,10,[&](double U,double V){
+        const double W=2.*U-1.;
+        auto P=Brow+FVector(W*(7.+3.*FMath::Cos(V*Circle)), -8.-30.*V+4.*W*W,
+            6.94+.76*(1.-W*W)-1.33*V+.49*FMath::Cos(V*Circle));
+        Base.Put(P,FMath::Abs(W)>.74 ? Rim : Bronze,76,{P.X/46.,P.Y/46.});
+    });
+    for (int Side:{-1,1})
+    {
+        auto L=[&](double X,double Y,double H){ return FVector(Side*X,Y,H); };
+        const auto Eye=Brow+L(11.,-6.,6.8);
+        Stud(Base,Eye,4.8,.64,Rim,76);
+        Stud(Base,Eye+Up*.66,3.1,.53,Jade,112);
+        Stud(Base,Eye+Up*1.21,1.23,.28,Ink,0);
+        Trace(L(4,-5,7.7),L(14,7,7.6),L(24,-2,6.4),4.5,Rim);
+        Trace(L(7,4,7.2),L(33,14,6.9),L(17,48,6.6),6.8,Rim);
+        Trace(L(20,17,7.3),L(32,20,7.3),L(31,33,6.2),3.6,Ivory);
+        Trace(L(9,-11,7.),L(28,-24,6.4),L(26,7,6.8),5.7,Verdigris);
+        Trace(L(8,-13,7.1),L(15,-31,6.8),L(22,-21,6.5),3.2,Rim);
+        Trace(L(5,-30,7.1),L(24,-22,6.7),L(19,-49,6.3),3.6,Rim);
+        Trace(L(19,-48,6.3),L(12,-72,5.9),L(25,-68,5.6),1.92,Ivory);
+        Trace(L(3,-35,7.1),L(10,-41,6.9),L(5,-53,6.4),3.5,Bronze);
+        Trace(L(2,-29,7.2),L(8,-26,7.3),L(6,-33,7.2),2.,Ink);
+    }
+
+    // The triangular key turns a sixth of a revolution when the pillar seats.
+    Seal.Band(.1,5.5,21.,5.5,Bronze,76);
+    Seal.Band(21.,5.5,24.,6.2,Rim,76);
+    Seal.Band(24.,6.2,50.,5.1,Verdigris,38);
+    Seal.Band(50.,5.1,53.,4.9,Bronze,76);
+    Stud(Seal,Up*5.6,15.,1.6,Jade,112);
+    for (int I=0;I<3;++I)
+        Seal.Grid(5,4,[&](double U,double V){
+            auto P=Rad(I*Circle/3.+(V-.5)*(.12+.9*(1.-U)))*(25.+24.*U);
+            P.Z=6.27-.54*U+.6*FMath::Sin(UE_DOUBLE_PI*V);
+            Seal.Put(P,Rim,76,{P.X/46.,P.Y/46.});
+        });
+
+    for (const auto* G:{&Base,&Keys,&Seal})
+        for (const auto& Vertex:G->S.ProcVertexBuffer)
+            if (Vertex.Position.ContainsNaN() || Vertex.Position.Z>8.8 ||
+                !Vertex.Normal.IsNormalized() || !Vertex.Tangent.TangentX.IsNormalized()) return;
+    auto Mount=[&](FWeave& G)
+    {
+        auto* Part=NewObject<UProceduralMeshComponent>(this);
+        Part->SetupAttachment(RootComponent);
+        Part->SetAbsolute(true,true,true);
+        Part->SetMobility(EComponentMobility::Movable);
+        Part->SetWorldLocation(Foot);
+        Part->SetVisibility(false);
+        Part->SetCanEverAffectNavigation(false);
+        Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Part->SetGenerateOverlapEvents(false);
+        Part->SetCastShadow(false);
+        Part->SetMaterial(0,Finish);
+        Part->SetProcMeshSection(0,G.S);
+        Part->RegisterComponent();
+        return Part;
+    };
+    PillarBase=Mount(Base);
+    PillarLocks=Mount(Keys);
+    PillarSeal=Mount(Seal);
+    for(auto* Disc:Old) Disc->SetVisibility(false);
+    UE_LOG(LogTemp,Display,TEXT("JC_LONGCHU base=%d keys=%d seal=%d old=3 collision=%d"),
+        Base.S.ProcIndexBuffer.Num()/3,Keys.S.ProcIndexBuffer.Num()/3,Seal.S.ProcIndexBuffer.Num()/3,
+        int(PillarBase->GetCollisionEnabled())+int(PillarLocks->GetCollisionEnabled())+int(PillarSeal->GetCollisionEnabled()));
+}
+
+void ACourtRunner::RefreshLongchu(bool Visible)
+{
+    auto Show=[](UPrimitiveComponent* Part,bool On){
+        if (Part->IsVisible()!=On) Part->SetVisibility(On);
+    };
+    Show(PillarBase.Get(),Visible);
+    Show(PillarSeal.Get(),Visible);
+    Show(PillarLocks.Get(),Visible && Crown.Won());
+    const float Turn=Progress.PillarReady ? FMath::SmoothStep(0.f,.64f,Time-PillarStart) : 0.f;
+    if (PillarTurn!=Turn)
+    {
+        PillarTurn=Turn;
+        PillarSeal->SetWorldRotation(FRotator(0.,Turn*60.,0.));
+    }
+}

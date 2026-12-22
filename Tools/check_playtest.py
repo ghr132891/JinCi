@@ -755,6 +755,9 @@ def inspect_outer_crowns(name,log,enabled,*,east=False,yinlin=False,travel=False
     rows=re.findall(r"\bJC_YINLIN [^\r\n]+",log)
     require(sorted(rows)==(low if yinlin else []) and (east or not yinlin),f"{name} 低枝分区、投影或碰撞异常")
     ridge=[f"JC_DONGBAI mesh=SM_{series}_Ridge_E{i} tips=M_BaixiTips shadow=0 collision=0" for i in range(2)]
+    if 'JC_DONGBAI mesh=SM_Lingcui_Ridge_E1 ' in log:
+        require(cengbai and '-JinCiOldLingcui' not in log,f"{name} 东岭前排版本不符")
+        ridge[1]=ridge[1].replace("SM_Cengbai_","SM_Lingcui_")
     rows=re.findall(r"\bJC_DONGBAI [^\r\n]+",log)
     require(sorted(rows)==(ridge if east else []),f"{name} 殿后柏林分区、材质、投影或碰撞异常")
 

@@ -16,7 +16,7 @@ def _direction(az, pitch):
     return Vector((cos(az)*cos(pitch), sin(az)*cos(pitch), sin(pitch)))
 
 
-def _spray(r, p, az, pitch, length, shade, sun):
+def _spray(r, p, az, pitch, length, shade, sun, shape=None):
     # Erect sprays on the upper side of the bough alternate with low, wide
     # sprays. Actual gaps in their contour carry through to the cast shadow.
     axis = _direction(az, pitch)
@@ -26,6 +26,8 @@ def _spray(r, p, az, pitch, length, shade, sun):
     face = axis.cross(wing)
     fan = r.uniform(.68, 1.14)
     bend = UP*r.uniform(.065, .23) + wing*r.uniform(-.16, .16)
+    if shape is not None:
+        return shape(p,axis,wing,face,length,fan,bend,shade,sun)
     # A bent, folded surface carries one scale-bearing twig. The alpha mask
     # only cuts out the finest divisions. Give each spray a continuous UV
     # so that the stem in T_Spray follows the bend instead of crossing it.
@@ -46,7 +48,7 @@ def _spray(r, p, az, pitch, length, shade, sun):
     geo.add(points,faces,lambda i:lambda x,y,z:colors[x,y,z],'Spray')
 
 
-def build(g, tips):
+def build(g, tips, shape=None):
     uv.clear()
     r = Random(293153)
     for p, az, scale in tips:
@@ -79,5 +81,5 @@ def build(g, tips):
                 pitch = min(1.5, lift*.52+r.uniform(-.15,1.04))
                 span = r.uniform(65,109)*scale*(1 if leader else 1.09-.19*t)
                 light = gain*(.78+.29*t)
-                _spray(r,root,yaw,pitch,span,geo.value(old,light),geo.value(new,light))
+                _spray(r,root,yaw,pitch,span,geo.value(old,light),geo.value(new,light),shape)
                 side = -side

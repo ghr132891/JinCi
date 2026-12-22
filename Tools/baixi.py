@@ -18,7 +18,8 @@ zhongbai=flags==['--zhongbai']
 taibai=flags==['--taibai']
 linglan=flags==['--linglan']
 yinlin='--yinlin' in flags
-cengbai='--cengbai' in flags
+lingcui=flags==['--lingcui']
+cengbai=lingcui or '--cengbai' in flags
 assert not (cengbai and yinlin)
 dongbai=cengbai or yinlin or '--dongbai' in flags
 yunbai='--yunbai' in flags
@@ -35,6 +36,8 @@ if linglan:
     out=root/'Saved/Linglan/mesh'
 if taibai:
     out=root/'Saved/Taibai/mesh'
+if lingcui:
+    out=root/'Saved/Lingcui/mesh'
 out.mkdir(parents=True,exist_ok=True)
 bpy.ops.object.select_all(action='DESELECT')
 manifest={}
@@ -349,7 +352,7 @@ for key,pieces in sorted(g.groups.items()):
     if yunbai or dongbai:
         if key in (('Ridge_E0','Ridge_E1') if dongbai else ('West_0','West_1')):
             import yunbai as outer
-            manifest.update(outer.build(key,pieces,Mesh(),wood,sprout,yinlin,cengbai))
+            manifest.update(outer.build(key,pieces,Mesh(),wood,sprout,yinlin,cengbai,lingcui))
         continue
     if not key.startswith('Court_'): continue
     if west and not key.startswith('Court_0_'): continue
@@ -411,8 +414,8 @@ for key,pieces in sorted(g.groups.items()):
     dark=shade.export('SM_BaixiShade_'+suffix,True)
     manifest[suffix]=dict(trees=len(pieces),shoots=shoots,wood=wood_count,visible=bright,shade=dark)
     print('JC_BAIXI_BAKE',suffix,manifest[suffix],flush=True)
-if linglan or taibai:
-    assert len(manifest)==(1 if taibai else 2)
+if linglan or taibai or lingcui:
+    assert len(manifest)==(2 if linglan else 1)
     (out/'parts.json').write_text(json.dumps(manifest,indent=2)+'\n')
 else:
     assert len(manifest)==(1 if zhongbai else 4 if yinlin else 2 if langbai or dongbai or yunbai or cezhi else 6)

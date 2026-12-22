@@ -41,6 +41,12 @@
 | 湿印 石阶湿脚印 出水脚印 | 查找高水位返阶的脚底落点、踏面裁切与鞋底水迹材质 | `Art/Detail.md#1.208 湿印 · 鱼沼返阶` `Source/JinCi/Shiyin.cpp` `Tools/shiyin_import.py` | 内部 |
 | 返阶提示 重新靠水 上岸提示 | 核对离开深水、上岸与折返警告的切换条件 | `Source/JinCi/Shiyin.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_pond.cpp` | 内部 |
 | 湿印复测 上岸复拍 | 同机位验证东阶、西阶、慢行和折返的脚印、提示及帧耗 | `Tools/shiyin_study.sh` `Tools/shiyin_check.py` | 内部 |
+| 龙础 设柱台 青铜龙纹 | 识别三块原底盘，装配盘龙浮雕、三锁和可转动的柱心 | `Art/Detail.md#1.241 龙础 · 设柱台与侧闸水轮` `Source/JinCi/Fengsui.cpp` `Source/JinCi/Court.cpp` | 内部 |
+| 侧闸回程 龙础复测 布柱顺序 | 复测梁廊撤回、布柱、开闸、反向操作、重复交互和存档字段 | `Source/JinCi/Longchu.h` `Tools/guilian_study.sh` `Tools/longchu_check.py` | 内部 |
+| 岭翠 东岭前排 柏冠高亮 | 定位木台正前方亮叶簇，调整扭转、叶幅及背光色 | `Art/GardenLife.md#1.240 岭翠 · 东岭柏冠与风铃折返` `Tools/cengbai.py` `Tools/yunbai.py` | 内部 |
+| 周柏梢 周柏叶冠 立体侧梢 | 复用周柏木枝，导出独立叶冠并检查原始枝位和附着点 | `Tools/qinian_fronds.py` `Tools/lingcui.py` `Tools/taibai_import.py` | 内部 |
+| 岭翠网格 东岭北块导入 | 使用 --lingcui 生成并核对枝根，独立导入并复验材质、碰撞 | `Tools/baixi.py` `Tools/langbai_fbx.py` `Tools/taibai_import.py` | 内部 |
+| 岭翠复测 风铃折返 跑过铃架 | 对照主视角和转身画面，复测越过目标后的缓行、补拓和重入 | `Source/JinCi/Lingcui.h` `Tools/guilian_study.sh` `Tools/taibai_check.py` | 内部 |
 | 台柏 木台柏林 东侧柏梢 | 按木台步行距离分配枝梢细节，保留原树干和投影 | `Art/GardenLife.md#1.239 台柏 · 木台枝梢与风铃补拓` `Tools/baixi.py` `Tools/langbai_fbx.py` | 内部 |
 | 台柏导入 木台枝叶 | 导入十株柏树，复核材质槽与碰撞，随地图打包 | `Tools/taibai_import.py` `Content/Taibai/SM_Taibai.uasset` `Config/DefaultGame.ini` | 内部 |
 | 风铃补拓 木台回程 台柏复测 | 从梁廊退回、补拓、回看、再次进廊，检查双向路径与画面 | `Source/JinCi/Court.cpp` `Tools/guilian_study.sh` `Tools/taibai_check.py` | 内部 |

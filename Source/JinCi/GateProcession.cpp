@@ -1,5 +1,7 @@
 #include "GateProcession.h"
 #include "GateWatch.h"
+#include "GardenEdition.h"
+#include "Longchu.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Engine/StaticMesh.h"
@@ -159,7 +161,7 @@ bool AGateProcession::Ready() const
     return true;
 }
 
-void AGateProcession::Refresh(const JinCi::GateWatch& Watch,float Time,bool Shown,bool Sluice)
+void AGateProcession::Refresh(const JinCi::GateWatch& Watch,float Time,bool Shown,bool Sluice,bool Solved)
 {
     using namespace Procession;
     if (!Built) return;
@@ -296,17 +298,21 @@ void AGateProcession::Refresh(const JinCi::GateWatch& Watch,float Time,bool Show
     const bool Charged=Sluice && !Quiet && Watch.Cooldown<=0;
     const bool Aligned=Charged && Watch.OnTile();
     const double Flow=Sluice ? FMath::Fmod(T*39.,360.) : 0.;
-    Pose(Housing,true,Upper,Turn(180),.77);
-    Pose(Rotor,true,Upper+Up*(126*.77),FRotator(0,180,Flow).Quaternion(),.77);
+    const bool Offset=JinCiGarden::Variant().Longchu;
+    const FVector Stand=Offset ? FVector(JinCi::Longchu::WheelX,JinCi::Longchu::WheelY,JinCi::Longchu::DeckZ) : Upper;
+    const double Yaw=Offset ? 124. : 180.;
+    Pose(Housing,true,Stand,Turn(Yaw),.77);
+    Pose(Rotor,true,Stand+Up*(126*.77),FRotator(0,Yaw,Flow).Quaternion(),.77);
     Pose(Control,true,Lower,Turn(235),.80);
     Pose(Beast,true,Lower+Up*81.6,Turn(235),.68);
     for (int K=0;K<2;++K)
     {
-        const FVector Center=K==0 ? Upper : Lower;
+        const FVector Center=K==0 ? Stand : Lower;
+        const bool ShowRing=K!=0 || !Offset || Solved;
         const double Size=K==0 ? 1.08 : .86;
         const bool Blue=Sluice && (K==0 || Quiet || Charged);
-        Pose(Closed[K],!Blue,Center+Up*12,Turn(16*T),Size);
-        Pose(Opened[K],Blue,Center+Up*12,Turn(-29*T),Size);
+        Pose(Closed[K],ShowRing && !Blue,Center+Up*12,Turn(16*T),Size);
+        Pose(Opened[K],ShowRing && Blue,Center+Up*12,Turn(-29*T),Size);
     }
     // The opening on the valve fills back up during the six-second cooldown.
     const FVector Dial=Lower+Up*(138+3*FMath::Sin(T*2.4));

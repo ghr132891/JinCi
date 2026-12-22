@@ -1,5 +1,7 @@
 #include "Court.h"
 #include "GateProcession.h"
+#include "GardenEdition.h"
+#include "Longchu.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 
@@ -41,7 +43,8 @@ GateInput ACourtRunner::GateSense(int Only) const
 ACourtRunner::Action ACourtRunner::GateAction() const
 {
     const auto P=GetActorLocation()-FVector(0,0,90);
-    if (Crown.Won() && !Sluice && FVector::Dist(P,Gate::Upper)<153) return Action::Latch;
+    if (Crown.Won() && !Sluice && (JinCiGarden::Variant().Longchu ?
+        Longchu::NearWheel(P.X,P.Y,P.Z) : FVector::Dist(P,Gate::Upper)<153)) return Action::Latch;
     if (Sluice && Watch.Foes[2].Mist && FVector::Dist(P,Gate::Lower)<162)
         return Watch.Cooldown>0 ? Action::WaitFlow : Action::FlushTile;
     if (Quiet && !Depth() && Watch.NearGuard(GateSense())>=0) return Action::Unseal;
