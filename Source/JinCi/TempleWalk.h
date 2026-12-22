@@ -40,6 +40,7 @@ public:
     const JinCi::SpringLesson& Measure() const { return Demo; }
     void ReflectPaper(const FTransform& Pose);
     void MissedEcho(FVector Origin);
+    void PrintRipple(FVector Scroll);
     const JinCi::FTileEcho& ListeningPractice() const { return EchoSteps; }
     bool HasListeningTiles() const { return TileVoice!=nullptr; }
     float UpdateChannels(FVector Foot,bool Ground,bool Slow,double Dt);
@@ -117,6 +118,8 @@ private:
     FLinearColor Wake[2]={FLinearColor(0,0,-1,0),FLinearColor(0,0,-1,0)};
     FLinearColor LessonPulse=FLinearColor(0,0,-1,0);
     bool HasLessonPulse=false;
+    FLinearColor PrintWave=FLinearColor(0,0,-1,0);
+    bool HasPrintWave=false;
     int32 NextWake=0;
     bool InApron=false;
     TArray<UPrimitiveComponent*> Parts;

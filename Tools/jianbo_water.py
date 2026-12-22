@@ -96,7 +96,7 @@ return P.xy+(.5+11.*smoothstep(0.,88.,min(gap.x,gap.y)))*(dir.xy/max(.52,-dir.z)
 
 
 def build(tex, *, folder='/Game/Jianbo', label='JianboWater', reflection=None, wave_code=WAVE, bed_code=BED, lesson=False,
-          ray_code=RAY, animated_bed=False):
+          ray_code=RAY, animated_bed=False, imprint=False, roughness=None, specular=.047):
     g.M=folder
     g.folder='/Game/Courtyard'
     g.start(label)
@@ -116,7 +116,8 @@ def build(tex, *, folder='/Game/Jianbo', label='JianboWater', reflection=None, w
     b=normal('Broken ripples','float2(.79*P.y-.61*P.x+Sec*5.,.61*P.y+.79*P.x+Sec*9.)/81.',684)
     wave=g.code('Paving contact and footfalls',wave_code,-2410,285,4,P=p,Sec=sec,Box=box,Broad=a,Fine=b,
                 StepA=param('StepA',952,(0.,0.,-1.,0.)),StepB=param('StepB',1275,(0.,0.,-1.,0.)),
-                **({'Lesson':param('LessonPulse',1590,(0.,0.,-1.,0.))} if lesson else {}))
+                **({'Lesson':param('LessonPulse',1590,(0.,0.,-1.,0.))} if lesson else {}),
+                **({'PrintWave':param('PrintWave',1880,(0.,0.,-1.,0.))} if imprint else {}))
     g.output(g.code('World surface normal','return Wave.xyz;',-550,952,Wave=wave),'NORMAL')
     xy=g.code('Ray to submerged stone',ray_code,-2050,350,2,P=p,Box=box,Wave=wave,Eye=eye)
     uv=g.code('Bed mineral scale','return Pos/101.;',-1730,658,2,Pos=xy)
@@ -130,8 +131,8 @@ def build(tex, *, folder='/Game/Jianbo', label='JianboWater', reflection=None, w
         source, extra = DOME, {}
     g.output(g.code('Theatre and courtyard',source,-914,-651,P=p,Box=box,Eye=eye,Wave=wave,
                     Dome=dome,**extra),'EMISSIVE_COLOR')
-    g.output(g.code('Ripple roughness','return .192+.062*smoothstep(.75,6.,Wave.w);',-550,559,1,Wave=wave),'ROUGHNESS')
-    g.scalar(.047,'SPECULAR',739)
+    g.output(g.code('Ripple roughness',roughness or 'return .192+.062*smoothstep(.75,6.,Wave.w);',-550,559,1,Wave=wave),'ROUGHNESS')
+    g.scalar(specular,'SPECULAR',739)
     g.finish()
 
 

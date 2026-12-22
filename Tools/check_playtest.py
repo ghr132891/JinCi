@@ -54,6 +54,16 @@ def inspect_wanting(name, text):
     return base + int(tris)
 
 
+def inspect_jinglang(name, text, active=True):
+    builds = text.count('JC_TEMPLE_WALK pieces=')
+    count = builds if active else 0
+    require(builds and ('-JinCiOldJinglang' in text) != active and
+            text.count('JC_JINGLANG ') == 2*count, f'{name} 水镜台与回廊批次异常')
+    for mesh, pieces, slots, shadow in (('Eaves', 1, 6, 0), ('Gallery', 4, 7, 1)):
+        line = f'JC_JINGLANG mesh=SM_Jinglang{mesh} pieces={pieces} slots={slots} collision=0 shadow={shadow}'
+        require(text.count(line) == count, f'{name} {mesh} 材质槽、投影或碰撞异常')
+
+
 def inspect_xianbian(name, text, active=True):
     builds = text.count('JC_TEMPLE_WALK pieces=')
     pieces = 4291 if active else 4303
@@ -371,20 +381,22 @@ def inspect_lamps(name, text, *, legacy=False):
             f"{name} 石灯实例、近景投影或非碰撞设置异常")
 
 
-def inspect_apron(name, text, *, crossing=False, legacy=False, jinglan=False, wenjin=False, zhuzi=False, yishi=False, suiying=False):
+def inspect_apron(name, text, *, crossing=False, legacy=False, jinglan=False, wenjin=False, zhuzi=False, yishi=False, suiying=False, lianguang=False):
     count = text.count("JC_TEMPLE_WALK pieces=")
     rows = re.findall(r"JC_JIANBO [^\r\n]+", text)
     require(sum((legacy,jinglan,wenjin)) <= 1, f"{name} 水镜台材质版本冲突")
     mat = "M_JinglanWater" if jinglan else "M_JianboWater" if legacy else "M_YinglingWater"
     metal = re.findall(r"JC_WENJIN [^\r\n]+", text)
     cast = re.findall(r"JC_ZHUZI [^\r\n]+", text)
+    require(not lianguang or suiying, f"{name} 潋光缺少穗影反射")
     require(not suiying or yishi, f"{name} 穗影缺少漪石池底")
     require(not yishi or zhuzi, f"{name} 漪石浅池缺少铸字版本")
     require(not zhuzi or wenjin, f"{name} 铸字缺少嵌铜石板")
     require(cast == (["JC_ZHUZI faces=456 vertices=264 material=M_ZhuziBrass collision=0"] * count
                      if zhuzi else []), f"{name} 铸字几何、材质或碰撞异常")
     if wenjin:
-        mat = "M_SuiyingWater" if suiying else ("M_YishiWater" if yishi else "M_WenjinWater")
+        mat = ("M_LianguangWater" if lianguang else "M_SuiyingWater" if suiying else
+               "M_YishiWater" if yishi else "M_WenjinWater")
         expected = ["JC_WENJIN part=rim count=2 material=M_WenjinBrass collision=0",
                     "JC_WENJIN part=tablet count=1 material=M_WenjinStone collision=0"]
         if not zhuzi:
@@ -697,7 +709,8 @@ def inspect_log(name, *markers, zones=("walk", "court")):
         inspect_roofs(name, text)
         inspect_lamps(name, text)
         inspect_walls(name, text)
-        inspect_apron(name, text, crossing=name in ("run","sneak"), wenjin=True, zhuzi=True, yishi=True, suiying=True)
+        inspect_apron(name, text, crossing=name in ("run","sneak"), wenjin=True, zhuzi=True, yishi=True,
+                      suiying=True, lianguang=True)
         if name in ("run","sneak"):
             inspect_paper_motion(name, text)
         inspect_roots(name, text)
@@ -1328,6 +1341,7 @@ def main(*, scene_only=False, yinlin=False):
         inspect_quanan(name, log)
         inspect_guihuan(name, log)
         inspect_xianbian(name, log)
+        inspect_jinglang(name, log)
         require(inspect_chixi(name, log) == 8460, f"{name} 缺少南院池缝地被")
         steps=re.findall(r"JC_LIUZHAN_STEP key=(\d) large=(\d) small=(\d) solved=(\d)",log)
         require([''.join(step) for step in steps]==['1500','5230','4200','5020','1520','5431'],

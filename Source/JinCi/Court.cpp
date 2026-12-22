@@ -8934,6 +8934,70 @@ void ACourtRunner::TakeProof(float Dt)
                 TEXT("%s/reel/%s_%04d.png"),Label,Label,Take*90+Step-30),false,false);
         return;
     }
+    const bool WaterReturn=Stage==430 && FParse::Param(FCommandLine::Get(),TEXT("JinCiLianguangStudy"));
+    if (WaterReturn || (Stage==430 && FParse::Param(FCommandLine::Get(),TEXT("JinCiJinglangStudy"))))
+    {
+        const int I=TestInput++-30;
+        const bool Skip=WaterReturn && FParse::Param(FCommandLine::Get(),TEXT("JinCiLianguangSkip"));
+        const int Frames=WaterReturn ? 600 : 800;
+        const bool Timed=FParse::Param(FCommandLine::Get(),TEXT("csvGpuStats"));
+        const bool Shots=!Timed && !FParse::Param(FCommandLine::Get(),TEXT("nullrhi"));
+        auto* PC=CastChecked<APlayerController>(Controller);
+        if (I==-30)
+        {
+            ReturnToStart(true);
+            OpenApproach(true);
+            if (WaterReturn)
+                SetActorLocation({-17600.,0.,3692.15},false,nullptr,ETeleportType::TeleportPhysics);
+        }
+        if (I<0 || I>=Frames) return;
+        if (!WalkIn || Puzzle.Large || Puzzle.Small || Measuring)
+        {
+            UE_LOG(LogTemp,Error,TEXT("JC_FAIL theatre return isolation"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        Controls(*PC,Dt);
+        auto Key=[&](FKey Button,int Down,int Release)
+        {
+            if (I==Down || I==Release)
+                PC->InputKey(FInputKeyEventArgs::CreateSimulated(Button,I==Down ? IE_Pressed : IE_Released,I==Down ? 1.f : 0.f));
+        };
+        if (!WaterReturn)
+        {
+            Key(EKeys::W,35,641);
+            Key(EKeys::A,665,693);
+            Key(EKeys::E,715,716);
+            Key(EKeys::E,755,756);
+        }
+        else
+        {
+            Key(EKeys::W,35,126);
+            if (!Skip)
+            {
+                Key(EKeys::A,150,178);
+                Key(EKeys::E,200,201);
+                Key(EKeys::E,248,249);
+                Key(EKeys::D,268,296);
+            }
+            Key(EKeys::W,320,546);
+        }
+        const auto P=GetActorLocation();
+        const auto Angle=PC->GetControlRotation();
+        const auto* Tip=YardHint(true);
+        UE_LOG(LogTemp,Display,TEXT("JC_JINGLANG_RUN i=%d x=%.2f y=%.2f z=%.2f yaw=%.2f pitch=%.2f near=%d rub=%d pages=%d clues=%d goal=[%s] tip=[%s]"),
+            I,P.X,P.Y,P.Z,Angle.Yaw,Angle.Pitch,NearPage(),int(Nearby()==Action::Rubbing),
+            Intro.Rubbings,Intro.Clues,*ApproachGoal(),Tip ? Tip : TEXT(""));
+        if (Shots)
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/(WaterReturn ? TEXT("Lianguang") : TEXT("Jinglang"))/
+                FString::Printf(TEXT("Walk_%04d.png"),I),false,false);
+        if (I==Frames-1)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_JINGLANG_END frames=%d pages=%d"),Frames,Intro.Rubbings);
+            if (!Timed) FPlatformMisc::RequestExit(false);
+        }
+        return;
+    }
     if (Stage==430 && FParse::Param(FCommandLine::Get(),TEXT("JinCiXianbianStudy")))
     {
         const int I=TestInput++-30;

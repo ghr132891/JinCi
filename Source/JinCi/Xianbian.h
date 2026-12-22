@@ -3,29 +3,44 @@
 
 namespace JinCi::Xianbian
 {
-    enum class Leg { None, Avenue, Junction, South, North };
-    struct Hint { Leg Path=Leg::None; int Key=-1; double Turn=0.; };
+    enum class Leg { None, Avenue, Junction, South, North, Theatre, Print, Centre, Channels };
+    struct Hint { Leg Path=Leg::None; int Key=-1; double Turn=0., Range=0.; };
 
-    // Local to this visit. Reaching a side yard, walking past the junction,
+    // Local to this visit. Reaching a side yard, passing the chosen exit,
     // or retracing a few steps hands control back to ordinary objectives.
     struct Visit
     {
         bool Active=false;
-        double West=0.,Side=0.;
+        bool Gateward=false;
+        double West=0.,Side=0.,PrintX=0.,PrintY=0.;
 
-        void Begin(bool FromHall,double X)
+        void Begin(bool FromHall,double X,double PageX=0.,double PageY=0.)
         {
             Active=FromHall;
+            Gateward=false;
             West=X;
             Side=0.;
+            PrintX=PageX;
+            PrintY=PageY;
         }
 
-        void Advance(double X,double Y,double RingX)
+        void Advance(double X,double Y,double RingX,bool FollowGate=false,bool Collected=false)
         {
             if (!Active) return;
             if (X<West) West=X;
             if (std::abs(Y)>Side) Side=std::abs(Y);
-            if (X>RingX-265. || X< -9750. || X>West+150. || Side>4750. ||
+            // Once the rubbing has been taken or passed, allow the return
+            // from the north rim. Hand off before the first channel hint.
+            if (FollowGate && PrintX!=0. && (Gateward || X<PrintX-150. || (Collected && X<=PrintX+100.)))
+            {
+                Gateward=true;
+                if (X< -23600. || X>West+150. || std::abs(Y)>810. || (X<PrintX-800. && std::abs(Y)>380.))
+                    Active=false;
+                return;
+            }
+            const bool PastFork=X< -9750.;
+            if ((PastFork && (X<PrintX-150. || Side>(X>PrintX+100. ? 380. : 810.))) ||
+                X>RingX-265. || X>West+150. || Side>4750. ||
                 (Side>400. && std::abs(Y)<Side-180.)) Active=false;
         }
 
@@ -33,6 +48,32 @@ namespace JinCi::Xianbian
         {
             constexpr double Rad=.017453292519943295;
             if (!Active) return {};
+            if (X< -9750.)
+            {
+                if (PrintX==0. || std::cos(Yaw*Rad)>.80) return {};
+                if (Gateward)
+                {
+                    const bool Centre=std::abs(Y)>135.;
+                    const double Aim=Centre ? (Y>0. ? -90. : 90.) : 180.;
+                    const int K=Guosun::Direction(Centre ? 0. : -1.,Centre ? -Y : 0.,Yaw);
+                    const double Offset=std::remainder(Yaw+K*45.-Aim,360.);
+                    const double Distance=Centre ? std::abs(Y) : X+23600.;
+                    const double Drift=Distance*std::tan(Offset*Rad);
+                    const bool Safe=Centre ? std::abs(Drift)<=105. : std::abs(Y-Drift)<=310.;
+                    return {Centre ? Leg::Centre : Leg::Channels,Safe ? K : -1,-Offset,Distance};
+                }
+                // Stay on the paving until clear of the last lamp, then
+                // approach the paper inside the northern pair of posts.
+                const bool Across=X<=PrintX+100.;
+                const double DX=PrintX-X, DY=PrintY-Y;
+                const double Aim=Across ? std::atan2(DY,DX)/Rad : 180.;
+                const int K=Guosun::Direction(Across ? DX : -1.,Across ? DY : 0.,Yaw);
+                const double Offset=std::remainder(Yaw+K*45.-Aim,360.);
+                const double Range=Across ? std::hypot(DX,DY) : -DX;
+                const bool Clear=Across ? std::abs(Range*std::sin(Offset*Rad))<=125. :
+                    std::abs(Y+DX*std::tan(Offset*Rad))<=380.;
+                return {Across ? Leg::Print : Leg::Theatre,Clear ? K : -1,-Offset,Range};
+            }
             if (std::abs(Y)>200.)
             {
                 if (X< -9530. || X> -8870.) return {};

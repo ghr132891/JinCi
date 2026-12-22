@@ -2,6 +2,40 @@
 
 打开 `/Game/Maps/L_JinCi_Surface`。在内容浏览器的 `Courtyard` 下查看 Geometry、Materials、Textures。材质和贴图均已存入 UE 资源包，试玩不需要 Blender、Python 或 Saved 中的缓存。原始白盒、第一版建筑地图和展示用 .blend 与 .glb 保持原样。
 
+## 1.266 潋光 · 水镜台逆光与拓印回波
+
+沿[晋祠的建筑与水系参考](Detail.md#实景依据与关卡取舍)继续调整水镜台前的教学池。石板浅底、纸偶和卷轴是关卡设计。视角从献殿转向山门，走到北侧柱旁，旧版纸偶右侧常有一片连续的亮斑。在这个机位检查水面、纸偶轮廓与卷轴指引，随后走过浅池到第三渠前。
+
+[水面材质](../Tools/lianguang_water.py)复用[穗影](#1158-穗影--水镜台池沿草丛的倒影)的六张贴图、浅底折射、风动草影与纸偶正反面。两组较短的斜波随风浪偏转，根据每个像素在波传播方向上覆盖的实际长度逐渐减弱。用两组较长的波形和已有法线贴图打散等距条纹。表面坡度和像素覆盖调节粗糙度，将直接光的材质镜面参数由 0.047 调成 0.028。只在台前 796 × 1008 厘米的池面生效，未调整场景曝光、其他池水和鱼沼。
+
+[首次取得倒字](../Source/JinCi/FirstSteps.cpp)时，[前院](../Source/JinCi/TempleWalk.cpp)将卷轴落点限制在池沿内侧 12 厘米处。波源相对池心位于 (345, 492) 厘米，波峰每秒传播 188 厘米，1.35 秒后停用。独立的 `PrintWave` 参数保留两道脚步波和教学回响。返程引导按玩家朝向换算键位。到石道上后显示与第三渠中心的纵向距离，越过 X = −23600 厘米时恢复原浅渠提示。回身向东走可以退出返程引导。
+
+### 潋光复测
+
+在根目录运行。仅读取已有材质时直接执行下方命令。缺少新材质时另加 `-JinCiLianguangApply`，复用既有穗影贴图。如要用脚本重建已有潋光材质，备份后同时指定 `-JinCiLianguangApply -JinCiLianguangRebuild`。开发版用 `-JinCiOldLianguang` 回看 1.265。找不到新材质时仍可载入穗影。
+
+```sh
+E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+  -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail \
+  -run=pythonscript -script="$PWD/Tools/lianguang_water.py" \
+  -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+```
+
+先编译 UE 工程。复测沿用 NumPy 和 Pillow，每次使用新目录。键鼠回放包括取卷、再看与略过。截图分别录制旧版、新版和只关拓印波的新版，验证回波能单独在画面中观察到。计时关闭截图，按旧、新、新、旧四次启动。角色从水镜台东侧的中轴起步，沿用献殿返回前院的状态。第 150 帧按 A，第 200 和 248 帧各按一次 E，第 268 帧按 D，第 320 帧按 W 穿过台前浅池。
+
+```sh
+tag="Ripple$(date +%Y%m%d%H%M%S)"
+for mode in keys views timing; do
+  bash Tools/quanan_study.sh --lianguang "${tag}_$mode" "$mode" || break
+  python3 -B Tools/lianguang_check.py "Saved/Lianguang/${tag}_$mode" "$mode" || break
+done
+```
+
+UE 5.9 Mac Development，1280 × 800。第 188 至 256 帧选取 12 个相同机位的时刻，在纸偶右侧的池面区域（X 为 935 至 1199，Y 为 520 至 679）统计 RGB 均值超过 230 的像素。中位数由 10829 降至 1596.5，亮斑仍能随波面移动。该统计只代表此机位。额外对照中只关闭拓印波，第 210 帧卷轴附近有 4000 个像素的最大通道差超过 8，第 243 帧及第二次查看后的第 256 帧均为 0。
+
+四轮关闭截图并对齐相机、角色与操作，核验每轮 660 帧中的 600 帧。浅池段（第 120 至 369 帧）帧耗中位数依次为 14.18、14.21、14.20、14.19 毫秒，第 95 百分位为 15.05、15.09、14.94、14.88 毫秒。全段行走（第 35 至 545 帧）的中位数为 13.96、14.02、13.99、14.01 毫秒。以上为本机开发版的短路线数据。
+
 ## 1.257 砌波 · 西岸回波与南段引路
 
 沿[晋祠鱼沼的石岸和庭廊](Detail.md#实景依据与关卡取舍)观察，近岸的石缝和草叶、稍远的树影、对岸朱柱应能同时辨认。上一轮西风眼的玩家视角里，石岸与开阔水面之间有一片变化很小的暗绿。原有板石回波在近岸两米左右减弱，池中风浪在离岸约三米处已经淡出。

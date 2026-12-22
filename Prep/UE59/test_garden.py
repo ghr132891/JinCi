@@ -42,6 +42,7 @@ PLINTH = (APRON.replace("M_YinglingWater", "M_WenjinWater") +
 WENJIN = PLINTH + line(1, "JC_WENJIN part=glyph count=7 material=M_WenjinBrass collision=0")
 YISHI = PLINTH.replace("M_WenjinWater", "M_YishiWater")
 SUIYING = YISHI.replace("M_YishiWater", "M_SuiyingWater")
+LIANGUANG = SUIYING.replace("M_SuiyingWater", "M_LianguangWater")
 CAST_GUI = line(1, "JC_ZHUZI faces=456 vertices=264 material=M_ZhuziBrass collision=0")
 LITTER = line(1, "JC_QIYE leaves=1148 seams=36")
 GRASS = LITTER + line(1, 'JC_QINGLU beds=41 blades=2870 batches=10 material=M_QiyeLeaf')
@@ -273,7 +274,7 @@ class GardenTest(unittest.TestCase):
                 reeds += line(1,"JC_TOULIN beds=5 base=M_ToulinBark")
         reflection = SHOAL.replace("M_XiliWater", "M_QiuyingWater") + line(1, "JC_QIUYING pools=9 profile=1281x3 material=M_QiuyingWater")
         reflection+=line(1, "JC_JIANYE active=1 beds=10")
-        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (reflection + PAVING + CHENTONG + QUSHI + RUNPO + YUANXING + LUOXING + SHEQU_FAN + SHEQU + GAUGE + ROOTS + reeds + SUIYING + CAST_GUI + ROOFS + LAMPS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
+        path.write_text("LoadMap(/Game/Maps/L_JinCi_Detail)\n" + line(0, rig) + CYPRESS + RANGE + columns + (reflection + PAVING + CHENTONG + QUSHI + RUNPO + YUANXING + LUOXING + SHEQU_FAN + SHEQU + GAUGE + ROOTS + reeds + LIANGUANG + CAST_GUI + ROOFS + LAMPS + WALLS if "zone=walk" in body else "") + body + "LogExit: Exiting.\n")
         return path
 
     def test_fan_range(self):
@@ -386,6 +387,17 @@ class GardenTest(unittest.TestCase):
                 check.inspect_garden("gate", text, ("walk", "court"), shuxing=not active, **args)
         with self.assertRaises(ValueError):
             check.inspect_garden("gate", current, ("walk", "court"), shuxing=True, qutai=False)
+
+    def test_lianguang_water(self):
+        args = dict(wenjin=True, zhuzi=True, yishi=True, suiying=True, lianguang=True)
+        old = PAVING + SUIYING + CAST_GUI
+        new = PAVING + LIANGUANG + CAST_GUI
+        check.inspect_apron("water", new*2, **args)
+        for bad in (old, new+old, new.replace("collision=0", "collision=1"), new.replace("796x1008", "796x1090")):
+            with self.assertRaises(ValueError):
+                check.inspect_apron("water", bad, **args)
+        with self.assertRaises(ValueError):
+            check.inspect_apron("water", new, **dict(args, suiying=False))
 
     def test_reflected_grass(self):
         args = dict(wenjin=True, zhuzi=True, yishi=True, suiying=True)

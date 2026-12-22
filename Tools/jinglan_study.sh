@@ -22,9 +22,9 @@ elif [[ ${1:-} == --yishi ]]; then
 elif [[ ${1:-} == --suiying ]]; then
     shift
     edition=Suiying
-    flags=()
+    flags=(-JinCiOldLianguang)
     bench=-JinCiSuiyingBench
-    if [[ -z ${2:-} ]]; then flags=(-JinCiSuiyingStudy); fi
+    if [[ -z ${2:-} ]]; then flags+=(-JinCiSuiyingStudy); fi
 fi
 case "$edition:${2:-}" in
     Jinglan:|Wenjin:|Yishi:|Yishi:retry|Suiying:|Suiying:retry|*:timing|Jinglan:retry|Wenjin:retry|Wenjin:inlay|Zhuzi:inlay|Zhuzi:low) valid=1 ;;

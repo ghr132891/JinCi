@@ -6,7 +6,19 @@ study=Quanan
 folder=Guanquan
 capture=520
 limit=22
-if [[ ${1:-} == --xianbian ]]; then
+if [[ ${1:-} == --lianguang ]]; then
+    study=Lianguang
+    folder=Lianguang
+    capture=660
+    limit=26
+    shift
+elif [[ ${1:-} == --jinglang ]]; then
+    study=Jinglang
+    folder=Jinglang
+    capture=860
+    limit=33
+    shift
+elif [[ ${1:-} == --xianbian ]]; then
     study=Xianbian
     folder=Xianbian
     capture=720
@@ -27,13 +39,16 @@ elif [[ ${1:-} == --chixi ]]; then
 fi
 [[ $# == 2 && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ ]] || exit 2
 case "$2" in
-    keys) if [[ $study == Xianbian ]]; then runs=(after before north south)
+    keys) if [[ $study == Lianguang ]]; then runs=(after before skip)
+          elif [[ $study == Jinglang ]]; then runs=(after before)
+          elif [[ $study == Xianbian ]]; then runs=(after before north south)
           elif [[ $study == Guihuan ]]; then runs=(after before side north northside)
           elif [[ $study == Chixi ]]; then runs=(after before skip)
           else runs=(after before mirror tap turn); fi ;;
-    views) runs=(after before) ;;
+    views) if [[ $study == Lianguang ]]; then runs=(after before still)
+           else runs=(after before); fi ;;
     timing) runs=(Base01 New02 New03 Base04) ;;
-    *) echo 'Usage: bash Tools/quanan_study.sh [--chixi|--guihuan|--xianbian] NEW_LABEL keys|views|timing'; exit 2 ;;
+    *) echo 'Usage: bash Tools/quanan_study.sh [--chixi|--guihuan|--xianbian|--jinglang|--lianguang] NEW_LABEL keys|views|timing'; exit 2 ;;
 esac
 ed="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 base="Saved/$study/$1"
@@ -42,7 +57,13 @@ mkdir "$base"
 for run in "${runs[@]}"; do
     if pgrep -x UnrealEditor >/dev/null; then echo "Editor already running"; exit 1; fi
     args=(-JinCiPortraits -JinCiLiangquanStudy "-JinCi${study}Study")
-    if [[ $study == Xianbian ]]; then
+    if [[ $study == Lianguang ]]; then
+        if [[ $run == skip ]]; then args+=(-JinCiLianguangSkip); fi
+        if [[ $run == still ]]; then args+=(-JinCiLianguangStill); fi
+    elif [[ $study == Jinglang ]]; then
+        args+=(-JinCiOldLianguang)
+    elif [[ $study == Xianbian ]]; then
+        args+=(-JinCiOldJinglang)
         if [[ $run == north ]]; then args+=(-JinCiXianbianNorth); fi
         if [[ $run == south ]]; then args+=(-JinCiXianbianSouth); fi
     elif [[ $study == Guihuan ]]; then
@@ -52,7 +73,7 @@ for run in "${runs[@]}"; do
     elif [[ $study == Chixi ]]; then
         args+=(-JinCiOldGuihuan)
         if [[ $run == skip ]]; then args+=(-JinCiChixiSkip); fi
-    else
+    elif [[ $study == Quanan ]]; then
         args+=(-JinCiOldChixi)
         if [[ $run == tap ]]; then args+=(-JinCiYardGuide)
         else args+=(-JinCiGuanquanStudy); fi
@@ -77,8 +98,14 @@ for run in "${runs[@]}"; do
         '-ini:Engine:[DevOptions.Shaders]:bAllowAsynchronousShaderCompiling=False' \
         "${args[@]}" -benchmark -fps=30 "-seconds=$limit" > "$log" 2>&1
     if grep -E 'JC_FAIL|: Error:|Fatal error:|Ensure condition failed|Failed to compile Material' "$log"; then exit 1; fi
-    grep -E 'JC_XIANBIAN_END |JC_GUIHUAN_END |JC_QUANAN |JC_CHIXI |JC_LIANGQUAN_STOP |JC_LIANGQUAN_PROOF|JC_CHIXI_END' "$log"
-    if [[ $study == Xianbian ]]; then
+    grep -E 'JC_JINGLANG_END |JC_XIANBIAN_END |JC_GUIHUAN_END |JC_QUANAN |JC_CHIXI |JC_LIANGQUAN_STOP |JC_LIANGQUAN_PROOF|JC_CHIXI_END' "$log"
+    if [[ $study == Lianguang ]]; then
+        pages=2
+        if [[ $run == skip ]]; then pages=0; fi
+        grep -q "JC_JINGLANG_END frames=600 pages=$pages" "$log"
+    elif [[ $study == Jinglang ]]; then
+        grep -q "JC_JINGLANG_END frames=800 pages=2" "$log"
+    elif [[ $study == Xianbian ]]; then
         walk=0
         if [[ $run == north || $run == south ]]; then walk=1; fi
         grep -q "JC_XIANBIAN_END frames=660 walk=$walk" "$log"

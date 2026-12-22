@@ -205,6 +205,12 @@
 | 木伶 悬梁影 戏台 | 复核悬索形体和姿态 | `Art/Rafters.md#1.42　千手木伶 · 弦音` `Source/JinCi/MulingPose.h` | 内部，图板另核 |
 | 邑姜 终战 首领 Boss | 区分战斗阶段、造型与动画 | `Design/03-敌人与首领.md#5.3　阶段时序` `Art/Sanctum.md#1.45　邑姜之影 · 澄漪` `Source/JinCi/YiJiangPose.h` | 内部，图板另核 |
 | 关卡 白盒 动线 谜题 水位 | 先核对玩家路径与机关约束，再定位白盒 | `Design/02-关卡与谜题.md#1　总图和玩家动线` `Design/02-关卡与谜题.md#3　机关、水位与三处高差` `Content/Maps/L_FishPond.umap` | 内部 |
+| 潋光 水镜台逆光 教学池水面 | 查纸偶倒影、岸草、斜波和收录倒字时的水纹 | `Art/Surfaces.md#1.266 潋光 · 水镜台逆光与拓印回波` `Tools/lianguang_water.py` `Content/Lianguang/M_LianguangWater.uasset` | 内部 |
+| 拓印回波 第三渠返程 | 查首次拓印的落点与寿命、回中轴和距离交接 | `Source/JinCi/TempleWalk.cpp` `Source/JinCi/FirstSteps.cpp` `Source/JinCi/Xianbian.h` | 内部 |
+| 潋光复测 教学池复测 | 用 --lianguang 检查首拓、再看、略过与第三渠提示 | `Tools/quanan_study.sh` `Tools/lianguang_check.py` `Art/Surfaces.md#潋光复测` | 内部 |
+| 镜廊 水镜台屋檐 回廊远景 | 查前院屋檐与回廊的分级副本、材质槽和投影 | `Art/Prelude.md#1.265 镜廊 · 沿池回水镜台` `Tools/guihuan_import.py` `Source/JinCi/TempleWalk.cpp` | 内部 |
+| 倒字引路 回水镜台 | 复核献殿回访时从两池之间到纸面的按键、转向和距离 | `Source/JinCi/Xianbian.h` `Source/JinCi/FirstSteps.cpp` `Prep/UE59/test_jinglang.cpp` | 内部 |
+| 镜廊复测 倒字复测 | 用 --jinglang 比较折返路线、重复拓印和实机帧耗 | `Tools/quanan_study.sh` `Tools/jinglang_check.py` `Art/Prelude.md#镜廊复测` | 内部 |
 | 献匾 献殿匾额 朱门金字 | 查献殿入口笔画、材质、尺寸及回退 | `Art/Prelude.md#1.264 献匾 · 朱门与回访两院` `Art/JinCi_Xianbian.blend` `Content/Xianbian/SM_Xianbian.uasset` | 内部 |
 | 云匾 山门匾额 水镜台题字 牌匾制作 | 复用三处门额的铜边、卷云、笔画及独立导入流程 | `Tools/yunbian.py` `Tools/yunbian_import.py` `Art/Prelude.md#1.182 云匾 · 山门与水镜台` | 内部 |
 | 回访两院 献殿返回 两院岔路 | 验证回访后方向、石灯和柱脚净空，避免立刻指回金环 | `Source/JinCi/Xianbian.h` `Source/JinCi/FirstSteps.cpp` `Prep/UE59/test_xianbian.cpp` | 内部 |

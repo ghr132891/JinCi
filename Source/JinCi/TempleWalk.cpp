@@ -501,18 +501,21 @@ ATempleWalk::ATempleWalk()
          TEXT("/Game/Grotto/SM_Lamp"),TEXT("/Game/Grotto/SM_Cup"),TEXT("/Game/Grotto/SM_Stele"),
          TEXT("/Game/Grotto/SM_Arch")})
     {
-        // These four meshes are also used by the main court. Only the walk
+        // These meshes are also used by the main court. Only the walk
         // gets distance tiers. Keep its original paths as a fallback.
         if (JinCiGarden::Variant().Guihuan && !IsRunningCommandlet())
         {
             const int Type=Shapes.Num();
-            const TCHAR* Path=Type==WalkGarden::Pagoda ? TEXT("/Game/Guihuan/SM_GuihuanNorth.SM_GuihuanNorth") :
+            const bool Jinglang=JinCiGarden::Variant().Jinglang;
+            const TCHAR* Path=Jinglang && Type==WalkGarden::Eaves ? TEXT("/Game/Jinglang/SM_JinglangEaves.SM_JinglangEaves") :
+                Jinglang && Type==WalkGarden::Colonnade ? TEXT("/Game/Jinglang/SM_JinglangGallery.SM_JinglangGallery") :
+                Type==WalkGarden::Pagoda ? TEXT("/Game/Guihuan/SM_GuihuanNorth.SM_GuihuanNorth") :
                 Type==WalkGarden::Pavilion ? TEXT("/Game/Guihuan/SM_GuihuanSouth.SM_GuihuanSouth") :
                 Type==WalkGarden::Roof ? TEXT("/Game/Guihuan/SM_GuihuanRoof.SM_GuihuanRoof") :
                 Type==WalkGarden::Shades ? TEXT("/Game/Guihuan/SM_GuihuanLights.SM_GuihuanLights") : nullptr;
             if (Path)
                 if (auto* Tiered=LoadObject<UStaticMesh>(nullptr,Path,nullptr,LOAD_NoWarn);
-                    Tiered && Tiered->GetStaticMaterials().Num()==6)
+                    Tiered && Tiered->GetStaticMaterials().Num()==(Type==WalkGarden::Colonnade ? 7 : 6))
                 {
                     Shapes.Add(Tiered);
                     continue;
@@ -629,6 +632,19 @@ void ATempleWalk::ReflectPaper(const FTransform& Pose)
 #endif
 }
 
+void ATempleWalk::PrintRipple(FVector Scroll)
+{
+    if (!ApronWater || !HasPrintWave) return;
+#if !UE_BUILD_SHIPPING
+    if (FParse::Param(FCommandLine::Get(),TEXT("JinCiLianguangStudy")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiLianguangStill"))) return;
+#endif
+    // The scroll is on the dry rim. Start just inside the closest wet edge.
+    const FVector2D Limit=ApronSpan-FVector2D(12.,12.);
+    PrintWave=FLinearColor(FMath::Clamp(Scroll.X-ApronCentre.X,-Limit.X,Limit.X),
+        FMath::Clamp(Scroll.Y-ApronCentre.Y,-Limit.Y,Limit.Y),0.f,0.f);
+}
+
 void ATempleWalk::MissedEcho(FVector Origin)
 {
     if (!ApronWater || !HasLessonPulse) return;
@@ -640,6 +656,20 @@ void ATempleWalk::MissedEcho(FVector Origin)
 void ATempleWalk::UpdateApron(FVector Position,bool Grounded,float Dt)
 {
     if (!ApronWater || Dt<=0) return;
+    if (PrintWave.B>=0.f)
+    {
+        static const FName Parameter(TEXT("PrintWave"));
+        PrintWave.B+=Dt;
+        if (PrintWave.B>=1.35f) PrintWave.B=-1.f;
+        ApronWater->SetVectorParameterValue(Parameter,PrintWave);
+#if !UE_BUILD_SHIPPING
+        if (FParse::Param(FCommandLine::Get(),TEXT("JinCiLianguangStudy")))
+        {
+            const auto Actual=ApronWater->K2_GetVectorParameterValue(Parameter);
+            UE_LOG(LogTemp,Display,TEXT("JC_LIANGUANG_WAVE x=%.1f y=%.1f age=%.4f"),Actual.R,Actual.G,Actual.B);
+        }
+#endif
+    }
     if (LessonPulse.B>=0.f)
     {
         static const FName Parameter(TEXT("LessonPulse"));
@@ -824,8 +854,11 @@ void ATempleWalk::Build()
         TEXT("/Game/Wenjin/M_WenjinBrass.M_WenjinBrass")) : nullptr;
     auto* PatinatedStone=Inlay ? LoadObject<UMaterialInterface>(nullptr,
         TEXT("/Game/Wenjin/M_WenjinStone.M_WenjinStone")) : nullptr;
-    auto* MirrorSurface=Style.Suiying ? LoadObject<UMaterialInterface>(nullptr,
-        TEXT("/Game/Suiying/M_SuiyingWater.M_SuiyingWater")) : nullptr;
+    auto* MirrorSurface=Style.Lianguang ? LoadObject<UMaterialInterface>(nullptr,
+        TEXT("/Game/Lianguang/M_LianguangWater.M_LianguangWater"),nullptr,LOAD_NoWarn) : nullptr;
+    HasPrintWave=MirrorSurface!=nullptr;
+    if (!MirrorSurface && Style.Suiying)
+        MirrorSurface=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Suiying/M_SuiyingWater.M_SuiyingWater"));
     if (!MirrorSurface && Style.Yishi)
         MirrorSurface=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Yishi/M_YishiWater.M_YishiWater"));
     if (!MirrorSurface && Style.Wenjin)
@@ -2089,6 +2122,10 @@ void ATempleWalk::Build()
         }
         Mesh->RegisterComponent();
 #if !UE_BUILD_SHIPPING
+        if (Style.Jinglang && (Type==Eaves || Type==Colonnade))
+            UE_LOG(LogTemp,Display,TEXT("JC_JINGLANG mesh=%s pieces=%d slots=%d collision=%d shadow=%d"),
+                *GetNameSafe(Mesh->GetStaticMesh()),Mesh->GetInstanceCount(),Mesh->GetNumMaterials(),
+                int(Mesh->GetCollisionEnabled()),int(Mesh->CastShadow));
         if (Style.Guihuan && (Type==Pagoda || Type==Pavilion || Type==Roof || Type==Shades))
             UE_LOG(LogTemp,Display,TEXT("JC_GUIHUAN mesh=%s pieces=%d slots=%d collision=%d shadow=%d"),
                 *GetNameSafe(Mesh->GetStaticMesh()),Mesh->GetInstanceCount(),Mesh->GetNumMaterials(),

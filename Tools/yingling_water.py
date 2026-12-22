@@ -56,7 +56,7 @@ def plate(side, apply):
 
 
 def install(apply, *, folder=FOLDER, label='YinglingWater', wave=theatre.WAVE, bed=theatre.BED, dome=DOME, lesson=False,
-            ray=theatre.RAY, animated_bed=False, bank=None):
+            ray=theatre.RAY, animated_bed=False, bank=None, imprint=False, roughness=None, specular=.047, rebuild=False):
     assert g.detail
     faces=[plate(side,apply) for side in ('Face','Back')]
     def reflection(param):
@@ -73,20 +73,27 @@ def install(apply, *, folder=FOLDER, label='YinglingWater', wave=theatre.WAVE, b
             pins['Sec']=g.node('Time',-2310,-2070)
         return dome,pins
     path=folder+'/M_'+label
-    if not g.al.does_asset_exist(path):
+    if rebuild or not g.al.does_asset_exist(path):
         assert apply, path
         theatre.build(u.load_asset('/Game/Jianbo/T_JianboDome'),folder=folder,
                       label=label,reflection=reflection,wave_code=wave,bed_code=bed,lesson=lesson,
-                      ray_code=ray,animated_bed=animated_bed)
+                      ray_code=ray,animated_bed=animated_bed,imprint=imprint,roughness=roughness,specular=specular)
     mat=u.load_asset(path)
     assert mat and not mat.get_editor_property('two_sided') and not mat.get_editor_property('tangent_space_normal')
     expected={'Apron','StepA','StepB','PaperFoot','PaperY','PaperZ'}
     if lesson:
         expected.add('LessonPulse')
+    if imprint:
+        expected.add('PrintWave')
     assert set(map(str,g.mel.get_vector_parameter_names(mat)))==expected
     nodes=g.mel.get_material_expressions(mat)
     sources={n.get_editor_property('code').strip() for n in nodes if isinstance(n,u.MaterialExpressionCustom)}
     assert all(text.strip() in sources for text in (wave, bed, dome, ray))
+    if roughness:
+        node=g.mel.get_material_property_input_node(mat,u.MaterialProperty.MP_ROUGHNESS)
+        assert node.get_editor_property('code').strip()==roughness.strip()
+        scalar=g.mel.get_material_property_input_node(mat,u.MaterialProperty.MP_SPECULAR)
+        assert abs(scalar.get_editor_property('r')-specular)<1e-5
     assets={n.get_editor_property('texture').get_name() for n in nodes
             if isinstance(n,(u.MaterialExpressionTextureSample,u.MaterialExpressionTextureObject))}
     textures={'T_JianboDome','T_Silt_C','T_Spring_N','T_YinglingFace','T_YinglingBack'}

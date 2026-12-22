@@ -8,6 +8,52 @@
 | `/Game/Prelude/SM_Rubbing` | 54.87 × 91.72 × 86 | 9,926 | 4 |
 | `/Game/Prelude/SM_Cypress` | 987.50 × 881.05 × 1600 | 6,984 | 2 |
 
+## 1.265 镜廊 · 沿池回水镜台
+
+从献殿返回，面向水镜台时，柏树和池岸回廊在两侧形成纵深。沿用[云匾的晋祠参考与关卡取舍](#1182-云匾--山门与水镜台)，保留戏台的重檐轮廓、斗拱色带及廊下阴影。两座长池与纸面位置沿用游戏动线。
+
+[前院关卡](../Source/JinCi/TempleWalk.cpp)单独绑定两份网格。近景保留原始几何，远景减少檐口和廊下的细小三角形。屏幕尺寸由 UE 按投影计算。水镜台的下檐沿用简化阴影网格，四段回廊仍自行投影。两者都不参与碰撞，主院与精细地图继续使用原资源。副本缺失或材质槽数异常时加载原网格。
+
+| 前院网格 | 近、中、远三角面数 | 两级屏幕尺寸 | 材质槽 |
+| --- | --- | --- | --- |
+| [戏台下檐](../Content/Jinglang/SM_JinglangEaves.uasset) | 206096、107169、57707 | 0.47、0.30 | 6 |
+| [沿池回廊](../Content/Jinglang/SM_JinglangGallery.uasset) | 33524、18774、10728 | 0.48、0.25 | 7 |
+
+[前院的 20 株大柏](../Source/JinCi/RiverNotes.cpp)保留三档立体枝叶、枝干遮挡处理和阴影。将顶点风动停用距离设为 55 米。近处继续使用原来随枝梢变化的风动权重。
+
+### 镜廊复测
+
+在工程根目录执行。新建网格时给下面的命令另加 `-JinCiJinglangApply`。默认仅读取已有副本，逐档检查三角面、屏幕尺寸、分区、材质槽顺序和材质引用。
+
+```sh
+E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+  -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail -JinCiJinglang \
+  -run=pythonscript -script="$PWD/Tools/guihuan_import.py" \
+  -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+```
+
+编译后，用新目录分别复测按键、画面及帧耗。沿用 NumPy 和 Pillow。开发版传入 `-JinCiOldJinglang` 可切回 1.264。每次从献殿回访落点起步，固定 30 帧每秒执行按键。第 130 帧看两院方向，第 375 帧看水镜台距离，第 665 帧向北侧移动，第 715 和 755 帧各按一次 E。检查两次拓印只获得一页，未获得两院线索，未触发存读档。
+
+```sh
+tag="West$(date +%Y%m%d%H%M%S)"
+for mode in keys views timing; do
+  bash Tools/quanan_study.sh --jinglang "${tag}_$mode" "$mode" || break
+  python3 -B Tools/jinglang_check.py "Saved/Jinglang/${tag}_$mode" "$mode" || break
+done
+```
+
+UE 5.9 Mac Development，1280 × 800，关闭截图，按旧、新、新、旧顺序各采集 860 帧。逐帧核对其中 800 帧的角色轨迹、视角、相机位置与交互状态。表中单位为毫秒，斜线前为中位数，后为第 95 百分位。
+
+| 行走段 | 旧版一 | 新版一 | 新版二 | 旧版二 |
+| --- | --- | --- | --- | --- |
+| 回望岔路，第 40 至 163 帧 | 17.15 / 19.73 | 16.64 / 18.61 | 16.68 / 18.82 | 16.87 / 19.09 |
+| 沿两池直行，第 164 至 479 帧 | 15.40 / 17.07 | 15.25 / 16.78 | 15.28 / 16.55 | 15.33 / 16.60 |
+| 进入台门，第 480 至 639 帧 | 14.15 / 15.04 | 14.12 / 15.07 | 14.06 / 14.78 | 14.18 / 14.87 |
+| 行走全段，第 40 至 639 帧 | 15.28 / 17.98 | 15.17 / 17.65 | 15.18 / 17.44 | 15.24 / 17.79 |
+
+本机改善集中在从献殿望向水镜台的岔路段。该段第 95 百分位仍高于 16.67 毫秒。两次新版实测包含建筑与大柏调整的合计影响，未拆分各项收益。
+
 ## 1.264 献匾 · 朱门与回访两院
 
 从南北院回到中央石道，玩家能从朱门上方的“献殿”二字辨认前进方向。靠近门前的地面金环按 E 进入献殿。回身走到身后的金环，按 E 回访两院。

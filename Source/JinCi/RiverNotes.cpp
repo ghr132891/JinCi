@@ -85,6 +85,9 @@ bool ARiverNotes::Build()
         auto* Tree=Trees[Id]=Make(2);
         // Leave room for the wind displacement at the tips of the boughs.
         if (JinCiGarden::Variant().Baiyin) Tree->SetBoundsScale(1.01f);
+        // Keep the shaded silhouette and all branch tiers. At 55 m only
+        // the sub-pixel motion of the tips drops out of the velocity pass.
+        if (JinCiGarden::Variant().Jinglang) Tree->SetWorldPositionOffsetDisableDistance(5500);
         Tree->SetWorldTransform(JinCiGarden::CypressPose(Id,JinCiGarden::Variant().Taigen));
     }
     if (JinCiGarden::Variant().Rangbai)

@@ -2,10 +2,14 @@
 import unreal as u
 
 args = u.SystemLibrary.get_command_line().lower().split()
-apply = '-jinciguihuanapply' in args
+edition = 'Jinglang' if '-jincijinglang' in args else 'Guihuan'
+apply = f'-jinci{edition.lower()}apply' in args
 lib = u.EditorAssetLibrary
 ed = u.get_default_object(u.StaticMeshEditorSubsystem)
 specs = (
+    ('Eaves', 'ShengMu_Eaves', (.47, .30), (.52, .28)),
+    ('Gallery', 'North_Gallery', (.48, .25), (.56, .32)),
+) if edition == 'Jinglang' else (
     ('North', 'North_Pavilion', (.49, .23), (.35, .12)),
     ('South', 'South_Pavilion', (.49, .23), (.35, .12)),
     ('Roof', 'XianDian_Roof', (.46, .24), (.55, .35)),
@@ -14,7 +18,7 @@ specs = (
 
 
 def build(label, original, sizes, ratios):
-    path = '/Game/Guihuan/SM_Guihuan' + label
+    path = f'/Game/{edition}/SM_{edition}{label}'
     source_path = '/Game/Detail/Geometry/SM_' + original
     source = u.load_asset(source_path)
     assert source and ed.get_lod_count(source) == 1, source_path
@@ -38,7 +42,7 @@ def build(label, original, sizes, ratios):
     counts = [mesh.get_num_triangles(i) for i in range(ed.get_lod_count(mesh))]
     screens = list(ed.get_lod_screen_sizes(mesh))
     sections = [mesh.get_num_sections(i) for i in range(len(counts))]
-    u.log(f'JC_GUIHUAN_LOD name={label} tris={counts} sizes={screens} sections={sections}')
+    u.log(f'JC_{edition.upper()}_LOD name={label} tris={counts} sizes={screens} sections={sections}')
     assert len(counts) == len(screens) == 3 and counts[0] == source.get_num_triangles(0)
     assert counts[0] > counts[1] > counts[2] > 500
     assert all(abs(s-t) < .001 for s, t in zip(screens, (1., *sizes)))
@@ -51,7 +55,7 @@ def build(label, original, sizes, ratios):
         assert [ed.get_lod_material_slot(mesh, i, k) for k in range(count)] == expected
     if fresh:
         assert lib.save_loaded_asset(mesh, False)
-    u.log(f'JC_GUIHUAN_MESH ok={label} fresh={int(fresh)}')
+    u.log(f'JC_{edition.upper()}_MESH ok={label} fresh={int(fresh)}')
 
 
 for spec in specs:
