@@ -98,12 +98,12 @@ def pictures(base):
     print('PASS quiet walk, alternating shoes, travelling ripple, E rubbing, stair speed and bridge return')
 
 
-def timings(base):
+def timings(base,sample_route=route):
     from yuyin_check import read_capture
     print('GPU ms (median / P95) player, near')
     anchor=None
     for name in ('Base01','New02','New03','Base04'):
-        takes,log=route(base,name,name.startswith('New'),True)
+        takes,log=sample_route(base,name,name.startswith('New'),True)
         require('Tracing Screenshot' not in log,'capture overhead')
         cols,rows=read_capture(log,user_dir=base/name,expected_frames=236)
         points=[]

@@ -1,0 +1,43 @@
+#include "../../Source/JinCi/Tinggen.h"
+#include <initializer_list>
+#include <cassert>
+using namespace JinCi::Tinggen;
+
+int main()
+{
+    auto guide=[](double X,double Y,double Z,double Yaw=90.,bool Known=false,bool Read=false,double VY=0.){
+        return Guide(X,Y,Z,Yaw,Known,Read,1720.,-1900.,VY);
+    };
+    const auto Search=guide(2600,-2540,-608);
+    assert(Search.State==Cue::Rubbing && Search.Key==1 && Search.Metres>10.8 && Search.Metres<10.9);
+    assert(guide(1570,-1940,-608,90,false,true).State==Cue::Read);
+    assert(guide(1570,-1940,-608,90,true,true).State==Cue::Climb);
+    assert(guide(1720,-1900,-608,90,true,true).State==Cue::Foot);
+    assert(guide(1720,-1900,-608,90,true,true).Key==2);
+    assert(guide(2600,-2540,-608,90,true).State==Cue::Foot);
+    assert(guide(2600,-1500,-608).State==Cue::None);
+    assert(guide(1450,-1400,-608).State==Cue::None);
+    assert(guide(1450,-1810,92).State==Cue::None);
+    assert(guide(1450,-300,-12).State==Cue::None);
+    assert(guide(1570,-1838.21,-594.14,90,true).State==Cue::Climb);
+    assert(guide(1570,-1880,-608,72,true).Key==-1);
+    assert(guide(1450,-1730,-547,72.).Key==-1);
+    for (int X : {-1450,1450})
+        for (int Sign : {-1,1})
+        {
+            const double Yaw=-Sign*90.;
+            assert(guide(X,Sign*2600,-608,Yaw,true).State==Cue::Foot);
+            if (X!=1450 || Sign!=-1) assert(guide(X,Sign*2600,-608,Yaw).State==Cue::Foot);
+            for (int K=0;K<8;++K)
+                for (int Step=0;Step<24;++Step)
+                {
+                    auto A=guide(X,Sign*(1810.-60.*Step),-580.+28.*Step,Yaw-45.*K,true);
+                    assert(A.State==Cue::Climb && A.Key==K);
+                    assert(std::abs(A.Metres-(15.1-.60*Step))<.001);
+                    auto B=guide(X,Sign*(1810.-60.*Step),-580.+28.*Step,Yaw+180.-45.*K,true,false,Sign*420.);
+                    const bool Canal=X>0 && Sign>0;
+                    assert(B.State==(Canal ? Cue::Canal : Cue::Descend) && B.Key==K);
+                    assert(std::abs(B.Metres-((Canal ? 3.2 : .3)+.60*Step))<.001);
+                }
+        }
+}

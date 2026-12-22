@@ -4197,6 +4197,83 @@ namespace JinCiGarden
 
     // Stone joints on the dry side of the west stair. The upper kerb at
     // |Y|=420 and the bank at X=-3000 share the same Z=150 walking plane.
+    // Low shelves of silt caught at bends of the residual channels. Keep
+    // the open bed between fans so the contact ripples still read in motion.
+    void MakeTinggen(FProcMeshSection& Mesh,int Quadrant)
+    {
+        FLayers Layers;
+        FBed Bed(Layers,318337+Quadrant);
+        auto& Out=Layers[Ground];
+        Out.Reserve(11500,37000);
+        FRandomStream R(477229+319*Quadrant);
+        FRandomStream Margin(651861+259*Quadrant);
+        auto Pick=[&](double A,double B){return A+(B-A)*R.FRand();};
+        const double SX=Quadrant&1 ? -1. : 1., SY=Quadrant&2 ? 1. : -1.;
+        struct FShelf { double X,Y,Angle,H,Span; int Count; };
+        constexpr FShelf Sites[]={
+            {2040,1884,.29,62,82,4},{2176,1970,.68,39,59,3},{2294,2087,.92,24,32,2},
+            {1006,1876,2.81,46,65,4},{913,1970,2.02,24,38,2},
+            {2770,2358,.94,42,56,3},{2847,2499,1.39,75,66,4},{2878,2638,1.18,35,40,2},
+            {944,2820,.26,63,79,4},{1085,2879,.23,29,42,2}};
+        for (const auto& B:Sites)
+        {
+            const double A=B.Angle+Pick(-.18,.18);
+            const FVector Along(SX*FMath::Cos(A),SY*FMath::Sin(A),0.);
+            const FVector Across=Side(Along);
+            const FVector Centre(SX*(B.X+Pick(-17.,17.)),SY*(B.Y+Pick(-19.,19.)),-700.24);
+            const double Span=B.Span*Pick(.85,1.13);
+            for (int J=0;J<17;++J)
+            {
+                const double U=Pick(-1.35,1.35);
+                const double Radius=Pick(3.,14.)*(1.25-.48*FMath::Abs(U));
+                const auto Pebble=Centre+Along*(Span*U)+Across*(Pick(-24.,24.)+8.*U*U);
+                Bed.ApronSoil(R,Pebble,Radius,Radius*Pick(.51,1.03),Radius*Pick(.31,.76),
+                    Dye(J%3 ? 0x646352 : 0x817660));
+            }
+            for (int J=0;J<B.Count;++J)
+            {
+                const double U=(J+Pick(.08,.85))*2./B.Count-1.;
+                const auto Root=Centre+Along*(Span*U)+Across*(Pick(-20.,16.)+13.*U*U);
+                const double H=FMath::Min(85.,B.H*Pick(.83,1.32)*(1.-.44*U*U)*(J%2 ? 1.22 : .86));
+                const double Phase=Pick(.1,6.3);
+                Bed.ApronSoil(R,Root,25.,18.,4.4,Dye(0x53553B));
+                if (H>42.) Bed.ApronSpike(Root,H*1.24,Phase,true);
+                // Break the even line of the taller tufts with offset rosettes
+                // and collapsed leaves caught in the gravel downstream.
+                const auto Low=Root+Across*(J%2 ? 15. : -19.)+Along*(Margin.FRand()*30.-15.);
+                Bed.ApronSoil(Margin,Low,13.,11.,2.8,Dye(0x6C7042));
+                for (int N=0;N<4;++N)
+                {
+                    const auto D=Rad(Phase+N*Phyllotaxis);
+                    if (N<2)
+                        Bed.AsterLeaf(Low,D,43.+48.*Margin.FRand(),Phase+N);
+                    else
+                        Bed.Sedge(Low,D*(18.+18.*Margin.FRand())+Along*18.+Up*1.1,1.64,
+                            3.+7.*Margin.FRand(),Dye(N==2 ? 0xAC8843 : 0x8E913D),4,true);
+                }
+                for (int K=0;K<13;++K)
+                {
+                    const double T=K/12.;
+                    const auto D=Rad(Phase+K*Phyllotaxis);
+                    const FVector Foot=Root+D*Pick(.8,4.);
+                    const auto Aim=D*(H*(.21+.73*T))+Along*(H*(.16+.41*T))+
+                        Up*(H*(1.-.94*T*T)*Pick(.66,1.23));
+                    const auto Tone=Dye(K>10 ? 0xC99F54 : K%3 ? 0x7E923F : 0xADBD62);
+                    auto& V=Out.Section.ProcVertexBuffer;
+                    const int First=V.Num();
+                    Bed.Sedge(Foot,Aim,Pick(1.3,2.26),H*(.044+.21*T),Tone,6,true);
+                    for (int I=First;I<V.Num();++I)
+                    {
+                        const double Flex=1.-V[I].UV0.Y;
+                        V[I].UV1={10.+Phase+.18*K,Flex*Flex*H*.019};
+                    }
+                }
+            }
+        }
+        Mesh=MoveTemp(Out.Section);
+        Mesh.bEnableCollision=false;
+    }
+
     void MakeYinpu(FProcMeshSection& Mesh)
     {
         FLayers Layers;

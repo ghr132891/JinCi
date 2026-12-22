@@ -11,6 +11,7 @@
 #include "Zhaojie.h"
 #include "Yinpu.h"
 #include "Guosun.h"
+#include "Tinggen.h"
 #include "Mingliang.h"
 #include "BridgeGuide.h"
 #include "DistantRange.h"
@@ -826,6 +827,7 @@ void ACourtRunner::BeginPlay()
                 if (BedWeeds.IsEmpty()) Install(TEXT("Tingpu"),TEXT("TINGPU"),4,BedWeeds);
                 if (JinCiGarden::Variant().Shixi && BedWeeds.Num()==4)
                     Install(TEXT("Shixi"),TEXT("SHIXI"),8,BankWeeds);
+                if (HasBedContact && JinCiGarden::Variant().Tinggen) InstallTinggen();
             }
             if (!YihePond || !Taiting) Sectors.Reset();
             auto* Bank=PondDisplay(Deck,Shore);
@@ -1860,6 +1862,8 @@ void ACourtRunner::StudyCanal(float Dt)
             UE_LOG(LogTemp,Display,TEXT("JC_YINGUI_ROUTE step=%d floor=%d x=%.1f y=%.1f z=%.1f grounded=%d enter=%d leave=%d"),
                 Step,Depth(),P.X,P.Y,P.Z,int(GetCharacterMovement()->IsMovingOnGround()),
                 int(Nearby()==Action::SideDoor),int(Nearby()==Action::LeaveSide));
+            if (JinCiGarden::Variant().Tinggen)
+                UE_LOG(LogTemp,Display,TEXT("JC_TINGGEN_CANAL step=%d goal=[%s] prompt=[%s]"),Step,*Objective(),*Prompt());
         }
         if (Step>=315)
         {
@@ -1922,6 +1926,8 @@ void ACourtRunner::Sync()
                     if (auto* Stair=FlightRef.Get()) Stair->SetHiddenInGame(Stair->Bounds.GetBox().Max.Z<Tide);
                 for (auto& PatchRef:BedWeeds)
                     if (auto* Patch=PatchRef.Get()) Patch->SetHiddenInGame(Patch->Bounds.GetBox().Max.Z<Tide);
+                for (auto& RefFan:SiltFans)
+                    if (auto* Fan=RefFan.Get()) Fan->SetHiddenInGame(Fan->Bounds.GetBox().Max.Z<Tide);
                 for (auto& PatchRef:BankWeeds)
                     if (auto* Patch=PatchRef.Get()) Patch->SetHiddenInGame(Patch->Bounds.GetBox().Max.Z<Tide);
                 if (auto* Film=CanalWater.Get())
@@ -1950,6 +1956,13 @@ void ACourtRunner::Sync()
                     int32 Buried=0;
                     for (auto& RefMesh:Floodable)
                         if (RefMesh.IsValid() && RefMesh->bHiddenInGame) ++Buried;
+                    if (!SiltFans.IsEmpty())
+                    {
+                        int Hidden=0;
+                        for (const auto& Fan:SiltFans)
+                            if (Fan.IsValid() && Fan->bHiddenInGame) ++Hidden;
+                        UE_LOG(LogTemp,Display,TEXT("JC_TINGGEN_TIDE z=%.2f hidden=%d"),Tide,Hidden);
+                    }
                     UE_LOG(LogTemp,Display,TEXT("JC_POND tide=%.2f submerged=%d lilies=%d"),
                         Tide,Buried,Leaves->bHiddenInGame ? 0 : 1);
                 }
@@ -2385,12 +2398,8 @@ FVector ACourtRunner::Target() const
     }
 }
 
-void ACourtRunner::InstallYinpu()
+UPrimitiveComponent* ACourtRunner::MakeReeds(const FProcMeshSection& S,UMaterialInterface* Leaf,float Distance)
 {
-    auto* Leaf=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Yeju/M_YejuLeaf.M_YejuLeaf"));
-    if (!Leaf || WindSigns.Num()!=2) return;
-    FProcMeshSection S;
-    JinCiGarden::MakeYinpu(S);
     auto* Patch=NewObject<UProceduralMeshComponent>(this);
     Patch->SetupAttachment(RootComponent);
     Patch->SetAbsolute(true,true,true);
@@ -2402,11 +2411,49 @@ void ACourtRunner::InstallYinpu()
     Patch->SetReceivesDecals(false);
     Patch->SetAffectDistanceFieldLighting(false);
     Patch->SetCastShadow(!PerformanceMode);
-    Patch->SetCullDistance(3100.f);
+    Patch->SetCullDistance(Distance);
     Patch->SetBoundsScale(1.07f);
     Patch->SetMaterial(0,Leaf);
     Patch->SetProcMeshSection(0,S);
     Patch->RegisterComponent();
+    return Patch;
+}
+
+void ACourtRunner::InstallTinggen()
+{
+    auto* Leaf=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Yeju/M_YejuLeaf.M_YejuLeaf"));
+    if (!Leaf) return;
+    for (int Q=0;Q<4;++Q)
+    {
+        FProcMeshSection S;
+        JinCiGarden::MakeTinggen(S,Q);
+        auto* Fan=MakeReeds(S,Leaf,3850.f);
+        Fan->SetHiddenInGame(true);
+        SiltFans.Add(Fan);
+#if !UE_BUILD_SHIPPING
+        int Bad=0;
+        double Gap=9999.;
+        for (const auto& V:S.ProcVertexBuffer)
+        {
+            const auto P=V.Position;
+            Gap=FMath::Min(Gap,FVector::Dist2D(P,River::Pages[3]));
+            if (P.ContainsNaN() || V.Normal.ContainsNaN() || P.Z< -704. || P.Z> -580. ||
+                FMath::Abs(P.X)>3000. || FMath::Abs(P.Y)>3000. ||
+                FMath::Abs(FMath::Abs(P.X)-1450.)<235.) ++Bad;
+        }
+        UE_LOG(LogTemp,Display,TEXT("JC_TINGGEN q=%d tris=%d clearance=%.1f invalid=%d collision=%d"),
+            Q,S.ProcIndexBuffer.Num()/3,Gap,Bad,int(Fan->GetCollisionEnabled()));
+#endif
+    }
+}
+
+void ACourtRunner::InstallYinpu()
+{
+    auto* Leaf=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Yeju/M_YejuLeaf.M_YejuLeaf"));
+    if (!Leaf || WindSigns.Num()!=2) return;
+    FProcMeshSection S;
+    JinCiGarden::MakeYinpu(S);
+    auto* Patch=MakeReeds(S,Leaf,3100.f);
     WindGrass=Patch;
 #if !UE_BUILD_SHIPPING
     int Roots=0,Tips=0,Bad=0;
@@ -2907,6 +2954,27 @@ FString ACourtRunner::CrossingGoal() const
     }
 }
 
+FString ACourtRunner::BedGoal() const
+{
+    if (!JinCiGarden::Variant().Tinggen || Pad.UsingPad || !Controller || Hall || Depth() || HoldCrossing ||
+        InGust || Passage>0 || !GetCharacterMovement()->IsMovingOnGround()) return {};
+    const auto P=GetActorLocation();
+    if (P.Z>75. || Locked>=0 || !Spirit.Ready()) return {};
+    if (Routes(Progress).Underground && DeepAction()!=Action::None) return {};
+    const auto& Page=River::Pages[3];
+    const auto A=Tinggen::Guide(P.X,P.Y,P.Z,Controller->GetControlRotation().Yaw,
+        Intro.Has(3),NearPage()==3,Page.X,Page.Y,GetVelocity().Y);
+    using Cue=Tinggen::Cue;
+    if (A.State==Cue::None) return {};
+    if (A.State==Cue::Read) return TEXT("飞梁桥墩  ·  可拓印");
+    if (A.Key<0) return A.State==Cue::Climb ? TEXT("上白阶  ·  对准阶顶") : TEXT("下白阶  ·  对准阶心");
+    static const TCHAR* Keys[]={TEXT("W"),TEXT("W+D"),TEXT("D"),TEXT("S+D"),
+        TEXT("S"),TEXT("S+A"),TEXT("A"),TEXT("W+A")};
+    const auto* Target=A.State==Cue::Rubbing ? TEXT("桥墩拓片") : A.State==Cue::Foot ? TEXT("白阶入口") :
+        A.State==Cue::Canal ? TEXT("水宫侧洞") : A.State==Cue::Descend ? TEXT("下白阶") : TEXT("上白阶");
+    return FString::Printf(TEXT("%s %.1f m  ·  按 %s"),Target,A.Metres,Keys[A.Key]);
+}
+
 FString ACourtRunner::ReturnGoal() const
 {
     if (!ReturnWind.IsValid() || Pad.UsingPad || !Controller || Hall || Gallery || Depth() || HoldCrossing)
@@ -2990,6 +3058,7 @@ FString ACourtRunner::Objective() const
     case PondPhase::Draining: return TEXT("飞梁出水");
     default:
         if (const auto Goal=ReturnGoal(); !Goal.IsEmpty()) return Goal;
+        if (const auto Goal=BedGoal(); !Goal.IsEmpty()) return Goal;
         if (HoldCrossing && CrossTimber.IsValid() && !Pad.UsingPad && !Hall)
             return GetActorLocation().Y>=0 ? TEXT("先回北台  ·  离桥即收") : TEXT("先回南台  ·  离桥即收");
         switch (Depth())
@@ -3985,6 +4054,7 @@ void ACourtRunner::Pose(float Dt)
         }
 #endif
         for (auto& Ref:CourtDecor) if (UStaticMeshComponent* Mesh=Ref.Get()) Mesh->SetVisibility(Visible);
+        for (auto& Ref:SiltFans) if (auto* Fan=Ref.Get()) Fan->SetVisibility(Visible);
     }
     ShowOffering(Visible && Routes(Progress).MainGate);
     const bool InSanctuary=Hall && !HomeShot;
@@ -5039,6 +5109,7 @@ void ACourtRunner::TakeProof(float Dt)
     {
         auto* PC=CastChecked<APlayerController>(Controller);
         static const bool Timing=FParse::Param(FCommandLine::Get(),TEXT("JinCiNizongTiming"));
+        static const bool Shoal=FParse::Param(FCommandLine::Get(),TEXT("JinCiTinggenStudy"));
         const int Frame=TestInput++, Shot=FMath::Min(2,Frame/120), Step=Frame-Shot*120;
         if (Frame>=390)
         {
@@ -5061,7 +5132,8 @@ void ACourtRunner::TakeProof(float Dt)
             GetCharacterMovement()->StopMovementImmediately();
             PC->SetControlRotation(FRotator(Stairs ? -15. : -32.,Yaw,0));
             if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=Shot!=1;
-            if (Shot==1) ArtCamera({2800,-2405,-581},{2600,-2280,-689},59);
+            if (Shot==1 && Shoal) ArtCamera({2360,-1775,-635},{2120,-1925,-679},59);
+            else if (Shot==1) ArtCamera({2800,-2405,-581},{2600,-2280,-689},59);
         }
         if (Step>=33) Controls(*PC,Dt);
         if (Stairs && (Step==46 || Step==47))
@@ -5081,6 +5153,14 @@ void ACourtRunner::TakeProof(float Dt)
             const auto At=GetActorLocation();
             UE_LOG(LogTemp,Display,TEXT("JC_NIZONG_RUN shot=%d step=%d xyz=%.2f,%.2f,%.2f speed=%.0f quiet=%d marks=%d"),
                 Shot,Step,At.X,At.Y,At.Z,GetCharacterMovement()->MaxWalkSpeed,int(Quiet),int(Trail.Active()));
+            if (Shoal)
+            {
+                int Active=0;
+                for (auto& Ref:SiltFans)
+                    if (Ref.IsValid() && !Ref->bHiddenInGame && Ref->IsVisible()) ++Active;
+                UE_LOG(LogTemp,Display,TEXT("JC_TINGGEN_RUN shot=%d step=%d active=%d known=%d goal=[%s] prompt=[%s]"),
+                    Shot,Step,Active,int(Intro.Has(3)),*Objective(),*Prompt());
+            }
             if (!Timing) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
                 FString::Printf(TEXT("Nizong/Nizong_%04d.png"),Shot*90+Step-30),false,false);
         }

@@ -10,6 +10,7 @@ struct FProcMeshSection;
 namespace JinCiGarden
 {
     struct FPreparedWalk;
+    void MakeTinggen(FProcMeshSection& Mesh,int Quadrant);
     void MakeYinpu(FProcMeshSection& Mesh);
     void MakeFloatingFans(FProcMeshSection& Mesh);
 }

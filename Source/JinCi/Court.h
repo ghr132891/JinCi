@@ -160,6 +160,10 @@ private:
     void InstallTowerBell();
     void InstallReturnWind(FVector Start,FVector End);
     TWeakObjectPtr<UProceduralMeshComponent> ReturnWind,ReturnMarks;
+    TArray<TWeakObjectPtr<UPrimitiveComponent>> SiltFans;
+    UPrimitiveComponent* MakeReeds(const struct FProcMeshSection& Mesh,UMaterialInterface* Leaf,float Distance);
+    void InstallTinggen();
+    FString BedGoal() const;
     FString ReturnGoal() const;
     bool TakingWind=false;
     void InstallTingzhen(FVector Left,FVector Right);
