@@ -178,7 +178,10 @@ void FJinCiDaylight::Apply(UWorld* World,bool Enabled,bool Approach,bool Fast,bo
         V.Cascades=FMath::Min(Original.Cascades,Fast ? 2 : 3);
         V.ShadowRange=FMath::Min(Original.ShadowRange,Approach ? 14600.f : 13800.f);
         if (Fast) V.ShadowRange=FMath::Min(V.ShadowRange,9800.f);
-        V.Distribution=Fast ? 1.85f : 2.36f;
+        // Keep the full avenue range. Concentrate the two inner splits
+        // on the runner, lamp line and cypress shadows by the near pool.
+        const bool NearBank=Next==ELook::Avenue && JinCiGarden::Variant().Shuguang && V.Cascades==3;
+        V.Distribution=Fast ? 1.85f : NearBank ? 3.18f : 2.36f;
         V.Fade=.14f;
         if (Next==ELook::Deck && !Fast)
         {
@@ -203,6 +206,10 @@ void FJinCiDaylight::Apply(UWorld* World,bool Enabled,bool Approach,bool Fast,bo
     }
     Install(V);
 #if !UE_BUILD_SHIPPING
+    if (Next==ELook::Avenue && Sun.IsValid())
+        UE_LOG(LogTemp,Display,TEXT("JC_SHUGUANG cascades=%d range=%.0f exponent=%.2f fast=%d"),
+            Sun->DynamicShadowCascades,Sun->DynamicShadowDistanceMovableLight,
+            Sun->CascadeDistributionExponent,int(Fast));
     if (Next==ELook::Loft && Sun.IsValid())
         UE_LOG(LogTemp,Display,TEXT("JC_LIANGYIN cascades=%d range=%.0f fast=%d"),
             Sun->DynamicShadowCascades,Sun->DynamicShadowDistanceMovableLight,int(Fast));

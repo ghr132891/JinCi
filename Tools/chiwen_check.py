@@ -11,33 +11,43 @@ from jinglang_check import read_walk, timing
 from xiyin_check import frames
 
 
-def replay(base, name, *, circle=False):
+def walk_data(base, name, *, circle, active, west, south, through=False, grouped=False):
+    count = 1150 if through else 640
     log = (base/(name+'.log')).read_text(errors='replace')
-    active = circle or name not in ('before', 'westbase', 'Base01', 'Base04')
-    west = circle or name.startswith('west')
-    south = name.startswith('south') if circle else name.endswith('south')
     require(('-JinCiBaiwanStudy' in log) == circle, 'wrong camera route')
     require('-JinCiChiwenStudy' in log and 'LogExit: Exiting.' in log and
             ('-JinCiChiwenWest' in log) == west and ('-JinCiChiwenSouth' in log) == south and
-            'JC_JINGLANG_END frames=640 pages=0' in log and
+            f'JC_JINGLANG_END frames={count} pages=0' in log and
             not re.search(r'JC_FAIL|: Error:|Fatal error:|Ensure condition failed|Failed to compile Material|'
                           r'JC_SAVE |JC_LOAD |JC_RUBBING |JC_LIANGQUAN_START |JC_LESSON ', log), 'route or save')
     inspect_jinglang(name, log)
     inspect_apron(name, log, wenjin=True, zhuzi=True, yishi=True, suiying=True, lianguang=True)
-    inspect_chiwen(name, log, active)
+    inspect_chiwen(name, log, active, grouped=grouped)
     rows = read_walk(log)
-    require(len(rows) == 640, 'incomplete route')
+    require(len(rows) == count, 'incomplete route')
     data = np.array([r[:-2] for r in rows], float)
     _, i, x, y, z, yaw, pitch, near, rub, pages, clues = data.T
     sign = -1 if south else 1
     start, stop, end = (-19550., -22203.45, -23776.91) if west else (-7300., -11293.45, -13926.91)
-    require(np.isfinite(data).all() and np.array_equal(i, np.arange(640)) and
+    if through:
+        end = -23746.91
+        require(not west and np.all(np.diff(x[480:1095]) < -19.), 'blocked crossing the theatre')
+    require(np.isfinite(data).all() and np.array_equal(i, np.arange(count)) and
             not pages.any() and not clues.any() and not rub.any() and np.all(near == -1) and
             np.all(abs(z-3692.15) < 5) and abs(x[0]-start)<.2 and np.all(abs(x[246:470]-stop)<.2) and
             abs(x[-1]-end)<.2 and np.all(np.diff(x[50:170]) < -19.) and np.all(np.diff(x[480:550]) < -19.) and
             np.all(abs(y[300:420]*sign-533.45) < .2) and np.all(abs(y[460:]) < .1) and
             np.all(np.diff(y[270:290])*sign > 19.) and np.all(np.diff(y[430:450])*sign < -19.) and
             abs(yaw[350]-(180.-90.*sign)) < .1 and abs(pitch[350]+34.) < .1, 'route, lamp or state')
+    return data, log, rows
+
+
+def replay(base, name, *, circle=False):
+    active = circle or name not in ('before', 'westbase', 'Base01', 'Base04')
+    west = circle or name.startswith('west')
+    south = name.startswith('south') if circle else name.endswith('south')
+    data, log, rows = walk_data(base, name, circle=circle, active=active, west=west, south=south)
+    yaw = data[:, 5]
     goals, tips = [r[-2] for r in rows], [r[-1] for r in rows]
     if active:
         key = '按 A ' if south else '按 D '

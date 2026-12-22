@@ -11,20 +11,21 @@ namespace JinCi::Xianbian
     struct Visit
     {
         bool Active=false;
-        bool Gateward=false, AtRim=false;
+        bool Gateward=false, AtRim=false, Rejoined=false;
         double West=0.,Side=0.,PrintX=0.,PrintY=0.;
 
         void Begin(bool FromHall,double X,double PageX=0.,double PageY=0.)
         {
             Active=FromHall;
-            Gateward=AtRim=false;
+            Gateward=AtRim=Rejoined=false;
             West=X;
             Side=0.;
             PrintX=PageX;
             PrintY=PageY;
         }
 
-        void Advance(double X,double Y,double RingX,bool FollowGate=false,bool Collected=false,bool PoolGuide=false)
+        void Advance(double X,double Y,double RingX,bool FollowGate=false,bool Collected=false,bool PoolGuide=false,
+                     bool KeepReturn=false)
         {
             if (!Active) return;
             if (X<West) West=X;
@@ -33,6 +34,10 @@ namespace JinCi::Xianbian
             // Hold the return cue until the runner has cleared the lamp line.
             const bool AlongPool=PoolGuide && PrintX!=0. && ((X>=-15100. && X<=-10200.) ||
                 (X>=-23600. && X<=-20900.));
+            // Finish a sideways return even when facing back towards the
+            // hall. The route continues beyond the last coping stone until
+            // the channel handoff or an actual reversal ends this visit.
+            Rejoined=KeepReturn && PoolGuide && (Rejoined || (AtRim && std::abs(Y)<=135.));
             AtRim=AlongPool && std::abs(Y)>(AtRim ? 135. : 350.);
             if (AlongPool && Side<=645. && X<=West+150.)
             {
@@ -62,7 +67,7 @@ namespace JinCi::Xianbian
             if (X< -9750.)
             {
                 // Looking back across a pool is not a reversal on foot.
-                if (PrintX==0. || (!(PanRim && AtRim) && std::cos(Yaw*Rad)>.80)) return {};
+                if (PrintX==0. || (!Rejoined && !(PanRim && AtRim) && std::cos(Yaw*Rad)>.80)) return {};
                 if (AtRim)
                 {
                     const int K=Guosun::Direction(0.,-Y,Yaw);

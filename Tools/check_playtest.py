@@ -54,6 +54,18 @@ def inspect_wanting(name, text):
     return base + int(tris)
 
 
+def inspect_shuguang(name, text, active=True):
+    rows = re.findall(r'JC_SHUGUANG [^\r\n]+', text)
+    expected = '3.18' if active else '2.36'
+    fine = f'JC_SHUGUANG cascades=3 range=14600 exponent={expected} fast=0'
+    fast = 'JC_SHUGUANG cascades=2 range=9800 exponent=1.85 fast=1'
+    lights = re.findall(r'JC_LIGHT region=approach sun=9.05 yaw=34.0 csm=(\d+) ao=68', text)
+    require(('-JinCiOldShuguang' in text) != active and lights and
+            lights.count('14600')+lights.count('9800') == len(lights) == text.count('JC_LIGHT region=approach') and
+            rows == [fine if r == '14600' else fast for r in lights],
+            f'{name} 前院日光、阴影范围或级联分布异常')
+
+
 def inspect_baiwan(name, text):
     if 'JC_BAIWAN ' not in text:
         return 0
@@ -68,14 +80,39 @@ def inspect_baiwan(name, text):
     return 44148
 
 
-def inspect_chiwen(name, text, active=True):
+def inspect_lianqu(name, text):
+    builds = text.count('JC_TEMPLE_WALK pieces=')
+    rows = re.findall(r'JC_LIANQU x=(-?\d+) y=(-?\d+) id=(\d+) dx=(-?[\d.]+) dy=(-?[\d.]+) '
+                      r'scale=([\d.]+) match=1\s*$', text, re.M)
+    require(builds and '-JinCiOldLianqu' not in text and
+            len(rows) == text.count('JC_LIANQU ') == builds*20 and
+            text.count('JC_QUANTING_LILIES count=45 mesh=SM_QuantingLily collision=0') == builds,
+            f'{name} 长池浮花绑定异常')
+    for start in range(0, len(rows), 20):
+        block = rows[start:start+20]
+        for x, side, w, h in ((-12650, 1110, 2205, 422.5), (-22600, 1020, 1390, 305)):
+            for y in (side, -side):
+                bed = [tuple(map(float, r[2:])) for r in block if (int(r[0]), int(r[1])) == (x, y)]
+                require([v[0] for v in bed] == list(range(5)) and
+                        all(.5 < s < 1.3 and min(w-abs(a), h-abs(b)) > 59*s+43.5 for _, a, b, s in bed) and
+                        min(b[1]-a[1] for a, b in zip(bed, bed[1:])) > 216 and
+                        len({b[1]-a[1] for a, b in zip(bed, bed[1:])}) > 2,
+                        f'{name} 花距、叶缘或倒影边界异常 {x} {y}')
+
+
+def inspect_chiwen(name, text, active=True, *, grouped=False):
+    if grouped:
+        inspect_lianqu(name, text)
+    else:
+        require('JC_LIANQU ' not in text, f'{name} 对照组不应加载莲曲')
+    material = 'M_LianquWater' if grouped else 'M_ChiwenWater'
     builds = text.count('JC_TEMPLE_WALK pieces=')
     count = builds if active else 0
     require(builds and ('-JinCiOldChiwen' in text) != active and text.count('JC_CHIWEN ') == 4*count,
             f'{name} 中轴长池批次异常')
     for x, side, size in ((-12650, 1110, '4410x845'), (-22600, 1020, '2780x610')):
         for y in (side, -side):
-            line = f'JC_CHIWEN x={x} y={y} size={size} material=M_ChiwenWater collision=0'
+            line = f'JC_CHIWEN x={x} y={y} size={size} material={material} collision=0'
             require(text.count(line) == count, f'{name} 长池位置、材质或碰撞异常 {x} {y}')
     for line in ('JC_XINGYING pond=1 material=M_YeyingWater',
                  'JC_QUANYI gauges=3 others=6 material=M_LianyaoWater',
@@ -1371,7 +1408,8 @@ def main(*, scene_only=False, yinlin=False):
         inspect_guihuan(name, log)
         inspect_xianbian(name, log)
         inspect_jinglang(name, log)
-        inspect_chiwen(name, log)
+        inspect_chiwen(name, log, grouped=True)
+        inspect_shuguang(name, log)
         require(inspect_baiwan(name, log) == 44148, f"{name} 缺少西池柏下植被")
         require(inspect_chixi(name, log) == 8460, f"{name} 缺少南院池缝地被")
         steps=re.findall(r"JC_LIUZHAN_STEP key=(\d) large=(\d) small=(\d) solved=(\d)",log)

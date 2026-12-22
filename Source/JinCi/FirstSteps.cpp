@@ -146,7 +146,7 @@ void ACourtRunner::LessonStep(float Dt,bool Hit)
     if (!WalkIn) return;
     const auto Loc=GetActorLocation();
     WalkIn->Visit.Advance(Loc.X,Loc.Y,River::Exit.X,JinCiGarden::Variant().Lianguang,Intro.Has(1),
-        JinCiGarden::Variant().Chiwen);
+        JinCiGarden::Variant().Chiwen,JinCiGarden::Variant().Shuguang);
     if (Loc.Z<3310)
     {
         OpenApproach(false);
@@ -210,6 +210,12 @@ const TCHAR* ACourtRunner::YardHint(bool Detail) const
             TEXT("倒字已收录，按 Tab 回看手记，或回到池面中央") : TEXT("回到池面中央，沿石道去山门");
         if (Back.Path==Xianbian::Leg::Channels) return At.X< -20100. ?
             TEXT("沿两列石灯之间的石道走向山门前的浅渠") : TEXT("可随纸偶练习，或穿过浅池走向山门");
+        if (Back.Path==Xianbian::Leg::Print && JinCiGarden::Variant().Lianqu)
+        {
+            if (Intro.Has(1)) return TEXT("倒字已收录，按 Tab 回看手记");
+            return NearPage()==1 ? TEXT("按 E 拓下倒字，也可略过卷轴前往第三渠") :
+                TEXT("靠近北柱旁的卷轴可拓印，沿石道继续走可去第三渠");
+        }
         if (Back.Path==Xianbian::Leg::Print && JinCiGarden::Variant().Lianguang)
             return TEXT("在北侧柱旁找卷轴，按 E 拓印，或直行去山门");
         if (Back.Path==Xianbian::Leg::Print) return Intro.Has(1) ?
@@ -316,6 +322,16 @@ FString ACourtRunner::ApproachGoal() const
             const bool Page=Route.Path==Xianbian::Leg::Print;
             if (Page && Intro.Has(1)) return TEXT("水镜台倒字  ·  已收录");
             if (Page && NearPage()==1) return TEXT("水镜台倒字  ·  按 E 拓印");
+            if (Page && JinCiGarden::Variant().Lianqu && FMath::Abs(At.Y)<=135. && Route.Key>=0)
+            {
+                // Both options are usable from the axis. Only show a direct
+                // channel key if the drift also clears the west lamp line.
+                const double Yaw=GetControlRotation().Yaw;
+                const int K=Guosun::Direction(-1.,0.,Yaw);
+                const double A=FMath::DegreesToRadians(Yaw+K*45.-180.);
+                if (FMath::Abs(At.Y-(At.X+23600.)*FMath::Tan(A))<=310.)
+                    return FString::Printf(TEXT("%s 靠近倒字  ·  %s 去第三渠"),Keys[Route.Key],Keys[K]);
+            }
             const TCHAR* Target=(Route.Path==Xianbian::Leg::Centre || Route.Path==Xianbian::Leg::Rim) ? TEXT("回中轴") :
                 Route.Path==Xianbian::Leg::Channels ? TEXT("第三渠") : Page ? TEXT("倒字") : TEXT("水镜台");
             // The next hint takes over before the channel itself.

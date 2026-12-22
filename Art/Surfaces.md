@@ -2,6 +2,51 @@
 
 打开 `/Game/Maps/L_JinCi_Surface`。在内容浏览器的 `Courtyard` 下查看 Geometry、Materials、Textures。材质和贴图均已存入 UE 资源包，试玩不需要 Blender、Python 或 Saved 中的缓存。原始白盒、第一版建筑地图和展示用 .blend 与 .glb 保持原样。
 
+## 1.270 莲曲 · 长池睡莲与拓印
+
+沿用[晋祠水系取景依据](Detail.md#实景依据与关卡取舍)。中轴长池和睡莲布置是游戏里的取舍。原来每座长池五丛花沿长边等距排开，转身面对池岸时很容易看出重复。这一版在四座长池分别留下不同大小的空水面，让树影和台门倒影从花丛之间露出来。
+
+[花位表](../Source/JinCi/Lianqu.h)以每座池中心为原点，记录花心、大小和朝向。[前院](../Source/JinCi/TempleWalk.cpp)用同一个变换摆放 `SM_QuantingLily` 并给水材质写入花心和带缩放的局部轴。[莲曲水材质](../Tools/lianqu_water.py)在池纹副本中替换原先按等距推算花位的节点，保留九个纹理引用、岸石、叶缘波纹、接触遮蔽及花苞倒影。按相邻两丛花心的横坐标中点分区。最小间隔 230 厘米，两侧各留出超过 108 厘米的局部倒影范围。保留原有 45 个实例和无碰撞设置，另五池的 25 丛花仍用原位置。未增加盛放数量或逐帧蓝图操作。
+
+### 莲曲复测
+
+在项目根目录执行。先运行 `bash Tools/jinci.sh build`。独立材质已入库，下面的 UE 命令默认只读，首次创建时添加 `-JinCiLianquApply`。以池纹资产为来源，运行时新材质缺失则一并退回旧花位和水面。开发版传入 `-JinCiOldLianqu` 可回看 1.269。
+
+```sh
+E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+  -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail \
+  -run=pythonscript -script="$PWD/Tools/lianqu_water.py" \
+  -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+```
+
+复用 NumPy 和 Pillow。东西两段各在第 330、350、365 帧比较原水面与新花位。拓印回放在第 900 帧看路中分支，第 946 帧看交互，第 960、993 帧按 E，第 1055 帧确认第三渠距离。
+
+```sh
+tag="Lily$(date +%Y%m%d%H%M%S)"
+for mode in keys views timing junction rubbing; do
+  bash Tools/quanan_study.sh --lianqu "${tag}_$mode" "$mode" || break
+  python3 -B Tools/lianqu_check.py "Saved/Lianqu/${tag}_$mode" "$mode" || break
+done
+```
+
+### 花位与帧时
+
+在 UE 5.9 Mac Development，1280 × 800 下，两条石道各用 640 帧核对角色、镜头、目标和花位。第 350 帧，西段中间的一丛睡莲靠近镜头，另两丛缩小并分开，东段两丛花之间露出树影。与上版相比，西段有 7,858 个像素、东段有 4,623 个像素至少一个 RGB 通道变化超过 16。该数值只用于复核变更范围。
+
+关闭截图后，每段各跑四轮，每轮采集 700 帧。表内是总帧时 P95，单位为毫秒。
+
+| 路段 | 疏光一 | 莲曲一 | 莲曲二 | 疏光二 |
+| --- | ---: | ---: | ---: | ---: |
+| 西段池岸 305–361 帧 | 13.41 | 13.32 | 13.31 | 13.37 |
+| 西段转身 362–416 帧 | 19.43 | 18.78 | 18.96 | 18.88 |
+| 西段行走 35–604 帧 | 14.59 | 14.49 | 14.33 | 14.51 |
+| 献殿岔路 40–163 帧 | 18.28 | 18.15 | 18.21 | 18.40 |
+| 东段池岸 305–361 帧 | 16.20 | 16.13 | 16.12 | 16.07 |
+| 东段行走 35–604 帧 | 17.49 | 17.30 | 17.48 | 17.31 |
+
+两条石道整体帧时接近原版，西段转身和献殿岔路仍会超出 16.67 毫秒。不能把小幅波动归因于替换花位。
+
 ## 1.267 池纹 · 中轴长池与回程
 
 沿用[晋祠水系和庭廊的取景依据](Detail.md#实景依据与关卡取舍)。回访中轴的两对长池属于游戏动线。从献殿面向水镜台时，右侧池水的亮斑连成一片，远处分不清树梢与廊檐的倒影。走到池沿再回路中，原来的回访目标也会消失。

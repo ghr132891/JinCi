@@ -205,6 +205,12 @@
 | 木伶 悬梁影 戏台 | 复核悬索形体和姿态 | `Art/Rafters.md#1.42　千手木伶 · 弦音` `Source/JinCi/MulingPose.h` | 内部，图板另核 |
 | 邑姜 终战 首领 Boss | 区分战斗阶段、造型与动画 | `Design/03-敌人与首领.md#5.3　阶段时序` `Art/Sanctum.md#1.45　邑姜之影 · 澄漪` `Source/JinCi/YiJiangPose.h` | 内部，图板另核 |
 | 关卡 白盒 动线 谜题 水位 | 先核对玩家路径与机关约束，再定位白盒 | `Design/02-关卡与谜题.md#1　总图和玩家动线` `Design/02-关卡与谜题.md#3　机关、水位与三处高差` `Content/Maps/L_FishPond.umap` | 内部 |
+| 莲曲 长池睡莲 睡莲倒影 | 检查四座长池二十丛花叶的布局、倒影和接触波纹 | `Art/Surfaces.md#1.270 莲曲 · 长池睡莲与拓印` `Source/JinCi/Lianqu.h` `Tools/lianqu_water.py` | 内部 |
+| 台门分路 拓印按键 卷轴提示 | 复核倒字与第三渠方向、互动距离和手记收录 | `Source/JinCi/FirstSteps.cpp` `Source/JinCi/Court.cpp` `Tools/lianqu_check.py` | 内部 |
+| 莲曲复测 睡莲复测 | 用 --lianqu 复测花叶、两段石道、拓印与第三渠衔接 | `Tools/quanan_study.sh` `Tools/lianqu_check.py` `Art/Surfaces.md#莲曲复测` | 内部 |
+| 疏光 柏影分布 前院级联 | 检查石灯、柏树投影和前院各画质的阴影分布 | `Art/Daylight.md#1.269 疏光 · 柏影与回中轴` `Source/JinCi/Daylight.cpp` `Prep/UE59/test_shuguang.py` | 内部 |
+| 面朝东侧回程 侧移后倒退 | 复核回到路中后按 S 去水镜台或第三渠，检查反走退出 | `Source/JinCi/Xianbian.h` `Source/JinCi/FirstSteps.cpp` `Prep/UE59/test_shuguang.cpp` | 内部 |
+| 疏光复测 岔路阴影复测 | 用 --shuguang 对比两岸环视、倒退过台门和两路帧耗 | `Tools/quanan_study.sh` `Tools/shuguang_check.py` `Art/Daylight.md#疏光复测` | 内部 |
 | 柏湾 西池柏下 长池地被 | 查看西段南北两岸柏树、折叶灌木与池岸通路 | `Art/GardenLife.md#1.268 柏湾 · 西池柏下与池边转身` `Source/JinCi/GardenLife.cpp` `Tools/check_playtest.py` | 内部 |
 | 池边转身 环顾回中轴 | 检查朝东回望时的键位、角度与反走退出 | `Source/JinCi/Xianbian.h` `Source/JinCi/FirstSteps.cpp` `Prep/UE59/test_chiwen.cpp` | 内部 |
 | 柏湾复测 西池环视复测 | 用 --baiwan 复测两岸转身、柏下植被、第三渠衔接与计时 | `Tools/quanan_study.sh` `Tools/baiwan_check.py` `Art/GardenLife.md#柏湾复测` | 内部 |

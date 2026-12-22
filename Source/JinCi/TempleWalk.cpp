@@ -5,6 +5,7 @@
 #include "ProfilingDebugging/CsvProfiler.h"
 #include "GardenEdition.h"
 #include "CypressSites.h"
+#include "Lianqu.h"
 #include "GardenLife.h"
 #include "DistantRange.h"
 #include "Engine/Texture2D.h"
@@ -924,6 +925,8 @@ void ATempleWalk::Build()
     if (BedWater) PoolSurface=BedWater;
     auto* AxisWater=Style.Chiwen && Profile ? LoadObject<UMaterialInterface>(nullptr,
         TEXT("/Game/Chiwen/M_ChiwenWater.M_ChiwenWater"),nullptr,LOAD_NoWarn) : nullptr;
+    auto* RaftWater=Style.Lianqu && AxisWater ? LoadObject<UMaterialInterface>(nullptr,
+        TEXT("/Game/Lianqu/M_LianquWater.M_LianquWater"),nullptr,LOAD_NoWarn) : nullptr;
     UE_LOG(LogTemp,Display,TEXT("JC_POOL_LOAD legacy=%d shallow=%d fallback=%d material=%s"),
         LegacyLoads,ShallowLoads,Fallback,*GetNameSafe(PoolSurface));
     // Only the three measuring pools receive this material. The long pool
@@ -983,7 +986,8 @@ void ATempleWalk::Build()
             Style.Taigen ? TEXT("/Game/Taigen/M_SuhenWater.M_SuhenWater") :
             TEXT("/Game/Suhen/M_SuhenWater.M_SuhenWater"));
     int32 Pools=0, Channels=0, InkTraces=0;
-    auto Water=[&](FVector P,double X,double Y,bool Rimmed=false,int Marks=0,bool Gauge=false)
+    auto Water=[&](FVector P,double X,double Y,bool Rimmed=false,int Marks=0,bool Gauge=false,
+                   TArray<FTransform>* Planted=nullptr)
     {
         auto* Sheet=NewObject<UStaticMeshComponent>(this);
         Sheet->SetupAttachment(RootComponent);
@@ -1036,15 +1040,36 @@ void ATempleWalk::Build()
             const bool SouthGauge=Gauge && P.Y==-6940. && (P.X==-14220. || P.X==-12650. || P.X==-11080.);
             // The two pairs of axial pools share the original profile.
             // Neither the gauges nor the listening pond use this surface.
-            const bool LongPool=(P.X==-12650. && FMath::Abs(P.Y)==1110.) ||
-                (P.X==-22600. && FMath::Abs(P.Y)==1020.);
-            auto* Finish=(LongPool && AxisWater) ? AxisWater : (NorthPond && NorthFinish) ? NorthFinish :
+            const auto* Bed=JinCi::Lianqu::Find(P.X,P.Y,X,Y);
+            const bool LongPool=Bed!=nullptr;
+            const bool Grouped=LongPool && RaftWater && Planted;
+            auto* Finish=Grouped ? RaftWater : (LongPool && AxisWater) ? AxisWater : (NorthPond && NorthFinish) ? NorthFinish :
                 (SouthGauge && GaugeFinish) ? GaugeFinish : PoolSurface;
             if (Finish==Surfaces[Spring]) ++Pools;
             else if (auto* Surface=Sheet->CreateDynamicMaterialInstance(0,Finish))
             {
                 // Centimetres. XY is the centre, ZW are the half-extents.
                 Surface->SetVectorParameterValue(TEXT("PoolBox"),FLinearColor(P.X,P.Y,.5*X,.5*Y));
+                if (Grouped)
+                {
+                    // Supply the same scaled basis to the water and the ISM.
+                    // Source mesh, shadow, ripples and bud reflection share one pose.
+                    for (int K=0;K<5;++K)
+                    {
+                        const auto& R=Bed->Rafts[K];
+                        const FTransform Pose(FQuat(Up,R.Angle),Base+P+FVector(R.X,R.Y,0.),FVector(R.Scale));
+                        Planted->Add(Pose.GetRelativeTransform(Space));
+                        const auto Axis=Pose.TransformVector(FVector::ForwardVector);
+                        const FName Key(*FString::Printf(TEXT("Lianqu%d"),K));
+                        const FLinearColor Value(R.X,R.Y,Axis.X,Axis.Y);
+                        Surface->SetVectorParameterValue(Key,Value);
+#if !UE_BUILD_SHIPPING
+                        const auto Read=Surface->K2_GetVectorParameterValue(Key);
+                        UE_LOG(LogTemp,Display,TEXT("JC_LIANQU x=%.0f y=%.0f id=%d dx=%.1f dy=%.1f scale=%.3f match=%d"),
+                            P.X,P.Y,K,R.X,R.Y,R.Scale,int(Read.Equals(Value,.0001f)));
+#endif
+                    }
+                }
                 if (Profile && PoolSurface==BedWater)
                 {
                     Surface->SetTextureParameterValue(TEXT("RangeProfile"),Profile);
@@ -1758,7 +1783,8 @@ void ATempleWalk::Build()
     int32 RimBlocks=0,FinishedPools=0,RimFaces=0;
     auto Pool=[&](FVector P,double Length,double Span,bool Gauge=false)
     {
-        Water(P+Up*3.2,Length,Span,true,0,Gauge);
+        const int FirstFlower=Flowers.Num();
+        Water(P+Up*3.2,Length,Span,true,0,Gauge,Lily ? &Flowers : nullptr);
         if (BedWater && PoolSurface==BedWater)
         {
             FPaver Rim(17330+FinishedPools);
@@ -1806,6 +1832,7 @@ void ATempleWalk::Build()
                 Box(P+FVector(0,S*(Span*.5-21),12),{Length,4,5},InlaidJade);
             }
         }
+        if (Flowers.Num()!=FirstFlower) return;
         for (int I=-2;I<=2;++I)
         {
             const double Angle=I*85.;

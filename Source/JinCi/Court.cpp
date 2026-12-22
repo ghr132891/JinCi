@@ -8942,7 +8942,11 @@ void ACourtRunner::TakeProof(float Dt)
         const bool Skip=WaterReturn && FParse::Param(FCommandLine::Get(),TEXT("JinCiLianguangSkip"));
         const bool WestPool=PoolReturn && FParse::Param(FCommandLine::Get(),TEXT("JinCiChiwenWest"));
         const bool SouthPool=PoolReturn && FParse::Param(FCommandLine::Get(),TEXT("JinCiChiwenSouth"));
-        const int Frames=PoolReturn ? 640 : WaterReturn ? 600 : 800;
+        const bool Circle=PoolReturn && FParse::Param(FCommandLine::Get(),TEXT("JinCiBaiwanStudy"));
+        const bool Reverse=Circle && FParse::Param(FCommandLine::Get(),TEXT("JinCiShuguangReturn"));
+        const bool ThroughTheatre=Reverse && !WestPool;
+        const bool TakePrint=ThroughTheatre && FParse::Param(FCommandLine::Get(),TEXT("JinCiLianquPrint"));
+        const int Frames=TakePrint ? 1330 : ThroughTheatre ? 1150 : PoolReturn ? 640 : WaterReturn ? 600 : 800;
         const bool Timed=FParse::Param(FCommandLine::Get(),TEXT("csvGpuStats"));
         const bool Shots=!Timed && !FParse::Param(FCommandLine::Get(),TEXT("nullrhi"));
         auto* PC=CastChecked<APlayerController>(Controller);
@@ -8971,13 +8975,21 @@ void ACourtRunner::TakeProof(float Dt)
         if (PoolReturn)
         {
             const double Look=FMath::SmoothStep(305.,342.,double(I))-FMath::SmoothStep(362.,402.,double(I));
-            const bool Circle=FParse::Param(FCommandLine::Get(),TEXT("JinCiBaiwanStudy"));
-            const double Pan=Circle && I>362 ? 1.+3.*FMath::SmoothStep(362.,416.,double(I)) : Look;
+            const double Pan=Circle && I>362 ? 1.+(Reverse ? 1. : 3.)*FMath::SmoothStep(362.,416.,double(I)) : Look;
             PC->SetControlRotation(FRotator(-9.-25.*Look,180.+(SouthPool ? 90. : -90.)*Pan,0.));
             Key(EKeys::W,35,WestPool ? 171 : 238);
             Key(SouthPool ? EKeys::D : EKeys::A,260,290);
-            Key(SouthPool ? EKeys::A : EKeys::D,420,450);
-            Key(EKeys::W,470,WestPool ? 552 : 605);
+            Key(SouthPool!=Reverse ? EKeys::A : EKeys::D,420,450);
+            if (TakePrint)
+            {
+                Key(EKeys::S,470,876);
+                Key(EKeys::D,908,936);
+                Key(EKeys::E,960,961);
+                Key(EKeys::E,993,994);
+                Key(EKeys::A,1010,1038);
+                Key(EKeys::S,1060,1283);
+            }
+            else Key(Reverse ? EKeys::S : EKeys::W,470,ThroughTheatre ? 1096 : WestPool ? 552 : 605);
         }
         else if (!WaterReturn)
         {
