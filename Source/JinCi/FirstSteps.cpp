@@ -130,7 +130,8 @@ void ACourtRunner::CollectPage()
         PageNotice=Id;
         MessageFor=4.2f;
     }
-    if (Fresh) Sound(Cue::Clear,River::Pages[Id]);
+    if (Id==5 && ChimeStand.IsValid()) RingYuling();
+    else if (Fresh) Sound(Cue::Clear,River::Pages[Id]);
     UE_LOG(LogTemp,Display,TEXT("JC_RUBBING id=%d count=%d new=%d"),Id,Intro.Count(),int(Fresh));
 }
 

@@ -1,5 +1,8 @@
 #include "Court.h"
 #include "WaterPalace.h"
+#include "RiverNotes.h"
+#include "RafterGallery.h"
+#include "Components/BoxComponent.h"
 #include "BridgeGuide.h"
 #include "GardenEdition.h"
 #include "GardenLife.h"
@@ -1918,4 +1921,299 @@ void ACourtRunner::InstallLinglan()
     UE_LOG(LogTemp,Display,TEXT("JC_LINGLAN tris=%d invalid=%d collision=%d shadow=%d"),
         G.S.ProcIndexBuffer.Num()/3,Bad,int(Rail->GetCollisionEnabled()),int(Rail->CastShadow));
 #endif
+}
+
+// The bell is behind the original page stand. Keep the path to the
+// gallery clear and attach the moving mesh at the suspension pin.
+void ACourtRunner::InstallYuling()
+{
+    using namespace WindEye;
+    auto* Metal=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Fengsui/M_Fengsui.M_Fengsui"));
+    auto* BasinFinish=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Yuling/M_Yuling.M_Yuling"));
+    if (!Metal || !BasinFinish) return;
+    auto* Basin=UMaterialInstanceDynamic::Create(BasinFinish,this);
+    if (!Basin) return;
+    FWeave Stand,Body,Mirror;
+    const FLinearColor Bronze(.351,.177,.052),Glint(.78,.407,.104),Ink(.027,.043,.033),
+        Green(.039,.142,.117),Jade(.065,.275,.239),Cinnabar(.329,.045,.012),
+        Blackwood(.105,.031,.013),Slate(.176,.193,.162),Ash(.303,.313,.264);
+    struct FCourse {double Z,R; FLinearColor Tint;};
+    auto Lathe=[&](FWeave& G,const FVector& Origin,const auto& ProfileRows,int32 Sides,bool Fluted,uint8 Kind){
+        const int32 Last=UE_ARRAY_COUNT(ProfileRows)-1;
+        G.Grid(Last,Sides,[&](double U,double V){
+            const auto& C=ProfileRows[FMath::RoundToInt(U*Last)];
+            const double A=-V*Circle,Pleat=.5+.5*FMath::Cos(8.*A);
+            const double Wave=Fluted ? FMath::Clamp((-C.Z-88.)/16.,0.,1.) : 0.;
+            const double Chisel=Kind==0 && C.R>60. ? .25*FMath::Cos(17.*A+.3*C.Z) : 0.;
+            const auto P=Origin+Rad(A)*(C.R+Wave*Pleat+Chisel)+Up*(C.Z+Wave*(Pleat-1.)*2.6);
+
+            const auto Patched=FMath::Lerp(C.Tint,Kind==0 ? Slate : Green,
+                float(.12+.085*FMath::Cos(3.*A+C.Z*.09)+.035*FMath::Sin(13.*A)));
+            const FVector2D UV=Kind==0 ? FVector2D((P.X+P.Z)/61.,(P.Y+.6*P.Z)/61.) : FVector2D(V*2.,C.Z/71.);
+            G.Put(P,Patched,Kind,UV);
+        });
+    };
+    const FCourse Foot[]={
+        {0.,69.,Ink},{6.,79.,Slate},{9.,81.,Ash},{12.,80.,Slate},{14.,72.,Ink},
+        {18.,69.,Ash},{22.,67.,Slate},{25.,69.,Ink},{28.,72.,Ash},
+        {38.,79.,Slate},{49.,84.,Slate},{52.,84.,Ink},{54.,87.,Ash},
+        {56.,87.,Slate},{59.,88.,Slate},{63.,88.,Ash},{65.,85.,Ash},
+        {65.,79.,Slate},{63.,76.,Ink},{56.,74.,Ink}};
+    Lathe(Stand,FVector::ZeroVector,Foot,72,false,0);
+    const FCourse Trim[]={{54.,86.,Ink},{55.5,88.,Bronze},{56.,88.,Glint},
+        {57.,87.8,Green},{58.,88.,Bronze},{59.,88.4,Glint},{59.7,87.,Ink}};
+    Lathe(Stand,FVector::ZeroVector,Trim,72,false,76);
+    for (int J=0;J<24;++J)
+    {
+        const double A=J*Circle/24.;
+        Stand.Grid(8,8,[&](double U,double V){
+            const double Breadth=.013+.109*FMath::Sin(UE_DOUBLE_PI*U);
+            const double Rib=1.-FMath::Abs(2.*V-1.);
+            const auto P=Rad(A+Breadth*(1.-2.*V))*(71.+13.*U+5.4*FMath::Sin(UE_DOUBLE_PI*U)*Rib)+
+                Up*(25.+27.*U);
+            Stand.Put(P,FMath::Lerp(Slate,Ash,float(.76*Rib)),0,{P.X/53.,(P.Y+P.Z)/53.});
+        });
+    }
+    auto Rod=[&](FWeave& G,FVector P,FVector Q,double R,FLinearColor Dye,uint8 Kind,int32 Sides=12){
+        const auto Axis=(Q-P).GetSafeNormal();
+        const auto W=FVector::CrossProduct(Axis,FMath::Abs(Axis.Z)>.85 ? FVector::RightVector : Up).GetSafeNormal();
+        const auto Other=FVector::CrossProduct(W,Axis);
+        G.Grid(4,Sides,[&](double U,double V){
+            const double Angle=Circle*V;
+            const auto Point=P+(Q-P)*U+(W*FMath::Cos(Angle)+Other*FMath::Sin(Angle))*R;
+            G.Put(Point,(U==0. || U==1.) ? Dye*.46f : Dye,Kind,{V,U*(Q-P).Size()/96.});
+        });
+        if (&G==&Stand)
+            for (int S:{-1,1})
+                G.Grid(2,Sides,[&](double U,double V){
+                    const double Angle=-S*Circle*V;
+                    const auto Edge=W*FMath::Cos(Angle)+Other*FMath::Sin(Angle);
+                    const auto Point=(S>0 ? Q : P)+Edge*(R*(.002+.998*U))+Axis*(S*R*(1.-U)*.19);
+                    G.Put(Point,U==1. ? Bronze : U==.5 ? Green : Glint,76,{Point.X/46.,(Point.Y+Point.Z)/46.});
+                });
+    };
+    for (int Sign:{-1,1})
+    {
+        const double X=Sign*103.;
+        const FCourse Base[]={{1.,19.,Ink},{6.,20.,Ash},{8.,19.,Slate},{12.,17.,Ink},
+            {19.,13.,Slate},{21.,17.,Ash},{26.,17.,Slate},{29.,10.,Ink}};
+        Lathe(Stand,FVector(X,75.,0.),Base,16,false,0);
+        Rod(Stand,{X,75.,24.},{X,75.,247.},9.,Blackwood,0);
+        for (double Z:{32.,180.,211.,237.})
+        {
+            const FCourse Collar[]={{-5.,10.,Ink},{-4.,12.,Bronze},{-3.,12.,Glint},
+                {-2.,11.,Green},{2.,11.,Green},{3.,12.,Bronze},{4.,12.,Glint},{5.,10.,Ink}};
+            Lathe(Stand,FVector(X,75.,Z),Collar,20,false,76);
+        }
+        Rod(Stand,{X,85.,232.},{X,-16.,232.},7.,Cinnabar,0);
+        Rod(Stand,{X,74.,175.},{X,7.,232.},5.1,Blackwood,0);
+        Rod(Stand,{X,74.,201.},{X,31.,232.},3.4,Bronze,76);
+        Rod(Stand,{X,75.,184.},{X*.58,75.,231.},4.8,Blackwood,0);
+        Rod(Stand,{X,0.,234.},{X*1.2,0.,244.},6.2,Bronze,76);
+        Rod(Stand,{X,-1.,237.},{X*.67,0.,227.},3.,Green,76);
+    }
+    Rod(Stand,{-118.,75.,232.},{118.,75.,232.},7.,Blackwood,0);
+    Rod(Stand,{-112.,0.,232.},{112.,0.,232.},8.1,Cinnabar,0,20);
+    Rod(Stand,{-113.,-2.,239.},{113.,-2.,239.},2.,Bronze,76);
+    Rod(Stand,{0.,0.,230.},{0.,0.,220.},4.,Glint,76);
+    const FCourse Bell[]={
+        {-112.,31.,Ink},{-112.,35.,Bronze},{-111.,36.,Glint},{-109.,36.,Bronze},
+        {-108.,34.,Ink},{-106.,34.,Green},{-104.,33.,Green},{-103.,33.,Glint},
+        {-101.,32.,Bronze},{-100.,31.,Ink},{-97.,30.,Bronze},{-94.,28.,Green},
+        {-86.,26.,Green},{-84.,26.,Ink},{-83.,27.,Glint},{-82.,27.,Bronze},
+        {-81.,26.,Ink},{-66.,24.,Green},{-63.,24.,Ink},{-62.,25.,Glint},
+        {-60.,25.,Bronze},{-59.,24.,Ink},{-54.,23.,Green},{-51.,20.,Bronze},
+        {-49.,19.,Glint},{-48.,15.,Ink},{-47.,15.,Bronze},{-44.,8.,Glint},
+        {-42.,5.,Ink},{-41.,.1,Bronze}};
+    Lathe(Body,FVector::ZeroVector,Bell,64,true,76);
+    const FCourse Hollow[]={{-50.,.1,Ink},{-52.,17.,Ink},{-92.,25.,Ink},{-112.,31.,Blackwood}};
+    Lathe(Body,FVector::ZeroVector,Hollow,64,true,76);
+    Rod(Body,{0.,0.,1.},{0.,0.,-46.},1.95,Bronze,76);
+    Rod(Body,{0.,0.,-70.},{0.,0.,-126.},1.4,Bronze,76);
+    const FCourse Tongue[]={{-136.,.1,Bronze},{-133.,5.,Glint},{-129.,6.,Bronze},
+        {-126.,5.5,Green},{-124.,4.,Glint},{-120.,.7,Bronze}};
+    Lathe(Body,FVector::ZeroVector,Tongue,24,false,76);
+    for (int I=0;I<16;++I)
+    {
+        const double A=I*Circle/16.;
+        const auto D=Rad(A),Tangent=Rad(A+UE_DOUBLE_PI*.5);
+        Body.Grid(6,12,[&](double U,double V){
+            const double T=.02+U*(UE_DOUBLE_PI-.04),B=Circle*V;
+            const auto P=D*(25.-3.4*FMath::Cos(T))+Up*(-73.+5.*FMath::Sin(T)*FMath::Sin(B))+
+                Tangent*(3.3*FMath::Sin(T)*FMath::Cos(B));
+            Body.Put(P,U>.6 ? Glint : Bronze,76,{U,V});
+        });
+        if (I%2) continue;
+        for (int Sign:{-1,1})
+            Rod(Body,Rad(A+.24*Sign)*30.+Up*(-98.),D*26.+Up*(-85.),1.25,Bronze,76,8);
+    }
+    const FCourse Ring[]={{-40.,2.,Ink},{-38.,4.,Bronze},{-36.,4.,Glint},{-35.,2.,Bronze},
+        {-13.,2.,Green},{-11.,4.,Glint},{-9.,4.,Bronze},{-7.,2.,Ink}};
+    Lathe(Body,FVector::ZeroVector,Ring,16,false,76);
+    Mirror.Grid(1,96,[&](double U,double V){
+        const auto P=Rad(V*Circle)*(.01+76.1*U);
+        Mirror.Put(P,Jade,0,{P.X,P.Y});
+    });
+    const FVector Centre(2470.,2554.,1400.);
+    auto Create=[&](FWeave& G,FVector Pivot,UMaterialInterface* Finish){
+        auto* Part=NewObject<UProceduralMeshComponent>(this);
+        Part->SetupAttachment(RootComponent);
+        Part->SetAbsolute(true,true,true);
+        Part->SetWorldLocation(Pivot);
+        Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Part->SetGenerateOverlapEvents(false);
+        Part->SetCanEverAffectNavigation(false);
+        Part->SetCastShadow(false);
+        Part->SetCullDistance(4600.f);
+        Part->SetMaterial(0,Finish);
+        Part->SetProcMeshSection(0,G.S);
+        Part->SetVisibility(false);
+        Part->RegisterComponent();
+        return Part;
+    };
+    ChimeStand=Create(Stand,Centre,Metal);
+    ChimeBody=Create(Body,Centre+Up*224.,Metal);
+    ChimeWater=Create(Mirror,Centre+Up*60.,Basin);
+    ChimeImage=Basin;
+    // A separate map-owned blocker keeps the pawn out of the stone and
+    // posts. Do not block the spring arm, visibility traces or the desk.
+    auto* Guard=NewObject<UBoxComponent>(NotesActor.Get());
+    Guard->SetupAttachment(NotesActor->GetRootComponent());
+    Guard->SetAbsolute(true,true,true);
+    Guard->SetWorldLocation(Centre+FVector(0.,13.,106.));
+    Guard->SetBoxExtent({115.,99.,105.});
+    Guard->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Guard->SetGenerateOverlapEvents(false);
+    Guard->SetCanEverAffectNavigation(false);
+    Guard->CanCharacterStepUpOn=ECB_No;
+    Guard->SetCollisionResponseToAllChannels(ECR_Ignore);
+    Guard->SetCollisionResponseToChannel(ECC_Pawn,ECR_Block);
+    Guard->RegisterComponent();
+    ChimeGuard=Guard;
+    ChimeStand->SetCastShadow(!PerformanceMode);
+    ChimeBody->SetCastShadow(!PerformanceMode);
+#if !UE_BUILD_SHIPPING
+    int32 Bad=0;
+    for (const auto* G:{&Stand,&Body,&Mirror})
+        for (const auto& V:G->S.ProcVertexBuffer)
+            if (V.Position.ContainsNaN() || V.Normal.ContainsNaN() || V.Normal.IsNearlyZero()) ++Bad;
+    UE_LOG(LogTemp,Display,TEXT("JC_YULING frame=%d bell=%d water=%d invalid=%d collision=%d"),
+        Stand.S.ProcIndexBuffer.Num()/3,Body.S.ProcIndexBuffer.Num()/3,Mirror.S.ProcIndexBuffer.Num()/3,Bad,
+        int(ChimeStand->GetCollisionEnabled())+int(ChimeBody->GetCollisionEnabled())+int(ChimeWater->GetCollisionEnabled()));
+#endif
+}
+
+void ACourtRunner::RingYuling()
+{
+    if (!ChimeStrike.Ring(Time)) return;
+    Sound(Cue::Chime,ChimeBody->GetComponentLocation()-FVector(0.,0.,84.),.84f);
+#if !UE_BUILD_SHIPPING
+    UE_LOG(LogTemp,Display,TEXT("JC_YULING_HIT t=%.3f"),Time);
+#endif
+}
+
+void ACourtRunner::RefreshYuling(bool Show)
+{
+    if (!ChimeBody.IsValid() || !ChimeWater.IsValid() || !ChimeImage.IsValid()) return;
+    if (bool(ChimeStand->CastShadow)==PerformanceMode)
+    {
+        ChimeStand->SetCastShadow(!PerformanceMode);
+        ChimeBody->SetCastShadow(!PerformanceMode);
+    }
+    if (ChimeStand->IsVisible()!=Show)
+    {
+        for (auto* Part:{ChimeStand.Get(),ChimeBody.Get(),ChimeWater.Get()}) Part->SetVisibility(Show);
+        if (auto* Guard=ChimeGuard.Get())
+            Guard->SetCollisionEnabled(Show ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
+    }
+    if (!Show) { ChimeStrike.Cancel(); return; }
+    const double Age=Time-ChimeStrike.Start;
+    if (ChimeStrike.Echo(Time))
+    {
+        Sound(Cue::Chime,ChimeWater->GetComponentLocation()-FVector(0.,0.,102.),.39f);
+#if !UE_BUILD_SHIPPING
+        UE_LOG(LogTemp,Display,TEXT("JC_YULING_ECHO dt=%.3f"),Age);
+#endif
+    }
+    if (Age>JinCi::Yuling::End+JinCi::Yuling::Delay && !ChimeBody->WasRecentlyRendered(.25f) &&
+        !ChimeWater->WasRecentlyRendered(.25f)) return;
+    auto Sway=[&](double Delay){
+        return JinCi::Yuling::Angle(Age-Delay)+1.7*FMath::Sin(2.38*(Time-Delay));
+    };
+    ChimeBody->SetWorldRotation(FRotator(Sway(0.),0.,0.));
+    const double Lag=JinCi::Yuling::Delay;
+    ChimeImage->SetVectorParameterValue(TEXT("Echo"),FLinearColor(
+        FMath::Sin(FMath::DegreesToRadians(Sway(Lag))),Age<Lag ? 5. : FMath::Min(5.,Age-Lag),Time,0.));
+}
+
+// Use the wind-eye grid with a separate woven finish and no travelling glow.
+// UV.x is arc progress, so the WPO wind stays zero at the copper eyelet.
+void ARafterGallery::WeaveSashes()
+{
+    using namespace WindEye;
+    auto* Cloth=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Chuishou/M_Chuishou.M_Chuishou"));
+    if (!Cloth) return;
+    int32 Triangles=0,Bad=0,Blocking=0;
+    auto Sew=[&](int Id,bool Open)
+    {
+        FWeave G;
+        const double Seed=Id*2.31;
+        const FLinearColor Gold(.63,.32,.061),Shadow(.21,.072,.012);
+        // A small spool at the original suspension eye. The yarn emerges
+        // under the lower rim so it cannot float when the silk billows.
+        for (int J=0;J<4;++J)
+        {
+            const double Z[]={2.,-3.,-12.,-15.,-19.};
+            const double R[]={6.,14.,10.,14.,7.};
+            G.Grid(1,24,[&](double U,double V){
+                const auto P=Rad(Circle*V)*FMath::Lerp(R[J],R[J+1],U)+Up*FMath::Lerp(Z[J],Z[J+1],U);
+                G.Put(P,J==1 ? Shadow : Gold,76,{V,U*.11});
+            });
+        }
+        for (double Side:{-1.,1.})
+        {
+            const double Length=Open ? 486.+Side*21. : 204.+Side*19.;
+            const double Phase=Seed+Side*1.71;
+            G.Grid(Open ? 64 : 36,12,[&](double U,double V){
+                const double Edge=2.*V-1.;
+                const double Twist=Side*(.52+.53*FMath::Sin(7.*U+Phase)+.83*U);
+                const double Width=FMath::Lerp(2.2,Open ? 18.5 : 14.,FMath::SmoothStep(0.,.2,U));
+                const double Fold=FMath::Sin(9.*V+U*6.+Phase)*Width*.114;
+                const double Ease=FMath::SmoothStep(0.,Open ? .34 : .31,U);
+                const double Flare=Open ? 33.+U*17. : 73.+9.*FMath::Sin(6.*U);
+                const double X=(Open ? 25. : -25.)*Ease+U*18.*FMath::Sin(10.*U+Phase);
+                const double Y=Side*(4.+Flare*Ease)+U*11.*FMath::Sin(8.*U+Phase);
+                const double Bite=FMath::SmoothStep(.79,1.,U)*(1.-FMath::Abs(Edge))*Width*1.21;
+                const FVector P=FVector(X,Y,-14.-Length*U+Bite)+
+                    Rad(Twist+UE_HALF_PI)*(Edge*Width)+Rad(Twist)*Fold;
+                const auto Dye=Open ? FLinearColor(.029,.42,.336) : FLinearColor(.61,.056,.021);
+                G.Put(P,Dye*(.83f+.16f*float(FMath::Cos(9.*V+U*6.+Phase))),
+                    151,{U,V},{Side*Length/(Open ? 37. : 28.),Phase});
+            });
+        }
+        // Account for material displacement when culling near the camera.
+        G.S.SectionLocalBox=G.S.SectionLocalBox.ExpandBy(41.);
+        Triangles+=G.S.ProcIndexBuffer.Num()/3;
+        for (const auto& V:G.S.ProcVertexBuffer)
+            Bad+=int(V.Position.ContainsNaN() || !V.Normal.IsNormalized() || !V.Tangent.TangentX.IsNormalized());
+        auto* Part=NewObject<UProceduralMeshComponent>(this);
+        Part->SetupAttachment(RootComponent);
+        Part->SetMobility(EComponentMobility::Movable);
+        Part->SetCanEverAffectNavigation(false);
+        Part->SetGenerateOverlapEvents(false);
+        Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Part->SetMaterial(0,Cloth);
+        Part->SetProcMeshSection(0,G.S);
+        Part->SetCastShadow(false);
+        Part->SetVisibility(false);
+        Part->RegisterComponent();
+        Blocking+=int(Part->GetCollisionEnabled()!=ECollisionEnabled::NoCollision);
+        return Part;
+    };
+    for (int I=0;I<3;++I)
+    {
+        Knots[I].Pennant=Sew(I,false);
+        Knots[I].Sash=Sew(I,true);
+    }
+    UE_LOG(LogTemp,Display,TEXT("JC_CHUISHOU pairs=3 triangles=%d invalid=%d collision=%d"),Triangles,Bad,Blocking);
 }

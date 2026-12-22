@@ -6,6 +6,7 @@
 
 namespace JinCi { struct Canopy; }
 class UInstancedStaticMeshComponent;
+class UProceduralMeshComponent;
 class UPointLightComponent;
 class UStaticMeshComponent;
 class UMaterialInterface;
@@ -22,6 +23,7 @@ public:
     void Build();
     void Refresh(const JinCi::Canopy& C,float Time,float FallTime);
     bool Ready() const;
+    void ViewThroughWings(FVector Focus);
 #if !UE_BUILD_SHIPPING
     double StudyTime=-1;
 #endif
@@ -38,6 +40,7 @@ private:
     struct StringSet
     {
         Piece *Bell=nullptr, *Cord=nullptr, *Tether=nullptr, *Mark=nullptr, *Released=nullptr;
+        UProceduralMeshComponent *Pennant=nullptr, *Sash=nullptr;
         float RecoilAt=-1;
     };
     struct WingSet
@@ -80,4 +83,9 @@ private:
     int32 LastMask=-1;
     bool Built=false;
     void BuildEffects();
+    void WeaveSashes();
+    void PrepareWingView();
+    UPROPERTY()
+    TArray<TObjectPtr<UMaterialInstanceDynamic>> WingView;
+    FVector LastWingFocus=FVector::ZeroVector;
 };

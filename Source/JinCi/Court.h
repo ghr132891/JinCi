@@ -20,6 +20,7 @@
 #include "Fenshui.h"
 #include "SiltTrail.h"
 #include "Shiyin.h"
+#include "Yuling.h"
 #include "Court.generated.h"
 
 struct FJinCiJourneyCard
@@ -189,6 +190,12 @@ private:
     void InstallWindSigns(FVector SouthEye,FVector UpperEye);
     TWeakObjectPtr<UPrimitiveComponent> BridgeInlays;
     void InstallBridgeInlays();
+    void InstallYuling();
+    void RefreshYuling(bool Show);
+    void RingYuling();
+    JinCi::Yuling::Strike ChimeStrike;
+    TWeakObjectPtr<UPrimitiveComponent> ChimeStand,ChimeBody,ChimeWater,ChimeGuard;
+    TWeakObjectPtr<class UMaterialInstanceDynamic> ChimeImage;
     void InstallLinglan();
     TWeakObjectPtr<UPrimitiveComponent> UpperRail;
     void InstallLanlian();

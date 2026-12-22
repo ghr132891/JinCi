@@ -24,6 +24,7 @@
 #include "Lanlian.h"
 #include "Xiejie.h"
 #include "Linglan.h"
+#include "Chuishou.h"
 #include "DistantRange.h"
 #include "TempleWalk.h"
 #include "LotusStage.h"
@@ -1213,6 +1214,7 @@ void ACourtRunner::BeginPlay()
         UE_LOG(LogTemp,Error,TEXT("JC_FAIL missing prelude meshes"));
         return;
     }
+    if (UpperRail.IsValid() && JinCiGarden::Variant().Yuling) InstallYuling();
     NewLight=!FParse::Param(FCommandLine::Get(),TEXT("JinCiLegacyLight"));
     if (!FParse::Param(FCommandLine::Get(),TEXT("JinCiBare")))
     {
@@ -1505,6 +1507,29 @@ void ACourtRunner::BeginPlay()
             }
 #endif
             UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=bed open=%d input=0 save=0"),int(Routes(Progress).MainGate));
+        }
+        else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiLingxiBench")))
+        {
+            Progress.Phase=PondPhase::Exposed;
+            Drain=Court::Duration;
+            Bells[0].Clean(100); Bells[1].Clean(100);
+            Sync();
+            OpenLoft();
+            Crown.Birds[1].X=2060;
+            Crown.Birds[1].Y=3120;
+            SetActorLocationAndRotation({2290.,3080.,4695.},FRotator::ZeroRotator,false,nullptr,ETeleportType::TeleportPhysics);
+            GetCharacterMovement()->StopMovementImmediately();
+            UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=wing open=%d input=0 save=0"),int(Gallery && Gallery->Ready()));
+        }
+        else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiChuishouBench")))
+        {
+            Progress.Phase=PondPhase::Exposed;
+            Drain=Court::Duration;
+            Bells[0].Clean(100); Bells[1].Clean(100);
+            Sync();
+            OpenLoft();
+            ArtCamera({2430.,3190.,4760.},{2900.,2977.,4830.},62);
+            UE_LOG(LogTemp,Display,TEXT("JC_BENCH point=silk open=%d input=0 save=0"),int(Gallery && Gallery->Ready()));
         }
         else if (FParse::Param(FCommandLine::Get(),TEXT("JinCiLinglanBench")))
         {
@@ -2153,6 +2178,7 @@ void ACourtRunner::ReturnToStart(bool Reset)
     Locked=-1;
     Reading=Quiet=Measuring=false;
     CupMenu={};
+    ChimeStrike.Cancel();
     TakingWind=false;
     InGust = false;
     UpdateWaterContact(0,false);
@@ -3340,6 +3366,17 @@ FString ACourtRunner::ReturnGoal() const
             if (Act==Action::Pillar) return TEXT("设柱台  ·  布置盘龙柱");
             const int K=Linglan::Loft(P.X,P.Y,Yaw);
             if (K==Linglan::Centre) return FString::Printf(TEXT("梁沿  ·  按 %s 回中"),Keys[Guosun::Direction(0.,2330.-P.Y,Yaw)]);
+            if (ChimeStand.IsValid() && !Intro.Has(5))
+            {
+                if (Act==Action::Rubbing) return TEXT("上层风铃  ·  可拓印");
+                if (P.X<=River::Pages[5].X && P.Y<2430.)
+                {
+                    const auto& Desk=River::Pages[5];
+                    const int Key=Linglan::Toward(Desk.X-P.X,P.Y-2320.,0.,Yaw,100.);
+                    if (Key>=0)
+                        return FString::Printf(TEXT("风铃 %.1f m  ·  按 %s"),FVector::Dist2D(P,Desk)*.01,Keys[Key]);
+                }
+            }
             const auto* Name=Crown.Won() ? TEXT("设柱台") : TEXT("梁廊入口");
             if (K<0) return FString::Printf(TEXT("%s  ·  对准木台"),Name);
             return FString::Printf(TEXT("%s %.1f m  ·  按 %s"),Name,FVector::Dist2D(P,Court::Pillar)*.01,Keys[K]);
@@ -3370,6 +3407,37 @@ FString ACourtRunner::Objective() const
     if (Gallery)
     {
         if (Crown.Won()) return WeightTime<1.2f ? TEXT("外配重落下") : TEXT("回东侧青环，另行布柱");
+        if (JinCiGarden::Variant().Chuishou && Controller && GetCharacterMovement()->IsMovingOnGround())
+        {
+            const auto P=GetActorLocation();
+            const auto Tip=Chuishou::Guide(Crown,P.X,P.Y,Controller->GetControlRotation().Yaw);
+            static const TCHAR* Keys[]={TEXT("W"),TEXT("W+D"),TEXT("D"),TEXT("S+D"),
+                                        TEXT("S"),TEXT("S+A"),TEXT("A"),TEXT("W+A")};
+            static const TCHAR* Names[]={TEXT("北索"),TEXT("西索"),TEXT("南索")};
+            using Step=Chuishou::Step;
+            switch (Tip.Kind)
+            {
+            case Step::Fork:
+                if (Tip.Key>=0 && Tip.Other>=0)
+                    return FString::Printf(TEXT("%s 北索  ·  %s 南索  ·  任选"),Keys[Tip.Key],Keys[Tip.Other]);
+                return TEXT("沿东廊往北或往南");
+            case Step::Corner:
+                if (Tip.Key<0) return FString::Printf(TEXT("沿东廊往%s转角"),Names[Tip.Id]);
+                return FString::Printf(TEXT("%s转角  ·  按 %s"),Names[Tip.Id],Keys[Tip.Key]);
+            case Step::Along:
+                return FString::Printf(TEXT("%s %.1f m  ·  按 %s"),Names[Tip.Id],
+                    FVector::Dist2D(P,FVector(Crown.KnotX(Tip.Id),Crown.KnotY(Tip.Id),P.Z))*.01,Keys[Tip.Key]);
+            case Step::Face: return FString::Printf(TEXT("沿廊对准%s铃穗"),Names[Tip.Id]);
+            case Step::Hold:
+                if (!Spirit.Ready()) return TEXT("等身形站稳再解索");
+                if (Nearby()==Action::QuietBird) return TEXT("可先解缚身旁羽人");
+                return FString::Printf(TEXT("%s  ·  站稳长按 E 0.8 秒"),Names[Tip.Id]);
+            case Step::Rain: return FString::Printf(TEXT("%s  ·  退到浊雨圈外"),Names[Tip.Id]);
+            case Step::Done: return FString::Printf(TEXT("%s已解  ·  还剩 %d 处"),Names[Tip.Id],3-Crown.Count());
+            case Step::West: return TEXT("沿外廊前往西索");
+            default: break;
+            }
+        }
         return TEXT("沿回廊解开三索，顺序不限");
     }
     switch (Progress.Phase)
@@ -4572,6 +4640,7 @@ void ACourtRunner::Pose(float Dt)
         if (auto* Caps=RailCaps.Get()) Caps->SetVisibility(Visible);
         if (auto* Rail=UpperRail.Get()) Rail->SetVisibility(Visible);
     }
+    if (ChimeStand.IsValid()) RefreshYuling(Visible && !Depth() && Routes(Progress).UpperVent);
     ShowOffering(Visible && Routes(Progress).MainGate);
     RefreshDaylight();
     if (WalkIn && Garden)
@@ -4620,7 +4689,13 @@ void ACourtRunner::Pose(float Dt)
             TestInput-1,Warn,ExposedBells,FirstThreat(Bells,ExposedBells),Full,Dash,Locked);
     }
 #endif
-    if (Gallery) Gallery->Refresh(Crown,Time,WeightTime);
+    if (Gallery)
+    {
+        Gallery->Refresh(Crown,Time,WeightTime);
+        const auto* Viewer=Cast<APlayerController>(Controller);
+        Gallery->ViewThroughWings(Viewer && Viewer->GetViewTarget()==this && !IsHidden() ?
+            GetActorLocation()+FVector(0,0,20) : FVector::ZeroVector);
+    }
     Surface->Refresh(Watch,Time,Routes(Progress).MainGate && !Gallery && !Hall && !WalkIn,Sluice);
     if (WalkIn)
     {
@@ -5516,15 +5591,68 @@ void ACourtRunner::TakeProof(float Dt)
     if (YinpuStudy) { YinpuRoute(Dt); return; }
     static const bool FeimoStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiFeimoStudy"));
     if (FeimoStudy) { SprayRoute(Dt); return; }
+    static const bool SilkStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiChuishouStudy"));
+    if (SilkStudy)
+    {
+        static const bool NoShots=FParse::Param(FCommandLine::Get(),TEXT("JinCiChuishouKeys"));
+        const int Frame=TestInput++,I=Frame-30;
+        auto* PC=CastChecked<APlayerController>(Controller);
+        if (I>=480)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_CHUISHOU_END frames=480 gallery=%d"),int(IsValid(Gallery)));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        if (!Frame)
+        {
+            ReturnToStart(true);
+            Progress.Phase=PondPhase::Exposed;
+            Drain=Court::Duration;
+            Bells[0].Clean(100); Bells[1].Clean(100);
+            Sync();
+            PC->SetViewTarget(this);
+            OpenLoft();
+        }
+        if (I<0) return;
+        if (I==0 || I==30 || I==317) PC->SetControlRotation(FRotator(-10.,0.,0.));
+        if (I==15) PC->SetControlRotation(FRotator(-10.,180.,0.));
+        if (I==153) PC->SetControlRotation(FRotator(6.,-36.,0.));
+        if (I==280) PC->SetControlRotation(FRotator(8.,-61.,0.));
+        Controls(*PC,Dt);
+        auto Key=[&](FKey K,int Start,int End){
+            if (I==Start || I==End)
+                PC->InputKey(FInputKeyEventArgs::CreateSimulated(K,I==Start ? IE_Pressed : IE_Released,
+                    I==Start ? 1.f : 0.f));
+        };
+        Key(EKeys::A,35,82);
+        Key(EKeys::W,90,141);
+        Key(EKeys::E,161,172);
+        Key(EKeys::E,183,236);
+        Key(EKeys::E,246,275);
+        Key(EKeys::S,320,371);
+        Key(EKeys::D,380,427);
+        Key(EKeys::E,439,441);
+        Key(EKeys::E,461,463);
+        const auto P=GetActorLocation();
+        UE_LOG(LogTemp,Display,TEXT("JC_CHUISHOU_RUN i=%d x=%.2f y=%.2f z=%.2f floor=%d gallery=%d mask=%d hold=%.3f active=%d rain=%.3f life=%d goal=[%s] prompt=[%s]"),
+            I,P.X,P.Y,P.Z,int(GetCharacterMovement()->IsMovingOnGround()),int(IsValid(Gallery)),
+            Crown.Mask,Crown.Hold,Crown.Active,Crown.Rain,int(Spirit.Life),*Objective(),*Prompt());
+        if (!NoShots) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+            FString::Printf(TEXT("Guilian/Guilian_%04d.png"),I),false,false);
+        return;
+    }
     static const bool RailStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiLinglanStudy"));
     if (RailStudy)
     {
-        static const bool NoShots=FParse::Param(FCommandLine::Get(),TEXT("JinCiLinglanKeys"));
+        static const bool BellStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiYulingStudy"));
+        static const bool NoShots=FParse::Param(FCommandLine::Get(),TEXT("JinCiLinglanKeys")) ||
+            FParse::Param(FCommandLine::Get(),TEXT("JinCiYulingKeys"));
+        const int Frames=BellStudy ? 570 : 450;
         const int Frame=TestInput++,I=Frame-30;
         auto* PC=CastChecked<APlayerController>(Controller);
-        if (I>=450)
+        if (I>=Frames)
         {
-            UE_LOG(LogTemp,Display,TEXT("JC_LINGLAN_END frames=450 gallery=%d"),int(IsValid(Gallery)));
+            UE_LOG(LogTemp,Display,TEXT("JC_LINGLAN_END frames=%d gallery=%d"),Frames,int(IsValid(Gallery)));
             FPlatformMisc::RequestExit(false);
             return;
         }
@@ -5541,7 +5669,7 @@ void ACourtRunner::TakeProof(float Dt)
             PC->SetControlRotation(FRotator(-20.,90.,0.));
         }
         if (I<0) return;
-        if (I>=270 && I<360)
+        if (!BellStudy && I>=270 && I<360)
         {
             if (I==270)
             {
@@ -5555,7 +5683,20 @@ void ACourtRunner::TakeProof(float Dt)
         }
         else
         {
-            if (I==360)
+            if (BellStudy && I>=250 && I<420)
+            {
+                if (I==250)
+                {
+                    if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+                    ArtCamera({2180.,2310.,1590.},{2470.,2554.,1528.},53);
+                }
+                auto* Lens=CastChecked<ACameraActor>(PC->GetViewTarget());
+                const double T=FMath::SmoothStep(250.,336.,double(I));
+                const FVector Eye=I<337 ? FVector(2180.+192.*T,2310.-26.*T,1590.-28.*T) : FVector(2352.,2468.,1650.);
+                const FVector Aim(2470.,2554.,I<337 ? 1528. : 1460.);
+                Lens->SetActorLocationAndRotation(Eye,(Aim-Eye).Rotation());
+            }
+            if (I==(BellStudy ? 420 : 360))
             {
                 PC->SetViewTarget(this);
                 if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=true;
@@ -5568,12 +5709,41 @@ void ACourtRunner::TakeProof(float Dt)
             };
             Key(EKeys::W,3,87);
             Key(EKeys::E,98,99);
-            Key(EKeys::W,193,254);
-            Key(EKeys::E,375,376);
+            if (BellStudy)
+            {
+                Key(EKeys::W,193,208);
+                Key(EKeys::E,224,225);
+                Key(EKeys::E,228,229);
+                Key(EKeys::E,274,275);
+                Key(EKeys::E,355,356);
+                Key(EKeys::W,423,473);
+                Key(EKeys::E,490,491);
+            }
+            else
+            {
+                Key(EKeys::W,193,254);
+                Key(EKeys::E,375,376);
+            }
         }
         const auto P=GetActorLocation();
         UE_LOG(LogTemp,Display,TEXT("JC_LINGLAN_RUN i=%d x=%.2f y=%.2f z=%.2f floor=%d gust=%d gallery=%d goal=[%s] prompt=[%s]"),
             I,P.X,P.Y,P.Z,int(GetCharacterMovement()->IsMovingOnGround()),int(InGust),int(IsValid(Gallery)),*Objective(),*Prompt());
+        if (BellStudy)
+        {
+            if (I==215 || I==530)
+            {
+                FHitResult Hit;
+                FCollisionQueryParams Params(SCENE_QUERY_STAT(ChimeWalk),false,this);
+                const bool Obstacle=GetWorld()->SweepSingleByChannel(Hit,{2470.,2350.,1492.},{2470.,2540.,1492.},
+                    FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(35.f,90.f),Params);
+                UE_LOG(LogTemp,Display,TEXT("JC_YULING_GUARD i=%d block=%d gap=%.2f"),I,
+                    int(Obstacle && ChimeGuard.IsValid() && Hit.GetComponent()==ChimeGuard.Get()),Hit.Distance);
+            }
+            const auto Echo=ChimeImage.IsValid() ? ChimeImage->K2_GetVectorParameterValue(TEXT("Echo")) : FLinearColor::Black;
+            UE_LOG(LogTemp,Display,TEXT("JC_YULING_RUN i=%d pages=%d known=%d shown=%d pitch=%.4f image=%.5f wave=%.3f"),
+                I,Intro.Count(),int(Intro.Has(5)),int(ChimeWater.IsValid() && ChimeWater->IsVisible()),
+                ChimeBody.IsValid() ? ChimeBody->GetComponentRotation().Pitch : 0.,Echo.R,Echo.G);
+        }
         if (!NoShots) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
             FString::Printf(TEXT("Guilian/Guilian_%04d.png"),I),false,false);
         return;

@@ -2,6 +2,60 @@
 
 [Blender 源文件](JinCi_Rafters.blend)　·　[UE 资源目录](../Content/Rafters)　·　[造型与导出脚本](../Tools/rafters.py)　·　[导入和回读](../Tools/rafters_import.py)
 
+## 1.237 翎隙 · 穿过羽翼的视线
+
+从南索按 S 退回转角时，羽人会经过镜头与角色之间。垂绶第 343–348 帧能看到羽人背部挡住角色的头和肩。借用[透林](../Tools/toulin_bark.py)的投影方法，以实时相机和角色胸口为两端，先把竖直躯干投影到与视线垂直的平面，再按深度缩放开口。只对前景羽人的局部像素做筛选，边缘逐渐过渡。镜头绕到正面、角色离开或切到独立机位后恢复。阴影深度通道保留完整轮廓。
+
+[生成脚本](../Tools/lingxi_import.py)按原来 SM_Feather 的六个材质槽复制材质，给副本连接遮罩。保留原有网格、着色、预警和判定。[运行时](../Source/JinCi/RafterGallery.cpp)为两名羽人共用六个动态实例，按槽名绑定。任何一个副本缺失则保留整套原材质。开发参数 `-JinCiOldLingxi` 可恢复原有遮挡。
+
+```sh
+"$UE" "$PWD/JinCi.uproject" -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail -JinCiLingxiCheck -run=pythonscript -script="$PWD/Tools/lingxi_import.py" -unattended -nullrhi -nosound -nop4 -NoShaderCompile -NoLiveCoding
+bash Tools/guilian_study.sh --lingxi 新批次 views
+python3 -B Tools/lingxi_check.py Saved/Lingxi/新批次 views
+```
+
+UE 指向 5.9 编辑器。缺少材质时先以 `-JinCiLingxiApply` 创建，再以 Check 读回。两处 views 同时换成 keys 或 timing 分别验证操作和帧耗。每次用新批次名，Python 环境同垂绶。
+
+**同路线对照**　1280 × 800 各录制 480 帧。使用相同的 A、W、E、S、D 操作，新旧两版的位置、生命、蓄力、解扣和重进状态一致。第 343 帧，角色附近的矩形区域内有 30,753 个像素变化，两侧翼尖所在区域为 0 个。第 348 帧对应为 17,594 个和 0 个。第 370 帧羽人飞离后，场景区域只剩 9 个变化像素。阈值为任一 RGB 通道相差超过 12。实机回看可辨识角色头肩，仍能看到两翼和地面警示。筛选边缘在快速运动时能看到少量点状过渡。
+
+**近身帧耗**　1920 × 1080 开发版固定视角，两名羽人中一名处在角色与相机之间。每次采集 220 帧，舍去前 60 帧。以毫秒为单位记录。两轮新版帧耗中位数的平均值比旧版高约 0.57 毫秒。这个近身场景仍未达到每帧 16.67 毫秒的目标。
+
+| 顺序 | 帧耗中位数 | 帧耗 P95 | GPU 中位数 |
+| --- | ---: | ---: | ---: |
+| 垂绶 01 | 23.98 | 26.51 | 23.53 |
+| 翎隙 02 | 25.31 | 29.72 | 25.02 |
+| 翎隙 03 | 24.59 | 26.54 | 24.23 |
+| 垂绶 04 | 24.79 | 28.05 | 24.35 |
+
+**整版回归**　余铃、垂绶和翎隙一起构建。16 组 C++ 用例和 278 项 Python 测试通过。键鼠复测覆盖乘风、拓印、梁廊解索、莲心岔路、上下层石阶、退水和侧门。两条主线走法、独立存档写入与读回、四种终战、植被分区加载和 41 张独立实机截图检查通过。以上均为 UE 5.9 开发环境的结果，未测试发行包。
+
+## 1.236 垂绶 · 梁廊的三枚铃穗
+
+从风铃拓印案沿上层木台进入东廊，原版任务栏只有「沿回廊解开三索，顺序不限」。原来的铃穗升起 0.54 秒后消失，在对面的回廊看不清地面的小环。[三索设计](../Design/02-关卡与谜题.md)写到解扣后要留下垂带。保留原铃穗的眼孔、摆动和收索动画，将朱红短带挂在铃的上端。解扣 0.14 秒后，两条青绿长带开始从梁下垂落，0.63 秒展开。三处共 15,552 个三角形，包含两种状态。新网格不参与碰撞、导航或投影。
+
+**织物**　沿用[风眼网格](../Source/JinCi/Fengsui.cpp)和本页廊枋的朱青配色。首轮复拍时风眼材质的流光扫过整条绶带，看起来像亮塑料。改用独立的[织锦材质](../Tools/chuishou_import.py)，按各自的长宽比铺设四瓣花、菱格暗纹和金线，近处以法线压出卷边和经纬。远处随像素覆盖面积淡去细线。两幅绢从同一铜扣垂下，长度、扭转角与风动相位不同。装饰和机关均为游戏设计。
+
+**操作**　[转向判断](../Source/JinCi/Chuishou.h)沿东廊和南北两条实心木廊分别求方向。进门时按 D 往北、按 A 往南，镜头转过半圈后相反。与廊道夹角过大时不显示直行键。转角之后标出距离，站稳才提示长按 E。进入浊雨伤害范围优先提示退开。三处解索沿用原有判定，未新增存档字段。
+
+**复测**　在工程根目录使用下列命令，UE 指向 5.9 编辑器。项目已带材质，缺失时改用 `-JinCiChuishouApply` 生成，再换回 Check 独立读回。检查脚本使用 NumPy 和 Pillow。将两处 views 一起换成 keys 或 timing 可分别验证键鼠和帧耗，每轮换新批次名。开发开关 `-JinCiOldChuishou` 恢复原有外观和提示。
+
+```sh
+"$UE" "$PWD/JinCi.uproject" -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail -JinCiChuishouCheck -run=pythonscript -script="$PWD/Tools/chuishou_import.py" -unattended -nullrhi -nosound -nop4 -NoShaderCompile -NoLiveCoding
+bash Tools/guilian_study.sh --chuishou 新批次 views
+python3 -B Tools/chuishou_check.py Saved/Chuishou/新批次 views
+```
+
+同路线各 480 帧，1280 × 800，每秒 30 帧。第 87 帧从南侧转角看到 11.0 米的距离提示。第一次短按后松开，蓄力清零。第二次长按时第 195 帧被羽人击中，生命从 100 降至 85，蓄力从 0.333 秒归零。保持按住 E，第 226 帧解开南索。重复长按仍只有南索解开。第 440 帧撤回平台，第 462 帧重新进入，三处均恢复原状。两版位置、伤害和解扣时机一致，无写档。第 293 帧在中部区域核对，新增青色像素 19,279 个，解扣前第 225 帧为 43 个。按 RGB 任一通道变化超过 12、绿比红高出 21 以上、蓝比红高出 12 以上计数。
+
+**南索帧耗**　1920 × 1080 南索固定机位，每轮从 220 帧中取末尾 160 帧。首批采集四次，第三次 P95 为 39.86 毫秒，采集脚本在最后一个进程退出后因运行中修改脚本报错。单独检查四份日志和 CSV 均完整。用最终脚本重新采集四次，结果如下，单位为毫秒。第二批未重现首批的高峰，尚不能排除偶发卡顿。
+
+| 顺序 | 帧耗中位数 | 帧耗 P95 | GPU 中位数 |
+| --- | ---: | ---: | ---: |
+| 余铃 01 | 17.18 | 18.73 | 16.67 |
+| 垂绶 02 | 17.36 | 19.83 | 17.10 |
+| 垂绶 03 | 17.01 | 18.30 | 16.61 |
+| 余铃 04 | 16.89 | 18.43 | 16.51 |
+
 ## 1.43　高梁戏台 · 廊影
 
 [Blender 装配](JinCi_Langying.blend) · [UE 资产](../Content/Langying) · [拼板](../Tools/langying_boards.py) · [临井彩枋](../Tools/langying_fascia.py) · [柱础](../Tools/langying_plinth.py) · [材质与回读](../Tools/langying_import.py)

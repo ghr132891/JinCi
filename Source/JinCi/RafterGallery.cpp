@@ -1,5 +1,8 @@
 #include "RafterGallery.h"
 #include "Canopy.h"
+#include "Chuishou.h"
+#include "GardenEdition.h"
+#include "ProceduralMeshComponent.h"
 #include "TheatrePose.h"
 #include "WellLayout.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -700,6 +703,7 @@ void ARafterGallery::BuildEffects()
         Wings[I].Flash=Create(BeamBox,OldBrass);
         Wings[I].Stripe=Batch(SilkRed);
     }
+    if (Langying() && JinCiGarden::Variant().Lingxi) PrepareWingView();
     for (auto& Line : Knots)
     {
         Line.Bell=Create(Knot);
@@ -713,6 +717,7 @@ void ARafterGallery::BuildEffects()
     Cloud=Create(Halo,Charcoal);
     Drops=Batch(Charcoal);
     Spray=Batch(Azure);
+    if (Langying() && JinCiGarden::Variant().Chuishou) WeaveSashes();
     ExitMark=Create(Tide);
     ExitPulse=Create(Tide);
     WarningLamp=NewObject<UPointLightComponent>(this);
@@ -728,6 +733,36 @@ void ARafterGallery::BuildEffects()
     UE_LOG(LogTemp,Display,TEXT("JC_%s body=%s mask=%s link=%s votive=%s"),Xianyin() ? TEXT("XIANYIN") : Qiansi() ? TEXT("QIANSI") : TEXT("NUO"),
            *Doll->GetStaticMesh()->GetName(),*MaskFace->GetStaticMesh()->GetName(),
            *Links->GetStaticMesh()->GetName(),*Votives->GetStaticMesh()->GetName());
+}
+
+// Both flyers share the same player sight line. Match by original slot name
+// and keep all six original materials if a cooked sibling is missing.
+void ARafterGallery::PrepareWingView()
+{
+    auto* Figure=Wings[0].Figure;
+    const auto Slots=Figure->GetMaterialSlotNames();
+    if (Slots.Num()!=6 || Slots.Num()!=Figure->GetNumMaterials()) return;
+    for (const auto& Slot:Slots)
+    {
+        const FString Name=TEXT("M_Lingxi_")+Slot.ToString();
+        const FString Path=TEXT("/Game/Lingxi/")+Name+TEXT(".")+Name;
+        auto* Parent=LoadObject<UMaterialInterface>(nullptr,*Path);
+        if (!Parent) { WingView.Reset(); return; }
+        auto* Mat=UMaterialInstanceDynamic::Create(Parent,this);
+        if (!Mat) { WingView.Reset(); return; }
+        WingView.Add(Mat);
+    }
+    for (int I=0;I<Slots.Num();++I)
+        for (auto& W:Wings) W.Figure->SetMaterialByName(Slots[I],WingView[I]);
+    UE_LOG(LogTemp,Display,TEXT("JC_LINGXI slots=%d wings=2"),WingView.Num());
+}
+
+void ARafterGallery::ViewThroughWings(FVector Focus)
+{
+    if (WingView.IsEmpty() || LastWingFocus.Equals(Focus,.05)) return;
+    LastWingFocus=Focus;
+    const FLinearColor Center(Focus.X,Focus.Y,Focus.Z,0);
+    for (auto& Mat:WingView) Mat->SetVectorParameterValue(TEXT("SightTarget"),Center);
 }
 
 bool ARafterGallery::Ready() const
@@ -1137,11 +1172,41 @@ void ARafterGallery::Refresh(const JinCi::Canopy& C,float Time,float FallTime)
         const FVector Hook=Pivot-Up*(231-Lift*.75);
         const FVector Foot=Hook-Pose.RotateVector(Up*285);
         Place(Line.Bell,Hanging,Foot,Pose);
+        if (Line.Pennant && Line.Sash)
+        {
+            // Braid follows the animated bell eye until it clears the beam.
+            // The loose silk unwinds from the fixed eye, even on a restored mask.
+            if (Hanging)
+                Line.Pennant->SetWorldTransform(FTransform(Pose,Hook));
+            if (Line.Pennant->IsVisible()!=Hanging) Line.Pennant->SetVisibility(Hanging);
+            const double Drop=Open ? JinCi::Chuishou::Unfurl(Age) : 0.;
+            if (Drop>0.)
+            {
+                const auto Twist=FRotator(1.2*FMath::Sin(2.3*T+I),(-Outward).Rotation().Yaw,
+                    (3.+7.*(1.-Drop))*FMath::Sin(3.*T+I));
+                Line.Sash->SetWorldTransform(FTransform(Twist,Pivot,FVector(1.,1.,Drop)));
+            }
+            if (Line.Sash->IsVisible()!=(Drop>0.)) Line.Sash->SetVisibility(Drop>0.);
+        }
         Cord(Line.Cord,Hanging,Pivot,Hook,6.4);
         Cord(Line.Tether,!Open && Alive,Pivot,Cap+CapPose.RotateVector(Up*217),5);
         Ring(Line.Mark,!Open,Root+Up*7,29*T+48*I,81+4*FMath::Sin(2.5*T+I));
         Ring(Line.Released,Open,Root+Up*7,-38*T,44+125*FMath::Max(0.,1.-Age*1.5));
     }
+#if !UE_BUILD_SHIPPING
+    static const bool TraceSash=FParse::Param(FCommandLine::Get(),TEXT("JinCiChuishouStudy"));
+    if (TraceSash && Knots[0].Sash)
+    {
+        int RedMask=0,GreenMask=0;
+        for (int I=0;I<3;++I)
+        {
+            if (Knots[I].Pennant->IsVisible()) RedMask|=1<<I;
+            if (Knots[I].Sash->IsVisible()) GreenMask|=1<<I;
+        }
+        UE_LOG(LogTemp,Display,TEXT("JC_CHUISHOU_DROP mask=%d red=%d green=%d scale=%.4f"),
+            C.Mask,RedMask,GreenMask,Knots[2].Sash->GetComponentScale().Z);
+    }
+#endif
     LastMask=C.Mask;
 
     // Flight follows the actual patrol. The warning rectangle uses gameplay's

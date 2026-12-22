@@ -41,6 +41,14 @@
 | 湿印 石阶湿脚印 出水脚印 | 查找高水位返阶的脚底落点、踏面裁切与鞋底水迹材质 | `Art/Detail.md#1.208 湿印 · 鱼沼返阶` `Source/JinCi/Shiyin.cpp` `Tools/shiyin_import.py` | 内部 |
 | 返阶提示 重新靠水 上岸提示 | 核对离开深水、上岸与折返警告的切换条件 | `Source/JinCi/Shiyin.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_pond.cpp` | 内部 |
 | 湿印复测 上岸复拍 | 同机位验证东阶、西阶、慢行和折返的脚印、提示及帧耗 | `Tools/shiyin_study.sh` `Tools/shiyin_check.py` | 内部 |
+| 翎隙材质 羽翼遮挡 羽人挡住角色 | 查梁廊前景翅膀让出视线的材质副本、视点和分配位置 | `Art/Rafters.md#1.237 翎隙 · 穿过羽翼的视线` `Tools/lingxi_import.py` `Source/JinCi/RafterGallery.cpp` | 内部 |
+| 翎隙复测 羽人近身 南索回撤 | 对照背向撤退时的视野、受击时刻、解索和复位 | `Tools/guilian_study.sh` `Tools/lingxi_check.py` `Source/JinCi/Court.cpp` | 内部 |
+| 垂绶织锦 梁廊金线 解索垂带 | 定位三索的双面刺绣、卷边法线、风动和展开机位 | `Art/Rafters.md#1.236 垂绶 · 梁廊的三枚铃穗` `Tools/chuishou_import.py` `Source/JinCi/Fengsui.cpp` | 内部 |
+| 解索指路 梁廊转角 南索转向 | 检查东廊分向、转角投影、浊雨范围和解扣状态 | `Source/JinCi/Chuishou.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_chuishou.cpp` | 内部 |
+| 垂绶复测 南索中断 撤回梁廊 | 实测受击中断、恢复、展开、重复操作与重进复位 | `Tools/guilian_study.sh` `Tools/chuishou_check.py` `Source/JinCi/RafterGallery.cpp` | 内部 |
+| 余铃水钵 铃影 承水钵 | 核对上层铜铃、刻纹钵沿、延迟倒影及涟漪材质 | `Art/Detail.md#1.235 余铃 · 风铃拓印与水中倒影` `Source/JinCi/Fengsui.cpp` `Tools/yuling_import.py` | 内部 |
+| 风铃回声 铃舌延迟 拓印重按 | 检查触发间隔、收录次数、摆动时差及重复交互 | `Source/JinCi/Yuling.h` `Source/JinCi/FirstSteps.cpp` `Prep/UE59/test_yuling.cpp` | 内部 |
+| 余铃复测 风铃拓印实测 | 复测乘风、拓印、钵边碰撞、回声、离场和木台帧耗 | `Tools/guilian_study.sh` `Tools/yuling_check.py` `Source/JinCi/Court.cpp` | 内部 |
 | 翎栏建模 高梁木栏 双菱格 | 确认上层木台尺寸、栏柱、铜帽和实机装配 | `Art/Detail.md#1.234 翎栏 · 北风眼到上层木台` `Tools/jinci_art.py` `Source/JinCi/Fengsui.cpp` | 内部 |
 | 高台柏树 穿模净空 树影避让 | 定位东侧柏树，复核树身、投影和风动权重，导入并读回两件资产 | `Tools/baixi.py` `Tools/linglan_fbx.py` `Tools/linglan_import.py` | 内部 |
 | 北臂登梁 北风眼方向 木台入口 | 核对出发与返程的按键、上层木台边界和风铃交互优先级 | `Source/JinCi/Linglan.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_linglan.cpp` | 内部 |
