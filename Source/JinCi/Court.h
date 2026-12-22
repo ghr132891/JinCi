@@ -136,7 +136,8 @@ private:
     bool SiltVisible=false;
     void UpdateSilt(float Dt,bool Exposed);
     TWeakObjectPtr<UStaticMeshComponent> PoolSurface;
-    bool ResidentWake=false;
+    bool ResidentWake=false, WestReflection=false;
+    const TCHAR* ShoreTexture() const;
     TArray<TWeakObjectPtr<UStaticMeshComponent>> StairWater,FarStairs;
     UPROPERTY(Transient)
     TObjectPtr<UMaterialInterface> StillPool;
@@ -187,6 +188,8 @@ private:
     FString CrossingGoal() const;
     FString RoofGoal() const;
     void InstallSilkGuide();
+    TWeakObjectPtr<UPrimitiveComponent> OfferingStair;
+    void InstallOfferingStair();
     void InstallWindSigns(FVector SouthEye,FVector UpperEye);
     TWeakObjectPtr<UPrimitiveComponent> BridgeInlays;
     void InstallBridgeInlays();

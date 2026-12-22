@@ -59,9 +59,12 @@ def route(base,name,timed=False):
             else:
                 require('左侧' in goal(57),'old guidance')
             if not timed:
+                # The original Yinpu study predates the bronze feather jump.
+                # Current gameplay gives its take-off instruction on landing.
+                next_goal = ('按住 W 助跑  ·  铜羽处按空格' if 'JC_GUOSUN material=' in text else '南机关')
                 require(np.array_equal(step[gust>0],np.arange(105,173)) and
-                        floor[-1] and z[-1]>940 and y[-1]<-2900 and '南机关' in goal(209),
-                        'flight did not land')
+                        floor[-1] and z[-1]>940 and y[-1]<-2900, 'flight did not land')
+                require(next_goal in goal(209), 'missing post-flight objective')
     if not timed:
         require('JC_YINPU_END frames=300 flights=2' in text and
                 text.count('JC_FENGSUI_USE upper=0 seconds=2.25 signs=2')==2,'flight count')

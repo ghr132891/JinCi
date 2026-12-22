@@ -136,6 +136,24 @@ int main()
             CHECK(std::abs(L.X*L.X+L.Y*L.Y-1.)<1e-9);
         }
     }
+    for (int fps:{30,60,120,144})
+    for (int y:{706,1850,2700,2950})
+    {
+        FPondWake edge;
+        auto approach=[&](double x) {return edge.Update(x,y,242.,125.,true,true,1.f/fps,true,true);};
+        CHECK(approach(-3360)==-1 && edge.Warning && !edge.Active());
+        CHECK(approach(-3151)==-1 && !edge.AtLip);
+        CHECK(approach(-3150)==1 && edge.AtLip && !edge.Immersed);
+        CHECK(edge.Rings[1].X==-2888 && edge.Rings[1].Y==y);
+        for (int i=0;i<2*fps;++i)
+            CHECK(approach(i%2 ? -3220 : -3120)==-1);
+        CHECK(!edge.Active() && edge.Warning);
+        CHECK(approach(-3221)==-1 && !edge.AtLip);
+        CHECK(approach(-3100)==2 && edge.Rings[2].Y==y);
+        CHECK(edge.Update(-2950,y,200.,125.,false,true,1.f/fps,true,false)==0 && edge.Immersed);
+        CHECK(edge.Rings[0].X==-2950 && edge.Rings[0].Y==y);
+        CHECK(edge.Update(0,0,0,125.,true,false,0.,true,false)==-1 && !edge.AtLip && !edge.Active());
+    }
     FPondWake flow;
     CHECK(flow.Surface(0)==125 && flow.Surface(.5)==-352.5 && flow.Surface(1)==-830);
     auto step=[&](double x,double y,double z,double tide=125.,bool grounded=true,float dt=.05f)

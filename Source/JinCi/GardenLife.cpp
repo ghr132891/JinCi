@@ -2748,6 +2748,55 @@ namespace JinCiGarden
             if (Qingbo) Understory(P,136.*Scale,A,Fine);
         }
 
+        // Keep low plants against the two foundations. The step collision
+        // and the flat line to the wind eye stay completely clear.
+        void TerraceFeet()
+        {
+            TGuardValue<FRandomStream> Restore(Seed,FRandomStream(94328));
+#if !UE_BUILD_SHIPPING
+            const int32 Start[]={Layer[Ground].Section.ProcVertexBuffer.Num(),Layer[Grove].Section.ProcVertexBuffer.Num()};
+            const int32 Before=Layer[Ground].Section.ProcIndexBuffer.Num()+Layer[Grove].Section.ProcIndexBuffer.Num();
+#endif
+            const FVector Along(1.,0.,0.);
+            for (double SideY:{-1.,1.})
+            {
+                const double Stations[]={-3736.,-3712.,-3676.,-3608.,-3540.,-3517.};
+                for (int I=0;I<6;++I)
+                {
+                    const FVector P(Stations[I]+Pick(-4.,4.),SideY*Pick(430.,446.),149.);
+                    const double Span=I<2 ? 26. : I==3 ? 9. : 17.;
+                    MossCushion(P,Along,Span,Pick(3.,7.));
+                    Stone(P+Along*6.,Span*.53,.71,Pick(5.,11.));
+                    if (I==0 || I==2 || I==4)
+                        Fern(P+FVector(0.,SideY*7.,0.),Span*1.32,true);
+                    for (int K=0;K<11;++K)
+                    {
+                        const auto D=Rad(I+K*Phyllotaxis);
+                        const auto Run=D*Span*Pick(.27,.91)+Up*Span*Pick(.28,1.16);
+                        const auto Tint=Dye(K==5 ? 0xA38E4B : K%2 ? 0x657937 : 0x506738);
+                        Arc(P+D*4.,Run,Pick(.57,1.08),Span*Pick(.15,.4),Tint,Ground,4);
+                    }
+                }
+            }
+#if !UE_BUILD_SHIPPING
+            int Bad=0;
+            double East=-9999.;
+            for (int Id=0;Id<2;++Id)
+            {
+                const auto& V=Layer[Id].Section.ProcVertexBuffer;
+                for (int K=Start[Id];K<V.Num();++K)
+                {
+                    const auto& Q=V[K];
+                    East=FMath::Max(East,Q.Position.X);
+                    if (Q.Position.ContainsNaN() || Q.Normal.ContainsNaN() || Q.Normal.IsNearlyZero() ||
+                        Q.Position.X> -3460. || FMath::Abs(Q.Position.Y)>510.) ++Bad;
+                }
+            }
+            const int Count=(Layer[Ground].Section.ProcIndexBuffer.Num()+Layer[Grove].Section.ProcIndexBuffer.Num()-Before)/3;
+            UE_LOG(LogTemp,Display,TEXT("JC_CHENGJIE_FOOT beds=12 tris=%d east=%.2f invalid=%d"),Count,East,Bad);
+#endif
+        }
+
         // Weathered lips around the west joints. Limit the relief to the
         // top course so the horizontal joint below reads at low tide.
         void WestWaterline()
@@ -2756,6 +2805,7 @@ namespace JinCiGarden
             auto& Rock=Layer[Grove];
 #if !UE_BUILD_SHIPPING
             const int32 Start[]={Layer[Ground].Section.ProcVertexBuffer.Num(),Rock.Section.ProcVertexBuffer.Num()};
+            const int32 FirstIndex[]={Layer[Ground].Section.ProcIndexBuffer.Num(),Rock.Section.ProcIndexBuffer.Num()};
             const int32 Before=Layer[Ground].Section.ProcIndexBuffer.Num()+Rock.Section.ProcIndexBuffer.Num();
 #endif
             struct FJoint { double Y,Span,Height; int Fans; };
@@ -2841,6 +2891,26 @@ namespace JinCiGarden
             const int32 Count=(Layer[Ground].Section.ProcIndexBuffer.Num()+Rock.Section.ProcIndexBuffer.Num()-Before)/3;
             UE_LOG(LogTemp,Display,TEXT("JC_WANTING joints=%d tris=%d west=%.2f east=%.2f invalid=%d"),
                 int(UE_ARRAY_COUNT(Joints)),Count,West,East,Bad);
+            // Only export the two new ranges, before the court mesh is recentered.
+            if (FParse::Param(FCommandLine::Get(),TEXT("JinCiTingzhaoBake")))
+            {
+                TArray<float> Data;
+                Data.Reserve(Count*18);
+                for (int Id=0;Id<2;++Id)
+                {
+                    const auto& Mesh=Layer[Id].Section;
+                    for (int J=FirstIndex[Id];J<Mesh.ProcIndexBuffer.Num();++J)
+                    {
+                        const auto& Pt=Mesh.ProcVertexBuffer[Mesh.ProcIndexBuffer[J]];
+                        Data.Append({float(Pt.Position.X),float(Pt.Position.Y),float(Pt.Position.Z),
+                            float(Pt.Color.R),float(Pt.Color.G),float(Pt.Color.B)});
+                    }
+                }
+                const FString File=FPaths::ProjectSavedDir()/TEXT("tingzhao.bin");
+                const TArrayView<const uint8> Bytes(reinterpret_cast<const uint8*>(Data.GetData()),Data.Num()*sizeof(float));
+                if (Bad || !FFileHelper::SaveArrayToFile(Bytes,*File,&IFileManager::Get(),FILEWRITE_NoReplaceExisting))
+                    UE_LOG(LogTemp,Error,TEXT("JC_FAIL cannot write %s"),*File);
+            }
 #endif
         }
 
@@ -5956,6 +6026,7 @@ void JinCiGarden::PlantCourt(FFinish Finish)
                 Apron.CourtPocket({-3850,2130,150},191.,8333);
                 if (Variant().Xiyin) Apron.WestUnderstory();
                 if (Variant().Wanting) Apron.WestWaterline();
+                if (Variant().Chengjie) Apron.TerraceFeet();
             }
         }
         Finish(Scratch,0);

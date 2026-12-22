@@ -2,19 +2,23 @@
 # Camera-relative guidance, real keyboard flight and the west stair planting.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-edition=Yinpu
-if [[ ${1:-} == --wanting ]]; then edition=Wanting; shift; fi
-if [[ ${1:-} == --xiyin ]]; then edition=Xiyin; shift; fi
-[[ $# == 2 && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ && ($2 == views || $2 == timing || $2 == keys || ( $edition == Xiyin && $2 == leap )) ]] ||
-    { echo 'Usage: bash Tools/yinpu_study.sh [--xiyin|--wanting] NEW_LABEL views|timing|keys|leap'; exit 2; }
+case "${1:-}" in
+    --chengjie) edition=Chengjie; shift ;;
+    --tingzhao) edition=Tingzhao; shift ;;
+    --wanting) edition=Wanting; shift ;;
+    --xiyin) edition=Xiyin; shift ;;
+    *) edition=Yinpu ;;
+esac
+[[ $# == 2 && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ && ($2 == views || $2 == timing || $2 == keys || ( $edition == Chengjie && ( $2 == blocked || $2 == rescue || $2 == passage || $2 == traverse ) ) || ( $edition == Xiyin && $2 == leap ) || ( $edition == Tingzhao && ( $2 == bake || $2 == stairs ) )) ]] ||
+    { echo 'Usage: bash Tools/yinpu_study.sh [--xiyin|--wanting|--tingzhao|--chengjie] NEW_LABEL views|timing|keys|leap|bake|stairs|blocked|rescue|traverse|passage'; exit 2; }
 base="Saved/$edition/$1"
 mkdir -p "Saved/$edition"
 mkdir "$base"
 ed="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 case "$2" in
     timing) runs=(Base01 New02 New03 Base04) ;;
-    keys) runs=(keys) ;;
-    views|leap) runs=(after before) ;;
+    keys|bake|stairs|blocked|rescue|traverse) runs=(keys) ;;
+    views|leap|passage) runs=(after before) ;;
 esac
 for run in "${runs[@]}"; do
     if pgrep -x UnrealEditor >/dev/null; then echo "Editor already running"; exit 1; fi
@@ -31,15 +35,32 @@ for run in "${runs[@]}"; do
         args=(-JinCiProof -JinCiXiyinStudy)
         capture=450
     fi
-    if [[ $edition == Wanting ]]; then
+    if [[ $2 == stairs ]]; then
+        study=Yinpu
+        args=(-JinCiProof -JinCiYinpuStudy -JinCiYinpuTiming -JinCiChengboStudy)
+    elif [[ $edition == Chengjie ]]; then
         study=Xiyin
-        args+=(-JinCiWantingStudy)
+        args+=(-JinCiChengjieStudy)
+        if [[ $2 == rescue ]]; then args+=(-JinCiChengjieRescue); fi
+        if [[ $2 == passage || $2 == traverse ]]; then
+            args+=(-JinCiChengjiePassage)
+            if [[ $run == before ]]; then args+=(-JinCiChengjieBlocked)
+            else args+=(-JinCiChengjieRescue); fi
+        fi
+        if [[ $2 == blocked ]]; then args+=(-JinCiChengjieBlocked -JinCiOldChengjie); fi
+    elif [[ $edition == Tingzhao ]]; then
+        study=Xiyin
+        args+=(-JinCiWantingStudy -JinCiTingzhaoStudy -JinCiOldChengjie)
+        if [[ $2 == bake ]]; then args+=(-JinCiTingzhaoBake -JinCiOldTingzhao); fi
+    elif [[ $edition == Wanting ]]; then
+        study=Xiyin
+        args+=(-JinCiWantingStudy -JinCiOldTingzhao)
     elif [[ $edition == Xiyin ]]; then
         args+=(-JinCiOldWanting)
     fi
     args+=("-UserDir=$folder")
     if [[ $run == Base* || $run == before ]]; then args+=("-JinCiOld$edition"); fi
-    if [[ $2 == keys ]]; then
+    if [[ $2 == keys || $2 == bake || $2 == blocked || $2 == rescue || $2 == traverse ]]; then
         args+=("-JinCi${study}Timing" -nullrhi)
     else
         args+=(-RenderOffscreen -windowed -ResX=1280 -ResY=800
@@ -55,7 +76,7 @@ for run in "${runs[@]}"; do
     "$ed" "$PWD/JinCi.uproject" /Game/Maps/L_JinCi_Detail -game -DisablePython -nosound \
         -unattended -NoSplash -NoLiveCoding -NoScreenMessages -stdout -FullStdOutLogOutput \
         -ModelContextProtocolPort=8613 "${args[@]}" -benchmark -fps=30 -seconds=28 > "$log" 2>&1
-    grep -E 'JC_YINPU material=|JC_YINPU_END|JC_WANTING |JC_XIYIN |JC_XIYIN_END|JC_DIAOJIE_LEAP_END|JC_FAIL' "$log" || true
+    grep -E 'JC_YINPU material=|JC_YINPU_END|JC_CHENGJIE |JC_TINGZHAO|JC_WANTING |JC_XIYIN |JC_XIYIN_END|JC_DIAOJIE_LEAP_END|JC_FAIL' "$log" || true
     grep -q 'LogExit: Exiting.' "$log"
     if grep -E 'JC_FAIL|: Error:|Fatal error:|Ensure condition failed|Failed to compile Material' "$log"; then exit 1; fi
     if [[ $2 == leap ]]; then grep -q 'JC_DIAOJIE_LEAP_END frames=450' "$log"

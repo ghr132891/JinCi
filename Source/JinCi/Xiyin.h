@@ -4,7 +4,7 @@
 namespace JinCi::Xiyin
 {
     constexpr double Path=-3380.,Half=105.,Edge=705.;
-    enum class Leg { None, Centre, Follow, Align };
+    enum class Leg { None, Centre, Follow, Align, Clear };
     struct Hint { Leg State; int Key=-1; };
 
     // The water-warning band is wider than the dry path. Keep the
@@ -25,9 +25,20 @@ namespace JinCi::Xiyin
 
     // At the north end of the west apron, first leave the flood lip or
     // planting edge. Project the next key to the dry landing at the stair.
-    inline Hint Guide(double X,double Y,double Z,double Yaw)
+    inline Hint Guide(double X,double Y,double Z,double Yaw,bool Stair=false)
     {
-        if (X< -3670. || X> -3020. || Y<=Edge || Y>2950. || Z<210. || Z>310.) return {Leg::None};
+        if (X< -3670. || X> -3020. || Y>2950. || Z<210. || Z>310.) return {Leg::None};
+        // The third riser ends at X=-3480 and rises 60 cm, above the
+        // runner's step height. Line up before reaching the north cheek.
+        if (Stair && Y>425. && Y<=1550.)
+        {
+            constexpr double Axis=-3345.,Limit=40.;
+            if (std::abs(X-Axis)>Limit)
+                return {X<Axis ? Leg::Clear : Leg::Centre,Guosun::Direction(Axis-X,0.,Yaw)};
+            const int Key=Linglan::Toward(Y+470.,X-Axis,-90.,Yaw,Limit);
+            return Key<0 ? Hint{Leg::Align} : Hint{Leg::Follow,Key};
+        }
+        if (Y<=Edge) return {Leg::None};
         if (std::abs(X-Path)>Half) return {Leg::Centre,Guosun::Direction(Path-X,0.,Yaw)};
         const int Key=Linglan::Toward(Y-520.,X-Path,-90.,Yaw,Half);
         return Key<0 ? Hint{Leg::Align} : Hint{Leg::Follow,Key};

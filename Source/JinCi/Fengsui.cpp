@@ -477,6 +477,146 @@ void ACourtRunner::InstallBridgeInlays()
 // The wind eye sits below and to the left of the landing. From the
 // original entry camera the screen hides it. Tie the same colours to
 // the inside of the southern post; leave the open bay clear.
+// Keep the existing nine 40 cm treads and their collision. Close the
+// visible underside from both banks and dress the eight exposed noses.
+void ACourtRunner::InstallOfferingStair()
+{
+    using namespace WindEye;
+    auto* Stone=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Yuzhao/M_YuZhaoStone.M_YuZhaoStone"));
+    if (!Stone || OfferingStair.IsValid()) return;
+    FWeave G;
+    FRandomStream Seed(9318);
+    const FLinearColor Grey(.247,.246,.214),Warm(.317,.299,.252),Foot(.093,.114,.087),
+        Mortar(.066,.069,.055),Lichen(.121,.148,.057);
+    auto Ashlar=[&](){
+        return FMath::Lerp(Grey,Warm,Seed.FRand())*Seed.FRandRange(.81f,1.09f);
+    };
+    constexpr double Start=-3760.;
+    for (int S:{-1,1})
+    {
+        // Courses of varying length die into the diagonal edging. Each
+        // outer face rolls back into the bed joint along all four edges.
+        for (int I=0;I<5;++I)
+        {
+            const double Bottom=146.+I*47.;
+            const int Blocks[]={4,3,3,2,1};
+            // Only the end block is cut to the rake. All other joints
+            // are upright and staggered like the masonry of the terrace.
+            const double Cuts[][4]={{0.,68.,155.,231.},{0.,99.,165.,0.},
+                                    {0.,53.,111.,0.},{0.,47.,0.,0.},{0.,0.,0.,0.}};
+            for (int J=0;J<Blocks[I];++J)
+            {
+                const auto Tint=Ashlar();
+                const double Shift=Seed.FRandRange(-.25f,.25f);
+                G.Grid(6,8,[&](double U,double V){
+                    const double T=S>0 ? V : 1.-V;
+                    const bool Edge=U==0. || U==1. || T==0. || T==1.;
+                    const double Z=Bottom+(U==0. || U==1. ? U*47. : 1.8+(6.*U-1.)*10.85);
+                    const double Left=Start-2.+Cuts[I][J];
+                    const double Right=Start-2.+(J+1==Blocks[I] ? (389.-Z)/.75 : Cuts[I][J+1]);
+                    const double X=T==0. || T==1. ? FMath::Lerp(Left,Right,T) :
+                        FMath::Lerp(Left+2.,Right-2.,(8.*T-1.)/6.);
+                    const double Rise=Edge ? 0. : 1.37+Shift+Seed.FRandRange(-.21f,.27f);
+                    const double Y=S*(426.5+Rise);
+                    const float Stain=float(FMath::SmoothStep(146.,203.,Z+6.*FMath::Sin(.13*X)));
+                    const auto Dry=FMath::Lerp(Foot,Tint,Stain);
+                    G.Put({X,Y,Z},Edge ? FMath::Lerp(Dry,Mortar,.63f) : Dry,0,{X/34.,Z/34.});
+                });
+            }
+        }
+        // Three long sloping stones with a rounded crown and a drip mould.
+        // The lower arris penetrates the side wall and the existing treads.
+        constexpr double Span=344.;
+        struct FProfile { double Width,Drop; float Light; };
+        const FProfile Rim[]={{404.,54.,.43f},{404.,6.,.85f},{406.,2.,.99f},{410.,0.,1.09f},
+            {425.,0.,1.03f},{430.,2.,.95f},{432.,5.,.91f},{432.,12.,.82f},
+            {429.9,14.,.62f},{430.,16.,.83f},{431.,18.,.92f},{431.,41.,.77f},
+            {429.,45.,.64f},{425.,48.,.52f},{421.,51.,.45f}};
+        constexpr int Last=UE_ARRAY_COUNT(Rim)-1;
+        for (int I=0;I<3;++I)
+        {
+            const auto C=Ashlar();
+            G.Grid(16,Last,[&](double U,double V){
+                const auto& K=Rim[FMath::RoundToInt((S>0 ? V : 1.-V)*Last)];
+                const double Partial=U==0. || U==1. ? U : .018+.964*(16.*U-1.)/14.;
+                const double Run=(I+Partial)*Span/3.;
+                const double Joint=FMath::Max(0.,1.-FMath::Min(U,1.-U)*24.);
+                const double Chip=Seed.FRandRange(0.f,.57f)+Joint*1.37;
+                const FVector P(Start+Run,S*(K.Width-Chip*.62),426.-Run*.75-K.Drop-Chip);
+                const auto Age=FMath::Lerp(C,Foot,float(.61*FMath::SmoothStep(252.,352.,Run)));
+                G.Put(P,FMath::Lerp(Age*K.Light,Mortar,float(Joint*.74)),0,
+                    {Run/32.,(K.Width+K.Drop)/44.});
+            });
+        }
+        // Short square return at the foot, and the end against the terrace.
+        for (int End:{0,1})
+            G.Grid(3,4,[&](double U,double V){
+                const double Run=End ? Span-.5 : .3;
+                const double T=(End ? 1 : -1)==S ? U : 1.-U;
+                const double Z=FMath::Lerp(380.,422.,V)-Run*.75;
+                G.Put({Start+Run,S*(405.+25.*T),Z},End ? Foot : Grey,0,{T*.3,Z/45.});
+            });
+        // Damp broken joints at the stone foot, outside the line of travel.
+        for (int I=0;I<23;++I)
+        {
+            const double X=Start+Seed.FRandRange(6.f,297.f);
+            const double W=Seed.FRandRange(4.f,18.f),H=Seed.FRandRange(4.f,13.f);
+            G.Grid(5,8,[&](double U,double V){
+                const double T=S>0 ? V : 1.-V;
+                const double D=FMath::Sin(T*UE_DOUBLE_PI)*Seed.FRandRange(.76f,1.18f);
+                const auto P=FVector(X+(2.*T-1.)*W,S*(424.+(5.+D*7.)*(1.-U*U)),148.+H*U);
+                G.Put(P,FMath::Lerp(Foot,Lichen,float(U*D)),0,{P.X/18.,P.Z/17.});
+            });
+        }
+    }
+    for (int I=0;I<8;++I)
+    {
+        const double X=Start+I*40.,Z=390.-30.*I;
+        const int Blocks=I%2 ? 6 : 7;
+        for (int J=0;J<Blocks;++J)
+        {
+            const auto C=Ashlar();
+            G.Grid(8,12,[&](double U,double V){
+                const double Split=V==0. || V==1. ? V : .012+.976*(12.*V-1.)/10.;
+                const double Y=-412.+824.*(J+Split)/Blocks;
+                const double Joint=V==0. || V==1. ? 1. : 0.;
+                const double Wear=FMath::Exp(-Y*Y/32400.);
+                const double Nick=Seed.FRandRange(.06f,.36f)+.41*Joint;
+                struct FEdge { double Run,Height; float Light; };
+                const FEdge Profile[]={{-.35,.92,.65f},{6.,1.14,.92f},{35.,1.08,1.f},
+                    {39.,.89,1.12f},{40.57,-.36,.96f},{41.04,-2.5,.84f},
+                    {40.75,-6.,.76f},{40.76,-26.,.7f},{40.56,-30.4,.48f}};
+                const auto& K=Profile[FMath::RoundToInt(8.*U)];
+                const auto P=FVector(X+K.Run-.49*Nick,Y,Z+K.Height-Nick*.47-Wear*.21);
+                auto Color=C*(K.Light*float(.92+Wear*.12));
+                if (J==0 || J==Blocks-1) Color=FMath::Lerp(Color,Foot,.24f);
+                G.Put(P,FMath::Lerp(Color,Mortar,float(.76*Joint)),0,{(P.X-P.Z)/38.,Y/38.});
+            });
+        }
+    }
+    auto* View=NewObject<UProceduralMeshComponent>(this);
+    View->SetupAttachment(RootComponent);
+    View->SetAbsolute(true,true,true);
+    View->SetWorldLocation(FVector::ZeroVector);
+    View->SetMobility(EComponentMobility::Movable);
+    View->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    View->SetCanEverAffectNavigation(false);
+    View->SetGenerateOverlapEvents(false);
+    View->SetAffectDistanceFieldLighting(false);
+    View->SetMaterial(0,Stone);
+    View->SetProcMeshSection(0,G.S);
+    View->RegisterComponent();
+    OfferingStair=View;
+#if !UE_BUILD_SHIPPING
+    int Bad=0;
+    for (const auto& V:G.S.ProcVertexBuffer)
+        if (V.Normal.IsNearlyZero() || V.Normal.ContainsNaN() || V.Position.ContainsNaN() ||
+            V.Position.X> -3415. || FMath::Abs(V.Position.Y)>439. || V.Position.Z>427.) ++Bad;
+    UE_LOG(LogTemp,Display,TEXT("JC_CHENGJIE steps=8 walls=2 tris=%d east=%.2f invalid=%d collision=%d"),
+        G.S.ProcIndexBuffer.Num()/3,G.S.SectionLocalBox.Max.X,Bad,int(View->GetCollisionEnabled()));
+#endif
+}
+
 void ACourtRunner::InstallSilkGuide()
 {
     using namespace WindEye;

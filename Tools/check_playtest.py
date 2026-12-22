@@ -54,6 +54,26 @@ def inspect_wanting(name, text):
     return base + int(tris)
 
 
+def inspect_chengjie(name, text, *, court=True):
+    base = inspect_wanting(name, text)
+    if 'JC_CHENGJIE_FOOT ' not in text and 'JC_CHENGJIE ' not in text:
+        return base
+    # Stonework is installed at startup. Ground cover waits for the first court visit.
+    wall = 'JC_CHENGJIE steps=8 walls=2 tris=18944 east=-3416.00 invalid=0 collision=0'
+    require('-JinCiOldChengjie' not in text and wall in text and text.count('JC_CHENGJIE ') == 1,
+            f'{name} 献殿阶座缺失、重复或碰撞异常')
+    if not court:
+        require(base == 126108 and 'JC_CHENGJIE_FOOT ' not in text, f'{name} 庭院地被过早加载')
+        return base
+    marks = re.findall(r'JC_CHENGJIE_FOOT beds=(\d+) tris=(\d+) east=([-.\d]+) invalid=(\d+)', text)
+    require(base == 182292 and len(marks) == text.count('JC_CHENGJIE_FOOT ') == 1,
+            f'{name} 阶脚地被缺失、重复或版本不符')
+    beds, tris, east, invalid = marks[0]
+    require(beds == '12' and tris == '6792' and invalid == '0' and -3520. <= float(east) <= -3460.,
+            f'{name} 阶脚植物数量或净空异常')
+    return base + int(tris)
+
+
 def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, old_shrubs=False,
                    old_roots=False, old_grass=False, old_litter=False, old_boughs=False, old_fans=False,
                    old_bark=False, puying=False, qiuzhi=False, yeju=False, taijing=False, baishao=False, rongtai=False, xingshao=False, anpu=False, lianmai=False, puji=False, pusui=False, jiebai=False, jianshi=None, taihen=None, yanjie=None, suifeng=None, qutai=None, yuantai=None, shuxing=False, xingye=False, luoxing=False, qucao=False, yeshao=False, baimai=False, puwen=False, lianpan=False):
@@ -168,7 +188,7 @@ def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, ol
     elif puying or qiuzhi:
         geometry = {**geometry, "walk": (40, 1453256 if qiuzhi else 1359704)}
     if taijing:
-        geometry = {**geometry, "court": (8, inspect_wanting(name, text))}
+        geometry = {**geometry, "court": (8, inspect_chengjie(name, text, court="court" in expected))}
     # The Mac standalone launch can set daylight before the first pawn tick.
     # Only that explicit frame-zero update moves the expected walk build to frame one.
     pair = "JC_QINIAN baseline original=1" if old_tree else "JC_QINIAN ready=1 meshes=3 collision=0 original=0"
@@ -1216,7 +1236,7 @@ def main(*, scene_only=False, yinlin=False):
     bowls="JC_LIUZHAN bowls=2"
     for name, walk, dive, order, used in (("run", "15 clues=1 pages=7", 0, "012", 3),
                                           ("sneak", "0 clues=2 pages=0", 1, "210", 2)):
-        log = inspect_log(name, YINGBO_POND, PORTICO, "JC_OFFERING reachable=1", MIRE, "JC_WALK_COMPLETE lessons=" + walk,
+        log = inspect_log(name, "JC_CHENGJIE ", YINGBO_POND, PORTICO, "JC_OFFERING reachable=1", MIRE, "JC_WALK_COMPLETE lessons=" + walk,
                           "JC_RAFTERS ready=1", WELL, XIANYIN, LINGGUANG, REGALIA,
                           gallery_water, bowls, "JC_SHRINE 8 turns, cups 4/3",
                           f"JC_PALACE_COMPLETE plunge={dive}", "JC_RAFTERS_COMPLETE order=" + order,
@@ -1278,12 +1298,12 @@ def main(*, scene_only=False, yinlin=False):
                           "JC_BOOKS slots=3 manual_fallback=1 overwrite=guarded empty_path=1",
                           "JC_POSTSCRIPT pages=6 replay=0"):
                 require(check in log, f"缺少 {check}")
-    inspect_log("archive-Write", "JC_ARCHIVE Write keyboard=1 migrated=3 auto=2 manual=1", zones=("walk",))
-    archive=inspect_log("archive-Resume", "JC_ARCHIVE Resume keyboard=1 migrated=1,2,3",
+    inspect_log("archive-Write", "JC_CHENGJIE ", "JC_ARCHIVE Write keyboard=1 migrated=3 auto=2 manual=1", zones=("walk",))
+    archive=inspect_log("archive-Resume", "JC_CHENGJIE ", "JC_ARCHIVE Resume keyboard=1 migrated=1,2,3",
                         "manual=1 auto=2 isolated=1 f9_after_manual=1")
     inspect_liumo_restore(archive)
     for mask in range(4):
-        log = inspect_log(f"end-{mask}", REGALIA, f"JC_SANCTUM_PASS mask={mask} used={mask}",
+        log = inspect_log(f"end-{mask}", "JC_CHENGJIE ", REGALIA, f"JC_SANCTUM_PASS mask={mask} used={mask}",
                           f"JC_ENDING_LOAD used={mask} prepared={mask}", "JC_REPLAY_RETURN",
                           f"JC_PASS sanctum traversal mask={mask}", zones=("court",))
         if mask == 0:
@@ -1301,7 +1321,7 @@ def main(*, scene_only=False, yinlin=False):
             require("JC_TOWER_LESSON " + stage in pad, "北钟楼补课未完成 " + stage)
         require(pad.count("JC_MOTION 3 aim=23") == 1, "持续扣扳机时施印次数异常")
     # TakeProof starts in the court and enters the mountain gate at stage 53.
-    proof = inspect_log("proof", gallery_water, bowls, WELL, XIANYIN, LINGGUANG, REGALIA, "JC_LOCK_LOTUS id=13 pitch=2.", "JC_LIGHT region=approach", "JC_LIGHT region=court",
+    proof = inspect_log("proof", "JC_CHENGJIE ", gallery_water, bowls, WELL, XIANYIN, LINGGUANG, REGALIA, "JC_LOCK_LOTUS id=13 pitch=2.", "JC_LIGHT region=approach", "JC_LIGHT region=court",
                         "JC_LIGHT region=original", "JC_LIGHT region=loft", "JC_LIGHT region=cistern", MIRE, zones=("court", "walk"))
     inspect_yindeng("proof",proof)
     inspect_fenting("proof",proof,zhiya=True)

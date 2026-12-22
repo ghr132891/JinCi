@@ -49,6 +49,8 @@ class IndexTest(unittest.TestCase):
             ("杏路复测", "xinglu_check.py"),
             ("脚步扬叶", "Tingqiu.cpp"), ("缓行练习", "TileEcho.h"),
             ("听秋复测", "tingqiu_check.py"),
+            ("献殿台阶", "Fengsui.cpp"), ("承阶复测", "chengjie_check.py"),
+            ("西岸草叶倒影", "tingzhao.py"), ("汀照复测", "PondWake.h"),
             ("西岸石缝", "tingying_shore.py"), ("湾汀复测", "xiyin_check.py"),
             ("献殿林缘", "GardenLife.cpp"), ("西荫复测", "xiyin_check.py"),
             ("木梯收放", "Diaojie.h"), ("借风回桥", "diaojie_check.py"),

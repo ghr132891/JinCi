@@ -13,7 +13,7 @@ namespace JinCi
             float X=0, Y=0, Age=-1, Power=0;
         };
         FRing Rings[4]{};
-        bool Immersed=false, Warning=false, Wading=false;
+        bool Immersed=false, Warning=false, Wading=false, AtLip=false;
         int Next=1;
         double LastX=0, LastY=0;
 
@@ -30,7 +30,7 @@ namespace JinCi
 
         // Return the emitted slot for diagnostics. A landing has its own
         // lifetime so rapid strides cannot erase its outward crest.
-        int Update(double X,double Y,double Z,double Level,bool Grounded,bool Open,float Dt,bool Steps=false)
+        int Update(double X,double Y,double Z,double Level,bool Grounded,bool Open,float Dt,bool Steps=false,bool West=false)
         {
             if (!Open) { *this=FPondWake{}; return -1; }
             if (Dt<=0) return -1;
@@ -43,7 +43,11 @@ namespace JinCi
             const bool Near=!In && Grounded && Edge>=3000. && Edge<=(Warning ? 3400. : 3360.)
                 && Z>=Level-50. && Z<=Level+172.;
             const bool Impact=In && !Immersed;
-            const bool Approach=Near && !Warning;
+            // On the west return path the warning starts well before the
+            // coping. Signal the actual lip once, even during a slow strafe.
+            const bool Close=Near && West && Edge<=(AtLip ? 3220. : 3150.);
+            const bool Approach=West ? Close && !AtLip : Near && !Warning;
+            AtLip=Close;
             const bool OnSteps=Steps && Near && std::abs(Y)<420. && std::abs(X)<3250. && Z-85.<Level;
             const bool Dip=OnSteps && !Wading;
             Wading=OnSteps;
@@ -55,7 +59,10 @@ namespace JinCi
             const int Slot=Impact ? 0 : Next;
             if (!Impact) Next=Next%3+1;
             const double Scale=Approach && !OnSteps ? 2888./Edge : 1.;
-            Rings[Slot]={float(X*Scale),float(Y*Scale),0.f,Impact ? 1.35f : OnSteps ? .59f : Approach ? .48f : .83f};
+            // Preserve the along-bank coordinate. Radial projection would
+            // slide the warning away from the player's feet near the corner.
+            const double Along=West && Approach && !OnSteps ? Y : Y*Scale;
+            Rings[Slot]={float(X*Scale),float(Along),0.f,Impact ? 1.35f : OnSteps ? .59f : Approach ? .48f : .83f};
             LastX=X;
             LastY=Y;
             return Slot;

@@ -2,6 +2,59 @@
 
 打开 `/Game/Maps/L_JinCi_Surface`。在内容浏览器的 `Courtyard` 下查看 Geometry、Materials、Textures。材质和贴图均已存入 UE 资源包，试玩不需要 Blender、Python 或 Saved 中的缓存。原始白盒、第一版建筑地图和展示用 .blend 与 .glb 保持原样。
 
+## 1.248 汀照 · 鱼沼西岸倒影与临水波纹
+
+在精细地图 `L_JinCi_Detail` 的鱼沼西岸，九道压顶石缝里的苔草和湿石现在会映入池水。沿岸远望时仍以朱柱和古柏的倒影为主。[鱼沼与砌岸的实景参考](Detail.md#实景依据与关卡取舍)沿用前版，草叶位置取自[湾汀的实际网格](GardenLife.md#1247-湾汀--西岸石缝与深水方位)。
+
+### 岸线投影
+
+1.247 的材质只读取苔汀的静态岸线。新草叶下方会出现一条连续的浅色石岸。现在由 [WestWaterline](../Source/JinCi/GardenLife.cpp) 在局部坐标重算前导出两批网格中的 11388 个新增三角面。[投影脚本](../Tools/tingzhao.py)按西岸从北到南的方向和顶点高度定位，按深度遮住藏进石墙的根部。每个像素取四个子样本，按覆盖度合成。新图保留 2048 × 1024 尺寸，只有西岸 2878 个像素变化，其他三岸逐像素相同。
+
+[导入脚本](../Tools/yingbo_import.py)为静水和波纹建立同一套岸线引用。两份材质各用原有五张纹理中的四张，替换第五张岸线图。新资源组位于 `/Game/Tingzhao`。启动时成对检查材质，缺少其中之一则回到原映波材质。用 `-JinCiOldTingzhao` 同时回看旧岸线和旧波心。进入鱼沼时请求新岸线的清晰层级，退出和退水规则不变。倒影随水面法线和视线变化，草叶轮廓取烘焙时的静止姿态，未包含实时风动或角色镜像。
+
+### 临水反馈
+
+1.247 在警戒带外缘就激起波纹，波心沿池心方向缩放。实测从西岸向水边横移，角色 Y 为 1850 厘米，波心却在 1591.42 厘米。现在进入警戒带时继续提示深水方位，在西岸北段走到距可走边界 1.5 米以内才触发波纹。波心沿岸坐标保持 1850 厘米。退至 2.2 米以外才允许再次触发。岸边来回小步不会重复起波。水阶涉水、脚步、落水计时和存档数据不变。
+
+### 实机和性能
+
+两版从同一起点按 W 和 E 登廊，近景观察高水位和退水，再按 A 靠岸、D 离岸、S 折返、E 乘风。每版 630 帧，角色轨迹一致。第 303 帧的中央草束下方有 21313 个像素变化。第 385 帧露石后的画面检查区没有残余变化。第 401 帧在游玩镜头下能看到靠岸波纹位置变化。另走西阶入水、横移和上岸路线，检查两次落地及四张水面贴图的预载请求。
+
+Mac UE 5.9 Development，1280 × 800，固定模拟步长。关闭截图和垂直同步，按启动顺序记录 GPU 中位数 / P95，单位毫秒。
+
+| 顺序 | 沿岸步行 | 乘风 | 水岸近景 |
+| --- | --- | --- | --- |
+| 1.247 | 12.29 / 13.08 | 10.34 / 11.25 | 9.89 / 14.18 |
+| 1.248 | 12.44 / 13.03 | 10.31 / 11.17 | 9.67 / 13.61 |
+| 1.248 | 12.41 / 13.40 | 10.31 / 11.22 | 9.77 / 10.63 |
+| 1.247 | 12.38 / 13.22 | 10.42 / 11.25 | 9.69 / 12.24 |
+
+新版两次步行的中位数略高。近景 P95 跨进程波动较大，这组样本不足以判断全关卡性能。
+
+### 复测和重建
+
+在工程根目录执行。每轮使用新标签。检查器使用已有的 NumPy 和 Pillow。stairs 走西阶涉水与风眼路线，keys 用无渲染模式复核按键和波心，views 录制同机位，timing 单独采样。
+
+```bash
+tag=WestMirror01
+for mode in keys stairs views timing; do
+  bash Tools/yinpu_study.sh --tingzhao "${tag}_$mode" "$mode"
+  python3 -B Tools/xiyin_check.py "Saved/Tingzhao/${tag}_$mode" "$mode" --tingzhao
+done
+```
+
+现有资源可直接运行。仅在需要重建时，先确认 `Saved/Taiting/mesh/T_TaitingShore.png` 可用。若缺失，用 Blender 依次执行 [taiting.py](../Tools/taiting.py) 的生成和 `--check` 导出。脚本核对原图像素，拒绝覆盖已有输出。将 UE 设为本机编辑器可执行文件。仅在需要创建缺失的包时使用 Apply，之后用 Check 在独立进程中读回。
+
+```bash
+bash Tools/yinpu_study.sh --tingzhao Mesh01 bake
+python3 -B Tools/tingzhao.py Saved/Tingzhao/Mesh01/keys/Saved/tingzhao.bin
+for mode in Apply Check; do
+  "$UE" "$PWD/JinCi.uproject" -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail \
+    "-JinCiTingzhao$mode" -run=pythonscript -script="$PWD/Tools/yingbo_import.py" \
+    -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+done
+```
+
 ## 1.244 阶漪 · 木梯柱脚浅水与侧洞停步
 
 实机入口是 `/Game/Maps/L_JinCi_Detail`。退水后站到飞梁下，沿两列木梯柱脚之间向东北白阶走。经过第一排时看铜箍下方的暗影，第二排看碎石与草叶旁断开的水边。上到白阶后回头对准门前两盏石灯，停步时看右上角。按提示下阶，进入青圈后按 E 进水宫。

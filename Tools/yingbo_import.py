@@ -12,12 +12,16 @@ from xilan_import import inputs
 import yihe_water
 import yingbo
 
-folder='/Game/Yingbo'
-apply='-jinciyingboapply' in u.SystemLibrary.get_command_line().lower().split()
+args = u.SystemLibrary.get_command_line().lower().split()
+west = '-jincitingzhaoapply' in args or '-jincitingzhaocheck' in args
+folder = '/Game/Tingzhao' if west else '/Game/Yingbo'
+shore = 'Tingzhao' if west else 'Taiting'
+apply = ('-jincitingzhaoapply' if west else '-jinciyingboapply') in args
 for label,base in [('YingboPool',prior.idle),('YingboWake',prior.wake)]:
     tide=yingbo.water(xilan.finish(base))
     tide.wash_inputs=inputs
-    water=yihe_water.make_water(apply,folder=folder,name=label,tide=tide,shore='Taiting')
+    water=yihe_water.make_water(apply,folder=folder,name=label,tide=tide,shore=shore)
+    assert water.get_path_name()==f'{folder}/M_{label}.M_{label}'
     nodes=g.mel.get_material_expressions(water)
     code=[n.get_editor_property('code') for n in nodes if isinstance(n,u.MaterialExpressionCustom)]
     for source in (tide.backwash,tide.shell,tide.slope,tide.rim,tide.diffuse,tide.arcade):
@@ -28,4 +32,6 @@ for label,base in [('YingboPool',prior.idle),('YingboWake',prior.wake)]:
     for pin in ('NORMAL','ROUGHNESS','EMISSIVE_COLOR','BASE_COLOR'):
         assert g.mel.get_material_property_input_node(water,getattr(u.MaterialProperty,'MP_'+pin)),pin
     u.log(f'JC_YINGBO_ASSET mat={label} events={len(events)} textures=5')
+if west:
+    u.log(f'JC_TINGZHAO_OK shore={shore} apply={int(apply)} ready=2')
 u.log('JC_YINGBO_OK ready=2')

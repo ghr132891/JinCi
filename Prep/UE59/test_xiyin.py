@@ -4,7 +4,7 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'Tools'))
-from check_playtest import inspect_xiyin, inspect_wanting
+from check_playtest import inspect_xiyin, inspect_wanting, inspect_chengjie
 
 
 class Xiyin(unittest.TestCase):
@@ -22,6 +22,23 @@ class Xiyin(unittest.TestCase):
                     '-JinCiOldWanting\n'+under+shore):
             with self.assertRaises(ValueError):
                 inspect_wanting('invalid', bad)
+
+    def test_terrace_clearance(self):
+        base = ('JC_XIYIN plants=10 tris=44796 east=-3544.41 invalid=0\n'
+                'JC_WANTING joints=9 tris=11388 west=-3027.72 east=-2888.20 invalid=0\n')
+        wall = 'JC_CHENGJIE steps=8 walls=2 tris=18944 east=-3416.00 invalid=0 collision=0\n'
+        foot = 'JC_CHENGJIE_FOOT beds=12 tris=6792 east=-3495.46 invalid=0\n'
+        self.assertEqual(inspect_chengjie('old', base), 182292)
+        self.assertEqual(inspect_chengjie('walk', wall, court=False), 126108)
+        for early in (wall+foot, base+wall, wall+wall, wall.replace('collision=0', 'collision=1')):
+            with self.assertRaises(ValueError):
+                inspect_chengjie('walk', early, court=False)
+        self.assertEqual(inspect_chengjie('terrace', base+wall+foot), 189084)
+        for bad in (wall, foot, wall+foot+foot, wall+wall+foot, wall.replace('collision=0', 'collision=1')+foot,
+                    wall+foot.replace('-3495', '-3381'), wall+foot.replace('invalid=0', 'invalid=2'),
+                    wall+foot.replace('beds=12', 'beds=10'), '-JinCiOldChengjie\n'+wall+foot):
+            with self.assertRaises(ValueError):
+                inspect_chengjie('invalid', base+bad)
 
     def test_clearance_and_generation(self):
         mark = 'JC_XIYIN plants=10 tris=44796 east=-3550.00 invalid=0'

@@ -32,6 +32,32 @@ int main()
         const int Side=WaterSide(-3110,1850,242,A);
         assert(Side>=0 && Side<8 && std::cos((A+Side*45)*.017453292519943295)>.92);
     }
+    assert(Guide(-3483,1200,242,-90).Key==0);
+    assert(Guide(-3483,1200,242,-90,true).Key==2);
+    assert(Guide(-3473,1200,242,-90).Key==0);
+    assert(Guide(-3473,1200,242,-90,true).State==Leg::Clear);
+    assert(Guide(-3473,1200,242,-90,true).Key==2);
+    assert(Guide(-3473,620,242,90,true).Key==6);
+    assert(Guide(-3380,620,242,-90,true).Key==0);
+    assert(Guide(-3483,460.23,242,-90,true).State==Leg::Clear);
+    assert(Guide(-3483,460.23,242,-90,true).Key==2);
+    assert(Guide(-3380,425,242,-90,true).State==Leg::None);
+    assert(Guide(-3380,500,420,-90,true).State==Leg::None);
+    for (int X=-3670;X<=-3020;X+=5)
+    for (int Y=426;Y<=1550;Y+=19)
+    for (int A=-180;A<180;++A)
+    {
+        const auto Hint=Guide(X,Y,242,A,true);
+        const double R=(A+45.*Hint.Key)*.017453292519943295;
+        if (Hint.State==Leg::Follow)
+        {
+            const double End=X+(-470.-Y)*std::cos(R)/std::sin(R);
+            assert(std::sin(R)<-.65 && End>=-3385.001 && End<=-3304.999);
+        }
+        else if (Hint.State==Leg::Clear || Hint.State==Leg::Centre)
+            assert((-3345.-X)*std::cos(R)>0.);
+        else assert(Hint.State==Leg::Align && Hint.Key<0);
+    }
     int Safe=0;
     for (int X=-3670;X<=-3020;X+=5)
     for (int Y=706;Y<=2950;Y+=37)
