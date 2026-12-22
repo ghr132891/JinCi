@@ -13,6 +13,21 @@ def code(module,name):
 
 
 class StairLight(unittest.TestCase):
+    def test_mouth_transition(self):
+        old=(ROOT/'Content/Yingbo/M_HuitanSteps_Zhaojie.uasset').read_bytes()
+        mat=(ROOT/'Content/Jierong/M_HuitanSteps_Jierong.uasset').read_bytes()
+        span=b'float span=36.+86.*smoothstep(30.,123.,P.z);'
+        self.assertIn(span,mat)
+        self.assertNotIn(span,old)
+        self.assertIn(b'float join=smoothstep(.5,span,edge);',mat)
+        self.assertNotIn(code('zhaojie','opacity'),mat)
+        for part in (code('zhaojie','scatter'),code('qianjie','bend'),b'DepthFade',b'PixelDepth'):
+            self.assertIn(part,mat)
+        self.assertIn('+DirectoriesToAlwaysCook=(Path="/Game/Jierong")',
+                      (ROOT/'Config/DefaultGame.ini').read_text().splitlines())
+        self.assertIn('/Game/Jierong/M_HuitanSteps_Jierong.M_HuitanSteps_Jierong',
+                      (ROOT/'Source/JinCi/Court.cpp').read_text())
+
     def test_depth_material(self):
         old=(ROOT/'Content/Huitan/M_HuitanSteps.uasset').read_bytes()
         mat=(ROOT/'Content/Yingbo/M_HuitanSteps_Zhaojie.uasset').read_bytes()

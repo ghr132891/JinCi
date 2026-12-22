@@ -6,6 +6,7 @@
 #include "Components/PointLightComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
 
 namespace Procession
@@ -147,7 +148,35 @@ void AGateProcession::Build()
     Lantern->SetAttenuationRadius(494);
     Lantern->SetVisibility(false);
     Lantern->RegisterComponent();
+    if (JinCiGarden::Variant().Rangzhu) PrepareCommander();
     Built=true;
+}
+
+void AGateProcession::PrepareCommander()
+{
+    // Resolve every source first. Keep all original slots if one asset is absent.
+    Piece* Group[]={Body[2],Sense[2],Wheel,Flame,Inner,Masks[0],Masks[1]};
+    TMap<FName,UMaterialInstanceDynamic*> BySource;
+    for (auto* Part:Group)
+        for (int I=0;I<Part->GetNumMaterials();++I)
+        {
+            auto* Original=Part->GetMaterial(I);
+            if (!Original) return;
+            if (BySource.Contains(Original->GetFName())) continue;
+            const FString Name=Original->GetName();
+            const FString Path=TEXT("/Game/Rangzhu/")+Name+TEXT(".")+Name;
+            auto* Parent=LoadObject<UMaterialInterface>(nullptr,*Path,nullptr,LOAD_NoWarn);
+            if (!Parent) return;
+            auto* Dynamic=UMaterialInstanceDynamic::Create(Parent,this);
+            if (!Dynamic) return;
+            BySource.Add(Original->GetFName(),Dynamic);
+        }
+    if (BySource.Num()!=5) return;
+    for (auto* Part:Group)
+        for (int I=0;I<Part->GetNumMaterials();++I)
+            Part->SetMaterial(I,BySource.FindChecked(Part->GetMaterial(I)->GetFName()));
+    for (const auto& Pair:BySource) CommanderView.Add(Pair.Value);
+    UE_LOG(LogTemp,Display,TEXT("JC_RANGZHU slots=%d pieces=7"),CommanderView.Num());
 }
 
 bool AGateProcession::Ready() const
@@ -161,7 +190,7 @@ bool AGateProcession::Ready() const
     return true;
 }
 
-void AGateProcession::Refresh(const JinCi::GateWatch& Watch,float Time,bool Shown,bool Sluice,bool Solved)
+void AGateProcession::Refresh(const JinCi::GateWatch& Watch,float Time,bool Shown,bool Sluice,bool Solved,FVector Focus)
 {
     using namespace Procession;
     if (!Built) return;
@@ -180,6 +209,18 @@ void AGateProcession::Refresh(const JinCi::GateWatch& Watch,float Time,bool Show
         return;
     }
     Showing=true;
+    if (!CommanderView.IsEmpty())
+    {
+        const auto& Guard=Watch.Foes[2];
+        if (!Guard.Mist || Focus.X<2250. || FVector::DistSquared(Focus,FVector(Guard.X,Guard.Y,Guard.Z))>900.*900.)
+            Focus=FVector::ZeroVector;
+        if (!LastFocus.Equals(Focus,.05))
+        {
+            LastFocus=Focus;
+            const FLinearColor Center(Focus.X,Focus.Y,Focus.Z,0);
+            for (auto& Mat:CommanderView) Mat->SetVectorParameterValue(TEXT("SightTarget"),Center);
+        }
+    }
     const double T=Time;
     const FVector Up=FVector::UpVector;
     const auto Turn=[](double Yaw){ return FRotator(0,Yaw,0).Quaternion(); };

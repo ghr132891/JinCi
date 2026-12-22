@@ -8,6 +8,12 @@ int main()
     using JinCi::Zhaojie::Approach;
     for (int Side:{-1,1})
     {
+        for (int I=-720;I<=720;++I)
+        {
+            const int Key=JinCi::Zhaojie::Bearing(Side*3170.,I);
+            assert(Key>=0 && Key<8);
+            assert(-Side*std::cos((I+45.*Key)*.017453292519943295)>.923);
+        }
         for (int I=0;I<=7000;++I)
         {
             const double Cm=I*.1;

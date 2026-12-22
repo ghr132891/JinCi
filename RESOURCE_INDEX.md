@@ -42,6 +42,11 @@
 | 返阶提示 重新靠水 上岸提示 | 核对离开深水、上岸与折返警告的切换条件 | `Source/JinCi/Shiyin.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_pond.cpp` | 内部 |
 | 湿印复测 上岸复拍 | 同机位验证东阶、西阶、慢行和折返的脚印、提示及帧耗 | `Tools/shiyin_study.sh` `Tools/shiyin_check.py` | 内部 |
 | 桥下长帧 启动峰值 木台复测 | 复查预热前后单帧峰值、渲染线程等待和帧记录完整性 | `Art/Detail.md#与木台和存档的交叉检查` `Tools/jiechu_check.py` `Prep/UE59/test_jiechu.py` | 内部 |
+| 让柱 东阶镜头 门环遮挡 前廊相机 | 复查门扇前横移、柱廊侧视和过门后的视距 | `Art/Detail.md#1.251 让柱 · 东阶上岸与檐下视线` `Source/JinCi/Rangzhu.h` `Source/JinCi/Court.cpp` | 内部 |
+| 渊将遮挡 近战视线 轮盘挡人 | 核对门前渊将的独立遮罩材质、角色位置和原始资源 | `Tools/rangzhu_import.py` `Source/JinCi/GateProcession.cpp` `Prep/UE59/test_rangzhu.py` | 内部 |
+| 让柱复测 东阶上岸复拍 沿廊侧身 | 实测门前碰撞、原路折返、退水通行与两组镜头耗时 | `Tools/yinpu_study.sh` `Tools/rangzhu_check.py` `Prep/UE59/test_rangzhu.cpp` | 内部 |
+| 融阶 水阶暗带 水下过渡 浅深交界 | 对照鱼沼主池和东西浅阶的透光跨度与退水变化 | `Art/Surfaces.md#1.250 融阶 · 两岸水阶与深水方位` `Tools/zhaojie_import.py` `Content/Jierong/M_HuitanSteps_Jierong.uasset` | 内部 |
+| 融阶复测 倒退入水 横移下阶 浅阶方位 | 复查两岸浅水停步、相机方位、回岸和中轴暗带 | `Source/JinCi/Zhaojie.h` `Tools/jierong_check.py` `Tools/yinpu_study.sh` | 内部 |
 | 承阶 献殿台阶 献殿石阶 台帮 踏步磨边 | 查找献殿前阶台帮、垂带石和两侧苔蕨的程序网格 | `Art/Detail.md#1.249 承阶 · 献殿前阶与转角通行` `Source/JinCi/Fengsui.cpp` `Source/JinCi/GardenLife.cpp` | 内部 |
 | 承阶复测 绕过阶脚 西岸转角 | 比较旧版直行和横移后绕过北端的路线，检查按 E 乘风和落地 | `Source/JinCi/Xiyin.h` `Tools/chengjie_check.py` `Tools/yinpu_study.sh` | 内部 |
 | 汀照 西岸草叶倒影 鱼沼岸线烘焙 | 导出运行时临水植物，按砌岸深度投影并核对成对的鱼沼材质 | `Art/Surfaces.md#1.248 汀照 · 鱼沼西岸倒影与临水波纹` `Tools/tingzhao.py` `Tools/yingbo_import.py` | 内部 |

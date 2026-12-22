@@ -862,7 +862,11 @@ def inspect_bank(log, *, huitan=None, split=False, travel=False, xilan=False, ch
     require(not yingbo or qingwu,"映波缺少轻舞风纹")
     pond=YINGBO_POND if yingbo else QINGWU_POND if qingwu else XILAN_POND if xilan else HUITAN_POND if huitan else POND
     expected_water=YINGBO if yingbo else QINGWU if qingwu else XILAN if xilan else HUITAN
-    if yingbo and 'JC_HUITAN material=M_HuitanSteps_Zhaojie ' in log:
+    if yingbo and 'JC_HUITAN material=M_HuitanSteps_Jierong ' in log:
+        require('JC_TINGZHAO pair=1' in log and not any(flag in log for flag in
+                ('-JinCiOldJierong','-JinCiOldChengjie','-JinCiOldZhaojie')), '融阶材质版本异常')
+        expected_water=expected_water.replace('M_HuitanSteps','M_HuitanSteps_Jierong')
+    elif yingbo and 'JC_HUITAN material=M_HuitanSteps_Zhaojie ' in log:
         require('-JinCiOldZhaojie' not in log,'照阶回退无效')
         expected_water=expected_water.replace('M_HuitanSteps','M_HuitanSteps_Zhaojie')
     require(not chuiman or (split and xilan),"垂蔓缺少分岸或细澜")
@@ -1098,7 +1102,8 @@ def inspect_fengsui(name,log, *, enabled=True, travel=False):
 
 
 def inspect_yuanjie(name,log):
-    near='HuitanSteps_Zhaojie' if 'JC_HUITAN material=M_HuitanSteps_Zhaojie ' in log else 'HuitanSteps'
+    near=next((label for label in ('HuitanSteps_Jierong','HuitanSteps_Zhaojie')
+               if f'JC_HUITAN material=M_{label} ' in log), 'HuitanSteps')
     # The two keyboard routes enter from the hall, cross the warning band
     # on foot, fall in and return to the hall. No far material during a wake.
     far=False

@@ -123,6 +123,7 @@ private:
     void InstallPrints();
     void UpdatePrints();
 #if !UE_BUILD_SHIPPING
+    void RangzhuRoute(float Dt);
     void YinpuRoute(float Dt);
     void GuosunRoute(float Dt);
     void GuitingRoute(float Dt);

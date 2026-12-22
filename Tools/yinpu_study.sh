@@ -3,14 +3,16 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 case "${1:-}" in
+    --rangzhu) edition=Rangzhu; shift ;;
+    --jierong) edition=Jierong; shift ;;
     --chengjie) edition=Chengjie; shift ;;
     --tingzhao) edition=Tingzhao; shift ;;
     --wanting) edition=Wanting; shift ;;
     --xiyin) edition=Xiyin; shift ;;
     *) edition=Yinpu ;;
 esac
-[[ $# == 2 && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ && ($2 == views || $2 == timing || $2 == keys || ( $edition == Chengjie && ( $2 == blocked || $2 == rescue || $2 == passage || $2 == traverse ) ) || ( $edition == Xiyin && $2 == leap ) || ( $edition == Tingzhao && ( $2 == bake || $2 == stairs ) )) ]] ||
-    { echo 'Usage: bash Tools/yinpu_study.sh [--xiyin|--wanting|--tingzhao|--chengjie] NEW_LABEL views|timing|keys|leap|bake|stairs|blocked|rescue|traverse|passage'; exit 2; }
+[[ $# == 2 && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ && ($2 == views || $2 == timing || $2 == keys || ( $edition == Jierong && ( $2 == east || $2 == west || $2 == sideways ) ) || ( $edition == Chengjie && ( $2 == blocked || $2 == rescue || $2 == passage || $2 == traverse ) ) || ( $edition == Xiyin && $2 == leap ) || ( $edition == Tingzhao && ( $2 == bake || $2 == stairs ) )) ]] ||
+    { echo 'Usage: bash Tools/yinpu_study.sh [--rangzhu|--jierong|--xiyin|--wanting|--tingzhao|--chengjie] NEW_LABEL views|timing|keys|leap|bake|stairs|blocked|rescue|traverse|passage|east|west|sideways'; exit 2; }
 base="Saved/$edition/$1"
 mkdir -p "Saved/$edition"
 mkdir "$base"
@@ -18,14 +20,17 @@ ed="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}/Binaries/Mac/UnrealEdit
 case "$2" in
     timing) runs=(Base01 New02 New03 Base04) ;;
     keys|bake|stairs|blocked|rescue|traverse) runs=(keys) ;;
-    views|leap|passage) runs=(after before) ;;
+    views|leap|passage|east|west|sideways) runs=(after before) ;;
 esac
 for run in "${runs[@]}"; do
     if pgrep -x UnrealEditor >/dev/null; then echo "Editor already running"; exit 1; fi
     folder="$base/$run"
     study=$edition
     capture=412
-    if [[ $edition == Yinpu ]]; then
+    if [[ $edition == Rangzhu ]]; then
+        args=(-JinCiProof -JinCiRangzhuStudy)
+        capture=535
+    elif [[ $edition == Yinpu ]]; then
         args=(-JinCiProof -JinCiOldGuosun -JinCiYinpuStudy)
     elif [[ $2 == leap ]]; then
         args=(-JinCiProof -JinCiGuilianStudy -JinCiDiaojieReview -JinCiDiaojieLeap)
@@ -38,9 +43,13 @@ for run in "${runs[@]}"; do
     if [[ $2 == stairs ]]; then
         study=Yinpu
         args=(-JinCiProof -JinCiYinpuStudy -JinCiYinpuTiming -JinCiChengboStudy)
+    elif [[ $edition == Jierong ]]; then
+        study=Xiyin
+        args+=(-JinCiChengjieStudy -JinCiChengjiePassage -JinCiJierongStudy -JinCiOldRangzhu)
+        if [[ $2 == east || $2 == sideways ]]; then args+=(-JinCiJierongEast); fi
     elif [[ $edition == Chengjie ]]; then
         study=Xiyin
-        args+=(-JinCiChengjieStudy)
+        args+=(-JinCiChengjieStudy -JinCiOldJierong)
         if [[ $2 == rescue ]]; then args+=(-JinCiChengjieRescue); fi
         if [[ $2 == passage || $2 == traverse ]]; then
             args+=(-JinCiChengjiePassage)
@@ -60,7 +69,7 @@ for run in "${runs[@]}"; do
     fi
     args+=("-UserDir=$folder")
     if [[ $run == Base* || $run == before ]]; then args+=("-JinCiOld$edition"); fi
-    if [[ $2 == keys || $2 == bake || $2 == blocked || $2 == rescue || $2 == traverse ]]; then
+    if [[ $2 == keys || $2 == west || $2 == east || $2 == bake || $2 == blocked || $2 == rescue || $2 == traverse ]]; then
         args+=("-JinCi${study}Timing" -nullrhi)
     else
         args+=(-RenderOffscreen -windowed -ResX=1280 -ResY=800
@@ -80,6 +89,8 @@ for run in "${runs[@]}"; do
     grep -q 'LogExit: Exiting.' "$log"
     if grep -E 'JC_FAIL|: Error:|Fatal error:|Ensure condition failed|Failed to compile Material' "$log"; then exit 1; fi
     if [[ $2 == leap ]]; then grep -q 'JC_DIAOJIE_LEAP_END frames=450' "$log"
+    elif [[ $study == Rangzhu && $2 == timing ]]; then grep -q 'JC_RANGZHU_RUN i=440 ' "$log"
+    elif [[ $study == Rangzhu ]]; then grep -q 'JC_RANGZHU_END frames=450' "$log"
     elif [[ $study == Xiyin && $2 == timing ]]; then grep -q 'JC_XIYIN_RUN i=388 ' "$log"
     elif [[ $study == Xiyin ]]; then grep -q 'JC_XIYIN_END frames=630' "$log"
     elif [[ $2 == timing ]]; then grep -q 'JC_YINPU_RUN shot=2 step=102 ' "$log"

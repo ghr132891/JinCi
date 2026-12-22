@@ -57,12 +57,19 @@ float3 bedLight=(jade*seal*reach+caustic*light)*(1.-.71*foot);
 float age=smoothstep(-4.,8.,P.z);
 return Image*(1.-age*.37*foot)+age*(bedLight+float3(.07,.09,.075)*contact);
 """
-folder='/Game/Yingbo'
-label='HuitanSteps_Zhaojie'
+args=u.SystemLibrary.get_command_line().lower().split()
+merge='-jincijierongapply' in args or '-jincijierongcheck' in args
+if merge:
+    # At the mouth the first two treads are 125 and 95 cm underwater.
+    # Blend across their run, narrowing the opaque reach as the water recedes.
+    opacity=opacity.replace('float join=smoothstep(.5,36.,edge);','''float span=36.+86.*smoothstep(30.,123.,P.z);
+float join=smoothstep(.5,span,edge);''')
+folder='/Game/Jierong' if merge else '/Game/Yingbo'
+label='HuitanSteps_Jierong' if merge else 'HuitanSteps_Zhaojie'
 path=folder+'/M_'+label
 tide=huitan.recess(tabo.tide)
 if not g.al.does_asset_exist(path):
-    assert '-jincizhaojieapply' in u.SystemLibrary.get_command_line().lower().split(),path
+    assert ('-jincijierongapply' if merge else '-jincizhaojieapply') in args,path
     clear.configure(folder,label,tide,bed=SimpleNamespace(opacity=opacity,scatter=scatter))
 mat=u.load_asset(path)
 assert mat and mat.get_editor_property('blend_mode')==u.BlendMode.BLEND_TRANSLUCENT

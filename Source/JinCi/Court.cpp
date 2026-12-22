@@ -14,6 +14,7 @@
 #include "GardenLife.h"
 #include "GardenEdition.h"
 #include "Zhaojie.h"
+#include "Rangzhu.h"
 #include "Yinpu.h"
 #include "Guosun.h"
 #include "Tinggen.h"
@@ -126,6 +127,50 @@ ACourtRunner::ACourtRunner()
 void ACourtRunner::CalcCamera(float DeltaTime,FMinimalViewInfo& OutResult)
 {
     Super::CalcCamera(DeltaTime,OutResult);
+    if (!Measuring && !WalkIn && !Hall && !Gallery && !ContinueMenu && !Pad.UsingPad &&
+        JinCiGarden::Variant().Rangzhu)
+    {
+        const FVector Here=GetActorLocation();
+        const FRotator Heading(0.,OutResult.Rotation.Yaw,0.);
+        const FVector Forward=Heading.Vector();
+        const double Blend=JinCi::Rangzhu::Weight(Here.X,Here.Y,Here.Z,Forward.Y,OutResult.Rotation.Pitch);
+        if (Blend>0.)
+        {
+            // Keep the yaw and the control rotation. Sweep the new sightline
+            // from shoulder height so a door or a shaft still stops the camera.
+            const FVector Side(-Forward.Y,Forward.X,0.);
+            const FVector Anchor=Here+FVector(0.,0.,FMath::Lerp(102.,58.,Blend));
+            const double Shift=JinCi::Rangzhu::Offset(Here.X)*(Forward.Y>0. ? 1. : -1.);
+            const FRotator Tilt(OutResult.Rotation.Pitch-21.,Heading.Yaw,0.);
+            const FVector Near=Anchor-Tilt.Vector()*257.+Side*Shift;
+            const FVector End=FMath::Lerp(OutResult.Location,Near,Blend);
+            FHitResult Contact;
+            const bool Blocked=GetWorld()->SweepSingleByChannel(Contact,Anchor,End,FQuat::Identity,ECC_Camera,
+                FCollisionShape::MakeSphere(12.f),FCollisionQueryParams(NAME_None,false,this));
+            if (!Contact.bStartPenetrating)
+            {
+                OutResult.Location=Blocked ? Contact.Location : End;
+                OutResult.Rotation.Pitch=FMath::Lerp(OutResult.Rotation.Pitch,Tilt.Pitch,Blend);
+            }
+        }
+    }
+#if !UE_BUILD_SHIPPING
+    static const bool Probe=FParse::Param(FCommandLine::Get(),TEXT("JinCiRangzhuProbe"));
+    if (Probe && TestInput>0)
+    {
+        const auto Arm=FindComponentByClass<USpringArmComponent>();
+        const FVector Pivot=GetActorLocation()+Arm->TargetOffset;
+        const FVector Ideal=Arm->GetUnfixedCameraPosition();
+        FHitResult Hit;
+        const bool Blocked=GetWorld()->SweepSingleByChannel(Hit,Pivot,Ideal,FQuat::Identity,ECC_Camera,
+            FCollisionShape::MakeSphere(Arm->ProbeSize),FCollisionQueryParams(NAME_None,false,this));
+        const auto* Mesh=Cast<UStaticMeshComponent>(Hit.GetComponent());
+        const auto& Guard=Watch.Foes[2];
+        UE_LOG(LogTemp,Display,TEXT("JC_RANGZHU_PROBE f=%d x=%.2f y=%.2f len=%.2f hit=%s mesh=%s start=%d guard=%.1f,%.1f,%.1f"),
+            TestInput,Pivot.X,Pivot.Y,(OutResult.Location-Pivot).Size(),Blocked ? *GetNameSafe(Hit.GetActor()) : TEXT("-"),
+            Mesh ? *GetNameSafe(Mesh->GetStaticMesh()) : TEXT("-"),int(Hit.bStartPenetrating),Guard.X,Guard.Y,Guard.Z);
+    }
+#endif
     if (Measuring)
     {
         // Keep both physical cups beside the gauges. Leave the player's boom
@@ -1063,7 +1108,9 @@ void ACourtRunner::BeginPlay()
                         Wake=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Huitan/M_HuitanWake.M_HuitanWake"));
                     }
                     UMaterialInterface* Steps=nullptr;
-                    if (JinCiGarden::Variant().Zhaojie)
+                    if (WestReflection && JinCiGarden::Variant().Jierong)
+                        Steps=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Jierong/M_HuitanSteps_Jierong.M_HuitanSteps_Jierong"),nullptr,LOAD_NoWarn);
+                    if (!Steps && JinCiGarden::Variant().Zhaojie)
                         Steps=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Yingbo/M_HuitanSteps_Zhaojie.M_HuitanSteps_Zhaojie"));
                     if (!Steps) Steps=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Huitan/M_HuitanSteps.M_HuitanSteps"));
                     if (Calm && Wake && Steps)
@@ -2597,8 +2644,12 @@ FString ACourtRunner::Prompt(bool* CanUnbind) const
             if (Gap>=0)
             {
                 const TCHAR* Tip=Quiet || WaterContact.Wading ? TEXT("限 3 秒") : TEXT("限 3 秒  ·  Ctrl 缓行");
-                if (!Gap) return FString::Printf(TEXT("前方深水 <0.1 m  ·  %s"),Tip);
-                return FString::Printf(TEXT("前方深水 %.1f m  ·  %s"),Gap*.1,Tip);
+                static const TCHAR* Sides[]={TEXT("前方"),TEXT("右前方"),TEXT("右侧"),TEXT("右后方"),
+                    TEXT("后方"),TEXT("左后方"),TEXT("左侧"),TEXT("左前方")};
+                const int Side=JinCiGarden::Variant().Jierong && Controller ?
+                    Zhaojie::Bearing(P.X,Controller->GetControlRotation().Yaw) : 0;
+                if (!Gap) return FString::Printf(TEXT("%s深水 <0.1 m  ·  %s"),Sides[Side],Tip);
+                return FString::Printf(TEXT("%s深水 %.1f m  ·  %s"),Sides[Side],Gap*.1,Tip);
             }
         }
         return WaterContact.Warning ? TEXT("前方深水  ·  入水后 3 秒内离开") : FString{};
@@ -2716,6 +2767,66 @@ void ACourtRunner::InstallYinpu()
 }
 
 #if !UE_BUILD_SHIPPING
+void ACourtRunner::RangzhuRoute(float Dt)
+{
+    static const bool QuietRun=FParse::Param(FCommandLine::Get(),TEXT("JinCiRangzhuTiming"));
+    auto* PC=CastChecked<APlayerController>(Controller);
+    const int Frame=TestInput++,Shot=Frame/180,Step=Frame%180,I=Step-30;
+    if (Shot>=3)
+    {
+        UE_LOG(LogTemp,Display,TEXT("JC_RANGZHU_END frames=450"));
+        FPlatformMisc::RequestExit(false);
+        return;
+    }
+    if (!Step)
+    {
+        ReturnToStart(true);
+        if (Shot)
+        {
+            Progress.Phase=PondPhase::Exposed;
+            Drain=Court::Duration;
+            Sync();
+        }
+        const FVector Start=Shot==0 ? FVector(3440.,0.,249.) :
+            Shot==1 ? FVector(2640.,0.,102.) : FVector(3390.,-945.,249.);
+        const double Yaw=Shot==1 ? 0. : 90.;
+        PC->SetViewTarget(this);
+        SetActorLocationAndRotation(Start,FRotator(0.,Yaw,0.),false,nullptr,ETeleportType::TeleportPhysics);
+        GetCharacterMovement()->StopMovementImmediately();
+        PC->SetControlRotation(FRotator(-17.,Yaw,0.));
+    }
+    if (I<0) return;
+    if (Shot==1)
+    {
+        const double Turn=90.*(FMath::SmoothStep(32.,52.,double(I))-FMath::SmoothStep(70.,90.,double(I)));
+        PC->SetControlRotation(FRotator(-17.,Turn,0.));
+    }
+    Controls(*PC,Dt);
+    auto Key=[&](FKey Button,int Down,int Up)
+    {
+        if (I==Down || I==Up)
+            PC->InputKey(FInputKeyEventArgs::CreateSimulated(Button,I==Down ? IE_Pressed : IE_Released,I==Down ? 1.f : 0.f));
+    };
+    if (!Shot)
+    {
+        Key(EKeys::D,6,24);
+        Key(EKeys::A,47,67);
+    }
+    else if (Shot==1)
+    {
+        Key(EKeys::W,4,31);
+        Key(EKeys::W,92,138);
+    }
+    else Key(EKeys::W,6,106);
+    const auto P=GetActorLocation(),Eye=PC->PlayerCameraManager->GetCameraLocation();
+    const auto View=PC->PlayerCameraManager->GetCameraRotation();
+    const int Index=150*Shot+I;
+    UE_LOG(LogTemp,Display,TEXT("JC_RANGZHU_RUN i=%d p=%.2f,%.2f,%.2f eye=%.2f,%.2f,%.2f yaw=%.2f pitch=%.2f gate=%d wet=%.2f goal=[%s] prompt=[%s]"),
+        Index,P.X,P.Y,P.Z,Eye.X,Eye.Y,Eye.Z,View.Yaw,View.Pitch,int(JinCi::Routes(Progress).MainGate),Wet,*Objective(),*Prompt());
+    if (!QuietRun) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+        FString::Printf(TEXT("Rangzhu/Rangzhu_%04d.png"),Index),false,false);
+}
+
 void ACourtRunner::YinpuRoute(float Dt)
 {
     const int Frame=TestInput++;
@@ -4943,7 +5054,10 @@ void ACourtRunner::Pose(float Dt)
         Gallery->ViewThroughWings(Viewer && Viewer->GetViewTarget()==this && !IsHidden() ?
             GetActorLocation()+FVector(0,0,20) : FVector::ZeroVector);
     }
-    Surface->Refresh(Watch,Time,Routes(Progress).MainGate && !Gallery && !Hall && !WalkIn,Sluice,Crown.Won());
+    const auto* GateViewer=Cast<APlayerController>(Controller);
+    const bool OnFoot=GateViewer && GateViewer->GetViewTarget()==this && !IsHidden() && !Pad.UsingPad && !ContinueMenu;
+    Surface->Refresh(Watch,Time,Routes(Progress).MainGate && !Gallery && !Hall && !WalkIn,Sluice,Crown.Won(),
+        OnFoot ? GetActorLocation()+FVector(0,0,18) : FVector::ZeroVector);
     if (WalkIn)
     {
         WalkIn->UpdateApron(GetActorLocation(),GetCharacterMovement()->IsMovingOnGround(),Dt);
@@ -5858,6 +5972,8 @@ void ACourtRunner::TakeProof(float Dt)
     if (MingliangStudy) { MingliangRoute(Dt); return; }
     static const bool GuosunStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiGuosunStudy"));
     if (GuosunStudy) { GuosunRoute(Dt); return; }
+    static const bool RangzhuStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiRangzhuStudy"));
+    if (RangzhuStudy) { RangzhuRoute(Dt); return; }
     static const bool YinpuStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiYinpuStudy"));
     if (YinpuStudy) { YinpuRoute(Dt); return; }
     static const bool FeimoStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiFeimoStudy"));
@@ -5872,6 +5988,8 @@ void ACourtRunner::TakeProof(float Dt)
         static const bool DoorRun=Steps && FParse::Param(FCommandLine::Get(),TEXT("JinCiChengjiePassage"));
         static const bool Straight=FParse::Param(FCommandLine::Get(),TEXT("JinCiChengjieBlocked"));
         static const bool Recover=FParse::Param(FCommandLine::Get(),TEXT("JinCiChengjieRescue"));
+        static const bool Mouth=DoorRun && FParse::Param(FCommandLine::Get(),TEXT("JinCiJierongStudy"));
+        static const bool EastMouth=FParse::Param(FCommandLine::Get(),TEXT("JinCiJierongEast"));
         const int Frame=TestInput++,Shot=Frame<330 ? 0 : Frame<450 ? 1 : 2;
         const int Step=Frame-(Shot==0 ? 0 : Shot==1 ? 330 : 450),I=Step-30;
         auto* PC=CastChecked<APlayerController>(Controller);
@@ -5884,15 +6002,17 @@ void ACourtRunner::TakeProof(float Dt)
         if (!Step)
         {
             ReturnToStart(true);
-            const auto P=DoorRun && !Shot ? FVector(-4210.,0.,509.) : Shot!=2 ? FVector(-3380.,2700.,249.)
+            const auto P=Mouth && Shot==2 ? FVector(EastMouth ? 3440. : -3440.,0.,249.)
+                : DoorRun && !Shot ? FVector(-4210.,0.,509.) : Shot!=2 ? FVector(-3380.,2700.,249.)
                 : Steps ? FVector(-3483.,1200.,249.) : FVector(Strafe ? -3380. : -3110.,1850.,249.);
-            const FRotator R(0.,DoorRun && !Shot ? 0. : Shot==2 && !Steps ? 90. : -90.,0.);
+            const FRotator R(0.,Mouth && Shot==2 ? (EastMouth ? 90. : 180.) : DoorRun && !Shot ? 0. : Shot==2 && !Steps ? 90. : -90.,0.);
             PC->SetViewTarget(this);
             SetActorLocationAndRotation(P,R,false,nullptr,ETeleportType::TeleportPhysics);
             GetCharacterMovement()->StopMovementImmediately();
             PC->SetControlRotation(FRotator(-17.,R.Yaw,0.));
             if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=Shot!=1;
-            if (Shot==1 && DoorRun) ArtCamera({-2890.,-780.,390.},{-3600.,-214.,310.},63.);
+            if (Shot==1 && Mouth) ArtCamera({-3530.,-330.,340.},{-3030.,50.,104.},65.);
+            else if (Shot==1 && DoorRun) ArtCamera({-2890.,-780.,390.},{-3600.,-214.,310.},63.);
             else if (Shot==1 && Steps) ArtCamera({-3520.,920.,251.},{-3595.,402.,258.},61.);
             else if (Shot==1 && Bank) ArtCamera({-2700.,1800.,212.},{-3000.,2110.,139.},62.);
             else if (Shot==1) ArtCamera({-3420.,2130.,240.},{-3850.,1785.,229.},62.);
@@ -5912,14 +6032,16 @@ void ACourtRunner::TakeProof(float Dt)
         if (Shot==1)
         {
             const double T=FMath::SmoothStep(0.,89.,double(I));
-            const FVector Eye=DoorRun ? FVector(-2890.-97.*T,-780.+655.*T,390.+83.*T)
+            const FVector Eye=Mouth ? FVector(-3530.+160.*T,-330.+520.*T,340.+85.*T)
+                : DoorRun ? FVector(-2890.-97.*T,-780.+655.*T,390.+83.*T)
                 : Steps ? FVector(-3520.+389.*T,920.-299.*T,251.+104.*T)
                 : Bank ? FVector(-2700.,1800.+422.*T,212.-109.*T)
                                    : FVector(-3420.,2130.-319.*T,240.);
-            const FVector Aim=DoorRun ? FVector(-3600.,-214.+206.*T,310.)
+            const FVector Aim=Mouth ? FVector(-3030.,50.-125.*T,104.-55.*T)
+                : DoorRun ? FVector(-3600.,-214.+206.*T,310.)
                 : Steps ? FVector(-3595.+27.*T,402.-267.*T,258.)
                 : Bank ? FVector(-3000.,2110.+177.*T,139.) : FVector(-3850.,1785.,229.);
-            if (Bank && I>=30 && I<=65)
+            if ((Bank || Mouth) && I>=30 && I<=65)
             {
                 Drain=Court::Duration*FMath::SmoothStep(30.,65.,double(I));
                 Sync();
@@ -5946,7 +6068,12 @@ void ACourtRunner::TakeProof(float Dt)
         }
         if (Shot==2)
         {
-            if (Steps && Recover)
+            if (Mouth)
+            {
+                Key(EastMouth ? EKeys::D : EKeys::S,6,24);
+                Key(EastMouth ? EKeys::A : EKeys::W,47,67);
+            }
+            else if (Steps && Recover)
             {
                 // Deliberately hold W into the cheek before following the cue.
                 Key(EKeys::W,4,54);
@@ -5964,7 +6091,7 @@ void ACourtRunner::TakeProof(float Dt)
                 Key(EKeys::D,4,20);
                 Key(EKeys::S,26,165);
             }
-            Key(EKeys::E,169,170);
+            if (!Mouth) Key(EKeys::E,169,170);
         }
         const auto P=GetActorLocation();
         const int Index=I+(Shot==0 ? 0 : Shot==1 ? 300 : 390);
@@ -10583,7 +10710,7 @@ void ACourtHUD::DrawHUD()
     if (!Prompt.IsEmpty())
     {
         const bool Escape=R->Wet>0 && !R->Pad.UsingPad && JinCiGarden::Variant().Feimo;
-        const bool Approach=JinCiGarden::Variant().Zhaojie && Prompt.StartsWith(TEXT("前方深水 ")) && Prompt.Contains(TEXT(" m "));
+        const bool Approach=JinCiGarden::Variant().Zhaojie && Prompt.Contains(TEXT("深水 ")) && Prompt.Contains(TEXT(" m "));
         const bool Wind=R->Gallery && R->WindSeconds>0 && JinCiGarden::Variant().Liangyin &&
                         !R->Pad.UsingPad && R->Spirit.Motion!=MoveKind::Dodge;
         const float Half=Escape ? (JinCiGarden::Variant().Fenshui ? 233.f : 202.f) : Approach ? 228.f : Wind ? 202.f : 174.f;
