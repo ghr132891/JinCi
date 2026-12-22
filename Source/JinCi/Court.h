@@ -193,6 +193,8 @@ private:
     float LotusLight=0;
     void UpdateLotusRest();
     void UpdateWaterContact(float Dt,bool Open);
+    double NextPondWarmup=0.;
+    void WarmPond();
     void RefreshPond(bool Visible);
     TWeakObjectPtr<class UMaterialInstanceDynamic> BankFinish, BridgeFinish, BedFinish;
     void DressHall(UStaticMeshComponent* Frame,UStaticMeshComponent* Doors,UStaticMeshComponent* Orb);

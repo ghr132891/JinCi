@@ -41,6 +41,9 @@
 | 湿印 石阶湿脚印 出水脚印 | 查找高水位返阶的脚底落点、踏面裁切与鞋底水迹材质 | `Art/Detail.md#1.208 湿印 · 鱼沼返阶` `Source/JinCi/Shiyin.cpp` `Tools/shiyin_import.py` | 内部 |
 | 返阶提示 重新靠水 上岸提示 | 核对离开深水、上岸与折返警告的切换条件 | `Source/JinCi/Shiyin.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_pond.cpp` | 内部 |
 | 湿印复测 上岸复拍 | 同机位验证东阶、西阶、慢行和折返的脚印、提示及帧耗 | `Tools/shiyin_study.sh` `Tools/shiyin_check.py` | 内部 |
+| 澄波倒影 鱼沼反射 鱼沼倒影 倒影模糊 | 核对首次入场的庭院全景、法线、岸线与莲叶纹理加载 | `Art/Detail.md#1.227 澄波 · 鱼沼倒影与留桥返程` `Source/JinCi/Court.cpp` `Tools/yingbo.py` | 内部 |
+| 留桥返程 退水后撤桥 临边回中 | 检查退水后留桥期间的方向与桥侧预警，验证两端和斜向镜头 | `Source/JinCi/Chengbo.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_chengbo.cpp` | 内部 |
+| 澄波复测 倒影首帧 首次加载 | 用 --chengbo 复测鱼沼倒影、留桥撤离、归风盘与帧耗 | `Tools/guiting_study.sh` `Tools/chengbo_check.py` `Tools/luochao_check.py` | 内部 |
 | 林影建模 池岸远景 远景水草 | 对照南岸和退水区的叶脊、根尖、视场角和远近切换距离 | `Art/GardenLife.md#1.226 林影 · 池岸远景与日光预览` `Source/JinCi/GardenLife.cpp` `Source/JinCi/Linying.h` | 内部 |
 | 日光预览 暂歇阴影 阴影切换 | 核对户外键鼠暂停、实时投影切换与返回操作 | `Source/JinCi/Intermission.cpp` `Source/JinCi/Court.cpp` `Prep/UE59/test_linying.cpp` | 内部 |
 | 林影复测 水草分级 阴影复拍 | 用 --linying 复拍退水、回桥和暂歇，检查路线、投影与帧耗 | `Tools/guiting_study.sh` `Tools/linying_check.py` `Tools/luochao_check.py` | 内部 |

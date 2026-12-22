@@ -6,14 +6,17 @@ edition=Guiting
 case ${1:-} in
     --luochao) edition=Luochao; shift ;;
     --linying) edition=Linying; shift ;;
+    --chengbo) edition=Chengbo; shift ;;
 esac
-[[ $# == 2 && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ && ($2 == views || $2 == timing || $2 == keys) ]] ||
-    { echo 'Usage: bash Tools/guiting_study.sh [--luochao|--linying] NEW_LABEL views|timing|keys'; exit 2; }
+[[ $# == 2 && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ && ($2 == views || $2 == timing || $2 == keys || ( $edition == Chengbo && $2 == opening )) ]] ||
+    { echo 'Usage: bash Tools/guiting_study.sh [--luochao|--linying|--chengbo] NEW_LABEL views|timing|keys|opening (Chengbo only)'; exit 2; }
 base="Saved/$edition/$1"
 mkdir -p "Saved/$edition"
 mkdir "$base"
 ed="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+seconds=95
 case "$2" in
+    opening) runs=(before after repeat); seconds=3 ;;
     timing) runs=(Base01 New02 New03 Base04) ;;
     keys) runs=(keys) ;;
     views) runs=(after before) ;;
@@ -21,8 +24,10 @@ esac
 for run in "${runs[@]}"; do
     if pgrep -x UnrealEditor >/dev/null; then echo "Editor already running"; exit 1; fi
     args=(-JinCiProof -JinCiGuitingStudy "-UserDir=$base/$run")
-    if [[ $edition == Linying ]]; then
-        args+=(-JinCiLuochaoStudy -JinCiLinyingStudy)
+    if [[ $edition == Chengbo ]]; then
+        args+=(-JinCiLuochaoStudy -JinCiChengboStudy)
+    elif [[ $edition == Linying ]]; then
+        args+=(-JinCiLuochaoStudy -JinCiLinyingStudy -JinCiOldChengbo)
     elif [[ $edition == Luochao ]]; then
         args+=(-JinCiLuochaoStudy -JinCiOldLinying)
     else
@@ -44,11 +49,12 @@ for run in "${runs[@]}"; do
     log="$base/$run.log"
     "$ed" "$PWD/JinCi.uproject" /Game/Maps/L_JinCi_Detail -game -DisablePython -nosound \
         -unattended -NoSplash -NoLiveCoding -NoScreenMessages -stdout -FullStdOutLogOutput \
-        -ModelContextProtocolPort=8613 "${args[@]}" -benchmark -fps=30 -seconds=95 > "$log" 2>&1
+        -ModelContextProtocolPort=8613 "${args[@]}" -benchmark -fps=30 -seconds="$seconds" > "$log" 2>&1
     grep -E 'JC_GUITING cast=|JC_GUITING_END|JC_FAIL' "$log" || true
     grep -q 'LogExit: Exiting.' "$log"
     if grep -E 'JC_FAIL|: Error:|Fatal error:|Ensure condition failed|Failed to compile Material' "$log"; then exit 1; fi
     if [[ $2 == timing ]]; then grep -q 'JC_GUITING_RUN shot=0 step=279 ' "$log"
+    elif [[ $2 == opening ]]; then grep -q 'JC_CHENGBO step=60 ' "$log"
     elif [[ $2 == keys ]]; then grep -q 'JC_GUITING_END steps=2340' "$log"
     else grep -q 'JC_GUITING_END steps=1040' "$log"; fi
 done

@@ -14,6 +14,7 @@
 #include "Tinggen.h"
 #include "Luochao.h"
 #include "Linying.h"
+#include "Chengbo.h"
 #include "Mingliang.h"
 #include "BridgeGuide.h"
 #include "DistantRange.h"
@@ -2705,6 +2706,21 @@ void ACourtRunner::GuitingRoute(float Dt)
     const int Step=F-(Shot==0 ? 0 : Shot==1 ? 280 : Shot==2 ? 430 : Shot==3 ? 620 : 1040+(Shot-4)*130);
     const int End=Sweep ? 1040+130*10 : 1040;
     static const bool ShadeStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiLinyingStudy"));
+    static const bool PoolStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiChengboStudy"));
+    if (PoolStudy && (F<=60 || F==120 || F==160 || F==275 || F==310))
+    {
+        auto Mips=[](const TCHAR* Name)
+        {
+            auto* T=FindObject<UTexture2D>(nullptr,Name);
+            return T ? T->GetNumResidentMips() : -1;
+        };
+        UE_LOG(LogTemp,Display,TEXT("JC_CHENGBO step=%d hall=%d spring=%d shore=%d stone=%d leaf=%d"),
+            F,Mips(TEXT("/Game/Detail/Textures/T_Court.T_Court")),
+            Mips(TEXT("/Game/Courtyard/Textures/T_Spring_N.T_Spring_N")),
+            Mips(TEXT("/Game/Taiting/T_TaitingShore.T_TaitingShore")),
+            Mips(TEXT("/Game/Xilan/T_XilanAshlar.T_XilanAshlar")),
+            Mips(TEXT("/Game/Yihe/T_YiheContact.T_YiheContact")));
+    }
     if (ShadeStudy && F>=End && F<End+220)
     {
         const int I=F-End;
@@ -3214,7 +3230,22 @@ FString ACourtRunner::Objective() const
         if (const auto Goal=ReturnGoal(); !Goal.IsEmpty()) return Goal;
         if (const auto Goal=BedGoal(); !Goal.IsEmpty()) return Goal;
         if (HoldCrossing && CrossTimber.IsValid() && !Pad.UsingPad && !Hall)
-            return GetActorLocation().Y>=0 ? TEXT("先回北台  ·  离桥即收") : TEXT("先回南台  ·  离桥即收");
+        {
+            const auto P=GetActorLocation();
+            if (JinCiGarden::Variant().Chengbo && Controller)
+            {
+                const auto Cue=Chengbo::Escape(P.X,P.Y,P.Z,GetVelocity().X,
+                    Controller->GetControlRotation().Yaw,GetCharacterMovement()->IsMovingOnGround());
+                const auto* Deck=P.Y<0. ? TEXT("南台") : TEXT("北台");
+                static const TCHAR* Keys[]={TEXT("W"),TEXT("W+D"),TEXT("D"),TEXT("S+D"),
+                    TEXT("S"),TEXT("S+A"),TEXT("A"),TEXT("W+A")};
+                if (Cue.Inward) return FString::Printf(TEXT("桥沿  ·  按 %s 回中"),Keys[Cue.Key]);
+                if (Cue.Key>=0) return FString::Printf(TEXT("按 %s 先回%s  ·  离桥即收"),Keys[Cue.Key],Deck);
+                if (GetCharacterMovement()->IsMovingOnGround())
+                    return FString::Printf(TEXT("对准%s  ·  离桥即收"),Deck);
+            }
+            return P.Y>=0 ? TEXT("先回北台  ·  离桥即收") : TEXT("先回南台  ·  离桥即收");
+        }
         switch (Depth())
         {
         case 1: return Puzzle.Aligned() ? TEXT("中央祭坛下行   /   原路回桥") : TEXT("依壁画转动四尊兽首");
@@ -4098,6 +4129,47 @@ void ACourtRunner::Controls(APlayerController& PC,float Dt)
         AddMovementInput(Heading.GetSafeNormal2D(),FMath::Min(1.f,float(Heading.Size2D())));
 }
 
+void ACourtRunner::WarmPond()
+{
+    if (!JinCiGarden::Variant().Chengbo || !ResidentWake || !FApp::CanEverRender()) return;
+    const double Now=FApp::GetCurrentTime();
+    if (Now<NextPondWarmup) return;
+    if (Hall || Gallery || Depth() || Routes(Progress).MainGate ||
+        (WalkIn && FVector::DistSquared2D(GetActorLocation(),River::Exit)>1500.*1500.))
+    {
+        NextPondWarmup=0.;
+        return;
+    }
+    // Direction-based samples bypass the mesh UV footprint. Give the hall
+    // panorama a short renewable lease. The three other maps only need a
+    // head start on entry. Never wait for IO or load a missing asset here.
+    const bool Entry=NextPondWarmup==0.;
+    NextPondWarmup=Now+3.;
+    auto Request=[](const TCHAR* Path)
+    {
+        auto* Map=FindObject<UTexture2D>(nullptr,Path);
+        if (!Map || !Map->IsStreamable()) return;
+        Map->SetForceMipLevelsToBeResident(6.f);
+        if (!Map->IsFullyStreamedIn())
+            Map->StreamIn(Map->GetNumMipsAllowed(false),true);
+#if !UE_BUILD_SHIPPING
+        if (FParse::Param(FCommandLine::Get(),TEXT("JinCiChengboStudy")))
+        {
+            const int Allowed=Map->GetNumMipsAllowed(false);
+            UE_LOG(LogTemp,Display,TEXT("JC_CHENGBO_MAP name=%s max=%d bytes=%d"),
+                *Map->GetName(),Allowed,Map->CalcTextureMemorySize(Allowed));
+        }
+#endif
+    };
+    Request(TEXT("/Game/Detail/Textures/T_Court.T_Court"));
+    if (Entry)
+    {
+        Request(TEXT("/Game/Courtyard/Textures/T_Spring_N.T_Spring_N"));
+        Request(TEXT("/Game/Taiting/T_TaitingShore.T_TaitingShore"));
+        Request(TEXT("/Game/Yihe/T_YiheContact.T_YiheContact"));
+    }
+}
+
 void ACourtRunner::RefreshPond(bool Visible)
 {
     if (!FarBank.IsValid() || !FarLilies.IsValid() || NearBanks.IsEmpty() || !WaterLilies.IsValid()) return;
@@ -4373,6 +4445,7 @@ void ACourtRunner::Pose(float Dt)
 void ACourtRunner::Tick(float Dt)
 {
     Super::Tick(Dt);
+    WarmPond();
 #if WITH_EDITOR && PLATFORM_MAC
     if (GFrameCounter==390 && FixedView && !GIsEditor && FParse::Param(FCommandLine::Get(),TEXT("JinCiBakeGateSky")))
         Daylight.BakeGateSky();
