@@ -41,6 +41,9 @@
 | 湿印 石阶湿脚印 出水脚印 | 查找高水位返阶的脚底落点、踏面裁切与鞋底水迹材质 | `Art/Detail.md#1.208 湿印 · 鱼沼返阶` `Source/JinCi/Shiyin.cpp` `Tools/shiyin_import.py` | 内部 |
 | 返阶提示 重新靠水 上岸提示 | 核对离开深水、上岸与折返警告的切换条件 | `Source/JinCi/Shiyin.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_pond.cpp` | 内部 |
 | 湿印复测 上岸复拍 | 同机位验证东阶、西阶、慢行和折返的脚印、提示及帧耗 | `Tools/shiyin_study.sh` `Tools/shiyin_check.py` | 内部 |
+| 听阵建模 北台柱脚 高台柱础 | 核对北钟楼朱柱穿过高台的位置、石座和靠柱落叶 | `Art/Detail.md#1.222 听阵 · 北台柱脚与双波预警` `Source/JinCi/Fengsui.cpp` `Tools/jinci_art.py` | 内部 |
+| 双波预警 钟波重叠 先响 后响 | 检查可命中的波次、锁定目标和收圈切换 | `Source/JinCi/Resonance.h` `Source/JinCi/Court.cpp` `Design/02-关卡与谜题.md#3　机关、水位与三处高差` | 内部 |
+| 听阵复测 柱脚复拍 | 复用铸声路线，运行脚本加 Tingzhen，检查脚本加 --tingzhen | `Tools/zhusheng_study.sh` `Tools/zhusheng_check.py` | 内部 |
 | 铸声建模 北楼铜钟 波状钟口 | 从横桥检查北钟楼钟体、莲瓣、乳钉与原碰撞体 | `Art/Detail.md#1.221 铸声 · 北楼铜钟与解缚水轮` `Source/JinCi/Fengsui.cpp` `Tools/build_court.py` | 内部 |
 | 解缚水轮 绞盘锁定 阵卫方向 | 复查两侧解缚、回响、剩余方位、重返南台及退水条件 | `Design/02-关卡与谜题.md#3　机关、水位与三处高差` `Source/JinCi/Court.cpp` `Source/JinCi/Resonance.h` | 内部 |
 | 铸声复测 钟楼复拍 | 正面交锋、缓行解缚、钟身近景及两侧状态对照 | `Tools/zhusheng_study.sh` `Tools/zhusheng_check.py` | 内部 |

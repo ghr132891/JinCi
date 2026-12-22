@@ -553,6 +553,7 @@ void ACourtRunner::BeginPlay()
     if (Frame && Deck && JinCiGarden::Variant().Yinpu) InstallYinpu();
     if (Frame && Deck && JinCiGarden::Variant().Guosun) InstallJumpTrim();
     if (Frame && Deck && JinCiGarden::Variant().Zhusheng) InstallTowerBell();
+    if (Frame && Deck && JinCiGarden::Variant().Tingzhen) InstallTingzhen(Court::Guardian[0],Court::Guardian[1]);
     if (Frame && Deck && JinCiGarden::Variant().Mingliang) InstallCrossTimber();
     if (Frame && Deck && JinCiGarden::Variant().Zhijin) InstallBridgeInlays();
     if (Hills && JinCiGarden::Variant().Lanxiu) InstallDistantRange(Hills);
@@ -2578,13 +2579,14 @@ FString ACourtRunner::RoofGoal() const
 #if !UE_BUILD_SHIPPING
 void ACourtRunner::ZhushengRoute(float Dt)
 {
-    const int Frame=TestInput++,Shot=Frame<300 ? 0 : Frame<600 ? 1 : Frame<750 ? 2 : 3;
-    const int Step=Frame-(Shot==0 ? 0 : Shot==1 ? 300 : Shot==2 ? 600 : 750);
+    static const bool Detail=FParse::Param(FCommandLine::Get(),TEXT("JinCiTingzhenStudy"));
+    const int Frame=TestInput++,Shot=Frame<300 ? 0 : Frame<600 ? 1 : Frame<750 ? 2 : Frame<920 ? 3 : Frame<1070 ? 4 : 5;
+    const int Step=Frame-(Shot==0 ? 0 : Shot==1 ? 300 : Shot==2 ? 600 : Shot==3 ? 750 : Shot==4 ? 920 : 1070);
     static const bool Timing=FParse::Param(FCommandLine::Get(),TEXT("JinCiZhushengTiming"));
     auto* PC=CastChecked<APlayerController>(Controller);
-    if (Frame>=920)
+    if (Frame>=(Detail ? 1230 : 920))
     {
-        UE_LOG(LogTemp,Display,TEXT("JC_ZHUSHENG_END steps=920"));
+        UE_LOG(LogTemp,Display,TEXT("JC_ZHUSHENG_END steps=%d"),Frame);
         FPlatformMisc::RequestExit(false);
         return;
     }
@@ -2594,10 +2596,18 @@ void ACourtRunner::ZhushengRoute(float Dt)
         PC->SetViewTarget(this);
         Apply(Progress,PondAction::SouthMechanism);
         Sync();
-        SetActorLocationAndRotation({300.,Shot ? 3670. : 350.,1000.},
-            FRotator(0,Shot ? -90 : 90,0),false,nullptr,ETeleportType::TeleportPhysics);
-        PC->SetControlRotation(FRotator(Shot ? -32. : -12.,Shot ? -90. : 90.,0));
-        if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=Shot!=2;
+        SetActorLocationAndRotation({300.,Shot==5 ? 3000. : Shot ? 3670. : 350.,1000.},
+            FRotator(0,Shot && Shot!=5 ? -90 : 90,0),false,nullptr,ETeleportType::TeleportPhysics);
+        PC->SetControlRotation(FRotator(Shot && Shot!=5 ? -32. : -12.,Shot && Shot!=5 ? -90. : 90.,0));
+        if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=Shot!=2 && Shot!=4;
+    }
+    if (Shot==4)
+    {
+        const double T=FMath::SmoothStep(24.,148.,double(Step));
+        const FVector Lens(550.+126.*T,2925.+222.*T,1030.-60.*T),Point(785.,3040.,931.);
+        if (!Step) ArtCamera(Lens,Point,50);
+        else if (auto* Cam=Cast<ACameraActor>(PC->GetViewTarget()))
+            Cam->SetActorLocationAndRotation(Lens,(Point-Lens).Rotation());
     }
     if (Shot==2)
     {
@@ -2621,6 +2631,14 @@ void ACourtRunner::ZhushengRoute(float Dt)
         Key(EKeys::RightMouseButton,214,215);
         Key(EKeys::RightMouseButton,239,240);
         Key(EKeys::LeftMouseButton,258,259);
+    }
+    if (Shot==5)
+    {
+        // Step out while the wave is still charging, then run back in.
+        Key(EKeys::W,36,50);
+        Key(EKeys::S,55,67);
+        Key(EKeys::W,70,82);
+        Key(EKeys::S,93,111);
     }
     if (Shot==1 || Shot==3)
     {
@@ -2653,7 +2671,7 @@ void ACourtRunner::ZhushengRoute(float Dt)
         Spirit.Life,Locked,*Objective(),*Prompt(),MessageFor>0 ? *Notice : TEXT(""));
     if (!Timing && Step%2==0)
     {
-        const int I=(Shot==0 ? 0 : Shot==1 ? 135 : Shot==2 ? 270 : 330)+(Step-30)/2;
+        const int I=(Shot==0 ? 0 : Shot==1 ? 135 : Shot==2 ? 270 : Shot==3 ? 330 : Shot==4 ? 400 : 460)+(Step-30)/2;
         FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
             FString::Printf(TEXT("Zhusheng/Zhusheng_%04d.png"),I),false,false);
     }
@@ -2747,7 +2765,10 @@ void ACourtRunner::MingliangRoute(float Dt)
 FString ACourtRunner::TowerGoal() const
 {
     const auto P=GetActorLocation();
-    if (P.Y<2920. || P.Y>4080. || FMath::Abs(P.X-300.)>625. || FMath::Abs(P.Z-990.)>=120.) return {};
+    // The approach distance is rounded to a decimetre. Hand over at its
+    // half step so a stop just short of the seam cannot read "0.0 m".
+    const double Start=Mingliang::Platform-(JinCiGarden::Variant().Tingzhen ? 5. : 0.);
+    if (P.Y<Start || P.Y>4080. || FMath::Abs(P.X-300.)>625. || FMath::Abs(P.Z-990.)>=120.) return {};
     if (!Remaining())
     {
         if (Nearby()==Action::Lower) return TEXT("水轮已合  ·  转动绞盘");
@@ -2934,14 +2955,21 @@ void ACourtRunner::UpdatePieces()
         if (Show) Part->SetWorldTransform(FTransform(FRotator(Pitch,Yaw,0),At,FVector(Scale)));
         if (Show!=Part->IsVisible()) Part->SetVisibility(Show);
     };
+    const int First=FirstThreat(Bells,ExposedBells);
+    auto* Lines=EchoDashes.Get();
     for (int I=0;I<2;++I)
     {
         const auto& B=Bells[I];
         const bool Visible=Progress.Phase==PondPhase::CrossingOpen && !B.Cleared();
         const auto Base=Court::Guardian[I];
         Place(3*I,Visible,Base+FVector(0,0,118+7*FMath::Sin(3*Time+I)),-90);
-        Place(3*I+1,Visible && B.Warning>0, Base+FVector(0,0,21),0,3.2);
-        Place(3*I+2,Visible && B.Warning>0, Base+FVector(0,0,24),0,.25+2.95*B.Warning/1.20);
+        // Keep the actual radius visible. Only the next wave that can hit
+        // the player needs the moving rings, regardless of the lock target.
+        const bool Warn=Visible && B.Warning>0;
+        const bool Dashed=Lines && !Pad.UsingPad && Warn && I!=First;
+        if (Lines && Lines->IsMeshSectionVisible(I)!=Dashed) Lines->SetMeshSectionVisible(I,Dashed);
+        Place(3*I+1,Warn && !Dashed,Base+FVector(0,0,21),0,3.2);
+        Place(3*I+2,Warn && !Dashed,Base+FVector(0,0,24),0,.25+2.95*B.Warning/1.20);
     }
     const bool Low=Routes(Progress).MainGate;
     if (auto* Relief=LotusRelief.Get())
@@ -3898,6 +3926,21 @@ void ACourtRunner::Pose(float Dt)
         UpdateSilt(Dt,Progress.Phase==PondPhase::Exposed && !Hall && !WalkIn && !Gallery);
     if (!WalkIn && Dt>0 && Prints.IsValid() && (Shoes.Active() || Prints->IsVisible())) UpdatePrints();
     UpdatePieces();
+#if !UE_BUILD_SHIPPING
+    static const bool CheckWaves=FParse::Param(FCommandLine::Get(),TEXT("JinCiTingzhenStudy"));
+    if (Capturing && CheckWaves && (TestInput<=300 || TestInput>1070))
+    {
+        int Full=0,Dash=0,Warn=0;
+        for (int I=0;I<2;++I)
+        {
+            if (Pieces[I*3+1]->IsVisible() && Pieces[I*3+2]->IsVisible()) Full|=1<<I;
+            if (EchoDashes.IsValid() && EchoDashes->IsMeshSectionVisible(I)) Dash|=1<<I;
+            if (Bells[I].Warning>0) Warn|=1<<I;
+        }
+        UE_LOG(LogTemp,Display,TEXT("JC_TINGZHEN_RUN step=%d warn=%d reach=%d first=%d full=%d dash=%d lock=%d"),
+            TestInput-1,Warn,ExposedBells,FirstThreat(Bells,ExposedBells),Full,Dash,Locked);
+    }
+#endif
     if (Gallery) Gallery->Refresh(Crown,Time,WeightTime);
     Surface->Refresh(Watch,Time,Routes(Progress).MainGate && !Gallery && !Hall && !WalkIn,Sluice);
     if (WalkIn)
@@ -8672,9 +8715,15 @@ void ACourtHUD::DrawHUD()
         Gauge(X-72,Y+23,144,B.Mist/100.f,Gold);
         if (B.Warning>0)
         {
-            Gauge(X-72,Y+32,144,1-B.Warning/1.2f,Red);
+            const bool Order=R->EchoDashes.IsValid() && !R->Pad.UsingPad;
+            const bool Inside=(R->ExposedBells&(1<<I))!=0;
+            const int First=FirstThreat(R->Bells,R->ExposedBells);
+            const TCHAR* Label=!Order ? TEXT("钟波") : !Inside ? TEXT("圈外") :
+                I!=First ? TEXT("后响") : R->Bells[1-I].Warning>0 && (R->ExposedBells&3)==3 ? TEXT("先响") : TEXT("钟波");
+            const auto Hue=Order && I!=First ? (Inside ? Gold : Faint) : Red;
+            Gauge(X-72,Y+32,144,1-B.Warning/1.2f,Hue);
             Box(X-66,Y+44,132,24,Ink);
-            Text(FString::Printf(TEXT("钟波   %.1f 秒"),FMath::CeilToInt(B.Warning*10)*.1f),X,Y+46,Red,1.04f,true);
+            Text(FString::Printf(TEXT("%s   %.1f 秒"),Label,FMath::CeilToInt(B.Warning*10)*.1f),X,Y+46,Hue,1.04f,true);
         }
     }
     if (R->WalkIn)

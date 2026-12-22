@@ -2,10 +2,11 @@
 # North tower approach, combat, two quiet seals, bell and checkpoint.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-[[ $# == 2 && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ && ($2 == views || $2 == timing || $2 == keys) ]] ||
-    { echo 'Usage: bash Tools/zhusheng_study.sh NEW_LABEL views|timing|keys'; exit 2; }
-base="Saved/Zhusheng/$1"
-mkdir -p Saved/Zhusheng
+[[ ( $# == 2 || ( $# == 3 && $3 == Tingzhen ) ) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ && ($2 == views || $2 == timing || $2 == keys) ]] ||
+    { echo 'Usage: bash Tools/zhusheng_study.sh NEW_LABEL views|timing|keys [Tingzhen]'; exit 2; }
+series=${3:-Zhusheng}
+base="Saved/$series/$1"
+mkdir -p "Saved/$series"
 mkdir "$base"
 ed="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 case "$2" in
@@ -16,7 +17,15 @@ esac
 for run in "${runs[@]}"; do
     if pgrep -x UnrealEditor >/dev/null; then echo "Editor already running"; exit 1; fi
     args=(-JinCiProof -JinCiZhushengStudy "-UserDir=$base/$run")
-    if [[ $run == Base* || $run == before ]]; then args+=(-JinCiOldZhusheng); fi
+    steps=920
+    if [[ $series == Tingzhen ]]; then
+        args+=(-JinCiTingzhenStudy)
+        steps=1230
+        if [[ $run == Base* || $run == before ]]; then args+=(-JinCiOldTingzhen); fi
+    else
+        args+=(-JinCiOldTingzhen)
+        if [[ $run == Base* || $run == before ]]; then args+=(-JinCiOldZhusheng); fi
+    fi
     if [[ $2 == keys ]]; then
         args+=(-JinCiZhushengTiming -nullrhi)
     else
@@ -32,10 +41,10 @@ for run in "${runs[@]}"; do
     log="$base/$run.log"
     "$ed" "$PWD/JinCi.uproject" /Game/Maps/L_JinCi_Detail -game -DisablePython -nosound \
         -unattended -NoSplash -NoLiveCoding -NoScreenMessages -stdout -FullStdOutLogOutput \
-        -ModelContextProtocolPort=8613 "${args[@]}" -benchmark -fps=30 -seconds=40 > "$log" 2>&1
-    grep -E 'JC_ZHUSHENG metal=|JC_ZHUSHENG_END|JC_FAIL' "$log" || true
+        -ModelContextProtocolPort=8613 "${args[@]}" -benchmark -fps=30 -seconds=45 > "$log" 2>&1
+    grep -E 'JC_TINGZHEN posts=|JC_ZHUSHENG metal=|JC_ZHUSHENG_END|JC_FAIL' "$log" || true
     grep -q 'LogExit: Exiting.' "$log"
     if grep -E 'JC_FAIL|: Error:|Fatal error:|Ensure condition failed|Failed to compile Material' "$log"; then exit 1; fi
     if [[ $2 == timing ]]; then grep -q 'JC_ZHUSHENG_RUN shot=0 step=299 ' "$log"
-    else grep -q 'JC_ZHUSHENG_END steps=920' "$log"; fi
+    else grep -q "JC_ZHUSHENG_END steps=$steps" "$log"; fi
 done

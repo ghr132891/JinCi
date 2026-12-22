@@ -1012,3 +1012,134 @@ void ACourtRunner::InstallTowerBell()
         *Material->GetName(),BellMesh.S.ProcIndexBuffer.Num()/3,2*Halves[0].S.ProcIndexBuffer.Num()/3,
         int(Metal->GetCollisionEnabled()),int(Wheel->GetCollisionEnabled()));
 }
+
+// Stone sleeves at the *upper* deck. The old lower plinths and structural
+// columns are still part of the pavilion, including their collision proxies.
+void ACourtRunner::InstallTingzhen(FVector Left,FVector Right)
+{
+    using namespace WindEye;
+    auto* Stone=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Detail/Materials/M_Limestone.M_Limestone"));
+    auto* Alloy=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Fengsui/M_Fengsui.M_Fengsui"));
+    if (!Stone || !Alloy || !TowerBell.IsValid()) return;
+    FWeave Rock,Trim;
+    FRandomStream R(22204);
+    const FLinearColor Ash(.32,.283,.226),Shade(.075,.066,.05),Light(.45,.393,.318),
+        Moss(.077,.112,.051),Edge(.5,.278,.084),Bronze(.18,.084,.031),Oxide(.035,.116,.094);
+    struct FLevel { double Height,Radius; FLinearColor Tint; };
+    const FLevel Courses[]={
+        {-.4,54,Shade},{2,55,Shade},{4,55,Ash},{7,52,Light},{7.5,48,Shade},
+        {9,47,Ash},{12,49,Light},{15,49,Ash},{19,46,Ash},{27,43,Ash},
+        {29,44,Light},{31,46,Light},{34,46,Ash},{36,44,Light},{36.5,36,Shade}};
+    for (int SX:{-1,1})
+    for (int SY:{-1,1})
+    {
+        const FVector O(300.+500.*SX,3500.+460.*SY,900.);
+        const double Offset=R.FRand()*Circle;
+        // Cut an octagonal foot, then blend back into turned stone. Chips
+        // follow the rim instead of changing from one course to the next.
+        constexpr int Last=UE_ARRAY_COUNT(Courses)-1;
+        Rock.Grid(Last,64,[&](double U,double V){
+            const int K=FMath::RoundToInt(U*Last);
+            const auto& Course=Courses[K];
+            const double A=-Circle*V;
+            const double Face=FMath::UnwindRadians(A*8.)/8.;
+            const double Chip=FMath::Max(0.,FMath::Cos(13.*A+Offset)-.83)*5.;
+            const double D=Course.Radius*(K<5 ? .92388/FMath::Cos(Face) : 1.)-Chip;
+            const float Green=FMath::Clamp(float(.21+.38*FMath::Sin(A*3.+Offset)+.24*FMath::Cos(A*11.)-.02*Course.Height),0.f,.72f);
+            const auto C=Course.Tint*(1.f-Green)+Moss*Green;
+            Rock.Put(O+Rad(A)*D+Up*(Course.Height-.31*Chip),C,255,{Offset+V*2.6,Course.Height/111.});
+        });
+        for (int I=0;I<16;++I)
+        {
+            const double B=I*Circle/16.;
+            Rock.Grid(7,6,[&](double U,double V){
+                const double L=2.*V-1.,Arch=FMath::Sin(UE_DOUBLE_PI*U);
+                const double A=B-L*(.03+.158*Arch);
+                const double H=15.5+13.*U;
+                // Sink the entire boundary into the turned profile, including
+                // the steeper return under the lower cord.
+                const double Skin=H<19. ? 49.-.75*(H-15.) : H<27. ? 46.-.375*(H-19.) : 43.+.5*(H-27.);
+                const double D=Skin-.58+Arch*(1.-L*L)*(2.8+.61*FMath::Cos(9.*L));
+                Rock.Put(O+Rad(A)*D+Up*H,V==.5 ? Light : V==0 || V==1 ? Shade : Ash*(.78f+.21f*float(Arch)),255,
+                    {Offset+(I+.95-V)*.15,H/111.});
+            });
+        }
+        // Dark lap under the timber, a rolled bronze edge and shallow studs.
+        Trim.Grid(6,48,[&](double U,double V){
+            const int K=FMath::RoundToInt(6.*U);
+            const double Radius[]={43.,44.,42.,41.,42.,42.,36.};
+            const double Z[]={35.,37.,39.,46.,47.,49.,50.};
+            Trim.Put(O+Rad(-Circle*V)*Radius[K]+Up*Z[K],(K==1 || K==4 ? Edge : K==3 ? Oxide : Bronze)*
+                    float(.83+.16*FMath::Sin(13.*Circle*V+Offset)+.12*FMath::Cos(18.*Circle*V+K)),38,
+                {V*3.,Z[K]/80.});
+        });
+        for (int I=0;I<12;++I)
+        {
+            const auto N=Rad(I*Circle/12.),T=Rad(I*Circle/12.+Circle*.25);
+            Trim.Grid(4,12,[&](double U,double V){
+                auto P=O+N*(41.14+1.92*(1.-U*U))+Up*42.5+
+                    (T*FMath::Cos(V*Circle)+Up*FMath::Sin(V*Circle))*(2.45*U+.03);
+                Trim.Put(P,U>.95 ? Bronze : U>.65 ? Oxide : Edge,76,{U,V});
+            });
+        }
+        // Windblown fan leaves collect in the sheltered quarter of each post.
+        for (int I=0;I<18;++I)
+        {
+            // The upper stone flags finish at 902 cm, two above the collider.
+            const double A=FMath::Atan2(-double(SY),-double(SX))+R.FRandRange(-1.53f,1.53f);
+            const double B=R.FRand()*Circle,Length=R.FRandRange(7.f,14.f);
+            const auto N=Rad(B),Side=Rad(B+Circle*.25);
+            const auto Start=O+Rad(A)*R.FRandRange(58.f,99.f);
+            const auto Hue=I%3==0 ? Moss : I%3==1 ? FLinearColor(.47,.246,.043) : FLinearColor(.29,.114,.028);
+            Trim.Grid(5,6,[&](double U,double V){
+                const double L=V*2.-1.,Fan=FMath::Max(0.,(U-.2)*1.25);
+                const double Notch=1.-Fan*(.15*(1.-FMath::Abs(L))+.21*L*L);
+                const auto P=Start+N*(U*Length*Notch)+Side*(L*(.12+Fan*Length*.56))+
+                    Up*(2.13+.09*(I%4)+Fan*(1.5*L*L+.41*(1.+FMath::Cos(9.*L))));
+                Trim.Put(P,V==.5 ? Hue*1.38f : Hue,0,{U,V});
+            });
+        }
+    }
+    auto Make=[&](bool Shadow){
+        auto* Part=NewObject<UProceduralMeshComponent>(this);
+        Part->SetupAttachment(RootComponent);
+        Part->SetAbsolute(true,true,true);
+        Part->SetWorldLocation(FVector::ZeroVector);
+        Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Part->SetGenerateOverlapEvents(false);
+        Part->SetCanEverAffectNavigation(false);
+        Part->SetCastShadow(Shadow);
+        return Part;
+    };
+    auto* Bases=Make(true);
+    Bases->SetMaterial(0,Stone);
+    Bases->SetMaterial(1,Alloy);
+    Bases->SetProcMeshSection(0,Rock.S);
+    Bases->SetProcMeshSection(1,Trim.S);
+    Bases->SetCullDistance(5200.);
+    Bases->RegisterComponent();
+    if (!Bases->IsRegistered()) return;
+    TowerBases=Bases;
+
+    auto* Lines=Make(false);
+    for (int I=0;I<2;++I)
+    {
+        FWeave Dashes;
+        for (int J=0;J<40;++J)
+            Dashes.Grid(2,4,[&](double U,double V){
+                const double A=Circle*(J+V*.64)/40.;
+                const auto P=(I ? Right : Left)+Rad(A)*(317.+6.*U)+Up*19.;
+                Dashes.Put(P,U==.5 ? FLinearColor(.92,.165,.037) : FLinearColor(.46,.061,.013),
+                    112,{.35,V});
+            });
+        Lines->SetMaterial(I,Alloy);
+        Lines->SetProcMeshSection(I,Dashes.S);
+        Lines->SetMeshSectionVisible(I,false);
+    }
+    Lines->RegisterComponent();
+    if (!Lines->IsRegistered()) return;
+    EchoDashes=Lines;
+    UE_LOG(LogTemp,Display,TEXT("JC_TINGZHEN posts=4 leaves=72 triangles=%d dashes=80 collision=%d/%d"),
+        (Rock.S.ProcIndexBuffer.Num()+Trim.S.ProcIndexBuffer.Num())/3,
+        int(Bases->GetCollisionEnabled()),int(Lines->GetCollisionEnabled()));
+}

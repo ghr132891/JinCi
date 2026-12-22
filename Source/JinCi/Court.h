@@ -157,6 +157,8 @@ private:
     TWeakObjectPtr<UProceduralMeshComponent> CrossTimber;
     TWeakObjectPtr<UProceduralMeshComponent> TowerBell,WheelMarks;
     void InstallTowerBell();
+    void InstallTingzhen(FVector Left,FVector Right);
+    TWeakObjectPtr<UProceduralMeshComponent> TowerBases,EchoDashes;
     void RefreshWheel();
     FString TowerGoal() const;
     void InstallCrossTimber();
