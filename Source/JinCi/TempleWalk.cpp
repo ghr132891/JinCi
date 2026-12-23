@@ -1,4 +1,5 @@
 #include "TempleWalk.h"
+#include "RiverNotes.h"
 #include "PilgrimVisual.h"
 #include "Sound/SoundWave.h"
 #include "Kismet/GameplayStatics.h"
@@ -989,6 +990,10 @@ void ATempleWalk::Build()
         if (auto* PlantedEnd=LoadObject<UMaterialInterface>(nullptr,
             TEXT("/Game/Tanwen/M_TanwenWater.M_TanwenWater"),nullptr,LOAD_NoWarn))
             EastShelf=PlantedEnd;
+        if (Style.Tingjing)
+            if (auto* Rushes=LoadObject<UMaterialInterface>(nullptr,
+                TEXT("/Game/Tingjing/M_TingjingWater.M_TingjingWater"),nullptr,LOAD_NoWarn))
+                EastShelf=Rushes;
     }
     UE_LOG(LogTemp,Display,TEXT("JC_POOL_LOAD legacy=%d shallow=%d fallback=%d material=%s"),
         LegacyLoads,ShallowLoads,Fallback,*GetNameSafe(PoolSurface));
@@ -1825,6 +1830,67 @@ void ATempleWalk::Build()
     Gate(-29300,false,false);
     Gate(-18800,true,false);
     Gate(-6530,false,true);
+    // The outer brass fillet follows the actual interaction radius. Lay the
+    // lotus tips inside it, on a low stone bed just above the uneven pavers.
+    if (Style.Huanwen && Inlay && PatinatedStone && Paved)
+    {
+        FProcMeshSection Bed,Lines;
+        Bed.bEnableCollision=Lines.bEnableCollision=false;
+        constexpr int Segments=192;
+        constexpr double R=River::EntryRadius;
+        auto Course=[](FProcMeshSection& Mesh,double Inner,double Outer,double Low,double High,
+                       double Slope,double Petal=0.)
+        {
+            const int First=Mesh.ProcVertexBuffer.Num();
+            for (int I=0;I<Segments;++I)
+            {
+                const double A=2.*UE_DOUBLE_PI*I/Segments;
+                const FVector Radial(FMath::Cos(A),FMath::Sin(A),0.);
+                const double Tip=Petal*FMath::Square(FMath::Sin(12.*A));
+                const FVector N=(FVector::UpVector+Slope*Radial).GetSafeNormal();
+                for (int Edge=0;Edge<2;++Edge)
+                {
+                    auto& V=Mesh.ProcVertexBuffer.AddDefaulted_GetRef();
+                    V.Position=Radial*((Edge ? Outer : Inner)-Tip)+FVector::UpVector*(Edge ? High : Low);
+                    V.Normal=N;
+                    V.Tangent.TangentX=FVector::VectorPlaneProject(FVector::ForwardVector,N).GetSafeNormal();
+                    V.UV0=FVector2D(V.Position.X,V.Position.Y)*.01;
+                    V.Color=FColor::White;
+                    Mesh.SectionLocalBox+=V.Position;
+                }
+                const int J=First+2*I,K=First+2*((I+1)%Segments);
+                Mesh.ProcIndexBuffer.Append({J,K,J+1,J+1,K,K+1});
+            }
+        };
+        Course(Bed,R-38.,R-35.,.7,2.,-.43);
+        Course(Bed,R-35.,R-3.,2.,2.,0.);
+        Course(Bed,R-3.,R,2.,.7,.43);
+        Course(Lines,R-34.,R-32.,2.12,2.32,-.1);
+        Course(Lines,R-15.,R-11.,2.22,2.22,0.,14.);
+        Course(Lines,R-10.,R-7.,2.28,2.52,-.08);
+        Course(Lines,R-7.,R-3.,2.52,2.2,.08);
+        auto* Border=NewObject<UProceduralMeshComponent>(this);
+        Border->SetupAttachment(RootComponent);
+        Border->SetMobility(EComponentMobility::Movable);
+        Border->SetRelativeTransform(FTransform(River::Exit).GetRelativeTransform(Space));
+        Border->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Border->SetGenerateOverlapEvents(false);
+        Border->SetCanEverAffectNavigation(false);
+        Border->SetCastShadow(false);
+        Border->SetProcMeshSection(0,Bed);
+        Border->SetMaterial(0,PatinatedStone);
+        Border->SetProcMeshSection(1,Lines);
+        Border->SetMaterial(1,Inlay);
+        Border->RegisterComponent();
+        Parts.Add(Border);
+#if !UE_BUILD_SHIPPING
+        UE_LOG(LogTemp,Display,TEXT("JC_HUANWEN radius=%.1f stone=%d brass=%d materials=%s,%s collision=%d"),
+            R,Bed.ProcIndexBuffer.Num()/3,Lines.ProcIndexBuffer.Num()/3,
+            *GetNameSafe(Border->GetMaterial(0)),*GetNameSafe(Border->GetMaterial(1)),
+            int(Border->GetCollisionEnabled()));
+#endif
+    }
+
     Solid({-6530,0,305},{95,918,610});
 
     // Carved level gauge on the dry stone immediately before the first cut.

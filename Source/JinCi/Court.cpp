@@ -1,4 +1,5 @@
 #include "Court.h"
+#include "ListeningTiles.h"
 #include "Zhejie.h"
 #include "Jiechu.h"
 #include "Jieyi.h"
@@ -2373,7 +2374,7 @@ ACourtRunner::Action ACourtRunner::Nearby() const
         if (WalkIn->NearMeasures(GetActorLocation()) && GetCharacterMovement()->IsMovingOnGround())
             return Action::Measure;
         return GetCharacterMovement()->IsMovingOnGround() &&
-            FVector::Dist(GetActorLocation(),River::Exit+FVector(0,0,90))<265 ? Action::ToCourt : Action::None;
+            FVector::Dist(GetActorLocation(),River::Exit+FVector(0,0,90))<River::EntryRadius ? Action::ToCourt : Action::None;
     }
     if (Gallery)
     {
@@ -6377,6 +6378,51 @@ void ACourtRunner::TakeProof(float Dt)
                 PC->InputKey(FInputKeyEventArgs::CreateSimulated(Code,Down ? IE_Pressed : IE_Released,Down ? 1.f : 0.f));
         };
         static const bool ExitStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiTaiyinStudy"));
+        static const bool LaneStudy=ExitStudy && FParse::Param(FCommandLine::Get(),TEXT("JinCiTingjingStudy"));
+        static const bool Missed=LaneStudy && FParse::Param(FCommandLine::Get(),TEXT("JinCiTingjingMissed"));
+        if (LaneStudy && Step>=1020)
+        {
+            static const bool LaneViews=FParse::Param(FCommandLine::Get(),TEXT("JinCiTingjingViews"));
+            static const bool North=FParse::Param(FCommandLine::Get(),TEXT("JinCiTingjingNorth"));
+            static const bool South=FParse::Param(FCommandLine::Get(),TEXT("JinCiTingjingSouth"));
+            static const bool Reverse=FParse::Param(FCommandLine::Get(),TEXT("JinCiTingjingReverse"));
+            if (Step==1020) PC->SetControlRotation(FRotator(-21,Reverse || Missed ? 180. : 0.,0));
+            const FString Detail=LongPoolHint(true);
+            const bool Fork=North || South;
+            const bool Along=Missed ? At.X> -19310. && !Intro.Has(1) :
+                Fork ? At.X< -9250. && FMath::Abs(At.Y)<150. : At.X< -7950.;
+            const bool Cross=Fork && !Along && FMath::Abs(At.Y)<(North ? 5740. : 5500.);
+            const bool West=Fork && !Along && !Cross && At.X> -16040.;
+            const bool Correct=Missed && !Along && Page!=1 && !Intro.Has(1) && At.Y<535.;
+            Hold(EKeys::W,(Along && !Reverse) || (West && Reverse));
+            Hold(EKeys::S,(Along && Reverse) || (West && !Reverse));
+            Hold(EKeys::LeftControl,North && West && At.X< -15400.);
+            Hold(EKeys::A,Correct || (Cross && (North==Reverse)));
+            Hold(EKeys::D,Cross && (North!=Reverse));
+            Hold(EKeys::E,(Missed && Page==1 && !Intro.Has(1)) || (South && Step==2090));
+            Hold(EKeys::Tab,Missed && (Step==1380 || Step==1400));
+            if (Fork && (Step==2080 || Step==2110 || Step==2400))
+                UE_LOG(LogTemp,Display,TEXT("JC_TINGJING_YARD step=%d tiles=%d cups=%d busy=%d played=%d"),
+                    Step,int(JinCi::ListeningTiles::Within(At.X,At.Y)),int(WalkIn->NearMeasures(At)),int(WalkIn->Measure().Busy),int(WalkIn->Measure().Played));
+            UE_LOG(LogTemp,Display,TEXT("JC_TINGJING_RUN step=%d x=%.2f y=%.2f z=%.2f yaw=%.2f pages=%d near=%d read=%d lock=%d cue=%s detail=[%s]"),
+                Step,At.X,At.Y,At.Z,PC->GetControlRotation().Yaw,Intro.Count(),Page,int(Reading),Locked,*Cue,*Detail);
+            if (LaneViews)
+            {
+                if (Step==1340) ArtCamera({-14650,458,3740},{-14248,799,3630},61);
+                if (Step==1362) ArtCamera({-14680,-533,3708},{-14397,-778,3628},58);
+                if (Step==1384) ArtCamera({-13066,410,3768},{-13324,843,3625},62);
+                if (Step==1406) ArtCamera({-12685,-416,3704},{-12302,-828,3623},60);
+                if (Step==1428) ArtCamera({-11440,410,3725},{-11960,845,3633},62);
+                if (Step==1450) ArtCamera({-11260,-482,3775},{-11225,-820,3618},67);
+                for (int Shot:{1040,1054,1078,1100,1124,1146,1167,1182,1205,1231,1251,1272,1280,1305,1336,1358,1380,1402,1424,1446,1468})
+                    if (Step+1==Shot) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                        FString::Printf(TEXT("Tingjing/Lane%d.png"),Shot),false,false);
+            }
+            if (Step==(Fork ? 2410 : 1470))
+                UE_LOG(LogTemp,Display,TEXT("JC_TINGJING_END pages=%d wet=%d read=%d lock=%d"),Intro.Count(),int(Shoes.Active()),int(Reading),Locked);
+            if (Step==(Fork ? 2415 : 1475) && !FParse::Param(FCommandLine::Get(),TEXT("csvGpuStats"))) FPlatformMisc::RequestExit(false);
+            return;
+        }
         if (ExitStudy && Step>750)
         {
             static const bool ExitViews=FParse::Param(FCommandLine::Get(),TEXT("JinCiTaiyinViews"));
@@ -6403,7 +6449,7 @@ void ACourtRunner::TakeProof(float Dt)
             if (Step==1019)
                 UE_LOG(LogTemp,Display,TEXT("JC_TAIYIN_END pages=%d read=%d wet=%d visible=%d"),
                     Intro.Count(),int(Reading),int(Shoes.Active()),int(Prints.IsValid() && Prints->IsVisible()));
-            if (Step==(ExitViews ? 1100 : 1020) && !FParse::Param(FCommandLine::Get(),TEXT("csvGpuStats")))
+            if (!LaneStudy && Step==(ExitViews ? 1100 : 1020) && !FParse::Param(FCommandLine::Get(),TEXT("csvGpuStats")))
                 FPlatformMisc::RequestExit(false);
             return;
         }
@@ -6411,7 +6457,7 @@ void ACourtRunner::TakeProof(float Dt)
         Hold(EKeys::A,(ToRuler || Round) && Cue.Contains(TEXT("A")));
         Hold(EKeys::D,((ToRuler || Round) && Cue.Contains(TEXT("D"))) ||
             (March && (Centre || (ToScroll && (Follow ? Cue.Contains(TEXT("D")) : At.Y<494.)))));
-        Hold(EKeys::E,(Page==0 && First) || (Page==1 && !Intro.Has(1)));
+        Hold(EKeys::E,(Page==0 && First) || (!Missed && Page==1 && !Intro.Has(1)));
         Hold(EKeys::F,Step==584 || Step==610);
         Hold(EKeys::Tab,Step==712 || Step==728);
         const int FordMask=int(WalkIn->ChannelAt(0).Wet)+2*int(WalkIn->ChannelAt(1).Wet)+4*int(WalkIn->ChannelAt(2).Wet);
@@ -9772,13 +9818,14 @@ void ACourtRunner::TakeProof(float Dt)
         const int Site=I/90,Step=I%90;
         const double Sign=Site ? 1. : -1.;
         const bool Past=Site==2;
+        const bool Border=FParse::Param(FCommandLine::Get(),TEXT("JinCiHuanwenStudy"));
         if (!Step)
         {
-            const FVector Start=Past ? FVector(-6670,0,3692.15) : FVector(-7840,321.*Sign,3692.15);
-            const double Yaw=Past ? 0. : -Sign*21.;
+            const FVector Start=Past ? FVector(-6670,0,3692.15) : FVector(-7840,(Border ? 395. : 321.)*Sign,3692.15);
+            const double Yaw=Past ? 0. : -Sign*(Border ? 25. : 21.);
             SetActorLocationAndRotation(Start,FRotator(0,Yaw,0),false,nullptr,ETeleportType::TeleportPhysics);
             GetCharacterMovement()->StopMovementImmediately();
-            PC->SetControlRotation(FRotator(Past ? -15. : 2.,Yaw,0.));
+            PC->SetControlRotation(FRotator(Border ? (Past ? -42. : -23.) : (Past ? -15. : 2.),Yaw,0.));
         }
         Controls(*PC,Dt);
         auto Tap=[&](FKey Key,int Down,int Release)
@@ -12063,7 +12110,8 @@ void ACourtHUD::DrawHUD()
         {
             const TCHAR* Yard=R->YardHint(true);
             const TCHAR* Leaf=R->Pad.UsingPad ? nullptr : R->WalkIn->LeafHint();
-            const TCHAR* Hint=Yard ? Yard : Leaf ? Leaf :
+            const FString Lane=R->LongPoolHint(true);
+            const TCHAR* Hint=!Lane.IsEmpty() && !Leaf ? *Lane : Yard ? Yard : Leaf ? Leaf :
                 Scroll && R->Intro.Has(1) ? TEXT("按 Tab 翻看手记    ·    沿石道前往献殿") :
                 Lesson ? TEXT("铜环只用来练习，错过不会受伤    ·    也可以直接穿过台门") :
                 At.X<-23700 && R->WalkIn->HasChannels() && !R->Pad.UsingPad ?

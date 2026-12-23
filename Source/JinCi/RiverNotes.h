@@ -6,6 +6,7 @@
 namespace JinCi { struct Prologue; }
 namespace River
 {
+    inline constexpr double EntryRadius=265.;
     inline const FVector Gate(-30400,0,3600),Exit(-7000,0,3600),Paper(-19800,0,3600);
     inline const FVector Home(-4200,0,425),Return(-4780,0,410);
     inline const FVector Pages[6]={

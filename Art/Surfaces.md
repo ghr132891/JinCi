@@ -2,6 +2,31 @@
 
 打开 `/Game/Maps/L_JinCi_Surface`。在内容浏览器的 `Courtyard` 下查看 Geometry、Materials、Textures。材质和贴图均已存入 UE 资源包，试玩不需要 Blender、Python 或 Saved 中的缓存。原始白盒、第一版建筑地图和展示用 .blend 与 .glb 保持原样。
 
+## 1.308 汀径 · 长池内岸与两院岔路
+
+在实机地图 `/Game/Maps/L_JinCi_Detail` 从水镜台走向献殿，留意石道两侧的长池。[庭院植被](../Source/JinCi/GardenLife.cpp)里的 `LaneRushes` 给每岸排了八簇挺水植物，岸石偏在茎叶侧面，根部落在较低的苔土。沿路留出水面空隙，从较低的机位可以看到叶片交叠和叶尖弯曲。两岸共增加 12,640 个三角形，步行区合计 2,403,312 个三角形，仍为 40 批，沿用原有碰撞。
+
+[汀径水面](../Content/Tingjing/M_TingjingWater.uasset)沿用滩纹的九处纹理引用、五组浮叶和深度剖面。[生成脚本](../Tools/tingjing_water.py)从种植表读取两岸坐标，按水面位置和视线估算倒影，茎脚附近压暗并改变水面法线。近岸倒影没有逐叶追踪。仅东侧两池使用新材质，回退至滩纹，西池沿用蒲泽。对照开关 `-JinCiOldTingjing` 同时关闭岸草、材质切换和岔路引导。
+
+[键鼠引导](../Source/JinCi/FirstSteps.cpp)先提示走过长池，接近院门时按镜头方向显示左右按键。进院后停步仍显示通往碑前或石案的方向。反向走出时恢复回程提示，方向状态仅在内存中。漏拓第二页时可返回水镜台北柱。直行仍通向献殿金环。
+
+### 汀径复测
+
+在工程根目录构建，关闭其他编辑器实例。提交的材质可以直接加载。如需只读复核，在 UE 5.9 编辑器命令行使用以下参数。仅在缺少汀径资源并需要新建时追加 `-JinCiTingjingApply`，已有资源与表格不符会报错。
+
+```sh
+bash Tools/jinci.sh build
+ed="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+"$ed" "$PWD/JinCi.uproject" -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail -run=pythonscript "-script=$PWD/Tools/tingjing_water.py" -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+for mode in keys views timing; do
+    label="Test01-$mode"
+    bash Tools/tingjing_study.sh "$label" "$mode" || break
+    python3 -B Tools/tingjing_check.py "Saved/Tingjing/$label" "$mode" || break
+done
+```
+
+每次选新目录名。检查器依赖 NumPy 与 Pillow。keys 模式用隔离目录进行五次无渲染输入回放，验证正反视角下的两条院路、缓行瓦声事件、倒水前后水量、补拓与手记。views 模式全程从山门起步，记录 15 个游玩视角和 6 个固定近景，核对路径、机位和画面后只留新版。timing 模式不切近景，按旧、新、新、旧记录四轮帧耗时和 GPU 耗时。重点检查第 1020 至 1336 帧的长池段。
+
 ## 1.305 履石 · 山门到水镜台
 
 从山门沿中轴走到水镜台，原来的石灰岩纹理在相邻石板间连续，晴天一眼望过去接缝格外齐整。沿用[青阶](../Tools/qingjie_import.py)的四处贴图引用、庭院遮罩、碰撞及网格。每块石板已有独立的随机值，新[石道材质](../Content/Lushi/M_LushiRoad.uasset)用它为细石纹和大块矿斑分别选择起点，保留每块石板上的连续采样。减少整块冷暖跳变，增强石纹变化和缝边积灰。中轴常走区域略微磨亮，减弱表面起伏，湿润与遮蔽区减弱这种变化。磨损分布按路宽和石面估算，不记录玩家走过的位置。

@@ -134,6 +134,7 @@ void ACourtRunner::OpenApproach(bool AtExit)
         }
     }
     ReturnToLane=false;
+    EnteredYard=0;
     WalkIn->Visit.Begin(AtExit && JinCiGarden::Variant().Xianbian,River::Exit.X-300.,
         JinCiGarden::Variant().Jinglang ? River::Pages[1].X : 0.,River::Pages[1].Y);
     WalkIn->ResetRuler(Intro.Epilogue(Won));
@@ -196,6 +197,18 @@ void ACourtRunner::LessonStep(float Dt,bool Hit)
     // A single threshold flickers when an oblique approach crosses it repeatedly.
     ReturnToLane=Loc.X>-19245. && Loc.X<-14855. &&
         FMath::Abs(Loc.Y)>(ReturnToLane ? 150. : 340.);
+    // A player who crosses the east gate from the central road needs the
+    // inward route. A pause under the lanterns must not flip it to the exit.
+    const double Across=FMath::Abs(Loc.Y);
+    const bool InsideTurn=FMath::Abs(Loc.X+9200.)<=370.;
+    const auto Speed=GetVelocity();
+    if (!JinCiGarden::Variant().Tingjing || Pad.UsingPad || WalkIn->Visit.Active ||
+        Across<185. || Across>6180. || Loc.X< -15890. || Loc.X> -8750. ||
+        (InsideTurn && Speed.Y*FMath::Sign(Loc.Y)<-100.) ||
+        (!InsideTurn && (Across<4830. || Speed.X>100.)))
+        EnteredYard=0;
+    else if (InsideTurn && Across>210. && Across<1850. && Speed.Y*FMath::Sign(Loc.Y)>100.)
+        EnteredYard=Loc.Y>0. ? 1 : -1;
     WalkIn->Visit.Advance(Loc.X,Loc.Y,River::Exit.X,JinCiGarden::Variant().Lianguang,Intro.Has(1),
         JinCiGarden::Variant().Chiwen,JinCiGarden::Variant().Shuguang,
         JinCiGarden::Variant().Shilu && !Pad.UsingPad && Locked==23 && FVector::Dist2D(Loc,River::Paper)<780.);
@@ -468,6 +481,60 @@ bool ACourtRunner::FollowingScroll() const
         (River::Paper-At).GetSafeNormal2D())<.35;
 }
 
+// The lantern gates straddle the paving only beyond the long pools.
+// Keep the returning pilgrimage and the two yard puzzles in charge.
+FString ACourtRunner::LongPoolHint(bool Detail) const
+{
+    if (!WalkIn || !JinCiGarden::Variant().Tingjing || Pad.UsingPad || Reading ||
+        Locked>=0 || Intro.Warning>0 || WalkIn->Visit.Active || !GetCharacterMovement()->IsMovingOnGround()) return {};
+    const auto P=GetActorLocation();
+    const double Side=FMath::Abs(P.Y);
+    if (P.Z<3660. || P.Z>3750.) return {};
+    const double Yaw=GetControlRotation().Yaw;
+    static constexpr const TCHAR* Keys[]={TEXT("W"),TEXT("W+D"),TEXT("D"),TEXT("S+D"),
+        TEXT("S"),TEXT("S+A"),TEXT("A"),TEXT("W+A")};
+    if (EnteredYard && P.Y*EnteredYard>185.)
+    {
+        const bool North=EnteredYard>0;
+        const double Turn=North ? 5740. : 5500.;
+        const bool West=Side>=Turn || P.X< -9570.;
+        const bool Gate=Side<=2900.;
+        if (Detail)
+        {
+            if (Gate) return TEXT("穿过两根红柱之间的院门");
+            if (!West) return TEXT("先沿池端走到转角，再沿院墙前行");
+            return North ? TEXT("沿池走到碑前，按住 Ctrl 缓行听瓦") : TEXT("从拱门中间穿过，走近石案按 E 试水");
+        }
+        // Begin the westward leg in line with the south arch, leaving
+        // room for the runner to coast to a stop clear of both piers.
+        const double DX=West ? -1. : 0.;
+        const double DY=West ? 0. : EnteredYard;
+        const int K=FInkReading::Bearing(DX,DY,Yaw);
+        const double Off=FRotator::NormalizeAxis((West ? 180. : EnteredYard*90.)-Yaw-45.*K);
+        const TCHAR* Goal=North ? TEXT("北院听瓦") : TEXT("南院试水");
+        if (FMath::Abs(Off)>4.)
+            return FString::Printf(TEXT("%s  ·  向%s转 %d°"),Goal,Off>0. ? TEXT("右") : TEXT("左"),int32(FMath::RoundToInt(FMath::Abs(Off))));
+        return FString::Printf(TEXT("%s  ·  按 %s %s"),Goal,Keys[K],
+            Gate ? TEXT("穿过院门") : West ? TEXT("沿池前行") : TEXT("到池边转角"));
+    }
+    if (P.X< -14855. || P.X> -8650. || Side>2900.) return {};
+    if (P.X< -10800. && Side<510.)
+    {
+        if (Detail) return Intro.Has(1) ? TEXT("南院试水  ·  北院听瓦  ·  过长池后再转弯") :
+            TEXT("若要补拓倒字，可沿原路返回水镜台北柱");
+        return FString::Printf(TEXT("%s 去献殿  ·  过池后可访两院"),Keys[FInkReading::Bearing(1.,0.,Yaw)]);
+    }
+    if (FMath::Abs(P.X+9200.)<=370.)
+    {
+        const int North=FInkReading::Bearing(0.,1.,Yaw);
+        if (Side<=210. && Detail)
+            return FString::Printf(TEXT("%s 南院试水    ·    %s 北院听瓦    ·    %s 去献殿"),
+                Keys[(North+4)%8],Keys[North],Keys[(North+6)%8]);
+    }
+    if (Detail && Side<510.) return TEXT("从两盏石灯之间通过，找两侧挂灯笼的院门");
+    return {};
+}
+
 FString ACourtRunner::ApproachGoal() const
 {
     const auto At=GetActorLocation();
@@ -532,6 +599,7 @@ FString ACourtRunner::ApproachGoal() const
         default: break;
         }
     }
+    if (const auto Lane=LongPoolHint(false); !Lane.IsEmpty()) return Lane;
     if (WalkIn && JinCiGarden::Variant().Guihuan && !Pad.UsingPad && At.Z>=3660. && At.Z<=3750. &&
         GetCharacterMovement()->IsMovingOnGround())
     {
@@ -754,6 +822,13 @@ FString ACourtRunner::ApproachGoal() const
     if (At.X<-20600) return TEXT("沿石道靠近青衣纸偶");
     if (At.X<-18400) return Intro.Hint()==4 ? TEXT("穿过台门，前往献殿") : TEXT("随纸偶试印，或从台下穿过");
     if (At.X<-9750) return TEXT("直行至献殿，左右可访两院");
+    if (WalkIn && JinCiGarden::Variant().Huanwen && !Pad.UsingPad)
+    {
+        if (Nearby()==Action::ToCourt) return TEXT("已到金环  ·  按 E 入献殿");
+        if (FVector::DistSquared2D(At,River::Exit)<FMath::Square(River::EntryRadius))
+            return TEXT("已到金环  ·  稍候入殿");
+        return TEXT("回到朱门前，走进地面金环");
+    }
     return TEXT("前往金环，按 E 入献殿");
 }
 

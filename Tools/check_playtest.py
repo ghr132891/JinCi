@@ -296,6 +296,9 @@ def inspect_chiwen(name, text, active=True, *, grouped=False, shelf=False, tanwe
     if puze:
         require(tanwen and '-JinCiOldPuze' not in text, f'{name} 蒲泽与分池开关冲突')
     east = 'M_TanwenWater' if tanwen else 'M_HananWater'
+    if inspect_tingjing(name,text):
+        require(tanwen and puze,name+' east pool material chain')
+        east='M_TingjingWater'
     prior = 'M_LianquWater' if grouped else 'M_ChiwenWater'
     builds = text.count('JC_TEMPLE_WALK pieces=')
     count = builds if active else 0
@@ -334,6 +337,25 @@ def inspect_xianbian(name, text, active=True):
     for site in ('Gate x=-29702 z=519', 'Stage x=-19370 z=587'):
         require(text.count(f'JC_YUNBIAN mesh=SM_Yunbian{site} slots=2 collision=0 shadow=1') == builds,
                 f'{name} 山门或水镜台匾额异常')
+
+
+def inspect_tingjing(name,text,*,active=None):
+    marker='JC_TINGJING bank='
+    if active is None and marker not in text:
+        return 0
+    walks=text.count('JC_GARDEN_ZONE zone=walk ')
+    if active is False:
+        require(walks and '-JinCiOldTingjing' in text and marker not in text and
+                'M_TingjingWater' not in text,name+' pond control')
+        return 0
+    banks=re.findall(r'JC_TINGJING bank=(-?1) sites=8 tris=6320 wet=(\d+) '
+                     r'inside=([\d.]+) outside=([\d.]+) high=([\d.]+) invalid=0\s*$',text,re.M)
+    require(walks and '-JinCiOldTingjing' not in text and len(banks)==text.count(marker) and
+            sorted(b[0] for b in banks)==['-1']*walks+['1']*walks,name+' planted banks')
+    for side,wet,inside,outside,high in banks:
+        require(int(wet)>80 and 685<=float(inside)<709 and 780<float(outside)<=855 and
+                75<float(high)<108,name+' water contact and clearance '+side)
+    return 2*6320
 
 
 def inspect_shuyuan(name,text,*,active=None):
@@ -639,7 +661,7 @@ def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, ol
         faces += inspect_qupan(name, text) + inspect_tingyu(name, text) + inspect_xingwan(name, text)
         faces += inspect_xinggen(name, text) + inspect_shicong(name, text) + inspect_chijiao(name, text)
         faces += inspect_liyuan(name, text) + inspect_yehu(name, text)
-        faces += inspect_shuyuan(name, text)
+        faces += inspect_shuyuan(name, text) + inspect_tingjing(name, text)
         geometry = {**geometry, "walk": (40, faces)}
     elif yanjie:
         require(taihen, f"{name} 缺少前置石缝地被")

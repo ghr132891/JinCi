@@ -3077,13 +3077,18 @@ namespace JinCiGarden
             if (Variant().Xinggen) GinkgoFeet(P);
         }
 
-        void ShallowFan(FVector Root,FVector Along,FVector In,double H)
+        void ShallowFan(FVector Root,FVector Along,FVector In,double H,bool Lane=false)
         {
             // Partly submerged gravel, with a sheltered moss shoulder
             // on the larger stone. The water plane is at local Z=3.2.
             const double Rise=8.+.16*H;
-            Stone(Root,14.+H*.24,.87,Rise);
-            MossCushion(Root+Up*(Rise*.78),Along,9.+.16*H,4.);
+            // Root the lane rushes in the dark silt just beside the toe,
+            // leaving the stone's upper surface clear of the tallest stems.
+            const double Offset=FMath::Sin(Root.X*.73)>0. ? 1. : -1.;
+            const FVector Foot=Lane ? Root+Along*(Offset*(15.+H*.17))-In*7. : Root;
+            Stone(Foot,14.+H*.24,.87,Lane ? Rise*.55 : Rise);
+            if (Lane) MossCushion(Root+Up*1.8,Along,14.+.18*H,5.);
+            else MossCushion(Root+Up*(Rise*.78),Along,9.+.16*H,4.);
             for (double S:{-1.,1.})
             {
                 const FVector Toe=Root+Along*(S*Pick(19.,33.))+In*Pick(6.,21.);
@@ -3113,6 +3118,64 @@ namespace JinCiGarden
                     Stem(Q+Axis*10.,Q+Axis*12.,1.24,.22,Dye(0xA16D3D),Ground,7);
                 }
             }
+        }
+
+        // Plant just inside the inner coping. The water shader reads the
+        // same paired sites in world centimetres (X, absolute Y, height).
+        void LaneRushes(double Sign)
+        {
+            const bool North=Sign>0.;
+            TGuardValue<FRandomStream> Restore(Seed,FRandomStream(North ? 30183 : 72031));
+            constexpr int Sites[][6]={
+                {-14346,743,32, -14452,746,39},
+                {-14240,771,66, -14346,767,62},
+                {-14134,750,41, -13710,745,27},
+                {-13392,749,35, -13604,758,41},
+                {-13286,760,47, -12332,764,59},
+                {-12014,745,34, -12226,744,33},
+                {-11908,776,62, -11271,746,43},
+                {-11484,749,26, -11166,764,32}};
+#if !UE_BUILD_SHIPPING
+            const int Start[]={Layer[Ground].Section.ProcVertexBuffer.Num(),Layer[Grove].Section.ProcVertexBuffer.Num()};
+            const int Before=Layer[Ground].Section.ProcIndexBuffer.Num()+Layer[Grove].Section.ProcIndexBuffer.Num();
+#endif
+            const FVector Along(1,0,0),In(0,Sign,0);
+            for (const auto& Pair:Sites)
+            {
+                const int* Site=Pair+(North ? 0 : 3);
+                const FVector Root(double(Site[0]),Sign*Site[1],2.);
+                ShallowFan(Root,Along,In,Site[2],true);
+                const FVector Joint(Root.X,Sign*705.,18.1);
+                MossCushion(Joint,Along,Pick(9.,18.),3.2);
+                for (int J=0;J<7;++J)
+                {
+                    const FVector StemBase=Joint+Along*Pick(-6.,6.)+Up;
+                    const FVector Tip=In*Pick(9.,27.)+Along*Pick(-20.,20.)-Up*Pick(3.,13.);
+                    Sedge(StemBase,Tip,Pick(.83,1.42),Pick(5.,12.),Dye(J%3 ? 0x728C3B : 0x9B8941),5,true);
+                }
+            }
+#if !UE_BUILD_SHIPPING
+            double Inside=1.e6,Outside=0.,Top=0.;
+            int Wet=0,Bad=0;
+            for (int Id:{Ground,Grove})
+            {
+                const auto& V=Layer[Id].Section.ProcVertexBuffer;
+                for (int I=Start[Id];I<V.Num();++I)
+                {
+                    const auto& Pt=V[I];
+                    const FVector P=Pt.Position;
+                    Inside=FMath::Min(Inside,Sign*P.Y);
+                    Outside=FMath::Max(Outside,Sign*P.Y);
+                    Top=FMath::Max(Top,P.Z);
+                    if (P.Z<3.2) ++Wet;
+                    if (P.ContainsNaN() || !Pt.Normal.IsNormalized() || P.X< -14550. || P.X> -11050. ||
+                        Sign*P.Y<685. || Sign*P.Y>855.) ++Bad;
+                }
+            }
+            const int Tris=(Layer[Ground].Section.ProcIndexBuffer.Num()+Layer[Grove].Section.ProcIndexBuffer.Num()-Before)/3;
+            UE_LOG(LogTemp,Display,TEXT("JC_TINGJING bank=%d sites=%d tris=%d wet=%d inside=%.1f outside=%.1f high=%.1f invalid=%d"),
+                North ? 1 : -1,int(UE_ARRAY_COUNT(Sites)),Tris,Wet,Inside,Outside,Top,Bad);
+#endif
         }
 
         // The end course is eight blocks over 802 cm. Leave open intervals
@@ -7037,6 +7100,7 @@ namespace JinCiGarden
             if (Variant().Tinglu) Lane.EastUnderstory(S);
             if (Variant().Shicong) Lane.GateIslands(S);
             if (Variant().Chijiao) Lane.PondEnd(S);
+            if (Variant().Tingjing) Lane.LaneRushes(S);
         }
         else if (Slot==6 || Slot==7)
         {

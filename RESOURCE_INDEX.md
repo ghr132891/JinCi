@@ -18,6 +18,10 @@
 | 莲摇 浮叶漂移 动态浮叶 叶片晃动 接触阴影 浮叶阴影 | 查南院浮叶运动、波相与接触阴影同步 | `Art/Surfaces.md#1.193 莲摇 · 浮叶与接触阴影` `Tools/lianyao_wave.py` `Tools/lianyao_import.py` | 内部 |
 | 睡莲 花苞 水线 莲隙 | 检查花茎、睡莲与水面的相交 | `Art/Surfaces.md#1.188 莲隙 · 南院睡莲水线` `Tools/lianxi_import.py` `Prep/UE59/test_lianxi.py` | 内部 |
 | 植被 植被层次 草叶 蒲草 花草 量泉池 | 分辨程序植被轮廓、密度和近景细节 | `Art/GardenLife.md#1.189 蒲纹 · 量泉池边的蒲草` `Source/JinCi/GardenLife.cpp` `Prep/UE59/test_garden.py` | 内部 |
+| 环纹 铜嵌莲纹 金环范围 | 献殿门前石底、铜线和交互半径 | `Art/Prelude.md#1.309 环纹 · 献殿门前的金环` `Source/JinCi/TempleWalk.cpp` `Source/JinCi/RiverNotes.h` | 内部 |
+| 环纹复测 入殿按键 金环误提示 | 侧向接近、倒退入圈与入殿落点 | `Art/Prelude.md#环纹复测` `Tools/tingjing_study.sh` `Tools/huanwen_check.py` | 内部 |
+| 汀径 长池内岸 香蒲根部 近岸倒影 | 东侧两池种植点、浸水范围与反射材质 | `Art/Surfaces.md#1.308 汀径 · 长池内岸与两院岔路` `Source/JinCi/GardenLife.cpp` `Tools/tingjing_water.py` | 内部 |
+| 两院岔路 倒字补拓 汀径复测 | 山门到南院试水、北院听瓦、过池直行与漏拓回程 | `Art/Surfaces.md#汀径复测` `Tools/tingjing_study.sh` `Tools/tingjing_check.py` | 内部 |
 | 疏缘 苔粒接缝 台门苔缘 | 台门苔土与铺石交线、地被批次及面数 | `Art/GardenLife.md#1.307 疏缘 · 台门苔缘与南院浮叶准备` `Source/JinCi/GardenLife.cpp` `Prep/UE59/test_shuyuan.py` | 内部 |
 | 石灯后停顿 南院浮叶预热 地被唤醒 | 复查山门预热、台门到长池的渲染长帧及同机位画面 | `Art/GardenLife.md#石灯后停顿复测` `Tools/taiyin_study.sh` `Tools/taiyin_check.py` | 内部 |
 | 台荫 台门地被 灯间石道 | 检查台门外的苔土、石缘、蕨草和灌木轮廓 | `Art/GardenLife.md#1.306 台荫 · 台门到长池` `Source/JinCi/GardenLife.cpp` `Source/JinCi/GardenEdition.h` | 内部 |

@@ -6,7 +6,7 @@ import re
 import numpy as np
 from PIL import Image
 
-from check_playtest import inspect_shuyuan, require
+from check_playtest import inspect_shuyuan, inspect_tingjing, require
 from lushi_check import inspect
 from yuyin_check import read_capture_file
 
@@ -24,11 +24,11 @@ def beds(text,new):
         # lamp and fit the bed within the 9.98 m pillar-to-lamp interval.
         require(float(inside)>695 and float(lamp)>150 and 600<float(span)<998 and
                 100<float(height)<180,'road clearance or plants on side '+side)
-    count=2387504+inspect_shuyuan('stage',text)
+    count=2387504+inspect_shuyuan('stage',text)+inspect_tingjing('stage',text)
     require(f'JC_GARDEN_ZONE zone=walk batches=40 triangles={count} ready=1' in text,'walk budget')
 
 
-def journey(text,name,mode,first,shuyuan=False):
+def journey(text,name,mode,first,shuyuan=False,*,continued=False):
     old=name.endswith('Old') or name.startswith('Base') or name=='before'
     if shuyuan:
         require(('-JinCiOldShuyuan' in text)==old and mode!='keys','spring control')
@@ -40,13 +40,13 @@ def journey(text,name,mode,first,shuyuan=False):
         old=False
     require(('-JinCiOldTaiyin' in text)==old and '-JinCiTaiyinStudy' in text and
             ('-JinCiTaiyinViews' in text)==(mode=='views') and
-            ('-nullrhi' in text.lower())==(mode=='keys') and
+            ('-nullrhi' in text.lower())==(mode in ('keys','lane-keys')) and
             'JC_TAIYIN_END pages=2 read=0 wet=0 visible=0' in text,'wrong route or state')
     beds(text,not old)
     shots=re.findall(r'Tracing Screenshot "Exit(\d+)" taken with size: 1400 x 850',text)
     require(tuple(map(int,shots))==(FRAMES if mode=='views' else ()),'missing shots')
     cameras=re.findall(r'JC_ART_CAMERA eye=[^\r\n]+',text)
-    require(len(cameras)==(3 if mode=='views' else 0),'close-up cameras')
+    require(len(cameras)==(6 if continued and '-JinCiTingjingViews' in text else 3 if mode=='views' else 0),'close-up cameras')
     rows=[r for r in RUN.findall(text) if int(r[0])<=1019]
     require([int(r[0]) for r in rows]==list(range(751,1020)),'missing step')
     t=np.array([[float(x) for x in r[:-1]] for r in rows])
