@@ -58,7 +58,8 @@ float age=smoothstep(-4.,8.,P.z);
 return Image*(1.-age*.37*foot)+age*(bedLight+float3(.07,.09,.075)*contact);
 """
 args=u.SystemLibrary.get_command_line().lower().split()
-merge='-jincijierongapply' in args or '-jincijierongcheck' in args
+lan='-jincijielanapply' in args or '-jincijielancheck' in args
+merge=lan or '-jincijierongapply' in args or '-jincijierongcheck' in args
 if merge:
     # At the mouth the first two treads are 125 and 95 cm underwater.
     # Blend across their run, narrowing the opaque reach as the water recedes.
@@ -66,10 +67,38 @@ if merge:
 float join=smoothstep(.5,span,edge);''')
 folder='/Game/Jierong' if merge else '/Game/Yingbo'
 label='HuitanSteps_Jierong' if merge else 'HuitanSteps_Zhaojie'
+if lan:
+    folder='/Game/Jielan'
+    label='HuitanSteps_Jielan'
+    # The submerged ledges follow the opaque hit. Only the line against the
+    # first dry riser follows the changing surface height during drawdown.
+    # The bed hit on a vertical stone can fall on either side of the
+    # 50 cm wrap. Give both limits the same light, then restore the bevel.
+    scatter=scatter.replace('float rim=1.-smoothstep(.018,.14,tread);','''float facet=smoothstep(.012,.075,min(tread,1.-tread));
+float rim=facet*(1.-smoothstep(.018,.14,tread));''')
+    scatter=scatter.replace('float base=smoothstep(.0,.19,1.-tread);',
+                            'float base=lerp(.60,smoothstep(.0,.19,1.-tread),facet);')
+    scatter=scatter.replace('return Image*(1.-age*.37*foot)+age*(bedLight+float3(.07,.09,.075)*contact);','''
+float landing=3000.+50.*clamp(ceil(P.z/30.),0.,5.);
+float gap=landing-abs(P.x);
+float meniscus=gap-1.7-1.6*mottled-NormalWS.x*6.;
+float lip=(1.-smoothstep(.35,2.35,abs(meniscus)))*smoothstep(.29,.81,veil*.4+.6*mottled);
+float shade=(1.-smoothstep(.1,18.+5.*mottled,gap))*smoothstep(-1.,1.,gap);
+float shoulder=1.-smoothstep(3.,54.,side);
+float pool=seal*reach*reveal*fall;
+float relief=lerp(.47,smoothstep(.02,.32,1.-tread),facet);
+float bevel=facet*(1.-smoothstep(.012,.19,tread))*(.42+.58*veil);
+float glow=(.36+.64*relief)*(.35+.65*veil);
+float3 beam=(float3(.097,.119,.084)*glow+float3(.26,.284,.19)*bevel
+            +float3(.34,.37,.21)*focus)*(.41+.59*relief);
+float3 detail=beam*pool*(1.-.78*shoulder)*(1.-.84*shade);
+float shadow=max(.37*foot,max(.53*shade,.25*shoulder*seal));
+float3 fleck=float3(.34,.39,.32)*lip*seal*smoothstep(0.,5.,gap);
+return Image*(1.-age*shadow)+age*(bedLight+float3(.07,.09,.075)*contact+detail+fleck);''')
 path=folder+'/M_'+label
 tide=huitan.recess(tabo.tide)
 if not g.al.does_asset_exist(path):
-    assert ('-jincijierongapply' if merge else '-jincizhaojieapply') in args,path
+    assert ('-jincijielanapply' if lan else '-jincijierongapply' if merge else '-jincizhaojieapply') in args,path
     clear.configure(folder,label,tide,bed=SimpleNamespace(opacity=opacity,scatter=scatter))
 mat=u.load_asset(path)
 assert mat and mat.get_editor_property('blend_mode')==u.BlendMode.BLEND_TRANSLUCENT

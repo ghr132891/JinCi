@@ -180,6 +180,9 @@ def _texture(graph, name, apply, mask=False, folder=FOLDER):
             assert src.read(26)==(bytes.fromhex('89504e470d0a1a0a0000000d49484452')
                                   +pack('>IIBB',SIZE,SIZE if mask else 1024,8,6)), file
         task = u.AssetImportTask()
+        if folder == '/Game/Puzhao':
+            # Interchange embeds an absolute machine path in the factory node.
+            task.set_editor_property('factory', u.TextureFactory())
         for k,v in dict(filename=str(file),destination_path=folder,automated=True,
                         save=False,replace_existing=False).items():
             task.set_editor_property(k,v)

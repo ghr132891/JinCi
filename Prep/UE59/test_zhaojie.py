@@ -1,4 +1,4 @@
-"""Verify authoring, cooked directory and the two stand-alone stair graphs."""
+"""Verify authoring, cooked directory and the stand-alone stair graphs."""
 import ast
 from pathlib import Path
 import unittest
@@ -13,6 +13,21 @@ def code(module,name):
 
 
 class StairLight(unittest.TestCase):
+    def test_jielan(self):
+        old=(ROOT/'Content/Jierong/M_HuitanSteps_Jierong.uasset').read_bytes()
+        mat=(ROOT/'Content/Jielan/M_HuitanSteps_Jielan.uasset').read_bytes()
+        for key in (b'ceil(P.z/30.)', b'float meniscus=', b'min(tread,1.-tread)',
+                    b'float relief=lerp(.47', b'float bevel=facet*', b'float3 detail=beam*pool', b'float3 fleck='):
+            self.assertIn(key,mat)
+            self.assertNotIn(key,old)
+        for key in (b'float join=smoothstep(.5,span,edge);', b'PixelDepth', b'DepthFade',
+                    code('qianjie','bend'), b'frac((abs(bed.x)-3000.)/50.)'):
+            self.assertIn(key,mat)
+        self.assertIn('+DirectoriesToAlwaysCook=(Path="/Game/Jielan")',
+                      (ROOT/'Config/DefaultGame.ini').read_text().splitlines())
+        self.assertIn('/Game/Jielan/M_HuitanSteps_Jielan.M_HuitanSteps_Jielan',
+                      (ROOT/'Source/JinCi/Court.cpp').read_text())
+
     def test_mouth_transition(self):
         old=(ROOT/'Content/Yingbo/M_HuitanSteps_Zhaojie.uasset').read_bytes()
         mat=(ROOT/'Content/Jierong/M_HuitanSteps_Jierong.uasset').read_bytes()

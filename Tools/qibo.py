@@ -48,3 +48,30 @@ def finish(base):
     tide.slope += slope
     tide.rim += rim
     return tide
+
+
+# West cap intersections of RushSeams with Z = 125 cm. Cover the three
+# groups of submerged tips. The dry outer fans only affect the atlas.
+rush_contact = """
+[branch] if(westZone>0. && westSpan<114. && P.y< -1340. && P.y> -2010. && P.z>103.)
+{
+    float2 tip=float2(westSpan,P.y);
+    float2 tuftA=(tip-float2(24.,-1424.))/float2(29.,33.);
+    float2 tuftB=(tip-float2(27.,-1641.))/float2(41.,39.);
+    float2 tuftC=(tip-float2(24.,-1685.))/float2(29.,31.);
+    float2 tuftD=(tip-float2(27.,-1906.))/float2(49.,54.);
+    float2 tuftE=(tip-float2(29.,-1836.))/float2(47.,64.);
+    float fallA=smoothstep(120.,125.,P.z);
+    float fallB=smoothstep(115.,125.,P.z);
+    float fallC=smoothstep(103.,123.,P.z);
+    float rushA=(1.-smoothstep(.02,1.,dot(tuftA,tuftA)))*fallA;
+    float rushB=(1.-smoothstep(.02,1.,min(dot(tuftB,tuftB),dot(tuftC,tuftC))))*fallB;
+    float rushC=(1.-smoothstep(.01,1.,min(dot(tuftD,tuftD),dot(tuftE,tuftE))))*fallC;
+    float coverRush=max(rushA,max(rushB,rushC))*westZone;
+    float brokenRush=sin(.27*P.y+.19*westSpan+31.*Wave.x)+.6*sin(.51*P.y-29.*Wave.y);
+    float wiggle=.44+.27*brokenRush;
+    float edgeRush=1.-smoothstep(.25,2.2+Wave.w*.48,abs(westSpan-26.+6.*brokenRush+Wash.x*39.));
+    image*=1.-coverRush*(.21+.35*wiggle)*float3(1.,.77,.93);
+    rim+=coverRush*edgeRush*wiggle*(.012+.061*bright)*(1.-smoothstep(1.3,4.,Wave.w));
+}
+"""

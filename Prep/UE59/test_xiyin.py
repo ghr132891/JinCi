@@ -55,6 +55,14 @@ class Xiyin(unittest.TestCase):
         north = 'JC_BEIYIN beds=6 tris=10956 margin=142.00 low=42.23 invalid=0\n'
         fern = 'JC_JIEJUE beds=7 fronds=35 tris=8638 invalid=0\n'
         self.assertEqual(inspect_beiyin('fern', base+stone+foot+north+fern), 208678)
+        rim = 'JC_SHUIAN seams=6 tris=11700 west=-3040.14 east=-2911.34 submerged=28 invalid=0\n'
+        self.assertEqual(inspect_beiyin('shore',base+stone+foot+north+fern+rim),220378)
+        with self.assertRaises(ValueError):
+            inspect_beiyin('shore',base+stone+foot+rim)
+        for broken in (rim*2, rim.replace('28','0'), rim.replace('3040','3130'), rim.replace('2911','2960'),
+                       rim.replace('11700','0'), rim+'-JinCiOldShuian',rim.replace('invalid=0','invalid=2')):
+            with self.assertRaises(ValueError):
+                inspect_beiyin('shore',base+stone+foot+north+fern+broken)
         for bad in (fern, north+fern*2, north+fern.replace('8638', '3000'),
                     north+fern.replace('invalid=0', 'invalid=1'), north+fern+'-JinCiOldJiejue'):
             with self.assertRaises(ValueError):

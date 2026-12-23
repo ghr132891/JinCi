@@ -596,6 +596,7 @@ def inspect_beiyin(name, text, *, court=True):
                 '-JinCiOldJiejue' not in text and 'JC_JIEJUE beds=7 fronds=35 tris=8638 invalid=0' in text,
                 f'{name} 阶蕨数量、位置或版本异常')
     if 'JC_BEIYIN ' not in text:
+        require('JC_SHUIAN ' not in text, f'{name} 西岸草叶缺少庭院基础层')
         return base
     marks = re.findall(r'JC_BEIYIN beds=(\d+) tris=(\d+) margin=([-.\d]+) low=([-.\d]+) invalid=(\d+)', text)
     require(court and base == 189084 and len(marks) == text.count('JC_BEIYIN ') == 1
@@ -605,7 +606,13 @@ def inspect_beiyin(name, text, *, court=True):
     require(beds == '6' and tris == '10956' and invalid == '0' and
             100. <= float(margin) <= 170. and 15. <= float(low) < 100.,
             f'{name} 北岸地被网格、离阶距离或最低点异常')
-    return base + int(tris) + 8638 * ferns
+    seams = text.count('JC_SHUIAN ')
+    if seams:
+        bank = re.findall(r'JC_SHUIAN seams=6 tris=11700 west=([-.\d]+) east=([-.\d]+) submerged=(\d+) invalid=0\s*$', text, re.M)
+        require(ferns == 1 and len(bank) == seams == 1 and '-JinCiOldShuian' not in text and
+                -3100. < float(bank[0][0]) < -3000. and -2953. < float(bank[0][1]) < -2860.
+                and 0 < int(bank[0][2]) < 100, f'{name} 西岸香蒲根部与水线异常')
+    return base + int(tris) + 8638 * ferns + 11700 * seams
 
 
 def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, old_shrubs=False,
@@ -1476,7 +1483,10 @@ def inspect_bank(log, *, huitan=None, split=False, travel=False, xilan=False, ch
     require(not yingbo or qingwu,"映波缺少轻舞风纹")
     pond=YINGBO_POND if yingbo else QINGWU_POND if qingwu else XILAN_POND if xilan else HUITAN_POND if huitan else POND
     expected_water=YINGBO if yingbo else QINGWU if qingwu else XILAN if xilan else HUITAN
-    if yingbo and 'JC_HUITAN material=M_HuitanSteps_Jierong ' in log:
+    if yingbo and 'JC_HUITAN material=M_HuitanSteps_Jielan ' in log:
+        require('JC_PUZHAO pair=1' in log and '-JinCiOldJielan' not in log, '阶澜水面与版本不一致')
+        expected_water=expected_water.replace('M_HuitanSteps','M_HuitanSteps_Jielan')
+    elif yingbo and 'JC_HUITAN material=M_HuitanSteps_Jierong ' in log:
         require('JC_TINGZHAO pair=1' in log and not any(flag in log for flag in
                 ('-JinCiOldJierong','-JinCiOldChengjie','-JinCiOldZhaojie')), '融阶材质版本异常')
         expected_water=expected_water.replace('M_HuitanSteps','M_HuitanSteps_Jierong')
@@ -1727,7 +1737,7 @@ def inspect_fengsui(name,log, *, enabled=True, travel=False):
 
 
 def inspect_yuanjie(name,log):
-    near=next((label for label in ('HuitanSteps_Jierong','HuitanSteps_Zhaojie')
+    near=next((label for label in ('HuitanSteps_Jielan','HuitanSteps_Jierong','HuitanSteps_Zhaojie')
                if f'JC_HUITAN material=M_{label} ' in log), 'HuitanSteps')
     # The two keyboard routes enter from the hall, cross the warning band
     # on foot, fall in and return to the hall. No far material during a wake.

@@ -29,7 +29,8 @@ def maps(text,name,new):
         r'JC_CHENGBO_MAP name=(\w+) max=(\d+) bytes=(\d+)',text)}
     require('-JinCiChengboStudy' in text and ('-JinCiOldChengbo' in text)!=new,'version')
     if new:
-        shore='T_TingzhaoShore' if 'JC_TINGZHAO pair=1' in text else 'T_TaitingShore'
+        shore = ('T_PuzhaoShore' if 'JC_PUZHAO pair=1' in text else
+                 'T_TingzhaoShore' if 'JC_TINGZHAO pair=1' in text else 'T_TaitingShore')
         names=['T_Court','T_Spring_N',shore,'T_YiheContact']
         require(set(requested)==set(names),'unexpected map list')
         targets=[requested[s][0] for s in names]

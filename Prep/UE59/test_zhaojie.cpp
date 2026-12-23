@@ -6,6 +6,25 @@
 int main()
 {
     using JinCi::Zhaojie::Approach;
+    using JinCi::Zhaojie::ShoreKey;
+    assert(ShoreKey(-3146.,0.,182.,180.)==0);
+    assert(ShoreKey(3146.,0.,182.,90.)==6);
+    assert(ShoreKey(3146.,0.,182.,135.)==5);
+    assert(ShoreKey(-3146.,0.,182.,135.)==1);
+    assert(ShoreKey(-2999.,0.,182.,0.)==-1);
+    assert(ShoreKey(-3100.,376.,182.,0.)==-1);
+    assert(ShoreKey(3100.,0.,992.,0.)==-1);
+    for (int Side:{-1,1})
+    for (int X=3000;X<=3250;X+=10)
+    for (int Y=-375;Y<=375;Y+=15)
+    for (int A=-180;A<=180;++A)
+    {
+        const int K=ShoreKey(Side*X,Y,182.,A);
+        assert(K>=0 && K<8);
+        const double R=(A+45.*K)*.017453292519943295;
+        const double Out=Side*std::cos(R);
+        assert(Out>.65 && std::abs(Y+std::sin(R)*(3300.-X)/Out)<=375.00001);
+    }
     for (int Side:{-1,1})
     {
         for (int I=-720;I<=720;++I)

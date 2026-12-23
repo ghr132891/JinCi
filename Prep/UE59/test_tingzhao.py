@@ -30,6 +30,31 @@ class Tingzhao(unittest.TestCase):
         self.assertTrue(tingzhao.project(tri, original).any())
         self.assertFalse(original.any())
 
+    def test_southern_strip(self):
+        tri = np.array([[[-2990, -1850, 161, 52, 112, 32],
+                         [-2990, -1800, 189, 52, 112, 32],
+                         [-2990, -1890, 182, 52, 112, 32]]], dtype='<f4')
+        original = np.zeros((1024, 2048, 4), np.uint8)
+        result = tingzhao.project(tri, original, south=True)
+        y, x = np.where(result[:, :, 3])
+        self.assertTrue(len(x) > 10 and 1630 < x.min() < x.max() < 1680)
+        self.assertTrue(550 < y.min() < y.max() < 570)
+        tri[:, :, 2] -= 47
+        self.assertTrue(np.array_equal(tingzhao.project(tri, original, south=True), original))
+        with self.assertRaises(ValueError):
+            tingzhao.triangles(bytes(11700*72), south=True)
+
+    def test_puzhao_assets(self):
+        self.assertIn('+DirectoriesToAlwaysCook=(Path="/Game/Puzhao")',
+                      (ROOT/'Config/DefaultGame.ini').read_text().splitlines())
+        for kind in ('Pool', 'Wake'):
+            material = (ROOT/'Content/Puzhao'/('M_Yingbo'+kind+'.uasset')).read_bytes()
+            for ref in (b'/Game/Puzhao/T_PuzhaoShore', b'T_XilanAshlar', b'T_Spring_N', b'T_YiheContact',
+                        b'T_Court', b'float westSpan', b'float westGain', b'float coverRush'):
+                self.assertIn(ref, material)
+            self.assertNotIn(b'T_TingzhaoShore', material)
+            self.assertEqual(b'StrideC' in material, kind == 'Wake')
+
     def test_reject_bad_mesh(self):
         for data in (b'bad', bytes(11388*72), b'\xff'*(11388*72)):
             with self.assertRaises(ValueError):

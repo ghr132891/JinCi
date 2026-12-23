@@ -22,6 +22,15 @@ namespace JinCi::Xiyin
         return VX< -60. || std::abs(VY)>60. || std::cos(Yaw*.017453292519943295)<.35;
     }
 
+    // When a strafe is carrying us into the warning band, give the
+    // retreat key immediately. Preserve the normal heading along the path.
+    inline int BankBrake(double X,double Y,double Z,double VX,double VY,double Yaw)
+    {
+        if (X< -3360. || X> -3000. || std::abs(Y)<=910. || std::abs(Y)>2950. ||
+            Z<210. || Z>310. || VX<60. || VX<std::abs(VY)) return -1;
+        return Guosun::Direction(-1.,0.,Yaw);
+    }
+
     // The west coping runs along +Y. Its water is east of the path,
     // regardless of the player's strafe or backward movement.
     inline int WaterSide(double X,double Y,double Z,double Yaw)
@@ -67,8 +76,12 @@ namespace JinCi::Xiyin
 
     // At the north end of the west apron, first leave the flood lip or
     // planting edge. Project the next key to the dry landing at the stair.
-    inline Hint Guide(double X,double Y,double Z,double Yaw,bool Stair=false)
+    inline Hint Guide(double X,double Y,double Z,double Yaw,bool Stair=false,bool Lip=false)
     {
+        // The final 20 cm of dry coping still admits a standing capsule.
+        // Return across the path before suggesting any progression along it.
+        if (Lip && X> -3020. && X<=-3000. && Y>Edge && Y<=2950. && Z>=210. && Z<=310.)
+            return {Leg::Centre,Guosun::Direction(-1.,0.,Yaw)};
         if (X< -3670. || X> -3020. || Y>2950. || Z<210. || Z>310.) return {Leg::None};
         // The third riser ends at X=-3480 and rises 60 cm, above the
         // runner's step height. Line up before reaching the north cheek.

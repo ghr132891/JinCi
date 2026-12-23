@@ -3588,6 +3588,109 @@ namespace JinCiGarden
 
         // Weathered lips around the west joints. Limit the relief to the
         // top course so the horizontal joint below reads at low tide.
+#if !UE_BUILD_SHIPPING
+        // Export the two new ranges before recentering the court mesh.
+        void WriteShore(const TCHAR* Name,const int32 (&FirstIndex)[2],int32 Count,int32 Bad) const
+        {
+            TArray<float> Data;
+            Data.Reserve(Count*18);
+            for (int Id=0;Id<2;++Id)
+            {
+                const auto& Mesh=Layer[Id].Section;
+                for (int J=FirstIndex[Id];J<Mesh.ProcIndexBuffer.Num();++J)
+                {
+                    const auto& Pt=Mesh.ProcVertexBuffer[Mesh.ProcIndexBuffer[J]];
+                    Data.Append({float(Pt.Position.X),float(Pt.Position.Y),float(Pt.Position.Z),
+                        float(Pt.Color.R),float(Pt.Color.G),float(Pt.Color.B)});
+                }
+            }
+            const FString File=FPaths::ProjectSavedDir()/Name;
+            const TArrayView<const uint8> Bytes(reinterpret_cast<const uint8*>(Data.GetData()),Data.Num()*sizeof(float));
+            if (Bad || !FFileHelper::SaveArrayToFile(Bytes,*File,&IFileManager::Get(),FILEWRITE_NoReplaceExisting))
+                UE_LOG(LogTemp,Error,TEXT("JC_FAIL cannot write %s"),*File);
+        }
+#endif
+
+        // Existing west cap seams from tingying_shore._wall(2,1). The
+        // exposed lip is 43-46 cm east of the walkable edge. Leave the
+        // wind marker and the stair clear, and vary the open gaps.
+        void RushSeams()
+        {
+            TGuardValue<FRandomStream> Restore(Seed,FRandomStream(31217));
+#if !UE_BUILD_SHIPPING
+            const auto& Grass=Layer[Ground].Section;
+            const auto& StoneBed=Layer[Grove].Section;
+            const int32 Start[]={Grass.ProcVertexBuffer.Num(),StoneBed.ProcVertexBuffer.Num()};
+            const int32 FirstIndex[]={Grass.ProcIndexBuffer.Num(),StoneBed.ProcIndexBuffer.Num()};
+            const int32 Base=FirstIndex[0]+FirstIndex[1];
+#endif
+            struct FSite { double Y,Span,H; int Fans; };
+            constexpr FSite Sites[]={
+                {-1211.,17.,13.,2},{-1430.,27.,25.,3},
+                {-1658.,41.,34.,4},{-1857.,69.,38.,6},
+                {-2028.,34.,24.,3},{-2230.,21.,17.,2}
+            };
+            const FVector Along(0.,1.,0.);
+            for (const auto& Site:Sites)
+            {
+                for (int J=0;J<Site.Fans;++J)
+                {
+                    const double T=(J+Pick(.21,.79))/Site.Fans;
+                    const double Y=Site.Y+Site.Span*(2.*T-1.);
+                    const double H=Site.H*Pick(.67,1.14);
+                    const FVector Foot(-2969.+Pick(-8.,5.),Y,150.);
+                    MossCushion(Foot,Along,Pick(8.,17.),Pick(3.,7.));
+                    MossCushion(Foot+FVector(-19.,Pick(-6.,6.),-.4),Along,Pick(6.,13.),Pick(2.,5.));
+                    const FVector BaseLeaf=Foot-Up*.8;
+                    for (int K=0;K<15;++K)
+                    {
+                        const bool Fall=K<5;
+                        const auto Dir=Rad(Fall ? Pick(-.79,.79) : K*Phyllotaxis+T*2.);
+                        const double L=H*Pick(.57,1.28);
+                        const auto Root=BaseLeaf+Dir*Pick(1.,3.)+(Fall ? FVector(7.,0.,0.) : FVector::ZeroVector);
+                        const auto Reach=Dir*(Fall ? 16.+L*.61 : L*Pick(.21,.86))+
+                            Up*(Fall ? -L*Pick(.41,1.04) : L*Pick(.17,.84));
+                        const auto C=Dye(K==4 || K==11 ? 0xA69053 : K%3 ? 0x809443 : 0x57773D);
+                        Sedge(Root,Reach,Pick(.58,1.49),L*(Fall ? .36 : .31),
+                              C*float(Pick(.68,1.25)),6,true);
+                    }
+                    // Light shoots break up the broad dark pad underneath the old fans.
+                    const FVector Roots(-3034.+Pick(-18.,19.),Y,149.);
+                    MossCushion(Roots,Along,Pick(8.,17.),Pick(5.,10.));
+                    for (int K=0;K<9;++K)
+                    {
+                        const auto Dir=Rad(K*Phyllotaxis+Y);
+                        const double L=H*Pick(.31,.75);
+                        Sedge(Roots+Dir*Pick(1.,5.),(Dir*.76+Up*Pick(.23,1.09))*L,
+                              Pick(.59,1.36),L*.33,Dye(K==7 ? 0xC1A75A : 0x92A34D),4,true);
+                    }
+                }
+            }
+#if !UE_BUILD_SHIPPING
+            int32 Bad=0,Submerged=0;
+            double West=0.,East=-9999.;
+            for (int Id=0;Id<2;++Id)
+            {
+                const auto& V=Layer[Id].Section.ProcVertexBuffer;
+                for (int J=Start[Id];J<V.Num();++J)
+                {
+                    const auto& Q=V[J];
+                    West=FMath::Min(West,Q.Position.X);
+                    East=FMath::Max(East,Q.Position.X);
+                    if (Q.Position.Z<125. && Q.Position.X> -2953.) ++Submerged;
+                    if (Q.Position.ContainsNaN() || Q.Normal.ContainsNaN() || Q.Normal.IsNearlyZero() ||
+                        Q.Position.X< -3100. || Q.Position.X> -2860. ||
+                        Q.Position.Y< -2350. || Q.Position.Y> -1120. || Q.Position.Z<96.) ++Bad;
+                }
+            }
+            const int32 Tris=(Grass.ProcIndexBuffer.Num()+StoneBed.ProcIndexBuffer.Num()-Base)/3;
+            UE_LOG(LogTemp,Display,TEXT("JC_SHUIAN seams=%d tris=%d west=%.2f east=%.2f submerged=%d invalid=%d"),
+                int(UE_ARRAY_COUNT(Sites)),Tris,West,East,Submerged,Bad);
+            if (FParse::Param(FCommandLine::Get(),TEXT("JinCiPuzhaoBake")))
+                WriteShore(TEXT("puzhao.bin"),FirstIndex,Tris,Bad);
+#endif
+        }
+
         void WestWaterline()
         {
             TGuardValue<FRandomStream> Restore(Seed,FRandomStream(94311));
@@ -3680,26 +3783,8 @@ namespace JinCiGarden
             const int32 Count=(Layer[Ground].Section.ProcIndexBuffer.Num()+Rock.Section.ProcIndexBuffer.Num()-Before)/3;
             UE_LOG(LogTemp,Display,TEXT("JC_WANTING joints=%d tris=%d west=%.2f east=%.2f invalid=%d"),
                 int(UE_ARRAY_COUNT(Joints)),Count,West,East,Bad);
-            // Only export the two new ranges, before the court mesh is recentered.
             if (FParse::Param(FCommandLine::Get(),TEXT("JinCiTingzhaoBake")))
-            {
-                TArray<float> Data;
-                Data.Reserve(Count*18);
-                for (int Id=0;Id<2;++Id)
-                {
-                    const auto& Mesh=Layer[Id].Section;
-                    for (int J=FirstIndex[Id];J<Mesh.ProcIndexBuffer.Num();++J)
-                    {
-                        const auto& Pt=Mesh.ProcVertexBuffer[Mesh.ProcIndexBuffer[J]];
-                        Data.Append({float(Pt.Position.X),float(Pt.Position.Y),float(Pt.Position.Z),
-                            float(Pt.Color.R),float(Pt.Color.G),float(Pt.Color.B)});
-                    }
-                }
-                const FString File=FPaths::ProjectSavedDir()/TEXT("tingzhao.bin");
-                const TArrayView<const uint8> Bytes(reinterpret_cast<const uint8*>(Data.GetData()),Data.Num()*sizeof(float));
-                if (Bad || !FFileHelper::SaveArrayToFile(Bytes,*File,&IFileManager::Get(),FILEWRITE_NoReplaceExisting))
-                    UE_LOG(LogTemp,Error,TEXT("JC_FAIL cannot write %s"),*File);
-            }
+                WriteShore(TEXT("tingzhao.bin"),FirstIndex,Count,Bad);
 #endif
         }
 
@@ -7480,6 +7565,7 @@ void JinCiGarden::PlantCourt(FFinish Finish)
                 if (Variant().Chengjie) Apron.TerraceFeet();
                 if (Variant().Beiyin) Apron.NorthCoping();
                 if (Variant().Jiejue) Apron.StairFerns();
+                if (Variant().Shuian) Apron.RushSeams();
             }
         }
         Finish(Scratch,0);

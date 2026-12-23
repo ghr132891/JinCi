@@ -2,6 +2,70 @@
 
 打开 `/Game/Maps/L_JinCi_Surface`。在内容浏览器的 `Courtyard` 下查看 Geometry、Materials、Textures。材质和贴图均已存入 UE 资源包，试玩不需要 Blender、Python 或 Saved 中的缓存。原始白盒、第一版建筑地图和展示用 .blend 与 .glb 保持原样。
 
+## 1.314 阶澜 · 飞梁水阶与浅水折返
+
+在精细地图从献殿走向鱼沼。高水位时停在西阶，观察石沿下的碎光和两侧压顶石的阴影。按 S 倒退入水前先转身面朝献殿，站稳后按 W 回岸。在东阶面朝 Y 正方向，按 D 横移入水，按 A 返回。转动镜头时，目标栏会换成对应的组合键。下方继续显示深水方位、距离和三秒时限。回到干地后恢复原有路线指引。
+
+[水阶材质](../Tools/zhaojie_import.py)按视线和场景深度估计水底交点。用关卡中踏面进深 50 厘米、级高 30 厘米的尺寸确定亮面与背光面，保留融阶在池口的渐变。水下视线打到立板时，深度取样可能在两级之间跳动。让两侧的亮度平滑趋于同一个值，避免立板出现断续横纹。随水面高度移动的亮边贴住第一处露出水面的立板。波纹法线、侧墙距离与水深分别控制断续的高光、两角阴影和透光衰减。只替换飞梁两端的两块近水面，沿用四组入水波纹和蒲照的池面倒影。使用现有深度范围 200 厘米，斜视下较深的台阶仍会被倒影遮住。尺寸来自游戏场景。
+
+[上岸方向](../Source/JinCi/Zhaojie.h)只在前往风眼的高水位阶段、键鼠角色踏在浅水阶面时生效。先试最接近岸线法向的方向，再试相邻两个方向。按直线推算到岸上时，角色中心必须留在距中轴 375 厘米以内。该提示不控制角色移动，不修改碰撞、落水救援和存档。开发参数 `-JinCiOldJielan` 同时关闭新提示与材质。缺少阶澜资产时材质回退到融阶。
+
+### 阶澜复测
+
+使用 UE 5.9 Mac Development、精细地图和带 NumPy、Pillow 的 Python。仓库已包含水阶材质。关闭编辑器并选取未使用的目录标签。键鼠回放覆盖西阶倒退、东阶横移以及两岸转动镜头后斜向返回。画面测试对比 32 个采样点，性能测试按旧、新、新、旧顺序关闭截图并核对相机轨迹。
+
+```sh
+bash Tools/jinci.sh build
+for mode in keys views timing; do
+  tag="Step01_$mode"
+  bash Tools/yinpu_study.sh --jielan "$tag" "$mode" || break
+  python3 -B Tools/jielan_check.py "Saved/Jielan/$tag" "$mode" || break
+done
+```
+
+独立核对材质时使用 Check。仅在需要创建缺失资产时改用 Apply。脚本保留现有包，并检查折射、透光、散射和波纹参数。
+
+```sh
+ed="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+"$ed" "$PWD/JinCi.uproject" -JinCiDetail -run=pythonscript -script="$PWD/Tools/zhaojie_import.py" \
+  -JinCiJielanCheck -unattended -nullrhi -nosound -nop4 -NoShaderCompile -NoLiveCoding "-UserDir=Saved/Jielan/Inspect01"
+```
+
+## 1.313 蒲照 · 鱼沼西岸倒影与靠水提示
+
+从献殿前阶向南走，面朝风盘按 A 向鱼沼横移。原来下方已经提示左侧深水，目标栏仍有几步显示沿岸按 W。现在[靠水判断](../Source/JinCi/Xiyin.h)在高水位、西岸两端的警戒区内根据横移速度和镜头给出离水方向。朝北时提示按 D，反向时提示按 A。停下后恢复回中指引，沿岸直行、离岸、风盘交互及涉水计时沿用原流程。按键提示不接管移动。
+
+[西岸草丛](GardenLife.md#1312-水岸--鱼沼西岸香蒲根部与贴边折返)原来在近岸倒影图的采集范围之外。现在将运行时的叶片和苔垫共 11,700 个三角形导出，在[岸线投影](../Tools/tingzhao.py)里单独处理西岸南半段。按石面深度遮住根部，四个子样本合成一个像素。从汀照的 2048 × 1024 岸线图生成 /Game/Puzhao/T_PuzhaoShore，改变第 1430 至 1792 列、第 558 至 573 行内的 722 个像素。其他岸线保留原值。
+
+仅有倒影时玩家在岸上背向石墙，主要能看见对岸景物。沿[香蒲叶尖与水位的交点](../Tools/qibo.py)在 Y 约为 −1424、−1658、−1857 厘米的三组草下加入局部遮光和随波变化的反光。降低水位时按每组叶尖的最低点衰减。位置取自关卡模型，未按实物测绘。倒影使用静态草叶轮廓，随水面法线与视线变化，未包含实时风动和角色镜像。
+
+[静水与波纹](../Tools/yingbo_import.py)沿用各五张纹理，替换岸线图。两份材质须同时可用，否则回到砌波的原有组合。预载路径随实际选中的组合切换。开发参数 `-JinCiOldPuzhao` 保留 1.312 的草丛与贴边返回，关闭蒲照材质和提前退回提示。
+
+### 蒲照复测
+
+仓库内包含三份 UE 资产。使用 UE 5.9 Mac Development、精细地图和已安装 NumPy、Pillow 的 Python。关闭编辑器，使用新的目录标签。四条键鼠回放覆盖靠水、鼠标纠偏、贴边与乘风。画面测试核对 32 个机位，性能测试按旧、新、新、旧分段比较沿岸、登廊、临水和退水。
+
+```sh
+bash Tools/jinci.sh build
+for mode in keys views timing; do
+  tag="Rush01_$mode"
+  bash Tools/yinpu_study.sh --puzhao "$tag" "$mode" || break
+  python3 -B Tools/shuian_check.py "Saved/Puzhao/$tag" "$mode" --puzhao || break
+done
+```
+
+仅需重新生成时，先按[汀照](#1248-汀照--鱼沼西岸倒影与临水波纹)准备 Saved/Tingzhao/mesh/T_TingzhaoShore.png。输出目录保留历史源文件。投影拒绝覆盖同名 PNG，导入仅创建缺失的资源。已具备资产时可直接运行 Check。
+
+```sh
+bash Tools/yinpu_study.sh --puzhao Mesh01 bake
+python3 -B Tools/tingzhao.py Saved/Puzhao/Mesh01/keys/Saved/puzhao.bin --south
+ed="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+for mode in Apply Check; do
+  "$ed" "$PWD/JinCi.uproject" -JinCiDetail -run=pythonscript -script="$PWD/Tools/yingbo_import.py" \
+    "-JinCiPuzhao$mode" -unattended -nullrhi -nosound -nop4 -NoShaderCompile -NoLiveCoding "-UserDir=Saved/Puzhao/${mode}01"
+done
+```
+
 ## 1.308 汀径 · 长池内岸与两院岔路
 
 在实机地图 `/Game/Maps/L_JinCi_Detail` 从水镜台走向献殿，留意石道两侧的长池。[庭院植被](../Source/JinCi/GardenLife.cpp)里的 `LaneRushes` 给每岸排了八簇挺水植物，岸石偏在茎叶侧面，根部落在较低的苔土。沿路留出水面空隙，从较低的机位可以看到叶片交叠和叶尖弯曲。两岸共增加 12,640 个三角形，步行区合计 2,403,312 个三角形，仍为 40 批，沿用原有碰撞。

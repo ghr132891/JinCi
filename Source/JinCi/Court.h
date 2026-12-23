@@ -142,7 +142,7 @@ private:
     bool SiltVisible=false;
     void UpdateSilt(float Dt,bool Exposed);
     TWeakObjectPtr<UStaticMeshComponent> PoolSurface;
-    bool ResidentWake=false, WestReflection=false;
+    bool ResidentWake=false, WestReflection=false, RushReflection=false;
     const TCHAR* ShoreTexture() const;
     TArray<TWeakObjectPtr<UStaticMeshComponent>> StairWater,FarStairs;
     UPROPERTY(Transient)

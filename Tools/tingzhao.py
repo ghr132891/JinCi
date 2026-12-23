@@ -11,28 +11,33 @@ import qingbo_bank as q
 ROOT = Path(__file__).resolve().parents[1]
 ORIGINAL = ROOT / 'Saved/Taiting/mesh/T_TaitingShore.png'
 DEST = ROOT / 'Saved/Tingzhao/mesh/T_TingzhaoShore.png'
+SOUTH_DEST = ROOT / 'Saved/Puzhao/mesh/T_PuzhaoShore.png'
+SOUTH_SOURCE_SHA = '9b2b33da15bd56f598d059a0abea18ef0aafbb81b995b4c14207a8a64e8b2710'
 SOURCE_SHA = '8504a6000d2d3c6a53d3a267cee3b1e4752bfb2c04d3bfa8ebabc273e3f3a2c3'
 
 
-def triangles(data):
-    if len(data) != 11388*3*6*4:
-        raise ValueError('expected both WestWaterline ranges')
+def triangles(data, south=False):
+    if len(data) != (11700 if south else 11388)*3*6*4:
+        raise ValueError('expected both layers of the selected bank')
     faces = np.frombuffer(data, dtype='<f4').reshape(-1, 3, 6)
-    if not np.isfinite(faces).all() or (faces < [-3070, 850, 50, 0, 0, 0]).any() or (
-            faces > [-2870, 3000, 280, 255, 255, 255]).any():
+    low, high = ([-3100, -2350, 96], [-2860, -1120, 280]) if south else (
+        [-3070, 850, 50], [-2870, 3000, 280])
+    if not np.isfinite(faces).all() or (faces < low+[0]*3).any() or (faces > high+[255]*3).any():
         raise ValueError('invalid west-bank positions or pigments')
     return faces
 
 
-def project(faces, original):
+def project(faces, original, south=False):
     # West is strip 2. Its station decreases when Y increases. A double
     # resolution scratch strip resolves narrow curved blades at the lip.
     scale = 2
     w = q.W // scale
     h = q.ROWS // scale
+    # Resolve one half at a time in the original scratch buffer.
+    offset = w if south else 0
     scratch = q.Bank()
     points = np.empty_like(faces[:, :, :3], dtype=np.float64)
-    points[:, :, 0] = (.5-faces[:, :, 1]/6000.)*q.W*scale-.5
+    points[:, :, 0] = ((.5-faces[:, :, 1]/6000.)*q.W-offset)*scale-.5
     points[:, :, 1] = (q.TOP-faces[:, :, 2])*q.ROWS*scale/q.SPAN-.5
     points[:, :, 2] = 3000.+faces[:, :, 0]
     pigment = np.rint((faces[:, :, 3:].mean(axis=1)/255.)**(1./2.2)*255.).astype('uint8')
@@ -44,7 +49,7 @@ def project(faces, original):
     # Keep the old facing in front of embedded roots and submerged toes.
     visible = (rgba[:, :, 3] > 0) & ((z[:, None] > 150.) | (depth > 44.))
     result = original.copy()
-    strip = result[2*q.ROWS:2*q.ROWS+h, :w]
+    strip = result[2*q.ROWS:2*q.ROWS+h, offset:offset+w]
     # Average premultiplied samples, leaving untouched pixels bit-identical.
     hits = visible.reshape(h, scale, w, scale).sum(axis=(1, 3))
     rgb = (rgba[:, :, :3]*visible[:, :, None]).reshape(h, scale, w, scale, 3).sum(axis=(1, 3))
@@ -58,18 +63,24 @@ def project(faces, original):
     return result
 
 
-def bake(mesh, dest=DEST):
-    with Image.open(ORIGINAL) as img:
+def bake(mesh, dest=None, south=False):
+    if dest is None:
+        dest = SOUTH_DEST if south else DEST
+    with Image.open(DEST if south else ORIGINAL) as img:
         if img.mode != 'RGBA' or img.size != (q.W, 4*q.ROWS):
             raise ValueError('wrong shore dimensions')
         orig = np.asarray(img)
     # Compare decoded source pixels, independent of PNG compression.
-    if hashlib.sha256(orig.tobytes()).hexdigest() != SOURCE_SHA:
-        raise ValueError('recheck Taiting projection before baking')
-    out = project(triangles(mesh.read_bytes()), orig)
+    if hashlib.sha256(orig.tobytes()).hexdigest() != (SOUTH_SOURCE_SHA if south else SOURCE_SHA):
+        raise ValueError('recheck source projection before baking')
+    out = project(triangles(mesh.read_bytes(), south), orig, south)
     changed = (out != orig).any(axis=2)
     y, x = np.where(changed)
-    if not (len(x) > 900 and x.min() >= 0 and x.max() < 740 and
+    if south:
+        if not (len(x) > 300 and x.min() >= 1400 and x.max() < 1830 and
+                y.min() >= 2*q.ROWS+25 and y.max() < 2*q.ROWS+68):
+            raise ValueError('unexpected southern rush coverage')
+    elif not (len(x) > 900 and x.min() >= 0 and x.max() < 740 and
             y.min() >= 2*q.ROWS+26 and y.max() < 2*q.ROWS+76):
         raise ValueError('unexpected coverage of west elevation')
     if dest.exists():
@@ -88,6 +99,7 @@ def bake(mesh, dest=DEST):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('mesh', type=Path)
-    parser.add_argument('--out', type=Path, default=DEST)
+    parser.add_argument('--south', action='store_true')
+    parser.add_argument('--out', type=Path)
     args = parser.parse_args()
-    bake(args.mesh, args.out)
+    bake(args.mesh, args.out, args.south)

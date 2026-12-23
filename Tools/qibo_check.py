@@ -72,10 +72,10 @@ def compare(base, images):
             require(changed.sum() < 500, 'water effect left on exposed stone')
 
 
-def timing(base):
+def timing(base, reader=replay):
     reference = None
     for name in ('Base01', 'New02', 'New03', 'Base04'):
-        data, log = replay(base, name, True)
+        data, log = reader(base, name, True)
         require('Tracing Screenshot' not in log and '-csvGpuStats' in log, 'not a timing run')
         cols, rows = read_capture(log, user_dir=base/name, expected_frames=450)
         keys = ('FrameTime', 'GPUTime', 'View/PosX', 'View/PosY', 'View/PosZ')

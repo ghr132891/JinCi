@@ -18,6 +18,12 @@
 | 莲摇 浮叶漂移 动态浮叶 叶片晃动 接触阴影 浮叶阴影 | 查南院浮叶运动、波相与接触阴影同步 | `Art/Surfaces.md#1.193 莲摇 · 浮叶与接触阴影` `Tools/lianyao_wave.py` `Tools/lianyao_import.py` | 内部 |
 | 睡莲 花苞 水线 莲隙 | 检查花茎、睡莲与水面的相交 | `Art/Surfaces.md#1.188 莲隙 · 南院睡莲水线` `Tools/lianxi_import.py` `Prep/UE59/test_lianxi.py` | 内部 |
 | 植被 植被层次 草叶 蒲草 花草 量泉池 | 分辨程序植被轮廓、密度和近景细节 | `Art/GardenLife.md#1.189 蒲纹 · 量泉池边的蒲草` `Source/JinCi/GardenLife.cpp` `Prep/UE59/test_garden.py` | 内部 |
+| 阶澜 飞梁水阶 水下阶沿 | 两端水阶的水下透光、退水亮边和侧墙阴影 | `Art/Surfaces.md#1.314 阶澜 · 飞梁水阶与浅水折返` `Tools/zhaojie_import.py` `Content/Jielan/M_HuitanSteps_Jielan.uasset` | 内部 |
+| 阶澜复测 浅水上岸 斜向折返 | 验证东西水阶的上岸方向、深水警告与水位变化 | `Art/Surfaces.md#阶澜复测` `Source/JinCi/Zhaojie.h` `Tools/jielan_check.py` | 内部 |
+| 蒲照 香蒲倒影 叶尖水纹 | 西岸南段运行时投影、叶尖遮光和退水反光 | `Art/Surfaces.md#1.313 蒲照 · 鱼沼西岸倒影与靠水提示` `Tools/tingzhao.py` `Tools/qibo.py` | 内部 |
+| 蒲照复测 靠水退回 静水波纹回读 | 复查鱼沼材质、按键方向与高低水位同机位画面 | `Art/Surfaces.md#蒲照复测` `Tools/yingbo_import.py` `Tools/shuian_check.py` | 内部 |
+| 水岸 香蒲根部 鱼沼垂草 | 复查西岸南段的苔垫、根际细叶和退水接缝 | `Art/GardenLife.md#1.312 水岸 · 鱼沼西岸香蒲根部与贴边折返` `Source/JinCi/GardenLife.cpp` `Tools/tingying_shore.py` | 内部 |
+| 水岸复测 北岸贴边折返 西岸水界 | 验证近水停步、退回石道、乘风和退水画面 | `Art/GardenLife.md#水岸复测` `Source/JinCi/Xiyin.h` `Tools/shuian_check.py` | 内部 |
 | 献环 门环铜饰 上窗菱格 | 献殿朱门的底盘、环箍、钉座和上窗格扇 | `Art/Prelude.md#1.311 献环 · 门环与上窗菱格` `Source/JinCi/Xianhuan.h` `Source/JinCi/TempleWalk.cpp` | 内部 |
 | 献环复测 内柱背面 沿门横移 | 从窗前走到门扇，复测绕柱、横移、退入金环 | `Art/Prelude.md#献环复测` `Source/JinCi/Guihuan.h` `Tools/xianchu_check.py` | 内部 |
 | 献础 窗下苔蕨 献殿柱座 | 四柱石座的轮廓、窗根苔蕨与墙面间距 | `Art/Prelude.md#1.310 献础 · 窗下苔蕨与柱座` `Source/JinCi/TempleWalk.cpp` `Source/JinCi/GardenLife.cpp` | 内部 |

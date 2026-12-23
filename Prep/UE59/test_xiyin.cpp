@@ -5,6 +5,34 @@
 int main()
 {
     using namespace JinCi::Xiyin;
+    for (int Y : {-1850,1850})
+    {
+        assert(BankBrake(-3357,Y,242,273,0,90)==2);
+        assert(BankBrake(-3357,Y,242,273,0,-90)==6);
+        assert(BankBrake(-3357,Y,242,0,600,90)==-1);
+        assert(BankBrake(-3210,Y,242,-530,0,90)==-1);
+        assert(BankBrake(-3361,Y,242,273,0,90)==-1);
+        assert(BankBrake(-3190,Y,990,273,0,90)==-1);
+        for (int A=-180;A<=180;++A)
+        {
+            const int K=BankBrake(-3330,Y,242,440,170,A);
+            assert(K>=0 && K<8 && std::cos((A+45.*K)*.017453292519943295)<-.92);
+        }
+    }
+    assert(BankBrake(-3320,0,242,273,0,90)==-1);
+    assert(Guide(-3007,1850,242,90,true).State==Leg::None);
+    assert(Guide(-3007,1850,242,90,true,true).Key==2);
+    assert(Guide(-3007,1850,242,-90,true,true).Key==6);
+    for (int A=-180;A<=180;++A)
+    for (int X=-3020;X<=-3000;++X)
+    {
+        const auto H=Guide(X,1850,242,A,true,true);
+        assert(H.State==Leg::Centre && H.Key>=0 && H.Key<8);
+        assert(std::cos((A+45.*H.Key)*.017453292519943295)<-.92);
+    }
+    assert(Guide(-2999,1850,242,0,true,true).State==Leg::None);
+    assert(Guide(-3010,1850,700,0,true,true).State==Leg::None);
+    assert(Guide(-3010,0,242,0,true,true).State==Leg::None);
     assert(TerraceCorner(-3970.,910.,242.,-90.).Key==2);
     assert(TerraceCorner(-3970.,-910.,242.,90.).Key==6);
     assert(TerraceCorner(-3970.,910.,242.,-102.).State==Leg::Align);
