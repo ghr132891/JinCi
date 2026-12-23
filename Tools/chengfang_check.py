@@ -20,9 +20,10 @@ def surface(log,old):
     require('-JinCiChengfangStudy' in log and ('-JinCiOldChengfang' in log)==old,'wrong edition')
     require(log.count('JC_CHENGFANG_STONE removed=6 hidden=1 visible=1 collision=0')==int(not old),
             'terrace stone replacement')
+    sections='2' if '-JinCiShiguStudy' in log and '-JinCiOldShigu' not in log else '1'
     require(re.findall(r'JC_CHENGFANG spans=(\d+) posts=(\d+) triangles=(\d+) invalid=(\d+) '
                        r'sections=(\d+) collision=(\d+) cast=(\d+)',log)==
-            ([] if old else [('3','6','8960','0','1','0','1')]),'bearing geometry or clearance')
+            ([] if old else [('3','6','8960','0',sections,'0','1')]),'bearing geometry or clearance')
 
 
 def sky(log,old):

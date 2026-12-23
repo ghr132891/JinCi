@@ -2,6 +2,23 @@
 
 UE 5.9 直接打开 `/Game/Maps/L_JinCi_Detail`。建筑、美术材质和新增贴图在 `/Game/Detail`，沿用的青瓦、木纹、石材等贴图在 `/Game/Courtyard/Textures`。保留这两个目录。初版建筑、材质版和白盒地图可以单独打开。
 
+## 1.332 石鼓 · 南廊柱础与贴柱视野
+
+鱼沼南侧廊下的七根朱柱保留原有柱身、方座和碰撞。参照本页的木石用色，柱础造型按现有关卡净空设计。沿用 [build_court.py](../Tools/build_court.py) 的 136 厘米方座和 [上层石套](../Source/JinCi/Fengsui.cpp) 的灰岩材质。方座下沿外撇，腰线内收，石鼓在上方承接柱身。方座顶面按水平坐标铺设灰岩纹理，立面沿高度排布石纹。每处鼓身有十二道浅棱，近地苔色和磕痕随柱位变化。最宽处比原方座每侧多 5 厘米，保留原有通行判定。和南廊梁架共用一个组件，增加一个材质分段、23,856 个三角面。随庭院显隐，不参与导航。
+
+[CalcCamera](../Source/JinCi/Court.cpp) 在南廊地面附近根据肩后镜头实际收缩距离调整俯角。相机距支点不足 245 厘米时，按躯干高度最多下调 25 度。向上看、陡俯视、乘风和手柄输入不启用这项修正。原有碰撞探测、控制器朝向及按键方向不变。走开后镜头回到原有俯角。
+
+工程根目录下运行以下命令。复测时使用新目录名。只核对键鼠和网格时将两处 `views` 改为 `keys`，参数 `-JinCiOldShigu` 可恢复根隙版本。
+
+```sh
+bash Tools/guiting_study.sh --shigu Post01 views
+python3 -B Tools/shigu_check.py Saved/Shigu/Post01 views
+bash Tools/guiting_study.sh --shigu Time01 timing
+python3 -B Tools/shigu_check.py Saved/Shigu/Time01 timing
+```
+
+`Foot_030/066` 查看东西两侧柱脚，`Foot_100/188` 检查贴柱时的躯干位置。按 W 走离后核对 `Foot_117/135` 的俯角恢复、转身以及原有开桥前后方位提示。另在 `Reed_138` 和 `Loam_188` 检查普通玩家视角下的石座。
+
 ## 1.329 承枋 · 南廊承枋与阵卫方位
 
 从东廊转向鱼沼对岸，南廊两侧可见三段长枋，跳口两端分开承重。沿用[实景依据与关卡取舍](#实景依据与关卡取舍)的木构用色。廊道高度、断口和具体柱位按游戏地图设计。

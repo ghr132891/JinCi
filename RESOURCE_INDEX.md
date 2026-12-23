@@ -18,6 +18,12 @@
 | 莲摇 浮叶漂移 动态浮叶 叶片晃动 接触阴影 浮叶阴影 | 查南院浮叶运动、波相与接触阴影同步 | `Art/Surfaces.md#1.193 莲摇 · 浮叶与接触阴影` `Tools/lianyao_wave.py` `Tools/lianyao_import.py` | 内部 |
 | 睡莲 花苞 水线 莲隙 | 检查花茎、睡莲与水面的相交 | `Art/Surfaces.md#1.188 莲隙 · 南院睡莲水线` `Tools/lianxi_import.py` `Prep/UE59/test_lianxi.py` | 内部 |
 | 植被 植被层次 草叶 蒲草 花草 量泉池 | 分辨程序植被轮廓、密度和近景细节 | `Art/GardenLife.md#1.189 蒲纹 · 量泉池边的蒲草` `Source/JinCi/GardenLife.cpp` `Prep/UE59/test_garden.py` | 内部 |
+| 石鼓 南廊柱础 石鼓柱脚 | 核对七根朱柱方座、灰岩收边和浅棱 | `Art/Detail.md#1.332 石鼓 · 南廊柱础与贴柱视野` `Source/JinCi/Fengsui.cpp` `Tools/build_court.py` | 内部 |
+| 石鼓复测 贴柱镜头 廊下视野 | 检查肩后镜头俯角、离柱恢复、行走方向与退水计时 | `Tools/shigu_check.py` `Tools/guiting_study.sh` `Source/JinCi/Court.cpp` | 内部 |
+| 根隙 南岸根土 蒲草根部 石缝卷叶 | 核对压顶石后沿、苔土、碎石、落叶标高和远近网格 | `Art/GardenLife.md#1.331 根隙 · 南岸根土与开桥折返` `Source/JinCi/GardenLife.cpp` `Tools/tingying_shore.py` | 内部 |
+| 根隙复测 开桥折返 斜退提示 | 对照开桥后南岸横移与斜退按键、近远景预算和水位变化 | `Tools/genxi_check.py` `Tools/guiting_study.sh` `Source/JinCi/Court.cpp` | 内部 |
+| 穗秆 南岸蒲穗 南岸香蒲 悬空穗头 | 核对穗颈接缝、贴茎叶片和风动 | `Art/GardenLife.md#1.330 穗秆 · 南岸蒲穗与临水折返` `Source/JinCi/GardenLife.cpp` | 内部 |
+| 穗秆复测 南岸折返 深水方位 | 对照南岸倒退、横移按键提示与首帧回调 | `Tools/suigan_check.py` `Tools/guiting_study.sh` `Source/JinCi/Court.cpp` | 内部 |
 | 承枋 南廊柱头 断廊梁架 | 检查三段长枋、六处托木、斜撑与跳口净空 | `Art/Detail.md#1.329 承枋 · 南廊承枋与阵卫方位` `Source/JinCi/Fengsui.cpp` `Tools/jinci_art.py` | 内部 |
 | 承枋石台 归廊重柱 柱脚重影 | 检查六根旧柱、保留面一致性、材质、导入和碰撞 | `Tools/chengfang_stone.py` `Tools/chengfang_import.py` `Content/Chengfang/SM_ChengfangStone.uasset` | 内部 |
 | 承枋复测 阵卫方位 侧向锁定 北台天空光对照 | 核对左右提示、回正、主动释放与直入庭院长帧 | `Source/JinCi/Court.cpp` `Tools/chengfang_check.py` `Tools/guiting_study.sh` | 内部 |

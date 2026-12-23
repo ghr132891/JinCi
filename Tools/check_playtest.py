@@ -744,12 +744,19 @@ def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, ol
     pair = "JC_QINIAN baseline original=1" if old_tree else "JC_QINIAN ready=1 meshes=3 collision=0 original=0"
     require(pair in text, f"{name} 古柏加载或碰撞状态异常")
     first, built = {}, []
+    # A direct proof processes callbacks without applying approach daylight.
+    # The first courtyard light and its garden must both follow on frame one.
+    direct = expected[:1] == ("court",) and re.search(
+        r"^LogInit: Command Line: .*? -JinCiProof(?:\s|$)", text, re.M)
+    prepared = False
     for line in text.splitlines():
         if "JC_CHUGUANG meshes=" in line:
-            require(first == {"walk": "0"} and not built and
+            require(not prepared and first == ({} if direct else {"walk": "0"}) and not built and
                     re.search(r"\[\s*0\]LogTemp: Display: JC_CHUGUANG meshes=\d+ remaining=\d+ ms=\d+\.\d+\s*$", line),
-                    f"{name} 山门启动光照准备顺序或帧号异常")
-            first["walk"] = "1"
+                    f"{name} 启动光照准备顺序或帧号异常")
+            prepared = True
+            if not direct:
+                first["walk"] = "1"
             continue
         if "JC_GARDEN_ZONE" not in line and "JC_LIGHT region=" not in line:
             continue
@@ -757,6 +764,9 @@ def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, ol
         require(frame, f"{name} 缺少 UE 帧号 {line}")
         if "JC_LIGHT region=" in line:
             # UE recycles the displayed frame numbers. A later visit cannot satisfy an earlier one.
+            if direct and prepared and not first:
+                require(frame[1] == "1" and re.search(r"JC_LIGHT region=court\b", line),
+                        f"{name} 庭院首帧回调后光照顺序异常")
             require(len(first) == len(built), f"{name} 首次显示未创建植被就已切换光照")
             light = re.search(r"JC_LIGHT region=(approach|court)\b", line)
             if light:

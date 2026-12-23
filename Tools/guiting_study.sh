@@ -20,6 +20,9 @@ case ${1:-} in
     --lvmu) edition=Lvmu; shift ;;
     --langyi) edition=Langyi; shift ;;
     --chengfang) edition=Chengfang; shift ;;
+    --suigan) edition=Suigan; shift ;;
+    --genxi) edition=Genxi; shift ;;
+    --shigu) edition=Shigu; shift ;;
     --chengbo) edition=Chengbo; shift ;;
 esac
 # Keep the original timing route intact. Compare the same current geometry
@@ -30,10 +33,10 @@ if [[ $edition == Chengfang && $# == 2 && ( $2 == sky || $2 == first ) ]]; then
     set -- "$1" timing
 fi
 [[ $# == 2 && ( $edition != Liying || $2 == keys || $2 == views ) && ( $edition != Lisheng || $2 == keys ) && ( $edition != Diaojie || $2 == timing ) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ && ($2 == views || $2 == timing || $2 == keys || ( $edition == Chengbo && $2 == opening ) || ( $edition == Nanpu && $2 == paint )) ]] ||
-    { echo 'Usage: bash Tools/guiting_study.sh [--luochao|--linying|--lisheng (keys only)|--liying (keys or views)|--nanpu|--shijue|--suimo|--shenqing|--taixi|--nanjian|--shushao|--tuoliang|--lvmu|--langyi|--chengfang|--chengbo|--diaojie (timing only)] NEW_LABEL views|timing|keys|sky|first (sky and first for Chengfang only)|paint (Nanpu only)|opening (Chengbo only)'; exit 2; }
+    { echo 'Usage: bash Tools/guiting_study.sh [--luochao|--linying|--lisheng (keys only)|--liying (keys or views)|--nanpu|--shijue|--suimo|--shenqing|--taixi|--nanjian|--shushao|--tuoliang|--lvmu|--langyi|--chengfang|--suigan|--genxi|--shigu|--chengbo|--diaojie (timing only)] NEW_LABEL views|timing|keys|sky|first (sky and first for Chengfang only)|paint (Nanpu only)|opening (Chengbo only)'; exit 2; }
 base="Saved/$edition/$1"
 bank=false
-if [[ $edition == Nanpu || $edition == Shijue || $edition == Suimo || $edition == Shenqing || $edition == Taixi || $edition == Nanjian || $edition == Shushao || $edition == Tuoliang || $edition == Lvmu || $edition == Langyi || $edition == Chengfang ]]; then bank=true; fi
+if [[ $edition == Nanpu || $edition == Shijue || $edition == Suimo || $edition == Shenqing || $edition == Taixi || $edition == Nanjian || $edition == Shushao || $edition == Tuoliang || $edition == Lvmu || $edition == Langyi || $edition == Chengfang || $edition == Suigan || $edition == Genxi || $edition == Shigu ]]; then bank=true; fi
 if [[ $edition == Liying || $bank == true ]]; then base="$PWD/$base"; fi
 mkdir -p "Saved/$edition"
 mkdir "$base"
@@ -44,9 +47,12 @@ if [[ $edition == Suimo ]]; then seconds=120; fi
 if [[ $edition == Shenqing ]]; then seconds=130; fi
 if [[ $edition == Taixi ]]; then seconds=145; fi
 if [[ $edition == Nanjian || $edition == Shushao ]]; then seconds=165; fi
-if [[ $edition == Tuoliang || $edition == Lvmu || $edition == Langyi || $edition == Chengfang ]]; then seconds=179; fi
+if [[ $edition == Tuoliang || $edition == Lvmu || $edition == Langyi || $edition == Chengfang || $edition == Suigan || $edition == Genxi || $edition == Shigu ]]; then seconds=179; fi
 if [[ $edition == Langyi ]]; then seconds=186; fi
 if [[ $edition == Chengfang ]]; then seconds=194; fi
+if [[ $edition == Suigan ]]; then seconds=204; fi
+if [[ $edition == Genxi ]]; then seconds=212; fi
+if [[ $edition == Shigu ]]; then seconds=220; fi
 case "$2" in
     opening) runs=(before after repeat); seconds=3 ;;
     timing) runs=(Base01 New02 New03 Base04) ;;
@@ -64,15 +70,21 @@ fi
 for run in "${runs[@]}"; do
     if pgrep -x UnrealEditor >/dev/null; then echo "Editor already running"; exit 1; fi
     args=(-JinCiProof -JinCiGuitingStudy "-UserDir=$base/$run")
+    if [[ $edition == Chengfang ]]; then args+=(-JinCiOldSuigan); fi
+    if [[ $edition == Suigan ]]; then args+=(-JinCiOldGenxi); fi
+    if [[ $edition == Genxi ]]; then args+=(-JinCiOldShigu); fi
     if [[ $edition == Diaojie ]]; then
         args+=(-JinCiLuochaoStudy -JinCiDiaojieReview)
     elif [[ $edition == Chengbo ]]; then
         args+=(-JinCiLuochaoStudy -JinCiChengboStudy -JinCiOldLiangcai)
     elif [[ $edition == Lisheng || $edition == Liying || $bank == true ]]; then
         args+=(-JinCiLuochaoStudy -JinCiLinyingStudy)
-        if [[ $edition == Nanjian || $edition == Shushao || $edition == Tuoliang || $edition == Lvmu || $edition == Langyi || $edition == Chengfang ]]; then
+        if [[ $edition == Nanjian || $edition == Shushao || $edition == Tuoliang || $edition == Lvmu || $edition == Langyi || $edition == Chengfang || $edition == Suigan || $edition == Genxi || $edition == Shigu ]]; then
             args+=(-JinCiNanpuStudy -JinCiShijueStudy -JinCiSuimoStudy -JinCiShenqingStudy -JinCiTaixiStudy -JinCiNanjianStudy)
-            if [[ $edition == Chengfang ]]; then args+=(-JinCiShushaoStudy -JinCiTuoliangStudy -JinCiLvmuStudy -JinCiLangyiStudy -JinCiChengfangStudy)
+            if [[ $edition == Shigu ]]; then args+=(-JinCiShushaoStudy -JinCiTuoliangStudy -JinCiLvmuStudy -JinCiLangyiStudy -JinCiChengfangStudy -JinCiSuiganStudy -JinCiGenxiStudy -JinCiShiguStudy)
+            elif [[ $edition == Genxi ]]; then args+=(-JinCiShushaoStudy -JinCiTuoliangStudy -JinCiLvmuStudy -JinCiLangyiStudy -JinCiChengfangStudy -JinCiSuiganStudy -JinCiGenxiStudy)
+            elif [[ $edition == Suigan ]]; then args+=(-JinCiShushaoStudy -JinCiTuoliangStudy -JinCiLvmuStudy -JinCiLangyiStudy -JinCiChengfangStudy -JinCiSuiganStudy)
+            elif [[ $edition == Chengfang ]]; then args+=(-JinCiShushaoStudy -JinCiTuoliangStudy -JinCiLvmuStudy -JinCiLangyiStudy -JinCiChengfangStudy)
             elif [[ $edition == Langyi ]]; then args+=(-JinCiShushaoStudy -JinCiTuoliangStudy -JinCiLvmuStudy -JinCiLangyiStudy -JinCiOldChengfang)
             elif [[ $edition == Lvmu ]]; then args+=(-JinCiShushaoStudy -JinCiTuoliangStudy -JinCiLvmuStudy -JinCiOldLangyi)
             elif [[ $edition == Tuoliang ]]; then args+=(-JinCiShushaoStudy -JinCiTuoliangStudy -JinCiOldLvmu)
@@ -109,13 +121,13 @@ for run in "${runs[@]}"; do
         args+=(-JinCiGuitingTiming -JinCiGuitingSweep -nullrhi)
     else
         args+=(-RenderOffscreen -windowed -ResX=1280 -ResY=800)
-        if [[ $run != Default* && $edition != Shijue && $edition != Suimo && $edition != Shenqing && $edition != Taixi && $edition != Nanjian && $edition != Shushao && $edition != Tuoliang && $edition != Lvmu && $edition != Langyi && $edition != Chengfang ]]; then
+        if [[ $run != Default* && $edition != Shijue && $edition != Suimo && $edition != Shenqing && $edition != Taixi && $edition != Nanjian && $edition != Shushao && $edition != Tuoliang && $edition != Lvmu && $edition != Langyi && $edition != Chengfang && $edition != Suigan && $edition != Genxi && $edition != Shigu ]]; then
             args+=('-ini:Engine:[DevOptions.Shaders]:bAllowAsynchronousShaderCompiling=False')
         fi
         if [[ $run == *Skip ]]; then args+=(-JinCiNanpuNoPaint); fi
         if [[ $2 == timing || $2 == paint ]]; then
             frames=290
-            if [[ $run == *Wait* || $edition == Shenqing || $edition == Taixi || $edition == Nanjian || $edition == Shushao || $edition == Tuoliang || $edition == Lvmu || $edition == Langyi || $edition == Chengfang ]]; then frames=530; args+=(-JinCiSuimoWait); fi
+            if [[ $run == *Wait* || $edition == Shenqing || $edition == Taixi || $edition == Nanjian || $edition == Shushao || $edition == Tuoliang || $edition == Lvmu || $edition == Langyi || $edition == Chengfang || $edition == Suigan || $edition == Genxi || $edition == Shigu ]]; then frames=530; args+=(-JinCiSuimoWait); fi
             args+=(-JinCiGuitingTiming -novsync "-ExecCmds=t.MaxFPS 0"
                    "-csvCaptureFrames=$frames" -csvCompression=0 -ExitAfterCsvProfiling)
         else

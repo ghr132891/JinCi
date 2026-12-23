@@ -18,10 +18,10 @@ FROTH=['Froth_062','Froth_067','Froth_081']
 
 
 def surface(log,old):
-    plants(log,False)
+    reeds=plants(log,False)
     count=24960 if old else 29440
     require('-JinCiSuimoStudy' in log and ('-JinCiOldSuimo' in log)==old,'edition')
-    require(f'water={count} reeds=48716 invalid=0 collision=0/0/0/0' in log,'foam geometry')
+    require(f'water={count} reeds={reeds} invalid=0 collision=0/0/0/0' in log,'foam geometry')
 
 
 def deck(log,side,old):

@@ -135,6 +135,23 @@ void ACourtRunner::CalcCamera(float DeltaTime,FMinimalViewInfo& OutResult)
         JinCiGarden::Variant().Rangzhu)
     {
         const FVector Here=GetActorLocation();
+        // A shortened boom keeps its full vertical pivot. When a south
+        // post stops the camera at arm's length, keep the runner in frame.
+        // Only adjust the rendered pitch, preserving the sweep and input.
+        if (JinCiGarden::Variant().Shigu && Here.Y> -3940. && Here.Y< -3060. &&
+            Here.X> -3400. && Here.X<3250. && Here.Z>200. && Here.Z<340. && !InGust)
+        {
+            const auto Pivot=Here+FVector(0.,0.,102.);
+            const double Length=(OutResult.Location-Pivot).Size();
+            const double Pitch=OutResult.Rotation.Pitch;
+            if (Length<245. && Pitch> -55. && Pitch<6.)
+            {
+                const double Blend=JinCi::Rangzhu::Ease(Length,245.,110.)*
+                    JinCi::Rangzhu::Ease(Pitch,-55.,-33.)*JinCi::Rangzhu::Ease(Pitch,6.,-9.);
+                const double Aim=(Here+FVector(0.,0.,26.)-OutResult.Location).Rotation().Pitch;
+                OutResult.Rotation.Pitch+=Blend*FMath::Clamp(Aim-Pitch+5.,-25.,0.);
+            }
+        }
         const FRotator Heading(0.,OutResult.Rotation.Yaw,0.);
         const FVector Forward=Heading.Vector();
         const double Blend=JinCi::Rangzhu::Weight(Here.X,Here.Y,Here.Z,Forward.Y,OutResult.Rotation.Pitch);
@@ -2080,15 +2097,21 @@ void ACourtRunner::BeginPlay()
     // Leave other maps, resumed interiors and ordinary level returns alone.
     const bool CourtSky=FromCourt && FastStart && !Testing && JinCiGarden::Variant().Tingguang &&
         !FParse::Param(FCommandLine::Get(),TEXT("JinCiBakeGateSky"));
-    if ((WalkIn || CourtSky) && NewLight && !GIsEditor && FApp::CanEverRender() && !IsRunningCommandlet() &&
+    // A proof launch enters the court without FastStart. Drain completed
+    // mesh callbacks here too, but leave its original lighting untouched.
+    const bool DirectProof=FromCourt && Capturing && !Testing && JinCiGarden::Variant().Suigan;
+    if ((WalkIn || CourtSky || DirectProof) && NewLight && !GIsEditor && FApp::CanEverRender() && !IsRunningCommandlet() &&
         GFrameCounter==0 && !FirstFrame.IsValid() && GetWorld()->GetMapName().EndsWith(TEXT("L_JinCi_Detail")) &&
         !FParse::Param(FCommandLine::Get(),TEXT("JinCiOldChuguang")))
     {
-        // Use the same sun, fog and fill as Pose before UE collects sky irradiance.
-        Daylight.Apply(GetWorld(),true,!CourtSky,PerformanceMode,false,false,false);
-        if (!FParse::Param(FCommandLine::Get(),TEXT("JinCiOldGateSky")) &&
-            !FParse::Param(FCommandLine::Get(),TEXT("JinCiBakeGateSky")))
-            Daylight.TryGateSky(CourtSky);
+        if (WalkIn || CourtSky)
+        {
+            // Use the same sun, fog and fill as Pose before UE collects sky irradiance.
+            Daylight.Apply(GetWorld(),true,!CourtSky,PerformanceMode,false,false,false);
+            if (!FParse::Param(FCommandLine::Get(),TEXT("JinCiOldGateSky")) &&
+                !FParse::Param(FCommandLine::Get(),TEXT("JinCiBakeGateSky")))
+                Daylight.TryGateSky(CourtSky);
+        }
         FirstFrame=FCoreDelegates::OnBeginFrame.AddLambda([]()
         {
             FCoreDelegates::OnBeginFrame.Remove(FirstFrame);
@@ -2752,22 +2775,39 @@ FString ACourtRunner::Prompt(bool* CanUnbind) const
     case Action::Enter: return Won ? TEXT("E    回望莲座  ·  独立重演") : TEXT("E    进入圣母殿");
     default:
         if (JinCiGarden::Variant().Yinpu && !Pad.UsingPad && Controller && WaterContact.Warning &&
-            !WaterContact.Wading && Progress.Phase==PondPhase::Flooded)
+            !WaterContact.Wading && (Progress.Phase==PondPhase::Flooded ||
+                (JinCiGarden::Variant().Genxi && Progress.Phase==PondPhase::CrossingOpen)))
         {
             const auto P=GetActorLocation(),V=GetVelocity();
             // The warning band also covers the dry spur to the wind eye.
             // Keep the warning on an actual approach, including backpedalling.
             const auto Yaw=Controller->GetControlRotation().Yaw;
-            if (Yinpu::FollowingBank(P.X,P.Y,V.X,V.Y,Yaw) ||
+            const bool OnFoot=!Shoes.Returning && GetCharacterMovement()->IsMovingOnGround();
+            static const TCHAR* Bearing[]={TEXT("前方"),TEXT("右前方"),TEXT("右侧"),TEXT("右后方"),
+                TEXT("后方"),TEXT("左后方"),TEXT("左侧"),TEXT("左前方")};
+            // Opening the crossing leaves the pond full. Keep the south
+            // warning on both high-water phases, clear of stairs and corners.
+            if (JinCiGarden::Variant().Suigan && OnFoot && P.Y<=-3000. && P.Y>=-3400. &&
+                FMath::Abs(P.X)>600. && FMath::Abs(P.X)<2900. && P.Z>=210. && P.Z<=310.)
+            {
+                const int Toward=Guosun::Direction(0.,1.,Yaw);
+                if (V.Y>=60. && V.Y>=FMath::Abs(V.X))
+                {
+                    static const TCHAR* Keys[]={TEXT("W"),TEXT("W+D"),TEXT("D"),TEXT("S+D"),
+                        TEXT("S"),TEXT("S+A"),TEXT("A"),TEXT("W+A")};
+                    return FString::Printf(TEXT("%s深水  ·  按 %s 远离水边  ·  入水限 3 秒"),
+                        Bearing[Toward],Keys[(Toward+4)%8]);
+                }
+                return FString::Printf(TEXT("%s深水  ·  入水后 3 秒内离开"),Bearing[Toward]);
+            }
+            if (Progress.Phase==PondPhase::Flooded && (Yinpu::FollowingBank(P.X,P.Y,V.X,V.Y,Yaw) ||
                 (JinCiGarden::Variant().Xiyin && Xiyin::BesideWater(P.X,
-                    Xiyin::BankStation(P.Y,JinCiGarden::Variant().Qibo),V.X,V.Y,Yaw)))
+                    Xiyin::BankStation(P.Y,JinCiGarden::Variant().Qibo),V.X,V.Y,Yaw))))
                 return {};
-            if (JinCiGarden::Variant().Wanting && !Shoes.Returning && GetCharacterMovement()->IsMovingOnGround())
+            if (Progress.Phase==PondPhase::Flooded && JinCiGarden::Variant().Wanting && OnFoot)
             {
                 const double Station=Xiyin::BankStation(P.Y,JinCiGarden::Variant().Qibo);
                 const int Side=Xiyin::WaterSide(P.X,Station,P.Z,Yaw);
-                static const TCHAR* Bearing[]={TEXT("前方"),TEXT("右前方"),TEXT("右侧"),TEXT("右后方"),
-                    TEXT("后方"),TEXT("左后方"),TEXT("左侧"),TEXT("左前方")};
                 if (Side>=0) return FString::Printf(TEXT("%s深水  ·  入水后 3 秒内离开"),Bearing[Side]);
             }
         }
@@ -3511,6 +3551,144 @@ void ACourtRunner::GuitingRoute(float Dt)
             FParse::Param(FCommandLine::Get(),TEXT("JinCiNanpuViews")))
             FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
                 FString::Printf(TEXT("Guiting/Bay_%03d.png"),I),false,false);
+        return;
+    }
+    if (BankStudy && Margin && Sweep && Raw>=5480 && Raw<5720 &&
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiSuiganStudy")))
+    {
+        const int I=Raw-5480;
+        auto* View=CastChecked<APlayerController>(Controller);
+        if (!I)
+        {
+            ReturnToStart(true);
+            Sync();
+            if (auto* HUD=View->GetHUD()) HUD->bShowHUD=false;
+            ArtCamera({2210.,-2740.,240.},{2240.,-3030.,218.},67.);
+        }
+        if (I==36) ArtCamera({2060.,-1920.,332.},{2200.,-3050.,221.},72.);
+        if (I==72) ArtCamera({-1640.,-2620.,212.},{-1700.,-3040.,206.},70.);
+        if (I==108)
+        {
+            SetActorLocationAndRotation({1360.,-3300.,245.},FRotator(0.,-90.,0.),false,nullptr,ETeleportType::TeleportPhysics);
+            GetCharacterMovement()->StopMovementImmediately();
+            View->SetViewTarget(this);
+            if (auto* HUD=View->GetHUD()) HUD->bShowHUD=true;
+            View->SetControlRotation(FRotator(-21.,-90.,0.));
+        }
+        if (I==168) View->SetControlRotation(FRotator(-24.,0.,0.));
+        if (I==215) View->SetControlRotation(FRotator(-20.,90.,0.));
+        if (I>=109) Controls(*View,Dt);
+        auto Key=[&](FKey Button,int Start,int Stop)
+        {
+            if (I==Start || I==Stop)
+                View->InputKey(FInputKeyEventArgs::CreateSimulated(Button,I==Start ? IE_Pressed : IE_Released,
+                    I==Start ? 1.f : 0.f));
+        };
+        Key(EKeys::S,130,139);
+        Key(EKeys::W,139,147);
+        Key(EKeys::D,181,190);
+        Key(EKeys::A,190,198);
+        const auto P=GetActorLocation();
+        UE_LOG(LogTemp,Display,TEXT("JC_SUIGAN_RUN step=%d x=%.2f y=%.2f z=%.2f yaw=%.1f vy=%.2f floor=%d warning=%d wet=%.2f hint=[%s]"),
+            I,P.X,P.Y,P.Z,View->GetControlRotation().Yaw,GetVelocity().Y,int(GetCharacterMovement()->IsMovingOnGround()),
+            int(WaterContact.Warning),Wet,*Prompt());
+        if ((I==30 || I==66 || I==102 || I==127 || I==138 || I==188 || I==206 || I==235) &&
+            FParse::Param(FCommandLine::Get(),TEXT("JinCiNanpuViews")))
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                FString::Printf(TEXT("Guiting/Reed_%03d.png"),I),false,false);
+        return;
+    }
+    if (BankStudy && Margin && Sweep && Raw>=5720 && Raw<5960 &&
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiGenxiStudy")))
+    {
+        const int I=Raw-5720;
+        auto* View=CastChecked<APlayerController>(Controller);
+        if (!I)
+        {
+            ReturnToStart(true);
+            Apply(Progress,PondAction::SouthMechanism);
+            Sync();
+            if (auto* HUD=View->GetHUD()) HUD->bShowHUD=false;
+            ArtCamera({2210.,-2810.,203.},{2200.,-3020.,161.},63.);
+        }
+        if (I==36) ArtCamera({-1680.,-3210.,222.},{-1710.,-2960.,162.},71.);
+        if (I==72) ArtCamera({2130.,-3300.,302.},{2190.,-2900.,139.},78.);
+        if (I==108)
+        {
+            SetActorLocationAndRotation({-1740.,-3300.,245.},FRotator(0.,180.,0.),false,nullptr,ETeleportType::TeleportPhysics);
+            GetCharacterMovement()->StopMovementImmediately();
+            View->SetViewTarget(this);
+            if (auto* HUD=View->GetHUD()) HUD->bShowHUD=true;
+            View->SetControlRotation(FRotator(-26.,180.,0.));
+        }
+        if (I==168) View->SetControlRotation(FRotator(-27.,-135.,0.));
+        if (I==216) View->SetControlRotation(FRotator(-31.,83.,0.));
+        if (I>=109) Controls(*View,Dt);
+        auto Key=[&](FKey Button,int Start,int Stop)
+        {
+            if (I==Start || I==Stop)
+                View->InputKey(FInputKeyEventArgs::CreateSimulated(Button,I==Start ? IE_Pressed : IE_Released,
+                    I==Start ? 1.f : 0.f));
+        };
+        Key(EKeys::A,130,139);
+        Key(EKeys::D,139,147);
+        Key(EKeys::S,181,190);
+        Key(EKeys::A,181,190);
+        Key(EKeys::W,190,198);
+        Key(EKeys::D,190,198);
+        const auto P=GetActorLocation();
+        UE_LOG(LogTemp,Display,TEXT("JC_GENXI_RUN step=%d x=%.2f y=%.2f z=%.2f yaw=%.1f vy=%.2f floor=%d warning=%d wet=%.2f phase=%d hint=[%s]"),
+            I,P.X,P.Y,P.Z,View->GetControlRotation().Yaw,GetVelocity().Y,int(GetCharacterMovement()->IsMovingOnGround()),
+            int(WaterContact.Warning),Wet,int(Progress.Phase),*Prompt());
+        if ((I==30 || I==66 || I==102 || I==127 || I==138 || I==188 || I==206 || I==235) &&
+            FParse::Param(FCommandLine::Get(),TEXT("JinCiNanpuViews")))
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                FString::Printf(TEXT("Guiting/Loam_%03d.png"),I),false,false);
+        return;
+    }
+    if (BankStudy && Margin && Sweep && Raw>=5960 && Raw<6200 &&
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiShiguStudy")))
+    {
+        const int I=Raw-5960;
+        auto* View=CastChecked<APlayerController>(Controller);
+        if (!I)
+        {
+            ReturnToStart(true);
+            Sync();
+            if (auto* HUD=View->GetHUD()) HUD->bShowHUD=false;
+            ArtCamera({1510.,-3220.,274.},{1350.,-3500.,226.},62.);
+        }
+        if (I==36) ArtCamera({-1830.,-3260.,251.},{-1540.,-3500.,245.},74.);
+        if (I==72 || I==168)
+        {
+            const bool East=I==72;
+            const double Yaw=East ? 90. : -90.;
+            SetActorLocationAndRotation(East ? FVector(1380.,-3360.,245.) : FVector(-1610.,-3640.,245.),
+                FRotator(0.,Yaw,0.),false,nullptr,ETeleportType::TeleportPhysics);
+            GetCharacterMovement()->StopMovementImmediately();
+            View->SetViewTarget(this);
+            if (auto* HUD=View->GetHUD()) HUD->bShowHUD=true;
+            View->SetControlRotation(FRotator(-18.,Yaw,0.));
+        }
+        if (I==142 || I==220) View->SetControlRotation(FRotator(-18.,0.,0.));
+        if (I>=73) Controls(*View,Dt);
+        if (I==106 || I==118 || I==193 || I==205)
+        {
+            const bool Down=I==106 || I==193;
+            View->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::W,
+                Down ? IE_Pressed : IE_Released,Down ? 1.f : 0.f));
+        }
+        const auto P=GetActorLocation();
+        FMinimalViewInfo FootView;
+        CalcCamera(Dt,FootView);
+        const auto Torso=FootView.Rotation.UnrotateVector(P+FVector(0.,0.,26.)-FootView.Location);
+        UE_LOG(LogTemp,Display,TEXT("JC_SHIGU_RUN step=%d x=%.2f y=%.2f z=%.2f yaw=%.1f floor=%d wet=%.2f pitch=%.2f arm=%.2f body=%.2f side=%.2f height=%.2f"),
+            I,P.X,P.Y,P.Z,View->GetControlRotation().Yaw,int(GetCharacterMovement()->IsMovingOnGround()),Wet,
+            FootView.Rotation.Pitch,(FootView.Location-P-FVector(0.,0.,102.)).Size(),Torso.X,Torso.Y,Torso.Z);
+        if ((I==30 || I==66 || I==100 || I==117 || I==135 || I==160 || I==188 || I==235) &&
+            FParse::Param(FCommandLine::Get(),TEXT("JinCiNanpuViews")))
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                FString::Printf(TEXT("Guiting/Foot_%03d.png"),I),false,false);
         return;
     }
     if (F>=End)
@@ -12956,7 +13134,9 @@ void ACourtHUD::DrawHUD()
         const bool Approach=JinCiGarden::Variant().Zhaojie && Prompt.Contains(TEXT("深水 ")) && Prompt.Contains(TEXT(" m "));
         const bool Wind=R->Gallery && R->WindSeconds>0 && JinCiGarden::Variant().Liangyin &&
                         !R->Pad.UsingPad && R->Spirit.Motion!=MoveKind::Dodge;
-        const float Half=Escape ? (JinCiGarden::Variant().Fenshui ? 233.f : 202.f) : Approach ? 228.f : Wind ? 202.f : 174.f;
+        const bool Retreat=JinCiGarden::Variant().Genxi && Prompt.Contains(TEXT("远离水边"));
+        const float Half=Escape ? (JinCiGarden::Variant().Fenshui ? 233.f : 202.f) :
+            Approach ? 228.f : Retreat ? 214.f : Wind ? 202.f : 174.f;
         Box(W/2-Half,H*.755f,2*Half,48,Ink);
         if (Escape) Gauge(W/2-Half+12,H*.755f+42,2*Half-24,1.f-R->Wet/3.f,Red);
         if (Wind) Gauge(W/2-Half+12,H*.755f+3,2*Half-24,1.f-R->WindSeconds/1.5f,R->WindSeconds<=.185f ? Gold : Red);

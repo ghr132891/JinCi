@@ -29,6 +29,22 @@ class ChuguangTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 sky(bad, False)
 
+    def test_direct_court_proof(self):
+        start = "LogInit: Command Line: /Game/Maps/L_JinCi_Detail -game -JinCiProof\n"
+        tree = "JC_QINIAN ready=1 meshes=3 collision=0 original=0\n"
+        ready = "[  0]LogTemp: Display: JC_CHUGUANG meshes=37 remaining=0 ms=16.515\n"
+        light = "[  1]LogTemp: Display: JC_LIGHT region=court\n"
+        bed = "[  1]LogTemp: Display: JC_GARDEN_ZONE zone=court batches=8 triangles=75156 ready=1 build_ms=26.1\n"
+        inspect_garden("proof", start + tree + ready + light + bed, ("court",))
+        for bad in (ready * 2 + light + bed, light + ready + bed, ready + bed + light,
+                    ready.replace("[  0]", "[  1]") + light + bed,
+                    ready + (light + bed).replace("[  1]", "[  2]"),
+                    ready + light + bed.replace("[  1]", "[  2]")):
+            with self.assertRaises(ValueError):
+                inspect_garden("proof", start + tree + bad, ("court",))
+        with self.assertRaises(ValueError):
+            inspect_garden("proof", tree + ready + light + bed, ("court",))
+
     def test_first_visible_walk(self):
         tree = "JC_QINIAN ready=1 meshes=3 collision=0 original=0\n"
         light = "[  0]LogTemp: Display: JC_LIGHT region=approach\n"

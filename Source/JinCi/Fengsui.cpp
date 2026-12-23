@@ -1333,6 +1333,88 @@ void ACourtRunner::InstallCrossTimber()
         *Timber->GetName(),*Metal->GetName(),int(Skin->GetCollisionEnabled()));
 }
 
+// The level's original 136 cm square bases still own all collision.
+// Dress their exposed faces without replacing the structural posts.
+static void FitSouthPlinths(UProceduralMeshComponent& Fixed)
+{
+    using namespace WindEye;
+    auto* Stone=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Detail/Materials/M_Limestone.M_Limestone"));
+    if (!Stone) return;
+    FWeave Rock;
+    const FLinearColor Ash(.27f,.259f,.22f),Edge(.39f,.375f,.32f),Wet(.155f,.157f,.131f),
+        Lichen(.117f,.147f,.072f),Joint(.09f,.083f,.065f);
+    struct FCourse { double Z,R; FLinearColor Dye; };
+    // Chamfered shoe, recessed waist and a narrow weathered lip.
+    const FCourse Square[]={{148.,73.,Wet},{155.,73.,Wet},{159.,71.,Ash},{161.,69.,Edge},
+        {162.,68.8,Joint},{165.,68.9,Wet},{168.,69.6,Ash},{188.,69.6,Ash},
+        {191.,68.9,Wet},{193.,68.9,Joint},{194.,71.7,Ash},{198.,71.7,Edge},
+        {201.5,68.8,Ash}};
+    const FCourse Drum[]={{201.,56.,Joint},{204.,57.,Wet},{206.,57.,Edge},{208.,54.,Ash},
+        {209.,51.,Joint},{211.,51.,Wet},{213.,52.,Ash},{217.,53.,Ash},{221.,52.,Ash},
+        {224.,50.,Ash},{225.,47.,Wet},{226.,47.,Joint},{228.,48.,Edge},{230.,47.,Ash},
+        {231.,44.,Wet},{231.4,41.,Joint}};
+    constexpr int Foot=UE_ARRAY_COUNT(Square)-1,Head=UE_ARRAY_COUNT(Drum)-1;
+    for (double X:{-2950.,-2380.,-1580.,-780.,1350.,2110.,2820.})
+    {
+        const FVector O(X,-3500.,0.);
+        const double Phase=X*.057;
+        // Share the wear field across courses. Close the UV seam with
+        // integer angular frequencies, including the 12 shallow flutes.
+        for (int Face=0;Face<4;++Face)
+        {
+            const FVector N=Rad(Face*Circle/4.),T=Rad((Face+1)*Circle/4.);
+            Rock.Grid(Foot,12,[&](double U,double V)
+            {
+                const auto& C=Square[FMath::RoundToInt(U*Foot)];
+                const double A=(Face+.5-V)*Circle/4.;
+                const double Scar=FMath::Max(0.,FMath::Sin(13.*A+Phase)-.62);
+                const float Moss=FMath::Clamp(float(.45+.58*FMath::Cos(5.*A+Phase)+
+                    .26*FMath::Sin(A*17.)-.031*(C.Z-153.)),0.f,.78f);
+                const double R=C.R-Scar;
+                const auto Dye=FMath::Lerp(C.Dye,Lichen,Moss);
+                Rock.Put(O+(N+T*(1.-2.*V))*R+Up*(C.Z-.62*Scar),Dye,255,
+                    {V*1.24+Phase,C.Z/116.});
+            });
+            // Split at the arris. A vertical UV projection squeezes the
+            // entire ledge into a half-centimetre strip of limestone.
+            Rock.Grid(1,12,[&](double U,double V)
+            {
+                const double A=(Face+.5-V)*Circle/4.;
+                const double Scar=FMath::Max(0.,FMath::Sin(13.*A+Phase)-.62);
+                const FVector Side=N+T*(1.-2.*V);
+                const auto Offset=U==1. ? Rad(A)*(56.-Scar) : Side*(Square[Foot].R-Scar);
+                const double Z=U==1. ? 202. : Square[Foot].Z;
+                Rock.Put(O+Offset+Up*(Z-.62*Scar),Ash,255,
+                    {(X+Offset.X)/116.,Offset.Y/116.});
+            });
+        }
+        Rock.Grid(Head,72,[&](double U,double V)
+        {
+            const auto& C=Drum[FMath::RoundToInt(U*Head)];
+            const double A=-V*Circle;
+            const double Rib=.5+.5*FMath::Cos(12.*A);
+            const double Relief=FMath::Clamp(1.-FMath::Abs(C.Z-217.)/7.,0.,1.);
+            const double Cut=FMath::Max(0.,FMath::Cos(A*19.+Phase)-.82);
+            const double R=C.R+2.1*Rib*Relief-Cut*2.;
+            const auto Dye=C.Dye*float(1.-.3*Relief*(1.-Rib)-.56*Cut);
+            Rock.Put(O+Rad(A)*R+Up*(C.Z-Cut),Dye,255,{V*2.81+Phase,C.Z/116.});
+        });
+    }
+    Fixed.SetMaterial(1,Stone);
+    Fixed.SetProcMeshSection(1,Rock.S);
+#if !UE_BUILD_SHIPPING
+    int Bad=0;
+    for (const auto& V:Rock.S.ProcVertexBuffer)
+    {
+        const auto& P=V.Position;
+        if (P.ContainsNaN() || !V.Normal.IsNormalized() || FMath::Abs(P.Y+3500.)>73.1 ||
+            P.Z<147. || P.Z>232. || (P.X> -700. && P.X<1270.)) ++Bad;
+    }
+    UE_LOG(LogTemp,Display,TEXT("JC_SHIGU feet=7 triangles=%d invalid=%d collision=%d"),
+        Rock.S.ProcIndexBuffer.Num()/3,Bad,int(Fixed.GetCollisionEnabled()));
+#endif
+}
+
 // Fixed east walk of the north pavilion. Its original struts run from the
 // post at Z=551 to Y +/-267 at Z=791. Keep clear of the retractable deck.
 void ACourtRunner::InstallTuoliang()
@@ -1576,6 +1658,7 @@ void ACourtRunner::InstallTuoliang()
     Fixed->SetCastShadow(true);
     Fixed->SetMaterial(0,Timber);
     Fixed->SetProcMeshSection(0,South.S);
+    if (JinCiGarden::Variant().Shigu) FitSouthPlinths(*Fixed);
     Fixed->RegisterComponent();
     if (!Fixed->IsRegistered()) return;
     SouthBearing=Fixed;

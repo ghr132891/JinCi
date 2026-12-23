@@ -20,10 +20,13 @@ def plants(log,old):
     sectors=re.findall(r'JC_LINYING patch=(\d+) far=(\d+) anchors=(\d+) invalid=(\d+) collision=(\d+)',log)
     require(len(sectors)==5 and all(s[-2:]==('0','0') for s in sectors),'roots or collision')
     values=tuple(map(int,sectors[0][:3]))
-    require(values==((43340,29804,1924) if old else (48716,33500,2764)),'mesh budget or anchors')
+    roots='-JinCiGenxiStudy' in log and '-JinCiOldGenxi' not in log
+    bank=(52076,35628,2764) if roots else (48716,33500,2764)
+    require(values==((43340,29804,1924) if old else bank),'mesh budget or anchors')
     expected=[] if old else [('0','5880','0'),('1','4620','0')]
     require(re.findall(r'JC_SHIJUE far=(\d+) verts=(\d+) invalid=(\d+)',log)==expected,'frond bounds')
     print('shore',*values)
+    return values[0]
 
 
 def rail(log,side,old):

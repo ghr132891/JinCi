@@ -1169,7 +1169,7 @@ namespace JinCiGarden
         }
 
         // Closed rings share a seam and identical wind weights at the collar.
-        template<bool Close=false>
+        template<bool Close=false,bool Sheathed=false>
         void ReedHead(FVector P,FVector Tip,FVector D,double Size,bool Faded=false)
         {
             FBatch& Out=Layer[Ground];
@@ -1209,17 +1209,26 @@ namespace JinCiGarden
                     for (int32 J=0;J<Sides;++J) Out.Quad(Prev+J,Prev+J+1,Row+J+1,Row+J);
                 Prev=Row;
             };
+            // The thin culm disappears against the flagstones at pond distance.
+            // Carry the green sheath into the collar on both detail levels.
+            const double Neck=Sheathed ? FMath::Min(.91,Width*.65) : .42;
             for (int32 I=0;I<=5;++I)
             {
                 const double T=I*.2;
                 FVector Centre=I==5 ? Tip : P+(Tip-P)*T;
                 if constexpr (Close)
                     Centre+=X*(Size*.028*D.Y*(16.*T*T*(1.-T)*(1.-T)));
-                Ring(Centre,.68-.26*T,0.,1.-.85*T,Dye(Close ? 0x899853 : 0x969559)*float(.47+.65*T),false);
+                if constexpr (Sheathed)
+                {
+                    Centre+=X*(Size*.019*D.Y*4.*T*(1.-T));
+                    const auto Paint=Dye(Faded ? 0xB0934B : 0x9FA842);
+                    Ring(Centre,Neck+.64*(1.-T),.006,1.-.85*T,Paint*float(.54+.64*T),false);
+                }
+                else Ring(Centre,.68-.26*T,0.,1.-.85*T,Dye(Close ? 0x899853 : 0x969559)*float(.47+.65*T),false);
             }
             const auto Husk=Dye(Close ? (D.X>.54 ? 0x89522E : 0x683923) : Faded ? 0xA86B36 : 0x794123);
             Prev=INDEX_NONE;
-            Ring(Tip,.42,-1.,.15,Husk,true);
+            Ring(Tip,Neck,-1.,.15,Husk,true);
             Ring(Tip+Axis*.52,Width*.81,-.76,.144,Husk,true);
             for (int32 I=1;I<=(Close ? 10 : 6);++I)
             {
@@ -1998,7 +2007,7 @@ namespace JinCiGarden
 
         // Dry leaves lie below the moving foliage. Build the stem and blade
         // from their original anchor, without advancing the planting stream.
-        void Fallen(FVector P,FVector D,double Width,FLinearColor C)
+        void Fallen(FVector P,FVector D,double Width,FLinearColor C,double SurfaceZ=0.)
         {
             auto& Out=Layer[Ground];
             ++Out.Litter;
@@ -2008,7 +2017,7 @@ namespace JinCiGarden
             D.Z=0.;
             const FVector S=Side(D).GetSafeNormal();
             const double W=FMath::Min(Width,D.Size()*.254)*(.88+.12*Roll);
-            const FVector Base(P.X,P.Y,.135);
+            const FVector Base(P.X,P.Y,SurfaceZ+.135);
             const auto Dry=C*FLinearColor(.89f,.82f,.74f);
             const FVector End=Base-D*(.17+.052*Roll)-S*(W*.15*Twist);
             const int32 StemBase=Out.Vertex(End-S*.074,Up,Dry*.48f);
@@ -6147,10 +6156,16 @@ namespace JinCiGarden
             for (int J=0;J<3;++J)
                 Bed.AsterLeaf(Root,Rad(Phase+Phyllotaxis*J),Pick(49.,89.),Phase+J);
         }
+        TArray<FVector,TInlineAllocator<32>> Seams;
         if (Variant().Nanpu)
         {
             // Alternate loose shelves above the coping with drooping leaves
             // on the water side. Keep the same gaps at the two stair axes.
+            const bool Support=Variant().Suigan;
+#if !UE_BUILD_SHIPPING
+            int Stalks=0,Detached=0;
+            double Narrowest=10.;
+#endif
             FRandomStream Fringe(137483);
             auto Draw=[&](double A,double B){ return A+(B-A)*Fringe.FRand(); };
             auto& Vertices=Out.Section.ProcVertexBuffer;
@@ -6168,44 +6183,72 @@ namespace JinCiGarden
                 {
                     const bool Lip=J==0;
                     const double T=(J+Draw(.21,.79))/B.Fans;
+                    // The rear edge of the cap meets the flags at Y=-3000.
+                    // Cluster the upright fans there instead of in solid paving.
+                    const bool Joint=Variant().Genxi;
                     const FVector Root(B.X+(2.*T-1.)*B.Radius,
-                        Lip ? Draw(-2989.,-2975.) : Draw(-3054.,-3018.),149.6);
+                        Lip ? Draw(-2989.,-2975.) : Joint ? Draw(-3005.,-2998.) : Draw(-3054.,-3018.),149.6);
                     const double H=B.H*Draw(.74,1.07);
-                    Bed.ApronSoil(Fringe,Root,Draw(14.,24.),Draw(9.,14.),4.,Dye(0x686343),true);
+                    if (Joint) Seams.Add(Root);
+                    Bed.ApronSoil(Fringe,Root,Draw(14.,24.),Draw(9.,14.)*(Joint ? .66 : 1.),
+                        Joint ? 2.65 : 4.,Dye(Joint ? 0x949453 : 0x686343),true);
                     const double Spin=Phase+Phyllotaxis*J;
+                    const bool Seed=B.H>=80. && (!Lip || B.Fans==1);
+                    const auto Axis=Rad(Spin+.32);
                     for (int K=0;K<10;++K)
                     {
                         const auto D=Rad(Spin+K*Phyllotaxis);
                         const bool Hanging=Lip && K>=6;
                         const auto Foot=Root+D*Draw(1.,6.);
                         const double Length=H*Draw(.76,1.08);
-                        const auto Aim=Hanging ?
-                            FVector(D.X*Length*.43,Draw(36.,58.)+Length*.27,-Draw(9.,30.)) :
+                        const bool Sleeve=Support && Seed && K<2;
+                        const auto Aim=Sleeve ?
+                            (Axis*.19+Side(Axis)*(K ? -.143 : .096)+Up*(K ? .88 : 1.035))*H :
+                            Hanging ? FVector(D.X*Length*.43,Draw(36.,58.)+Length*.27,-Draw(9.,30.)) :
                             D*(Length*(.17+.044*K))+Front*(Length*.09)+Up*(Length*(.97-.084*K));
                         const auto Colour=Dye(Hanging && K==9 ? 0xBE8944 :
                             K<3 ? 0xB3BB60 : (K+J)%3 ? 0x728D41 : 0x889342);
                         const int First=Vertices.Num();
-                        Bed.Sedge(Foot,Aim,Draw(1.9,3.26),H*(Hanging ? .19 : .093+.012*K),
+                        Bed.Sedge(Sleeve ? Root+Axis*(K ? -1. : 1.) : Foot,Aim,Draw(1.9,3.26),H*(Hanging ? .19 : .093+.012*K),
                             Colour,Far ? 3 : 6,true);
                         for (int I=First;I<Vertices.Num();++I)
                         {
                             const double U=1.-Vertices[I].UV0.Y;
-                            Vertices[I].UV1={10.+Spin+.19*K,U*U*H*(Hanging ? .018 : .031)};
+                            if (Sleeve)
+                            {
+                                const double Lift=(Vertices[I].Position.Z-Root.Z)/(H*1.31);
+                                Vertices[I].UV1={10.+Spin+.14,Lift*Lift*H*.028};
+                            }
+                            else Vertices[I].UV1={10.+Spin+.19*K,U*U*H*(Hanging ? .018 : .031)};
                         }
                     }
-                    if (B.H<80. || (Lip && B.Fans>1)) continue;
-                    const auto D=Rad(Spin+.32);
+                    if (!Seed) continue;
+                    const auto D=Axis;
                     const auto Tip=Root+(Up*1.10+D*.19)*H;
                     const int First=Vertices.Num();
-                    Bed.ReedHead<false>(Root,Tip,D,H,J==2);
+                    if (Support) Bed.ReedHead<false,true>(Root,Tip,D,H,J==2);
+                    else Bed.ReedHead<false>(Root,Tip,D,H,J==2);
                     for (int I=First;I<Vertices.Num();++I)
                     {
                         const double U=FMath::Clamp((Vertices[I].Position.Z-Root.Z)/(H*1.31),0.,1.);
                         Vertices[I].UV1={10.+Spin+.14,U*U*H*.028};
                     }
+#if !UE_BUILD_SHIPPING
+                    ++Stalks;
+                    // Six octagonal stem rings, each with a UV seam.
+                    for (int K=0;K<=8;++K)
+                    {
+                        const auto& A=Vertices[First+5*9+K];
+                        const auto& C=Vertices[First+6*9+K];
+                        Narrowest=FMath::Min(Narrowest,(A.Position-Tip).Size());
+                        if (!A.Position.Equals(C.Position,.001) || !A.UV1.Equals(C.UV1,.001)) ++Detached;
+                    }
+#endif
                 }
             }
 #if !UE_BUILD_SHIPPING
+            UE_LOG(LogTemp,Display,TEXT("JC_SUIGAN far=%d stalks=%d detached=%d neck=%.3f"),
+                int(Far),Stalks,Detached,Narrowest);
             UE_LOG(LogTemp,Display,TEXT("JC_NANPU far=%d heads=%d tris=%d"),int(Far),
                 int(Out.Heads),Out.Section.ProcIndexBuffer.Num()/3);
 #endif
@@ -6285,6 +6328,64 @@ namespace JinCiGarden
                     P.Z<40. || P.Z>185. || P.Y< -3020. || P.Y> -2890.) ++Bad;
             }
             UE_LOG(LogTemp,Display,TEXT("JC_SHIJUE far=%d verts=%d invalid=%d"),int(Far),V.Num()-FirstFrond,Bad);
+#endif
+        }
+        if (!Seams.IsEmpty())
+        {
+            // Work in the existing, collision-free bank section. Share all
+            // anchors and the larger curled leaf across both detail levels.
+            FRandomStream Silt(382573);
+            auto Range=[&](double A,double B){ return A+(B-A)*Silt.FRand(); };
+#if !UE_BUILD_SHIPPING
+            const int Start=Out.Section.ProcVertexBuffer.Num(),Before=Out.Section.ProcIndexBuffer.Num();
+#endif
+            for (const auto& P:Seams)
+            {
+                const double Sign=Range(-1.,1.)<0. ? -1. : 1.;
+                const bool Cap=P.Y> -2990.;
+                // The visible flags stand three centimetres above the collision
+                // plane. Keep the leaves on the flags and bury the shared skirt
+                // where the stone drops to the lower waterside cap.
+                const double Z=Cap ? 150.4 : 153.;
+                const int PadStart=Out.Section.ProcVertexBuffer.Num();
+                // A broad damp lobe, a broken taper and a stone interrupt
+                // the straight line at different distances from each foot.
+                const double Scale=Range(.74,1.24);
+                const FVector Foot(P.X,Cap ? P.Y : P.Y-4.5,Z-.34);
+                Bed.ApronSoil(Silt,Foot+FVector(9.*Sign,-2.,0.),15.*Scale,6.5*Scale,2.6*Scale,
+                    Dye(Cap ? 0x849448 : 0x898043),true);
+                Bed.ApronSoil(Silt,Foot+FVector(-15.*Sign,1.,0.),10.*Scale,4.2*Scale,1.9*Scale,
+                    Dye(0x93A650),true);
+                Bed.ApronSoil(Silt,Foot+FVector(-9.*Sign,-4.,0.),6.3*Scale,4.3*Scale,3.2*Scale,
+                    Dye(Cap ? 0x888D77 : 0x98917E),true,true,Far);
+                if (!Cap)
+                {
+                    auto& V=Out.Section.ProcVertexBuffer;
+                    for (int K=PadStart;K<V.Num();++K)
+                    {
+                        auto& Q=V[K].Position;
+                        Q.Z-=2.6*FMath::SmoothStep(-3004.,-3000.,Q.Y);
+                    }
+                }
+                const double Curl=Range(.18,.92);
+                Bed.Fallen(Foot+FVector(12.*Sign,-7.,0.),FVector(Sign*12.,-Curl*9.,0.),
+                    2.7*Scale,Dye(Cap ? 0xA09044 : 0xB88539),Z);
+                if (!Far)
+                    Bed.Fallen(Foot+FVector(-14.*Sign,-4.,0.),FVector(-Sign*6.,-Curl*10.,0.),
+                        1.6*Scale,Dye(0xAF964B),Z);
+            }
+#if !UE_BUILD_SHIPPING
+            int Bad=0;
+            for (int K=Start;K<Out.Section.ProcVertexBuffer.Num();++K)
+            {
+                const auto& V=Out.Section.ProcVertexBuffer[K];
+                const auto& P=V.Position;
+                if (P.ContainsNaN() || V.Normal.ContainsNaN() || FMath::Abs(P.X)<600. ||
+                    FMath::Abs(P.X)>2900. || P.Y< -3030. || P.Y> -2955. ||
+                    P.Z<148. || P.Z>157. || V.UV1.Y!=0.) ++Bad;
+            }
+            UE_LOG(LogTemp,Display,TEXT("JC_GENXI far=%d roots=%d triangles=%d invalid=%d"),int(Far),
+                Seams.Num(),(Out.Section.ProcIndexBuffer.Num()-Before)/3,Bad);
 #endif
         }
         Mesh=MoveTemp(Out.Section);
