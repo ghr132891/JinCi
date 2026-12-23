@@ -205,6 +205,12 @@
 | 木伶 悬梁影 戏台 | 复核悬索形体和姿态 | `Art/Rafters.md#1.42　千手木伶 · 弦音` `Source/JinCi/MulingPose.h` | 内部，图板另核 |
 | 邑姜 终战 首领 Boss | 区分战斗阶段、造型与动画 | `Design/03-敌人与首领.md#5.3　阶段时序` `Art/Sanctum.md#1.45　邑姜之影 · 澄漪` `Source/JinCi/YiJiangPose.h` | 内部，图板另核 |
 | 关卡 白盒 动线 谜题 水位 | 先核对玩家路径与机关约束，再定位白盒 | `Design/02-关卡与谜题.md#1　总图和玩家动线` `Design/02-关卡与谜题.md#3　机关、水位与三处高差` `Content/Maps/L_FishPond.umap` | 内部 |
+| 铜锈材质 两院风化 拱门石座 铜饰氧化 | 查石座潮线、铜饰、刻纹和漆面的材质图与组件绑定 | `Tools/tongxiu_import.py` `Source/JinCi/TempleWalk.cpp` `Art/Prelude.md#1.279 铜锈 · 两院风化与南院试水` | 内部 |
+| 双杯转向 试水朝向 斜向接近 | 核对南院双杯中点方位与 E 试水、停流提示的交接 | `Source/JinCi/Quanan.h` `Source/JinCi/FirstSteps.cpp` `Prep/UE59/test_quanan.cpp` | 内部 |
+| 铜锈复测 过拱门 沿池试水 | 对照南院键鼠、穿门和材质绑定，检查同路帧耗 | `Tools/tongxiu_check.py` `Prep/UE59/test_tongxiu.py` `Art/Prelude.md#铜锈复测` | 内部 |
+| 台暮 两院石碑 远处拱门 侧院远景 | 查阅两院石碑与拱门的三档几何、材质和回退路径 | `Art/Prelude.md#1.278 台暮 · 水镜台转向与两院远景` `Tools/guihuan_import.py` `Source/JinCi/TempleWalk.cpp` | 内部 |
+| 按住Q 石道转向 水镜台转身 | 核对返程转向条件、放开停转、移动与鼠标优先权 | `Source/JinCi/FirstSteps.cpp` `Source/JinCi/Court.cpp` `Source/JinCi/ArchiveRoute.cpp` | 内部 |
+| 台暮复测 水镜台退行 两院分级 | 对比同一路线的远景、计时和转向后的涉渠结果 | `Tools/taimu_check.py` `Prep/UE59/test_taimu.py` `Art/Prelude.md#台暮复测` | 内部 |
 | 渠畔 第三渠灌木 渠旁根床 | 检查两岸四处折叶、苔土、蕨丛与缓坡净空 | `Art/GardenLife.md#1.277 渠畔 · 灌木根床与第二渠折返` `Source/JinCi/GardenLife.cpp` `Prep/UE59/test_qupan.py` | 内部 |
 | 第二渠重试 渠间石道 转向回路 | 复查侧移回到石道、方向键、距离与原岸退回 | `Source/JinCi/FirstSteps.cpp` `Source/JinCi/TempleWalk.cpp` `Source/JinCi/ArchiveRoute.cpp` | 内部 |
 | 渠畔复测 两岸绕行 第二渠回放 | 比对双侧走位、第二渠重试与山门存档 | `Tools/quanan_study.sh` `Tools/qupan_check.py` `Art/GardenLife.md#渠畔复测` | 内部 |

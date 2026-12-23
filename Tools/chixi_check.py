@@ -11,9 +11,9 @@ from xiyin_check import frames
 from yuyin_check import read_capture
 
 
-def replay(base, name):
+def replay(base, name, *, tongxiu=False):
     log = (base / (name+'.log')).read_text(errors='replace')
-    active = name not in ('before', 'Base01', 'Base04')
+    active = tongxiu or name not in ('before', 'Base01', 'Base04')
     skip = name == 'skip'
     require('LogExit: Exiting.' in log and 'JC_CHIXI_END frames=740 clue=1' in log and
             '-JinCiChixiStudy' in log and ('-JinCiChixiSkip' in log) == skip and
@@ -22,8 +22,9 @@ def replay(base, name):
                           r'JC_SAVE |JC_LOAD |JC_LIUZHAN_STEP ', log), 'wrong route or campaign state')
     inspect_quanan(name, log)
     extra = inspect_chixi(name, log)
+    baseline = 2233206-8460 if tongxiu else 2106156
     require(extra == (8460 if active else 0) and
-            log.count(f'JC_GARDEN_ZONE zone=walk batches=40 triangles={2106156+extra} ready=1') == 1 and
+            log.count(f'JC_GARDEN_ZONE zone=walk batches=40 triangles={baseline+extra} ready=1') == 1 and
             'JC_QUANYI gauges=3 others=6 material=M_LianyaoWater' in log and
             'JC_XILI pools=9 stones=714 triangles=39984 bank=M_XiliBank' in log, 'pond or planting')
     require(log.count('JC_LIANGQUAN_START ') == log.count('JC_LIANGQUAN_STOP ') == int(not skip) and

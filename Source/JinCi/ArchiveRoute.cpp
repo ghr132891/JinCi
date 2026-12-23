@@ -65,12 +65,53 @@ void ACourtRunner::ArchiveStep(APlayerController& PC)
         const bool Retry=FParse::Param(FCommandLine::Get(),TEXT("JinCiMohuiCanal"));
         const bool Second=Retry && FParse::Param(FCommandLine::Get(),TEXT("JinCiQupanCanal"));
         const int Frames=Second ? 1340 : Retry ? 790 : 616;
-        if (I>=Frames) return;
+        const bool Study=Second && FParse::Param(FCommandLine::Get(),TEXT("JinCiTaimuStudy"));
+        const bool Turn=Study && FParse::Param(FCommandLine::Get(),TEXT("JinCiTaimuTurn"));
+        const bool Render=Study && !FParse::Param(FCommandLine::Get(),TEXT("nullrhi")) &&
+            !FParse::Param(FCommandLine::Get(),TEXT("csvGpuStats"));
+        if (I>=Frames)
+        {
+            // After the actual walk, inspect near and distant courtyard details.
+            if (Render && !Turn)
+            {
+                const int At=I-Frames;
+                if (At==0 && PC.GetHUD()) PC.GetHUD()->bShowHUD=false;
+                if (At==0) ArtCamera({-11240,-5600,3770},{-10520,-5600,3780},75);
+                if (At==36) ArtCamera({-14900,-5600,3770},{-10520,-5600,3780},75);
+                if (At==72) ArtCamera({-12650,-7390,3770},{-12650,-7890,3740},75);
+                if (At==108) ArtCamera({-12650,-4930,3770},{-12650,-7890,3740},75);
+                if (At<144 && At%36==32)
+                    FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Yard_%d"),At/36),false,false);
+                if (At==144) FPlatformMisc::RequestExit(false);
+            }
+            return;
+        }
         auto Hold=[&](FKey Key,int Start,int End)
         {
             if (I==Start || I==End)
                 PC.InputKey(FInputKeyEventArgs::CreateSimulated(Key,I==Start ? IE_Pressed : IE_Released,I==Start ? 1.f : 0.f));
         };
+        if (Turn)
+        {
+            // Do not inject a target yaw. Hold, release midway, then finish
+            // using the same keyboard path as the player after F9.
+            Hold(EKeys::Q,4,14);
+            Hold(EKeys::Q,29,86);
+            Hold(EKeys::W,95,583);
+            const auto P=GetActorLocation();
+            const auto* Cue=YardHint(true);
+            UE_LOG(LogTemp,Display,TEXT("JC_TAIMU_TURN i=%d x=%.2f y=%.2f z=%.2f yaw=%.2f pitch=%.2f goal=[%s] tip=[%s]"),
+                I,P.X,P.Y,P.Z,PC.GetControlRotation().Yaw,PC.GetControlRotation().Pitch,*ApproachGoal(),Cue ? Cue : TEXT(""));
+            if (Render && (I==2 || I==21 || I==47 || I==84 || I==230 || I==470 || I==556 || I==612))
+                FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Turn_%d"),I),false,false);
+            if (I==619)
+            {
+                UE_LOG(LogTemp,Display,TEXT("JC_TAIMU_END life=%d lessons=%d pages=%d locked=%d failed=%d"),
+                    int(Spirit.Life),int(Intro.Lessons),Intro.Count(),Locked,int(SaveFailed));
+                FPlatformMisc::RequestExit(false);
+            }
+            return;
+        }
         Hold(EKeys::S,0,360);
         Hold(EKeys::D,4,12);
         const bool Timed=Retry && FParse::Param(FCommandLine::Get(),TEXT("csvGpuStats"));
@@ -110,9 +151,12 @@ void ACourtRunner::ArchiveStep(APlayerController& PC)
         }
         const auto At=GetActorLocation();
         const auto* Tip=YardHint(true);
-        UE_LOG(LogTemp,Display,TEXT("JC_SHIXIA_WALK i=%d x=%.2f y=%.2f z=%.2f yaw=%.1f goal=[%s] tip=[%s]"),
-            I,At.X,At.Y,At.Z,Yaw,*ApproachGoal(),Tip ? Tip : TEXT(""));
-        const bool Capture=Second ?
+        UE_LOG(LogTemp,Display,TEXT("JC_SHIXIA_WALK i=%d x=%.2f y=%.2f z=%.2f yaw=%.1f goal=[%s] tip=[%s] game_frame=%llu"),
+            I,At.X,At.Y,At.Z,Yaw,*ApproachGoal(),Tip ? Tip : TEXT(""),static_cast<unsigned long long>(GFrameCounter));
+        const bool Capture=Study ?
+            (I==10 || I==60 || I==120 || I==180 || I==230 || I==280 || I==340 || I==366 ||
+             I==380 || I==398 || I==420 || I==583 || I==924 || I==1308) :
+            Second ?
             (I==490 || I==556 || I==583 || I==675 || I==705 || I==775 || I==811 || I==835 || I==866 ||
              I==894 || (I>=908 && I<=934 && I%2==0) || I==958 || I==993 || I==1059 || I==1104 ||
              I==1144 || I==1172 || I==1195 || I==1225 || I==1261 || I==1308 || I==1339) :
@@ -125,7 +169,7 @@ void ACourtRunner::ArchiveStep(APlayerController& PC)
         if (I+1==Frames)
         {
             UE_LOG(LogTemp,Display,TEXT("JC_SHIXIA_END frames=%d life=100 pages=2 lessons=3"),I+1);
-            if (!Timed) FPlatformMisc::RequestExit(false);
+            if (!Timed && !Render) FPlatformMisc::RequestExit(false);
         }
         return;
     }

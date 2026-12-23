@@ -23,7 +23,7 @@ def walk(base, name):
     return data, log
 
 
-def canal_data(base, name, *, active, count):
+def canal_records(base, name, *, active, finish):
     write, resume = [(base/f'{name}-{phase}.log').read_text(errors='replace') for phase in ('Write', 'Resume')]
     for log in (write, resume):
         require('LogExit: Exiting.' in log and '-JinCiShixiaCanal' in log and
@@ -33,7 +33,7 @@ def canal_data(base, name, *, active, count):
         inspect_shixia(name, log, active=active)
     require('JC_HANAN_WRITE manual=1 auto=2' in write and
             'JC_HANAN_RESUME manual=1 auto=2 lessons=3 retry=1 canal=1' in resume and
-            f'JC_SHIXIA_END frames={count} life=100 pages=2 lessons=3' in resume, 'missing progress')
+            finish in resume, 'missing progress')
     records = list((base/name/'Saved/SaveGames').glob('*.sav'))
     require(len(records) == 3 and len({p.stem[:-2] for p in records}) == 1, 'unexpected slots')
     data = {}
@@ -51,6 +51,12 @@ def canal_data(base, name, *, active, count):
             serial(newer) == serial(older)+1 and len({d[33:37] for d in data.values()}) == 1 and
             [(d[2], d[21], d[24]) for d in (data['M'], older, newer)] ==
             [(6, 2, 4), (6, 3, 4), (4, 3, 1)], 'manual slot or west of stage checkpoint')
+    return resume
+
+
+def canal_data(base, name, *, active, count):
+    resume = canal_records(base, name, active=active,
+                           finish=f'JC_SHIXIA_END frames={count} life=100 pages=2 lessons=3')
     rows = re.findall(r'JC_SHIXIA_WALK i=(\d+) x=(-?[\d.]+) y=(-?[\d.]+) z=(-?[\d.]+) yaw=(-?[\d.]+) '
                       r'goal=\[([^\]]+)\] tip=\[([^\]]*)\]', resume)
     trail = np.array([r[:5] for r in rows], float)

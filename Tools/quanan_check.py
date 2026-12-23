@@ -11,9 +11,9 @@ from xiyin_check import frames
 from yuyin_check import read_capture
 
 
-def replay(base, name):
+def replay(base, name, *, tongxiu=False):
     log = (base / (name+'.log')).read_text(errors='replace')
-    active = name not in ('before', 'Base01', 'Base04')
+    active = tongxiu or name not in ('before', 'Base01', 'Base04')
     mirror = name == 'mirror'
     hold = name != 'tap'
     turn = name == 'turn'

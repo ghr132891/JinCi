@@ -245,6 +245,27 @@ FString ACourtRunner::PaperTip() const
     return Relock ? TEXT("按 F 重新锁定，接着试印") : River::Tips[Step];
 }
 
+bool ACourtRunner::CanFaceThirdChannel() const
+{
+    if (!JinCiGarden::Variant().Taimu || !WalkIn || !WalkIn->Visit.Active || !WalkIn->Visit.Gateward ||
+        !WalkIn->HasChannels() || Pad.UsingPad || Locked>=0 || !Spirit.Ready() || Reading ||
+        Intro.Warning>0 || !GetCharacterMovement()->IsMovingOnGround() || GetVelocity().SizeSquared2D()>=100.)
+        return false;
+    const FVector At=GetActorLocation();
+    return At.X>=-23600. && At.X<=-20100. && FMath::Abs(At.Y)<=135. && At.Z>=3660. && At.Z<=3750.;
+}
+
+bool ACourtRunner::TurningToThirdChannel() const
+{
+    const auto* PC=Cast<APlayerController>(Controller);
+    if (!PC || !PC->IsInputKeyDown(EKeys::Q) || !CanFaceThirdChannel() ||
+        PC->IsInputKeyDown(EKeys::W) || PC->IsInputKeyDown(EKeys::S) ||
+        PC->IsInputKeyDown(EKeys::A) || PC->IsInputKeyDown(EKeys::D)) return false;
+    float X,Y;
+    PC->GetInputMouseDelta(X,Y);
+    return X==0.f && Y==0.f && FMath::Abs(FRotator::NormalizeAxis(180.-PC->GetControlRotation().Yaw))>.01;
+}
+
 const TCHAR* ACourtRunner::YardHint(bool Detail) const
 {
     if (!WalkIn) return nullptr;
@@ -272,6 +293,9 @@ const TCHAR* ACourtRunner::YardHint(bool Detail) const
         {
             if (At.X>=-20100. && Intro.Hint()!=4 && FVector::Dist2D(At,River::Paper)<780.)
                 return TEXT("可在纸偶前试印，或沿石道去第三渠");
+            if (TurningToThirdChannel()) return TEXT("对准后按 W 沿两列石灯之间的石道前行");
+            if (CanFaceThirdChannel() && FMath::Abs(FRotator::NormalizeAxis(GetControlRotation().Yaw-180.))>1.)
+                return TEXT("按住 Q 面向第三渠，松开即可停转");
             return TEXT("沿两列石灯之间的石道走向第三渠");
         }
         if (Back.Path==Xianbian::Leg::Channels) return At.X< -20100. ?
@@ -342,6 +366,12 @@ const TCHAR* ACourtRunner::YardHint(bool Detail) const
         return Detail ? TEXT("走近铜杯后按 E 试水    ·    也可沿院墙继续前行") :
             TEXT("可到石案旁试引泉水");
     case YardCue::TryCups:
+        if (!Detail && !Pad.UsingPad && JinCiGarden::Variant().Tongxiu)
+        {
+            const FVector Delta=WalkIn->MeasureOrigin()-At;
+            const int Side=Quanan::CupSide(Delta.X,Delta.Y,GetControlRotation().Yaw);
+            if (Side) return Side<0 ? TEXT("向左转看双杯  ·  按 E 试水") : TEXT("向右转看双杯  ·  按 E 试水");
+        }
         return Detail ? TEXT("沿院墙也可直接前往另一侧院门") : TEXT("试一试，泉流何时停止？");
     case YardCue::Pouring:
         return Detail ? TEXT("引泉中，请观察两杯水位") : TEXT("观察两杯的水位变化");
@@ -364,6 +394,7 @@ FString ACourtRunner::ApproachGoal() const
     const auto At=GetActorLocation();
     static constexpr const TCHAR* Keys[]={TEXT("W"),TEXT("W+D"),TEXT("D"),TEXT("S+D"),
         TEXT("S"),TEXT("S+A"),TEXT("A"),TEXT("W+A")};
+    if (TurningToThirdChannel()) return TEXT("正在转向第三渠  ·  松开 Q 停转");
     // Pass starts just above the ground. Do not flash the entrance cue
     // while the returning runner settles onto the paving.
     if (WalkIn && WalkIn->Visit.Active && !Pad.UsingPad && At.Z>=3660. && At.Z<=3750.)

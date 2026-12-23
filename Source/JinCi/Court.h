@@ -310,6 +310,8 @@ private:
     void WalkTest(float Dt);
     bool VerifyPriorJournals() const;
     bool PractisingOnReturn() const;
+    bool CanFaceThirdChannel() const;
+    bool TurningToThirdChannel() const;
     FString PaperTip() const;
     const TCHAR* YardHint(bool Detail) const;
     FString ApproachGoal() const;

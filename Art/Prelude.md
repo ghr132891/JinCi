@@ -8,6 +8,77 @@
 | `/Game/Prelude/SM_Rubbing` | 54.87 × 91.72 × 86 | 9,926 | 4 |
 | `/Game/Prelude/SM_Cypress` | 987.50 × 881.05 × 1600 | 6,984 | 2 |
 
+## 1.279 铜锈 · 两院风化与南院试水
+
+石座下缘、嵌铜包边与刻纹原有的颜色来自模型顶点，粗糙度固定。新材质沿用[两院网格](#1278-台暮--水镜台转向与两院远景)及庭院石灰岩纹理。四座碑和一座拱门在运行时按材质名称替换，两个模型的槽位顺序不同。灯笼丝绸、发光嵌线与水滴图案的亮色嵌件沿用原材质。原始网格、角色身上的同名材质、地宫和杯体不变。
+
+| 表面 | 随环境变化的细节 |
+| --- | --- |
+| 石座 | 贴近地面 2 至 62 厘米的范围内逐渐减弱潮痕，凹处偏暗、粗糙，潮湿处略有反光 |
+| 铜饰 | 斑驳区域降低金属度并增加粗糙度，局部保留暖色金属反光 |
+| 刻纹 | 根据浅坑、纵向雨迹和高度调整明度及氧化色，保留源模型的水纹色差 |
+| 漆面 | 局部增大粗糙度，磨损最重处略露出褐色底层 |
+
+材质只用于静止建筑。世界坐标按厘米投影，两次采样 `T_Limestone_C`，一次采样 `T_Limestone_N`。石纹、雨迹在切换远近网格时仍留在原位置。三块碑共用纹样和几何，旧化随所在位置变化。没有新增纹理、网格分区、碰撞或阴影代理。四种材质中任一缺失或槽名不匹配时，该组件保留整套旧材质。开发版加 `-JinCiOldTongxiu` 可回到台暮版本。
+
+### 铜锈复测
+
+在 UE 5.9 项目 Python 命令行使用 `Tools/tongxiu_import.py`，默认只读。首次增加 `-JinCiTongxiuApply` 仅创建缺失材质。检查两种网格的原始材质、实例化开关、着色代码和纹理引用，再由新进程复查。使用 `bash Tools/jinci.sh build` 构建后，逐项串行运行以下命令。每个模式使用不同的新目录名，检查脚本沿用项目已有 NumPy 与 Pillow 环境。
+
+```sh
+bash Tools/quanan_study.sh --tongxiu ReviewKeys keys
+python3 -B Tools/tongxiu_check.py Saved/Tongxiu/ReviewKeys keys
+bash Tools/quanan_study.sh --tongxiu ReviewCups views
+python3 -B Tools/tongxiu_check.py Saved/Tongxiu/ReviewCups views
+bash Tools/quanan_study.sh --tongxiu ReviewCanal canal
+python3 -B Tools/tongxiu_check.py Saved/Tongxiu/ReviewCanal canal
+bash Tools/quanan_study.sh --tongxiu ReviewPools pools
+python3 -B Tools/tongxiu_check.py Saved/Tongxiu/ReviewPools pools
+bash Tools/quanan_study.sh --tongxiu ReviewTime timing
+python3 -B Tools/tongxiu_check.py Saved/Tongxiu/ReviewTime timing
+```
+
+试水回放从斜向和正面走到案前，用模拟鼠标对正双杯。检查 400 帧中的方位提示、E 交互、俯看退出和两次停流。沿池回放从石案经过三座量泉池，穿过拱门返回石道，另查跳过试水的路径。计时按旧、新、新、旧顺序，无截图。返程回放另用隔离存档，核对第三渠、第二渠和四个建筑机位。
+
+## 1.278 台暮 · 水镜台转向与两院远景
+
+从水镜台倒退至第三渠时，玩家仍能望见台门和两侧回廊。沿用[镜廊的取景依据](#1265-镜廊--沿池回水镜台)，保留台门、回廊与树冠轮廓。两院的四座石碑和一座拱门原先只有近景模型。远处看不清的凿痕、倒角和石缝也要参与网格处理。
+
+[前院专用副本生成脚本](../Tools/guihuan_import.py)复用 Grotto 下的原网格。近景保留原模型，另外两档按投影尺寸切换。保留材质槽、分区、碰撞与投影设置。由[前院关卡](../Source/JinCi/TempleWalk.cpp)单独加载，检测不到副本或网格档数、材质槽数不符时回到原模型。主庭院、地宫和原始资产未改动。
+
+| 网格 | 近、中、远三角面数 | 中、远档屏幕尺寸 | 材质槽 |
+| --- | --- | --- | --- |
+| [石碑](../Content/Taimu/SM_TaimuStele.uasset) | 26,764、14,452、5,888 | 0.36、0.16 | 5 |
+| [拱门](../Content/Taimu/SM_TaimuArch.uasset) | 61,856、29,072、10,516 | 0.32、0.145 | 7 |
+
+五个实例全部采用远档时共 34,068 面，全部采用近档时为 168,912 面。这里按模型与实例数计算，实际提交给 GPU 的面数取决于相机、遮挡、阴影与 UE 分级选择。
+
+回程时，站在水镜台西侧至两列石灯末端之间，距中轴不超过 1.35 米，按住 Q 会以每秒最多 240 度转向第三渠。保留俯仰角，松开即停。转向期间目标栏暂时收起方向键提示。锁定、移动、练习预警或鼠标调整视角时不主动转向。没有新增存档字段。开发版 `-JinCiOldTaimu` 可同时回看原网格和原操作。
+
+UE 5.9 Mac Development，1280×800。退行与转向分开测试。旧版和新版各取 14 张路线画面、4 张两院固定机位画面，比较第 128–674 行的 RGB 平均绝对变化。四个固定机位中，差值超过 12 级的像素最多占 0.020%。另行模拟按住 Q，转到 40 度后松开，保持朝向，再次按住后停在 180 度，俯仰角保持在负 16 度。按 W 过第三渠后提示前往第二渠。
+
+退行段取第 10–359 帧。每组按旧、新、新、旧复走。第一组 GPU 中位数依次为 23.19、28.26、23.41、22.59 毫秒，第二组为 20.50、20.36、20.28、20.87 毫秒。第二组全程第 10–1327 帧的帧时间第 95 百分位为 21.51、21.29、21.25、22.15 毫秒。网格远档面数减少，当前数据不足以说明实机帧率稳定提高。未达到稳定每秒 60 帧，未测打包版。
+
+### 台暮复测
+
+在工程目录关闭编辑器后执行。UE 5.9 会读回副本，核对三档面数、阈值、材质引用和分区顺序。仅在首次生成缺失副本时加 `-JinCiTaimuApply`。检查脚本需要 NumPy 和 Pillow。
+
+```sh
+E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+  -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail -JinCiTaimu \
+  -run=pythonscript -script="$PWD/Tools/guihuan_import.py" \
+  -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+bash Tools/jinci.sh build
+tag="Stage$(date +%Y%m%d%H%M%S)"
+for mode in archive canal timing; do
+    bash Tools/quanan_study.sh --taimu "${tag}_$mode" "$mode" || break
+    python3 -B Tools/taimu_check.py "Saved/Taimu/${tag}_$mode" "$mode" || break
+done
+```
+
+`archive` 先重走两组 1,340 帧退行路线，另用 620 帧检查 Q 的按下、松开、再次按下和 W 过渠。`canal` 另存路线和转向关键帧，两组退行路线结束后各拍四张侧院固定机位。`timing` 独立运行旧、新、新、旧四组，不截图、不使用 Q 转向。只比较同一条路和相同的相机轨迹。
+
 ## 1.265 镜廊 · 沿池回水镜台
 
 从献殿返回，面向水镜台时，柏树和池岸回廊在两侧形成纵深。沿用[云匾的晋祠参考与关卡取舍](#1182-云匾--山门与水镜台)，保留戏台的重檐轮廓、斗拱色带及廊下阴影。两座长池与纸面位置沿用游戏动线。

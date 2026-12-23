@@ -24,6 +24,16 @@ namespace JinCi::Quanan
         return {Key,Ahead-std::sqrt(430.*430.-Across*Across),0.};
     }
 
+    // A sideways approach can leave a cup out of view even within reach.
+    // Look towards the midpoint, never steer or gate the interaction.
+    inline int CupSide(double DX,double DY,double Yaw)
+    {
+        if (DX*DX+DY*DY<1. || DX*DX+DY*DY>=Reach*Reach) return 0;
+        const double Turn=std::remainder(std::atan2(DY,DX)*57.29577951308232-Yaw,360.);
+        if (std::abs(Turn)<35.) return 0;
+        return Turn>0. || Turn<=-179.99 ? 1 : -1;
+    }
+
     struct Profile { double Height,Radial,Edge,Foam; };
     // A localized depression and a raised ring at the foot of the falling
     // water. The derivative in each radial coordinate also tilts the normal.

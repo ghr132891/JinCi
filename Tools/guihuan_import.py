@@ -2,11 +2,14 @@
 import unreal as u
 
 args = u.SystemLibrary.get_command_line().lower().split()
-edition = 'Jinglang' if '-jincijinglang' in args else 'Guihuan'
+edition = 'Taimu' if '-jincitaimu' in args else 'Jinglang' if '-jincijinglang' in args else 'Guihuan'
 apply = f'-jinci{edition.lower()}apply' in args
 lib = u.EditorAssetLibrary
 ed = u.get_default_object(u.StaticMeshEditorSubsystem)
 specs = (
+    ('Arch', 'Arch', (.32, .145), (.47, .17)),
+    ('Stele', 'Stele', (.36, .16), (.54, .22)),
+) if edition == 'Taimu' else (
     ('Eaves', 'ShengMu_Eaves', (.47, .30), (.52, .28)),
     ('Gallery', 'North_Gallery', (.48, .25), (.56, .32)),
 ) if edition == 'Jinglang' else (
@@ -19,9 +22,11 @@ specs = (
 
 def build(label, original, sizes, ratios):
     path = f'/Game/{edition}/SM_{edition}{label}'
-    source_path = '/Game/Detail/Geometry/SM_' + original
+    source_path = ('/Game/Grotto/SM_' if edition == 'Taimu' else '/Game/Detail/Geometry/SM_') + original
     source = u.load_asset(source_path)
     assert source and ed.get_lod_count(source) == 1, source_path
+    if edition == 'Taimu':
+        u.log(f'JC_TAIMU_SOURCE name={label} materials={len(source.static_materials)}')
     fresh = not lib.does_asset_exist(path)
     if fresh:
         assert apply, path

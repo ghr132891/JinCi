@@ -487,6 +487,38 @@ namespace WalkGarden
     enum Form { Block, RoundPost, Bead, Roof, Eaves, Shades, Colonnade, Pagoda, Pavilion,
                 Doors, Lamp, Vessel, Inscription, TunnelArch, ShapeCount, CopingTile=ShapeCount };
     enum Tint { Bank, Chalk, SlateTrim, Cedar, Planks, Scroll, Brass, InlaidJade, Ink, Flame, Spring, Native, CourtStone, Limewash, WornBrass, InkStone, TintCount };
+    // The arch and steles share finishes but have different material orders.
+    // Keep the source set intact if a slot or a replacement is missing.
+    static void WeatherCourt(UInstancedStaticMeshComponent& Mesh)
+    {
+        struct FFinish { const TCHAR* Source; const TCHAR* Path; };
+        static constexpr FFinish Finishes[]={
+            {TEXT("M_Ritual_Stone"),TEXT("/Game/Tongxiu/M_TongxiuStone.M_TongxiuStone")},
+            {TEXT("M_Pilgrim_Bronze"),TEXT("/Game/Tongxiu/M_TongxiuBronze.M_TongxiuBronze")},
+            {TEXT("M_Ritual_Carving"),TEXT("/Game/Tongxiu/M_TongxiuCarving.M_TongxiuCarving")},
+            {TEXT("M_Pilgrim_Lacquer"),TEXT("/Game/Tongxiu/M_TongxiuLacquer.M_TongxiuLacquer")}
+        };
+        int32 Slots[UE_ARRAY_COUNT(Finishes)];
+        UMaterialInterface* Materials[UE_ARRAY_COUNT(Finishes)];
+        for (int32 I=0;I<int32(UE_ARRAY_COUNT(Finishes));++I)
+        {
+            Slots[I]=INDEX_NONE;
+            for (int32 S=0;S<Mesh.GetNumMaterials();++S)
+                if (GetNameSafe(Mesh.GetMaterial(S))==Finishes[I].Source) { Slots[I]=S; break; }
+            if (Slots[I]==INDEX_NONE) return;
+            Materials[I]=LoadObject<UMaterialInterface>(nullptr,Finishes[I].Path,nullptr,LOAD_NoWarn);
+            if (!Materials[I]) return;
+        }
+        for (int32 I=0;I<int32(UE_ARRAY_COUNT(Finishes));++I)
+            Mesh.SetMaterial(Slots[I],Materials[I]);
+#if !UE_BUILD_SHIPPING
+        UE_LOG(LogTemp,Display,TEXT("JC_TONGXIU mesh=%s stone=%s bronze=%s carving=%s lacquer=%s"),
+            *GetNameSafe(Mesh.GetStaticMesh()),*GetNameSafe(Mesh.GetMaterial(Slots[0])),
+            *GetNameSafe(Mesh.GetMaterial(Slots[1])),*GetNameSafe(Mesh.GetMaterial(Slots[2])),
+            *GetNameSafe(Mesh.GetMaterial(Slots[3])));
+#endif
+    }
+
     constexpr int WalkBatchCount=(int(CopingTile)+1)*int(TintCount);
     const FVector Base(0,0,3600);
 }
@@ -510,6 +542,18 @@ ATempleWalk::ATempleWalk()
         if (JinCiGarden::Variant().Guihuan && !IsRunningCommandlet())
         {
             const int Type=Shapes.Num();
+            if (JinCiGarden::Variant().Taimu && (Type==WalkGarden::Inscription || Type==WalkGarden::TunnelArch))
+            {
+                const bool Arch=Type==WalkGarden::TunnelArch;
+                const TCHAR* Copy=Arch ? TEXT("/Game/Taimu/SM_TaimuArch.SM_TaimuArch") :
+                    TEXT("/Game/Taimu/SM_TaimuStele.SM_TaimuStele");
+                if (auto* Tiered=LoadObject<UStaticMesh>(nullptr,Copy,nullptr,LOAD_NoWarn);
+                    Tiered && Tiered->GetStaticMaterials().Num()==(Arch ? 7 : 5) && Tiered->GetNumLODs()==3)
+                {
+                    Shapes.Add(Tiered);
+                    continue;
+                }
+            }
             const bool Jinglang=JinCiGarden::Variant().Jinglang;
             const TCHAR* Path=Jinglang && Type==WalkGarden::Eaves ? TEXT("/Game/Jinglang/SM_JinglangEaves.SM_JinglangEaves") :
                 Jinglang && Type==WalkGarden::Colonnade ? TEXT("/Game/Jinglang/SM_JinglangGallery.SM_JinglangGallery") :
@@ -2166,6 +2210,7 @@ void ATempleWalk::Build()
         else if (I%TintCount==CourtStone) Mesh->SetMaterial(0,CourtMaterial);
         else if (I%TintCount!=Native) Mesh->SetMaterial(0,Surfaces[I%TintCount]);
         if (I/TintCount==Shades) Mesh->SetMaterial(2,Surfaces[Flame]);
+        if (Style.Tongxiu && (Type==Inscription || Type==TunnelArch)) WeatherCourt(*Mesh);
         Mesh->AddInstances(Group,false,false,false);
 #if !UE_BUILD_SHIPPING
         if (I%TintCount==CourtStone)
@@ -2204,6 +2249,10 @@ void ATempleWalk::Build()
         }
         Mesh->RegisterComponent();
 #if !UE_BUILD_SHIPPING
+        if (Type==Inscription || Type==TunnelArch)
+            UE_LOG(LogTemp,Display,TEXT("JC_TAIMU mesh=%s pieces=%d slots=%d lods=%d collision=%d shadow=%d"),
+                *GetNameSafe(Mesh->GetStaticMesh()),Mesh->GetInstanceCount(),Mesh->GetNumMaterials(),
+                Mesh->GetStaticMesh()->GetNumLODs(),int(Mesh->GetCollisionEnabled()),int(Mesh->CastShadow));
         if (Style.Jinglang && (Type==Eaves || Type==Colonnade))
             UE_LOG(LogTemp,Display,TEXT("JC_JINGLANG mesh=%s pieces=%d slots=%d collision=%d shadow=%d"),
                 *GetNameSafe(Mesh->GetStaticMesh()),Mesh->GetInstanceCount(),Mesh->GetNumMaterials(),

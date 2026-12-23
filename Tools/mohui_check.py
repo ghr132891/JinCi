@@ -46,8 +46,15 @@ def timing(base, name, log, *, count=790, sections=None):
     paths = list((base/name/'Saved/Profiling/CSV').glob('Profile*.csv'))
     require(len(paths) == 1 and paths[0].name in log, 'unexpected capture')
     columns, rows = read_capture_file(paths[0], 421+count+49)
-    ticks = re.findall(r'\[\s*(\d+)\]LogTemp: Display: JC_SHIXIA_WALK i=(\d+) ', log)
-    require(len(ticks) == count and all((int(i)+421)%1000 == int(n) for n,i in ticks), 'tick mismatch')
+    # A delayed log flush can stamp several entries with the same prefix.
+    # Prefer the game-thread counter recorded alongside the pose itself.
+    if 'game_frame=' in log or '-JinCiTaimuStudy' in log:
+        stamps = re.findall(r'JC_SHIXIA_WALK i=(\d+) [^\r\n]* game_frame=(\d+)', log)
+        require([(int(i),int(n)) for i,n in stamps] == [(i,i+421) for i in range(count)],
+                'game frame mismatch')
+    else:
+        ticks = re.findall(r'\[\s*(\d+)\]LogTemp: Display: JC_SHIXIA_WALK i=(\d+) ', log)
+        require(len(ticks) == count and all((int(i)+421)%1000 == int(n) for n,i in ticks), 'tick mismatch')
     keys = ['FrameTime', 'GPUTime', 'GPU/Basepass', 'View/PosX', 'View/PosY', 'View/PosZ']
     values = np.array([[float(r[columns.index(k)]) for k in keys] for r in rows[421:421+count]])
     require(np.isfinite(values).all() and values[:, :2].min() > 0, 'incomplete profile')

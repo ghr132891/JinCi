@@ -4842,6 +4842,14 @@ void ACourtRunner::Controls(APlayerController& PC,float Dt)
     else
     {
         const float Frame=FMath::Min(.08f,Dt)*LookSpeed;
+        // Hold to look down the return path. Never redirect a movement key
+        // or compete with a mouse correction, a lock, or a practice wave.
+        if (TurningToThirdChannel())
+        {
+            const double Step=240.*FMath::Min(.05f,Dt);
+            const double Turn=FRotator::NormalizeAxis(180.-Look.Yaw);
+            Look.Yaw+=FMath::Clamp(Turn,-Step,Step);
+        }
         Look.Yaw+=X*.17f*LookSpeed+Pad.Right.X*Frame*182.f;
         const float PitchDelta=(Y*.17f*LookSpeed+Pad.Right.Y*Frame*128.f)*(FlipVertical ? -1.f : 1.f);
         Look.Pitch=FMath::Clamp(FRotator::NormalizeAxis(Look.Pitch)+PitchDelta,-68.f,55.f);
@@ -9254,7 +9262,11 @@ void ACourtRunner::TakeProof(float Dt)
         UE_LOG(LogTemp,Display,TEXT("JC_CHIXI_RUN i=%d x=%.2f y=%.2f z=%.2f yaw=%.2f near=%d tried=%d busy=%d goal=[%s] hint=[%s]"),
             I,P.X,P.Y,P.Z,PC->GetControlRotation().Yaw,int(WalkIn->NearMeasures(P)),int(State.Played),
             int(State.Busy),*ApproachGoal(),YardHint(true) ? YardHint(true) : TEXT(""));
-        if (Shots)
+        const bool Crossing=FParse::Param(FCommandLine::Get(),TEXT("JinCiTongxiuPools"));
+        if (Timed && Crossing)
+            UE_LOG(LogTemp,Display,TEXT("JC_TONGXIU_CLOCK i=%d game_frame=%llu"),I,static_cast<unsigned long long>(GFrameCounter));
+        if (Shots && (!Crossing || I==38 || I==96 || I==150 || I==215 || I==259 || I==280 ||
+                      I==302 || I==319 || I==332 || I==346 || I==362 || I==380 || I==430 || I==590))
             FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Chixi")/
                 FString::Printf(TEXT("Walk_%04d.png"),I),false,false);
         if (I==739)
@@ -9268,6 +9280,7 @@ void ACourtRunner::TakeProof(float Dt)
     {
         static const bool Walk=FParse::Param(FCommandLine::Get(),TEXT("JinCiQuananStudy"));
         static const bool Mirror=Walk && FParse::Param(FCommandLine::Get(),TEXT("JinCiQuananMirror"));
+        static const bool CupLook=Walk && FParse::Param(FCommandLine::Get(),TEXT("JinCiTongxiuLook"));
         static const bool TurnIn=Walk && FParse::Param(FCommandLine::Get(),TEXT("JinCiQuananTurn"));
         static const bool Timed=Walk && FParse::Param(FCommandLine::Get(),TEXT("csvGpuStats"));
         static const bool Pictures=!Walk || (!Timed && !FParse::Param(FCommandLine::Get(),TEXT("nullrhi")));
@@ -9311,7 +9324,13 @@ void ACourtRunner::TakeProof(float Dt)
                         PC->InputKey(FInputKeyEventArgs::CreateSimulated(Key,Down ? IE_Pressed : IE_Released,Down ? 1.f : 0.f));
                     }
                 }
-                if (!TurnIn && Frame>=-26)
+                if (CupLook && !TurnIn && Frame==-26 && PC->PlayerInput)
+                {
+                    const float Gain=.17f*LookSpeed*PC->PlayerInput->GetMouseSensitivityX();
+                    if (Gain>0.f)
+                        PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::MouseX,IE_Axis,(Mirror ? 44.f : -44.f)/Gain,1));
+                }
+                if (!CupLook && !TurnIn && Frame>=-26)
                 {
                     const double Alpha=FMath::SmoothStep(-26.,-4.,double(Frame));
                     PC->SetControlRotation(FRotator(-15,FMath::Lerp(Mirror ? -134. : -46.,-90.,Alpha),0.));
@@ -9322,7 +9341,8 @@ void ACourtRunner::TakeProof(float Dt)
             UE_LOG(LogTemp,Display,TEXT("JC_QUANAN_RUN i=%d x=%.2f y=%.2f z=%.2f yaw=%.2f near=%d big=%.2f small=%.2f goal=[%s] prompt=[%s]"),
                 Frame+75,P.X,P.Y,P.Z,PC->GetControlRotation().Yaw,int(WalkIn->NearMeasures(P)),
                 State.Large,State.Small,*ApproachGoal(),*Prompt());
-            if (Pictures)
+            if (Pictures && (!CupLook || Frame==-45 || Frame==-31 || Frame==-17 || Frame==20 ||
+                             Frame==114 || Frame==178 || Frame==314))
                 FScreenshotRequest::RequestScreenshot(Folder/FString::Printf(TEXT("Walk_%04d.png"),Frame+75),false,false);
         }
         if (!Walk && Frame==30) FScreenshotRequest::RequestScreenshot(Folder/TEXT("Play.png"),false,false);
@@ -10352,7 +10372,7 @@ void ACourtRunner::TakeProof(float Dt)
     StageTime+=Dt;
     // Include the cast within one idle slot. Two full breathing periods
     // elapse before the original eye-level portraits.
-    const float Wait=Stage==134 ? .45f : Stage==94 ? 1.32f : Stage==95 ? .19f : Stage==128 ? .68f : Stage==120 ? .9f : Stage==0 ? 6.f : Stage==5 ? 2.6f : Stage==31 ? .33f : Stage==32 ? 1.f : Stage==9 ? .93f : (Stage==10 || Stage==26) ? .19f : 1.5f;
+    const float Wait=Stage==219 ? .10f : Stage==134 ? .45f : Stage==94 ? 1.32f : Stage==95 ? .19f : Stage==128 ? .68f : Stage==120 ? .9f : Stage==0 ? 6.f : Stage==5 ? 2.6f : Stage==31 ? .33f : Stage==32 ? 1.f : Stage==9 ? .93f : (Stage==10 || Stage==26) ? .19f : 1.5f;
     if (StageTime<Wait) return;
     StageTime=0;
     auto Shot=[](FString Name) {
@@ -10518,6 +10538,12 @@ void ACourtRunner::TakeProof(float Dt)
     case 57:
         Place({-20110,-68,3695},12,-9);
         Locked=23;
+        // Let the lesson observe lock-on before the strike. Under load
+        // the first combat update can already include the seal impact.
+        Stage=219;
+        break;
+    case 219:
+        Stage=58;
         BeginMotion(MoveKind::Seal,FVector::ZeroVector);
         break;
     case 58: Shot(TEXT("JinCi_Paper")); break;
@@ -11205,7 +11231,13 @@ void ACourtHUD::DrawHUD()
     }
     if (R->WalkIn)
     {
-        const bool Lesson=FVector::Dist2D(At,River::Paper)<780;
+        // Leave a live practice wave alone. While heading back, don't ask
+        // the player to turn back to a puppet they just turned away from.
+        const bool Returning=JinCiGarden::Variant().Taimu && !R->Pad.UsingPad &&
+            R->WalkIn->Visit.Active && R->WalkIn->Visit.Gateward && R->Locked<0 && Book.Warning<=0;
+        const bool Lesson=FVector::Dist2D(At,River::Paper)<780 && !(Returning &&
+            (R->TurningToThirdChannel() || FVector::DotProduct(R->GetControlRotation().Vector().GetSafeNormal2D(),
+                                                             River::Paper-At)<=0.));
         if (Lesson)
         {
             // Keep the stage plaque and the timing rings unobstructed. The

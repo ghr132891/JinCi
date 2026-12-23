@@ -80,6 +80,27 @@ def inspect_baiwan(name, text):
     return 44148
 
 
+def inspect_tongxiu(name, text, *, active=True):
+    count = text.count('JC_TEMPLE_WALK pieces=')
+    materials = 'stone=M_TongxiuStone bronze=M_TongxiuBronze carving=M_TongxiuCarving lacquer=M_TongxiuLacquer'
+    expected = [f'SM_Taimu{shape} {materials}' for shape in ('Stele', 'Arch')]
+    require(count and ('-JinCiOldTongxiu' in text) != active and
+            re.findall(r'JC_TONGXIU mesh=([^\r\n]+)', text) == (expected*count if active else []) and
+            not re.search(r'Failed to compile Material|Error compiling shader|Failed to load .*Tongxiu', text),
+            f'{name} 两院石座、铜饰、刻纹或漆面异常')
+
+
+def inspect_taimu(name, text, *, active=True):
+    count = text.count('JC_TEMPLE_WALK pieces=')
+    stem, lods = ('SM_Taimu', 3) if active else ('SM_', 1)
+    shapes = [('Stele', 4, 5), ('Arch', 1, 7)]
+    expected = [f'{stem}{shape} pieces={n} slots={slots} lods={lods} collision=0 shadow=1'
+                for shape, n, slots in shapes]
+    require(count and ('-JinCiOldTaimu' in text) != active and
+            re.findall(r'JC_TAIMU mesh=([^\r\n]+)', text) == expected*count,
+            f'{name} 两院石碑或拱门的网格、材质槽、投影或碰撞异常')
+
+
 def inspect_qupan(name, text, *, active=None):
     count = text.count('JC_QUPAN ')
     if active is False or (active is None and not count):
@@ -1492,6 +1513,8 @@ def main(*, scene_only=False, yinlin=False):
         inspect_shixia(name, log)
         inspect_mohui(name, log)
         inspect_qupan(name, log, active=True)
+        inspect_taimu(name, log)
+        inspect_tongxiu(name, log)
         require(inspect_chixi(name, log) == 8460, f"{name} 缺少南院池缝地被")
         steps=re.findall(r"JC_LIUZHAN_STEP key=(\d) large=(\d) small=(\d) solved=(\d)",log)
         require([''.join(step) for step in steps]==['1500','5230','4200','5020','1520','5431'],

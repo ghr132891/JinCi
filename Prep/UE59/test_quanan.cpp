@@ -11,6 +11,10 @@ int main()
     assert(std::abs(Approach(0.,-1034.,-70.).Turn+20.)<.01);
     assert(Approach(0.,-474.,0.).Key<0 && Approach(0.,-474.,0.).Turn==0.);
     assert(Approach(351.,-1034.,0.).Key<0 && Approach(0.,-1951.,0.).Key<0);
+    assert(CupSide(0.,-420.,-46.)==-1 && CupSide(0.,-420.,-134.)==1);
+    assert(CupSide(0.,-420.,-90.)==0 && CupSide(0.,-420.,-56.)==0);
+    assert(CupSide(-390.,1.,-179.)==0 && CupSide(0.,-400.,90.)==1);
+    assert(CupSide(0.,0.,90.)==0 && CupSide(0.,-475.,0.)==0);
     int Count=0;
     for (int X=-350;X<=350;X+=25)
     for (int Y=-1950;Y<=-280;Y+=25)

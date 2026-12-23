@@ -12,8 +12,8 @@ COUNT = 1340
 SECTIONS = [('walk', 10, 1328), ('stage', 10, 360), ('banks', 780, 1069), ('cross', 1070, 1328)]
 
 
-def route(base, name):
-    current = name in ('current', 'south', 'New02', 'New03')
+def route(base, name, *, inherited=False):
+    current = inherited or name in ('current', 'south', 'New02', 'New03')
     south = name.startswith('south')
     data, rows, log = third_channel(base, name, current=True, count=COUNT)
     write = (base/f'{name}-Write.log').read_text(errors='replace')

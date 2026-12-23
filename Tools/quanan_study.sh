@@ -7,10 +7,20 @@ folder=Guanquan
 capture=520
 limit=22
 edition=
-if [[ ${1:-} == --mohui || ${1:-} == --qupan ]]; then
+if [[ ${1:-} == --tongxiu ]]; then
+    edition=Tongxiu
+    shift
+    case "${2:-}" in
+        canal) study=Hanan ;;
+        pools|timing) study=Chixi; folder=Chixi; capture=800; limit=30 ;;
+        views|keys) study=Quanan ;;
+        *) exit 2 ;;
+    esac
+elif [[ ${1:-} == --mohui || ${1:-} == --qupan || ${1:-} == --taimu ]]; then
     study=Hanan
     edition=Mohui
     if [[ $1 == --qupan ]]; then edition=Qupan; fi
+    if [[ $1 == --taimu ]]; then edition=Taimu; fi
     shift
     [[ ${2:-} == archive || ${2:-} == canal || ${2:-} == timing ]] || exit 2
 elif [[ ${1:-} == --tinglu || ${1:-} == --shilu || ${1:-} == --baiyi || ${1:-} == --hanan || ${1:-} == --shixia ]]; then
@@ -81,7 +91,9 @@ fi
 [[ $# == 2 && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ ]] || exit 2
 edition=${edition:-$study}
 case "$2" in
-    canal) [[ $edition == Shixia || $edition == Mohui || $edition == Qupan ]] || exit 2
+    pools) [[ $edition == Tongxiu ]] || exit 2
+           runs=(before after skip) ;;
+    canal) [[ $edition == Shixia || $edition == Mohui || $edition == Qupan || $edition == Taimu || $edition == Tongxiu ]] || exit 2
            runs=(prior current)
            if [[ $edition == Qupan ]]; then runs+=(southbase south); fi ;;
     archive) [[ $study == Hanan ]] || exit 2
@@ -113,21 +125,29 @@ case "$2" in
     junction) [[ $study == Shuguang || $study == Lianqu ]] || exit 2
               runs=(Base01 New02 New03 Base04) ;;
     timing) runs=(Base01 New02 New03 Base04) ;;
-    *) echo 'Usage: bash Tools/quanan_study.sh [--chixi|--guihuan|--xianbian|--jinglang|--lianguang|--chiwen|--baiwan|--shuguang|--lianqu|--tinglu|--shilu|--baiyi|--hanan|--shixia|--mohui|--qupan] NEW_LABEL keys|views|timing|archive|canal|junction|rubbing (--qupan and --mohui support archive, canal and timing, canal for --shixia, archive for --hanan or --shixia, junction for --shuguang or --lianqu, rubbing for --lianqu, --tinglu, --shilu or --baiyi)'; exit 2 ;;
+    *) echo 'Usage: bash Tools/quanan_study.sh [--chixi|--guihuan|--xianbian|--jinglang|--lianguang|--chiwen|--baiwan|--shuguang|--lianqu|--tinglu|--shilu|--baiyi|--hanan|--shixia|--mohui|--qupan|--taimu|--tongxiu] NEW_LABEL keys|views|timing|archive|canal|junction|rubbing (--tongxiu supports keys, views, pools, canal and timing, --taimu, --qupan and --mohui support archive, canal and timing, canal for --shixia, archive for --hanan or --shixia, junction for --shuguang or --lianqu, rubbing for --lianqu, --tinglu, --shilu or --baiyi)'; exit 2 ;;
 esac
 ed="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+if [[ $edition == Taimu && $2 != timing ]]; then runs+=(turn); fi
 base="Saved/$edition/$1"
 mkdir -p "Saved/$edition"
 mkdir "$base"
 for run in "${runs[@]}"; do
     if pgrep -x UnrealEditor >/dev/null; then echo "Editor already running"; exit 1; fi
-    if [[ $2 == archive || $2 == canal || $edition == Mohui || $edition == Qupan ]]; then
+    if [[ $2 == archive || $2 == canal || $edition == Mohui || $edition == Qupan || $edition == Taimu ]]; then
         token=$(uuidgen)
         args=("-JinCiArchive=$token" -JinCiHananArchive -JinCiTest)
         frames=1260
         seconds=24
-        if [[ $edition == Qupan ]]; then
+        if [[ $edition == Qupan || $edition == Taimu || $edition == Tongxiu ]]; then
             args+=(-JinCiShixiaCanal -JinCiMohuiCanal -JinCiQupanCanal)
+            if [[ $edition == Taimu || $edition == Tongxiu ]]; then
+                args+=(-JinCiTaimuStudy)
+                if [[ $edition == Taimu ]]; then args+=(-JinCiOldTongxiu); fi
+                if [[ $run == turn ]]; then args+=(-JinCiTaimuTurn); fi
+            else
+                args+=(-JinCiOldTaimu)
+            fi
             if [[ $run == south* ]]; then args+=(-JinCiQupanSouth); fi
             frames=1810
             seconds=34
@@ -151,7 +171,7 @@ for run in "${runs[@]}"; do
                 -benchmark -fps=60 -seconds="$seconds" > "$log" 2>&1
             if grep -E 'JC_FAIL|: Error:|Fatal error:|Ensure condition failed' "$log"; then exit 1; fi
             grep -Ei "JC_HANAN_$phase " "$log"
-            if [[ $edition != Hanan && $phase == Resume ]]; then grep 'JC_SHIXIA_END' "$log"; fi
+            if [[ $edition != Hanan && $phase == Resume ]]; then grep -E 'JC_SHIXIA_END|JC_TAIMU_END' "$log"; fi
         done
         continue
     fi
@@ -217,10 +237,12 @@ for run in "${runs[@]}"; do
         if [[ $run == north* ]]; then args+=(-JinCiGuihuanNorth); fi
         if [[ $run == *side ]]; then args+=(-JinCiGuihuanSide); fi
     elif [[ $study == Chixi ]]; then
-        args+=(-JinCiOldGuihuan)
+        if [[ $edition == Tongxiu ]]; then args+=(-JinCiTongxiuPools)
+        else args+=(-JinCiOldGuihuan); fi
         if [[ $run == skip ]]; then args+=(-JinCiChixiSkip); fi
     elif [[ $study == Quanan ]]; then
-        args+=(-JinCiOldChixi)
+        if [[ $edition == Tongxiu ]]; then args+=(-JinCiTongxiuLook)
+        else args+=(-JinCiOldChixi); fi
         if [[ $run == tap ]]; then args+=(-JinCiYardGuide)
         else args+=(-JinCiGuanquanStudy); fi
         if [[ $run == turn ]]; then args+=(-JinCiQuananTurn); fi
@@ -228,7 +250,7 @@ for run in "${runs[@]}"; do
     fi
     if [[ $run == before || $run == Base* ]]; then args+=("-JinCiOld$edition"); fi
     log="$base/$run.log"
-    if [[ $2 == keys ]]; then
+    if [[ $2 == keys || ( $2 == pools && $run == skip ) ]]; then
         args+=(-nullrhi)
     else
         args+=(-RenderOffscreen -windowed -ResX=1280 -ResY=800)
@@ -238,8 +260,10 @@ for run in "${runs[@]}"; do
             mkdir -p "$base/$run/Saved/$folder"
         fi
     fi
+    runpath="$base/$run"
+    if [[ $edition == Tongxiu && $study == Chixi ]]; then runpath="$PWD/$runpath"; fi
     "$ed" "$PWD/JinCi.uproject" /Game/Maps/L_JinCi_Detail -game -DisablePython \
-        "-UserDir=$base/$run" -nosound -unattended -NoSplash -NoLiveCoding -NoScreenMessages \
+        "-UserDir=$runpath" -nosound -unattended -NoSplash -NoLiveCoding -NoScreenMessages \
         -stdout -FullStdOutLogOutput -ModelContextProtocolPort=8613 \
         '-ini:Engine:[DevOptions.Shaders]:bAllowAsynchronousShaderCompiling=False' \
         "${args[@]}" -benchmark -fps=30 "-seconds=$limit" > "$log" 2>&1
