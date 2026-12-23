@@ -5097,11 +5097,52 @@ namespace JinCiGarden
 
         // A flattened mound with buried edges, a shaded centre and
         // irregular pads of moss along the exposed side of the stone.
-        void ApronSoil(FRandomStream& Stream,FVector Centre,double Length,double Breadth,double Rise,FLinearColor Tint,bool Small=false)
+        void ApronSoil(FRandomStream& Stream,FVector Centre,double Length,double Breadth,double Rise,FLinearColor Tint,bool Small=false,bool Rounded=false,bool Distant=false)
         {
             auto& Out=Layer[Ground];
             const FVector Along(1.,0.,0.);
             auto Range=[&](double A,double B){return A+(B-A)*Stream.FRand();};
+            if (Rounded)
+            {
+                // Spend the same 12 x 4 draws as the sediment below. Root
+                // positions and the far silhouette stay on the same seed.
+                double Noise[8][6];
+                for (auto& Row:Noise)
+                    for (double& Sample:Row) Sample=Stream.FRand();
+                const double Phase=Noise[0][5]*Turn;
+                const auto Crown=Rad(Phase)*(.17*FMath::Min(Length,Breadth));
+                const int32 Top=Out.Vertex(Centre+Crown+Up*Rise,Up,Along,Tint*.97f,-2.,-2.);
+                // Keep the crown and wet stone sample when the far mesh
+                // drops the inner ring. Six sides still cost 18 triangles.
+                const int Sectors=Distant ? 6 : 8, Stride=Distant ? 2 : 3;
+                for (int J=0;J<Sectors;++J)
+                {
+                    const auto& R=Noise[(J*8+Sectors/2)/Sectors];
+                    const auto D=Rad(Phase+(J+.22*R[0])*Turn/Sectors);
+                    const auto Radius=FVector(D.X*Length,D.Y*Breadth,0.)*(.91+.18*R[1]);
+                    auto Ring=[&](double Width,double Height,double Slope,float Light)
+                    {
+                        const auto N=FVector(D.X*Slope/Length,D.Y*Slope/Breadth,1./Rise).GetSafeNormal();
+                        const auto P=Centre+Crown*(1.-Width)+Radius*Width+Up*Height;
+                        Out.Vertex(P,N,TangentFor(N),Tint*(Light*float(.85+.23*R[2])),-2.,-2.);
+                    };
+                    if (Distant) Ring(.79,Rise*(.56+.15*R[4]),1.23,.81f);
+                    else
+                    {
+                        Ring(.44,Rise*(.88+.09*R[3]),.43,.96f);
+                        Ring(.86,Rise*(.43+.19*R[4]),1.58,.73f);
+                    }
+                    Ring(1.02,-.63,6.,.36f);
+                }
+                for (int J=0;J<Sectors;++J)
+                {
+                    const int32 A=Top+1+Stride*J,B=Top+1+Stride*((J+1)%Sectors);
+                    Out.Tri(Top,A,B);
+                    Out.Quad(A,A+1,B+1,B);
+                    if (!Distant) Out.Quad(A+1,A+2,B+2,B+1);
+                }
+                return;
+            }
             const int32 C=Out.Vertex(Centre+Up*Rise,Up,Along,Tint*.56f,-3.,-3.);
             // Advance the full sequence for both shapes. Otherwise reducing
             // a small pebble also moves every later root in this quadrant.
@@ -6048,6 +6089,9 @@ namespace JinCiGarden
         auto Pick=[&](double A,double B){return A+(B-A)*R.FRand();};
         const double SX=Quadrant&1 ? -1. : 1., SY=Quadrant&2 ? 1. : -1.;
         const bool PierBanks=Variant().Zhuji;
+        const bool Gravel=PierBanks && Variant().Lisheng;
+        const bool Fine=Gravel && !Far;
+        const bool Matched=Gravel && Variant().Liying;
         struct FShelf { double X,Y,Angle,H,Span; int Count; };
         constexpr FShelf Sites[]={
             {2040,1884,.29,62,82,4},{2176,1970,.68,39,59,3},{2294,2087,.92,24,32,2},
@@ -6100,7 +6144,7 @@ namespace JinCiGarden
                     const auto Tone=Dye(K>10 ? 0xC99F54 : K%3 ? 0x7E923F : 0xADBD62);
                     auto& V=Out.Section.ProcVertexBuffer;
                     const int First=V.Num();
-                    Bed.Sedge(Foot,Aim,Pick(1.3,2.26),H*(.044+.21*T),Tone,Far ? 3 : 6,true);
+                    Bed.Sedge(Foot,Aim,Pick(1.3,2.26),H*(.044+.21*T),Tone,Far ? 3 : Fine ? 5 : 6,true);
                     for (int I=First;I<V.Num();++I)
                     {
                         const double Flex=1.-V[I].UV0.Y;
@@ -6138,7 +6182,7 @@ namespace JinCiGarden
                     const double L=Draw(13.,23.)*(1.-.33*FMath::Abs(T));
                     const auto Foot=Axis+D*(Edge+Draw(2.,10.));
                     Bed.ApronSoil(Drift,Foot,L,L*Draw(.7,1.4),Draw(4.,13.)*Scale,
-                        Dye(I%3 ? 0x817F6A : 0xA9A381),true);
+                        Dye(I%3 ? 0x817F6A : 0xA9A381),true,Fine || Matched,Far);
                     if (I%2)
                     {
                         const auto Chip=Foot+D*Draw(14.,36.);
@@ -6160,21 +6204,26 @@ namespace JinCiGarden
                     const double Lean=FMath::Sin(Phase+2.4*J);
                     Bed.AsterLeaf(Root+D*9.+Up*1.5,(D+S*(J ? 1.4 : -1.4)).GetSafeNormal(),
                         (J ? 99. : 130.)+Lean*23.,Phase+J);
-                    for (int K=0;K<8;++K)
+                    for (int K=0;K<(Gravel ? 11 : 8);++K)
                     {
                         const auto V=Rad(Phase+K*Phyllotaxis+J);
-                        const bool Dry=K>=6;
-                        const auto Aim=V*(H*(.14+.072*K))+D*(H*.42)+S*(Lean*H*.25)+
-                            Up*(Dry ? 2. : H*(1.-.14*K));
-                        const auto Tone=Dye(Dry ? 0xCF9C59 : K%3 ? 0x829C42 : 0xB8C76A);
+                        const bool Low=K>=8, Dry=K>=6 && !Low;
+                        const auto Aim=Low ? V*(16.+4.*Lean)+D*(K+7.)+Up*(K-2.) :
+                            V*(H*(.14+.072*K))+D*(H*.42)+S*(Lean*H*.25)+Up*(Dry ? 2. : H*(1.-.14*K));
+                        const auto Tone=Dye(Low ? (K==9 ? 0xA8AC53 : 0x70863E) :
+                            Dry ? 0xCF9C59 : K%3 ? 0x829C42 : 0xB8C76A);
                         auto& Vertices=Out.Section.ProcVertexBuffer;
                         const int32 First=Vertices.Num();
-                        Bed.Sedge(Root+V*2.,Aim,Draw(1.4,2.3),Dry ? 4. : H*.19,Tone,Far ? 2 : 4,true);
+                        // Both LODs keep identical blade roots and tips.
+                        const int Rows=Far ? (Gravel && K>=6 ? 1 : 2) :
+                            !Fine ? 4 : Low ? (Matched ? 4 : 3) : Dry ? (Matched ? 3 : 2) : K<3 ? 6 : 4;
+                        Bed.Sedge(Root+V*(Low ? 5. : 2.)+D*(Low ? 4. : 0.),Aim,Low ? 1.24 : Draw(1.4,2.3),
+                            Low ? 5.+Lean : Dry ? 4. : H*.19,Tone,Rows,true);
                         if (!Dry)
                             for (int N=First;N<Vertices.Num();++N)
                             {
                                 const double U=1.-Vertices[N].UV0.Y;
-                                Vertices[N].UV1={10.+Phase+.21*K,U*U*H*.015};
+                                Vertices[N].UV1={10.+Phase+.21*K,U*U*(Low ? .21 : H*.015)};
                             }
                     }
                 }
@@ -6187,6 +6236,8 @@ namespace JinCiGarden
                 if (V.Position.ContainsNaN() || V.Normal.ContainsNaN() || V.Position.Z< -702. ||
                     V.Position.Z> -620. || FMath::Abs(FMath::Abs(V.Position.X)-1450.)<235.) ++Bad;
             }
+            if (Fine) UE_LOG(LogTemp,Display,TEXT("JC_LISHENG q=%d"),Quadrant);
+            if (Matched) UE_LOG(LogTemp,Display,TEXT("JC_LIYING q=%d far=%d"),Quadrant,int(Far));
             UE_LOG(LogTemp,Display,TEXT("JC_ZHUJI q=%d far=%d piers=5 added=%d invalid=%d"),Quadrant,int(Far),
                 (Out.Section.ProcIndexBuffer.Num()-Start)/3,Bad);
 #endif

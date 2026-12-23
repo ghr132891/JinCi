@@ -22,6 +22,36 @@ int main()
     assert(guide(1570,-1838.21,-594.14,90,true).State==Cue::Climb);
     assert(guide(1570,-1880,-608,72,true).Key==-1);
     assert(guide(1450,-1730,-547,72.).Key==-1);
+    assert(TurnOnStairs(guide(1570.,-1880.,-608.,72.,true),1570.,72.)==1);
+    assert(TurnOnStairs(guide(1570.,-1880.,-608.,110.,true),1570.,110.)==-1);
+    assert(TurnOnStairs(guide(1570.,-1880.,-608.,90.,true),1570.,90.)==0);
+    assert(TurnOnStairs(guide(1570.,-1880.,-608.,72.,false,true),1570.,72.)==0);
+    assert(TurnOnStairs({Cue::Canal},1605.,110.)==0);
+    assert(TurnOnStairs({Cue::Climb},1655.,110.)==0);
+    int steers=0;
+    for (int x : {-1654,-1650,-1570,-1450,-1330,-1250,-1246,1246,1250,1330,1450,1570,1650,1654})
+    for (int side : {-1,1})
+    for (int step=0;step<=23;++step)
+    for (int yaw=-180;yaw<=180;++yaw)
+    for (bool down : {false,true})
+    {
+        auto at=[&](int a) {
+            return guide(x,side*(1810.-60.*step),-580.+28.*step,a,true,false,down ? side*420. : 0.);
+        };
+        const auto advice=at(yaw);
+        const int turn=TurnOnStairs(advice,x,yaw);
+        if (!turn) continue;
+        assert(advice.Key==-1 && advice.State!=Cue::None);
+        int a=yaw;
+        for (int i=0;i<23 && at(a).Key<0;++i)
+        {
+            assert(TurnOnStairs(at(a),x,a)==turn);
+            a+=turn;
+        }
+        assert(at(a).Key>=0 && at(a).State==advice.State);
+        ++steers;
+    }
+    assert(steers>100000);
     for (int X : {-1450,1450})
         for (int Sign : {-1,1})
         {

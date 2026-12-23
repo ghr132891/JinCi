@@ -18,6 +18,14 @@
 | 莲摇 浮叶漂移 动态浮叶 叶片晃动 接触阴影 浮叶阴影 | 查南院浮叶运动、波相与接触阴影同步 | `Art/Surfaces.md#1.193 莲摇 · 浮叶与接触阴影` `Tools/lianyao_wave.py` `Tools/lianyao_import.py` | 内部 |
 | 睡莲 花苞 水线 莲隙 | 检查花茎、睡莲与水面的相交 | `Art/Surfaces.md#1.188 莲隙 · 南院睡莲水线` `Tools/lianxi_import.py` `Prep/UE59/test_lianxi.py` | 内部 |
 | 植被 植被层次 草叶 蒲草 花草 量泉池 | 分辨程序植被轮廓、密度和近景细节 | `Art/GardenLife.md#1.189 蒲纹 · 量泉池边的蒲草` `Source/JinCi/GardenLife.cpp` `Prep/UE59/test_garden.py` | 内部 |
+| 砾影 远景河砾 石顶重合 | 查飞梁柱脚石色、远近档石顶位置与草叶折段 | `Art/GardenLife.md#1.318 砾影 · 退水柱脚与白阶转向` `Source/JinCi/GardenLife.cpp` `Tools/liying_check.py` | 内部 |
+| 砾影复测 顺风落地 白阶转向 | 对照飞梁落地的连续画面，检查拓印后上白阶时的鼠标提示 | `Tools/guiting_study.sh` `Source/JinCi/Tinggen.h` `Prep/UE59/test_tinggen.cpp` | 内部 |
+| 砾生 柱脚河砾 石缝低叶 | 查退水后柱脚卵石的轮廓、草叶分段与远近切换 | `Art/GardenLife.md#1.317 砾生 · 河砾折叶与桥下转向` `Source/JinCi/GardenLife.cpp` `Tools/lisheng_check.py` | 内部 |
+| 砾生复测 柱间转向 鼠标过柱 | 复测偏斜视角下的左右转、过柱、拓片与回桥 | `Source/JinCi/Chihen.h` `Tools/tingguang_study.sh` `Prep/UE59/test_chihen.cpp` | 内部 |
+| 庭光 庭院天光 预过滤天空光 | 核对庭院直入时的光照、离线采集与回退路径 | `Art/Daylight.md#1.316 庭光 · 庭院天空光与石墩通行` `Source/JinCi/GateSky.cpp` `Art/Lighting/CourtSky.jcsky` | 内部 |
+| 庭光复测 桥下天光长帧 石墩横移 | 比较水位、渲染耗时、柱间净空、拓片和返桥 | `Art/Daylight.md#庭光复测` `Tools/tingguang_study.sh` `Tools/tingguang_check.py` | 内部 |
+| 础苔 木柱倒角 柱脚苔垫 | 鱼沼退水后木梯支柱的顺纹、湿痕、苔垫与卷叶 | `Art/Detail.md#1.315 础苔 · 桥下木柱与斜退脱困` `Source/JinCi/Fengsui.cpp` | 内部 |
+| 础苔复测 柱间斜退 斜撞柱脚 | 核对回中方向、键鼠脱困、白阶回桥和桥下帧耗 | `Art/Detail.md#础苔复测` `Source/JinCi/Jiechu.h` `Tools/chutai_check.py` | 内部 |
 | 阶澜 飞梁水阶 水下阶沿 | 两端水阶的水下透光、退水亮边和侧墙阴影 | `Art/Surfaces.md#1.314 阶澜 · 飞梁水阶与浅水折返` `Tools/zhaojie_import.py` `Content/Jielan/M_HuitanSteps_Jielan.uasset` | 内部 |
 | 阶澜复测 浅水上岸 斜向折返 | 验证东西水阶的上岸方向、深水警告与水位变化 | `Art/Surfaces.md#阶澜复测` `Source/JinCi/Zhaojie.h` `Tools/jielan_check.py` | 内部 |
 | 蒲照 香蒲倒影 叶尖水纹 | 西岸南段运行时投影、叶尖遮光和退水反光 | `Art/Surfaces.md#1.313 蒲照 · 鱼沼西岸倒影与靠水提示` `Tools/tingzhao.py` `Tools/qibo.py` | 内部 |

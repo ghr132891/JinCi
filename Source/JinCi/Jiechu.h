@@ -10,6 +10,31 @@ namespace JinCi::Jiechu
     enum class Leg { None, Through, Outside, Shift, Retreat, Turn };
     struct Advice { Leg State; int Key=-1; };
 
+    // A near-normal sidestep can slide back into the square collider
+    // when the camera is angled. Try the next diagonal away from the row
+    // on a head-on stop, staying inside the dry approach until centred.
+    inline Advice Release(double X,double Y,double Z,double Yaw)
+    {
+        if (Z< -620. || Z> -600. || Y<410. || Y>=1840. ||
+            std::abs(X-Axis)<Offset-Clearance || std::abs(X-Axis)>Offset+Footprint)
+            return {Leg::None};
+        for (double Row:{First,Middle})
+        {
+            const double Gap=std::abs(Y-Row);
+            if (Gap<Contact-1. || Gap>Clearance+25.) continue;
+            const int K=Guosun::Direction(Axis-X,0.,Yaw);
+            for (int Key:{K,(K+1)%8,(K+7)%8})
+            {
+                const double A=(Yaw+Key*45.)*.017453292519943295;
+                const double DX=std::cos(A),DY=std::sin(A);
+                if ((X-Axis)*DX>=0. || std::abs(DX)<.70 || (Y-Row)*DY< -1.e-6) continue;
+                const double End=Y+(Axis-X)*DY/DX;
+                if (End>=410. && End<1840.) return {Leg::Shift,Key};
+            }
+        }
+        return {Leg::None};
+    }
+
     // In the NE quadrant the folded stair adds a pair of seats to the
     // former open strip. Test the whole walk to the white stair approach.
     inline Advice Guide(double X,double Y,double Z,double Yaw)

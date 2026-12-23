@@ -7,6 +7,44 @@
 - **南院**　草穗和浅色花灌木集中于水岸，三座小池外围用山石收边。两杯、石拱门与三块刻度碑前保留操作空间。
 - **主庭院**　以既有古柏为主，为献殿台脚、廊下与池沿补少量地被，退水后在四处白阶外露出浅滩，保留阶口净空。
 
+## 1.318 砾影 · 退水柱脚与白阶转向
+
+从绞盘顺风落向飞梁时，摄像机和池底地被的距离会跨过远近景切换线。石座旁的主石近看是偏心圆砾，过去拉远会切换成尖顶泥色。两档现在从同一列随机采样生成，保留同一石顶、主色和暗湿底边。远景由六个方向的肩圈和底圈连接，仍为每颗 18 个三角面。对比的是两档石顶与材质，边缘轮廓仍有简化。四区共核对 220 个石顶，位置误差上限为 0.001 厘米。
+
+石缝低叶的近景弯曲由三段增加到四段，枯叶从两段增加到三段。每区近景增加 200 个三角面，远景数量不变。保留原叶根、叶尖、风动相位、碰撞与水位显隐。切换沿用 `Linying::Far` 的距离和视角计算。
+
+白阶上保留原来可安全使用的按键。若向前或向后长按会越过阶边，且脚下的位置允许沿阶直走，则按镜头与最近的八向键位给出左转或右转提示。靠外缘无法安全直走时仍提示对准阶心，水宫方向使用更窄的通行范围。玩家自己转动鼠标，镜头与移动键保持原有控制方式。
+
+下列命令在 UE 5.9 Mac 独立游戏中复测。每次选新目录名。第一组覆盖柱间通行、拓片和白阶，第二组在第 8 条编号路线连续采集第 41 至 50 步，同时核对绞盘、菜单和落地路径。两组均可将 `views` 改为 `keys` 只跑输入，第二组的检查模式相应改为 `ranges`。最后一组测桥下固定机位帧时间。用 `-JinCiOldLiying` 复现上版。
+
+```sh
+bash Tools/tingguang_study.sh --liying StairPair views
+python3 -B Tools/liying_check.py Saved/Liying/StairPair views
+bash Tools/guiting_study.sh --liying WindPair views
+python3 -B Tools/liying_check.py Saved/Liying/WindPair landing
+bash Tools/tingguang_study.sh --liying StoneTime timing
+python3 -B Tools/liying_check.py Saved/Liying/StoneTime timing
+```
+
+## 1.317 砾生 · 河砾折叶与桥下转向
+
+退水后从飞梁桥下穿过两列石柱。观察八角石座向池心的一侧，雨水带下来的碎石贴着座沿堆积，窄叶从缝隙向外伸展。位置沿用工程的石座模型与既有漂积带，细部为美术推演。高水位时相应地被随池底隐藏。
+
+- 每区有 5 个柱脚，每个柱脚 11 颗主石。近处的石面由偏心顶、圆肩和埋进泥里的底边组成，宽度和高度有轻微起伏。使用石材采样，顶面较亮，靠近淤泥的边缘压暗。每颗石头沿用原先的 48 次随机抽样，避免后方碎石和植物跟着变化。
+- 每个柱脚有两簇折叶，每簇增加 3 片贴地低叶。高叶近看用六段，贴地低叶近看三段、远看一段。两档使用同一组根、尖和风动相位。外围草丛的近景长叶由六段改为五段。每个分区近景合计增加 90 个三角面，远景增加 40 个，无碰撞。
+- 低水位时，玩家处于桥轴左右 80 厘米内、距原点横向 18 到 22.8 米的柱间区域，优先显示可以穿过或横移的键。若两种走法都不安全，提示向左或向右转动鼠标。转到安全方向，提示立即换成键位。转向不接管镜头，不改变存档。投影前按 180 度取余，消除直线方向在通道边缘的浮点偏差。
+
+用新目录复测。视图组保留两轮各 32 张 1280 × 800 的对照图，同步跑反向和左右偏转的无渲染输入。只测输入可把两条视图命令中的 `views` 都换成 `keys`。核对过柱后另起拓印段，按 E 确认拓片，走白阶回桥。计时组为独立的 1920 × 1080 固定视角，关闭截图。
+
+```sh
+bash Tools/tingguang_study.sh --lisheng PierReview views
+python3 -B Tools/lisheng_check.py Saved/Lisheng/PierReview views
+bash Tools/tingguang_study.sh --lisheng PierTiming timing
+python3 -B Tools/lisheng_check.py Saved/Lisheng/PierTiming timing
+bash Tools/guiting_study.sh --lisheng PierDistance keys
+python3 -B Tools/lisheng_check.py Saved/Lisheng/PierDistance ranges
+```
+
 ## 1.312 水岸 · 鱼沼西岸香蒲根部与贴边折返
 
 从献殿下阶沿西岸走到风盘，再回头看鱼沼。原有香蒲与铺地之间缺少过渡，几丛近景叶片像直接插在石板上。西岸南段沿用[原压顶石](../Tools/tingying_shore.py)第 2 面正向第一层的分缝。取 Y 约为 −1211、−1430、−1658、−1857、−2028、−2230 厘米的六处，保留风盘周围和西阶前的空地。石缝和植物按游戏比例布置，未按现场实测复原。

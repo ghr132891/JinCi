@@ -7,6 +7,16 @@ namespace JinCi::Tinggen
     enum class Cue { None, Rubbing, Read, Foot, Climb, Descend, Canal };
     struct Advice { Cue State; double Metres=0.; int Key=-1; };
 
+    // All eight input headings are 45 degrees apart. Face straight up
+    // the stair only while the current line already clears both sides.
+    inline int TurnOnStairs(const Advice& A,double X,double Yaw)
+    {
+        if (A.Key>=0 || (A.State!=Cue::Climb && A.State!=Cue::Descend && A.State!=Cue::Canal) ||
+            std::abs(std::abs(X)-1450.)>=(A.State==Cue::Canal ? 155. : 205.)) return 0;
+        const double Correction=std::remainder(-Yaw,45.);
+        return (Correction>0.)-(Correction<0.);
+    }
+
     // Only the clear fan in front of a flight has a direct line to its foot.
     // Mirror the four 470 cm stairs, but keep the rubbing in its own corner.
     inline Advice Guide(double X,double Y,double Z,double Yaw,bool Known,bool CanRead,

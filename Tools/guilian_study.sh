@@ -7,8 +7,9 @@ frames=270
 limit=23
 bench=Zhijin
 point=fork
-if [[ ${1:-} == --jiechu || ${1:-} == --jieyi || ${1:-} == --diaojie ]]; then
+if [[ ${1:-} == --chutai || ${1:-} == --jiechu || ${1:-} == --jieyi || ${1:-} == --diaojie ]]; then
     edition=Jiechu
+    if [[ $1 == --chutai ]]; then edition=Chutai; fi
     if [[ $1 == --jieyi ]]; then edition=Jieyi; fi
     if [[ $1 == --diaojie ]]; then edition=Diaojie; fi
     frames=420
@@ -84,7 +85,7 @@ elif [[ ${1:-} == --xiejie ]]; then
     shift
 fi
 [[ $# == 2 && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ && ($2 == archive || $2 == views || $2 == timing || ( $edition == Fengjin && $2 == close ) || ( $edition == Liangyin && $2 == dodge ) || ( $edition == Diaojie && $2 == leap ) || ( $edition != Guilian && $2 == keys )) ]] ||
-    { echo 'Usage: bash Tools/guilian_study.sh [--fengjin|--beiyin|--lanlian|--xiejie|--linglan|--yuling|--chuishou|--lingxi|--liangyin|--taibai|--lingcui|--longchu|--zhejie|--jiechu|--jieyi|--diaojie] NEW_LABEL archive|views|timing|close|keys|dodge|silk|upper|leap'; exit 2; }
+    { echo 'Usage: bash Tools/guilian_study.sh [--chutai|--fengjin|--beiyin|--lanlian|--xiejie|--linglan|--yuling|--chuishou|--lingxi|--liangyin|--taibai|--lingcui|--longchu|--zhejie|--jiechu|--jieyi|--diaojie] NEW_LABEL archive|views|timing|close|keys|dodge|silk|upper|leap'; exit 2; }
 base="Saved/$edition/$1"
 mkdir -p "Saved/$edition"
 mkdir "$base"
@@ -99,6 +100,7 @@ case "$2" in
         if [[ $edition == Fengjin ]]; then runs+=(hold release recover west); fi
         if [[ $edition == Lingcui ]]; then runs+=(recover); fi
         if [[ $edition == Jiechu || $edition == Jieyi ]]; then runs+=(block side stair); fi
+        if [[ $edition == Chutai ]]; then runs+=(block side before left right); fi
         if [[ $edition == Diaojie ]]; then runs+=(block side stair winch leap); fi
         if [[ $edition == Longchu ]]; then runs+=(valve); fi ;;
     views|close) runs=(after before) ;;
@@ -150,6 +152,20 @@ for run in "${runs[@]}"; do
     elif [[ $edition == Lanlian ]]; then
         if [[ $2 == keys || $2 == views ]]; then args+=(-JinCiLanlianStudy); fi
         args+=(-JinCiOldXiejie)
+    elif [[ $edition == Chutai ]]; then
+        # Both sides of the 1.315 mesh benchmark must use the original sky.
+        if [[ $2 == timing ]]; then args+=(-JinCiOldTingguang); fi
+        if [[ $2 == keys || $2 == views ]]; then args+=(-JinCiJiechuStudy -JinCiChutaiStudy); fi
+        if [[ $2 == keys ]]; then
+            args+=(-JinCiJiechuKeys)
+            if [[ $run == before ]]; then args+=(-JinCiOldChutai); fi
+            if [[ $run == side ]]; then args+=(-JinCiJiechuSide); fi
+            if [[ $run == block || $run == before || $run == left || $run == right ]]; then
+                args+=(-JinCiJiechuBlock)
+                if [[ $run != block ]]; then args+=(-JinCiChutaiSlant); fi
+                if [[ $run == right ]]; then args+=(-JinCiChutaiEast); fi
+            fi
+        fi
     elif [[ $edition == Diaojie && $run == leap ]]; then
         args+=(-JinCiDiaojieLeap -JinCiDiaojieReview)
     elif [[ $edition == Diaojie && ( $run == winch || $2 == views ) ]]; then
@@ -229,7 +245,7 @@ for run in "${runs[@]}"; do
                grep -q 'JC_FENGSUI_END frames=270' "$log"
            elif [[ $edition == Diaojie && ( $run == winch || $2 == views ) ]]; then
                grep -q 'JC_DIAOJIE_END frames=450' "$log"
-           elif [[ $edition == Jiechu || $edition == Jieyi || $edition == Diaojie ]]; then
+           elif [[ $edition == Chutai || $edition == Jiechu || $edition == Jieyi || $edition == Diaojie ]]; then
                grep -q "JC_JIECHU_END frames=$frames high=0 dry=1" "$log"
            elif [[ $edition == Chuishou || $edition == Lingxi || $edition == Liangyin || $edition == Taibai || $edition == Lingcui || $edition == Longchu || $edition == Zhejie ]]; then
                grep -q "JC_CHUISHOU_END frames=$frames " "$log"

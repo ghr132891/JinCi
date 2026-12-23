@@ -19,7 +19,9 @@ def inspect(base, name):
     draw = '-JinCiDiaojieReview' in log or '-JinCiDiaojieStudy' in log
     new = changed or stair_film or draw
     require(('-JinCiOldJiechu' in log) != new and '-JinCiOldZhejie' not in log, 'wrong stair')
-    require(log.count('JC_JIECHU stone=10812 sedge=4608 ready=1') == log.count('JC_JIECHU ') == int(new),
+    moss = 'JC_CHUTAI posts=6 pads=60 blades=270' in log
+    stone = '14052 sedge=10008' if moss else '10812 sedge=4608'
+    require(log.count(f'JC_JIECHU stone={stone} ready=1') == log.count('JC_JIECHU ') == int(new),
             'stone or sedge fallback')
     target = 'fittings=15840 boxes=25' if new else 'fittings=13896 boxes=19'
     if draw:
@@ -27,7 +29,8 @@ def inspect(base, name):
         require(log.count('JC_DIAOJIE ') == int(changed), 'missing hinge or fallback')
         if changed:
             target = 'fittings=17120 boxes=25'
-    require(f'JC_ZHEJIE wood=6276 {target} invalid=0' in log, 'stair collision or invalid normals')
+    wood = 8604 if moss else 6276
+    require(f'JC_ZHEJIE wood={wood} {target} invalid=0' in log, 'stair collision or invalid normals')
     if stair_film:
         require(('-JinCiOldJieyi' in log) != changed, 'wrong stair film')
     material = 'M_JieyiBed' if draw or (stair_film and changed) else 'M_ChihenBed'

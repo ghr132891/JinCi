@@ -19,6 +19,29 @@ int main()
     assert(Guide(1000,1840,-608,90).State==Leg::None);
     assert(Guide(-1000,1300,-608,90).State==Leg::None);
     assert(Guide(1000,-1300,-608,90).State==Leg::None);
+    assert(Release(902.,504.77,-607.85,112.).Key==5);
+    assert(Release(1098.,504.77,-607.85,68.).Key==3);
+    assert(Release(1000.,504.77,-607.85,112.).Key==-1);
+    assert(Release(902.,504.77,92.,112.).Key==-1);
+    assert(Release(902.,580.,-607.85,112.).Key==-1);
+    int recoveries=0;
+    for (double Row:{First,Middle})
+    for (int S:{-1,1})
+    for (int T:{-1,1})
+    for (int D=25;D<=128;D+=4)
+    for (int yaw=-180;yaw<180;++yaw)
+    {
+        const double X=Axis+S*D,Y=Row+T*Contact;
+        const int Key=Release(X,Y,-607.85,yaw).Key;
+        if (Key<0) continue;
+        assert(Key<8);
+        const double A=(yaw+45.*Key)*.017453292519943295;
+        const double End=Y+(Axis-X)*std::tan(A);
+        assert(S*std::cos(A)<-.699 && T*(End-Y)> -1.e-5);
+        assert(End>=409.999 && End<1840.001 && T*(End-Row)>=Contact-.001);
+        ++recoveries;
+    }
+    assert(recoveries>65000);
     int paths=0;
     for (int y=410;y<1840;y+=23)
     for (int x=475;x<=1180;x+=5)

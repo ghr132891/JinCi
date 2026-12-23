@@ -2859,6 +2859,84 @@ void ACourtRunner::RefreshLongchu(bool Visible)
 
 namespace WindEye
 {
+    // Keep the original square shaft inside the same 29 cm envelope.
+    // Separate chamfers retain a hard plane on either side of each edge.
+    static void StairTimber(FWeave& Wood,FVector Top,double Seed)
+    {
+        const FVector P(Top.X,Top.Y,-705.);
+        const double Length=Top.Z-P.Z;
+        const FLinearColor Fir(.218,.088,.034),Wet(.042,.032,.016),Edge(.32,.162,.067);
+        for (int Face=0;Face<4;++Face)
+        {
+            const auto Out=Rad(Face*Circle*.25),Side=FVector::CrossProduct(Up,Out);
+            const auto A=Out*14.5+Side*12.7,B=Out*14.5-Side*12.7,C=Out*12.7-Side*14.5;
+            const double Phase=Seed+Face*.83;
+            for (int Bevel=0;Bevel<2;++Bevel)
+            {
+                const auto L=Bevel ? B : A,R=Bevel ? C : B;
+                Wood.Grid(7,Bevel ? 1 : 6,[&](double U,double V){
+                    const double H=Length*U;
+                    const auto Q=P+Up*H+L+(R-L)*V;
+                    const float Damp=1.-FMath::SmoothStep(69.,256.,H+21.*FMath::Sin(Phase+V*8.));
+                    const float Fibre=.72+.17*FMath::Sin(V*23.+Phase)+.10*FMath::Cos(V*33.+U*2.+Phase);
+                    auto Tone=FMath::Lerp(Fir,Wet,Damp)*Fibre;
+                    if (Bevel) Tone=FMath::Lerp(Tone,Edge,float(.21+.09*FMath::Sin(H*.09+Phase)));
+                    Wood.Put(Q,Tone,0,{Phase+H/187.,Phase+(Bevel ? 25.4+V*2.55 : V*25.4)/37.});
+                });
+            }
+            Wood.Grid(1,1,[&](double U,double V){
+                const auto Q=Top+(V>.5 ? (U>.5 ? B : A) : (U>.5 ? C : FVector::ZeroVector));
+                Wood.Put(Q,Fir,0,{Q.X/52.,Q.Y/52.});
+            });
+        }
+    }
+
+    // Low hummocks break up the wet line. Keep the long leaves on the
+    // outer half of each stone, away from the clear strip between posts.
+    static void SiltPlants(FWeave& Stone,FWeave& Leaves,FVector P,FRandomStream& Stream)
+    {
+        const double Outer=P.X<JinCi::Jiechu::Axis ? UE_DOUBLE_PI : 0.;
+        const FLinearColor Soil(.034,.041,.021),Lichen(.144,.179,.042);
+        for (int Pad=0;Pad<10;++Pad)
+        {
+            const double A=Outer+Pad*Circle*.1+Stream.FRandRange(-.14f,.14f);
+            const auto F=Rad(A),Side=FVector::CrossProduct(Up,F);
+            const auto Root=P+F*Stream.FRandRange(32.f,38.f)-Up*1.4;
+            const double RX=Stream.FRandRange(8.f,16.f),RY=Stream.FRandRange(7.f,17.f);
+            const double H=Stream.FRandRange(3.1f,6.8f);
+            Stone.Grid(3,9,[&](double U,double V){
+                const double R=(1.-.94*U)*(1.+.14*FMath::Sin(V*Circle*3.+A));
+                const auto Q=Root+F*(RX*R*FMath::Cos(-V*Circle))+Side*(RY*R*FMath::Sin(-V*Circle))+
+                    Up*(H*U*(2.-U)+.43*FMath::Cos(A+4.*V*Circle));
+                const float Light=FMath::Clamp(.14+.38*U+.31*FMath::Cos(V*Circle)+.15*FMath::Sin(A),0.,1.);
+                Stone.Put(Q,FMath::Lerp(Soil,Lichen,Light),0,{Q.X/18.,Q.Y/18.});
+            });
+        }
+        for (int Bunch=0;Bunch<5;++Bunch)
+        {
+            const double A=Outer+(Bunch-2)*.60+Stream.FRandRange(-.15f,.15f);
+            const auto Root=P+Rad(A)*Stream.FRandRange(40.f,56.f)-Up*1.8;
+            const double Scale=Stream.FRandRange(.57f,1.32f);
+            for (int I=0;I<9;++I)
+            {
+                const double Phase=A+I*2.40,Reach=Scale*Stream.FRandRange(11.f,27.f);
+                const double Height=Scale*Stream.FRandRange(14.f,29.f);
+                const double Width=Stream.FRandRange(1.35f,3.42f),Drop=Stream.FRandRange(.21f,.78f);
+                const auto Axis=Rad(Phase),Base=Root+Axis*Stream.FRandRange(1.f,4.f);
+                const FLinearColor Tip=I==7 ? FLinearColor(.36,.214,.047) :
+                    FMath::Lerp(FLinearColor(.058,.151,.025),FLinearColor(.314,.422,.081),Stream.FRand());
+                Leaves.Grid(5,2,[&](double U,double V){
+                    const double Rib=1.-FMath::Abs(V*2.-1.);
+                    const auto Cross=Rad(Phase+Circle*.25+.58*U);
+                    const double Span=Width*(.06+FMath::Sin(UE_DOUBLE_PI*U));
+                    const auto Q=Base+Axis*(Reach*U*U)+Cross*((V*2.-1.)*Span)+
+                        Up*(Height*U*(1.-Drop*U*U)+Span*(.29*Rib+.23*(V-.5)*FMath::Sin(Phase+U*3.)));
+                    Leaves.Put(Q,FMath::Lerp(FLinearColor(.019,.038,.006),Tip,float(.06+.77*U+.16*Rib)),0,{U,V});
+                });
+            }
+        }
+    }
+
     // A wet footblock, a fluted drum and a thin drip moulding below the wood.
     // Follow the colours of the original bridge piers. Keep the centre lane free.
     static void StairShoe(FWeave& Stone,FWeave& Trim,FWeave& Leaves,FVector P,FRandomStream& Seed)
@@ -2969,11 +3047,12 @@ void ACourtRunner::InstallZhejie()
         Hinge->RegisterComponent();
         DrawFlight=Hinge;
     }
-    FRandomStream Riverbed(72143);
+    FRandomStream Riverbed(72143),Marsh(31591);
     const bool NewFeet=JinCiGarden::Variant().Jiechu;
     auto* Limestone=NewFeet ? LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Yuzhao/M_YuZhaoStone.M_YuZhaoStone")) : nullptr;
     auto* Sedge=NewFeet ? LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Yuzhao/M_YuZhaoLeaf.M_YuZhaoLeaf")) : nullptr;
     const bool ShoesReady=Limestone && Sedge;
+    const bool Chutai=ShoesReady && JinCiGarden::Variant().Chutai;
     FRandomStream Age(72104);
     const FLinearColor Fir(.206,.084,.036),Umber(.086,.035,.016),Red(.284,.051,.019),
         Bronze(.38,.187,.052),Patina(.054,.149,.119),Glint(.59,.339,.116);
@@ -3127,11 +3206,13 @@ void ACourtRunner::InstallZhejie()
             const auto J=N*(S*(Length*.5-12.))-Up*28.;
             Beam(P+J,Q+J,24.,34.,Red);
             const FVector Top(West+S*JinCi::Jiechu::Offset,Y,Z-26.);
-            Beam({Top.X,Y,-705.},Top,29.,29.,Umber);
+            if (Chutai) WindEye::StairTimber(Wood,Top,Age.FRand()*6.);
+            else Beam({Top.X,Y,-705.},Top,29.,29.,Umber);
             if (ShoesReady)
             {
                 const FVector Socket(Top.X,Y,-700.);
                 WindEye::StairShoe(Stone,Trim,Leaves,Socket,Riverbed);
+                if (Chutai) WindEye::SiltPlants(Stone,Leaves,Socket,Marsh);
                 constexpr double R=JinCi::Jiechu::Footprint;
                 Solid(Top-E*R,Top+E*R,2.*R,Top.Z+700.,true);
             }
@@ -3191,6 +3272,8 @@ void ACourtRunner::InstallZhejie()
     for (const auto* G:{&Wood,&Trim,&Stone,&Leaves,&LeafBoards,&LeafTrim})
         for (const auto& V:G->S.ProcVertexBuffer)
             if (V.Position.ContainsNaN() || V.Normal.ContainsNaN() || V.Normal.IsNearlyZero()) ++Bad;
+    if (Chutai)
+        UE_LOG(LogTemp,Display,TEXT("JC_CHUTAI posts=6 pads=60 blades=270"));
     if (NewFeet)
         UE_LOG(LogTemp,Display,TEXT("JC_JIECHU stone=%d sedge=%d ready=%d"),
             Stone.S.ProcIndexBuffer.Num()/3,Leaves.S.ProcIndexBuffer.Num()/3,int(ShoesReady));

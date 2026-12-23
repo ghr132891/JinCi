@@ -2,6 +2,7 @@
 from configparser import ConfigParser
 from pathlib import Path
 import struct
+import re
 import sys
 import unittest
 import zlib
@@ -30,6 +31,12 @@ class GateSkyTests(unittest.TestCase):
     def test_reviewed_map_and_light(self):
         self.assertEqual((zlib.crc32(sky.DETAIL.read_bytes()), sky.validate(sky.SKY.read_bytes())),
                          sky.reviewed())
+
+    def test_court_uses_its_own_irradiance(self):
+        source=(sky.ROOT / "Source/JinCi/GateSky.cpp").read_text()
+        expected=int(re.search(r"\bCourtCRC=0x([0-9a-f]{8})\b",source)[1],16)
+        self.assertNotEqual(expected,sky.reviewed()[1])
+        self.assertEqual(sky.validate((sky.SKY.parent/"CourtSky.jcsky").read_bytes()),expected)
 
     def test_invalid_readback(self):
         data = sky.SKY.read_bytes()

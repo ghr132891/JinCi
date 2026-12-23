@@ -11,7 +11,7 @@ from guiting_check import timings
 from luochao_check import sample
 
 
-def check(base,name,timed=False):
+def check(base,name,timed=False,*,piers=False):
     paths,log=sample(base,name,timed,keep_dial=True)
     new=name in ('keys','after') or name.startswith('New')
     require('-JinCiLinyingStudy' in log and ('-JinCiOldLinying' in log)!=new,'edition')
@@ -23,7 +23,14 @@ def check(base,name,timed=False):
     ranges={(int(s),int(t)):tuple(map(int,(n,f,c))) for s,t,n,f,c in traces}
     saved=[int(n)-int(f) for n,f,*_ in meshes]
     require(ranges[0,30]==(1,int(new),sum(saved[:1])),'high-water bank sections')
-    require(ranges[0,160]==(5,5*new,sum(saved)),'exposed bed sections')
+    if piers:
+        # The pier beds extend towards the centre. At the winch the
+        # closest quadrant remains detailed until the camera turns.
+        require(new and log.count('JC_ZHUJI q=')==8 and len(set(saved[1:]))==1,'pier sectors')
+        require(ranges[0,160]==(5,4,sum(saved)-saved[1]) and
+                ranges[0,250]==(5,5,sum(saved)),'pier bed distance')
+    else:
+        require(ranges[0,160]==(5,5*new,sum(saved)),'exposed bed sections')
     if new:
         print(name,'asset triangles',sum(int(x[0]) for x in meshes),sum(int(x[1]) for x in meshes),
               'omitted at winch',ranges[0,30][2],ranges[0,160][2])

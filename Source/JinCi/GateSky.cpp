@@ -20,6 +20,7 @@ namespace GateSky
     // Paired with the authored detail map and the morning approach look.
     // Any map edit invalidates the cache until a fresh capture is reviewed.
     constexpr uint32 DetailCRC=0x8124a255, SkyCRC=0x15b65fea;
+    constexpr uint32 CourtCRC=0x75a4dbe6;
     constexpr int32 Header=8+28*4;
     int32 Payload(int32 N)
     {
@@ -78,11 +79,12 @@ void FJinCiDaylight::BakeGateSky()
         UE_LOG(LogTemp,Display,TEXT("JC_GATE_SKY saved=%d crc=%08x"),Bytes.Num(),Sum);
 }
 
-void FJinCiDaylight::TryGateSky()
+void FJinCiDaylight::TryGateSky(bool Court)
 {
     if (!Sky.IsValid() || Sky->IsRealTimeCaptureEnabled() || Sky->SourceType!=SLS_CapturedScene) return;
     TArray<uint8> Bytes;
-    const FString Path=FPaths::ProjectDir()/TEXT("Art/Lighting/GateSky.jcsky");
+    const FString Path=FPaths::ProjectDir()/(Court ? TEXT("Art/Lighting/CourtSky.jcsky") :
+                                                     TEXT("Art/Lighting/GateSky.jcsky"));
     const int32 Expected=Sky->CubemapResolution;
     IConsoleVariable* Switch=IConsoleManager::Get().FindConsoleVariable(TEXT("r.SkyLight.UsePreFiltered"));
     if (!Switch || !Switch->GetInt()) return;
@@ -91,7 +93,7 @@ void FJinCiDaylight::TryGateSky()
         !FFileHelper::LoadFileToArray(Bytes,*Map) || FCrc::MemCrc32(Bytes.GetData(),Bytes.Num())!=GateSky::DetailCRC ||
         !FFileHelper::LoadFileToArray(Bytes,*Path) || Bytes.Num()!=GateSky::Header+GateSky::Payload(Expected)) return;
     const uint32 Sum=FCrc::MemCrc32(Bytes.GetData(),Bytes.Num());
-    if (Sum!=GateSky::SkyCRC) return;
+    if (Sum!=(Court ? GateSky::CourtCRC : GateSky::SkyCRC)) return;
     FMemoryReader In(Bytes);
     uint32 Magic=0;
     int32 N=0;
@@ -119,7 +121,8 @@ void FJinCiDaylight::TryGateSky()
     if (In.IsError() || !In.AtEnd()) return;
     Cube->UpdateResource();
     Sky->SetPreFilteredSky(Cube,SH,Average);
-    UE_LOG(LogTemp,Display,TEXT("JC_GATE_SKY active=%d size=%d mips=%d crc=%08x"),
+    UE_LOG(LogTemp,Display,TEXT("%s active=%d size=%d mips=%d crc=%08x"),
+        Court ? TEXT("JC_COURT_SKY") : TEXT("JC_GATE_SKY"),
         int32(Sky->UsesPreFilteredSky()),N,Cube->GetNumMips(),Sum);
 }
 #endif

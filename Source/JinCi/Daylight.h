@@ -15,7 +15,7 @@ struct FJinCiDaylight
     void Reset();
 #if WITH_EDITOR && PLATFORM_MAC
     void BakeGateSky();
-    void TryGateSky();
+    void TryGateSky(bool Court);
 #endif
 
 private:

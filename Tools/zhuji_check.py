@@ -16,8 +16,11 @@ def inspect(log,current):
     require('eye=X=2050.000 Y=-587.000 Z=-594.000 target=X=2290.000 Y=-309.000 Z=-660.000 fov=59.0'
             in log,'pier camera')
     pieces=re.findall(r'JC_ZHUJI q=(\d) far=(\d) piers=5 added=(\d+) invalid=(\d+)',log)
+    expected=(4990,2740) if "JC_LISHENG q=" in log else (3340,2700)
+    if "JC_LIYING q=" in log:
+        expected=(5190,2740)
     require(pieces==[(str(q),str(i),str(n),'0') for q in range(4)
-                     for i,n in enumerate((3340,2700))]*current,'pier sectors')
+                     for i,n in enumerate(expected)]*current,'pier sectors')
     beds=re.findall(r'JC_TINGGEN q=(\d+) tris=(\d+) clearance=([.\d]+) invalid=(\d+) collision=(\d+)',log)
     require([int(row[0]) for row in beds]==list(range(4)),'missing bed')
     for q,count,gap,bad,collision in beds:
