@@ -2,6 +2,29 @@
 
 打开 `/Game/Maps/L_JinCi_Surface`。在内容浏览器的 `Courtyard` 下查看 Geometry、Materials、Textures。材质和贴图均已存入 UE 资源包，试玩不需要 Blender、Python 或 Saved 中的缓存。原始白盒、第一版建筑地图和展示用 .blend 与 .glb 保持原样。
 
+## 1.322 渗青 · 池壁湿痕与转向回台
+
+在精细地图 `/Game/Maps/L_JinCi_Detail` 走上北台转动绞盘，向南看鱼沼池壁。刚离水的石面颜色较深，细长的湿痕沿墙面向下延伸，旧水位附近留下断续的浅色沉积。低处的石面保留较多水膜。机关退水和苔斑分布沿用关卡美术设计。
+
+[渗青石材](../Content/Shuihen/M_ShenqingStone.uasset)复用[鱼沼水痕](#1148-鱼沼水痕--飞梁两侧岸墙)的四次纹理采样。渗水纹沿池岸横向收窄，竖向拉长。当前水位驱动边缘和近水湿膜，旧水位固定为 125 厘米。纹理、高度和水位决定读档时的外观，不记录流逝时间。各块岸墙和远景仍共用动态材质实例，未改变几何、碰撞或倒影。新资源与原材质同在已有打包目录 `/Game/Shuihen`，资源缺失时沿用水痕石材。
+
+[转向判断](../Source/JinCi/Chengbo.h)优先保留桥沿回中提示。如果站在安全范围内，但按最接近回台方向的键一直走会偏出安全带，目标栏会给出鼠标左转或右转提示。退水中保留进度，退水结束且横桥仍托住角色时提示离桥即收。朝向恢复后显示对应的移动键。角色的移动、视角和桥面收回条件不变。
+
+### 渗青复测
+
+UE 5.9 开发版用 `-JinCiOldShenqing` 对照碎沫版。以下命令检查材质节点，再以独立目录核对 20 条路线、58 组同机位画面及帧耗。仅在新材质缺失时将 `-JinCiShenqingCheck` 换为 `-JinCiShenqingApply` 创建，随后另起进程只读检查。脚本不覆盖已有材质。
+
+```sh
+ed="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+"$ed" "$PWD/JinCi.uproject" -JinCiDetail -run=pythonscript -script="$PWD/Tools/shuihen_import.py" -JinCiShenqingCheck -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+bash Tools/guiting_study.sh --shenqing StonePair views
+python3 -B Tools/shenqing_check.py Saved/Shenqing/StonePair views
+bash Tools/guiting_study.sh --shenqing StoneTime timing
+python3 -B Tools/shenqing_check.py Saved/Shenqing/StoneTime timing
+```
+
+按键复测可将第一组的两个 `views` 换为 `keys`。在原有木桥路线之外，分别向左、右横移后偏转镜头 18 度，跨过退水结束时刻，再转回并按 S 回北台。计时组关闭截图，默认异步编译。各场在操作绞盘前多停留 240 个模拟帧，分开记录启动高水位、退水和回程。等待只存在于计时回放。
+
 ## 1.314 阶澜 · 飞梁水阶与浅水折返
 
 在精细地图从献殿走向鱼沼。高水位时停在西阶，观察石沿下的碎光和两侧压顶石的阴影。按 S 倒退入水前先转身面朝献殿，站稳后按 W 回岸。在东阶面朝 Y 正方向，按 D 横移入水，按 A 返回。转动镜头时，目标栏会换成对应的组合键。下方继续显示深水方位、距离和三秒时限。回到干地后恢复原有路线指引。

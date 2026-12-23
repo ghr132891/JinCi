@@ -23,6 +23,22 @@ int main()
             assert(!Escape(X,End*3010.,992.,Side*410.,Yaw,true).Inward);
         }
     }
+    for (int X:{111,147,300,453,489})
+    for (int Y:{-2650,-950,0,950,2650})
+    for (int Yaw=-360;Yaw<360;++Yaw)
+    {
+        const auto Tip=Escape(X,Y,992.,0.,Yaw,true);
+        assert(!Tip.Inward && (Tip.Key>=0)==(Tip.Turn==0));
+        if (!Tip.Turn) continue;
+        int A=Yaw;
+        for (int Step=0;Step<23 && JinCi::Luochao::TowardDeck(X,Y,A)<0;++Step)
+        {
+            assert(Escape(X,Y,992.,0.,A,true).Turn==Tip.Turn);
+            A+=Tip.Turn;
+        }
+        assert(JinCi::Luochao::TowardDeck(X,Y,A)>=0);
+        assert(!Escape(X,Y,992.,0.,Yaw,false).Turn);
+    }
     // Only recommend a straight retreat if the line stays on the deck.
     for (int X=111;X<490;X+=7)
     for (int Y=-2915;Y<=2915;Y+=53)

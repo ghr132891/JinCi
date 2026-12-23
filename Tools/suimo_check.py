@@ -95,12 +95,14 @@ def views(base):
             require(total<100,'fixed high or low water changed')
 
 
-def timing(base):
+def timing(base,*,settled=False,check_surface=surface):
     ref=None
-    for name in ('Base01','New02','NewWait03','BaseWait04','BaseWait05','NewWait06','New07','Base08'):
+    names=('Base01','New02','New03','Base04') if settled else (
+        'Base01','New02','NewWait03','BaseWait04','BaseWait05','NewWait06','New07','Base08')
+    for name in names:
         paths,log=sample(base,name,True,keep_dial=True)
-        surface(log,name.startswith('Base'))
-        wait='Wait' in name
+        check_surface(log,name.startswith('Base'))
+        wait=settled or 'Wait' in name
         require('Tracing Screenshot' not in log and 'bAllowAsynchronousShaderCompiling=False' not in log,
                 'profiling setup')
         require(re.findall(r'JC_SUIMO_WAIT frame=(\d+) phase=(\d+)',log)==

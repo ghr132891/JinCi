@@ -2,6 +2,27 @@
 
 UE 5.9 直接打开 `/Game/Maps/L_JinCi_Detail`。建筑、美术材质和新增贴图在 `/Game/Detail`，沿用的青瓦、木纹、石材等贴图在 `/Game/Courtyard/Textures`。保留这两个目录。初版建筑、材质版和白盒地图可以单独打开。
 
+## 1.324 南鉴 · 南台机关与开桥北行
+
+鱼沼飞梁和两岸建筑的依据见[实景依据与关卡取舍](#实景依据与关卡取舍)。南台机关是关卡原创设计。高水位时，踏入南台暖色环附近的交互范围，按 E 放出横桥。两道青玉纹指向北钟楼。若角色已对准安全路线，右上角会指出往北走的按键。偏离中线或朝向不安全时，优先保留原有对准提示。绞盘开始退水后，青玉纹熄灭，回南台时仅留下铜盘。
+
+[InstallLuochao](../Source/JinCi/Fengsui.cpp) 在南台核对三件无碰撞圆柱的网格、位置和尺寸。三个槽位各有唯一匹配并且新组件注册成功后，才隐藏原盘和悬浮提示。旧地图、地面碰撞、触发半径与存档结构保持原样。复用 M_Fengsui 的铜锈和发光通道，盘面半径 164 厘米，最高处离原地面 5.04 厘米。十六瓣浮雕和铆钉共用 5632 个三角形的底盘。暖环 576 个三角形，北向青玉纹 240 个三角形，二者交替显示。[RefreshWheel](../Source/JinCi/Court.cpp) 从当前水位阶段恢复显示，不保存额外开关。开发版可用 `-JinCiOldNanjian` 回退。
+
+### 同路线复测
+
+在工程根目录构建后运行下列命令。每次重测使用新目录名。先核对开桥与退水两条路线，再检查截图完整性和计时。
+
+```sh
+bash Tools/guosun_study.sh RoofRun keys Nanjian
+python3 -B Tools/nanjian_check.py Saved/Nanjian/RoofRun roof
+bash Tools/guiting_study.sh --nanjian SealRoute views
+python3 -B Tools/nanjian_check.py Saved/Nanjian/SealRoute views
+bash Tools/guiting_study.sh --nanjian SealTime timing
+python3 -B Tools/nanjian_check.py Saved/Nanjian/SealTime timing
+```
+
+新增的 500 步从高水位南台起步，W 走近，E 开桥，再按一次 E，随后 W 走到北台。对照 Seal_065 和 Seal_105 的相同视角，再看 Seal_080 的自动转向、Seal_478 的阵卫提示。另一路从已解除两处封缚的北台开始，核对退水、离桥收回、South_399 的暗盘以及 R 回献殿。南廊的独立无渲染回放验证乘风上廊、助跑跳跃、落地开桥与失足返回。各段独立设置起点，未串联阵卫战斗。计时覆盖北台等候、退水和回台，南台近景另行观察。
+
 ## 1.315 础苔 · 桥下木柱与斜退脱困
 
 退水后从鱼沼东北侧的池底出发，沿木梯下方两排柱间的湿地直走，到白阶前转身上桥。两侧支柱的木纹现在沿柱身延伸，底部有较深的浸水痕迹，斜视能看到四角的窄倒角。石座与泥面之间补了起伏的苔垫，外侧长出宽窄、朝向和弯曲程度不同的卷叶。沿用[阶础](#1243-阶础--退水后的柱间通道)的石座、草丛与碎石。木梯用于关卡通行，位置和尺寸取自游戏地图。

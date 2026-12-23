@@ -20,6 +20,8 @@ E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
 ED="$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 JINCI_PLAY_TOOLS=0
 source Tools/standalone.sh
+# The Cengbai pair compares crowns with the same historic bank on both sides.
+jinci_standalone_args+=(-JinCiOldShenqing)
 if [[ $series == Yingbo ]]; then jinci_standalone_args+=(-JinCiOldCengbai); fi
 # Measure the full pond without fixed time steps, screenshot capture or archive input.
 if [[ ${2:-} == timing ]]; then

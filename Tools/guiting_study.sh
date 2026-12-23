@@ -12,13 +12,16 @@ case ${1:-} in
     --nanpu) edition=Nanpu; shift ;;
     --shijue) edition=Shijue; shift ;;
     --suimo) edition=Suimo; shift ;;
+    --shenqing) edition=Shenqing; shift ;;
+    --taixi) edition=Taixi; shift ;;
+    --nanjian) edition=Nanjian; shift ;;
     --chengbo) edition=Chengbo; shift ;;
 esac
 [[ $# == 2 && ( $edition != Liying || $2 == keys || $2 == views ) && ( $edition != Lisheng || $2 == keys ) && ( $edition != Diaojie || $2 == timing ) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ && ($2 == views || $2 == timing || $2 == keys || ( $edition == Chengbo && $2 == opening ) || ( $edition == Nanpu && $2 == paint )) ]] ||
-    { echo 'Usage: bash Tools/guiting_study.sh [--luochao|--linying|--lisheng (keys only)|--liying (keys or views)|--nanpu|--shijue|--suimo|--chengbo|--diaojie (timing only)] NEW_LABEL views|timing|keys|paint (Nanpu only)|opening (Chengbo only)'; exit 2; }
+    { echo 'Usage: bash Tools/guiting_study.sh [--luochao|--linying|--lisheng (keys only)|--liying (keys or views)|--nanpu|--shijue|--suimo|--shenqing|--taixi|--nanjian|--chengbo|--diaojie (timing only)] NEW_LABEL views|timing|keys|paint (Nanpu only)|opening (Chengbo only)'; exit 2; }
 base="Saved/$edition/$1"
 bank=false
-if [[ $edition == Nanpu || $edition == Shijue || $edition == Suimo ]]; then bank=true; fi
+if [[ $edition == Nanpu || $edition == Shijue || $edition == Suimo || $edition == Shenqing || $edition == Taixi || $edition == Nanjian ]]; then bank=true; fi
 if [[ $edition == Liying || $bank == true ]]; then base="$PWD/$base"; fi
 mkdir -p "Saved/$edition"
 mkdir "$base"
@@ -26,6 +29,9 @@ ed="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}/Binaries/Mac/UnrealEdit
 seconds=95
 if [[ $edition == Shijue ]]; then seconds=110; fi
 if [[ $edition == Suimo ]]; then seconds=120; fi
+if [[ $edition == Shenqing ]]; then seconds=130; fi
+if [[ $edition == Taixi ]]; then seconds=145; fi
+if [[ $edition == Nanjian ]]; then seconds=165; fi
 case "$2" in
     opening) runs=(before after repeat); seconds=3 ;;
     timing) runs=(Base01 New02 New03 Base04) ;;
@@ -49,7 +55,10 @@ for run in "${runs[@]}"; do
         args+=(-JinCiLuochaoStudy -JinCiChengboStudy -JinCiOldLiangcai)
     elif [[ $edition == Lisheng || $edition == Liying || $bank == true ]]; then
         args+=(-JinCiLuochaoStudy -JinCiLinyingStudy)
-        if [[ $edition == Suimo ]]; then args+=(-JinCiNanpuStudy -JinCiShijueStudy -JinCiSuimoStudy)
+        if [[ $edition == Nanjian ]]; then args+=(-JinCiNanpuStudy -JinCiShijueStudy -JinCiSuimoStudy -JinCiShenqingStudy -JinCiTaixiStudy -JinCiNanjianStudy)
+        elif [[ $edition == Taixi ]]; then args+=(-JinCiNanpuStudy -JinCiShijueStudy -JinCiSuimoStudy -JinCiShenqingStudy -JinCiTaixiStudy -JinCiOldNanjian)
+        elif [[ $edition == Shenqing ]]; then args+=(-JinCiNanpuStudy -JinCiShijueStudy -JinCiSuimoStudy -JinCiShenqingStudy -JinCiOldTaixi)
+        elif [[ $edition == Suimo ]]; then args+=(-JinCiNanpuStudy -JinCiShijueStudy -JinCiSuimoStudy -JinCiOldShenqing)
         elif [[ $edition == Shijue ]]; then args+=(-JinCiNanpuStudy -JinCiShijueStudy -JinCiOldSuimo)
         elif [[ $edition == Nanpu ]]; then args+=(-JinCiNanpuStudy -JinCiOldShijue)
         else args+=(-JinCiOldNanpu); fi
@@ -72,13 +81,13 @@ for run in "${runs[@]}"; do
         args+=(-JinCiGuitingTiming -JinCiGuitingSweep -nullrhi)
     else
         args+=(-RenderOffscreen -windowed -ResX=1280 -ResY=800)
-        if [[ $run != Default* && $edition != Shijue && $edition != Suimo ]]; then
+        if [[ $run != Default* && $edition != Shijue && $edition != Suimo && $edition != Shenqing && $edition != Taixi && $edition != Nanjian ]]; then
             args+=('-ini:Engine:[DevOptions.Shaders]:bAllowAsynchronousShaderCompiling=False')
         fi
         if [[ $run == *Skip ]]; then args+=(-JinCiNanpuNoPaint); fi
         if [[ $2 == timing || $2 == paint ]]; then
             frames=290
-            if [[ $run == *Wait* ]]; then frames=530; args+=(-JinCiSuimoWait); fi
+            if [[ $run == *Wait* || $edition == Shenqing || $edition == Taixi || $edition == Nanjian ]]; then frames=530; args+=(-JinCiSuimoWait); fi
             args+=(-JinCiGuitingTiming -novsync "-ExecCmds=t.MaxFPS 0"
                    "-csvCaptureFrames=$frames" -csvCompression=0 -ExitAfterCsvProfiling)
         else

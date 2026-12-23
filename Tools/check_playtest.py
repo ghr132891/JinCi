@@ -612,7 +612,11 @@ def inspect_beiyin(name, text, *, court=True):
         require(ferns == 1 and len(bank) == seams == 1 and '-JinCiOldShuian' not in text and
                 -3100. < float(bank[0][0]) < -3000. and -2953. < float(bank[0][1]) < -2860.
                 and 0 < int(bank[0][2]) < 100, f'{name} 西岸香蒲根部与水线异常')
-    return base + int(tris) + 8638 * ferns + 11700 * seams
+    moss = text.count('JC_TAIXI ')
+    if moss:
+        require(seams == 1 and moss == 1 and '-JinCiOldTaixi' not in text and
+                'JC_TAIXI beds=16 tris=4752 invalid=0' in text, f'{name} 南岸石缝苔垫异常')
+    return base + int(tris) + 8638 * ferns + 11700 * seams + 4752 * moss
 
 
 def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, old_shrubs=False,
@@ -1469,11 +1473,12 @@ YINGBO_POND=QINGWU_POND.replace('M_QingwuPool','M_YingboPool')
 YINGBO=QINGWU.replace('M_Qingwu','M_Yingbo')
 
 
-def inspect_bank(log, *, huitan=None, split=False, travel=False, xilan=False, chuiman=False, wangchi=False, qingwu=False, shuihen=None, yingbo=False):
+def inspect_bank(log, *, huitan=None, split=False, travel=False, xilan=False, chuiman=False, wangchi=False, qingwu=False, shuihen=None, yingbo=False, shenqing=False):
     parts = re.findall(r"\bJC_(?:TINGYING|DILU|CHENGTING|YUZHAO) [^\r\n]*", log)
     shoreline=re.findall(r"\bJC_HUITAN [^\r\n]*",log)
+    require(not shenqing or shuihen, "渗青需要岸墙水位材质")
     if shuihen is not None:
-        stone = "M_ShuihenStone" if shuihen else "M_TaitingStone"
+        stone = "M_ShenqingStone" if shenqing else "M_ShuihenStone" if shuihen else "M_TaitingStone"
         loads = re.findall(r"\bJC_SHUIHEN stone=[^\r\n]+", log)
         require(loads == [f"JC_SHUIHEN stone={stone} dynamic=1"] * (len(parts)//4), "鱼沼岸墙水位材质异常")
     if huitan is None:
@@ -1814,7 +1819,7 @@ def inspect_portico(log, views):
 def portraits():
     log = inspect_log("portraits", YINGBO_POND, PORTICO, MIRE, "JC_PORTRAIT_STEP", "landed=1",
                       "JC_RAFTERS ready=1", WELL, XIANYIN, LINGGUANG, REGALIA, zones=("court",))
-    inspect_bank(log,split=True,xilan=True,chuiman=True,wangchi=True,qingwu=True,shuihen=True,yingbo=True)
+    inspect_bank(log,split=True,xilan=True,chuiman=True,wangchi=True,qingwu=True,shuihen=True,yingbo=True,shenqing=True)
     inspect_pond(log)
     require("JC_LIGHT region=cistern" in log, "听水潭光照未切换")
     require("JC_LIGHT region=sanctuary" in log, "正殿光照未切换")
@@ -1928,7 +1933,7 @@ def main(*, scene_only=False, yinlin=False):
         inspect_canopies(name, log, jiebai=True, xingye=True)
         inspect_fan_range(name, log, travel=True, distant_only=name=="sneak")
         inspect_west(name,log,cezhi=True)
-        inspect_bank(log,huitan=True,split=True,travel=True,xilan=True,chuiman=True,wangchi=True,qingwu=True,shuihen=True,yingbo=True)
+        inspect_bank(log,huitan=True,split=True,travel=True,xilan=True,chuiman=True,wangchi=True,qingwu=True,shuihen=True,yingbo=True,shenqing=True)
         inspect_court_shadows(name,log,travel=True)
         inspect_grove(name,log,travel=True)
         inspect_outer_crowns(name,log,True,east=True,yinlin=yinlin,travel=True,cengbai=not yinlin)
@@ -1996,7 +2001,7 @@ def main(*, scene_only=False, yinlin=False):
     inspect_zhijin("proof",proof,hud=[0])
     inspect_yurun("proof",proof)
     inspect_west("proof",proof,cezhi=True)
-    inspect_bank(proof,huitan=True,split=True,travel=True,xilan=True,chuiman=True,wangchi=True,qingwu=True,shuihen=True,yingbo=True)
+    inspect_bank(proof,huitan=True,split=True,travel=True,xilan=True,chuiman=True,wangchi=True,qingwu=True,shuihen=True,yingbo=True,shenqing=True)
     inspect_zemai("proof",proof,arch=True,tracks=True)
     inspect_baijie("proof",proof)
     inspect_gongji("proof",proof)

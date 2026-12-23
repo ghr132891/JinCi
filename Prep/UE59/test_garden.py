@@ -1802,6 +1802,10 @@ class GardenTest(unittest.TestCase):
         check.inspect_bank(wind + finish, shuihen=True, **opts)
         reflected = wind.replace("M_Qingwu", "M_Yingbo") + finish
         check.inspect_bank(reflected, shuihen=True, yingbo=True, **opts)
+        runoff = reflected.replace("M_ShuihenStone", "M_ShenqingStone")
+        check.inspect_bank(runoff, shuihen=True, yingbo=True, shenqing=True, **opts)
+        with self.assertRaises(ValueError):
+            check.inspect_bank(reflected, shuihen=True, yingbo=True, shenqing=True, **opts)
         rush = reflected.replace("SM_Chuiman4", "SM_Puxian4") + line(1, "JC_QIBO pair=1")
         self.assertIn("SM_Puxian4", rush)
         check.inspect_bank(rush, shuihen=True, yingbo=True, **opts)

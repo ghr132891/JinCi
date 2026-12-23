@@ -2,9 +2,9 @@
 # South gallery running jump, close pass and missed jump recovery.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-[[ ($# == 2 || ($# == 3 && $3 == Langbai)) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ &&
+[[ ($# == 2 || ($# == 3 && ($3 == Langbai || ($3 == Nanjian && $2 == keys)))) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ &&
    ($2 == views || $2 == timing || $2 == keys || ($2 == drift && $# == 3)) ]] ||
-    { echo 'Usage: bash Tools/guosun_study.sh NEW_LABEL views|timing|keys [Langbai] or NEW_LABEL drift Langbai'; exit 2; }
+    { echo 'Usage: bash Tools/guosun_study.sh NEW_LABEL views|timing|keys [Langbai] or NEW_LABEL drift Langbai or NEW_LABEL keys Nanjian'; exit 2; }
 series=${3:-Guosun}
 base="Saved/$series/$1"
 mkdir -p "Saved/$series"
@@ -19,8 +19,11 @@ case "$2" in
 esac
 for run in "${runs[@]}"; do
     if pgrep -x UnrealEditor >/dev/null; then echo "Editor already running"; exit 1; fi
-    args=(-JinCiProof -JinCiOldMingliang -JinCiGuosunStudy "-UserDir=$base/$run")
-    if [[ $series == Langbai ]]; then
+    args=(-JinCiProof -JinCiGuosunStudy "-UserDir=$base/$run")
+    if [[ $series != Nanjian ]]; then args+=(-JinCiOldMingliang); fi
+    if [[ $series == Nanjian ]]; then
+        args+=(-JinCiLangbaiStudy)
+    elif [[ $series == Langbai ]]; then
         args+=(-JinCiLangbaiStudy)
         if [[ $run == Base* || $run == before ]]; then args+=(-JinCiOldLangbaiTrees); fi
         if [[ $run == drift || $run == legacy ]]; then args+=(-JinCiLangbaiDrift); fi

@@ -2852,6 +2852,81 @@ namespace JinCiGarden
             if (Qingbo) Understory(P,136.*Scale,A,Fine);
         }
 
+        // Joints of course zero in tingying_shore._wall(side=3). The fixed
+        // coping is 43-46 cm deep, with a bevel under the top at Z=150.
+        void SouthCoping()
+        {
+            TGuardValue<FRandomStream> Restore(Seed,FRandomStream(65021));
+            struct FJoint { double X,Y,Span,Drop; };
+            constexpr FJoint Sites[]={
+                {-2656,-2954,24,36},{-2452,-2954,12,16},{-2087,-2954,32,38},
+                {-1665,-2953,21,26},{-1485,-2955,11,19},{-1283,-2956,18,29},
+                {-1048,-2954,13,24},{1010,-2954,17,22},{1365,-2954,24,38},
+                {1518,-2954,14,24},{1715,-2953,31,32},{1855,-2955,12,16},
+                {2057,-2955,26,40},{2365,-2954,17,25},{2500,-2954,29,36},
+                {2662,-2954,12,17}};
+            auto& Bed=Layer[Grove];
+            const FVector Along(1.,0.,0.),Face(0.,1.,0.);
+#if !UE_BUILD_SHIPPING
+            const int Start=Bed.Section.ProcVertexBuffer.Num(),Before=Bed.Section.ProcIndexBuffer.Num();
+#endif
+            // Rounded lobes bridge the open joint. Each skirt ends inside
+            // the masonry. Use the static moss UV lane of the existing batch.
+            auto Lobe=[&](FVector P,double W,double H,double Rise,FLinearColor Tint)
+            {
+                constexpr int N=9;
+                const int Hub=Bed.Vertex(P+Face*Rise,Face,Along,Tint,-3.,-3.);
+                for (int J=0;J<N;++J)
+                {
+                    const double A=Turn*(J+Pick(-.16,.16))/N;
+                    const double U=FMath::Cos(A),V=FMath::Sin(A);
+                    const FVector Q=(Along*(W*U)-Up*(H*V))*Pick(.84,1.15);
+                    const FVector Normal=(Face+(Along*U-Up*V)*.78).GetSafeNormal();
+                    Bed.Vertex(P+Q*.69+Face*Rise*Pick(.44,.86),Normal,TangentFor(Normal),
+                        Tint*float(Pick(.64,1.18)),-3.,-3.);
+                    Bed.Vertex(P+Q-Face*4.,Normal,TangentFor(Normal),Tint*.32f,-3.,-3.);
+                }
+                for (int J=0;J<N;++J)
+                {
+                    const int A=Hub+2*J+1,B=Hub+2*((J+1)%N)+1;
+                    Bed.Tri(Hub,A,B);
+                    Bed.Quad(A,A+1,B+1,B);
+                }
+            };
+            for (const auto& S:Sites)
+            {
+                const FVector Root(S.X,S.Y,149.);
+                const auto Tint=Dye(Pick(0.,1.)>.5 ? 0x64743B : 0x4D6032);
+                for (int J=-1;J<=1;++J)
+                {
+                    const double W=S.Span*Pick(.39,.68);
+                    const auto P=Root+Along*(S.Span*J*.55);
+                    MossCushion(P-Face*Pick(7.,13.),Along,W,Pick(3.2,6.4));
+                    Lobe(P-Up*Pick(3.,7.),W,Pick(4.,8.),Pick(2.8,5.7),Tint);
+                }
+                for (int J=1;J<=5;++J)
+                {
+                    const double T=J/5.;
+                    const auto P=Root-Up*(3.+S.Drop*T)+Along*Pick(-3.,3.);
+                    Lobe(P,(.21-.13*T)*S.Span+2.,S.Drop*Pick(.12,.21),
+                        Pick(2.8,5.)-T,Tint*float(1.-.50*T));
+                }
+            }
+#if !UE_BUILD_SHIPPING
+            int Invalid=0;
+            for (int I=Start;I<Bed.Section.ProcVertexBuffer.Num();++I)
+            {
+                const auto& V=Bed.Section.ProcVertexBuffer[I];
+                const auto& P=V.Position;
+                if (P.ContainsNaN() || V.Normal.ContainsNaN() || V.UV0.X!=-3. ||
+                    FMath::Abs(P.X)<970. || FMath::Abs(P.X)>2710. ||
+                    P.Y< -2990. || P.Y> -2942. || P.Z<96. || P.Z>162.) ++Invalid;
+            }
+            UE_LOG(LogTemp,Display,TEXT("JC_TAIXI beds=%d tris=%d invalid=%d"),
+                int(UE_ARRAY_COUNT(Sites)),(Bed.Section.ProcIndexBuffer.Num()-Before)/3,Invalid);
+#endif
+        }
+
         // Keep low plants against the two foundations. The step collision
         // and the flat line to the wind eye stay completely clear.
         // The six north steps are 620 cm wide. Root plants in the separate
@@ -7747,7 +7822,11 @@ void JinCiGarden::PlantCourt(FFinish Finish)
         Apron.Island({-670,4200*S,149},1.14,true);
         if (Variant().Taijing)
         {
-            if (S<0) Apron.CourtPocket({-4160,-1650,150},186.,8331);
+            if (S<0)
+            {
+                Apron.CourtPocket({-4160,-1650,150},186.,8331);
+                if (Variant().Taixi) Apron.SouthCoping();
+            }
             else
             {
                 Apron.CourtPocket({-3940,1420,150},150.,8332);

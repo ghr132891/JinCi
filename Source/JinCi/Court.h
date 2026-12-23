@@ -188,7 +188,7 @@ private:
     TWeakObjectPtr<UProceduralMeshComponent> TowerBases,EchoDashes;
     void RefreshWheel();
     void InstallLuochao();
-    TWeakObjectPtr<UProceduralMeshComponent> WinchFace,EbbLines,ReturnFoam;
+    TWeakObjectPtr<UProceduralMeshComponent> WinchFace,EbbLines,ReturnFoam,SouthSeal;
     TWeakObjectPtr<UPrimitiveComponent> SouthReeds;
     FString DrainGoal() const;
     FString TowerGoal() const;

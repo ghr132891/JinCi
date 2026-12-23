@@ -18,6 +18,12 @@
 | 莲摇 浮叶漂移 动态浮叶 叶片晃动 接触阴影 浮叶阴影 | 查南院浮叶运动、波相与接触阴影同步 | `Art/Surfaces.md#1.193 莲摇 · 浮叶与接触阴影` `Tools/lianyao_wave.py` `Tools/lianyao_import.py` | 内部 |
 | 睡莲 花苞 水线 莲隙 | 检查花茎、睡莲与水面的相交 | `Art/Surfaces.md#1.188 莲隙 · 南院睡莲水线` `Tools/lianxi_import.py` `Prep/UE59/test_lianxi.py` | 内部 |
 | 植被 植被层次 草叶 蒲草 花草 量泉池 | 分辨程序植被轮廓、密度和近景细节 | `Art/GardenLife.md#1.189 蒲纹 · 量泉池边的蒲草` `Source/JinCi/GardenLife.cpp` `Prep/UE59/test_garden.py` | 内部 |
+| 南鉴 南台机关 嵌地莲纹铜盘 | 查南台旧圆盘匹配、铜质浮雕和青玉纹的显隐条件 | `Art/Detail.md#1.324 南鉴 · 南台机关与开桥北行` `Source/JinCi/Fengsui.cpp` `Source/JinCi/Court.cpp` | 内部 |
+| 南鉴复测 开桥北行 南台开桥 | 复测 E 开桥、连续按键、北钟楼接续与低水位返台 | `Tools/nanjian_check.py` `Tools/guiting_study.sh` `Tools/guosun_study.sh` | 内部 |
+| 苔隙 南岸石缝 压顶石苔垫 | 核对鱼沼南岸苔垫、石缝位置和批次数 | `Art/GardenLife.md#1.323 苔隙 · 南岸石缝与横桥南行` `Source/JinCi/GardenLife.cpp` `Tools/tingying_shore.py` | 内部 |
+| 苔隙复测 横桥南行 南台返回 | 从北台绞盘连续步行至南台，检查收桥时机和回献殿提示 | `Source/JinCi/Court.cpp` `Tools/taixi_check.py` `Tools/guiting_study.sh` | 内部 |
+| 渗青 鱼沼池壁 池壁湿痕 岸墙水线 | 核对退水痕迹、四次纹理采样与原材质回退 | `Art/Surfaces.md#1.322 渗青 · 池壁湿痕与转向回台` `Tools/shuihen_import.py` `Content/Shuihen/M_ShenqingStone.uasset` | 内部 |
+| 渗青复测 斜向回台 木桥转向 | 检查鼠标转向、退水留桥、岸墙材料与同路线帧耗 | `Source/JinCi/Chengbo.h` `Tools/shenqing_check.py` `Tools/guiting_study.sh` | 内部 |
 | 碎沫 退水浪花 离岸白沫 | 查看退水主浪与离岸支流的几何、可见时段和材质 | `Art/GardenLife.md#1.321 碎沫 · 退水浪花与横桥回中` `Source/JinCi/Fengsui.cpp` `Tools/suimo_check.py` | 内部 |
 | 碎沫复测 横桥回中 高水位等待 | 核对退水时的木桥侧向预警，对比直接操作和等待后操作的帧耗 | `Source/JinCi/Chengbo.h` `Tools/guiting_study.sh` `Tools/suimo_check.py` | 内部 |
 | 石蕨 石缝垂蕨 蕨茎风动 | 核对南岸垂蕨和水位、叶轴的连接与远近档 | `Art/GardenLife.md#1.320 石蕨 · 石缝垂蕨与桥沿回中` `Source/JinCi/GardenLife.cpp` `Tools/shijue_check.py` | 内部 |

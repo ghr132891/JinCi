@@ -980,7 +980,9 @@ void ACourtRunner::BeginPlay()
                 {
                     // A single tide parameter drives all eight sectors and both distant meshes.
                     UMaterialInterface* Finish=nullptr;
-                    if (Taiting && JinCiGarden::Variant().Shuihen)
+                    if (Taiting && JinCiGarden::Variant().Shuihen && JinCiGarden::Variant().Shenqing)
+                        Finish=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Shuihen/M_ShenqingStone.M_ShenqingStone"),nullptr,LOAD_NoWarn);
+                    if (!Finish && Taiting && JinCiGarden::Variant().Shuihen)
                         Finish=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Shuihen/M_ShuihenStone.M_ShuihenStone"));
                     if (!Finish) Finish=Bank->GetMaterial(Slot);
                     BankFinish=Bank->CreateDynamicMaterialInstance(Slot,Finish);
@@ -2268,10 +2270,20 @@ void ACourtRunner::RefreshWheel()
 {
     auto* Wheel=WheelMarks.Get();
     if (!Wheel) return;
-    const bool Show=!WalkIn && !Hall && !Gallery && !Depth() && Progress.Phase!=PondPhase::Flooded;
+    const bool CourtOpen=!WalkIn && !Hall && !Gallery && !Depth();
+    const bool Show=CourtOpen && Progress.Phase!=PondPhase::Flooded;
+    if (auto* Seal=SouthSeal.Get())
+    {
+        if (Seal->IsVisible()!=CourtOpen) Seal->SetVisibility(CourtOpen);
+        // Only the raised bridge points north. After drainage leave the casting dark.
+        for (int I=1;I<=2;++I)
+        {
+            const bool Active=I==1 ? Progress.Phase==PondPhase::Flooded : Progress.Phase==PondPhase::CrossingOpen;
+            if (Seal->IsMeshSectionVisible(I)!=Active) Seal->SetMeshSectionVisible(I,Active);
+        }
+    }
     if (auto* Face=WinchFace.Get())
     {
-        const bool CourtOpen=!WalkIn && !Hall && !Gallery && !Depth();
         const auto Tide=Luochao::At(Drain/Court::Duration);
         const auto Turn=FRotator(0.,Tide.Drop*315.,0.);
         if (!Wheel->GetComponentRotation().Equals(Turn,.001))
@@ -3150,10 +3162,16 @@ void ACourtRunner::GuitingRoute(float Dt)
     }
     const int Raw=TestInput++;
     // Replay the standard winch approach, then step towards each rail.
-    const int Side=Margin && Sweep && Raw>=2860 && Raw<3240 ? (Raw-2860)/190 : -1;
-    const int F=Side<0 ? Raw : 430+(Raw-2860)%190;
+    static const bool BankStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiShenqingStudy"));
+    const int Side=Margin && Sweep && Raw>=2860 && Raw<(BankStudy ? 3620 : 3240) ? (Raw-2860)/190 : -1;
+    // Stay on the crossing after draining. Exercise the far platform
+    // without moving the pawn by hand or overriding the bridge state.
+    const bool SouthRun=BankStudy && Margin && Sweep && Raw>=3620 && Raw<4090 &&
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiTaixiStudy"));
+    const int F=SouthRun ? 430 : Side<0 ? Raw : 430+(Raw-2860)%190;
     const int Shot=F<280 ? 0 : F<430 ? 1 : F<620 ? 2 : F<1040 ? 3 : 4+(F-1040)/130;
-    const int Step=F-(Shot==0 ? 0 : Shot==1 ? 280 : Shot==2 ? 430 : Shot==3 ? 620 : 1040+(Shot-4)*130);
+    const int Step=SouthRun ? Raw-3620 :
+        F-(Shot==0 ? 0 : Shot==1 ? 280 : Shot==2 ? 430 : Shot==3 ? 620 : 1040+(Shot-4)*130);
     const int End=Sweep ? 1040+130*10 : 1040;
     static const bool ShadeStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiLinyingStudy"));
     static const bool PoolStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiChengboStudy"));
@@ -3254,6 +3272,43 @@ void ACourtRunner::GuitingRoute(float Dt)
         }
         return;
     }
+    if (BankStudy && Margin && Sweep && Raw>=4090 && Raw<4590 &&
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiNanjianStudy")))
+    {
+        const int I=Raw-4090;
+        auto* View=CastChecked<APlayerController>(Controller);
+        if (!I)
+        {
+            ReturnToStart(true);
+            Sync();
+            View->SetViewTarget(this);
+            View->SetControlRotation(FRotator(-37.,90.,0.));
+            SetActorLocationAndRotation({300.,-3950.,1000.},FRotator(0.,90.,0.),false,nullptr,ETeleportType::TeleportPhysics);
+            GetCharacterMovement()->StopMovementImmediately();
+        }
+        if (I>=20) Controls(*View,Dt);
+        auto Press=[&](FKey K,int A,int B){
+            if (I==A || I==B) View->InputKey(FInputKeyEventArgs::CreateSimulated(K,
+                I==A ? IE_Pressed : IE_Released,I==A ? 1.f : 0.f));
+        };
+        Press(EKeys::W,30,46);
+        Press(EKeys::E,70,71);
+        Press(EKeys::E,83,84);
+        if (I==88) View->SetControlRotation(FRotator(-37.,90.,0.));
+        if (I==111) View->SetControlRotation(FRotator(-12.,90.,0.));
+        Press(EKeys::W,121,458);
+        const auto P=GetActorLocation();
+        const auto* Seal=SouthSeal.Get();
+        UE_LOG(LogTemp,Display,TEXT("JC_NANJIAN_RUN step=%d x=%.2f y=%.2f z=%.2f floor=%d phase=%d use=%d visible=%d amber=%d jade=%d goal=[%s]"),
+            I,P.X,P.Y,P.Z,int(GetCharacterMovement()->IsMovingOnGround()),int(Progress.Phase),
+            int(Nearby()==Action::Switch),int(Seal && Seal->IsVisible()),int(Seal && Seal->IsMeshSectionVisible(1)),
+            int(Seal && Seal->IsMeshSectionVisible(2)),*Objective());
+        if ((I==25 || I==65 || I==80 || I==105 || I==280 || I==478) &&
+            FParse::Param(FCommandLine::Get(),TEXT("JinCiNanpuViews")))
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                FString::Printf(TEXT("Guiting/Seal_%03d.png"),I),false,false);
+        return;
+    }
     if (F>=End)
     {
         UE_LOG(LogTemp,Display,TEXT("JC_GUITING_END steps=%d"),End);
@@ -3307,10 +3362,12 @@ void ACourtRunner::GuitingRoute(float Dt)
             Cam->SetActorLocationAndRotation(Eye,(Point-Eye).Rotation());
     }
     static const bool ReedStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiNanpuStudy"));
-    if (ReedStudy && (Shot==4 || Shot==5) && (Step==97 || Step==108) && PC->PlayerInput)
+    const bool TurnDeck=Side>=2 && (Step==108 || Step==147);
+    if (PC->PlayerInput && (TurnDeck || (ReedStudy && (Shot==4 || Shot==5) && (Step==97 || Step==108))))
     {
         const float Gain=.17f*LookSpeed*PC->PlayerInput->GetMouseSensitivityX();
-        const float Delta=(Shot==4 ? 18.f : -18.f)*(Step==97 ? 1.f : -1.f);
+        const float Delta=TurnDeck ? (Side==2 ? 18.f : -18.f)*(Step==108 ? 1.f : -1.f)
+                                   : (Shot==4 ? 18.f : -18.f)*(Step==97 ? 1.f : -1.f);
         if (Gain>0.f) PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::MouseX,IE_Axis,Delta/Gain,1));
     }
     if (Step>=30 && (Shot!=1 || Ebb)) Controls(*PC,Dt);
@@ -3337,13 +3394,18 @@ void ACourtRunner::GuitingRoute(float Dt)
             Key(EKeys::R,381,382);
         }
     }
-    if (Shot==2)
+    if (SouthRun)
+    {
+        Key(EKeys::W,40,386);
+        Key(EKeys::R,410,411);
+    }
+    else if (Shot==2)
     {
         Key(EKeys::W,40,86);
         if (Side>=0)
         {
-            Key(Side ? EKeys::D : EKeys::A,92,103);
-            Key(Side ? EKeys::A : EKeys::D,112,123);
+            Key(Side%2 ? EKeys::D : EKeys::A,92,103);
+            if (Side<2) Key(Side ? EKeys::A : EKeys::D,112,123);
         }
         Key(EKeys::E,151,152);
         if (Ebb) Key(EKeys::S,151,185);
@@ -3351,8 +3413,30 @@ void ACourtRunner::GuitingRoute(float Dt)
     if (Shot==12) Key(EKeys::R,58,59);
     if (Step<30) return;
     const auto P=GetActorLocation(),Eye=PC->PlayerCameraManager->GetCameraLocation();
+    if (SouthRun)
+    {
+        UE_LOG(LogTemp,Display,TEXT("JC_TAIXI_RUN step=%d x=%.2f y=%.2f z=%.2f floor=%d phase=%d held=%d rest=%d goal=[%s]"),
+            Step,P.X,P.Y,P.Z,int(GetCharacterMovement()->IsMovingOnGround()),int(Progress.Phase),
+            int(HoldCrossing),int(LotusRest),*Objective());
+        if ((Step==150 || Step==262 || Step==341 || Step==370 || Step==399 || Step==457) &&
+            FParse::Param(FCommandLine::Get(),TEXT("JinCiNanpuViews")))
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                FString::Printf(TEXT("Guiting/South_%03d.png"),Step),false,false);
+        return;
+    }
     if (Side>=0)
     {
+        if (Side>=2)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_SHENQING_RUN side=%d step=%d x=%.2f y=%.2f yaw=%.2f floor=%d phase=%d held=%d goal=[%s]"),
+                Side,Step,P.X,P.Y,PC->GetControlRotation().Yaw,int(GetCharacterMovement()->IsMovingOnGround()),
+                int(Progress.Phase),int(HoldCrossing),*Objective());
+            if ((Step==125 || Step==145 || Step==151 || Step==187) &&
+                FParse::Param(FCommandLine::Get(),TEXT("JinCiNanpuViews")))
+                FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                    FString::Printf(TEXT("Guiting/Turn_%d_%03d.png"),Side,Step),false,false);
+            return;
+        }
         UE_LOG(LogTemp,Display,TEXT("JC_SUIMO_RUN side=%d step=%d x=%.2f y=%.2f z=%.2f vx=%.2f floor=%d phase=%d held=%d goal=[%s]"),
             Side,Step,P.X,P.Y,P.Z,GetVelocity().X,int(GetCharacterMovement()->IsMovingOnGround()),
             int(Progress.Phase),int(HoldCrossing),*Objective());
@@ -3692,6 +3776,8 @@ FString ACourtRunner::CrossingGoal() const
         case Mingliang::Signal::Edge: return FString::Printf(TEXT("临水桥沿  ·  按 %s 回中"),Keys[Tip.Key]);
         case Mingliang::Signal::Fall: return TEXT("离开横桥  ·  按 R 回南台");
         case Mingliang::Signal::North:
+            if (SouthSeal.IsValid() && P.Y<=-3035. && Tip.Key>=0)
+                return FString::Printf(TEXT("横桥已开  ·  按 %s 去北钟楼"),Keys[Tip.Key]);
             if (Tip.Key<0) return FString::Printf(TEXT("北钟楼 %.1f m  ·  对准桥心"),Tip.Metres);
             return FString::Printf(TEXT("北钟楼 %.1f m  ·  按 %s"),Tip.Metres,Keys[Tip.Key]);
         default: return {};
@@ -3714,6 +3800,8 @@ FString ACourtRunner::DrainGoal() const
         const auto Cue=Chengbo::Escape(P.X,P.Y,P.Z,GetVelocity().X,
             Controller->GetControlRotation().Yaw,GetCharacterMovement()->IsMovingOnGround());
         if (Cue.Inward) return FString::Printf(TEXT("退水 %d%%  ·  %s 回中"),Tide.Percent,Keys[Cue.Key]);
+        if (Cue.Turn && JinCiGarden::Variant().Shenqing)
+            return FString::Printf(TEXT("退水 %d%%  ·  鼠标%s转回%s"),Tide.Percent,Cue.Turn<0 ? TEXT("左") : TEXT("右"),Target);
     }
     const int K=Luochao::TowardDeck(P.X,P.Y,Controller->GetControlRotation().Yaw);
     if (K<0 || !GetCharacterMovement()->IsMovingOnGround())
@@ -3950,6 +4038,11 @@ FString ACourtRunner::ReturnGoal() const
             return FString::Printf(TEXT("%s %.1f m  ·  按 %s"),Name,FVector::Dist2D(P,Court::Pillar)*.01,Keys[K]);
         }
     }
+    if (JinCiGarden::Variant().Taixi && Progress.Phase==PondPhase::Exposed && !Won &&
+        P.Y<=-3035. && P.Y>=-4080. && FMath::Abs(P.X-300.)<=580. && FMath::Abs(P.Z-990.)<45.)
+    {
+        return LotusRest ? TEXT("南台  ·  按 R 回莲心") : TEXT("南台  ·  按 R 回献殿");
+    }
     if (P.Y>2915. && P.Y<=4080. && FMath::Abs(P.X-300.)<=625. && FMath::Abs(P.Z-990.)<45.)
     {
         const FVector D=Court::ReturnEye-P;
@@ -4151,6 +4244,8 @@ FString ACourtRunner::Objective() const
                     TEXT("S"),TEXT("S+A"),TEXT("A"),TEXT("W+A")};
                 if (Cue.Inward) return FString::Printf(TEXT("桥沿  ·  按 %s 回中"),Keys[Cue.Key]);
                 if (Cue.Key>=0) return FString::Printf(TEXT("按 %s 先回%s  ·  离桥即收"),Keys[Cue.Key],Deck);
+                if (Cue.Turn && JinCiGarden::Variant().Shenqing)
+                    return FString::Printf(TEXT("鼠标%s转回%s  ·  离桥即收"),Cue.Turn<0 ? TEXT("左") : TEXT("右"),Deck);
                 if (GetCharacterMovement()->IsMovingOnGround())
                     return FString::Printf(TEXT("对准%s  ·  离桥即收"),Deck);
             }
@@ -4338,7 +4433,7 @@ void ACourtRunner::UpdatePieces()
         const auto Base=I==0 ? Court::South : I==1 ? Court::North : Court::Pillar;
         const bool Open=I==0 ? Progress.Phase!=PondPhase::Flooded :
             I==1 ? Progress.Phase==PondPhase::Draining || Low : Progress.PillarReady;
-        const bool LowWheel=(I==1 && WinchFace.IsValid()) || (I==2 && PillarBase.IsValid());
+        const bool LowWheel=(I==0 && SouthSeal.IsValid()) || (I==1 && WinchFace.IsValid()) || (I==2 && PillarBase.IsValid());
         Place(21+3*I,!LowWheel,Base+FVector(0,0,10),0,.74);
         Place(22+3*I,!Open && !LowWheel,Base+FVector(0,0,87),Time*25,.56);
         Place(23+3*I,Open && !LowWheel,Base+FVector(0,0,87),-Time*25,.57);

@@ -1343,20 +1343,29 @@ void ACourtRunner::InstallLuochao()
     auto* Leaf=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Yeju/M_YejuLeaf.M_YejuLeaf"));
     if (!Bronze || !Film || !Leaf || !WheelMarks.IsValid() || !CrossTimber.IsValid()) return;
 
-    // Replace only the three nonblocking whitebox discs from marker().
-    // Keep the same footprint and support, at most 4.7 cm above the tiles.
+    // Identify the original nonblocking marker() discs on each pavilion.
+    // Leave the existing platform and collision intact.
     TArray<UStaticMeshComponent*> Discs;
+    UStaticMeshComponent* SouthParts[3]={};
+    bool Ambiguous=false;
     for (TActorIterator<AStaticMeshActor> It(GetWorld());It;++It)
     {
         const auto P=It->GetActorLocation();
-        if (FMath::Abs(P.X-300.)>.1 || FMath::Abs(P.Y-3500.)>.1) continue;
+        if (FMath::Abs(P.X-300.)>.1 || FMath::Abs(FMath::Abs(P.Y)-3500.)>.1) continue;
         auto* Part=It->GetStaticMeshComponent();
         if (!Part || !Part->GetStaticMesh() || Part->GetCollisionEnabled()!=ECollisionEnabled::NoCollision ||
             Part->GetStaticMesh()->GetPathName()!=TEXT("/Engine/BasicShapes/Cylinder.Cylinder")) continue;
         const auto Size=It->GetActorScale3D();
-        if ((FMath::Abs(P.Z-900.)<.1 && Size.Equals({3.30,3.30,.12},.001)) ||
-            (FMath::Abs(P.Z-906.)<.1 && Size.Equals({2.90,2.90,.08},.001)) ||
-            (FMath::Abs(P.Z-910.)<.1 && Size.Equals({2.48,2.48,.08},.001))) Discs.Add(Part);
+        const int Slot=FMath::Abs(P.Z-900.)<.1 && Size.Equals({3.30,3.30,.12},.001) ? 0 :
+            FMath::Abs(P.Z-906.)<.1 && Size.Equals({2.90,2.90,.08},.001) ? 1 :
+            FMath::Abs(P.Z-910.)<.1 && Size.Equals({2.48,2.48,.08},.001) ? 2 : -1;
+        if (Slot<0) continue;
+        if (P.Y>0.) Discs.Add(Part);
+        else
+        {
+            Ambiguous|=SouthParts[Slot]!=nullptr;
+            SouthParts[Slot]=Part;
+        }
     }
     FWeave Dial,Water,Backwash;
     const FLinearColor Dark(.019,.031,.026),Moss(.037,.132,.103),Edge(.72,.413,.146),
@@ -1477,6 +1486,79 @@ void ACourtRunner::InstallLuochao()
         for (auto* Disc:Discs) Disc->SetVisibility(false);
     }
     WinchFace=Head;
+    if (JinCiGarden::Variant().Nanjian && !Ambiguous && SouthParts[0] && SouthParts[1] && SouthParts[2])
+    {
+        // Concentric rebates and hammered lotus ribs, centimetres above the original floor.
+        FWeave Plate,Amber,Jade;
+        Plate.Band(.05,4.1,31.,3.5,Moss,38);
+        Plate.Band(31.,3.5,35.,4.2,Edge,76);
+        Plate.Band(35.,4.2,39.,2.9,Copper,76);
+        Plate.Band(39.,2.9,116.,2.9,Dark,38);
+        Plate.Band(116.,2.9,120.,4.2,Copper,76);
+        Plate.Band(120.,4.2,123.,4.2,Edge,76);
+        Plate.Band(123.,4.2,126.,3.1,Moss,38);
+        Plate.Band(126.,3.1,149.,3.1,Dark,38);
+        Plate.Band(149.,3.1,151.,4.,Edge,76);
+        Plate.Band(151.,4.,157.,3.7,Moss,38);
+        Plate.Band(157.,3.7,160.,3.4,Copper,76);
+        Plate.Band(160.,3.4,164.,.1,Dark,38);
+        for (int I=0;I<16;++I)
+        {
+            const double A=Circle*I/16.;
+            const float Wear=.72f+.23f*FMath::Cos(13.7f*I);
+            for (int Rib=0;Rib<2;++Rib)
+                Plate.Grid(10,Rib ? 2 : 6,[&](double U,double V){
+                    const double Bow=FMath::Sin(UE_DOUBLE_PI*U);
+                    const double Fold=1.-FMath::Abs(V*2.-1.);
+                    const double W=Rib ? .013 : .018+.162*Bow;
+                    const auto P=Rad(A+W*(V*2.-1.))*(40.+U*(I%2 ? 58. : 74.))+
+                        Up*(3.1+Bow*(Rib ? 1.54 : .5+.91*Fold)+.11*Rib);
+                    Plate.Put(P,(Rib ? Edge : I%2 ? Moss : Copper)*Wear*float(.55+.45*Fold),
+                        Rib || !(I%2) ? 76 : 38,{P.X/88.,P.Y/88.});
+                });
+            Plate.Grid(3,8,[&](double U,double V){
+                const auto P=Rad(A)*137.+Rad(Circle*V)*(4.5*FMath::Cos(U*1.54))+Up*(3.08+1.43*FMath::Sin(U*1.54));
+                Plate.Put(P,Edge*Wear,76,{U,V});
+            });
+            // The amber ring breaks at the studs. Jade replaces it on the northern arc only.
+            auto Inlay=[&](FWeave& G,FLinearColor Tint){
+                G.Grid(2,6,[&](double U,double V){
+                    const auto P=Rad(A+.049+V*.294)*(132.+10.*U)+Up*(3.18+U*(1.-U)*2.4);
+                    G.Put(P,Tint,112,{P.X/180.,P.Y/180.});
+                });
+            };
+            Inlay(Amber,{.71f,.34f,.074f});
+            if (I>=1 && I<=6) Inlay(Jade,Blue);
+        }
+        Amber.Band(14.,4.32,24.,4.32,Edge,112);
+        // Paired chevrons on the north petals. The cue remains legible without colour.
+        for (double Tip:{69.,111.})
+            Jade.Grid(2,12,[&](double U,double V){
+                const double X=(.5-V)*75.;
+                const auto P=FVector(X,Tip-FMath::Abs(X)*.78+U*10.,4.85+.19*FMath::Sin(UE_DOUBLE_PI*U));
+                Jade.Put(P,{.12f,.72f,.56f},112,{V,U});
+            });
+        auto* Seal=Make(Plate,Bronze,{300.,-3500.,900.});
+        Seal->SetMaterial(1,Bronze);
+        Seal->SetMaterial(2,Bronze);
+        Seal->SetProcMeshSection(1,Amber.S);
+        Seal->SetProcMeshSection(2,Jade.S);
+        if (Seal->IsRegistered() && Seal->GetNumSections()==3)
+        {
+            SouthSeal=Seal;
+            for (auto* Disc:SouthParts) Disc->SetVisibility(false);
+        }
+#if !UE_BUILD_SHIPPING
+        int Invalid=0;
+        for (const auto* Mesh:{&Plate,&Amber,&Jade})
+            for (const auto& V:Mesh->S.ProcVertexBuffer)
+                if (V.Position.ContainsNaN() || !V.Normal.IsNormalized() ||
+                    V.Position.Size2D()>164.01 || V.Position.Z<0. || V.Position.Z>5.05) ++Invalid;
+        UE_LOG(LogTemp,Display,TEXT("JC_NANJIAN ready=%d plate=%d amber=%d jade=%d invalid=%d collision=%d"),
+            int(SouthSeal.IsValid()),Plate.S.ProcIndexBuffer.Num()/3,Amber.S.ProcIndexBuffer.Num()/3,
+            Jade.S.ProcIndexBuffer.Num()/3,Invalid,int(Seal->GetCollisionEnabled()));
+#endif
+    }
     ReturnFoam=Make(Backwash,Film,FVector::ZeroVector);
     EbbLines=Ripples;
     FProcMeshSection S;
