@@ -205,6 +205,12 @@
 | 木伶 悬梁影 戏台 | 复核悬索形体和姿态 | `Art/Rafters.md#1.42　千手木伶 · 弦音` `Source/JinCi/MulingPose.h` | 内部，图板另核 |
 | 邑姜 终战 首领 Boss | 区分战斗阶段、造型与动画 | `Design/03-敌人与首领.md#5.3　阶段时序` `Art/Sanctum.md#1.45　邑姜之影 · 澄漪` `Source/JinCi/YiJiangPose.h` | 内部，图板另核 |
 | 关卡 白盒 动线 谜题 水位 | 先核对玩家路径与机关约束，再定位白盒 | `Design/02-关卡与谜题.md#1　总图和玩家动线` `Design/02-关卡与谜题.md#3　机关、水位与三处高差` `Content/Maps/L_FishPond.umap` | 内部 |
+| 杏弯 南院银杏 转角树冠 | 检查两株银杏的枝条、扇叶与叶簇 | `Art/GardenLife.md#1.281 杏弯 · 南院两株银杏与灯笼院门` `Source/JinCi/GardenLife.cpp` `Prep/UE59/test_quanan.py` | 内部 |
+| 灯笼院门 转角朝向 | 检查转向角度与前进条件 | `Source/JinCi/Chixi.h` `Source/JinCi/FirstSteps.cpp` `Prep/UE59/test_chixi.cpp` | 内部 |
+| 杏弯复测 院门回放 | 验证鼠标转向、银杏轮廓、通行与帧耗 | `Tools/xingwan_check.py` `Tools/quanan_study.sh` `Art/GardenLife.md#杏弯复测` | 内部 |
+| 汀隅 池角植被 第三池浅岸 | 核对门柱旁浅水石、折叶、苔垫和穗头的高低与水线 | `Art/GardenLife.md#1.280 汀隅 · 第三池浅岸与拱门通行` `Source/JinCi/GardenLife.cpp` `Prep/UE59/test_quanan.py` | 内部 |
+| 门柱避让 绕柱 拱门通行 | 检查靠近立柱时的横移、转向与院门交接 | `Source/JinCi/Chixi.h` `Source/JinCi/FirstSteps.cpp` `Prep/UE59/test_chixi.cpp` | 内部 |
+| 汀隅复测 南院穿门 | 同起点复现卡柱，验证沿池试水、跳过和计时 | `Tools/tingyu_check.py` `Tools/quanan_study.sh` `Art/GardenLife.md#汀隅复测` | 内部 |
 | 铜锈材质 两院风化 拱门石座 铜饰氧化 | 查石座潮线、铜饰、刻纹和漆面的材质图与组件绑定 | `Tools/tongxiu_import.py` `Source/JinCi/TempleWalk.cpp` `Art/Prelude.md#1.279 铜锈 · 两院风化与南院试水` | 内部 |
 | 双杯转向 试水朝向 斜向接近 | 核对南院双杯中点方位与 E 试水、停流提示的交接 | `Source/JinCi/Quanan.h` `Source/JinCi/FirstSteps.cpp` `Prep/UE59/test_quanan.cpp` | 内部 |
 | 铜锈复测 过拱门 沿池试水 | 对照南院键鼠、穿门和材质绑定，检查同路帧耗 | `Tools/tongxiu_check.py` `Prep/UE59/test_tongxiu.py` `Art/Prelude.md#铜锈复测` | 内部 |

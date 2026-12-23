@@ -7,7 +7,13 @@ folder=Guanquan
 capture=520
 limit=22
 edition=
-if [[ ${1:-} == --tongxiu ]]; then
+if [[ ${1:-} == --tingyu || ${1:-} == --xingwan ]]; then
+    edition=Tingyu
+    if [[ $1 == --xingwan ]]; then edition=Xingwan; fi
+    shift
+    [[ ${2:-} == pools || ${2:-} == timing || ${2:-} == pier || ${2:-} == keys ]] || exit 2
+    study=Chixi; folder=Chixi; capture=800; limit=30
+elif [[ ${1:-} == --tongxiu ]]; then
     edition=Tongxiu
     shift
     case "${2:-}" in
@@ -91,14 +97,17 @@ fi
 [[ $# == 2 && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ ]] || exit 2
 edition=${edition:-$study}
 case "$2" in
-    pools) [[ $edition == Tongxiu ]] || exit 2
+    pier) [[ $edition == Tingyu || $edition == Xingwan ]] || exit 2
+          runs=(before after) ;;
+    pools) [[ $edition == Tongxiu || $edition == Tingyu || $edition == Xingwan ]] || exit 2
            runs=(before after skip) ;;
     canal) [[ $edition == Shixia || $edition == Mohui || $edition == Qupan || $edition == Taimu || $edition == Tongxiu ]] || exit 2
            runs=(prior current)
            if [[ $edition == Qupan ]]; then runs+=(southbase south); fi ;;
     archive) [[ $study == Hanan ]] || exit 2
              runs=(prior current) ;;
-    keys) if [[ $study == Hanan ]]; then runs=(after south)
+    keys) if [[ $edition == Tingyu || $edition == Xingwan ]]; then runs=(before after)
+          elif [[ $study == Hanan ]]; then runs=(after south)
           elif [[ $study == Shilu || $study == Baiyi ]]; then runs=(print printbase after south)
           elif [[ $study == Tinglu ]]; then runs=(after before south southbase print printbase lock skip)
           elif [[ $study == Lianqu ]]; then runs=(print printbase east eastsouth after south)
@@ -125,7 +134,7 @@ case "$2" in
     junction) [[ $study == Shuguang || $study == Lianqu ]] || exit 2
               runs=(Base01 New02 New03 Base04) ;;
     timing) runs=(Base01 New02 New03 Base04) ;;
-    *) echo 'Usage: bash Tools/quanan_study.sh [--chixi|--guihuan|--xianbian|--jinglang|--lianguang|--chiwen|--baiwan|--shuguang|--lianqu|--tinglu|--shilu|--baiyi|--hanan|--shixia|--mohui|--qupan|--taimu|--tongxiu] NEW_LABEL keys|views|timing|archive|canal|junction|rubbing (--tongxiu supports keys, views, pools, canal and timing, --taimu, --qupan and --mohui support archive, canal and timing, canal for --shixia, archive for --hanan or --shixia, junction for --shuguang or --lianqu, rubbing for --lianqu, --tinglu, --shilu or --baiyi)'; exit 2 ;;
+    *) echo 'Usage: bash Tools/quanan_study.sh [--chixi|--guihuan|--xianbian|--jinglang|--lianguang|--chiwen|--baiwan|--shuguang|--lianqu|--tinglu|--shilu|--baiyi|--hanan|--shixia|--mohui|--qupan|--taimu|--tongxiu|--tingyu|--xingwan] NEW_LABEL keys|views|timing|archive|canal|junction|rubbing (--xingwan and --tingyu support keys, pier, pools and timing, --tongxiu supports keys, views, pools, canal and timing, --taimu, --qupan and --mohui support archive, canal and timing, canal for --shixia, archive for --hanan or --shixia, junction for --shuguang or --lianqu, rubbing for --lianqu, --tinglu, --shilu or --baiyi)'; exit 2 ;;
 esac
 ed="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 if [[ $edition == Taimu && $2 != timing ]]; then runs+=(turn); fi
@@ -137,6 +146,7 @@ for run in "${runs[@]}"; do
     if [[ $2 == archive || $2 == canal || $edition == Mohui || $edition == Qupan || $edition == Taimu ]]; then
         token=$(uuidgen)
         args=("-JinCiArchive=$token" -JinCiHananArchive -JinCiTest)
+        if [[ $edition == Tongxiu ]]; then args+=(-JinCiOldTingyu); fi
         frames=1260
         seconds=24
         if [[ $edition == Qupan || $edition == Taimu || $edition == Tongxiu ]]; then
@@ -237,7 +247,12 @@ for run in "${runs[@]}"; do
         if [[ $run == north* ]]; then args+=(-JinCiGuihuanNorth); fi
         if [[ $run == *side ]]; then args+=(-JinCiGuihuanSide); fi
     elif [[ $study == Chixi ]]; then
-        if [[ $edition == Tongxiu ]]; then args+=(-JinCiTongxiuPools)
+        if [[ $edition == Xingwan ]]; then
+            args+=(-JinCiXingwanStudy -JinCiTongxiuPools)
+            if [[ $2 == keys ]]; then args+=(-JinCiXingwanMouse); fi
+            if [[ $2 == pier ]]; then args+=(-JinCiTingyuPier); fi
+        elif [[ $edition == Tingyu && ( $2 == keys || $2 == pier ) ]]; then args+=(-JinCiTingyuPier)
+        elif [[ $edition == Tongxiu || $edition == Tingyu ]]; then args+=(-JinCiTongxiuPools)
         else args+=(-JinCiOldGuihuan); fi
         if [[ $run == skip ]]; then args+=(-JinCiChixiSkip); fi
     elif [[ $study == Quanan ]]; then
@@ -248,6 +263,8 @@ for run in "${runs[@]}"; do
         if [[ $run == turn ]]; then args+=(-JinCiQuananTurn); fi
         if [[ $run == mirror ]]; then args+=(-JinCiQuananMirror); fi
     fi
+    if [[ $edition == Tongxiu ]]; then args+=(-JinCiOldTingyu); fi
+    if [[ $edition == Tingyu ]]; then args+=(-JinCiOldXingwan); fi
     if [[ $run == before || $run == Base* ]]; then args+=("-JinCiOld$edition"); fi
     log="$base/$run.log"
     if [[ $2 == keys || ( $2 == pools && $run == skip ) ]]; then
@@ -261,7 +278,7 @@ for run in "${runs[@]}"; do
         fi
     fi
     runpath="$base/$run"
-    if [[ $edition == Tongxiu && $study == Chixi ]]; then runpath="$PWD/$runpath"; fi
+    if [[ ( $edition == Tongxiu || $edition == Tingyu || $edition == Xingwan ) && $study == Chixi ]]; then runpath="$PWD/$runpath"; fi
     "$ed" "$PWD/JinCi.uproject" /Game/Maps/L_JinCi_Detail -game -DisablePython \
         "-UserDir=$runpath" -nosound -unattended -NoSplash -NoLiveCoding -NoScreenMessages \
         -stdout -FullStdOutLogOutput -ModelContextProtocolPort=8613 \
@@ -297,6 +314,7 @@ for run in "${runs[@]}"; do
         clue=1
         if [[ $run == north* ]]; then clue=0; fi
         grep -q "JC_GUIHUAN_END frames=510 entered=1 clue=$clue" "$log"
+    elif [[ $2 == pier || ( $edition == Tingyu && $2 == keys ) ]]; then grep -q 'JC_TINGYU_END frames=130 clue=1' "$log"
     elif [[ $study == Chixi ]]; then grep -q 'JC_CHIXI_END frames=740 clue=1' "$log"
     else grep -q 'JC_LIANGQUAN_PROOF old=0 clue=1' "$log"; fi
     grep -q 'LogExit: Exiting.' "$log"

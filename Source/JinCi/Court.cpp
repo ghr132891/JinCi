@@ -9210,6 +9210,7 @@ void ACourtRunner::TakeProof(float Dt)
     {
         const int I=TestInput++-30;
         const bool Skip=FParse::Param(FCommandLine::Get(),TEXT("JinCiChixiSkip"));
+        const bool Pier=FParse::Param(FCommandLine::Get(),TEXT("JinCiTingyuPier"));
         const bool Timed=FParse::Param(FCommandLine::Get(),TEXT("csvGpuStats"));
         const bool Shots=!Timed && !FParse::Param(FCommandLine::Get(),TEXT("nullrhi"));
         auto* PC=CastChecked<APlayerController>(Controller);
@@ -9217,8 +9218,9 @@ void ACourtRunner::TakeProof(float Dt)
         {
             ReturnToStart(true);
             OpenApproach(false);
-            SetActorLocation({-16100.,-5530.,3692.15},false,nullptr,ETeleportType::TeleportPhysics);
-            PC->SetControlRotation(FRotator(-15.,-90.,0.));
+            SetActorLocation(Pier ? FVector(-11400.,-5272.,3692.15) : FVector(-16100.,-5530.,3692.15),
+                             false,nullptr,ETeleportType::TeleportPhysics);
+            PC->SetControlRotation(FRotator(-15.,Pier ? 0. : -90.,0.));
         }
         if (I<0 || I>=740) return;
         if (!WalkIn || Puzzle.Large || Puzzle.Small || Measuring)
@@ -9227,12 +9229,43 @@ void ACourtRunner::TakeProof(float Dt)
             FPlatformMisc::RequestExit(false);
             return;
         }
+        if (Pier)
+        {
+            Controls(*PC,Dt);
+            auto Key=[&](FKey K,bool Down)
+            {
+                PC->InputKey(FInputKeyEventArgs::CreateSimulated(K,Down ? IE_Pressed : IE_Released,Down ? 1.f : 0.f));
+            };
+            if (I==5 && ApproachGoal().Contains(TEXT("按 A"))) Key(EKeys::A,true);
+            if (I>5 && I<26 && PC->IsInputKeyDown(EKeys::A) && ApproachGoal().Contains(TEXT("按 W")))
+                Key(EKeys::A,false);
+            if (I==26 || I==112) Key(EKeys::W,I==26);
+            const auto P=GetActorLocation();
+            UE_LOG(LogTemp,Display,TEXT("JC_TINGYU_PIER i=%d x=%.2f y=%.2f z=%.2f goal=[%s]"),
+                I,P.X,P.Y,P.Z,*ApproachGoal());
+            if (Shots && (I==3 || I==23 || I==73 || I==109))
+                FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Chixi")/
+                    FString::Printf(TEXT("Pier_%03d.png"),I),false,false);
+            if (I==129)
+            {
+                UE_LOG(LogTemp,Display,TEXT("JC_TINGYU_END frames=130 clue=%d"),int(Intro.Knows(1)));
+                FPlatformMisc::RequestExit(false);
+            }
+            return;
+        }
         if (I<650)
         {
             if (I>=50 && I<=72)
                 PC->SetControlRotation(FRotator(-15.,-90.+45.*FMath::SmoothStep(50.,72.,double(I)),0.));
-            if (I>=428 && I<=448)
+            if (I>=428 && I<=448 && !FParse::Param(FCommandLine::Get(),TEXT("JinCiXingwanMouse")))
                 PC->SetControlRotation(FRotator(-15.,-45.+135.*FMath::SmoothStep(428.,448.,double(I)),0.));
+            if (I>=428 && I<446 && I%2==0 && PC->PlayerInput &&
+                FParse::Param(FCommandLine::Get(),TEXT("JinCiXingwanMouse")))
+            {
+                const float Gain=.17f*LookSpeed*PC->PlayerInput->GetMouseSensitivityX();
+                if (Gain>0.f)
+                    PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::MouseX,IE_Axis,15.f/Gain,1));
+            }
             Controls(*PC,Dt);
             auto Key=[&](FKey Button,int Down,int Release)
             {
@@ -9266,7 +9299,9 @@ void ACourtRunner::TakeProof(float Dt)
         if (Timed && Crossing)
             UE_LOG(LogTemp,Display,TEXT("JC_TONGXIU_CLOCK i=%d game_frame=%llu"),I,static_cast<unsigned long long>(GFrameCounter));
         if (Shots && (!Crossing || I==38 || I==96 || I==150 || I==215 || I==259 || I==280 ||
-                      I==302 || I==319 || I==332 || I==346 || I==362 || I==380 || I==430 || I==590))
+                      I==302 || I==319 || I==332 || I==346 || I==362 || I==380 || I==430 || I==590 ||
+                      (FParse::Param(FCommandLine::Get(),TEXT("JinCiXingwanStudy")) &&
+                       (I==405 || I==425 || I==435 || I==440 || I==445 || I==450 || I==476 || I==507))))
             FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Chixi")/
                 FString::Printf(TEXT("Walk_%04d.png"),I),false,false);
         if (I==739)

@@ -80,6 +80,35 @@ def inspect_baiwan(name, text):
     return 44148
 
 
+def inspect_xingwan(name, text, *, active=None):
+    count = text.count('JC_XINGWAN ')
+    if active is False or (active is None and not count):
+        require(not count, f'{name} 旧版出现南院新树冠')
+        return 0
+    walks = text.count('JC_GARDEN_ZONE zone=walk ')
+    rows = re.findall(r'JC_XINGWAN x=(-?\d+) y=(-?\d+) bark=17226 grove=26540 sprays=6720 '
+                      r'low=([\d.]+) high=([\d.]+) axes=0 invalid=0\s*$', text, re.M)
+    sites = [('-9945','-4650'), ('-8520','-7120')]
+    require(count and count==walks*2==len(rows) and '-JinCiOldXingwan' not in text and
+            sorted((x,y) for x,y,_,_ in rows)==sorted(sites*walks) and
+            all(250. < float(z) < 330. and 880. < float(h) < 970. for _,_,z,h in rows),
+            f'{name} 南院银杏的枝叶、净空或位置异常')
+    return 50708
+
+
+def inspect_tingyu(name, text, *, active=None):
+    count = text.count('JC_TINGYU sites=')
+    if active is False or (active is None and not count):
+        require(not count, f'{name} 旧版出现池角浅滩')
+        return 0
+    walks = text.count('JC_GARDEN_ZONE zone=walk ')
+    rows = re.findall(r'JC_TINGYU sites=8 tris=5060 low=(-?[\d.]+) high=([\d.]+) front=(-?[\d.]+) invalid=0\s*$', text, re.M)
+    require(count and count==walks==len(rows) and '-JinCiOldTingyu' not in text and
+            all(-3. <= float(z) < 3.2 and 90. < float(h) < 110. and -6040. < float(y) < -5988.
+                for z,h,y in rows), f'{name} 第三池水线、地被高度或池岸边界异常')
+    return 5060
+
+
 def inspect_tongxiu(name, text, *, active=True):
     count = text.count('JC_TEMPLE_WALK pieces=')
     materials = 'stone=M_TongxiuStone bronze=M_TongxiuBronze carving=M_TongxiuCarving lacquer=M_TongxiuLacquer'
@@ -397,7 +426,7 @@ def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, ol
             require('JC_MENBAI trees=' in text, f"{name} 北院树木缺少山门树干")
             faces += 7994 + 280*2*8
         faces += inspect_chixi(name, text) + inspect_baiwan(name, text) + inspect_tinglu(name, text)
-        faces += inspect_qupan(name, text)
+        faces += inspect_qupan(name, text) + inspect_tingyu(name, text) + inspect_xingwan(name, text)
         geometry = {**geometry, "walk": (40, faces)}
     elif yanjie:
         require(taihen, f"{name} 缺少前置石缝地被")
@@ -1515,6 +1544,8 @@ def main(*, scene_only=False, yinlin=False):
         inspect_qupan(name, log, active=True)
         inspect_taimu(name, log)
         inspect_tongxiu(name, log)
+        inspect_tingyu(name, log, active=True)
+        inspect_xingwan(name, log, active=True)
         require(inspect_chixi(name, log) == 8460, f"{name} 缺少南院池缝地被")
         steps=re.findall(r"JC_LIUZHAN_STEP key=(\d) large=(\d) small=(\d) solved=(\d)",log)
         require([''.join(step) for step in steps]==['1500','5230','4200','5020','1520','5431'],

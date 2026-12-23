@@ -16,6 +16,73 @@ int main()
     assert(Exit(-9200.,-1900.,0.).Section==Leg::None);
     assert(Exit(-10600.,-4850.,0.).Section==Leg::None);
     assert(Exit(-14100.,-6100.,0.).Section==Leg::None);
+    // The general exit cue used to recommend W straight into the pier.
+    assert(Exit(-11400.,-5272.,0.).Key==0);
+    assert(ArchExit(-11400.,-5272.,0.).Key==6);
+    assert(ArchExit(-10615.,-5272.,0.).Key==4);
+    assert(ArchExit(-10520.,-5600.,-45.).Key==1);
+    assert(ArchExit(-10390.,-5530.,-45.).Section==Leg::Bend);
+    assert(ArchExit(-9200.,-5530.,-45.).Section==Leg::Gate);
+    assert(ArchExit(-16100.,-5530.,-45.).Section==Leg::None);
+    assert(ArchExit(-11400.,-5530.,12.).Turn==-12.);
+    // Sweep every starting lane on the approach, including both sides of the
+    // near post. Apply the rounded mouse turn or one running frame per cue.
+    int Traversals=0;
+    const double Starts[] = {-12290.,-11400.,-10740.,-10615.,-10520.};
+    for (double Start:Starts)
+    for (double Lane=-5780.;Lane<=-4870.;Lane+=7.)
+    for (double View=-180.;View<180.;View+=7.3)
+    {
+        auto Clear=[](double X,double Y)
+        {
+            return std::abs(X+10520.)>=94.5 ||
+                (std::abs(Y+5272.)>=94. && std::abs(Y+5928.)>=94.);
+        };
+        if (!Clear(Start,Lane)) continue;
+        double X=Start,Y=Lane,Yaw=View;
+        for (int Step=0;Step<165 && X< -10399.;++Step)
+        {
+            auto H=ArchExit(X,Y,Yaw);
+            assert(H.Section!=Leg::None);
+            if (H.Key<0)
+            {
+                assert(std::abs(H.Turn)>0. && std::abs(H.Turn)<=22.501);
+                Yaw+=std::round(H.Turn);
+                continue;
+            }
+            const double R=(Yaw+45.*H.Key)*.017453292519943295;
+            for (int J=0;J<4;++J)
+            {
+                X+=5.*std::cos(R);
+                Y+=5.*std::sin(R);
+                assert(Clear(X,Y));
+            }
+        }
+        assert(X>=-10399. && std::abs(Y+5600.)<242.);
+        ++Traversals;
+    }
+    std::printf("PASS %d arch crossings\n",Traversals);
+    // At the south bend, each mouse step should continue towards one
+    // opening, without switching to a reverse key as the view rotates.
+    for (int X=-9400;X<=-9000;X+=25)
+    for (int Y=-5775;Y<=-4870;Y+=65)
+    {
+        double Previous=180.;
+        for (int Angle=-45;Angle<=90;Angle+=5)
+        {
+            auto H=LanternExit(X,Y,Angle);
+            assert(H.Section==Leg::Gate && (H.Key==0 || H.Key==-1));
+            if (H.Key==0) continue;
+            assert(H.Turn>0. && H.Turn<Previous);
+            Previous=H.Turn;
+            auto Facing=LanternExit(X,Y,Angle+std::round(H.Turn));
+            assert(Facing.Key==0);
+        }
+        assert(LanternExit(X,Y,160.).Turn<0.);
+    }
+    assert(LanternExit(-9200.,-4900.,90.).Key==0);
+    assert(LanternExit(-9200.,-3100.,-45.).Key==3);
+    assert(LanternExit(-11400.,-5272.,0.).Key==6);
     int N=0;
     for (int X=-15900;X<=-9000;X+=100)
     for (int Y=-5780;Y< -1900;Y+=90)

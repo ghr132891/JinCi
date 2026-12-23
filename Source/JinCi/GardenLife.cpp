@@ -2845,6 +2845,123 @@ namespace JinCiGarden
 #endif
         }
 
+        // Keep the planting stream and the collision axes of the older
+        // courtyard trees intact. Only the wood and crown of these two change.
+        void SouthAutumn(FVector P,double H)
+        {
+#if !UE_BUILD_SHIPPING
+            int32 First[LayerCount]={},Index[LayerCount]={};
+            for (ELayer Id:{Bark,Grove,Sprays})
+            {
+                First[Id]=Layer[Id].Section.ProcVertexBuffer.Num();
+                Index[Id]=Layer[Id].Section.ProcIndexBuffer.Num();
+            }
+            const int32 Axes=Layer[Bark].BoleAxis.Num();
+#endif
+            Tree<true>(P,H,false,true);
+#if !UE_BUILD_SHIPPING
+            int32 Bad=0;
+            double Low=9999.,High=0.;
+            for (ELayer Id:{Bark,Grove,Sprays})
+            {
+                const auto& Section=Layer[Id].Section;
+                Index[Id]=(Section.ProcIndexBuffer.Num()-Index[Id])/3;
+                for (int32 J=First[Id];J<Section.ProcVertexBuffer.Num();++J)
+                {
+                    const auto& V=Section.ProcVertexBuffer[J];
+                    if (V.Position.ContainsNaN() || V.Normal.ContainsNaN() || V.Normal.IsNearlyZero()) ++Bad;
+                    if (Id==Sprays)
+                    {
+                        Low=FMath::Min(Low,V.Position.Z);
+                        High=FMath::Max(High,V.Position.Z);
+                    }
+                }
+            }
+            UE_LOG(LogTemp,Display,TEXT("JC_XINGWAN x=%.0f y=%.0f bark=%d grove=%d sprays=%d low=%.1f high=%.1f axes=%d invalid=%d"),
+                P.X,P.Y,Index[Bark],Index[Grove],Index[Sprays],Low,High,Layer[Bark].BoleAxis.Num()-Axes,Bad);
+#endif
+        }
+
+        // Third gauge pool. Set separate root clumps into the shallow shelf
+        // behind the near coping, turning the last two around the east corner.
+        void ArchShallows()
+        {
+            TGuardValue<FRandomStream> Restore(Seed,FRandomStream(128067));
+#if !UE_BUILD_SHIPPING
+            const int32 Start[]={Layer[Ground].Section.ProcVertexBuffer.Num(),Layer[Grove].Section.ProcVertexBuffer.Num()};
+            const int32 Before=Layer[Ground].Section.ProcIndexBuffer.Num()+Layer[Grove].Section.ProcIndexBuffer.Num();
+#endif
+            struct FSite { double X,Y,H; };
+            constexpr FSite Sites[]={
+                {-10919.,-6067.,35.}, {-10860.,-6077.,61.}, {-10821.,-6056.,43.},
+                {-10654.,-6061.,30.}, {-10599.,-6076.,74.}, {-10552.,-6060.,49.},
+                {-10396.,-6122.,55.}, {-10389.,-6176.,34.}
+            };
+            for (const auto& Site:Sites)
+            {
+                const FVector Root(Site.X,Site.Y,2.);
+                const FVector Along=Site.X< -10450. ? FVector(1,0,0) : FVector(0,-1,0);
+                const FVector In=-Side(Along);
+                const double H=Site.H;
+                // Partly submerged gravel, with a sheltered moss shoulder
+                // on the larger stone. The water plane is at local Z=3.2.
+                const double Rise=8.+.16*H;
+                Stone(Root,14.+H*.24,.87,Rise);
+                MossCushion(Root+Up*(Rise*.78),Along,9.+.16*H,4.);
+                for (double S:{-1.,1.})
+                {
+                    const FVector Toe=Root+Along*(S*Pick(19.,33.))+In*Pick(6.,21.);
+                    Stone(Toe,Pick(12.,21.),.82,Pick(10.,24.),true);
+                }
+                // Short outward blades droop over the water. A taller tier
+                // emerges between them, with a folded cross-section and rib UV.
+                for (int J=0;J<18;++J)
+                {
+                    const double F=J/17.,A=Phyllotaxis*J+Pick(-.27,.27);
+                    const FVector D=Along*FMath::Cos(A)+In*FMath::Sin(A);
+                    const FVector P=Root+D*(3.+8.*F)+In*4.+Up*4.;
+                    const double L=H*Pick(.79,1.12);
+                    const auto C=Dye(J==15 || J==17 ? 0xAA8D46 : J%3 ? 0x72863E : 0x45672E);
+                    Sedge(P,(D*(.17+.67*F)+Up*(1.06-.97*F))*L,
+                          Pick(1.23,2.31),(.12+.27*F)*L,C,6,true);
+                }
+                if (H>=50.)
+                {
+                    for (double S:{-1.,1.})
+                    {
+                        const FVector P=Root+Along*(6.*S)+In*8.;
+                        const FVector Q=P+Up*(H*Pick(.98,1.21))+Along*(S*Pick(5.,14.));
+                        const FVector Axis=(Q-P).GetSafeNormal();
+                        Stem(P,Q,.78,.43,Dye(0x7B8040),Ground);
+                        Stem(Q,Q+Axis*10.,1.65,1.24,Dye(0x814926),Ground,7);
+                        Stem(Q+Axis*10.,Q+Axis*12.,1.24,.22,Dye(0xA16D3D),Ground,7);
+                    }
+                }
+            }
+#if !UE_BUILD_SHIPPING
+            int Bad=0;
+            double High=0.,Front=-9999.,Low=9999.;
+            for (int Id:{Ground,Grove})
+            {
+                const auto& V=Layer[Id].Section.ProcVertexBuffer;
+                for (int K=Start[Id];K<V.Num();++K)
+                {
+                    const auto& Q=V[K];
+                    const auto& P=Q.Position;
+                    High=FMath::Max(High,P.Z);
+                    Low=FMath::Min(Low,P.Z);
+                    Front=FMath::Max(Front,P.Y);
+                    if (P.ContainsNaN() || Q.Normal.ContainsNaN() || Q.Normal.IsNearlyZero() ||
+                        P.X< -11000. || P.X> -10320. || P.Y< -6250. || P.Y> -5988. ||
+                        P.Z< -3. || P.Z>110.) ++Bad;
+                }
+            }
+            const int32 Tris=(Layer[Ground].Section.ProcIndexBuffer.Num()+Layer[Grove].Section.ProcIndexBuffer.Num()-Before)/3;
+            UE_LOG(LogTemp,Display,TEXT("JC_TINGYU sites=%d tris=%d low=%.2f high=%.2f front=%.2f invalid=%d"),
+                int(UE_ARRAY_COUNT(Sites)),Tris,Low,High,Front,Bad);
+#endif
+        }
+
         // The gauge pools have fourteen capstones along the near side.
         // Grow from the joints. The inner lip is at Y=-6041.5, water at Z=3.2.
         void GaugeJoints()
@@ -3722,6 +3839,7 @@ namespace JinCiGarden
         {
             const bool Autumn=Qiuzhi && !Pine;
             const bool GateFan=Autumn && OpenCrown;
+            const bool SouthFan=Detailed && Autumn;
             SplitTips=SplitTips || GateFan;
 #if !UE_BUILD_SHIPPING
             const bool NorthBake=FParse::Param(FCommandLine::Get(),TEXT("JinCiXingyingBake"));
@@ -3742,7 +3860,7 @@ namespace JinCiGarden
             };
             // Five centreline samples on the actual generated trunk. Do not
             // derive collision from foliage bounds or consume a second seed.
-            if ((Detailed && Variant().Quanbai) || TrackBole)
+            if ((Detailed && Pine && Variant().Quanbai) || TrackBole)
                 for (int32 K=0;K<=4;++K) Layer[Bark].BoleAxis.Add(Axis(K/6.));
             const auto Wood=Dye(Pine ? 0x674939 : 0x705442);
             if (Autumn || (Pine && Baigu)) FlutedTrunk<Detailed>(Axis,H,Wood,Phase);
@@ -3823,6 +3941,7 @@ namespace JinCiGarden
                 const double Path=D.X*.82-D.Y*.57;
                 const double Outward=D.Y*(P.Y<0. ? -1. : 1.);
                 const double Reach=GateFan ? 1.+.146*D.Y+.105*FMath::Sin(A*3.+Phase) :
+                    SouthFan ? 1.-.13*D.X+.12*FMath::Sin(3.*A+Phase) :
                     Pavilion ? 1.-.14*Path+.11*FMath::Sin(A*2.+Phase) :
                     GatePine ? 1.+.084*Outward+.115*FMath::Sin(2.*A+Phase) : 1.;
                 const double Span=H*Pick(.32,.54)*(1.-.71*T)*Reach;
@@ -3843,6 +3962,14 @@ namespace JinCiGarden
                         // Reach out horizontally, then lift the last third of each bough.
                         const double Lift=U*U*(.34+.09*FMath::Cos(A))+.27*U+
                             Belly*(.071*FMath::Sin(A+4.*U)+.038);
+                        if (SouthFan)
+                        {
+                            // Lift low wood on the approach side. Leave a gap
+                            // between staggered outer tips rather than a flat rim.
+                            const double LiftPath=(1.-T)*(.08+.09*D.X);
+                            return Base+D*(Span*U)+Bow*(Belly*1.74)+
+                                Up*(Span*(Lift+U*(LiftPath+.083*FMath::Sin(A*3.2+Phase))));
+                        }
                         if (GateFan)
                         {
                             const double Droop=(1.-T)*(.091+.076*FMath::Cos(2.*A+Phase));
@@ -3858,7 +3985,7 @@ namespace JinCiGarden
                 };
                 if constexpr (Detailed)
                 {
-                    const double Height=.21+.73*T;
+                    const double Height=Autumn ? .37+.57*T : .21+.73*T;
                     const FVector Rise=(Axis(Height+.01)-Axis(Height-.01)).GetSafeNormal();
                     Bough<16,12,true>(Arch,H,Wood,A,Rise,H*(.046-.041*Height));
                 }
@@ -3898,20 +4025,21 @@ namespace JinCiGarden
                     };
                     if constexpr (Detailed)
                     {
-                        const double Along=J==4 ? .945 : .34+.61*TJoint;
+                        const double Along=J==4 ? .945 : Autumn ? .27+.16*J+.135*TJoint : .34+.61*TJoint;
                         Bough<6,6,true>(ShootPath,H,Wood,B,Up,H*(.0205-.016*Along));
                     }
                     else if (Curved) Bough<3,4>(ShootPath,H,Wood,B);
                     else Stem(Joint,Tip,.008*H,.002*H,Wood,Bark,Linting ? 3 : 4);
                     for (int32 K=0;K<4;++K)
                     {
-                        const double Scatter=GateFan ? FMath::Sin(B*2.2+K*1.43+I) : 0.;
+                        const double Scatter=(GateFan || SouthFan) ? FMath::Sin(B*2.2+K*1.43+I) : 0.;
                         const FVector D2=Rad(B+K*Phyllotaxis+.39*Scatter);
                         const double Lift=Pine ? Pick(-.03,.11) : Pick(-.065,.19);
                         const FVector Extent=(D2*Pick(.137,.212)+Up*(Lift+.047*Scatter))*H;
                         const FLinearColor Tint=Pine ? Dye(0x719674) :
                             Dye(I%4==0 ? 0xF68B23 : I%3==0 ? 0xE9C22E : 0xFFAC26);
-                        Spray(Tip,Extent,Pick(.18,.29)*H,Tint*float(Pick(.71,1.35)*(.79+.39*T)),Pine,SplitTips,GateFan,Feather);
+                        const double Width=SouthFan ? .71+.105*Scatter : 1.;
+                        Spray(Tip,Extent,Pick(.18,.29)*H*Width,Tint*float(Pick(.71,1.35)*(.79+.39*T)),Pine,SplitTips,GateFan,Feather);
                     }
                     if (Pine) continue;
                     // Slender warm outer leaves break up the larger masked sprays.
@@ -3934,7 +4062,7 @@ namespace JinCiGarden
                             const FVector Anchor=FMath::Lerp(ShootPath(Segment/3.),ShootPath((Segment+1)/3.),U-Segment);
                             const FVector FanAxis=Rad(B+(K%3-1)*1.33+(K/3)*Phyllotaxis);
                             const FVector Fan=FanAxis*(.9*Shoot.Size())+Up*(Shoot.Z+.011*H*(K%3-1));
-                            if (GateFan)
+                            if (GateFan || SouthFan)
                                 FanLeaf(Anchor,Fan.GetClampedToMaxSize(18.),Amber*.83f,FMath::Cos(B+I));
                             else FanLeaf(Anchor,Fan,Amber);
                         }
@@ -6297,6 +6425,7 @@ namespace JinCiGarden
             MeasureCrown();
             if (North && Variant().Tingbai)
                 Yard.Tree<true>({-9945,4650,0},402,true,false,false,true);
+            else if (!North && Variant().Xingwan) Yard.SouthAutumn({-9945,-4650,0},640);
             else Yard.Tree({-9945,S*4650,0},North ? 402 : 640,North);
             MeasureCrown();
             Yard.Island({-14500,S*4990,0},.92,true);
@@ -6359,7 +6488,8 @@ namespace JinCiGarden
             // sprays. Keep the pond's existing understory and planting sequence.
             if (Variant().Quanbai) Springs.Tree<true>({-16692,-7250,0},405,true,false,false,true);
             else Springs.Tree({-16692,-7250,0},405,true);
-            Springs.Tree({-8520,-7120,0},650,false);
+            if (Variant().Xingwan) Springs.SouthAutumn({-8520,-7120,0},650);
+            else Springs.Tree({-8520,-7120,0},650,false);
             // Bias the planting away from the pool edges, especially the last
             // cypress whose roots are less than a metre from the water.
             Springs.CypressIsland(8,{-15219,-6865,0},1.14,false);
@@ -6397,6 +6527,7 @@ namespace JinCiGarden
             Springs.Verge({-15158,-6100,0},{1,0,0},264,55);
             Springs.Verge({-12942,-5963,0},{1,0,0},297,37);
             if (Variant().Chixi) Springs.GaugeJoints();
+            if (Variant().Tingyu) Springs.ArchShallows();
         }
 
     }
@@ -6519,7 +6650,8 @@ void AGardenLife::PrepareWalk()
             Layers[Ground].Reserve(Budget+(Bays ? 8000 : 0)+ExtraRows*3+ExtraTips+1641*Groups+252*Pads+130*Feet+145*Spikes+Leaves*DriftVerticesPerLeaf,
                 3*Budget+(Bays ? 28000 : 0)+ExtraRows*12+7008*Groups+1404*Pads+540*Feet+696*Spikes+3*Leaves*DriftFacesPerLeaf);
             const int32 Shrubs=Variant().Hanfang ? Size.Shrubs*4/3 : Size.Shrubs;
-            const int32 NewSpurs=(Slot==7 && Variant().Xingshao) || (Slot==0 && Variant().Shuxing) ? 280 : 0;
+            const bool SouthFan=(Slot==6 || Slot==9) && Variant().Xingwan;
+            const int32 NewSpurs=(Slot==7 && Variant().Xingshao) || (Slot==0 && Variant().Shuxing) || SouthFan ? 280 : 0;
             const int32 Shoots=Slot==0 && Variant().Xingye ? 840 : 0;
             const int32 InlineShoots=Variant().Yuanxing ? 0 : Shoots;
             Layers[Grove].Reserve(Shrubs+(Bays ? 14000 : 0)+NewSpurs*68+183*Feet+InlineShoots*150,
@@ -6533,6 +6665,7 @@ void AGardenLife::PrepareWalk()
                 (Curved ? 26880 : 10080)*Size.Trees+ExtraFans*24);
             // The stair bed also contains two sets of buttress roots and closed branch tips.
             if (GatePine) Layers[Bark].Reserve(Slot==0 ? 33500 : 18000,Slot==0 ? 110000 : 73000);
+            else if (SouthFan) Layers[Bark].Reserve(33000,126000);
             else if (SpringPine || (Slot==6 && Variant().Baimai)) Layers[Bark].Reserve(21000,96000);
             else if (Steps) Layers[Bark].Reserve(18100,78000);
             else Layers[Bark].Reserve((Variant().Baigu ? 4300 : 3200)*Size.Trees+NewSpurs*8+Shoots*16,

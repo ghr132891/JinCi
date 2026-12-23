@@ -6,12 +6,12 @@ import re
 import numpy as np
 from PIL import Image
 
-from check_playtest import inspect_chixi, inspect_quanan, require
+from check_playtest import inspect_chixi, inspect_quanan, inspect_tingyu, inspect_xingwan, require
 from xiyin_check import frames
 from yuyin_check import read_capture
 
 
-def replay(base, name, *, tongxiu=False):
+def replay(base, name, *, tongxiu=False, tingyu=False, xingwan=False):
     log = (base / (name+'.log')).read_text(errors='replace')
     active = tongxiu or name not in ('before', 'Base01', 'Base04')
     skip = name == 'skip'
@@ -23,6 +23,8 @@ def replay(base, name, *, tongxiu=False):
     inspect_quanan(name, log)
     extra = inspect_chixi(name, log)
     baseline = 2233206-8460 if tongxiu else 2106156
+    baseline += inspect_tingyu(name,log,active=tingyu)
+    baseline += inspect_xingwan(name,log,active=xingwan)
     require(extra == (8460 if active else 0) and
             log.count(f'JC_GARDEN_ZONE zone=walk batches=40 triangles={baseline+extra} ready=1') == 1 and
             'JC_QUANYI gauges=3 others=6 material=M_LianyaoWater' in log and
@@ -46,10 +48,26 @@ def replay(base, name, *, tongxiu=False):
         require(tried[-1] and busy[93] and not busy[140:].any() and '观察两杯' in rows[92][-2],
                 'pour ended too early or stalled on departure')
     if active:
-        require(all('沿池去院门' in r[-2] and '按 W+D' in r[-2] for r in rows[93:415]) and
-                '按 S+D' in rows[415][-2] and '向右转 7°' in rows[435][-2] and
+        sections = [(93,415,'沿池去院门')]
+        if tingyu:
+            sections = [(93,270,'沿池去院门'), (270,364,'穿过池边拱门'), (364,415,'直走到转角')]
+            require('到转角再去院门' in rows[319][-1] and '挂灯笼的院门' in rows[380][-1], 'courtyard detail')
+        require(all(label in r[-2] and '按 W+D' in r[-2] for a,b,label in sections for r in rows[a:b]) and
                 all('穿院门回石道' in r[-2] and '按 W' in r[-2] for r in rows[450:634]),
                 'wrong route or stale cup prompt')
+        if xingwan:
+            angle = np.degrees(np.arctan2(-1900.-y,-9200.-x))-yaw
+            for j in range(415,450):
+                goal = rows[j][-2]
+                if abs(angle[j])<=4.:
+                    require(goal=='穿院门回石道  ·  按 W', 'no forward cue')
+                else:
+                    turn = re.fullmatch(r'面向灯笼院门  ·  向右转 ([0-9]+)°', goal)
+                    require(turn and abs(int(turn[1])-angle[j])<.52, f'gate heading at {j}')
+            require(np.all(np.diff(angle[428:450])<=.02), 'turn reverses')
+        else:
+            pivot = '向左转 15°' if '-JinCiXingwanMouse' in log else '向右转 7°'
+            require('按 S+D' in rows[415][-2] and pivot in rows[435][-2], 'wrong baseline turn')
     else:
         require('沿院墙' in rows[93][-2] and '金环' in rows[590][-2], 'unexpected baseline')
     require('金环' in rows[649][-2], 'missing main walk objective')

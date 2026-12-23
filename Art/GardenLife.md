@@ -134,6 +134,70 @@ done
 
 西段整段中位帧时增加约 0.1 毫秒。回望水镜台时的短时开销仍超过 60 帧预算，后续应优先复测该角度的阴影与植被。南岸只测画面和操作。
 
+## 1.281 杏弯 · 南院两株银杏与灯笼院门
+
+沿第三池走过拱门，近处的银杏在石道转角北侧。转头时看它在檐口前的轮廓，另一株在池东南。复用[杏梢的取材与枝叶结构](#1132-杏梢--听瓦碑旁的银杏与北池倒影)。两株的位置、季节和树高服务于游戏路线，未按实地坐标复原。
+
+### 转角的枝叶
+
+[庭院植被生成器](../Source/JinCi/GardenLife.cpp)的 SouthAutumn 沿用原树位 (−9945, −4650) 和 (−8520, −7120)。每株的 14 根主枝分出 70 根逐渐收尖的侧枝。原先每根侧枝有 9 片独立叶。现在把其中 8 片替换成四根短枝，每根短枝错开内外两层，各带三片有折面的扇叶。每株共 1,750 片独立叶。保留遮罩叶簇补足远景，按枝向收窄到原宽的约 61% 至 82%，错开俯仰和方位，给枝条间留出透光空隙。未改相邻植被的随机序列、树干碰撞、水面材质和烘焙倒影。
+
+两株合计增加 50,708 个三角面，步行区共 2,288,974 面，40 个批次。开发版日志 JC_XINGWAN 分别记录木质、冠层与叶簇三角面数。low 和 high 只统计遮罩叶簇顶点的局部高度，不能据此判断全部枝叶的碰撞净空。
+
+### 灯笼院门的转向
+
+[院门方向计算](../Source/JinCi/Chixi.h)仅在石道转角处接管方向提示。原来每转过一段就重新选择最接近的八向移动键，玩家向右转时可能中途被要求往左转。现在用院门中心相对视角的夹角决定左右。偏差在 4° 以内且直行可通过院门时，提示按 W。离开转角后沿用原来的通行判断。[目标栏](../Source/JinCi/FirstSteps.cpp)只显示建议，试水、转动、移动仍由玩家决定。
+
+### 杏弯复测
+
+开发构建用 `-JinCiOldXingwan` 回到汀隅。每次使用新目录名，依次运行下列命令，检查脚本使用工程现有的 NumPy、Pillow。
+
+```sh
+bash Tools/jinci.sh build
+bash Tools/quanan_study.sh --xingwan Mouse01 keys
+python3 -B Tools/xingwan_check.py Saved/Xingwan/Mouse01 keys
+bash Tools/quanan_study.sh --xingwan Arch01 pier
+python3 -B Tools/xingwan_check.py Saved/Xingwan/Arch01 pier
+bash Tools/quanan_study.sh --xingwan Walk01 pools
+python3 -B Tools/xingwan_check.py Saved/Xingwan/Walk01 pools
+bash Tools/quanan_study.sh --xingwan Clock01 timing
+python3 -B Tools/xingwan_check.py Saved/Xingwan/Clock01 timing
+```
+
+keys 通过 UE 输入模拟分九次右转，检查画面提示与剩余角度。pier 从偏向柱面的起点复测横移和穿门。pools 对照试水后离开和直接离开的路径，截图比较同一机位的两版树冠。timing 按旧、新、新、旧顺序各采一轮，无截图，分开统计沿池、穿门、转向和去院门的帧耗。截图差异只用来定位变化范围，仍要检查枝叶层次、遮挡和提示文字。
+
+## 1.280 汀隅 · 第三池浅岸与拱门通行
+
+从南院石案沿三座刻度池走，先经过一座有水滴纹的拱门，再在石道转角朝挂灯笼的院门走。沿用[量泉池的取材依据](Surfaces.md#1125-泉漪--南院量泉池)和[池隙的压顶位置](#1262-池隙--量泉池沿与返程)。植物和门柱的位置按关卡路线布置。
+
+### 石沿与水面
+
+在[庭院植被生成器](../Source/JinCi/GardenLife.cpp)中，第三池原先的高蒲草集中在西半段。靠东的门柱前新增八处高低错开的浅水根丛。六处在近岸，另两处绕到池角。每处用一块半浸水的主石、两块较低的苔石和一块苔垫压住根部。144 片折叶共用原有纵脉纹理，叶尖随高度外倾。三处高丛另有六支褐色穗头。叶片弯折、明暗、根部风动遮罩沿用池岸莎草。新增部分独立使用固定随机种子，原先的池缝短叶、莲叶、其他庭院植被保持原位置。
+
+静水面在本地高度 3.2 厘米，石块下缘为负 2 厘米，最高穗尖约 102 厘米。近侧压顶朝向玩家的边缘在 Y = −5998.5 厘米。最靠近通道的新增顶点在 Y = −6014.15 厘米，未越出压顶。步行区增加 5,060 个三角面，共 2,238,266 面，仍为 40 个批次。未增加碰撞或修改水面材质。池面仍使用原反射近似，未单独烘焙新增根丛的倒影。
+
+### 门柱避让
+
+原来的方向只检查到达转角时是否还在石道上。沿偏北的直线走，会撞到中途的拱门柱。[通行判断](../Source/JinCi/Chixi.h)计算向前走时能否避开两根门柱和角色胶囊。离柱太近时先离开柱面，偏离通道时先横移，方向偏差太大时提示转动。穿门后先直行至转角，再去院门。目标随当前朝向更新，移动与转向仍由玩家控制。试水、跳过演示和返回金环的条件保持不变。
+
+### 汀隅复测
+
+开发版 `-JinCiOldTingyu` 可在同一构建内恢复铜锈的池岸和原提示。沿用 `Tools/quanan_study.sh`，各模式使用未占用的新目录名，按顺序运行。检查脚本需要工程现有的 NumPy 和 Pillow。
+
+```sh
+bash Tools/jinci.sh build
+bash Tools/quanan_study.sh --tingyu Lane01 keys
+python3 -B Tools/tingyu_check.py Saved/Tingyu/Lane01 keys
+bash Tools/quanan_study.sh --tingyu Post01 pier
+python3 -B Tools/tingyu_check.py Saved/Tingyu/Post01 pier
+bash Tools/quanan_study.sh --tingyu Bank01 pools
+python3 -B Tools/tingyu_check.py Saved/Tingyu/Bank01 pools
+bash Tools/quanan_study.sh --tingyu Clock01 timing
+python3 -B Tools/tingyu_check.py Saved/Tingyu/Clock01 timing
+```
+
+`keys` 和 `pier` 从正对立柱的同一位置出发，后者保留四组画面。旧版按 W 卡在柱前。新版根据提示先按 A，出现 W 时松开横移，再穿过拱门。`pools` 比较两版试水后的同路线画面，另查跳过试水能否回到中轴。`timing` 在旧、新、新、旧四组回放中按游戏帧号核对角色及相机位置，不截屏。
+
 ## 1.262 池隙 · 量泉池沿与返程
 
 从铜杯往院门走，近侧池沿有几处苔垫跨过石缝。小叶向石面铺展，两根细茎探向水边，与池内较高的蒲草形成高低差。参考[晋祠水岸与量泉池的设计依据](Surfaces.md#1125-泉漪--南院量泉池)，三座刻度池和种植位置按游戏动线布置，未做现场测绘。

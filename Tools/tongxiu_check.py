@@ -68,13 +68,19 @@ def canal(base):
             print(shot, 'mean change',round(delta.mean(),3), 'over 12 pixels', (delta>12).sum())
 
 
-def pools(base, timed):
+def pools(base, timed, *, tingyu=False, xingwan=False):
     reference = None
     names = ('Base01','New02','New03','Base04') if timed else ('before','after','skip')
     for name in names:
-        data, log = crossing(base,name,tongxiu=True)
+        active = name in ('after','skip','New02','New03')
+        data, log = crossing(base,name,tongxiu=True,tingyu=xingwan or (tingyu and active),
+                             xingwan=xingwan and active)
+        if xingwan:
+            require('-JinCiXingwanStudy' in log and ('-JinCiOldXingwan' in log)!=active, 'tree version')
+        if tingyu:
+            require(('-JinCiOldTingyu' in log) != active, 'incorrect shallow bank version')
         inspect_taimu(name,log)
-        inspect_tongxiu(name,log,active=name in ('after','skip','New02','New03'))
+        inspect_tongxiu(name,log,active=xingwan or tingyu or active)
         require('-JinCiTongxiuPools' in log, 'wrong court')
         # Skip omits E. The walk and collision checks must still agree.
         pose = data[:,1:7]
@@ -89,18 +95,27 @@ def pools(base, timed):
             values = np.array([[float(r[cols.index(k)]) for k in keys] for r in rows[31:771]])
             require(np.isfinite(values).all() and values[:,:2].min()>0., 'bad performance sample')
             pose = np.hstack((pose,values[:,2:]))
-            for zone,a,b in [('ponds',100,300),('arch',300,383),('walk',10,646)]:
+            sections = [('ponds',100,300),('arch',300,383),('walk',10,646)]
+            if xingwan:
+                sections.extend([('turn',405,450),('gate',450,590)])
+            for zone,a,b in sections:
                 print(name,zone,'frame/GPU median and p95',np.percentile(values[a:b,:2],[50,95],axis=0).T.round(2).tolist())
         require(reference is None or np.allclose(reference,pose,atol=.25,rtol=0), 'movement or camera changed')
         reference = pose
-    if timed:
+    if timed or xingwan:
         return
     for i in (38,96,150,215,259,280,302,319,332,346,362,380,430,590):
         a,b = [view(base/n/'Saved/Chixi'/f'Walk_{i:04d}.png') for n in ('before','after')]
         delta = abs(a[128:675]-b[128:675]).mean(axis=2)
         require(min(a.std(),b.std())>12 and delta.mean()<8, 'walk image drift')
         changed = (delta>12).sum()
-        if i in (319,332,346,362):
+        if tingyu and i in (319,332,346,362):
+            require(1500<changed<15000 and (delta[:,810:]>12).sum()<250 and
+                    (abs(a[50:95,905:1220]-b[50:95,905:1220]).mean(axis=2)>12).sum()>500,
+                    'bank missing, unrelated changes or stale direction')
+            if i==346:
+                require((delta[236:402,:444]>12).sum()>3800, 'missing shallows below the arch')
+        if not tingyu and i in (319,332,346,362):
             require(changed>4500, 'arch unchanged during approach')
         if i in (430,590):
             require(changed<500, 'unexpected change beyond the gate')

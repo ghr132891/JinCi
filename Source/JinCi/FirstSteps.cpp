@@ -380,6 +380,14 @@ const TCHAR* ACourtRunner::YardHint(bool Detail) const
     case YardCue::LargeEmpty:
         return Detail ? TEXT("可再次引水，或沿院墙前行") : TEXT("大杯已空，泉流停止");
     case YardCue::AlongWall:
+        if (Detail && JinCiGarden::Variant().Tingyu && !Pad.UsingPad && At.Y<0.)
+        {
+            const auto Leg=Chixi::ArchExit(At.X,At.Y,GetControlRotation().Yaw).Section;
+            if (Leg==Chixi::Leg::Centre || Leg==Chixi::Leg::ClearPier)
+                return TEXT("避开拱门立柱，从两柱之间穿过");
+            if (Leg==Chixi::Leg::Arch) return TEXT("穿过拱门后继续直走，到转角再去院门");
+            if (Leg==Chixi::Leg::Bend) return TEXT("前方转向挂灯笼的院门，回到中央石道");
+        }
         return Detail ? TEXT("穿过另一侧院门，回到中央石道    ·    按 Tab 查看手记") :
             TEXT("沿院墙前往另一侧院门");
     case YardCue::Return:
@@ -469,10 +477,18 @@ FString ACourtRunner::ApproachGoal() const
     if (WalkIn && JinCiGarden::Variant().Chixi && !Pad.UsingPad && WalkIn->HasMeasures() &&
         !WalkIn->NearMeasures(At) && At.Z>=3660. && At.Z<=3750. && GetCharacterMovement()->IsMovingOnGround())
     {
-        const auto Exit=Chixi::Exit(At.X,At.Y,GetControlRotation().Yaw);
+        const double Yaw=GetControlRotation().Yaw;
+        const auto Exit=JinCiGarden::Variant().Xingwan ? Chixi::LanternExit(At.X,At.Y,Yaw) :
+            JinCiGarden::Variant().Tingyu ? Chixi::ArchExit(At.X,At.Y,Yaw) :
+            Chixi::Exit(At.X,At.Y,Yaw);
         if (Exit.Section!=Chixi::Leg::None)
         {
-            const TCHAR* Goal=Exit.Section==Chixi::Leg::Gate ? TEXT("穿院门回石道") : TEXT("沿池去院门");
+            const TCHAR* Goal=Exit.Section==Chixi::Leg::Gate ?
+                (JinCiGarden::Variant().Xingwan && Exit.Key<0 && At.Y<=-4870. ? TEXT("面向灯笼院门") : TEXT("穿院门回石道")) :
+                Exit.Section==Chixi::Leg::ClearPier ? TEXT("先离开门柱") :
+                Exit.Section==Chixi::Leg::Centre ? TEXT("对准拱门中央") :
+                Exit.Section==Chixi::Leg::Arch ? TEXT("穿过池边拱门") :
+                Exit.Section==Chixi::Leg::Bend ? TEXT("直走到转角") : TEXT("沿池去院门");
             if (Exit.Key>=0)
                 return FString::Printf(TEXT("%s  ·  按 %s"),Goal,Keys[Exit.Key]);
             return FString::Printf(TEXT("%s  ·  向%s转 %d°"),Goal,Exit.Turn>0. ? TEXT("右") : TEXT("左"),
