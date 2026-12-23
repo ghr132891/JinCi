@@ -1,5 +1,6 @@
 #pragma once
 #include "Guosun.h"
+#include "Linglan.h"
 #include "../../Prep/UE59/FishPondRules.h"
 
 namespace JinCi::Mingliang
@@ -12,6 +13,22 @@ namespace JinCi::Mingliang
         return R.CrossCourt && (!R.MainGate || Held);
     }
 
+    // The east walk meets the pavilion at X=-325. Use the narrower
+    // corridor to keep a buffer for the capsule and a delayed turn.
+    constexpr int OffWalk=-3;
+    inline int EastWalk(double X,double Y,double Z,double Yaw,bool Ground)
+    {
+        if (!Ground || X< -2965. || X>=-325. || Y<3160. || Y>3840. ||
+            Z<970. || Z>1030.) return OffWalk;
+        // Keep a safe forward key through the last steps. Aiming directly
+        // at the seam centre can otherwise flash a diagonal for a single frame.
+        const double Across=Y-3500.,Ahead=-325.-X;
+        if (std::abs(Across)>174.) return Linglan::Centre;
+        const int Along=Guosun::Direction(1.,0.,Yaw);
+        const double Angle=(Yaw+45.*Along)*.017453292519943295;
+        if (std::abs(Across+Ahead*std::tan(Angle))<=174.) return Along;
+        return Linglan::Toward(Ahead,Across,0.,Yaw,174.);
+    }
     enum class Signal { None, North, CentreLine, Edge, Fall };
     struct Cue { Signal What; int Key=-1; double Metres=0.; };
     inline Cue Read(double X,double Y,double Z,double VX,double Yaw,bool Ground)

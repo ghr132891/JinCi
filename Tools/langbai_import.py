@@ -8,15 +8,16 @@ sys.path.insert(0,str(root/'Tools'))
 from mesh_io import sculpture_manifest,check_sculpture
 
 flags=set(u.SystemLibrary.get_command_line().lower().split())
-north=bool({'-jincizhongbaiapply','-jincizhongbaicheck'} & flags)
-series='Zhongbai' if north else 'Langbai'
+shoots=bool({'-jincishushaoapply','-jincishushaocheck'} & flags)
+north=shoots or bool({'-jincizhongbaiapply','-jincizhongbaicheck'} & flags)
+series='Shushao' if shoots else 'Zhongbai' if north else 'Langbai'
 apply=f'-jinci{series.lower()}apply' in flags
 src=root/'Saved'/series/'mesh'
 folder='/Game/'+series
-names=['Zhongbai_1_1'] if north else ['Langbai_0_0','Langbai_1_0']
-old_paths=['/Game/Baixi/SM_Baixi_1_1'] if north else ['/Game/Xibai/SM_Xibai_0_0_2','/Game/Baixi/SM_Baixi_1_0']
+names=[series+'_1_1'] if north else ['Langbai_0_0','Langbai_1_0']
+old_paths=['/Game/Zhongbai/SM_Zhongbai_1_1'] if shoots else ['/Game/Baixi/SM_Baixi_1_1'] if north else ['/Game/Xibai/SM_Xibai_0_0_2','/Game/Baixi/SM_Baixi_1_0']
 counts=[49686] if north else [26586,52010]
-old_counts=[51422] if north else [29384,58768]
+old_counts=[49686] if shoots else [51422] if north else [29384,58768]
 info=sculpture_manifest(src,folder,names,apply)
 mats={'Bark':u.load_asset('/Game/Detail/Materials/M_Bark'),
       'Spray':u.load_asset('/Game/Baixi/M_BaixiTips')}

@@ -11,11 +11,12 @@ from liangcai_check import check as pavilion
 from zhusheng_check import RUN, timings
 
 
-def check(base,name,timed=False,*,tingzhen=True):
+def check(base,name,timed=False,*,tingzhen=True,shushao=False):
     paths,text=pavilion(base,name,timed,tingzhen=tingzhen,keep_beams=True)
     new=name in ('keys','after') or name.startswith('New')
     require('-JinCiZhongbaiStudy' in text and ('-JinCiOldZhongbai' in text)!=new,'grove switch')
-    require(text.count('JC_ZHONGBAI mesh=SM_Zhongbai_1_1 tips=M_BaixiTips cast=0 collision=0')==int(new)
+    mesh='Shushao' if shushao else 'Zhongbai'
+    require(text.count(f'JC_ZHONGBAI mesh=SM_{mesh}_1_1 tips=M_BaixiTips cast=0 collision=0')==int(new)
             and text.count('JC_BAIXI tile=1_1 tips=M_BaixiTips shade=SM_BaixiShade_1_1 collision=0 old=0')==1
             and text.count('JC_LANGBAI mesh=SM_Langbai_')==2,'north tree, shade or south trees')
     if timed:

@@ -1333,6 +1333,183 @@ void ACourtRunner::InstallCrossTimber()
         *Timber->GetName(),*Metal->GetName(),int(Skin->GetCollisionEnabled()));
 }
 
+// Fixed east walk of the north pavilion. Its original struts run from the
+// post at Z=551 to Y +/-267 at Z=791. Keep clear of the retractable deck.
+void ACourtRunner::InstallTuoliang()
+{
+    using namespace WindEye;
+    auto* Timber=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Detail/Materials/M_Carved.M_Carved"));
+    auto* Metal=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Fengsui/M_Fengsui.M_Fengsui"));
+    if (!Timber || !Metal || !CrossTimber.IsValid() || SideTimber.IsValid()) return;
+
+    FWeave Wood,Iron;
+    const FLinearColor Red(.241,.061,.024),Oak(.24,.104,.044),Dark(.079,.029,.014),
+        Patina(.043,.096,.081),Brass(.49,.236,.069);
+    FRandomStream Wear(326175);
+    // Eight flat-shaded sides. Long grain follows V even on the diagonal braces.
+    auto Beam=[&](FVector A,FVector B,double W,double H,FLinearColor Dye)
+    {
+        const auto Along=(B-A).GetSafeNormal();
+        const auto Side=FVector::CrossProduct(Up,Along).GetSafeNormal();
+        const auto Rise=FVector::CrossProduct(Along,Side);
+        const double X=W*.5,Y=H*.5,C=FMath::Min(W,H)*.075;
+        const FVector2D Cut[]={{X,-Y+C},{X,Y-C},{X-C,Y},{-X+C,Y},
+            {-X,Y-C},{-X,-Y+C},{-X+C,-Y},{X-C,-Y}};
+        const double Offset=Wear.FRand()*4.,Length=(B-A).Size();
+        const float Age=Wear.FRandRange(.86f,1.07f);
+        for (int J=0;J<8;++J)
+        {
+            const auto P=Cut[J],Q=Cut[(J+1)%8];
+            Wood.Grid(1,4,[&](double U,double V){
+                const auto Point=P+(Q-P)*U;
+                const float Shading=(J==6 ? .55f : J%2 ? 1.23f : .93f)*(V==0 || V==1 ? .72f : 1.f);
+                Wood.Put(A+(B-A)*V+Side*Point.X+Rise*Point.Y,Dye*(Age*Shading),255,
+                    {Offset+U*(Q-P).Size()/121.,Offset+Length*V/282.});
+            });
+            for (int End:{-1,1})
+            {
+                const auto Normal=Along*End;
+                const int First=Wood.Put(End<0 ? A : B,Dark,255,{Offset,Offset});
+                for (auto T:{End<0 ? Q : P,End<0 ? P : Q})
+                    Wood.Put((End<0 ? A : B)+T.X*Side+T.Y*Rise,Oak*(Age*.67f),255,
+                        {Offset+T.X/91.,Offset+T.Y/91.});
+                for (int K=0;K<3;++K)
+                {
+                    auto& Vertex=Wood.S.ProcVertexBuffer[First+K];
+                    Vertex.Normal=Normal;
+                    Vertex.Tangent.TangentX=Side;
+                }
+                for (int K:{0,2,1}) Wood.S.ProcIndexBuffer.Add(First+K);
+            }
+        }
+    };
+    for (int S:{-1,1})
+    {
+        const double Y=3500.+S*298.;
+        Beam({-2910.,Y,699.},{-353.,Y,699.},46.,57.,Red);
+        Beam({-2910.,Y+S*23.,711.},{-353.,Y+S*23.,711.},7.,8.,Oak);
+    }
+    for (double X:{-2380.,-1580.,-780.})
+    {
+        Beam({X,3136.,752.},{X,3864.,752.},61.,59.,Red);
+        for (int S:{-1,1})
+        {
+            const double Y=3500.+S*298.;
+            // A stepped bearing over the girder, supported from the post on both sides.
+            Beam({X-91.,Y,741.},{X+91.,Y,741.},64.,29.,Dark);
+            Beam({X-67.,Y,768.},{X+67.,Y,768.},81.,28.,Oak);
+            for (int D:{-1,1})
+                Beam({X+D*15.,3500.+S*16.,511.},{X+D*176.,Y,695.},25.,29.,Oak);
+            // Recessed patinated straps with a clipped foot and two turned studs.
+            const auto Face=FVector(X,3500.+S*364.,752.);
+            const FVector Out(0.,S,0.),Right(-S,0.,0.);
+            Iron.Grid(4,6,[&](double U,double V){
+                const double H=V*50.-25.;
+                const double W=V<.2 ? 14.+V*53. : 24.;
+                Iron.Put(Face+Right*((2.*U-1.)*W)+Up*H+Out*(U==0 || U==1 ? .15 : 1.),
+                    V==0 || V==1 ? Brass : Patina,38,{U,V});
+            });
+            // Low, dished flower on the strap. The vein catches grazing light.
+            for (int Petal=0;Petal<6;++Petal)
+                Iron.Grid(5,2,[&](double U,double V){
+                    const double Bow=FMath::Sin(UE_DOUBLE_PI*U);
+                    const double A=Circle*Petal/6.+(2.*V-1.)*(.05+.37*Bow);
+                    const auto P=Face+Right*(FMath::Cos(A)*(1.+9.*U))+Up*(FMath::Sin(A)*(1.+17.*U))+
+                        Out*(1.08+Bow*(V==.5 ? 1.5 : .36));
+                    Iron.Put(P,Brass*(V==.5 ? .92f : .36f),76,{U,V});
+                });
+            for (int D:{-1,1})
+                Iron.Grid(4,12,[&](double U,double V){
+                    const double A=Circle*V,R=3.95*FMath::Cos(1.54*U);
+                    const auto P=Face+Right*(D*16.+R*FMath::Cos(A))-Up*(R*FMath::Sin(A))+
+                        Out*(.8+3.2*FMath::Sin(1.54*U));
+                    Iron.Put(P,Brass*(.59f+.38f*float(U)),76,{U,V});
+                });
+        }
+    }
+    // Follow all 55 joints of BellWalk. Keep the original pinstripes and
+    // end faces visible. Reuse the two fixed sections below the deck.
+    const bool Treads=JinCiGarden::Variant().Lvmu;
+    [[maybe_unused]] const int TimberBase=Wood.S.ProcIndexBuffer.Num()/3,MetalBase=Iron.S.ProcIndexBuffer.Num()/3;
+    [[maybe_unused]] const int WoodStart=Wood.S.ProcVertexBuffer.Num(),IronStart=Iron.S.ProcVertexBuffer.Num();
+    if (Treads)
+    {
+        FRandomStream Grain(327701);
+        constexpr double Pitch=2635./55.;
+        const FLinearColor Rim(.052,.025,.014),Dry(.303,.141,.063),Damp(.114,.049,.026);
+        for (int Board=0;Board<55;++Board)
+        {
+            const double X=-2957.5+(Board+.5)*Pitch;
+            const double Offset=Grain.FRand()*4.,V0=Grain.FRand()*6.,Warp=Grain.FRandRange(.1f,.24f);
+            const float Tint=Grain.FRandRange(.86f,1.09f);
+            const double Half=Pitch*.5-.66;
+            Wood.Grid(6,10,[&](double U,double V){
+                const double T=2.*U-1.,Q=2.*V-1.;
+                const double DX=T*(FMath::Abs(T)>.99 ? Half : (Half-1.6)*1.5);
+                const double DY=Q*(FMath::Abs(Q)>.99 ? 282.8 : 350.);
+                const double Walk=1.-FMath::SmoothStep(48.,275.,FMath::Abs(DY+11.*FMath::Sin(X*.013)));
+                const double Rib=FMath::Sin(V*8.+V0+T*.44);
+                const bool Seam=U==0. || U==1. || V==0. || V==1.;
+                const double Z=Seam ? 903.72 : 904.43+Warp*Rib+.17*(1.-T*T);
+                const float Dryness=float(.23+.61*Walk+.074*Rib+.035*T);
+                const auto Dye=FMath::Lerp(Damp,Dry,Dryness)*(Tint*float(1.-.15*T*T));
+                Wood.Put({X+DX,3500.+DY,Z},Seam ? Rim : Dye,255,
+                    {Offset+DX/104.+.006*Rib,V0+DY/244.});
+            });
+            for (int S:{-1,1})
+            {
+                const double Y=3500.+S*Grain.FRandRange(245.f,252.f);
+                const double CX=X+Grain.FRandRange(-2.f,2.f);
+                const double Radius=Grain.FRandRange(1.48f,2.08f);
+                Iron.Grid(3,8,[&](double U,double V){
+                    const double A=Circle*V,R=Radius*(.05+U*1.22);
+                    const auto P=FVector(CX+R*FMath::Cos(A),Y+R*FMath::Sin(A),905.29-.96*U*U);
+                    Iron.Put(P,U>.9 ? Rim : U>.6 ? Patina : Brass*.52f,76,{U,V});
+                });
+            }
+        }
+    }
+    auto* Part=NewObject<UProceduralMeshComponent>(this);
+    Part->SetupAttachment(RootComponent);
+    Part->SetAbsolute(true,true,true);
+    Part->SetWorldLocation(FVector::ZeroVector);
+    Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Part->SetCanEverAffectNavigation(false);
+    Part->SetGenerateOverlapEvents(false);
+    Part->SetReceivesDecals(false);
+    Part->SetCastShadow(true);
+    Part->SetMaterial(0,Timber);
+    Part->SetMaterial(1,Metal);
+    Part->SetProcMeshSection(0,Wood.S);
+    Part->SetProcMeshSection(1,Iron.S);
+    Part->RegisterComponent();
+    if (!Part->IsRegistered()) return;
+    SideTimber=Part;
+#if !UE_BUILD_SHIPPING
+    int Bad=0,BoardBad=0;
+    for (const auto* G:{&Wood,&Iron})
+        for (int I=0;I<G->S.ProcVertexBuffer.Num();++I)
+        {
+            const auto& V=G->S.ProcVertexBuffer[I];
+            const auto P=V.Position;
+            if (I>=(G==&Wood ? WoodStart : IronStart))
+            {
+                if (P.ContainsNaN() || !V.Normal.IsNormalized() || P.X< -2957.5 || P.X> -322.5 ||
+                    FMath::Abs(P.Y-3500.)>283. || P.Z<903.7 || P.Z>905.3) ++BoardBad;
+                continue;
+            }
+            if (P.ContainsNaN() || !V.Normal.IsNormalized() || P.X< -2911. || P.X> -352. ||
+                P.Z<480. || P.Z>790. || FMath::Abs(P.Y-3500.)>369.) ++Bad;
+        }
+    UE_LOG(LogTemp,Display,TEXT("JC_TUOLIANG posts=3 wood=%d iron=%d invalid=%d collision=%d cast=%d"),
+        TimberBase,MetalBase,Bad,int(Part->GetCollisionEnabled()),int(Part->CastShadow));
+    if (Treads)
+        UE_LOG(LogTemp,Display,TEXT("JC_LVMU boards=55 pins=110 wood=%d metal=%d invalid=%d sections=%d collision=%d"),
+            Wood.S.ProcIndexBuffer.Num()/3-TimberBase,Iron.S.ProcIndexBuffer.Num()/3-MetalBase,BoardBad,
+            Part->GetNumSections(),int(Part->GetCollisionEnabled()));
+#endif
+}
+
 // Fit the two existing halves to a low spindle. The upper pavilion is
 // traversable, so no ornament should extend through a standing character.
 void ACourtRunner::InstallLuochao()

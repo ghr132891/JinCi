@@ -97,7 +97,8 @@ def route(base,name,timed=False,*,tingzhen=False,keep_columns=False):
         if shot==3:
             require((phase==1).all() and y[-1]==-3500 and b[-1]==0 and a[-1]==100,'checkpoint lost seal')
             if new:
-                require('尚缚 1/2' in msg(136) and '64.2 m' in goal(163),'retry cue')
+                retry='横桥已开  ·  按 W 去北钟楼' if 'JC_NANJIAN ready=1' in text else '64.2 m'
+                require('尚缚 1/2' in msg(136) and retry in goal(163),'retry cue')
         if shot==5:
             require(np.allclose(y[-46:],2920.,atol=.01,rtol=0),'platform seam stop')
             require(all(('阵卫尚缚 2/2' if current else '北钟楼 0.0 m') in goal(i)

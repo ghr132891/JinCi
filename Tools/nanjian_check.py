@@ -57,9 +57,8 @@ def keys(base):
     approach(base,check_wall=control,extra=both)
 
 
-def views(base):
-    keys(base)
-    names=BANK+DECK+FLIGHT+FROTH+RAIL+TURN+SOUTH+SEAL
+def pairs(base,extra=()):
+    names=BANK+DECK+FLIGHT+FROTH+RAIL+TURN+SOUTH+SEAL+list(extra)
     folders=[base/n/'keys/Saved/Guiting' for n in ('before','after')]
     for folder in folders:
         require({p.stem for p in folder.glob('*.png')}==set(names),'shot list')
@@ -70,6 +69,12 @@ def views(base):
                 require(im.size==(1280,800) and np.asarray(im.convert('L')).std()>8,'image')
                 frames.append(np.asarray(im.convert('RGB'),dtype=np.int16))
         mask=abs(frames[0]-frames[1]).max(axis=2)>10
+        yield name,mask
+
+
+def views(base):
+    keys(base)
+    for name,mask in pairs(base):
         cue=int(mask[58:87,915:1210].sum())
         centre=int(mask[200:730,260:970].sum())
         print(name,int(mask.sum()),centre,cue)

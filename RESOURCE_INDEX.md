@@ -18,6 +18,12 @@
 | 莲摇 浮叶漂移 动态浮叶 叶片晃动 接触阴影 浮叶阴影 | 查南院浮叶运动、波相与接触阴影同步 | `Art/Surfaces.md#1.193 莲摇 · 浮叶与接触阴影` `Tools/lianyao_wave.py` `Tools/lianyao_import.py` | 内部 |
 | 睡莲 花苞 水线 莲隙 | 检查花茎、睡莲与水面的相交 | `Art/Surfaces.md#1.188 莲隙 · 南院睡莲水线` `Tools/lianxi_import.py` `Prep/UE59/test_lianxi.py` | 内部 |
 | 植被 植被层次 草叶 蒲草 花草 量泉池 | 分辨程序植被轮廓、密度和近景细节 | `Art/GardenLife.md#1.189 蒲纹 · 量泉池边的蒲草` `Source/JinCi/GardenLife.cpp` `Prep/UE59/test_garden.py` | 内部 |
+| 履木 东廊踏板 木板钉头 | 核对东廊面层、纹理方向与原碰撞的关系 | `Art/Detail.md#1.327 履木 · 东廊踏板与锁定距离` `Source/JinCi/Fengsui.cpp` | 内部 |
+| 履木复测 踏板锁定 首次锁定距离 | 复查进入范围、锁定、释放和背向按键 | `Source/JinCi/Court.cpp` `Tools/lvmu_check.py` | 内部 |
+| 托梁 东廊木构 北台侧廊 廊下斜撑 | 复核固定廊道的梁枋、柱头、包铁和投影范围 | `Art/Detail.md#1.326 托梁 · 东廊木构与回台` `Source/JinCi/Fengsui.cpp` `Tools/jinci_art.py` | 内部 |
+| 托梁复测 东廊临边 沿廊回台 | 检查镜头偏转、末段按键稳定性、北台交接与离桥收回 | `Source/JinCi/Mingliang.h` `Prep/UE59/test_mingliang.cpp` `Tools/tuoliang_check.py` | 内部 |
+| 疏梢 北楼柏林折脊 柏树尖梢 | 复核七株柏树的枝梢轮廓、树干和锚点，检查材质与碰撞 | `Art/GardenLife.md#1.325 疏梢 · 北楼柏林与阵卫锁定` `Tools/baixi.py` `Content/Shushao/SM_Shushao_1_1.uasset` | 内部 |
+| 疏梢复测 东西阵卫 锁定距离 | 从南台开桥抵达北楼，核对 F 锁定、距离、解缚和失误恢复 | `Tools/shushao_check.py` `Tools/zhusheng_study.sh` `Tools/guiting_study.sh` | 内部 |
 | 南鉴 南台机关 嵌地莲纹铜盘 | 查南台旧圆盘匹配、铜质浮雕和青玉纹的显隐条件 | `Art/Detail.md#1.324 南鉴 · 南台机关与开桥北行` `Source/JinCi/Fengsui.cpp` `Source/JinCi/Court.cpp` | 内部 |
 | 南鉴复测 开桥北行 南台开桥 | 复测 E 开桥、连续按键、北钟楼接续与低水位返台 | `Tools/nanjian_check.py` `Tools/guiting_study.sh` `Tools/guosun_study.sh` | 内部 |
 | 苔隙 南岸石缝 压顶石苔垫 | 核对鱼沼南岸苔垫、石缝位置和批次数 | `Art/GardenLife.md#1.323 苔隙 · 南岸石缝与横桥南行` `Source/JinCi/GardenLife.cpp` `Tools/tingying_shore.py` | 内部 |

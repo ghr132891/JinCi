@@ -166,13 +166,15 @@ private:
     TWeakObjectPtr<UPrimitiveComponent> JumpTrim;
     bool MissedGap=false;
     void InstallJumpTrim();
-    TWeakObjectPtr<UProceduralMeshComponent> CrossTimber;
+    TWeakObjectPtr<UProceduralMeshComponent> CrossTimber,SideTimber;
     TWeakObjectPtr<UProceduralMeshComponent> TowerBell,WheelMarks;
     void InstallTowerBell();
     void InstallLiangcai(UStaticMeshComponent* Frame,int Side);
     TArray<TWeakObjectPtr<UProceduralMeshComponent>> PaintedBeams;
     FString QuietGuide(bool CanUnbind) const;
     int SealGap() const;
+    FString EastLockAdvice() const;
+    int EastLockTarget=-1;
     void InstallReturnWind(FVector Start,FVector End);
     TWeakObjectPtr<UProceduralMeshComponent> ReturnWind,ReturnMarks;
     TArray<TWeakObjectPtr<UPrimitiveComponent>> SiltFans;
@@ -193,6 +195,7 @@ private:
     FString DrainGoal() const;
     FString TowerGoal() const;
     void InstallCrossTimber();
+    void InstallTuoliang();
     void RefreshCrossTimber();
     FString CrossingGoal() const;
     FString RoofGoal() const;

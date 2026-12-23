@@ -14,7 +14,8 @@ import grove_source as g
 
 flags=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
 langbai='--langbai' in flags
-zhongbai=flags==['--zhongbai']
+shushao=flags==['--shushao']
+zhongbai=shushao or flags==['--zhongbai']
 taibai=flags==['--taibai']
 linglan=flags==['--linglan']
 yinlin='--yinlin' in flags
@@ -31,7 +32,7 @@ if langbai:
     assert flags==['--langbai']
     out=root/'Saved/Langbai/mesh'
 if zhongbai:
-    out=root/'Saved/Zhongbai/mesh'
+    out=root/('Saved/Shushao/mesh' if shushao else 'Saved/Zhongbai/mesh')
 if linglan:
     out=root/'Saved/Linglan/mesh'
 if taibai:
@@ -226,6 +227,14 @@ def sprout(live,shade,face,layered=False,compact=False):
         lift+=fork.uniform(-.056,.058)
         tint=.70+.30*sun+(.17 if layered else 0.)
         rgb=V((rgb.x*tint*(.87+.26*sun),rgb.y*tint,rgb.z*tint*(1.18-.13*sun)))
+        if shushao:
+            # Vary whole boughs together so gaps and light follow the crown.
+            pocket=.5+.5*cos(.012*origin.x-.006*origin.y+.009*origin.z)
+            span*=.72+.21*pocket
+            roll+=side*fork.uniform(.19,.51)
+            lift+=fork.uniform(-.05,.09)
+            light=.5+.5*sin(.008*origin.z-.005*origin.y+.003*origin.x)
+            rgb=V((rgb.x*(.85+.43*light),rgb.y*(.92+.23*light),rgb.z*(1.14-.17*light)))
 
     # UVs clip the empty corners while keeping the central vein anchored.
     # The bend changes direction towards the tip. Alpha is a root-to-tip
@@ -240,7 +249,13 @@ def sprout(live,shade,face,layered=False,compact=False):
             verts.append(spine+arm*(sign*span*u)-n*drop)
             st.append((.5+sign*u,.014+.98*t))
             rgba.append((*(rgb*(.64+.41*t+.05*sign)),t*t))
-    if compact:
+    if compact and shushao:
+        # The narrow tip needs one point. Spend the other two triangles
+        # on a folded lateral shoot with a raised central vein.
+        keep=(0,1,2,3,4,5,10)
+        live.add([verts[i] for i in keep],[(0,1,4,3),(1,2,5,4),(3,4,6),(4,5,6)],
+                 [st[i] for i in keep],[rgba[i] for i in keep])
+    elif compact:
         # Keep both folds and the exact joint used by the lateral spur.
         # Only the intermediate ring between that joint and the tip is omitted.
         keep=(0,1,2,3,4,5,9,10,11)
@@ -262,6 +277,15 @@ def sprout(live,shade,face,layered=False,compact=False):
         return
     endpt=joint+branch*second
     mid=joint.lerp(endpt,.51)+axial*(.093*second)
+    if shushao:
+        ridge=branch.cross(arm).normalized()
+        left=mid-arm*(width*.54)-ridge*(width*.21)
+        right=mid+arm*(width*.42)-ridge*(width*.28)
+        # Retain the exact vertex colour and mobility at the branch fork.
+        live.add([joint,left,mid,right,endpt],[(0,1,2),(0,2,3),(1,4,2),(2,4,3)],
+                 [(.5,.014),(.02,.405),(.487,.405),(.98,.405),(.46,.94)],
+                 [rgba[4],(*(rgb*.79),.42),(*(rgb*1.13),.42),(*(rgb*.96),.42),(*(rgb*1.19),.92)])
+        return
     points=[joint,mid-arm*(width*.51),mid+arm*(width*.51),endpt]
     live.add(points,[(0,1,2),(2,1,3)],[(.5,.005),(0.,.49),(1.,.49),(.5,.995)],
              [(*(rgb*gain),weight) for gain,weight in ((.67,.33**2),(.82,.42),(.91,.42),(1.12,.92))])
@@ -339,7 +363,7 @@ for key,pieces in sorted(g.groups.items()):
                 sprout(live,None,face,layered=front,compact=not front)
                 folds+=int(front)
                 short+=int(not front)
-        name=('SM_Zhongbai_' if zhongbai else 'SM_Langbai_')+key[6:]
+        name=('SM_Shushao_' if shushao else 'SM_Zhongbai_' if zhongbai else 'SM_Langbai_')+key[6:]
         triangles=live.export(name,False)
         assert trees==(7 if zhongbai else 4 if key=='Court_0_0' else 8) and folds+short==384*trees
         assert triangles==trees*1970+24*folds+10*short and triangles<7346*trees
@@ -347,7 +371,7 @@ for key,pieces in sorted(g.groups.items()):
         assert np.isfinite(v).all() and np.isfinite(live.colors).all()
         manifest[name]=dict(trees=trees,folded=folds,compact=short,triangles=triangles,
                             slots=['Bark','Spray'],bounds=[v.min(0).tolist(),v.max(0).tolist()])
-        print('JC_ZHONGBAI_BAKE' if zhongbai else 'JC_LANGBAI_BAKE',name,manifest[name],flush=True)
+        print('JC_SHUSHAO_BAKE' if shushao else 'JC_ZHONGBAI_BAKE' if zhongbai else 'JC_LANGBAI_BAKE',name,manifest[name],flush=True)
         continue
     if yunbai or dongbai:
         if key in (('Ridge_E0','Ridge_E1') if dongbai else ('West_0','West_1')):

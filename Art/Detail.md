@@ -2,6 +2,48 @@
 
 UE 5.9 直接打开 `/Game/Maps/L_JinCi_Detail`。建筑、美术材质和新增贴图在 `/Game/Detail`，沿用的青瓦、木纹、石材等贴图在 `/Game/Courtyard/Textures`。保留这两个目录。初版建筑、材质版和白盒地图可以单独打开。
 
+## 1.327 履木 · 东廊踏板与锁定距离
+
+钟楼东侧固定廊道原本每四块板重复一道深色。沿用[托梁](#1326-托梁--东廊木构与回台)的木材与金属材质，在 [InstallTuoliang](../Source/JinCi/Fengsui.cpp) 中铺设 55 块横向踏板。木纹顺着板长，板边倒棱，顶面微拱，临栏处收暗。两侧共 110 枚旧钉。木料增加 6600 个三角形，钉头增加 5280 个，沿用两组网格分段。原廊道继续负责碰撞，脚下高度不变。廊道布局与钉位属于游戏设计。
+
+### 首次接近阵卫
+
+高水位开桥后，沿东廊朝北台行走。临边先提示回中。未学过锁定时，[EastLockAdvice](../Source/JinCi/Court.cpp) 显示到 8.5 米锁定范围还差的距离，向上取整到 0.1 米。在范围内沿用 F 键的目标选择结果，检查朝向与遮挡。锁定后切回原有封印距离提示。开发版使用 `-JinCiOldLvmu` 可同时回退面层与新提示。
+
+### 复测
+
+在工程根目录执行，每次另取目录名。East 复查廊下、沿廊和北台交接。Plank 在东廊中线设置起点并保留两名阵卫。先在范围外按 F，再按 W 向前，锁定后释放，最后背向阵卫按 F。四个画面分别记录接近、可锁定、已锁定及转身。另用北台等待、退水和回台路线测帧耗。
+
+```sh
+bash Tools/jinci.sh build
+bash Tools/guiting_study.sh --lvmu PlankTest views
+python3 -B Tools/lvmu_check.py Saved/Lvmu/PlankTest views
+bash Tools/guiting_study.sh --lvmu PlankTime timing
+python3 -B Tools/lvmu_check.py Saved/Lvmu/PlankTime timing
+```
+
+## 1.326 托梁 · 东廊木构与回台
+
+从南台走上横桥，向北望时，钟楼右侧是东廊。沿用[实景依据与关卡取舍](#实景依据与关卡取舍)中的木构比例和色调。上层固定廊道属于游戏设计，位置由 [timber_ways](../Tools/jinci_art.py) 和 [BellWalk](../Tools/build_court.py) 确定。
+
+[InstallTuoliang](../Source/JinCi/Fengsui.cpp) 在东廊三处柱头补顺廊长梁、短托木和双向斜撑。木料四角倒棱，纹理沿构件长边延伸，梁头收暗并加包铁、六瓣花纹和铆钉。复用 M_Carved 和 M_Fengsui。原廊道仍提供地板和碰撞。用独立组件随庭院显隐，退水时固定梁保留，活动横桥仍按原规则收回。开发版可用 `-JinCiOldTuoliang` 回退。
+
+### 东廊回台
+
+高水位开桥后沿东廊靠近北台。超出廊心两侧 174 厘米时先提示回中。进入安全范围后，[EastWalk](../Source/JinCi/Mingliang.h) 将镜头对应的按键方向投到北台入口。直行能落在安全范围时保持原方向，避免在最后几十厘米临时闪出斜向键。偏转过大时引导玩家转向长边。到达北台边界后由绞盘与阵卫提示接管。空中、下层和南侧的同形木廊不触发。
+
+### 复测
+
+在工程根目录执行，每轮使用新的目录名。East_030 是廊下检查镜头。其余五张是键鼠回放画面，依次检查临边、回中、偏转、沿廊行走和踏上北台。Seal_280 复查横桥北望的正常游玩视距。计时单独覆盖北台等待、退水和回台。
+
+```sh
+bash Tools/jinci.sh build
+bash Tools/guiting_study.sh --tuoliang EastRun views
+python3 -B Tools/tuoliang_check.py Saved/Tuoliang/EastRun views
+bash Tools/guiting_study.sh --tuoliang EastTime timing
+python3 -B Tools/tuoliang_check.py Saved/Tuoliang/EastTime timing
+```
+
 ## 1.324 南鉴 · 南台机关与开桥北行
 
 鱼沼飞梁和两岸建筑的依据见[实景依据与关卡取舍](#实景依据与关卡取舍)。南台机关是关卡原创设计。高水位时，踏入南台暖色环附近的交互范围，按 E 放出横桥。两道青玉纹指向北钟楼。若角色已对准安全路线，右上角会指出往北走的按键。偏离中线或朝向不安全时，优先保留原有对准提示。绞盘开始退水后，青玉纹熄灭，回南台时仅留下铜盘。

@@ -2,8 +2,8 @@
 # North tower approach, combat, two quiet seals, bell and checkpoint.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-[[ ( $# == 2 || ( $# == 3 && ( $3 == Tingzhen || $3 == Liangcai || $3 == Zhongbai ) ) ) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ && ($2 == views || $2 == timing || $2 == keys) ]] ||
-    { echo 'Usage: bash Tools/zhusheng_study.sh NEW_LABEL views|timing|keys [Tingzhen|Liangcai|Zhongbai]'; exit 2; }
+[[ ( $# == 2 || ( $# == 3 && ( $3 == Tingzhen || $3 == Liangcai || $3 == Zhongbai || ($3 == Shushao && $2 == keys) ) ) ) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ && ($2 == views || $2 == timing || $2 == keys) ]] ||
+    { echo 'Usage: bash Tools/zhusheng_study.sh NEW_LABEL views|timing|keys [Tingzhen|Liangcai|Zhongbai] or NEW_LABEL keys Shushao'; exit 2; }
 series=${3:-Zhusheng}
 base="Saved/$series/$1"
 mkdir -p "Saved/$series"
@@ -19,8 +19,9 @@ for run in "${runs[@]}"; do
     args=(-JinCiProof -JinCiZhushengStudy "-UserDir=$base/$run")
     steps=920
     seconds=45
-    if [[ $series != Liangcai && $series != Zhongbai ]]; then args+=(-JinCiOldGuiting); fi
-    if [[ $series == Zhongbai ]]; then
+    if [[ $series != Liangcai && $series != Zhongbai && $series != Shushao ]]; then args+=(-JinCiOldGuiting); fi
+    if [[ $series == Zhongbai || $series == Shushao ]]; then
+        if [[ $series == Zhongbai ]]; then args+=(-JinCiOldShushao); fi
         args+=(-JinCiTingzhenStudy -JinCiLiangcaiStudy -JinCiZhongbaiStudy)
         steps=1410
         seconds=53

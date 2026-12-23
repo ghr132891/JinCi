@@ -29,6 +29,26 @@ int main()
     assert(Read(1320,-1090,315,600,90,true).What==Signal::None);
     assert(Read(630,-900,1110,300,90,false).What==Signal::None);
     assert(Read(612,-660,-600,0,90,true).What==Signal::None);
+    assert(EastWalk(-2350,3270,992,0,true)==Linglan::Centre);
+    assert(EastWalk(-2350,3710,992,0,true)==Linglan::Centre);
+    assert(EastWalk(-2350,3500,992,20,true)==Linglan::Turn);
+    assert(EastWalk(-2350,3500,992,180,true)==4);
+    assert(EastWalk(-325,3500,992,0,true)==OffWalk);
+    for (int X=-475;X< -325;++X)
+        for (int Sign=-1;Sign<=1;Sign+=2)
+            assert(EastWalk(X,3500.+16.55*Sign,992,0,true)==0);
+    assert(EastWalk(-327,3500,992,0,false)==OffWalk);
+    assert(EastWalk(-700,3500,250,0,true)==OffWalk);
+    assert(EastWalk(-700,-3500,992,0,true)==OffWalk);
+    for (int X=-2965;X<-325;X+=85)
+        for (int Y=3160;Y<=3840;Y+=20)
+            for (int Yaw=-180;Yaw<180;Yaw+=3)
+            {
+                const int Key=EastWalk(X,Y,992,Yaw,true);
+                if (Key<0) continue;
+                const double A=(Yaw+45.*Key)*.017453292519943295;
+                assert(std::cos(A)>.65 && std::abs(Y-3500.+(-325.-X)*std::tan(A))<=174.001);
+            }
     int N=0;
     for (int X=85;X<520;X+=15)
         for (int Y=-3500;Y<2920;Y+=100)

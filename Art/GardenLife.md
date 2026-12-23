@@ -7,6 +7,35 @@
 - **南院**　草穗和浅色花灌木集中于水岸，三座小池外围用山石收边。两杯、石拱门与三块刻度碑前保留操作空间。
 - **主庭院**　以既有古柏为主，为献殿台脚、廊下与池沿补少量地被，退水后在四处白阶外露出浅滩，保留阶口净空。
 
+## 1.325 疏梢 · 北楼柏林与阵卫锁定
+
+从南台开桥望向北楼，屋脊外的树梢轮廓容易连成一片。沿用[钟柏](#1229-钟柏--北楼枝梢与施印距离)的七株树和[晋祠院落与古柏的空间关系](Detail.md#实景依据与关卡取舍)，在原枝位上疏开叶束。树位、阵卫和上层横桥属于游戏设计。
+
+[生成器](../Tools/baixi.py)按枝组改变展开宽度、卷曲和亮暗。迎桥的 644 束保留扭转主梢和三条侧梢。其余 2,044 束的主梢从 8 个三角面收成 6 个，侧梢从 2 个增至 4 个，增加中脊和不对称的折角。侧枝和主枝交点共用风动权重。总计 49,686 个三角面，保留独立投影网格。Blender 回读两版 FBX，树干位置、UV、顶点色和 2,688 个枝梢锚点的最大差值均为零。
+
+[运行时装配](../Source/JinCi/Court.cpp)核对 Bark 和 Spray 的顺序与材质，复用 M_Bark 与 M_BaixiTips。核验失败保留钟柏。新显示网格无碰撞，不另投影。开发版 `-JinCiOldShushao` 可回退网格和目标提示。
+
+[关卡坐标](../Design/02-关卡与谜题.md)中正 X 为西。以北台中心 X = 300 厘米为界，东卫在 X = 90，西卫在 X = 510。高水位抵达北台，两处阵卫仍在时按 F 锁定。右上角显示东卫或西卫，以及玩家到目标的水平距离。底部原有的施印提示显示还需前进的距离。再次按 F 解除锁定，恢复绞盘提示。缓行绕后、解除一处封缚后的方位和两处解缚后的绞盘引导仍按原规则显示。
+
+### 重建与复测
+
+用现有 Blender 工程生成独立 FBX，与钟柏源网格对比。若缺少钟柏 FBX，先执行上文链接中的钟柏导出步骤。UE 变量指向 UnrealEditor。下方为只读回查命令，缺少新资产时先用 `-JinCiShushaoApply` 导入，再用独立进程检查。复测使用未占用的目录名。
+
+```sh
+blender -b --factory-startup --disable-autoexec Art/JinCi_Detail.blend --python-exit-code 1 -P Tools/baixi.py -- --shushao
+blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P Tools/langbai_fbx.py -- --shushao
+"$UE" "$PWD/JinCi.uproject" -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail -JinCiShushaoCheck -run=pythonscript -script="$PWD/Tools/langbai_import.py" -unattended -nullrhi -nosound -nop4 -NoSplash -NoLiveCoding
+bash Tools/jinci.sh build
+bash Tools/zhusheng_study.sh GuardRun keys Shushao
+python3 -B Tools/shushao_check.py Saved/Shushao/GuardRun guard
+bash Tools/guiting_study.sh --shushao Crossing views
+python3 -B Tools/shushao_check.py Saved/Shushao/Crossing views
+bash Tools/guiting_study.sh --shushao NorthTime timing
+python3 -B Tools/shushao_check.py Saved/Shushao/NorthTime timing
+```
+
+对照 Seal_080、Seal_280 和 Seal_478，依次核对开桥、桥中与锁定状态。另用七段无渲染路线复测锁定两处目标、超距施印、回响、缓行解缚、绞盘退水和返回南台。南台重新出发时核对当前机关版本的方向提示。
+
 ## 1.323 苔隙 · 南岸石缝与横桥南行
 
 在精细地图从北台沿横桥向南走，能看见水位下降后露出的南岸。压顶石接缝上方有零散的苔垫，朝水面一侧的苔斑贴着石缝向下收窄。石缝坐标由工程的压顶石生成器复算，苔藓分布属于关卡美术设计。
