@@ -197,6 +197,51 @@ int main()
     assert(Guide(-10300.,603.,0.,Ring,true,2.,true,true,true,true).Path==Leg::None);
     assert(Guide(-10382.,670.,-90.,Ring,true,2.,true,true,true).Path==Leg::None);
     std::printf("PASS %d lamp flank angles\n",Flanks);
+    // Follow either short bank and hand off behind the lamp, without
+    // grazing the coping or drifting across the rock bed.
+    for (int Fps : {30,60,120})
+    {
+        LookMotion View;
+        const double Dt=1./Fps;
+        View.Observe(179.8,Dt);
+        View.Observe(-179.8,Dt);
+        assert(!View.Changing(Leg::Shore));
+        for (int N=1;N<=Fps;++N)
+        {
+            View.Observe(-179.8+180.*N*Dt,Dt);
+            assert(View.Changing(Leg::Lamp) && View.Changing(Leg::Shore));
+            assert(!View.Changing(Leg::Ring) && !View.Changing(Leg::Axis));
+        }
+        for (int N=0;N<Fps/10;++N) View.Observe(.2,Dt);
+        assert(!View.Changing(Leg::Lamp));
+        View.Observe(174.,.5);
+        assert(!View.Changing(Leg::Lamp));
+    }
+    int Shores=0;
+    for (int Bank : {-1,1})
+    for (int X : {-10390,-10388,-10358,-10317,-10315})
+    for (int Y : {756,780,989,1200,1453,1510})
+    for (int A=-180;A<180;++A)
+    {
+        double Yaw=A;
+        auto H=Guide(X,Bank*Y,Yaw,Ring,true,2.,true,true,true,true,true);
+        if (H.Key<0)
+        {
+            assert(std::abs(H.Turn)>.001 && std::abs(H.Turn)<=22.50001);
+            Yaw+=H.Turn;
+            H=Guide(X,Bank*Y,Yaw,Ring,true,2.,true,true,true,true,true);
+        }
+        assert(H.Path==Leg::Shore && H.Key>=0 && H.Key<8 && H.Travel>0.);
+        const double R=(Yaw+45.*H.Key)*.017453292519943295;
+        const double EndX=X+H.Travel*std::cos(R),EndY=Bank*Y+H.Travel*std::sin(R);
+        assert(EndX>=-10390.001 && EndX<=-10314.999 && std::abs(EndY-740.*Bank)<.001);
+        assert(Guide(EndX,EndY,Yaw,Ring,true,2.,true,true,true,true,true).Path==Leg::Lamp);
+        ++Shores;
+    }
+    assert(Guide(-10358.,1453.,180.,Ring,true,2.,true,true,true,true).Path==Leg::None);
+    assert(Guide(-10358.,1511.,180.,Ring,true,2.,true,true,true,true,true).Path==Leg::None);
+    assert(Guide(-10358.,755.,180.,Ring,true,2.,true,true,true,true,true).Path==Leg::Lamp);
+    std::printf("PASS %d shore approaches\n",Shores);
     int N=0;
     for (int X=-9750;X<=-6750;X+=50)
     for (int Y=-1900;Y<=1900;Y+=50)

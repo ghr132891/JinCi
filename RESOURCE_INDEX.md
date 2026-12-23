@@ -205,6 +205,9 @@
 | 木伶 悬梁影 戏台 | 复核悬索形体和姿态 | `Art/Rafters.md#1.42　千手木伶 · 弦音` `Source/JinCi/MulingPose.h` | 内部，图板另核 |
 | 邑姜 终战 首领 Boss | 区分战斗阶段、造型与动画 | `Design/03-敌人与首领.md#5.3　阶段时序` `Art/Sanctum.md#1.45　邑姜之影 · 澄漪` `Source/JinCi/YiJiangPose.h` | 内部，图板另核 |
 | 关卡 白盒 动线 谜题 水位 | 先核对玩家路径与机关约束，再定位白盒 | `Design/02-关卡与谜题.md#1　总图和玩家动线` `Design/02-关卡与谜题.md#3　机关、水位与三处高差` `Content/Maps/L_FishPond.umap` | 内部 |
+| 汀砾 草根砾石 水中孤石 | 核对东池水线的砾石高低、苔垫与短叶 | `Art/GardenLife.md#1.292 汀砾 · 草根砾石与灯后转身` `Source/JinCi/GardenLife.cpp` `Tools/check_playtest.py` | 内部 |
+| 灯后转身 沿池按键闪动 | 核对快速转身时目标栏的方向切换与恢复 | `Source/JinCi/Guihuan.h` `Source/JinCi/FirstSteps.cpp` `Prep/UE59/test_guihuan.cpp` | 内部 |
+| 汀砾复测 水岸计时 | 复测两岸横移、绕灯与转身，核对独立帧时间 | `Tools/quanan_study.sh` `Tools/chijiao_check.py` `Art/GardenLife.md#汀砾复测` | 内部 |
 | 叶弧 阔叶卷边 地被阔叶 | 核对四处根床的叶脊、下垂、叶脉与透光材质 | `Art/GardenLife.md#1.290 叶弧 · 池边阔叶与灯侧通行` `Source/JinCi/GardenLife.cpp` `Tools/quanting_leaf.py` | 内部 |
 | 灯侧通行 灯旁回中轴 | 复查灯座两侧留距和回中轴时的键鼠指引 | `Source/JinCi/Guihuan.h` `Source/JinCi/FirstSteps.cpp` `Prep/UE59/test_guihuan.cpp` | 内部 |
 | 叶弧复测 阔叶明暗 | 校验石灯近景、阴影区、两院行走与计时 | `Tools/quanan_study.sh` `Tools/chijiao_check.py` `Art/GardenLife.md#叶弧复测` | 内部 |
@@ -253,6 +256,9 @@
 | 石罅 东池压顶石 砌缝苔迹 | 检查石条上肩的退让、苔斑、三角数及材质 | `Art/Surfaces.md#1.275 石罅 · 东池压顶石与第三渠` `Source/JinCi/Shixia.h` `Tools/shixia_bank.py` | 内部 |
 | 第三渠缓坡 涉渠返程 转身距离 | 核对读档后键鼠返程提示、转身、入水与第二渠交接 | `Source/JinCi/FirstSteps.cpp` `Source/JinCi/ArchiveRoute.cpp` `Prep/UE59/test_shixia.cpp` | 内部 |
 | 石罅复测 东池石沿对照 | 对照压顶石几何、计时、隔离档与涉渠实机画面 | `Tools/quanan_study.sh` `Tools/shixia_check.py` `Art/Surfaces.md#石罅复测` | 内部 |
+| 滩纹 东池草根 近岸细波 | 核对香蒲根脚遮光、波纹和材质参数 | `Art/Surfaces.md#1.291 滩纹 · 东池水线与沿岸通行` `Tools/tanwen_water.py` `Content/Tanwen/M_TanwenWater.uasset` | 内部 |
+| 沿池去石灯 沿岸通行 | 检查两岸横移、按键与到灯后的方向切换 | `Source/JinCi/Guihuan.h` `Source/JinCi/FirstSteps.cpp` `Prep/UE59/test_guihuan.cpp` | 内部 |
+| 滩纹复测 沿岸横移 | 复查水线、绕灯、金环与两院回程 | `Tools/quanan_study.sh` `Tools/chijiao_check.py` `Art/Surfaces.md#滩纹复测` | 内部 |
 | 涵岸 东池浅滩 水下砾石带 | 复用莲曲九个纹理引用，核对东池近岸水深、压顶石下遮蔽和柏影 | `Art/Surfaces.md#1.274 涵岸 · 东池浅滩与返程存档` `Tools/hanan_water.py` `Content/Hanan/M_HananWater.uasset` | 内部 |
 | 水镜台返程存档 纸偶读档 第三渠恢复 | 检查手动与自动读档的行进方向、记录版本和试印进度 | `Source/JinCi/Expedition.cpp` `Source/JinCi/ArchiveRoute.cpp` `Tools/hanan_check.py` | 内部 |
 | 涵岸复测 东池俯视 | 验证两岸俯视和行进中的反射、分池绑定及隔离存档 | `Tools/quanan_study.sh` `Tools/hanan_check.py` `Art/Surfaces.md#涵岸复测` | 内部 |

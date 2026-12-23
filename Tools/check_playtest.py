@@ -240,13 +240,16 @@ def inspect_lianqu(name, text):
                         f'{name} 花距、叶缘或倒影边界异常 {x} {y}')
 
 
-def inspect_chiwen(name, text, active=True, *, grouped=False, shelf=False):
+def inspect_chiwen(name, text, active=True, *, grouped=False, shelf=False, tanwen=False):
     if grouped:
         inspect_lianqu(name, text)
     else:
         require('JC_LIANQU ' not in text, f'{name} 对照组不应加载莲曲')
     if shelf:
         require(grouped and active and '-JinCiOldHanan' not in text, f'{name} 涵岸缺少莲曲花位或开关冲突')
+    if tanwen:
+        require(shelf and '-JinCiOldTanwen' not in text, f'{name} 滩纹缺失浅水材质或开关冲突')
+    east = 'M_TanwenWater' if tanwen else 'M_HananWater'
     prior = 'M_LianquWater' if grouped else 'M_ChiwenWater'
     builds = text.count('JC_TEMPLE_WALK pieces=')
     count = builds if active else 0
@@ -254,7 +257,7 @@ def inspect_chiwen(name, text, active=True, *, grouped=False, shelf=False):
             f'{name} 中轴长池批次异常')
     for x, side, size in ((-12650, 1110, '4410x845'), (-22600, 1020, '2780x610')):
         for y in (side, -side):
-            material = 'M_HananWater' if shelf and x == -12650 else prior
+            material = east if shelf and x == -12650 else prior
             line = f'JC_CHIWEN x={x} y={y} size={size} material={material} collision=0'
             require(text.count(line) == count, f'{name} 长池位置、材质或碰撞异常 {x} {y}')
     for line in ('JC_XINGYING pond=1 material=M_YeyingWater',
@@ -324,8 +327,18 @@ def inspect_liyuan(name, text, *, active=None):
     return 18218
 
 
-def inspect_chijiao(name, text, *, active=None):
+def inspect_chijiao(name, text, *, active=None, clustered=None):
     marker='JC_CHIJIAO bank='
+    stones='JC_TINGLI bank=' in text
+    if clustered is not None:
+        require(stones==clustered, f'{name} 汀砾分组不一致')
+    tris=8376 if stones else 7040
+    if stones:
+        runs=text.count('JC_GARDEN_ZONE zone=walk ')
+        require(runs and active is not False and '-JinCiOldTingli' not in text and
+                text.count('JC_TINGLI ')==2*runs and all(
+                    text.count(f'JC_TINGLI bank={bank} groups=8 tris=1336')==runs for bank in (1,-1)),
+                f'{name} 汀砾两岸分布或面数异常')
     if active is None and marker not in text:
         return 0
     walks=text.count('JC_GARDEN_ZONE zone=walk ')
@@ -333,14 +346,15 @@ def inspect_chijiao(name, text, *, active=None):
         require(walks and '-JinCiOldChijiao' in text and marker not in text,
                 f'{name} 池角对照组不一致')
         return 0
-    rows=re.findall(r'JC_CHIJIAO bank=(-?1) tris=7040 submerged=(\d+) low=(-?[\d.]+) '
+    lower,upper=(615,660) if stones else (510,610)
+    rows=re.findall(rf'JC_CHIJIAO bank=(-?1) tris={tris} submerged=(\d+) low=(-?[\d.]+) '
                     r'high=([\d.]+) front=(-?[\d.]+) invalid=0\s*$',text,re.M)
     require(walks and '-JinCiOldChijiao' not in text and len(rows)==text.count(marker) and
             sorted(int(r[0]) for r in rows)==[-1]*walks+[1]*walks and
-            all(510<=int(n)<=610 and -4.1<float(low)<-3. and 85<float(high)<106 and
+            all(lower<=int(n)<=upper and -4.1<float(low)<-3. and 85<float(high)<106 and
                 -10450<float(front)<-10423 for _,n,low,high,front in rows),
             f'{name} 池角水线、两岸株丛或通路净空异常')
-    return 14080
+    return 2*tris
 
 
 def inspect_shicong(name, text, *, active=None):
@@ -1671,12 +1685,12 @@ def main(*, scene_only=False, yinlin=False):
         inspect_dengsha(name, log)
         inspect_xianfang(name, log)
         inspect_shicong(name, log, active=True)
-        inspect_chijiao(name, log, active=True)
+        inspect_chijiao(name, log, active=True, clustered=True)
         inspect_liyuan(name, log, active=True)
         inspect_yehu(name, log, active=True)
         inspect_xianbian(name, log)
         inspect_jinglang(name, log)
-        inspect_chiwen(name, log, grouped=True, shelf=True)
+        inspect_chiwen(name, log, grouped=True, shelf=True, tanwen=True)
         inspect_shuguang(name, log)
         require(inspect_baiwan(name, log) == 44148, f"{name} 缺少西池柏下植被")
         require(inspect_tinglu(name, log) == 46674, f"{name} 缺少东池树下植被")

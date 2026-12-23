@@ -4855,6 +4855,9 @@ void ACourtRunner::Controls(APlayerController& PC,float Dt)
         Look.Pitch=FMath::Clamp(FRotator::NormalizeAxis(Look.Pitch)+PitchDelta,-68.f,55.f);
     }
     PC.SetControlRotation(Look);
+    // Observe the same mouse delta that drives this frame's movement.
+    if (WalkIn && JinCiGarden::Variant().Tingli) BankLook.Observe(Look.Yaw,Dt);
+    else BankLook={};
     const auto Basis=FRotationMatrix(FRotator(0,Look.Yaw,0));
     const FVector Keyboard=Basis.GetUnitAxis(EAxis::X)*(int(PC.IsInputKeyDown(EKeys::W))-int(PC.IsInputKeyDown(EKeys::S)))
         +Basis.GetUnitAxis(EAxis::Y)*(int(PC.IsInputKeyDown(EKeys::D))-int(PC.IsInputKeyDown(EKeys::A)));
@@ -9167,14 +9170,17 @@ void ACourtRunner::TakeProof(float Dt)
         }
         const int Lead=FParse::Param(FCommandLine::Get(),TEXT("JinCiLiyuanStudy")) ? 42 : 0;
         const int Flank=FParse::Param(FCommandLine::Get(),TEXT("JinCiYehuStudy")) ? 64 : 0;
-        const int Duration=290+Lead+Flank;
+        const int Shore=FParse::Param(FCommandLine::Get(),TEXT("JinCiTanwenStudy")) ? 72 : 0;
+        const bool Timed=FParse::Param(FCommandLine::Get(),TEXT("csvGpuStats"));
+        const bool Pictures=!Timed && !FParse::Param(FCommandLine::Get(),TEXT("nullrhi"));
+        const int Duration=290+Lead+Flank+Shore;
         if (I<0 || I>=2*Duration) return;
-        const int Site=I/Duration,Step=I%Duration-Lead-Flank;
+        const int Site=I/Duration,Step=I%Duration-Lead-Flank-Shore;
         const double Bank=Site ? -1. : 1.;
         auto* PC=CastChecked<APlayerController>(Controller);
-        if (Step< -Lead)
+        if (Step< -Lead-Shore)
         {
-            const int Frame=Step+Lead+Flank;
+            const int Frame=Step+Lead+Shore+Flank;
             if (!Frame)
             {
                 SetActorLocationAndRotation({Site ? -10216. : -10382.,670.*Bank,3692.15},
@@ -9188,12 +9194,47 @@ void ACourtRunner::TakeProof(float Dt)
             const auto At=GetActorLocation();
             UE_LOG(LogTemp,Display,TEXT("JC_YEHU_RUN site=%d i=%d x=%.2f y=%.2f z=%.2f goal=[%s]"),
                 Site,Frame,At.X,At.Y,At.Z,*ApproachGoal());
-            if (!FParse::Param(FCommandLine::Get(),TEXT("nullrhi")) && (Frame==5 || Frame==19 || Frame==49))
+            if (Pictures && (Frame==5 || Frame==19 || Frame==49))
                 FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Guihuan")/
                     FString::Printf(TEXT("Flank_%d_%03d.png"),Site,Frame),false,false);
             return;
         }
-        if (Step==-Lead)
+        if (Step< -Lead)
+        {
+            const int Frame=Step+Lead+Shore;
+            if (!Frame)
+            {
+                SetActorLocationAndRotation({-10358.45,1453.45*Bank,3692.15},
+                    FRotator(0,180.*Bank,0),false,nullptr,ETeleportType::TeleportPhysics);
+                GetCharacterMovement()->StopMovementImmediately();
+            }
+            const bool Mouse=FParse::Param(FCommandLine::Get(),TEXT("JinCiTingliStudy"));
+            auto Heading=[Bank](int N){ return 180.*Bank*(1.-FMath::SmoothStep(50.,70.,double(N))); };
+            if (!Mouse || Frame<=50)
+                PC->SetControlRotation(FRotator(-34.,Heading(Frame),0.));
+            Controls(*PC,Dt);
+            const double Yaw=PC->GetControlRotation().Yaw;
+            if (Mouse && Frame>=50 && Frame<70 && PC->PlayerInput)
+            {
+                const float Gain=.17f*LookSpeed*PC->PlayerInput->GetMouseSensitivityX();
+                if (Gain>0.f)
+                    PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::MouseX,IE_Axis,
+                        float(Heading(Frame+1)-Heading(Frame))/Gain,1));
+            }
+            if (Frame==6 || Frame==45)
+                PC->InputKey(FInputKeyEventArgs::CreateSimulated(Site ? EKeys::A : EKeys::D,
+                    Frame==6 ? IE_Pressed : IE_Released,Frame==6 ? 1.f : 0.f));
+            const auto At=GetActorLocation();
+            UE_LOG(LogTemp,Display,TEXT("JC_TANWEN_RUN site=%d i=%d x=%.2f y=%.2f z=%.2f yaw=%.2f goal=[%s]"),
+                Site,Frame,At.X,At.Y,At.Z,Yaw,*ApproachGoal());
+            if (Pictures &&
+                (Frame==5 || Frame==17 || Frame==26 || Frame==37 || (Frame>=47 && Frame<=50) || Frame==70 ||
+                 (Mouse && (Frame==54 || Frame==60 || Frame==66 || Frame==71))))
+                FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Guihuan")/
+                    FString::Printf(TEXT("Shore_%d_%03d.png"),Site,Frame),false,false);
+            return;
+        }
+        if (!Shore && Step==-Lead)
         {
             SetActorLocationAndRotation({Lead ? -10358.45 : -10185.,740.*Bank,3692.15},
                 FRotator(0,Lead ? 0. : 135.*Bank,0),false,nullptr,ETeleportType::TeleportPhysics);
@@ -9209,7 +9250,7 @@ void ACourtRunner::TakeProof(float Dt)
             const auto P=GetActorLocation();
             UE_LOG(LogTemp,Display,TEXT("JC_LIYUAN_RUN site=%d i=%d x=%.2f y=%.2f yaw=%.2f goal=[%s]"),
                 Site,Step+Lead,P.X,P.Y,Yaw,*ApproachGoal());
-            if (!FParse::Param(FCommandLine::Get(),TEXT("nullrhi")) &&
+            if (Pictures &&
                 (Step==-37 || Step==-23 || Step==-16 || Step==-12 || Step==-8))
                 FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Guihuan")/
                     FString::Printf(TEXT("Lamp_%d_%03d.png"),Site,Step+Lead),false,false);
@@ -9233,7 +9274,7 @@ void ACourtRunner::TakeProof(float Dt)
         const FString Goal=WalkIn ? ApproachGoal() : TEXT("献殿");
         UE_LOG(LogTemp,Display,TEXT("JC_CHIJIAO_RUN site=%d i=%d x=%.2f y=%.2f z=%.2f yaw=%.2f ready=%d goal=[%s]"),
             Site,Step,P.X,P.Y,P.Z,Yaw,int(Nearby()==Action::ToCourt),*Goal);
-        if (!FParse::Param(FCommandLine::Get(),TEXT("nullrhi")) &&
+        if (Pictures &&
             (Step==10 || Step==21 || Step==30 || Step==46 || Step==70 || Step==98 ||
              Step==160 || Step==246 || Step==277))
             FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Guihuan")/
@@ -9241,7 +9282,7 @@ void ACourtRunner::TakeProof(float Dt)
         if (I==2*Duration-1)
         {
             UE_LOG(LogTemp,Display,TEXT("JC_CHIJIAO_END frames=580 entered=%d clue=%d"),int(!WalkIn),int(Intro.Knows(1)));
-            FPlatformMisc::RequestExit(false);
+            if (!Timed) FPlatformMisc::RequestExit(false);
         }
         return;
     }

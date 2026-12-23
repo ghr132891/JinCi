@@ -51,6 +51,13 @@ class SpringTable(unittest.TestCase):
         self.assertEqual(inspect_chijiao('new',full*2,active=True),14080)
         self.assertEqual(inspect_chijiao('old',zone+'-JinCiOldChijiao',active=False),0)
         self.assertEqual(inspect_chijiao('archive',zone),0)
+        wet=full.replace('7040','8376').replace('544','626').replace('561','634')
+        wet+='JC_TINGLI bank=1 groups=8 tris=1336\nJC_TINGLI bank=-1 groups=8 tris=1336\n'
+        self.assertEqual(inspect_chijiao('wet',wet*2,active=True,clustered=True),16752)
+        for bad in (full,wet+'-JinCiOldTingli',wet.replace('groups=8','groups=7',1),
+                    wet.replace('bank=-1 groups','bank=1 groups'),wet.replace('626','544')):
+            with self.assertRaises(ValueError):
+                inspect_chijiao('bad',bad,active=True,clustered=True)
         for bad in (zone,full+north,full+zone,full+'-JinCiOldChijiao',
                     full.replace('bank=-1','bank=1'),full.replace('7040','7043'),
                     full.replace('544','0'),full.replace('-3.6','4.0'),full.replace('95.6','132'),

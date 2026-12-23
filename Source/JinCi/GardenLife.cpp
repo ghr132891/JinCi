@@ -3072,6 +3072,7 @@ namespace JinCiGarden
             const int Before=Layer[Ground].Section.ProcIndexBuffer.Num()+Layer[Grove].Section.ProcIndexBuffer.Num();
 #endif
             const FVector Along(0,Sign,0),In(-1,0,0);
+            const bool Cluster=Variant().Tingli;
             const int Sites[][3]={{777,26,34},{821,50,64},{864,29,43},{1028,25,27},
                                   {1231,31,45},{1281,53,75},{1323,25,32},{1461,28,39}};
             for (const auto& Site:Sites)
@@ -3083,7 +3084,38 @@ namespace JinCiGarden
                 for (int I=0;I<4;++I)
                 {
                     const FVector Toe=P+In*Pick(18.,52.)+Along*Pick(-29.,33.)-Up*1.6;
-                    Stone(Toe,Pick(5.,15.),Pick(.55,.89),Pick(4.,9.));
+                    if (!Cluster)
+                    {
+                        Stone(Toe,Pick(5.,15.),Pick(.55,.89),Pick(4.,9.));
+                        continue;
+                    }
+                    // Keep the same draws per stone. Overlap the shoulders,
+                    // then let the outer gravel fall just below the water.
+                    const FVector Jitter=(Toe-P-In*35.+Up*1.6)*.14;
+                    const double SideSign=Site[0]%2 ? 1. : -1.;
+                    const double Offset[]={0.,-15.,12.,-3.};
+                    const double Reach[]={23.,32.,36.,46.};
+                    const double Radius[]={17.,11.,10.,8.};
+                    const double Height[]={10.,7.,5.,3.};
+                    const FVector Q=P+Jitter+In*Reach[I]+Along*(SideSign*Offset[I])-Up*1.6;
+                    Stone(Q,Radius[I]*Pick(.91,1.12),Pick(.66,.94),Height[I]*Pick(.9,1.08));
+                }
+                if (Cluster)
+                {
+                    // A separate stream preserves the existing reed and seam silhouettes.
+                    TGuardValue<FRandomStream> ClumpSeed(Seed,FRandomStream(Site[0]+(North ? 313 : 922)));
+                    const FVector Crown=P+In*22.+Up*6.6;
+                    MossCushion(Crown,Along,Pick(8.,11.),2.8);
+                    const FVector BasePoint=P+In*18.+Along*Pick(-6.,6.)+Up*3.;
+                    for (int J=0;J<7;++J)
+                    {
+                        const double A=Phyllotaxis*J+Pick(-.41,.41);
+                        const FVector Axis=Along*FMath::Sin(A)+In*FMath::Cos(A);
+                        const double Length=Pick(14.,27.)+.11*Site[2];
+                        const FVector Tip=In*8.+Axis*Length+Up*(J<2 ? Pick(11.,22.) : Pick(-2.,6.));
+                        Sedge(BasePoint+Axis*3.,Tip,Pick(.74,1.51),Pick(6.,14.),
+                            Dye(J==6 ? 0x967440 : J%2 ? 0x7D8F45 : 0x516E3C),5,true);
+                    }
                 }
             }
             for (int J:{-3,-1,1,2})
@@ -3119,6 +3151,9 @@ namespace JinCiGarden
             const int Tris=(Layer[Ground].Section.ProcIndexBuffer.Num()+Layer[Grove].Section.ProcIndexBuffer.Num()-Before)/3;
             UE_LOG(LogTemp,Display,TEXT("JC_CHIJIAO bank=%d tris=%d submerged=%d low=%.1f high=%.1f front=%.1f invalid=%d"),
                 North ? 1 : -1,Tris,Submerged,Low,High,Front,Bad);
+            if (Cluster)
+                UE_LOG(LogTemp,Display,TEXT("JC_TINGLI bank=%d groups=%d tris=%d"),North ? 1 : -1,
+                    int(UE_ARRAY_COUNT(Sites)),Tris-7040);
 #endif
         }
 

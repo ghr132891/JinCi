@@ -22,6 +22,7 @@
 #include "Shiyin.h"
 #include "Yuling.h"
 #include "Fengjin.h"
+#include "Guihuan.h"
 #include "Court.generated.h"
 
 struct FJinCiJourneyCard
@@ -315,6 +316,7 @@ private:
     FString PaperTip() const;
     const TCHAR* YardHint(bool Detail) const;
     FString ApproachGoal() const;
+    JinCi::Guihuan::LookMotion BankLook;
     UPROPERTY()
     TObjectPtr<class ATempleWalk> WalkIn;
     UPROPERTY()

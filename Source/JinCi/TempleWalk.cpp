@@ -982,6 +982,12 @@ void ATempleWalk::Build()
         TEXT("/Game/Lianqu/M_LianquWater.M_LianquWater"),nullptr,LOAD_NoWarn) : nullptr;
     auto* EastShelf=Style.Hanan && RaftWater ? LoadObject<UMaterialInterface>(nullptr,
         TEXT("/Game/Hanan/M_HananWater.M_HananWater"),nullptr,LOAD_NoWarn) : nullptr;
+    if (Style.Tanwen && EastShelf)
+    {
+        if (auto* PlantedEnd=LoadObject<UMaterialInterface>(nullptr,
+            TEXT("/Game/Tanwen/M_TanwenWater.M_TanwenWater"),nullptr,LOAD_NoWarn))
+            EastShelf=PlantedEnd;
+    }
     UE_LOG(LogTemp,Display,TEXT("JC_POOL_LOAD legacy=%d shallow=%d fallback=%d material=%s"),
         LegacyLoads,ShallowLoads,Fallback,*GetNameSafe(PoolSurface));
     // Only the three measuring pools receive this material. The long pool

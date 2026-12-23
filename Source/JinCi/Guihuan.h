@@ -3,17 +3,54 @@
 
 namespace JinCi::Guihuan
 {
-    enum class Leg { None, Axis, Ring, Lane, Lamp };
+    enum class Leg { None, Axis, Ring, Lane, Lamp, Shore };
     struct Hint { Leg Path=Leg::None; int Key=-1; double Turn=0.,Travel=0.; };
+
+    // Direction keys change at each 45-degree sector. While the camera
+    // sweeps across several sectors, keep the destination visible on its own.
+    struct LookMotion
+    {
+        double Previous=0., Hold=0.;
+        bool Started=false;
+
+        void Observe(double Yaw,double Seconds)
+        {
+            const double Angle=std::abs(std::remainder(Yaw-Previous,360.));
+            if (!Started || Seconds<=0. || Seconds>.25) Hold=0.;
+            else if (Angle>80.*Seconds) Hold=.062;
+            else Hold=Hold>Seconds ? Hold-Seconds : 0.;
+            Previous=Yaw;
+            Started=true;
+        }
+
+        bool Changing(Leg Path) const
+        {
+            return Hold>0. && (Path==Leg::Shore || Path==Leg::Lamp);
+        }
+    };
 
     // Join the central avenue between the two pairs of stone lamps before
     // turning towards the ring. A diagonal shortcut clips the lamp at -7870.
     inline Hint Guide(double X,double Y,double Yaw,double RingX,bool AtDoor=false,double Rise=0.,bool StoneBeds=false,
-                      bool PoolEnd=false,bool LampEdge=false,bool AtFlank=false)
+                      bool PoolEnd=false,bool LampEdge=false,bool AtFlank=false,bool AlongPool=false)
     {
         // The last lamp pair is at Y=+/-603, the pillars at +/-482.
         // Keep the diagonal return inside them, including a short overshoot.
         const bool Apron=AtDoor && X> -8650. && X<=RingX+390. && std::abs(Y)<=350.;
+        // Follow the clear strip between the end stones and the root bed.
+        // Stop just behind the lamp, where the eastward prompt takes over.
+        if (AlongPool && X>=-10390. && X<=-10315. && std::abs(Y)>755. && std::abs(Y)<=1510.)
+        {
+            const double Target=Y>0. ? -90. : 90.;
+            const int Key=Guosun::Direction(0.,-Y,Yaw);
+            const double Delta=std::remainder(Target-Yaw-45.*Key,360.);
+            const double Angle=Delta*.017453292519943295;
+            const double Travel=std::abs(Y)-740.;
+            const double End=X+(Y>0. ? -1. : 1.)*Travel*std::tan(Angle);
+            if (std::abs(Delta)>5. || End< -10390.-1.e-6 || End> -10315.+1.e-6)
+                return {Leg::Shore,-1,Delta};
+            return {Leg::Shore,Key,0.,Travel/std::cos(Angle)};
+        }
         // Clear the lamp at (-10300, +/-603) before crossing its line.
         // Beyond the lamp the inner avenue is already safe to walk across.
         // Standing behind a lamp, clear its entire plinth before turning

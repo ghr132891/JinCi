@@ -2,6 +2,38 @@
 
 打开 `/Game/Maps/L_JinCi_Surface`。在内容浏览器的 `Courtyard` 下查看 Geometry、Materials、Textures。材质和贴图均已存入 UE 资源包，试玩不需要 Blender、Python 或 Saved 中的缓存。原始白盒、第一版建筑地图和展示用 .blend 与 .glb 保持原样。
 
+## 1.291 滩纹 · 东池水线与沿岸通行
+
+在精细关卡里从水镜台沿中轴走至长池东端，面向水面横移。看香蒲脚下的反光、两丛草之间透出的卵石和远处倒映的屋檐。沿用[晋祠水系与庭廊的取景依据](Detail.md#实景依据与关卡取舍)，草丛位置和石灯旁的可走区域按游戏路线布置。
+
+[滩纹脚本](../Tools/tanwen_water.py)从[池边种植](../Source/JinCi/GardenLife.cpp)的 `PondEnd` 读取八组草根坐标。北池以 1110 厘米为局部纵向原点，南池先镜像种植点再反向布置，所以两池能共用同一组局部坐标。以压顶石内侧为起点，按草高估算每处根脚的遮光范围，降低草间高光。借用睡莲波纹已有的水面坐标导数，使细波沿根脚边缘弯曲。远处逐渐淡出这层细波。草间开口仍能看见水底，水位和碰撞保持原样。
+
+[新材质](../Content/Tanwen/M_TanwenWater.uasset)复制涵岸，修改四个自定义节点，复用九个纹理引用、五组睡莲参数和岸线剖面。[前院](../Source/JinCi/TempleWalk.cpp)只为两座东池加载它，缺失时仍可用涵岸。两座西池继续使用莲曲。开发版加 `-JinCiOldTanwen` 可同时回看涵岸水面和原路线提示。
+
+UE 5.9 Mac Development，1280×800。沿池横移第 26 帧，北岸和南岸近岸窗口的 RGB 均值分别从 79.22、82.73 降到 78.50、81.69。该窗口包含水面、卵石与植被。第 48–50 帧停步时，两次帧间平均绝对差都落在 0.64–0.73 范围，池心远景的反光变化很小。南岸在强反光方向仍能看到一块与草丛分离的石头。
+
+四次回程各录制 570 帧。旧版穿门段帧时间第 95 百分位为 17.57、17.33 毫秒，新版为 17.40、17.93 毫秒。新版回中轴为 16.11、16.20 毫秒，去金环为 14.83、14.65 毫秒。三个采样区段都未测到超过 33.33 毫秒的帧。数据来自南院回程，不涵盖贴近水面横移的开销，也未验证打包版和全程稳定 60 帧。
+
+### 滩纹复测
+
+从工程根目录执行，先关闭编辑器。材质包已包含在工程内，下面的命令只读核对节点、参数、贴图和种植点。首次生成缺失的材质包时才加 `-JinCiTanwenApply`。材质回读无法检出平台着色器的编译错误，必须继续在图形模式中核对。检查脚本使用 NumPy 和 Pillow。
+
+```sh
+E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
+bash Tools/jinci.sh build
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+  -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail \
+  -run=pythonscript -script="$PWD/Tools/tanwen_water.py" \
+  -unattended -nullrhi -nosound -stdout -FullStdOutLogOutput -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+tag="Shore$(date +%Y%m%d%H%M%S)"
+for mode in keys bank views timing; do
+    bash Tools/quanan_study.sh --tanwen "${tag}_$mode" "$mode" || break
+    python3 -B Tools/chijiao_check.py "Saved/Tanwen/${tag}_$mode" "$mode" || break
+done
+```
+
+`keys` 校验键盘输入、位置、提示和进入献殿的条件。`bank` 先单独复查灯座侧面通行，再从两岸池端连续走过灯后、石道和金环。每岸 26 对画面，其中 9 对沿岸横移。北岸停在金环，南岸按 E 进殿。`views` 从两院回到中轴，每条路线 39 对画面。`timing` 关闭截图，按旧、新、新、旧的次序测量穿门、回中轴和走向金环的帧时间。
+
 ## 1.276 墨洄 · 第三渠逆流与折返
 
 精细关卡中，从水镜台沿中轴返回山门，在第三渠下坡前低头看水。三道渠的墨痕由两道增至五道、九道，供玩家辨认水流异常。浅渠外观沿用[涉渠的水系参考](#1204-涉渠--山门三道浅渠)，逆流、间距和浓淡为游戏设定。

@@ -51,6 +51,12 @@ class LongPools(unittest.TestCase):
         new = old.replace('4410x845 material=M_LianquWater', '4410x845 material=M_HananWater')
         inspect_chiwen('control', old, grouped=True)
         inspect_chiwen('both', new*2, grouped=True, shelf=True)
+        wet = new.replace('M_HananWater', 'M_TanwenWater')
+        inspect_chiwen('waterline', wet*2, grouped=True, shelf=True, tanwen=True)
+        for bad in (new, wet.replace('M_TanwenWater', 'M_HananWater', 1),
+                    wet.replace('M_LianquWater', 'M_TanwenWater'), wet+'-JinCiOldTanwen'):
+            with self.assertRaises(ValueError):
+                inspect_chiwen('mismatch', bad, grouped=True, shelf=True, tanwen=True)
         for bad in (old, new.replace('M_LianquWater', 'M_HananWater'),
                     new.replace('M_HananWater', 'M_LianquWater', 1),
                     new+'-JinCiOldHanan', new.replace('match=1', 'match=0', 1)):

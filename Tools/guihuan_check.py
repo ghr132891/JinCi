@@ -91,6 +91,16 @@ def timing(base):
                 print(name,part,'over33ms',int((values[a:b,0]>33.33).sum()),
                       'peak_i',peak,'frame / gpu / game / render / rhi',
                       np.array([*values[peak,:2],*costs]).round(2).tolist())
+                # Report every hitch with its position. These counters overlap
+                # and are not additive. Older captures omit some columns.
+                counters=('DrawSceneCommand_StartDelay','Exclusive/RenderThread/RDG',
+                          'Exclusive/RenderThread/EventWait/Visibility','Exclusive/GameThread/EventWait')
+                available=[(k,cols.index(k)) for k in counters if k in cols]
+                for idx in a+np.flatnonzero(values[a:b,0]>33.33):
+                    row=rows[int(data[idx,0])]
+                    detail={k:round(float(row[j]),2) for k,j in available if row[j]}
+                    print(name,part,'hitch',int(idx),'xy',data[idx,2:4].tolist(),
+                          'frame / gpu',values[idx,:2].round(2).tolist(),detail)
 
 
 def compare(base, images):
