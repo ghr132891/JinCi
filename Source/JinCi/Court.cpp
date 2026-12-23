@@ -3140,7 +3140,18 @@ void ACourtRunner::GuitingRoute(float Dt)
     static const bool Timing=FParse::Param(FCommandLine::Get(),TEXT("JinCiGuitingTiming"));
     static const bool Sweep=FParse::Param(FCommandLine::Get(),TEXT("JinCiGuitingSweep"));
     static const bool Ebb=FParse::Param(FCommandLine::Get(),TEXT("JinCiLuochaoStudy"));
-    const int F=TestInput++;
+    static const bool Margin=FParse::Param(FCommandLine::Get(),TEXT("JinCiSuimoStudy"));
+    if (Margin && Timing && !Sweep && TestInput==20 && GFrameCounter<=260 &&
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiSuimoWait")))
+    {
+        if (GFrameCounter==21 || GFrameCounter==260)
+            UE_LOG(LogTemp,Display,TEXT("JC_SUIMO_WAIT frame=%llu phase=%d"),GFrameCounter,int(Progress.Phase));
+        return;
+    }
+    const int Raw=TestInput++;
+    // Replay the standard winch approach, then step towards each rail.
+    const int Side=Margin && Sweep && Raw>=2860 && Raw<3240 ? (Raw-2860)/190 : -1;
+    const int F=Side<0 ? Raw : 430+(Raw-2860)%190;
     const int Shot=F<280 ? 0 : F<430 ? 1 : F<620 ? 2 : F<1040 ? 3 : 4+(F-1040)/130;
     const int Step=F-(Shot==0 ? 0 : Shot==1 ? 280 : Shot==2 ? 430 : Shot==3 ? 620 : 1040+(Shot-4)*130);
     const int End=Sweep ? 1040+130*10 : 1040;
@@ -3206,6 +3217,43 @@ void ACourtRunner::GuitingRoute(float Dt)
         if (I==219) UE_LOG(LogTemp,Display,TEXT("JC_LINYING_END frames=555"));
         return;
     }
+    if (Sweep && F>=End+220 && F<End+520 && FParse::Param(FCommandLine::Get(),TEXT("JinCiShijueStudy")))
+    {
+        const int Route=(F-End-220)/150,I=(F-End-220)%150;
+        auto* View=CastChecked<APlayerController>(Controller);
+        if (!I)
+        {
+            ReturnToStart(true);
+            Progress.Phase=PondPhase::Exposed;
+            Drain=Court::Duration;
+            Sync();
+            View->SetViewTarget(this);
+            View->SetControlRotation(FRotator(-24.,-90.,0.));
+            SetActorLocationAndRotation({Route ? 234. : -234.,1364.,96.},{0.,-90.,0.},
+                false,nullptr,ETeleportType::TeleportPhysics);
+            GetCharacterMovement()->StopMovementImmediately();
+        }
+        if (I>=12) Controls(*View,Dt);
+        auto Press=[&](FKey K,int From,int Until)
+        {
+            if (I==From || I==Until)
+                View->InputKey(FInputKeyEventArgs::CreateSimulated(K,I==From ? IE_Pressed : IE_Released,I==From ? 1.f : 0.f));
+        };
+        Press(Route ? EKeys::A : EKeys::D,24,37);
+        Press(EKeys::W,48,116);
+        Press(EKeys::R,137,138);
+        if (I>=15)
+        {
+            const auto P=GetActorLocation();
+            UE_LOG(LogTemp,Display,TEXT("JC_SHIJUE_RUN route=%d step=%d p=%.2f,%.2f,%.2f floor=%d rest=%d goal=[%s]"),
+                Route,I,P.X,P.Y,P.Z,int(GetCharacterMovement()->IsMovingOnGround()),int(LotusRest),*Objective());
+            if ((I==22 || I==45 || I==100 || I==132 || I==146) &&
+                FParse::Param(FCommandLine::Get(),TEXT("JinCiNanpuViews")))
+                FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                    FString::Printf(TEXT("Guiting/Rail_%d_%03d.png"),Route,I),false,false);
+        }
+        return;
+    }
     if (F>=End)
     {
         UE_LOG(LogTemp,Display,TEXT("JC_GUITING_END steps=%d"),End);
@@ -3220,6 +3268,15 @@ void ACourtRunner::GuitingRoute(float Dt)
         Apply(Progress,PondAction::SouthMechanism);
         Bells[0].Clean(100);
         Bells[1].Clean(100);
+#if WITH_EDITOR
+        // Isolate the approach warmup in the winch timing probe only.
+        // Keep the entry-time check and every other scene variant intact.
+        if (!F && Timing && FParse::Param(FCommandLine::Get(),TEXT("JinCiNanpuNoPaint")))
+        {
+            PaintCursor=INDEX_NONE;
+            UE_LOG(LogTemp,Display,TEXT("JC_NANPU_PAINT warmup=0"));
+        }
+#endif
         if ((Shot==1 && !Ebb) || Shot>=4)
         {
             Apply(Progress,PondAction::NorthWinch);
@@ -3249,6 +3306,13 @@ void ACourtRunner::GuitingRoute(float Dt)
         else if (auto* Cam=Cast<ACameraActor>(PC->GetViewTarget()))
             Cam->SetActorLocationAndRotation(Eye,(Point-Eye).Rotation());
     }
+    static const bool ReedStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiNanpuStudy"));
+    if (ReedStudy && (Shot==4 || Shot==5) && (Step==97 || Step==108) && PC->PlayerInput)
+    {
+        const float Gain=.17f*LookSpeed*PC->PlayerInput->GetMouseSensitivityX();
+        const float Delta=(Shot==4 ? 18.f : -18.f)*(Step==97 ? 1.f : -1.f);
+        if (Gain>0.f) PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::MouseX,IE_Axis,Delta/Gain,1));
+    }
     if (Step>=30 && (Shot!=1 || Ebb)) Controls(*PC,Dt);
     auto Key=[&](FKey K,int A,int B)
     {
@@ -3276,12 +3340,32 @@ void ACourtRunner::GuitingRoute(float Dt)
     if (Shot==2)
     {
         Key(EKeys::W,40,86);
+        if (Side>=0)
+        {
+            Key(Side ? EKeys::D : EKeys::A,92,103);
+            Key(Side ? EKeys::A : EKeys::D,112,123);
+        }
         Key(EKeys::E,151,152);
         if (Ebb) Key(EKeys::S,151,185);
     }
     if (Shot==12) Key(EKeys::R,58,59);
     if (Step<30) return;
     const auto P=GetActorLocation(),Eye=PC->PlayerCameraManager->GetCameraLocation();
+    if (Side>=0)
+    {
+        UE_LOG(LogTemp,Display,TEXT("JC_SUIMO_RUN side=%d step=%d x=%.2f y=%.2f z=%.2f vx=%.2f floor=%d phase=%d held=%d goal=[%s]"),
+            Side,Step,P.X,P.Y,P.Z,GetVelocity().X,int(GetCharacterMovement()->IsMovingOnGround()),
+            int(Progress.Phase),int(HoldCrossing),*Objective());
+        if ((Step==102 || Step==110 || Step==130 || Step==151 || Step==187) &&
+            FParse::Param(FCommandLine::Get(),TEXT("JinCiNanpuViews")))
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                FString::Printf(TEXT("Guiting/Deck_%d_%03d.png"),Side,Step),false,false);
+        return;
+    }
+    if (Margin && Shot==1 && (Step==62 || Step==67 || Step==81) &&
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiNanpuViews")))
+        FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+            FString::Printf(TEXT("Guiting/Froth_%03d.png"),Step),false,false);
     if (ShadeStudy && (Step%5==0 || Step==279))
     {
         int Far=0,Saved=0,Visible=0;
@@ -3312,6 +3396,12 @@ void ACourtRunner::GuitingRoute(float Dt)
         Shot,Step,P.X,P.Y,P.Z,Eye.X,Eye.Y,Eye.Z,PC->GetControlRotation().Yaw,int(GetCharacterMovement()->IsMovingOnGround()),
         int(Progress.Phase),int(HoldCrossing),int(ReturnWind.IsValid() && ReturnWind->IsVisible()),
         int(ReturnMarks.IsValid() && ReturnMarks->IsVisible()),int(TakingWind),int(LotusRest),Wet,*Objective(),*Prompt());
+    if (ReedStudy && FParse::Param(FCommandLine::Get(),TEXT("JinCiNanpuViews")) &&
+        ((Shot==1 && (Step==32 || Step==52 || Step==73 || Step==105 || Step==139 || Step==147)) ||
+         ((Shot==4 || Shot==5) && (Step==96 || Step==105 || Step==117)) ||
+         (Shot==3 && (Step==228 || Step==246 || Step==257 || Step==300 || Step==348))))
+        FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+            FString::Printf(TEXT("Guiting/Bank_%d_%03d.png"),Shot,Step),false,false);
     if (Sweep && Shot==8 && Step>=41 && Step<=50 &&
         FParse::Param(FCommandLine::Get(),TEXT("JinCiLiyingStudy")))
         FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
@@ -3617,11 +3707,17 @@ FString ACourtRunner::DrainGoal() const
     if (FMath::Abs(P.Y)>=3035. || FMath::Abs(P.X-300.)>=290.)
         return FString::Printf(TEXT("退水 %d%%  ·  横桥将收"),Tide.Percent);
     const auto* Target=P.Y<0 ? TEXT("南台") : TEXT("北台");
+    static const TCHAR* Keys[]={TEXT("W"),TEXT("W+D"),TEXT("D"),TEXT("S+D"),
+        TEXT("S"),TEXT("S+A"),TEXT("A"),TEXT("W+A")};
+    if (JinCiGarden::Variant().Suimo)
+    {
+        const auto Cue=Chengbo::Escape(P.X,P.Y,P.Z,GetVelocity().X,
+            Controller->GetControlRotation().Yaw,GetCharacterMovement()->IsMovingOnGround());
+        if (Cue.Inward) return FString::Printf(TEXT("退水 %d%%  ·  %s 回中"),Tide.Percent,Keys[Cue.Key]);
+    }
     const int K=Luochao::TowardDeck(P.X,P.Y,Controller->GetControlRotation().Yaw);
     if (K<0 || !GetCharacterMovement()->IsMovingOnGround())
         return FString::Printf(TEXT("退水 %d%%  ·  对准%s"),Tide.Percent,Target);
-    static const TCHAR* Keys[]={TEXT("W"),TEXT("W+D"),TEXT("D"),TEXT("S+D"),
-        TEXT("S"),TEXT("S+A"),TEXT("A"),TEXT("W+A")};
     return FString::Printf(TEXT("退水 %d%%  ·  %s 回%s"),Tide.Percent,Keys[K],Target);
 }
 
@@ -3863,11 +3959,24 @@ FString ACourtRunner::ReturnGoal() const
     }
     if (FMath::Abs(P.X)<270. && P.Y>620. && P.Y<1800. && P.Z>60. && P.Z<140.)
     {
+        if (JinCiGarden::Variant().Shijue)
+        {
+            const int Shift=BridgeGuide::RailKey(P.X,P.Y,Yaw);
+            if (Shift>=0) return FString::Printf(TEXT("桥沿  ·  按 %s 回中"),Keys[Shift]);
+        }
         const int K=Guosun::Direction(-P.X,-P.Y,Yaw);
         const double A=(Yaw+K*45.+90.)*.017453292519943295;
         const double D=P.Size2D()*.01;
         if (FMath::Abs(P.X+P.Y*FMath::Tan(A))>205.)
+        {
+            if (JinCiGarden::Variant().Nanpu)
+            {
+                const int Turn=BridgeGuide::LotusTurn(P.X,P.Y,Yaw,K);
+                if (Turn<0) return FString::Printf(TEXT("莲心 %.1f m  ·  鼠标左转"),D);
+                if (Turn>0) return FString::Printf(TEXT("莲心 %.1f m  ·  鼠标右转"),D);
+            }
             return FString::Printf(TEXT("莲心 %.1f m  ·  对准桥心"),D);
+        }
         return FString::Printf(TEXT("莲心 %.1f m  ·  按 %s"),D,Keys[K]);
     }
     return {};
@@ -12175,6 +12284,7 @@ void ACourtHUD::DrawHUD()
     Box(W-29,24,3,PanelHeight,Low ? Jade : Gold);
     const TCHAR* Tide=R->WalkIn ? TEXT("循水入祠") : R->Gallery ? TEXT("三层梁廊") : Depth==3 ? (U.Level==0 ? TEXT("高水") : U.Level==1 ? TEXT("中水") : TEXT("低水")) :
         Depth==2 ? (R->GalleryFlow>=1 ? TEXT("渠水已退") : TEXT("浅水")) : Depth==1 ? TEXT("四首归流") :
+        JinCiGarden::Variant().Suimo && R->Progress.Phase==PondPhase::Draining ? TEXT("退水中") :
         (Low ? TEXT("低水位") : TEXT("高水位"));
     if (Fork)
     {

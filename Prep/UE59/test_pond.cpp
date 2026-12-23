@@ -96,6 +96,49 @@ int main()
     }
     {
         using namespace BridgeGuide;
+        CHECK(RailKey(-234,1364,-90)==2 && RailKey(234,1364,-90)==6);
+        CHECK(RailKey(205,1364,-90)<0 && RailKey(-270,1364,-90)<0);
+        CHECK(RailKey(234,620,-90)<0 && RailKey(234,1800,-90)<0);
+        CHECK(RailKey(234,625,-75)<0 && RailKey(-234,1795,-75)<0);
+        int shifts=0;
+        for (int X : {-269,-234,-206,206,234,269})
+        for (int Y : {621,720,1364,1690,1799})
+        for (int Yaw=-360;Yaw<360;++Yaw)
+        {
+            const int K=RailKey(X,Y,Yaw);
+            if (K<0) continue;
+            const double A=(Yaw+45.*K)*.017453292519943295;
+            const double DX=std::cos(A);
+            CHECK(X*DX<0 && std::abs(DX)>.92);
+            const double End=Y-X*std::sin(A)/DX;
+            CHECK(End>620. && End<1800.);
+            ++shifts;
+        }
+        CHECK(shifts>14000);
+        int turns=0;
+        for (int X : {-269,-175,-40,0,40,175,269})
+        for (int Y : {621,875,1364,1799})
+        for (int Yaw=-360;Yaw<360;++Yaw)
+        {
+            auto Exit=[=](double A,int K) {
+                return X+Y*std::tan((A+45.*K+90.)*.017453292519943295);
+            };
+            int A=Yaw;
+            const int K=Guosun::Direction(-X,-Y,A);
+            if (std::abs(Exit(A,K))<=205.) continue;
+            const int Turn=LotusTurn(X,Y,A,K);
+            CHECK(Turn==1 || Turn==-1);
+            for (int I=0;I<23 && std::abs(Exit(A,K))>205.;++I)
+            {
+                CHECK(LotusTurn(X,Y,A,K)==Turn);
+                A+=Turn;
+            }
+            CHECK(Guosun::Direction(-X,-Y,A)==K);
+            CHECK(std::abs(Exit(A,K))<=205.);
+            CHECK(ToLotus(X,Y,A).Decimetres>0);
+            ++turns;
+        }
+        CHECK(turns>8000);
         for (const auto Phase : {P::Flooded,P::CrossingOpen,P::Draining})
         {
             PondProgress Hidden{Phase,true,true};

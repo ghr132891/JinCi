@@ -10,7 +10,8 @@ struct FProcMeshSection;
 namespace JinCiGarden
 {
     struct FPreparedWalk;
-    void MakeLuochaoBank(FProcMeshSection& Mesh,bool Far=false);
+    // Returns the first vertex of the fronds hanging below the waterline.
+    int32 MakeLuochaoBank(FProcMeshSection& Mesh,bool Far=false);
     void MakeTinggen(FProcMeshSection& Mesh,int Quadrant,bool Far=false);
     void MakeYinpu(FProcMeshSection& Mesh);
     void MakeFloatingFans(FProcMeshSection& Mesh);

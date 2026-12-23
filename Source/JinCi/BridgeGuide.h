@@ -42,6 +42,24 @@ namespace JinCi::BridgeGuide
         if (Chord<0. || Along<=0.) return {K,0};
         return {K,int(std::ceil((Along-std::sqrt(Chord))*.1))};
     }
+    // Recover from the rail before aiming down the long arm. Only
+    // indicate a sidestep if its projection stays on the same arm.
+    inline int RailKey(double X,double Y,double Yaw)
+    {
+        if (std::abs(X)<=205. || std::abs(X)>=270. || Y<=620. || Y>=1800.) return -1;
+        const int K=Guosun::Direction(-X,0.,Yaw);
+        const double A=std::remainder(Yaw+K*45.,180.)*.017453292519943295;
+        const double End=Y-X*std::tan(A);
+        return End>620. && End<1800. ? K : -1;
+    }
+    // Signed mouse correction from the selected key heading to the
+    // centre of the lotus. Normalise across the -180 / +180 seam.
+    inline int LotusTurn(double X,double Y,double Yaw,int Key)
+    {
+        const double Goal=std::atan2(-Y,-X)*180./3.141592653589793;
+        const double Delta=std::remainder(Goal-Yaw-45.*Key,360.);
+        return (Delta>0.)-(Delta<0.);
+    }
     // Target the exits, not the distant rooms. Each leg starts on the bridge.
     // Positive screen Y points down. Use the camera yaw even while standing still.
     inline Direction Needle(Way Route,double X,double Y,double YawDegrees)

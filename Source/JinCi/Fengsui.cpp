@@ -1395,6 +1395,8 @@ void ACourtRunner::InstallLuochao()
 
     // Tangents run around the inner wall. Two trains of broken crests use the
     // splash shader's vertex density (R) and aeration (G), faded at both ends.
+    const bool Broken=JinCiGarden::Variant().Suimo;
+    FRandomStream Froth(803164);
     FRandomStream R(490776);
     auto Pick=[&](double A,double B){return A+(B-A)*R.FRand();};
     for (int I=0;I<4;++I)
@@ -1421,8 +1423,31 @@ void ACourtRunner::InstallLuochao()
                     const auto P=D*(Start+(U-.5)*Reach)+N*(2973.-Push-12.*Wave-4.*Foam-
                         W*(2.*V-1.)*(1.+.34*Foam))+Up*(.66+Height);
                     const float Density=float(Bow*Lip*(.55+.36*Foam-.085*K));
-                    Line.Put(P,{Density,float(K ? .22 : .52+.24*Wave),0.f},0,{U,V});
+                    // Leave gaps along the thick lip where smaller threads break off.
+                    const double Lace=Broken && !K ? .72+.24*FMath::Sin(Seed+U*17.+Wave*1.8) : 1.;
+                    Line.Put(P,{Density*float(Lace),float(K ? .22 : .52+.24*Wave),0.f},0,{U,V});
                 });
+                if (!Broken || K) continue;
+                // Use the same crest centreline and scale. Curl two short
+                // trailing tongues into the pool at irregular intervals.
+                for (int Piece=0;Piece<2;++Piece)
+                {
+                    const double T=.10+.41*Piece+Froth.FRandRange(0.f,.24f);
+                    const double Span=Froth.FRandRange(.13f,.24f);
+                    const double Peel=Froth.FRandRange(8.f,24.f);
+                    const double Width=Froth.FRandRange(1.1f,3.f);
+                    Water.Grid(7,2,[&](double U,double V){
+                        const double AlongU=T+U*Span;
+                        const double Wave=FMath::Sin(Phase+AlongU*Bend);
+                        const double Foam=FMath::Sin(Seed+AlongU*Frequency);
+                        const double Bow=FMath::Sin(U*UE_DOUBLE_PI);
+                        const double Lip=FMath::Sin(V*UE_DOUBLE_PI);
+                        const double Edge=W*(1.+.34*Foam)*.58+U*Peel+Bow*3.+(2.*V-1.)*Width;
+                        const auto P=D*(Start+(AlongU-.5)*Reach)+N*(2973.-Push-12.*Wave-4.*Foam-Edge)
+                            +Up*(.74+1.35*Bow*Lip);
+                        Water.Put(P,{float(Bow*Lip*(.62+.29*Foam)),.49f,0.f},0,{U,V});
+                    });
+                }
             }
         }
     }
@@ -1455,15 +1480,18 @@ void ACourtRunner::InstallLuochao()
     ReturnFoam=Make(Backwash,Film,FVector::ZeroVector);
     EbbLines=Ripples;
     FProcMeshSection S;
-    JinCiGarden::MakeLuochaoBank(S);
+    [[maybe_unused]] const int32 FirstFrond=JinCiGarden::MakeLuochaoBank(S);
     FProcMeshSection Far;
     if (JinCiGarden::Variant().Linying) JinCiGarden::MakeLuochaoBank(Far,true);
     SouthReeds=MakeReeds(S,Leaf,8200.f,&Far);
 #if !UE_BUILD_SHIPPING
     int Bad=0;
-    for (const auto& V:S.ProcVertexBuffer)
+    for (int I=0;I<S.ProcVertexBuffer.Num();++I)
+    {
+        const auto& V=S.ProcVertexBuffer[I];
         if (V.Position.ContainsNaN() || V.Normal.ContainsNaN() || FMath::Abs(V.Position.X)<490. ||
-            V.Position.Z<115. || V.Position.Y> -2850.) ++Bad;
+            V.Position.Z<(I<FirstFrond ? 115. : 40.) || V.Position.Y> -2850.) ++Bad;
+    }
     UE_LOG(LogTemp,Display,TEXT("JC_LUOCHAO face=%d top=%.2f water=%d reeds=%d invalid=%d collision=%d/%d/%d/%d discs=%d"),
         Dial.S.ProcIndexBuffer.Num()/3,Head->GetComponentTransform().TransformPosition(Dial.S.SectionLocalBox.Max).Z,
         (Water.S.ProcIndexBuffer.Num()+Backwash.S.ProcIndexBuffer.Num())/3,S.ProcIndexBuffer.Num()/3,Bad,

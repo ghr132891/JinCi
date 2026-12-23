@@ -18,6 +18,13 @@
 | 莲摇 浮叶漂移 动态浮叶 叶片晃动 接触阴影 浮叶阴影 | 查南院浮叶运动、波相与接触阴影同步 | `Art/Surfaces.md#1.193 莲摇 · 浮叶与接触阴影` `Tools/lianyao_wave.py` `Tools/lianyao_import.py` | 内部 |
 | 睡莲 花苞 水线 莲隙 | 检查花茎、睡莲与水面的相交 | `Art/Surfaces.md#1.188 莲隙 · 南院睡莲水线` `Tools/lianxi_import.py` `Prep/UE59/test_lianxi.py` | 内部 |
 | 植被 植被层次 草叶 蒲草 花草 量泉池 | 分辨程序植被轮廓、密度和近景细节 | `Art/GardenLife.md#1.189 蒲纹 · 量泉池边的蒲草` `Source/JinCi/GardenLife.cpp` `Prep/UE59/test_garden.py` | 内部 |
+| 碎沫 退水浪花 离岸白沫 | 查看退水主浪与离岸支流的几何、可见时段和材质 | `Art/GardenLife.md#1.321 碎沫 · 退水浪花与横桥回中` `Source/JinCi/Fengsui.cpp` `Tools/suimo_check.py` | 内部 |
+| 碎沫复测 横桥回中 高水位等待 | 核对退水时的木桥侧向预警，对比直接操作和等待后操作的帧耗 | `Source/JinCi/Chengbo.h` `Tools/guiting_study.sh` `Tools/suimo_check.py` | 内部 |
+| 石蕨 石缝垂蕨 蕨茎风动 | 核对南岸垂蕨和水位、叶轴的连接与远近档 | `Art/GardenLife.md#1.320 石蕨 · 石缝垂蕨与桥沿回中` `Source/JinCi/GardenLife.cpp` `Tools/shijue_check.py` | 内部 |
+| 石蕨复测 桥沿横移 飞梁贴栏 | 从两侧贴栏起步，按提示回到桥中、走向莲心、停步再返回 | `Source/JinCi/BridgeGuide.h` `Tools/guiting_study.sh` `Prep/UE59/test_pond.cpp` | 内部 |
+| 南蒲 南岸垂叶 石沿蒲穗 | 检查南岸错落的蒲穗、垂叶与退水后的石沿 | `Art/GardenLife.md#1.319 南蒲 · 南岸草带与莲心指引` `Source/JinCi/GardenLife.cpp` `Tools/nanpu_check.py` | 内部 |
+| 退水后帧耗 梁廊预加载对照 | 对比退水后同路线的启动参数、彩绘材质请求与整帧耗时 | `Art/GardenLife.md#1.319 南蒲 · 南岸草带与莲心指引` `Tools/nanpu_check.py` `Source/JinCi/RafterGallery.cpp` | 内部 |
+| 南蒲复测 落地回正 莲心转向 | 核对乘风落地的鼠标校正、返回点与退水过程的帧耗 | `Source/JinCi/BridgeGuide.h` `Tools/guiting_study.sh` `Prep/UE59/test_pond.cpp` | 内部 |
 | 砾影 远景河砾 石顶重合 | 查飞梁柱脚石色、远近档石顶位置与草叶折段 | `Art/GardenLife.md#1.318 砾影 · 退水柱脚与白阶转向` `Source/JinCi/GardenLife.cpp` `Tools/liying_check.py` | 内部 |
 | 砾影复测 顺风落地 白阶转向 | 对照飞梁落地的连续画面，检查拓印后上白阶时的鼠标提示 | `Tools/guiting_study.sh` `Source/JinCi/Tinggen.h` `Prep/UE59/test_tinggen.cpp` | 内部 |
 | 砾生 柱脚河砾 石缝低叶 | 查退水后柱脚卵石的轮廓、草叶分段与远近切换 | `Art/GardenLife.md#1.317 砾生 · 河砾折叶与桥下转向` `Source/JinCi/GardenLife.cpp` `Tools/lisheng_check.py` | 内部 |

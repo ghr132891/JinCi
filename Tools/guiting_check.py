@@ -103,14 +103,20 @@ def views(base):
     print('PASS matched views through activation, flight and lotus checkpoint')
 
 
-def timings(base,sample_route=route):
-    from yuyin_check import read_capture
+def timings(base,sample_route=route,*,local=False):
+    from yuyin_check import read_capture,read_capture_file
     reference=None
     print('GPU median / P95 / actor median in ms, drain, approach, standing')
     for name in ('Base01','New02','New03','Base04'):
         paths,text=sample_route(base,name,True)
         require('Tracing Screenshot' not in text,'profiling with screenshots')
-        cols,rows=read_capture(text,user_dir=base/name,expected_frames=290)
+        if local:
+            files=list((base/name/'Saved/Profiling/CSV').glob('Profile*.csv'))
+            require(len(files)==1 and 'Writing CSV to file : '+str(files[0].resolve()) in text,
+                    'wrong local capture')
+            cols,rows=read_capture_file(files[0],290)
+        else:
+            cols,rows=read_capture(text,user_dir=base/name,expected_frames=290)
         eyes=[]
         result=[]
         for path in (paths[0][20:92],paths[0][114:178],paths[0][178:250]):

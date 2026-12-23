@@ -6028,7 +6028,7 @@ namespace JinCiGarden
     // |Y|=420 and the bank at X=-3000 share the same Z=150 walking plane.
     // The cap is 45 cm deep and rises to Z=150. Keep roots on the
     // lakeward half, leaving the central opening and both corners clear.
-    void MakeLuochaoBank(FProcMeshSection& Mesh,bool Far)
+    int32 MakeLuochaoBank(FProcMeshSection& Mesh,bool Far)
     {
         FLayers Layers;
         FBed Bed(Layers,219187);
@@ -6072,8 +6072,149 @@ namespace JinCiGarden
             for (int J=0;J<3;++J)
                 Bed.AsterLeaf(Root,Rad(Phase+Phyllotaxis*J),Pick(49.,89.),Phase+J);
         }
+        if (Variant().Nanpu)
+        {
+            // Alternate loose shelves above the coping with drooping leaves
+            // on the water side. Keep the same gaps at the two stair axes.
+            FRandomStream Fringe(137483);
+            auto Draw=[&](double A,double B){ return A+(B-A)*Fringe.FRand(); };
+            auto& Vertices=Out.Section.ProcVertexBuffer;
+            const FVector Front(0.,1.,0.);
+            constexpr FClump Pockets[]={
+                {-2690,68,89,2},{-2460,113,75,2},{-2324,41,45,1},
+                {-1760,97,106,3},{-1514,124,80,2},{-1168,45,63,1},
+                {-787,84,51,2},{775,73,60,2},{990,44,48,1},
+                {1320,119,75,2},{1540,68,76,2},{2030,87,73,2},
+                {2214,132,104,3},{2385,52,64,1},{2680,93,91,2}};
+            for (const auto& B:Pockets)
+            {
+                const double Phase=Draw(0.,Turn);
+                for (int J=0;J<B.Fans;++J)
+                {
+                    const bool Lip=J==0;
+                    const double T=(J+Draw(.21,.79))/B.Fans;
+                    const FVector Root(B.X+(2.*T-1.)*B.Radius,
+                        Lip ? Draw(-2989.,-2975.) : Draw(-3054.,-3018.),149.6);
+                    const double H=B.H*Draw(.74,1.07);
+                    Bed.ApronSoil(Fringe,Root,Draw(14.,24.),Draw(9.,14.),4.,Dye(0x686343),true);
+                    const double Spin=Phase+Phyllotaxis*J;
+                    for (int K=0;K<10;++K)
+                    {
+                        const auto D=Rad(Spin+K*Phyllotaxis);
+                        const bool Hanging=Lip && K>=6;
+                        const auto Foot=Root+D*Draw(1.,6.);
+                        const double Length=H*Draw(.76,1.08);
+                        const auto Aim=Hanging ?
+                            FVector(D.X*Length*.43,Draw(36.,58.)+Length*.27,-Draw(9.,30.)) :
+                            D*(Length*(.17+.044*K))+Front*(Length*.09)+Up*(Length*(.97-.084*K));
+                        const auto Colour=Dye(Hanging && K==9 ? 0xBE8944 :
+                            K<3 ? 0xB3BB60 : (K+J)%3 ? 0x728D41 : 0x889342);
+                        const int First=Vertices.Num();
+                        Bed.Sedge(Foot,Aim,Draw(1.9,3.26),H*(Hanging ? .19 : .093+.012*K),
+                            Colour,Far ? 3 : 6,true);
+                        for (int I=First;I<Vertices.Num();++I)
+                        {
+                            const double U=1.-Vertices[I].UV0.Y;
+                            Vertices[I].UV1={10.+Spin+.19*K,U*U*H*(Hanging ? .018 : .031)};
+                        }
+                    }
+                    if (B.H<80. || (Lip && B.Fans>1)) continue;
+                    const auto D=Rad(Spin+.32);
+                    const auto Tip=Root+(Up*1.10+D*.19)*H;
+                    const int First=Vertices.Num();
+                    Bed.ReedHead<false>(Root,Tip,D,H,J==2);
+                    for (int I=First;I<Vertices.Num();++I)
+                    {
+                        const double U=FMath::Clamp((Vertices[I].Position.Z-Root.Z)/(H*1.31),0.,1.);
+                        Vertices[I].UV1={10.+Spin+.14,U*U*H*.028};
+                    }
+                }
+            }
+#if !UE_BUILD_SHIPPING
+            UE_LOG(LogTemp,Display,TEXT("JC_NANPU far=%d heads=%d tris=%d"),int(Far),
+                int(Out.Heads),Out.Section.ProcIndexBuffer.Num()/3);
+#endif
+        }
+        const int32 FirstFrond=Out.Section.ProcVertexBuffer.Num();
+        if (Variant().Shijue)
+        {
+            // Stone joints on the fixed south coping. Leave the stair axes
+            // and the thick trailing patches in yuzhao_shore.py uncovered.
+            struct FJoint { double X,Length,Spread; int Branches; };
+            constexpr FJoint Joints[]={
+                {-2764,79,43,2},{-2290,49,34,2},{-1850,106,49,3},
+                {-1526,66,42,2},{-811,71,26,2},{865,92,35,3},
+                {1153,62,29,2},{1588,54,31,2},{1766,105,57,3},
+                {2048,68,40,2},{2223,81,25,2},{2691,94,53,3}};
+            FRandomStream Seed(481173);
+            auto Draw=[&](double A,double B){ return A+(B-A)*Seed.FRand(); };
+            auto& V=Out.Section.ProcVertexBuffer;
+            for (const auto& Joint:Joints)
+            {
+                const double Phase=Draw(.1,Turn);
+                for (int J=0;J<Joint.Branches;++J)
+                {
+                    const double H=Joint.Length*(J ? Draw(.54,.93) : 1.);
+                    const double Sweep=Joint.Spread*(J ? (J==1 ? -.94 : .91) : Draw(-.43,.43));
+                    const FVector Root(Joint.X+Draw(-8.,8.),-3006.,146.);
+                    const double Reach=Draw(48.,70.);
+                    auto Point=[&](double T){
+                        return Root+FVector(Sweep*T+H*.055*FMath::Sin(Phase+T*6.)*T,
+                            Reach*(1.-FMath::Pow(1.-T,4.)),H*T*(.73-1.61*T));
+                    };
+                    auto Wind=[&](double T){
+                        return FVector2D(10.+Phase+.67*J,T*T*.012*H);
+                    };
+                    const auto Hue=Dye(J ? 0x789341 : 0x97AA52);
+                    for (int I=1;I<=9;++I)
+                    {
+                        const double T=I/9.,U=(I-1)/9.;
+                        const auto A=Point(U),B=Point(T);
+                        const int32 Start=V.Num();
+                        Bed.Stem(A,B,.68-.47*U,.68-.47*T,Hue*.69f,Ground,4);
+                        for (int K=Start;K<V.Num();++K)
+                            V[K].UV1=Wind((K-Start)%2 ? T : U);
+                        if (I==1) continue;
+                        const auto Axis=(B-A).GetSafeNormal();
+                        const auto Lateral=FVector::CrossProduct(Axis,FVector(0.,1.,1.)).GetSafeNormal();
+                        const double Width=(.10*H+5.)*(.32+.68*FMath::Sin(T*PI));
+                        for (int SideIndex=0;SideIndex<(I==9 ? 1 : 2);++SideIndex)
+                        {
+                            const double W=Width*Draw(.76,1.2);
+                            const auto Delta=I==9 ? Axis*W : Lateral*(SideIndex ? -W : W)+
+                                Axis*(W*Draw(.32,.65))+FVector(0.,W*.27,W*.07);
+                            const int32 First=V.Num();
+                            Bed.Sedge(B,Delta,W*.22,W*.15,Hue*float(Draw(.74,1.14)),Far ? 1 : 2,true);
+                            for (int K=First;K<V.Num();++K)
+                            {
+                                // Weld the wind phase at the rachis. Keep the
+                                // submerged ends darker without moving roots.
+                                V[K].UV1=Wind(T);
+                                V[K].UV1.Y+=(1.-V[K].UV0.Y)*.13;
+                                const float Light=FMath::Clamp(float(.68+.008*(V[K].Position.Z-94.)),.66f,1.f);
+                                auto& C=V[K].Color;
+                                C.R=uint8(C.R*Light);
+                                C.G=uint8(C.G*Light);
+                                C.B=uint8(C.B*Light);
+                            }
+                        }
+                    }
+                }
+            }
+#if !UE_BUILD_SHIPPING
+            int Bad=0;
+            for (int I=FirstFrond;I<V.Num();++I)
+            {
+                const auto& P=V[I].Position;
+                if (P.ContainsNaN() || V[I].Normal.ContainsNaN() || FMath::Abs(P.X)<680. ||
+                    P.Z<40. || P.Z>185. || P.Y< -3020. || P.Y> -2890.) ++Bad;
+            }
+            UE_LOG(LogTemp,Display,TEXT("JC_SHIJUE far=%d verts=%d invalid=%d"),int(Far),V.Num()-FirstFrond,Bad);
+#endif
+        }
         Mesh=MoveTemp(Out.Section);
         Mesh.bEnableCollision=false;
+        return FirstFrond;
     }
 
     // Low shelves of silt caught at bends of the residual channels. Keep
