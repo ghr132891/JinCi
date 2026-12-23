@@ -8,12 +8,12 @@ from PIL import Image
 
 from check_playtest import inspect_chixi, inspect_guihuan, inspect_quanan, require
 from xiyin_check import frames
-from yuyin_check import read_capture
+from yuyin_check import read_capture, read_capture_file
 
 
 def replay(base, name):
     text = (base / (name+'.log')).read_text(errors='replace')
-    active = name not in ('before', 'Base01', 'Base04')
+    active = '-JinCiXianfangStudy' in text or name not in ('before', 'Base01', 'Base04')
     north, side = name.startswith('north'), name.endswith('side')
     require('LogExit: Exiting.' in text and '-JinCiGuihuanStudy' in text and
             ('-JinCiGuihuanNorth' in text) == north and ('-JinCiGuihuanSide' in text) == side and
@@ -65,7 +65,12 @@ def timing(base):
     for name in ('Base01', 'New02', 'New03', 'Base04'):
         data, log = replay(base, name)
         require('Tracing Screenshot' not in log and '-csvGpuStats' in log, 'invalid timer')
-        cols, rows = read_capture(log, user_dir=base/name, expected_frames=570)
+        if '-JinCiXianfangStudy' in log:
+            paths = list((base/name/'Saved/Profiling/CSV').glob('Profile*.csv'))
+            require(len(paths)==1 and paths[0].name in log, 'missing project capture')
+            cols, rows = read_capture_file(paths[0],570)
+        else:
+            cols, rows = read_capture(log, user_dir=base/name, expected_frames=570)
         keys = ('FrameTime', 'GPUTime', 'GPU/Prepass', 'GPU/Basepass', 'GPU/ShadowDepths',
                 'View/PosX', 'View/PosY', 'View/PosZ')
         values = np.array([[float(rows[int(n)][cols.index(k)]) for k in keys] for n in data[:, 0]])

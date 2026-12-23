@@ -1580,8 +1580,29 @@ void ATempleWalk::Build()
         return Proxy;
     };
 
+    struct FMountedFascia { UProceduralMeshComponent* Panel; UInstancedStaticMeshComponent* Caster; };
+    auto MountFascia=[&](const FPaintedFascia& Fascia,const TArray<FTransform>& BeamCores,const FTransform& World)
+    {
+        auto* Panel=NewObject<UProceduralMeshComponent>(this);
+        Panel->SetupAttachment(RootComponent);
+        Panel->SetMobility(EComponentMobility::Movable);
+        Panel->SetRelativeTransform(World.GetRelativeTransform(Space));
+        Panel->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Panel->SetGenerateOverlapEvents(false);
+        Panel->SetCanEverAffectNavigation(false);
+        Panel->SetProcMeshSection(0,Fascia.Mesh);
+        Panel->SetMaterial(0,Surfaces[Scroll]);
+        auto* Caster=BeamCores.Num()==Fascia.Beams ?
+            ShadowBatch(TEXT("/Engine/BasicShapes/Cube.Cube"),BeamCores,false) : nullptr;
+        Panel->SetCastShadow(!Caster);
+        Panel->RegisterComponent();
+        Parts.Add(Panel);
+        return FMountedFascia{Panel,Caster};
+    };
+
     // The theatre is an open pass-through stage. The upper storey and balcony
     // sit above the playable arch, with the paper reflection in front of it.
+    int32 PaintedBeams=0;
     auto Gate=[&](double X,bool Theatre,bool End)
     {
         const double Inside=Theatre ? 695. : 482.;
@@ -1589,7 +1610,7 @@ void ATempleWalk::Build()
         const double Depth=Theatre ? 452. : 284.;
         const double H=Theatre ? 595. : 527.;
         const double W=Outside+228;
-        const bool Painted=Style.Caifang && !End;
+        const bool Painted=Style.Caifang && (!End || Style.Xianfang);
         FPaintedFascia Fascia;
         TArray<FTransform> BeamCores;
         auto Frieze=[&](FVector At,FVector Size,bool SecondRow)
@@ -1670,29 +1691,25 @@ void ATempleWalk::Build()
         }
         if (Painted)
         {
-            auto* Panel=NewObject<UProceduralMeshComponent>(this);
-            Panel->SetupAttachment(RootComponent);
-            Panel->SetMobility(EComponentMobility::Movable);
-            Panel->SetRelativeTransform(FTransform(Base+FVector(X,0,H)).GetRelativeTransform(Space));
-            Panel->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-            Panel->SetGenerateOverlapEvents(false);
-            Panel->SetCanEverAffectNavigation(false);
-            Panel->SetProcMeshSection(0,Fascia.Mesh);
-            Panel->SetMaterial(0,Surfaces[Scroll]);
-            auto* Caster=BeamCores.Num()==Fascia.Beams ?
-                ShadowBatch(TEXT("/Engine/BasicShapes/Cube.Cube"),BeamCores,false) : nullptr;
-            Panel->SetCastShadow(!Caster);
-            Panel->RegisterComponent();
-            Parts.Add(Panel);
+            if (End) PaintedBeams+=Fascia.Beams;
+            [[maybe_unused]] const auto [Panel,Caster]=MountFascia(Fascia,BeamCores,FTransform(Base+FVector(X,0,H)));
 #if !UE_BUILD_SHIPPING
-            if (Caster)
+            if (End)
+            {
+                UE_LOG(LogTemp,Display,TEXT("JC_XIANFANG x=%.0f beams=%d flowers=%d faces=%d invalid=%d material=%s collision=%d shadow=%d cores=%d"),
+                    X,Fascia.Beams,Fascia.Flowers,Fascia.Mesh.ProcIndexBuffer.Num()/3,Fascia.Invalid,
+                    *GetNameSafe(Panel->GetMaterial(0)),int(Panel->GetCollisionEnabled()),int(Panel->CastShadow),
+                    Caster && Caster->bHiddenInGame && Caster->CastShadow && Caster->bCastHiddenShadow ?
+                        Caster->GetInstanceCount() : 0);
+            }
+            else if (Caster)
             {
                 UE_LOG(LogTemp,Display,TEXT("JC_FANGYING x=%.0f cores=%d faces=%d hidden=%d cast=%d collision=%d"),
                     X,Caster->GetInstanceCount(),Caster->GetStaticMesh()->GetNumTriangles(0)*Caster->GetInstanceCount(),
                     int(Caster->bHiddenInGame),int(Caster->CastShadow && Caster->bCastHiddenShadow),
                     int(Caster->GetCollisionEnabled()));
             }
-            UE_LOG(LogTemp,Display,TEXT("JC_CAIFANG x=%.0f beams=%d flowers=%d faces=%d invalid=%d material=%s collision=%d shadow=%d"),
+            if (!End) UE_LOG(LogTemp,Display,TEXT("JC_CAIFANG x=%.0f beams=%d flowers=%d faces=%d invalid=%d material=%s collision=%d shadow=%d"),
                 X,Fascia.Beams,Fascia.Flowers,Fascia.Mesh.ProcIndexBuffer.Num()/3,Fascia.Invalid,
                 *GetNameSafe(Panel->GetMaterial(0)),int(Panel->GetCollisionEnabled()),int(Panel->CastShadow));
 #endif
@@ -1954,13 +1971,34 @@ void ATempleWalk::Build()
     {
         for (double X : {-16100.,-9200.})
         {
+            FPaintedFascia Fascia;
+            TArray<FTransform> Cores;
             for (double D : {-1.,1.})
             {
                 for (double K : {-1.,1.})
                     Pillar({X+K*595,2500*S+D*162,0},404,65,Turn(D*90));
-                Box({X,2500*S+D*162,416},{1420,67,42},Scroll);
+                const FVector At(X,2500*S+D*162,416);
+                const FVector Size(1420,67,42);
+                if (Style.Mencai)
+                {
+                    // Local depth runs north/south. Both beams have a weathered outer face.
+                    Fascia.Lay({D*162,0,0},Size.Y,Size.X,Size.Z,D*S>0.);
+                    const double Inset=FPaintedFascia::ReliefDepth(Size.Y,Size.Z);
+                    Cores.Add(FTransform(FQuat::Identity,Base+At,(Size-FVector(0,2.*Inset,0))*.01).GetRelativeTransform(Space));
+                }
+                else Box(At,Size,Scroll);
                 Box({X,2500*S+D*162,448},{1480,84,18},Cedar);
                 Box({X+D*317,4060*S,0},{24,3800,5},SlateTrim);
+            }
+            if (Fascia.Beams)
+            {
+                [[maybe_unused]] const auto [Panel,Proxy]=MountFascia(Fascia,Cores,FTransform(Turn(90),Base+FVector(X,2500*S,416)));
+                PaintedBeams+=Fascia.Beams;
+#if !UE_BUILD_SHIPPING
+                UE_LOG(LogTemp,Display,TEXT("JC_MENCAI x=%.0f y=%.0f beams=%d flowers=%d faces=%d invalid=%d material=%s collision=%d shadow=%d cores=%d"),
+                    X,S*2500,Fascia.Beams,Fascia.Flowers,Fascia.Mesh.ProcIndexBuffer.Num()/3,Fascia.Invalid,
+                    *GetNameSafe(Panel->GetMaterial(0)),int(Panel->GetCollisionEnabled()),int(Panel->CastShadow),Proxy ? Proxy->GetInstanceCount() : 0);
+#endif
             }
             Box({X,2500*S,520},{1500,545,59},Planks);
             Solid({X,2500*S,504},{1480,533,148});
@@ -2164,7 +2202,8 @@ void ATempleWalk::Build()
     Solid({-10520,-5600,582},{190,774,156});
     for (double S : {-1.,1.}) Solid({-10520,-5600+S*328,244},{119,118,489});
 
-    int32 Instances=Listening ? Listening->GetInstanceCount() : 0;
+    // Count converted beam instances once, irrespective of shadow proxies.
+    int32 Instances=PaintedBeams+(Listening ? Listening->GetInstanceCount() : 0);
     if (Lily)
     {
         auto* Mesh=NewObject<UInstancedStaticMeshComponent>(this);
@@ -2221,7 +2260,14 @@ void ATempleWalk::Build()
         else if (I%TintCount==Limewash) Mesh->SetMaterial(0,Lime);
         else if (I%TintCount==CourtStone) Mesh->SetMaterial(0,CourtMaterial);
         else if (I%TintCount!=Native) Mesh->SetMaterial(0,Surfaces[I%TintCount]);
-        if (I/TintCount==Shades) Mesh->SetMaterial(2,Surfaces[Flame]);
+        if (Type==Shades)
+        {
+            // M_Silk in the original hall uses a fixed world origin. The approach
+            // carries rotated, scaled and mirrored copies of the same six lanterns.
+            auto* Silk=Style.Dengsha ? LoadObject<UMaterialInterface>(nullptr,
+                TEXT("/Game/Dengsha/M_DengshaSilk.M_DengshaSilk"),nullptr,LOAD_NoWarn) : nullptr;
+            Mesh->SetMaterial(2,Silk ? Silk : Surfaces[Flame].Get());
+        }
         if (Style.Tongxiu && (Type==Inscription || Type==TunnelArch)) WeatherCourt(*Mesh);
         Mesh->AddInstances(Group,false,false,false);
 #if !UE_BUILD_SHIPPING
@@ -2269,11 +2315,16 @@ void ATempleWalk::Build()
             UE_LOG(LogTemp,Display,TEXT("JC_JINGLANG mesh=%s pieces=%d slots=%d collision=%d shadow=%d"),
                 *GetNameSafe(Mesh->GetStaticMesh()),Mesh->GetInstanceCount(),Mesh->GetNumMaterials(),
                 int(Mesh->GetCollisionEnabled()),int(Mesh->CastShadow));
+        if (Style.Dengsha && Type==Shades)
+            UE_LOG(LogTemp,Display,TEXT("JC_DENGSHA groups=%d slot=%d material=%s ready=%d"),
+                Mesh->GetInstanceCount(),Mesh->GetMaterialIndex(TEXT("Silk")),*GetNameSafe(Mesh->GetMaterial(2)),
+                int(Mesh->IsRegistered() && Mesh->GetMaterial(2)!=nullptr));
         if (Style.Mendao && GateDetail)
             UE_LOG(LogTemp,Display,TEXT("JC_MENDAO mesh=%s pieces=%d scale=%.2f lods=%d ready=%d"),
                 *GetNameSafe(Mesh->GetStaticMesh()),Mesh->GetInstanceCount(),Mesh->GetLODDistanceScale(),
                 Mesh->GetStaticMesh()->GetNumLODs(),
-                int(Mesh->IsRegistered() && (Type!=Shades || Mesh->GetMaterial(2)==Surfaces[Flame])));
+                int(Mesh->IsRegistered() && (Type!=Shades || (Style.Dengsha ?
+                    Mesh->GetMaterial(2)!=nullptr : Mesh->GetMaterial(2)==Surfaces[Flame]))));
         if (Style.Guihuan && GateDetail)
             UE_LOG(LogTemp,Display,TEXT("JC_GUIHUAN mesh=%s pieces=%d slots=%d collision=%d shadow=%d"),
                 *GetNameSafe(Mesh->GetStaticMesh()),Mesh->GetInstanceCount(),Mesh->GetNumMaterials(),

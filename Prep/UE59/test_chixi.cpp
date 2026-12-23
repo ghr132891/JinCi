@@ -120,6 +120,42 @@ int main()
     assert(GatePath(-9400.,-4600.,90.).Section==Leg::Gate);
     assert(GatePath(-9000.,-4600.,90.).Section==Leg::Gate);
     std::printf("PASS %d gate rejoins\n",Rejoins);
+    assert(BothGates(-9521.,4450.,-90.).Key==2);
+    assert(BothGates(-8879.,4450.,-90.).Key==6);
+    assert(BothGates(-9166.,2608.,-90.).Key==0);
+    assert(BothGates(-9551.,4450.,-90.).Section==Leg::None);
+    assert(BothGates(-8849.,4450.,-90.).Section==Leg::None);
+    assert(BothGates(-9521.,4870.,-90.).Section==Leg::None);
+    assert(BothGates(-9521.,4870.,-90.,true).Key==2);
+    assert(BothGates(-8879.,5780.,-90.,true).Key==6);
+    assert(BothGates(-9551.,5530.,-90.,true).Section==Leg::None);
+    assert(BothGates(-8849.,5530.,-90.,true).Section==Leg::None);
+    assert(BothGates(-9521.,5781.,-90.,true).Section==Leg::None);
+    assert(BothGates(-9521.,-5530.,90.,true).Section==Leg::Bend);
+    assert(BothGates(-9200.,1900.,-90.).Section==Leg::None);
+    assert(BothGates(-9200.,5781.,-90.).Section==Leg::None);
+    assert(BothGates(-10520.,5600.,-90.).Section==Leg::None);
+    assert(BothGates(-16100.,2500.,-90.).Section==Leg::None);
+    for (int X=-9550;X<=-8850;X+=25)
+        for (int Y=1901;Y<=5780;Y+=97)
+            for (int Yaw=-180;Yaw<180;++Yaw)
+            {
+                const auto North=BothGates(X,Y,Yaw);
+                const auto Extended=BothGates(X,Y,Yaw,true);
+                if (Y>=4870 && std::abs(X+9200)>200)
+                {
+                    assert(North.Section==Leg::None);
+                    const auto Inner=GatePath(X,-4450.,Yaw);
+                    assert(Extended.Section==Leg::Rejoin && Extended.Key==Inner.Key && Extended.Turn==Inner.Turn);
+                    continue;
+                }
+                assert(Extended.Section==North.Section && Extended.Key==North.Key && Extended.Turn==North.Turn);
+                const auto South=GatePath(X,-Y,-Yaw);
+                assert(North.Section==South.Section && North.Section!=Leg::None);
+                assert(North.Key==(South.Key<0 ? -1 : (8-South.Key)%8));
+                assert(North.Turn==-South.Turn);
+            }
+
     int N=0;
     for (int X=-15900;X<=-9000;X+=100)
     for (int Y=-5780;Y< -1900;Y+=90)

@@ -312,7 +312,8 @@ const TCHAR* ACourtRunner::YardHint(bool Detail) const
             TEXT("倒字已收录，按 Tab 回看手记") : TEXT("靠近金色水纹按 E 拓下倒字，或直行返回山门");
         if (Back.Path==Xianbian::Leg::South) return TEXT("走近石案按 E 试水，按住可俯看");
         if (Back.Path==Xianbian::Leg::North) return TEXT("按住 Ctrl 缓行，听听瓦声的变化");
-        const auto Route=Guihuan::Guide(At.X,At.Y,GetControlRotation().Yaw,River::Exit.X);
+        const auto Route=Guihuan::Guide(At.X,At.Y,GetControlRotation().Yaw,River::Exit.X,
+            JinCiGarden::Variant().Xianfang,At.Z-River::Exit.Z-90.);
         if (Route.Path==Guihuan::Leg::Axis) return TEXT("从两盏石灯之间穿过，回到中央石道");
         if (Route.Path==Guihuan::Leg::Ring) return TEXT("金环在朱门前的地面上，走近后按 E 入殿");
         if (At.X>=-9750. && At.X<=-8650. && FMath::Abs(At.Y)>1900. && FMath::Abs(At.Y)<=2930.)
@@ -464,7 +465,8 @@ FString ACourtRunner::ApproachGoal() const
     if (WalkIn && JinCiGarden::Variant().Guihuan && !Pad.UsingPad && At.Z>=3660. && At.Z<=3750. &&
         GetCharacterMovement()->IsMovingOnGround())
     {
-        const auto Route=Guihuan::Guide(At.X,At.Y,GetControlRotation().Yaw,River::Exit.X);
+        const auto Route=Guihuan::Guide(At.X,At.Y,GetControlRotation().Yaw,River::Exit.X,
+            JinCiGarden::Variant().Xianfang,At.Z-River::Exit.Z-90.);
         if (Route.Path!=Guihuan::Leg::None)
         {
             const TCHAR* Goal=Route.Path==Guihuan::Leg::Axis ? TEXT("金环  ·  先回中轴") : TEXT("前往金环");
@@ -478,7 +480,8 @@ FString ACourtRunner::ApproachGoal() const
         !WalkIn->NearMeasures(At) && At.Z>=3660. && At.Z<=3750. && GetCharacterMovement()->IsMovingOnGround())
     {
         const double Yaw=GetControlRotation().Yaw;
-        const auto Exit=JinCiGarden::Variant().Mendao ? Chixi::GatePath(At.X,At.Y,Yaw) :
+        const auto Exit=JinCiGarden::Variant().Mencai ? Chixi::BothGates(At.X,At.Y,Yaw,JinCiGarden::Variant().Dengsha) :
+            JinCiGarden::Variant().Mendao ? Chixi::GatePath(At.X,At.Y,Yaw) :
             JinCiGarden::Variant().Xingwan ? Chixi::LanternExit(At.X,At.Y,Yaw) :
             JinCiGarden::Variant().Tingyu ? Chixi::ArchExit(At.X,At.Y,Yaw) :
             Chixi::Exit(At.X,At.Y,Yaw);
@@ -486,7 +489,7 @@ FString ACourtRunner::ApproachGoal() const
         {
             const TCHAR* Goal=Exit.Section==Chixi::Leg::Rejoin ? TEXT("回到院门石道") :
                 Exit.Section==Chixi::Leg::Gate ?
-                (JinCiGarden::Variant().Xingwan && Exit.Key<0 && At.Y<=-4870. ? TEXT("面向灯笼院门") : TEXT("穿院门回石道")) :
+                (JinCiGarden::Variant().Xingwan && Exit.Key<0 && FMath::Abs(At.Y)>=4870. ? TEXT("面向灯笼院门") : TEXT("穿院门回石道")) :
                 Exit.Section==Chixi::Leg::ClearPier ? TEXT("先离开门柱") :
                 Exit.Section==Chixi::Leg::Centre ? TEXT("对准拱门中央") :
                 Exit.Section==Chixi::Leg::Arch ? TEXT("穿过池边拱门") :

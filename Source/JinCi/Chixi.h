@@ -74,6 +74,15 @@ namespace JinCi::Chixi
         return {Leg::Gate,-1,Turn};
     }
 
+    inline Hint RejoinLane(double Across,double Yaw)
+    {
+        const int K=Guosun::Direction(-Across,0.,Yaw);
+        const double Angle=Across>0. ? 180. : 0.;
+        const double Delta=std::remainder(Angle-Yaw-K*45.,360.);
+        if (std::abs(Delta)>4.) return {Leg::Rejoin,-1,Delta};
+        return {Leg::Rejoin,K};
+    }
+
     // The paved strip is 613 cm wide, with lamps at +/-446 and posts
     // at +/-595. Guide the player from either rim into the 400 cm lane.
     inline Hint GatePath(double X,double Y,double Yaw)
@@ -81,10 +90,21 @@ namespace JinCi::Chixi
         const double Across=X+9200.;
         if (Y<=-4870. || Y>=-1900. || std::abs(Across)<=200. || std::abs(Across)>350.)
             return LanternExit(X,Y,Yaw);
-        const int K=Guosun::Direction(-Across,0.,Yaw);
-        const double Angle=Across>0. ? 180. : 0.;
-        const double Delta=std::remainder(Angle-Yaw-K*45.,360.);
-        if (std::abs(Delta)>4.) return {Leg::Rejoin,-1,Delta};
-        return {Leg::Rejoin,K};
+        return RejoinLane(Across,Yaw);
+    }
+
+    // Mirror only the eastern gate. The pool and arch are unique to the south.
+    inline Hint BothGates(double X,double Y,double Yaw,bool NorthRim=false)
+    {
+        if (Y<=0.) return GatePath(X,Y,Yaw);
+        if (Y<=1900. || Y>5780. || std::abs(X+9200.)>350.) return {};
+        // North has no pool turn competing for the outside 9.1 metres.
+        if (Y>=4870. && std::abs(X+9200.)>200.)
+            return NorthRim ? RejoinLane(X+9200.,Yaw) : Hint{};
+        Hint Route=GatePath(X,-Y,-Yaw);
+        if (Route.Section!=Leg::Gate && Route.Section!=Leg::Rejoin) return {};
+        if (Route.Key>=0) Route.Key=(8-Route.Key)%8;
+        Route.Turn=-Route.Turn;
+        return Route;
     }
 }

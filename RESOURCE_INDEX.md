@@ -205,6 +205,15 @@
 | 木伶 悬梁影 戏台 | 复核悬索形体和姿态 | `Art/Rafters.md#1.42　千手木伶 · 弦音` `Source/JinCi/MulingPose.h` | 内部，图板另核 |
 | 邑姜 终战 首领 Boss | 区分战斗阶段、造型与动画 | `Design/03-敌人与首领.md#5.3　阶段时序` `Art/Sanctum.md#1.45　邑姜之影 · 澄漪` `Source/JinCi/YiJiangPose.h` | 内部，图板另核 |
 | 关卡 白盒 动线 谜题 水位 | 先核对玩家路径与机关约束，再定位白盒 | `Design/02-关卡与谜题.md#1　总图和玩家动线` `Design/02-关卡与谜题.md#3　机关、水位与三处高差` `Content/Maps/L_FishPond.umap` | 内部 |
+| 献枋 献殿彩画 匾额两侧花纹 | 核对朱门四道彩枋、投影与匾额净空 | `Art/Prelude.md#1.286 献枋 · 献殿彩画与金环引导` `Source/JinCi/TempleWalk.cpp` `Tools/check_playtest.py` | 内部 |
+| 走过金环 金环侧入 朱门纠偏 | 检查进殿距离、方向按键与穿过金环后的返回提示 | `Source/JinCi/Guihuan.h` `Source/JinCi/FirstSteps.cpp` `Prep/UE59/test_guihuan.cpp` | 内部 |
+| 献枋复测 金环回放 | 复测三种入殿方向、朱门实机画面和帧耗 | `Tools/xianfang_check.py` `Tools/quanan_study.sh` `Art/Prelude.md#献枋复测` | 内部 |
+| 灯纱 前院红灯笼 灯罩过曝 | 核对前院灯罩本地坐标、绢纱褶皱和金边 | `Art/Prelude.md#1.285 灯纱 · 前院灯笼与北院石道` `Tools/dengsha_import.py` `Content/Dengsha/M_DengshaSilk.uasset` | 内部 |
+| 北院石道远端 北院远端纠偏 | 检查两列石灯内侧、穿门和金环交接 | `Source/JinCi/Chixi.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_chixi.cpp` | 内部 |
+| 灯纱复测 绢纱回放 | 复测日照和背光、两侧起步与按 E 入殿 | `Tools/dengsha_check.py` `Tools/quanan_study.sh` `Art/Prelude.md#灯纱复测` | 内部 |
+| 门彩 院门彩枋 横梁花纹拉伸 | 检查四座院门的彩枋、梁底纹样和投影 | `Art/Performance.md#1.284 门彩 · 院门彩枋与北院回程` `Source/JinCi/TempleWalk.cpp` `Tools/check_playtest.py` | 内部 |
+| 北院穿门 北院提前提示入殿 | 核对北院东门的键盘方向、石道两侧纠偏和金环交接 | `Source/JinCi/Chixi.h` `Source/JinCi/FirstSteps.cpp` `Prep/UE59/test_chixi.cpp` | 内部 |
+| 门彩复测 彩枋对照 南北穿门 | 比较南北两院穿门画面、入殿与沿池帧耗 | `Tools/mencai_check.py` `Tools/quanan_study.sh` `Art/Performance.md#门彩复测` | 内部 |
 | 门道 院门远景帧耗 廊灯距离 | 检查屋顶、廊灯和楼阁切换细节的距离及材质槽 | `Art/Performance.md#1.283 门道 · 院门远景与石道纠偏` `Source/JinCi/TempleWalk.cpp` `Tools/check_playtest.py` | 内部 |
 | 石道纠偏 院门两侧 横移引导 | 检查靠近门灯时两侧的按键、偏角与接回中轴 | `Source/JinCi/Chixi.h` `Source/JinCi/FirstSteps.cpp` `Prep/UE59/test_chixi.cpp` | 内部 |
 | 门道复测 入殿回放 两侧起步 | 对比沿池机位和院门帧时，复测南北两院按 E 入殿 | `Tools/mendao_check.py` `Tools/quanan_study.sh` `Art/Performance.md#门道复测` | 内部 |

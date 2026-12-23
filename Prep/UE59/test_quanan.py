@@ -4,12 +4,51 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'Tools'))
-from check_playtest import inspect_chixi, inspect_quanan, inspect_tingyu, inspect_xingwan, inspect_xinggen, inspect_mendao
+from check_playtest import inspect_chixi, inspect_quanan, inspect_tingyu, inspect_xingwan, inspect_xinggen, inspect_mendao, inspect_mencai, inspect_dengsha, inspect_xianfang
 
 
 class SpringTable(unittest.TestCase):
     cups = 'JC_LIANGQUAN cups=SM_Liangquan water=M_LiangquanWater_Guanquan\n'
     seat = 'JC_QUANAN trays=2 tris=21312 invalid=0 collision=0\n'
+
+    def test_door_friezes(self):
+        walk = 'JC_TEMPLE_WALK pieces=4291 supports=136 ready=1\n'
+        panel = ('JC_XIANFANG x=-6530 beams=4 flowers=212 faces=2626 invalid=0 '
+                 'material=M_Scroll collision=0 shadow=0 cores=4\n')
+        full = walk+panel
+        inspect_xianfang('new',full*2)
+        inspect_xianfang('old',walk+'-JinCiOldXianfang',active=False)
+        for bad in (walk,full+walk,full+panel,full+'-JinCiOldXianfang',
+                    full.replace('cores=4','cores=0'),full.replace('flowers=212','flowers=4'),
+                    full.replace('M_Scroll','M_Silk'),full.replace('collision=0','collision=1')):
+            with self.assertRaises(ValueError):
+                inspect_xianfang('bad',bad)
+
+    def test_lantern_silk(self):
+        walk = 'JC_TEMPLE_WALK pieces=4291 supports=136 ready=1\n'
+        silk = 'JC_DENGSHA groups=8 slot=2 material=M_DengshaSilk ready=1\n'
+        full = walk+silk
+        inspect_dengsha('new',full*2)
+        inspect_dengsha('old',walk+'-JinCiOldDengsha',active=False)
+        for bad in (walk,full+walk,full+silk,full+'-JinCiOldDengsha',
+                    full.replace('slot=2','slot=3'),full.replace('groups=8','groups=4'),
+                    full.replace('M_DengshaSilk','M_Grotto_Radiance'),full.replace('ready=1','ready=0')):
+            with self.assertRaises(ValueError):
+                inspect_dengsha('bad',bad)
+
+    def test_gate_beams(self):
+        walk = 'JC_TEMPLE_WALK pieces=4291 supports=136 ready=1\n'
+        detail = ' beams=2 flowers=66 faces=908 invalid=0 material=M_Scroll collision=0 shadow=0 cores=2\n'
+        beams = ''.join(f'JC_MENCAI x={x} y={y}'+detail for x in (-16100,-9200) for y in (-2500,2500))
+        full = walk+beams
+        inspect_mencai('new',full*2)
+        inspect_mencai('old',walk+'-JinCiOldMencai',active=False)
+        for bad in (walk,full+walk,full+beams,full+'-JinCiOldMencai',
+                    full.replace('-2500','2500'),full.replace('flowers=66','flowers=2'),
+                    full.replace('invalid=0','invalid=1'),full.replace('collision=0','collision=1'),
+                    full.replace('cores=2','cores=0')):
+            with self.assertRaises(ValueError):
+                inspect_mencai('bad',bad)
 
     def test_gate_distances(self):
         walk = 'JC_TEMPLE_WALK pieces=4291 supports=136 ready=1\n'

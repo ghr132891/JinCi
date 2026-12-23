@@ -285,6 +285,34 @@ def inspect_xianbian(name, text, active=True):
                 f'{name} 山门或水镜台匾额异常')
 
 
+def inspect_xianfang(name, text, *, active=True):
+    starts = text.count('JC_TEMPLE_WALK pieces=')
+    rows = re.findall(r'JC_XIANFANG x=([^\r\n]+)',text)
+    expected = '-6530 beams=4 flowers=212 faces=2626 invalid=0 material=M_Scroll collision=0 shadow=0 cores=4'
+    require(starts and ('-JinCiOldXianfang' in text)!=active and
+            rows==([expected]*starts if active else []),
+            f'{name} 献殿彩枋、材质或梁芯投影异常')
+
+
+def inspect_dengsha(name, text, *, active=True):
+    starts = text.count('JC_TEMPLE_WALK pieces=')
+    rows = re.findall(r'JC_DENGSHA groups=([^\r\n]+)',text)
+    expected = '8 slot=2 material=M_DengshaSilk ready=1'
+    require(starts and ('-JinCiOldDengsha' in text)!=active and
+            rows==([expected]*starts if active else []),
+            f'{name} 前院灯罩材质、实例数或绢纱槽异常')
+
+
+def inspect_mencai(name, text, *, active=True):
+    starts = text.count('JC_TEMPLE_WALK pieces=')
+    rows = re.findall(r'JC_MENCAI ([^\r\n]+)',text)
+    detail = ' beams=2 flowers=66 faces=908 invalid=0 material=M_Scroll collision=0 shadow=0 cores=2'
+    expected = [f'x={x} y={y}'+detail for y in (-2500,2500) for x in (-16100,-9200)]
+    require(starts and ('-JinCiOldMencai' in text)!=active and
+            sorted(rows)==sorted(expected*starts if active else []),
+            f'{name} 院门彩枋位置、纹样、碰撞或投影异常')
+
+
 def inspect_mendao(name, text, *, active=True):
     rows = re.findall(r'JC_MENDAO mesh=([^\r\n]+)',text)
     groups = {'Roof':(8,.66),'Lights':(8,.25),'North':(3,.75),'South':(7,.75)}
@@ -1563,6 +1591,9 @@ def main(*, scene_only=False, yinlin=False):
         inspect_quanan(name, log)
         inspect_guihuan(name, log)
         inspect_mendao(name, log)
+        inspect_mencai(name, log)
+        inspect_dengsha(name, log)
+        inspect_xianfang(name, log)
         inspect_xianbian(name, log)
         inspect_jinglang(name, log)
         inspect_chiwen(name, log, grouped=True, shelf=True)

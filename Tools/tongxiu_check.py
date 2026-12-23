@@ -5,7 +5,7 @@ import re
 
 import numpy as np
 
-from check_playtest import inspect_tongxiu, inspect_taimu, inspect_guihuan, inspect_mendao, require
+from check_playtest import inspect_tongxiu, inspect_taimu, inspect_guihuan, inspect_mendao, inspect_mencai, inspect_dengsha, require
 from chiwen_check import view
 from quanan_check import replay
 from qupan_check import route
@@ -68,8 +68,10 @@ def canal(base):
             print(shot, 'mean change',round(delta.mean(),3), 'over 12 pixels', (delta>12).sum())
 
 
-def pools(base, timed, *, tingyu=False, xingwan=False, xinggen=False, mendao=False):
+def pools(base, timed, *, tingyu=False, xingwan=False, xinggen=False, mendao=False, mencai=False, dengsha=False):
     reference = None
+    mencai = mencai or dengsha
+    mendao = mendao or mencai
     xinggen = xinggen or mendao
     xingwan = xingwan or xinggen
     names = ('Base01','New02','New03','Base04') if timed else ('before','after','skip')
@@ -77,7 +79,15 @@ def pools(base, timed, *, tingyu=False, xingwan=False, xinggen=False, mendao=Fal
         active = name in ('after','skip','New02','New03')
         data, log = crossing(base,name,tongxiu=True,tingyu=xingwan or (tingyu and active),
                              xingwan=xinggen or (xingwan and active),xinggen=mendao or (xinggen and active))
-        if mendao:
+        if mencai:
+            require('-JinCiMencaiStudy' in log, 'missing gate beam study')
+            inspect_guihuan(name,log)
+            inspect_mendao(name,log)
+            inspect_mencai(name,log,active=dengsha or active)
+            if dengsha:
+                require('-JinCiDengshaStudy' in log, 'missing silk study')
+                inspect_dengsha(name,log,active=active)
+        elif mendao:
             require('-JinCiMendaoStudy' in log and '-JinCiOldXinggen' not in log, 'gate version')
             inspect_guihuan(name,log)
             inspect_mendao(name,log,active=active)
