@@ -11,10 +11,10 @@ from jinglang_check import read_walk, timing
 from lianqu_check import validate
 
 
-def rig(name, log, lesson=False):
+def rig(name, log, lesson=False, *, stone=None):
     current = name != 'before' and not name.endswith('base') and not name.startswith('Base')
     validate(name, log, True, lesson=lesson)
-    inspect_shilu(name, log, active=current)
+    inspect_shilu(name, log, active=current if stone is None else stone)
     require('-JinCiShiluStudy' in log and inspect_tinglu(name, log) == 46674 and
             log.count('JC_GARDEN_ZONE zone=walk batches=40 triangles=2205438 ready=1') == 1 and
             log.count('JC_QINGJIE strips=10 slabs=1834 triangles=73360') == 1,

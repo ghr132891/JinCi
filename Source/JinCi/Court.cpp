@@ -4819,8 +4819,11 @@ void ACourtRunner::Controls(APlayerController& PC,float Dt)
     Quiet=Pad.Slow || PC.IsInputKeyDown(EKeys::LeftControl) || PC.IsInputKeyDown(EKeys::RightControl);
     if (Pad.Lock || Tap(EKeys::F))
     {
+        const bool PauseWave=Locked==23 && WalkIn && !Pad.Lock && !Pad.UsingPad &&
+            JinCiGarden::Variant().Baiyi && Intro.StopPracticeWave();
         Locked=Locked>=0 ? -1 : Hall && CanSee(13,1450) ? 13 : ChooseBell(850);
-        if (Locked<0) Flash(TEXT("自由视角"),.65f);
+        if (PauseWave) Flash(TEXT("练习已暂停  ·  已学招式保留"),1.1f);
+        else if (Locked<0) Flash(TEXT("自由视角"),.65f);
     }
     if (Locked>=0 && (Pad.Cycle || Tap(EKeys::MouseScrollUp) || Tap(EKeys::MouseScrollDown)))
         for (int Offset=1;Offset<24;Offset++)
@@ -8952,7 +8955,10 @@ void ACourtRunner::TakeProof(float Dt)
         const bool TryLock=TakePrint && FParse::Param(FCommandLine::Get(),TEXT("JinCiTingluLock"));
         const bool StoneStudy=PoolReturn && FParse::Param(FCommandLine::Get(),TEXT("JinCiShiluStudy"));
         const bool SealStudy=StoneStudy && TakePrint;
-        const int Frames=SealStudy ? 1620 : TakePrint ? 1330 : ThroughTheatre ? 1150 : PoolReturn ? 640 : WaterReturn ? 600 : 800;
+        const bool CrownStudy=StoneStudy && FParse::Param(FCommandLine::Get(),TEXT("JinCiBaiyiStudy"));
+        const bool ShelfStudy=StoneStudy && FParse::Param(FCommandLine::Get(),TEXT("JinCiHananStudy"));
+        const int Retry=SealStudy && CrownStudy ? 120 : 0;
+        const int Frames=SealStudy ? 1620+Retry : TakePrint ? 1330 : ThroughTheatre ? 1150 : PoolReturn ? 640 : WaterReturn ? 600 : 800;
         const bool Timed=FParse::Param(FCommandLine::Get(),TEXT("csvGpuStats"));
         const bool Shots=!Timed && !FParse::Param(FCommandLine::Get(),TEXT("nullrhi"));
         auto* PC=CastChecked<APlayerController>(Controller);
@@ -8982,7 +8988,7 @@ void ACourtRunner::TakeProof(float Dt)
         {
             const double Look=FMath::SmoothStep(305.,342.,double(I))-FMath::SmoothStep(362.,402.,double(I));
             const double Pan=Circle && I>362 ? 1.+(Reverse ? 1. : 3.)*FMath::SmoothStep(362.,416.,double(I)) : Look;
-            PC->SetControlRotation(FRotator(-9.-25.*Look,180.+(SouthPool ? 90. : -90.)*Pan,0.));
+            PC->SetControlRotation(FRotator(-9.+(CrownStudy && !TakePrint ? 24. : -25.)*Look,180.+(SouthPool ? 90. : -90.)*Pan,0.));
             Key(EKeys::W,35,WestPool ? 171 : 238);
             Key(SouthPool ? EKeys::D : EKeys::A,260,290);
             Key(SouthPool!=Reverse ? EKeys::A : EKeys::D,420,450);
@@ -9002,11 +9008,16 @@ void ACourtRunner::TakeProof(float Dt)
                     Key(EKeys::F,1156,1157);
                     Key(EKeys::W,1160,1178);
                     Key(EKeys::LeftMouseButton,1200,1201);
-                    Key(EKeys::RightMouseButton,1262,1263);
-                    Key(EKeys::D,1287,1298);
-                    Key(EKeys::LeftShift,1289,1290);
-                    Key(EKeys::A,1345,1363);
-                    Key(EKeys::S,1385,1572);
+                    if (Retry)
+                    {
+                        Key(EKeys::F,1275,1276);
+                        Key(EKeys::F,1324,1325);
+                    }
+                    Key(EKeys::RightMouseButton,1262+Retry,1263+Retry);
+                    Key(EKeys::D,1287+Retry,1298+Retry);
+                    Key(EKeys::LeftShift,1289+Retry,1290+Retry);
+                    Key(EKeys::A,1345+Retry,1363+Retry);
+                    Key(EKeys::S,1385+Retry,1572+Retry);
                 }
                 else Key(EKeys::S,1060,1283);
                 if (TryLock)
@@ -9047,12 +9058,19 @@ void ACourtRunner::TakeProof(float Dt)
             FVector::Dist2D(P,River::Paper)<780.)
             UE_LOG(LogTemp,Display,TEXT("JC_TINGLU_PAPER i=%d aim=%d locked=%d lessons=%d tip=[%s]"),
                 I,ChooseBell(850),Locked,Intro.Lessons,*PaperTip());
-        if (SealStudy && I>=1120 && I<1330)
+        if (Retry && I>=1260 && I<1450)
+            UE_LOG(LogTemp,Display,TEXT("JC_BAIYI_RETRY i=%d rest=%d life=%d lessons=%d locked=%d warning=%.3f tip=[%s]"),
+                I,int(AtRest()),Spirit.Life,Intro.Lessons,Locked,Intro.Warning,*PaperTip());
+        if (SealStudy && I>=1120 && I<1330+Retry)
             UE_LOG(LogTemp,Display,TEXT("JC_SHILU_SEAL i=%d locked=%d gap=%d lessons=%d motion=%d aim=%d breath=%.2f warning=%.3f tip=[%s]"),
                 I,Locked,SealGap(),Intro.Lessons,int(Spirit.Motion),Spirit.Aim,Spirit.Breath,Intro.Warning,*PaperTip());
         // Use the same continuous movement, retaining short runs and fixed
         // reference frames instead of writing another full pair of movies.
-        const bool KeepFrame=SealStudy ? ((I>=1120 && I<1330 && I%3==0) ||
+        const bool KeepFrame=Retry ? ((I>=1260 && I<=1450 && I%4==0) || I==1141 || I==1201 ||
+            I==1267 || I==1326 || I==1382 || I==1449 || I==1500 || I==1730) :
+            (CrownStudy || ShelfStudy) ? ((I>=84 && I<=102) || (I>=342 && I<=362) || I==35 || I==130 ||
+                I==175 || I==210 || I==290 || I==314 || I==330 || I==383 || I==460 || I==515 || I==615) :
+            SealStudy ? ((I>=1120 && I<1330 && I%3==0) ||
             I==1141 || I==1153 || I==1157 || I==1201 || I==1262 || I==1380 || I==1480 || I==1610) :
             (I==35 || I==65 || (I>=84 && I<=102) || I==130 || I==163 || I==175 || I==210 ||
              I==260 || I==290 || I==330 || I==350 || I==365 || I==383 || I==460 || I==515 || I==615);

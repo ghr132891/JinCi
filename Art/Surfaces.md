@@ -2,6 +2,68 @@
 
 打开 `/Game/Maps/L_JinCi_Surface`。在内容浏览器的 `Courtyard` 下查看 Geometry、Materials、Textures。材质和贴图均已存入 UE 资源包，试玩不需要 Blender、Python 或 Saved 中的缓存。原始白盒、第一版建筑地图和展示用 .blend 与 .glb 保持原样。
 
+## 1.275 石罅 · 东池压顶石与第三渠
+
+沿用[庭院与水系的取景依据](Detail.md#实景依据与关卡取舍)。东长池的压顶石为游戏动线设计。从献殿向西走，在两岸分别绕过石灯、转身看水。原来的水线和石缝已有对应关系，石块上方的圆角和磨损却较一致。
+
+[前院](../Source/JinCi/TempleWalk.cpp)沿用溪砾原有的四圈顶点与每块石头的种子，按四角崩口大小分别调整上肩退让、斜面法线和顶面高差。[截面](../Source/JinCi/Shixia.h)保留水下基脚、外壁平面及砌缝节距，涵岸的石沿倒影仍能对应。每池 100 块，3,300 顶点、5,600 三角形。九池共 714 块、39,984 三角形。原支撑、阴影代理和通路不变。压顶石仍无碰撞。
+
+[石材脚本](../Tools/shixia_bank.py)从溪砾复制出 [M_ShixiaBank](../Content/Shixia/M_ShixiaBank.uasset)，复用三次石灰岩纹理采样。石面凹坑、石缝距离和单块种子控制湿暗范围、苔斑与粗糙度。仅两座东池换材质，缺少涵岸水面或石罅材质时保留原压顶石。其余长池、浅渠和鱼沼未换材质。开发版用 `-JinCiOldShixia` 同时回看原石沿和原浅渠提示。
+
+UE 5.9 Mac Development，1280×800。每侧 640 帧，逐帧核对走位和镜头。第 342–362 帧，近处石沿窗口中灰度变化超过 8 级的像素占比北岸 14.64%、南岸 21.92%，池心窗口两侧均不足 0.01%。砌缝处有深浅不一的苔迹，顶面仍留干石，直线砌筑的轮廓保留。关掉截图，按旧、新、新、旧顺序测第 35–604 帧，GPU 中位数为 15.33、15.33、15.32、15.31 毫秒，帧时间第 95 百分位为 17.46、17.48、17.60、17.50 毫秒。没有稳定每秒 60 帧，未验证打包版。
+
+### 石罅复测
+
+在工程根目录关闭编辑器后执行。工程已含材质包，下面的命令默认只读核验节点及贴图，首次生成缺失副本时加 `-JinCiShixiaApply`。检查脚本需要 NumPy 与 Pillow。
+
+```sh
+E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+  -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail \
+  -run=pythonscript -script="$PWD/Tools/shixia_bank.py" \
+  -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+bash Tools/jinci.sh build
+tag="Rim$(date +%Y%m%d%H%M%S)"
+for mode in keys views timing archive canal; do
+    bash Tools/quanan_study.sh --shixia "${tag}_$mode" "$mode" || break
+    python3 -B Tools/shixia_check.py "Saved/Shixia/${tag}_$mode" "$mode" || break
+done
+```
+
+`archive` 和 `canal` 都用随机测试旅程和独立用户目录，后者另存读档后的实机关键帧。先复查 F5、F8、F9 和纸偶重锁，再从水镜台后退、小幅侧移、转身，按 W 趟过第三渠。核对手动档、上一份自动档和山门自动档，确认进入第二渠引导。
+
+## 1.274 涵岸 · 东池浅滩与返程存档
+
+沿用[晋祠水系与庭廊的取景依据](Detail.md#实景依据与关卡取舍)。中轴的长池位置与水底起伏由游戏设计决定。沿献殿至水镜台的石道，平视时右池水面偏灰，俯视时两岸的浅滩像等宽窄带。核对实机后确认东、西四池共用莲曲，教学池另有材质。
+
+[涵岸材质](../Tools/hanan_water.py)复制莲曲图，用沿岸坐标、矿物纹理与池底起伏调节浅水范围和折射深度。石沿下方按两边可见度的较小值估算遮蔽，按像素覆盖范围软化边界。掠射方向减少天空暖色和过强的反光，保留波面斜率对远景倒影的影响。沿用九个纹理引用、睡莲变换、枝叶与建筑反射，未加反射相机或碰撞体。
+
+[前院](../Source/JinCi/TempleWalk.cpp)只给 X 为 −12650 厘米的南北两座东池绑定 `M_HananWater`。西池保留莲曲，鱼沼、量水池和水镜台教学池不变。缺少新材质时东池回退到莲曲。开发版 `-JinCiOldHanan` 可对照旧水面及旧写档方式，已写的第 6 版返程记录仍按新规则读回。
+
+UE 5.9 Mac Development，1280×800。两岸分别沿同一路线走 640 帧。第 342–362 帧俯看，北岸和南岸近处砾石窗口平均灰度分别从 96.41、90.27 升至 101.73、94.13，对岸水线从 46.11、43.15 降至 44.48、41.94。近岸最贴石处也略亮，仍比砾石带暗。池心窗口标准差从 15.01、22.06 增至 15.55、23.44。水面窗口相邻帧平均绝对差从 0.542、0.643 到 0.567、0.681。画面中树影边缘随波变化略多。窗口包含反射和水底，读数不代表实际水深。
+
+同一路线关闭截图，旧版与新版按旧、新、新、旧顺序计时。第 35–604 帧 GPU 中位数依次为 15.36、15.30、15.31、15.35 毫秒。帧时间第 95 百分位依次为 17.52、17.59、17.54、17.46 毫秒。新版俯视段第 95 百分位为 16.83、16.42 毫秒，略高于旧版的 16.23、16.35 毫秒。未验证打包版或稳定每秒 60 帧。
+
+### 涵岸复测
+
+[材质包](../Content/Hanan/M_HananWater.uasset)随工程提供。使用 UE 5.9 的 PythonScript 命令读取材质。首次在缺少副本的工作树中创建时才加 `-JinCiHananApply`，已有资产只读核对。测试时退出编辑器，在工程根目录使用带 NumPy 与 Pillow 的 Python。
+
+```sh
+E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+  -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail \
+  -run=pythonscript -script="$PWD/Tools/hanan_water.py" \
+  -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+bash Tools/jinci.sh build
+tag="Shelf$(date +%Y%m%d%H%M%S)"
+for mode in keys views timing archive; do
+    bash Tools/quanan_study.sh --hanan "${tag}_$mode" "$mode" || break
+    python3 -B Tools/hanan_check.py "Saved/Hanan/${tag}_$mode" "$mode" || break
+done
+```
+
+`archive` 使用随机测试旅程和两套独立用户目录。新旧各自启动写入与读取进程，设置回访站位和拓印，再通过键鼠事件验证施印、漏接、F 解除、F5 保存、F8 读取、重锁和 F9 切回自动档。手动档一页，自动档两页。核对站位、学习进度和第三渠目标，详见[关卡与谜题](../Design/02-关卡与谜题.md)。
+
 ## 1.272 石露 · 侧道石面与池边反光
 
 沿用[青阶的石板尺度](#159-青阶--山门至南北两院)和[晋祠水系的取景依据](Detail.md#实景依据与关卡取舍)。从献殿回到水镜台，石灯附近的侧道和长池连成一条亮带。石露让侧面铺地的高光散开，水面仍保留原来的反光，树根下的湿痕和暗缝以苔根的遮罩定位。

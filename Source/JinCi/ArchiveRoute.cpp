@@ -56,6 +56,43 @@ void ACourtRunner::ArchiveStep(APlayerController& PC)
         }
         return;
     }
+    const bool ToCanal=ArchiveRead && FParse::Param(FCommandLine::Get(),TEXT("JinCiShixiaCanal"));
+    if (ToCanal && ArchiveFrame>420)
+    {
+        // Resume on the same stone, back away from the puppet, turn
+        // towards the gate and cross the third channel on foot.
+        const int I=ArchiveFrame-421;
+        auto Hold=[&](FKey Key,int Start,int End)
+        {
+            if (I==Start || I==End)
+                PC.InputKey(FInputKeyEventArgs::CreateSimulated(Key,I==Start ? IE_Pressed : IE_Released,I==Start ? 1.f : 0.f));
+        };
+        Hold(EKeys::S,0,360);
+        Hold(EKeys::D,4,12);
+        Hold(EKeys::W,405,593);
+        const double Yaw=180.*FMath::SmoothStep(366.,401.,double(I));
+        PC.SetControlRotation(FRotator(-12.,Yaw,0.));
+        if (!WalkIn || SaveFailed || ContinueMenu || Locked>=0 || Intro.Warning>0 || Spirit.Life!=100 ||
+            Intro.Lessons!=3 || Intro.Count()!=2)
+        {
+            UE_LOG(LogTemp,Error,TEXT("JC_FAIL invalid canal recovery"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        const auto At=GetActorLocation();
+        const auto* Tip=YardHint(true);
+        UE_LOG(LogTemp,Display,TEXT("JC_SHIXIA_WALK i=%d x=%.2f y=%.2f z=%.2f yaw=%.1f goal=[%s] tip=[%s]"),
+            I,At.X,At.Y,At.Z,Yaw,*ApproachGoal(),Tip ? Tip : TEXT(""));
+        if (!FParse::Param(FCommandLine::Get(),TEXT("nullrhi")) &&
+            (I==12 || I==207 || I==325 || I==340 || I==382 || I==415 || I==475 || I==490 || I==517 || I==603))
+            FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Canal_%03d"),I),false,false);
+        if (I==615)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_SHIXIA_END frames=616 life=100 pages=2 lessons=3"));
+            FPlatformMisc::RequestExit(false);
+        }
+        return;
+    }
     if (ArchiveFrame%60!=0) return;
     const int Step=ArchiveFrame/60-1;
     auto Press=[&](FKey Key)
@@ -84,6 +121,70 @@ void ACourtRunner::ArchiveStep(APlayerController& PC)
         return UGameplayStatics::SaveDataToSlot(D,JournalName(Id)+TEXT("_A"),0);
     };
     if (SaveFailed) { Fail(); return; }
+    if (FParse::Param(FCommandLine::Get(),TEXT("JinCiHananArchive")))
+    {
+        const bool New=!FParse::Param(FCommandLine::Get(),TEXT("JinCiOldHanan"));
+        UE_LOG(LogTemp,Display,TEXT("JC_HANAN_BOOK read=%d step=%d lessons=%d pages=%d lock=%d rest=%d wave=%.3f x=%.1f goal=[%s]"),
+            ArchiveRead,Step,Intro.Lessons,Intro.Count(),Locked,AtRest(),Intro.Warning,GetActorLocation().X,
+            WalkIn ? *ApproachGoal() : TEXT(""));
+        if (!Step)
+        {
+            if (!ContinueMenu || Cursor!=0 || Cards[0].Valid!=ArchiveRead ||
+                (ArchiveRead && (!Cards[0].Manual || Cards[0].Pages!=2 ||
+                 Cards[0].Place!=(New ? TEXT("水镜台 · 回第三渠") : TEXT("水镜台"))))) { Fail(); return; }
+            Press(EKeys::E);
+            return;
+        }
+        if (!WalkIn || ContinueMenu || Spirit.Life!=100) { Fail(); return; }
+        if (!ArchiveRead)
+        {
+            if (Step==1)
+            {
+                if (!AtRest() || !VerifyPriorJournals()) { Fail(); return; }
+                OpenApproach(true);
+                Intro.Note(1);
+                SetActorLocation({-20127,0,3692.15},false,nullptr,ETeleportType::TeleportPhysics);
+                PC.SetControlRotation(FRotator(-9.,0.,0.));
+            }
+            if (Step==2) Press(EKeys::F);
+            if (Step==3) Press(EKeys::LeftMouseButton);
+            if (Step==6)
+            {
+                if (Locked!=23 || Intro.Lessons!=3 || Intro.Warning<=0 || AtRest()) { Fail(); return; }
+                Press(EKeys::F);
+            }
+            if (Step==7)
+            {
+                if (!AtRest() || Intro.Warning>0 || !ApproachGoal().Contains(TEXT("第三渠"))) { Fail(); return; }
+                Press(EKeys::F5);
+            }
+            if (Step==8) Intro.Note(0); // Distinguish the next autosave from the manual one.
+            if (Step==9)
+            {
+                UE_LOG(LogTemp,Display,TEXT("JC_HANAN_WRITE manual=1 auto=2"));
+                FPlatformMisc::RequestExit(false);
+            }
+            return;
+        }
+        if (Intro.Lessons!=3 || !Intro.Has(1) || Intro.Count()!=(Step>=2 && Step<=5 ? 1 : 2) ||
+            FMath::Abs(GetActorLocation().X+20370.)>2.) { Fail(); return; }
+        if (Step==1 || Step==2 || Step==5 || Step==6)
+        {
+            if (!AtRest() || Locked>=0 || Intro.Warning>0 || !PaperTip().Contains(TEXT("按 F 继续")) ||
+                ApproachGoal().Contains(TEXT("第三渠"))!=New) { Fail(); return; }
+        }
+        if (Step==1) Press(EKeys::F8);
+        if (Step==2) Press(EKeys::F);
+        if (Step==3 && (Locked!=23 || Intro.Warning<=0 || AtRest())) { Fail(); return; }
+        if (Step==4) Press(EKeys::F);
+        if (Step==5) Press(EKeys::F9);
+        if (Step==6)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_HANAN_RESUME manual=1 auto=2 lessons=3 retry=1 canal=%d"),int(New));
+            if (!ToCanal) FPlatformMisc::RequestExit(false);
+        }
+        return;
+    }
     if (FParse::Param(FCommandLine::Get(),TEXT("JinCiGuilianArchive")))
     {
         auto Centre=[&]()

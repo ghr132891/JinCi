@@ -11,7 +11,7 @@ from jinglang_check import read_walk, timing
 from xiyin_check import frames
 
 
-def walk_data(base, name, *, circle, active, west, south, through=False, grouped=False):
+def walk_data(base, name, *, circle, active, west, south, through=False, grouped=False, bank_pitch=-34., shelf=False):
     count = 1150 if through else 640
     log = (base/(name+'.log')).read_text(errors='replace')
     require(('-JinCiBaiwanStudy' in log) == circle, 'wrong camera route')
@@ -22,7 +22,7 @@ def walk_data(base, name, *, circle, active, west, south, through=False, grouped
                           r'JC_SAVE |JC_LOAD |JC_RUBBING |JC_LIANGQUAN_START |JC_LESSON ', log), 'route or save')
     inspect_jinglang(name, log)
     inspect_apron(name, log, wenjin=True, zhuzi=True, yishi=True, suiying=True, lianguang=True)
-    inspect_chiwen(name, log, active, grouped=grouped)
+    inspect_chiwen(name, log, active, grouped=grouped, shelf=shelf)
     rows = read_walk(log)
     require(len(rows) == count, 'incomplete route')
     data = np.array([r[:-2] for r in rows], float)
@@ -38,7 +38,7 @@ def walk_data(base, name, *, circle, active, west, south, through=False, grouped
             abs(x[-1]-end)<.2 and np.all(np.diff(x[50:170]) < -19.) and np.all(np.diff(x[480:550]) < -19.) and
             np.all(abs(y[300:420]*sign-533.45) < .2) and np.all(abs(y[460:]) < .1) and
             np.all(np.diff(y[270:290])*sign > 19.) and np.all(np.diff(y[430:450])*sign < -19.) and
-            abs(yaw[350]-(180.-90.*sign)) < .1 and abs(pitch[350]+34.) < .1, 'route, lamp or state')
+            abs(yaw[350]-(180.-90.*sign)) < .1 and abs(pitch[350]-bank_pitch) < .1, 'route, lamp or state')
     return data, log, rows
 
 

@@ -182,6 +182,32 @@ void TestSkipAndResume()
     assert(!P.Warning);
 }
 
+void TestReleaseDuringEcho()
+{
+    for (int Hz:{30,60,120,144})
+    {
+        Practice A;
+        A.StartRing();
+        auto& P=A.P;
+        assert(P.Note(1) && P.Learn(0));
+        for (int N=0;N<Hz*2;++N) A.Frame(1.f/Hz);
+        const auto Breath=A.Spirit.Breath;
+        assert(P.Warning>0 && P.StopPracticeWave() && !P.StopPracticeWave());
+        assert(!P.Warning && P.Hint()==2 && P.Has(1) && P.Knows(0));
+        assert(A.Spirit.Breath==Breath && A.Spirit.Life==100);
+        for (int N=0;N<Hz*3;++N)
+        {
+            const auto E=A.Frame(1.f/Hz,true,false);
+            assert(!E.Missed && !E.Changed && !E.Reflected && !P.Warning);
+        }
+        A.Frame(1.f/Hz);
+        assert(P.Warning==P.Duration && P.Hint()==2);
+        A.Frame(1.9f);
+        assert(A.Spirit.Start(MoveKind::Echo) && A.Frame(.1f).Reflected);
+        assert(P.Hint()==3 && !P.Warning && !P.StopPracticeWave());
+    }
+}
+
 void TestHarmlessWindow()
 {
     Practice A;
@@ -238,6 +264,7 @@ int main()
     TestJournal();
     TestPractice();
     TestSkipAndResume();
+    TestReleaseDuringEcho();
     TestHarmlessWindow();
     for (int Hz:{30,60,120,144}) TestRates(Hz);
     std::puts("Prologue: 720 journal orders, clues, practice, skip, reload and reflection windows passed");

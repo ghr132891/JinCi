@@ -79,10 +79,20 @@ bool ARiverNotes::Build()
         Halo[Id]=Make(3);
     }
     static_assert(UE_ARRAY_COUNT(Trees)==JinCiGarden::CypressCount);
+    const int32 Spray=Shapes[2]->GetMaterialIndex(TEXT("Spray"));
+    auto* East=JinCiGarden::Variant().Baiyi && Spray!=INDEX_NONE ?
+        LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Baiyi/M_BaiyiSpray.M_BaiyiSpray"),nullptr,LOAD_NoWarn) : nullptr;
+    uint32 Changed=0;
     int Id=0;
     for (;Id<JinCiGarden::CypressCount;++Id)
     {
         auto* Tree=Trees[Id]=Make(2);
+        if (East && (Id%10==4 || Id%10==5))
+        {
+            Tree->SetMaterial(Spray,East);
+            if (Tree->GetMaterial(Spray)==East) Changed|=1u<<Id;
+            Tree->PrecachePSOs();
+        }
         // Leave room for the wind displacement at the tips of the boughs.
         if (JinCiGarden::Variant().Baiyin) Tree->SetBoundsScale(1.01f);
         // Keep the shaded silhouette and all branch tiers. At 55 m only
@@ -90,6 +100,8 @@ bool ARiverNotes::Build()
         if (JinCiGarden::Variant().Jinglang) Tree->SetWorldPositionOffsetDisableDistance(5500);
         Tree->SetWorldTransform(JinCiGarden::CypressPose(Id,JinCiGarden::Variant().Taigen));
     }
+    UE_LOG(LogTemp,Display,TEXT("JC_BAIYI mask=%u material=%s lods=%d"),
+        Changed,*GetNameSafe(East),Shapes[2]->GetNumLODs());
     if (JinCiGarden::Variant().Rangbai)
     {
         RindSlot=Shapes[2]->GetMaterialIndex(TEXT("Rind"));

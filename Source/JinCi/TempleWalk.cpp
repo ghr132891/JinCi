@@ -6,6 +6,7 @@
 #include "GardenEdition.h"
 #include "CypressSites.h"
 #include "Lianqu.h"
+#include "Shixia.h"
 #include "GardenLife.h"
 #include "DistantRange.h"
 #include "Engine/Texture2D.h"
@@ -138,7 +139,7 @@ namespace WalkGarden
         FProcMeshSection Mesh;
         FRandomStream Stream;
         int32 Count=0,Slopes=0;
-        bool DressSlope=false;
+        bool DressSlope=false, DressCoping=false;
 
         explicit FPaver(int32 Seed) : Stream(Seed) { Mesh.bEnableCollision=false; }
         void Triangle(int32 A,int32 B,int32 C)
@@ -182,8 +183,10 @@ namespace WalkGarden
                     const bool OnU=I%4==1 || I%4==2;
                     const double Cut=Chips[Corner];
                     const FVector Out=OnU ? B*V+.21*A*U : A*U+.21*B*V;
-                    Vertex(A*(X-Inset-(OnU ? Cut : 0.)),B*(Y-Inset-(OnU ? 0. : Cut)),H,
-                           FVector::UpVector+Slope*Out,Inset);
+                    const auto Lip=DressCoping && Coping ? JinCi::Shixia::Profile(Ring,Cut,Seed) :
+                        JinCi::Shixia::Lip{Inset,H,Slope};
+                    Vertex(A*(X-Lip.Inset-(OnU ? Cut : 0.)),B*(Y-Lip.Inset-(OnU ? 0. : Cut)),Lip.Height,
+                           FVector::UpVector+Lip.Lean*Out,Lip.Inset);
                 }
             }
             const int Cap=Start+8*(Rings-1);
@@ -927,6 +930,8 @@ void ATempleWalk::Build()
         TEXT("/Game/Chiwen/M_ChiwenWater.M_ChiwenWater"),nullptr,LOAD_NoWarn) : nullptr;
     auto* RaftWater=Style.Lianqu && AxisWater ? LoadObject<UMaterialInterface>(nullptr,
         TEXT("/Game/Lianqu/M_LianquWater.M_LianquWater"),nullptr,LOAD_NoWarn) : nullptr;
+    auto* EastShelf=Style.Hanan && RaftWater ? LoadObject<UMaterialInterface>(nullptr,
+        TEXT("/Game/Hanan/M_HananWater.M_HananWater"),nullptr,LOAD_NoWarn) : nullptr;
     UE_LOG(LogTemp,Display,TEXT("JC_POOL_LOAD legacy=%d shallow=%d fallback=%d material=%s"),
         LegacyLoads,ShallowLoads,Fallback,*GetNameSafe(PoolSurface));
     // Only the three measuring pools receive this material. The long pool
@@ -1043,7 +1048,8 @@ void ATempleWalk::Build()
             const auto* Bed=JinCi::Lianqu::Find(P.X,P.Y,X,Y);
             const bool LongPool=Bed!=nullptr;
             const bool Grouped=LongPool && RaftWater && Planted;
-            auto* Finish=Grouped ? RaftWater : (LongPool && AxisWater) ? AxisWater : (NorthPond && NorthFinish) ? NorthFinish :
+            auto* LilyWater=EastShelf && P.X==-12650. ? EastShelf : RaftWater;
+            auto* Finish=Grouped ? LilyWater : (LongPool && AxisWater) ? AxisWater : (NorthPond && NorthFinish) ? NorthFinish :
                 (SouthGauge && GaugeFinish) ? GaugeFinish : PoolSurface;
             if (Finish==Surfaces[Spring]) ++Pools;
             else if (auto* Surface=Sheet->CreateDynamicMaterialInstance(0,Finish))
@@ -1787,6 +1793,8 @@ void ATempleWalk::Build()
         LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Quanting/SM_QuantingLily.SM_QuantingLily")) : nullptr;
     if (!Lily) PoolSurface=Surfaces[Spring].Get();
     TArray<FTransform> Flowers;
+    auto* EastBank=Style.Shixia && BankStone && EastShelf ? LoadObject<UMaterialInterface>(nullptr,
+        TEXT("/Game/Shixia/M_ShixiaBank.M_ShixiaBank"),nullptr,LOAD_NoWarn) : nullptr;
     int32 RimBlocks=0,FinishedPools=0,RimFaces=0;
     auto Pool=[&](FVector P,double Length,double Span,bool Gauge=false)
     {
@@ -1795,6 +1803,8 @@ void ATempleWalk::Build()
         if (BedWater && PoolSurface==BedWater)
         {
             FPaver Rim(17330+FinishedPools);
+            Rim.DressCoping=EastBank && P.X==-12650. && FMath::Abs(P.Y)==1110. && Length==4410. && Span==845.;
+            auto* Stone=Rim.DressCoping ? EastBank : BankStone;
             // The long courses own the corners. Keep the inner faces 21.5 cm
             // from PoolBox, matching the reflected ray in xili_import.py.
             auto Course=[&](FVector Centre,FVector U,FVector V,double Run)
@@ -1822,11 +1832,19 @@ void ATempleWalk::Build()
             Edge->SetCanEverAffectNavigation(false);
             Edge->SetCastShadow(false);
             Edge->SetProcMeshSection(0,Rim.Mesh);
-            Edge->SetMaterial(0,BankStone);
+            Edge->SetMaterial(0,Stone);
             Edge->RegisterComponent();
             Parts.Add(Edge);
             if (Edge->IsRegistered() && Edge->GetCollisionEnabled()==ECollisionEnabled::NoCollision &&
-                Edge->GetMaterial(0)==BankStone && !Edge->CastShadow) ++FinishedPools;
+                Edge->GetMaterial(0)==Stone && !Edge->CastShadow)
+            {
+                ++FinishedPools;
+#if !UE_BUILD_SHIPPING
+                if (Rim.DressCoping)
+                    UE_LOG(LogTemp,Display,TEXT("JC_SHIXIA y=%.0f stones=%d vertices=%d triangles=%d material=%s"),
+                        P.Y,Rim.Count,Rim.Mesh.ProcVertexBuffer.Num(),Rim.Mesh.ProcIndexBuffer.Num()/3,*GetNameSafe(Stone));
+#endif
+            }
             RimBlocks+=Rim.Count;
             RimFaces+=Rim.Mesh.ProcIndexBuffer.Num()/3;
         }

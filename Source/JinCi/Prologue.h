@@ -72,6 +72,15 @@ struct Prologue
         return 4;
     }
 
+    // An explicit release can stop the optional drill without losing
+    // learned actions. A new lock resumes with a complete warning.
+    bool StopPracticeWave()
+    {
+        if (Warning<=0) return false;
+        Warning=0;
+        return true;
+    }
+
     // Call once AFTER Spirit.Step(Dt). Near is the safe practice area.
     // Locked and Impact are specifically for the paper reflection, with
     // impact range and visibility checked again on the 0.14 s contact frame.

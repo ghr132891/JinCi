@@ -12,6 +12,7 @@
 #include "Guihuan.h"
 #include "Chixi.h"
 #include "Zhongbai.h"
+#include "Shixia.h"
 
 using namespace JinCi;
 
@@ -172,7 +173,8 @@ void ACourtRunner::LessonStep(float Dt,bool Hit)
     {
         WalkIn->MissedEcho(River::Paper);
         Sound(Cue::Splash,River::Paper,.5f);
-        Flash(TEXT("水面轻震  ·  再试一次"),.85f);
+        Flash(JinCiGarden::Variant().Baiyi && !Pad.UsingPad ?
+            TEXT("错过回响  ·  等下一次合环再按右键") : TEXT("水面轻震  ·  再试一次"),.85f);
     }
     if (Event.Changed)
     {
@@ -227,6 +229,8 @@ FString ACourtRunner::PaperTip() const
             if (Gap<0 || !CanSee(23,Zhongbai::Reach)) return TEXT("绕开遮挡，靠近纸偶");
             return TEXT("已在范围内，按左键施印");
         }
+        if (JinCiGarden::Variant().Baiyi && Step==2 && Locked==23)
+            return TEXT("双环将合时按右键回响");
         if (Step==0 || Relock)
         {
             const auto Delta=River::Paper-GetActorLocation();
@@ -234,6 +238,7 @@ FString ACourtRunner::PaperTip() const
             if (FVector::DotProduct(GetControlRotation().Vector().GetSafeNormal2D(),Delta)<=0.)
                 return TEXT("转向纸偶，可练习试印");
             if (ChooseBell(850)!=23) return TEXT("绕开遮挡，面向纸偶");
+            if (Step==2 && JinCiGarden::Variant().Baiyi) return TEXT("按 F 继续回响练习");
             return Relock ? TEXT("按 F 重新锁定，接着试印") : TEXT("按 F 锁定纸偶，开始练习");
         }
     }
@@ -250,6 +255,9 @@ const TCHAR* ACourtRunner::YardHint(bool Detail) const
         // The old straight-ahead instruction points into the opposite yard
         // when the camera still faces across the avenue.
         if (PractisingOnReturn()) return TEXT("按 F 解除锁定，可继续前往第三渠");
+        if (JinCiGarden::Variant().Shixia && WalkIn->HasChannels() &&
+            Shixia::Approach(At.X,FShequ::Centre(2)) && !WalkIn->Visit.Active)
+            return TEXT("沿石道下缓坡过第三渠，朝相反方向可回水镜台");
         const auto Back=WalkIn->Visit.Guide(At.X,At.Y,GetControlRotation().Yaw,JinCiGarden::Variant().Baiwan);
         if (Back.Path==Xianbian::Leg::Avenue) return TEXT("沿石道回到两院之间，转身可重入献殿");
         if (Back.Path==Xianbian::Leg::Junction) return TEXT("任选一侧院门，或沿中轴直行回水镜台");
@@ -474,6 +482,13 @@ FString ACourtRunner::ApproachGoal() const
         }
     }
     if (At.X<-28300 && (!Intro.Has(0) || !WalkIn || !WalkIn->HasRuler())) return TEXT("循石道前行，查看渠尺");
+    if (JinCiGarden::Variant().Shixia && WalkIn && WalkIn->HasChannels() && !Pad.UsingPad &&
+        Shixia::Approach(At.X,FShequ::Centre(2)))
+    {
+        const int K=FInkReading::Bearing(1.,0.,GetControlRotation().Yaw);
+        return FString::Printf(TEXT("%s 去水镜台  ·  %s 回第三渠 %.1f 米"),
+            Keys[K],Keys[(K+4)%8],(At.X-FShequ::Centre(2))*.01);
+    }
     if (At.X<-23600 && At.X>FShequ::Centre(0)+120. && WalkIn && WalkIn->HasChannels() &&
         !Pad.UsingPad && JinCiGarden::Variant().Yushi)
     {

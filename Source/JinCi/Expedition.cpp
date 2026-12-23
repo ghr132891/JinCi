@@ -2,6 +2,7 @@
 #include "WaterPalace.h"
 #include "RafterGallery.h"
 #include "TempleWalk.h"
+#include "GardenEdition.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/Crc.h"
 #include "GameFramework/PlayerController.h"
@@ -31,14 +32,20 @@ namespace Expedition
     {
         return Size(Data)==Entries && Data[2]==5 && Data[24]==3;
     }
+    // A different approach direction at the same landing needs a
+    // distinct marker. Old builds protect unknown versions from writes.
+    static bool GatewardRecord(const TArray<uint8>& Data)
+    {
+        return Size(Data)==Entries && Data[2]==6 && Data[24]==4;
+    }
     static bool Valid(const TArray<uint8>& Data)
     {
         const int N=Size(Data);
         if ((N!=LegacySize && N!=GateSize && N!=IntroSize && N!=Entries) || Data[0]!='J' || Data[1]!='C' ||
-            Data[2]!=(N==LegacySize ? 1 : N==GateSize ? 2 : N==IntroSize ? 3 : BridgeRecord(Data) ? 5 : 4) ||
+            Data[2]!=(N==LegacySize ? 1 : N==GateSize ? 2 : N==IntroSize ? 3 : BridgeRecord(Data) ? 5 : GatewardRecord(Data) ? 6 : 4) ||
             Read(Data,N+4)!=FCrc::MemCrc32(Data.GetData(),N+4)) return false;
         if (N>=IntroSize && (Data[21]>63 || Data[22]>3 || Data[23]>15 ||
-            (Data[24]>2 && (!BridgeRecord(Data) || Data[3]!=3)) ||
+            (Data[24]>2 && !GatewardRecord(Data) && (!BridgeRecord(Data) || Data[3]!=3)) ||
             (Data[24] && Data[7]) || (Data[3]!=3 && (Data[21]&56)))) return false;
         if (N>=GateSize)
         {
@@ -75,7 +82,7 @@ namespace Expedition
             TArray<uint8> D;
             if (UGameplayStatics::DoesSaveGameExist(Prefix+Suffix,0) &&
                 UGameplayStatics::LoadDataFromSlot(D,Prefix+Suffix,0) && D.Num()>=3 &&
-                D[0]=='J' && D[1]=='C' && D[2]>4 && !BridgeRecord(D)) return true;
+                D[0]=='J' && D[1]=='C' && D[2]>4 && !BridgeRecord(D) && !GatewardRecord(D)) return true;
         }
         return false;
     }
@@ -148,6 +155,7 @@ namespace Expedition
         if (Data[2]>=3)
         {
             if (BridgeRecord(Data)) Card.Place=TEXT("飞梁莲心");
+            else if (GatewardRecord(Data)) Card.Place=TEXT("水镜台 · 回第三渠");
             else if (Data[24]) Card.Place=Data[24]==1 ? TEXT("山门听水") : TEXT("水镜台");
             Prologue Pages;
             Pages.Restore(Data[21],Data[22],Data[23]);
@@ -187,7 +195,10 @@ void ACourtRunner::Snapshot(TArray<uint8>& Data) const
     Data.Add(uint8(Gate)); Data.Add(uint8(Gate>>8));
     const bool Lotus=LotusRest && Progress.Phase==PondPhase::Exposed && !WalkIn && !Zone;
     if (Lotus) Data[2]=5;
-    const int Entrance=WalkIn ? (GetActorLocation().X<-21200 ? 1 : 2) : Lotus ? 3 : 0;
+    const bool Gateward=WalkIn && WalkIn->Visit.Active && WalkIn->Visit.Gateward &&
+        GetActorLocation().X>=-21200. && JinCiGarden::Variant().Hanan;
+    if (Gateward) Data[2]=6;
+    const int Entrance=WalkIn ? (Gateward ? 4 : GetActorLocation().X<-21200 ? 1 : 2) : Lotus ? 3 : 0;
     Data.Append({uint8(Intro.Rubbings),uint8(Intro.Clues),uint8(Intro.Lessons),uint8(Entrance)});
 }
 
@@ -287,7 +298,16 @@ bool ACourtRunner::Recover(bool Manual)
     if (D[2]>=3 && D[24] && !LotusRest)
     {
         OpenApproach(false);
-        if (WalkIn && D[24]==2) Pass({-20370,0,3600},0,TEXT("返回水镜台"));
+        if (WalkIn && Expedition::GatewardRecord(D))
+        {
+            // OpenApproach set the page anchors. Start measuring reversal
+            // at this landing and let the player face the puppet to retry.
+            auto& Visit=WalkIn->Visit;
+            Visit.Active=Visit.Gateward=Visit.Rejoined=true;
+            Visit.West=-20370.;
+            Pass({Visit.West,0,3600},0,TEXT("返回水镜台  ·  沿石道可回第三渠"));
+        }
+        else if (WalkIn && D[24]==2) Pass({-20370,0,3600},0,TEXT("返回水镜台"));
     }
     if (D[7]==1) Pass(Palace::First+FVector(-215,54,0),-90,TEXT("返回镇水前殿"));
     if (D[7]==2) Pass(Palace::Second+FVector(0,1040,20),-90,TEXT("返回引泉回廊"));
@@ -343,6 +363,24 @@ bool ACourtRunner::VerifyPriorJournals() const
             if (Valid(Bad)) return false;
         }
     }
+    for (int Phase : {0,3})
+    {
+        TArray<uint8> D;
+        D.SetNumZeroed(Entries);
+        D[0]='J'; D[1]='C'; D[2]=6; D[3]=Phase; D[4]=Phase; D[23]=3; D[24]=4;
+        Write(D,98);
+        Write(D,FCrc::MemCrc32(D.GetData(),D.Num()));
+        if (!Valid(D) || !GatewardRecord(D) || Describe(D).Place!=TEXT("水镜台 · 回第三渠")) return false;
+        for (int Field : {2,7,23,24})
+        {
+            auto Bad=D;
+            Bad[Field]=Field==2 ? 4 : Field==7 ? 1 : Field==23 ? 16 : 2;
+            Bad.SetNum(Entries+4);
+            Write(Bad,FCrc::MemCrc32(Bad.GetData(),Bad.Num()));
+            if (Valid(Bad)) return false;
+        }
+    }
+    UE_LOG(LogTemp,Display,TEXT("JC_HANAN_RECORD stations=2 invalid=8"));
     UE_LOG(LogTemp,Display,TEXT("JC_GUILIAN_RECORD compatible=4,5 invalid=8"));
     UE_LOG(LogTemp,Display,TEXT("JC_PRIOR_JOURNAL versions=1,2,3"));
 #endif

@@ -80,6 +80,27 @@ def inspect_baiwan(name, text):
     return 44148
 
 
+def inspect_shixia(name, text, *, active=True):
+    builds = text.count('JC_TEMPLE_WALK pieces=')
+    rims = re.findall(r'JC_SHIXIA y=([^\r\n]+)', text)
+    expected = [f'{y} stones=100 vertices=3300 triangles=5600 material=M_ShixiaBank'
+                for y in (-1110, 1110)]
+    require(builds and ('-JinCiOldShixia' in text) != active and
+            rims == expected*(builds if active else 0) and
+            text.count('JC_XILI pools=9 stones=714 triangles=39984 bank=M_XiliBank') == builds,
+            f'{name} 东池压顶石分组、材质或面数异常')
+
+
+def inspect_baiyi(name, text, *, active=True):
+    count = text.count('JC_BAIYIN_TREES count=20 nonblocking=20')
+    mask = sum(1 << i for i in (4, 5, 14, 15))
+    binding = f'mask={mask} material=M_BaiyiSpray' if active else 'mask=0 material=None'
+    require(count and ('-JinCiOldBaiyi' in text) != active and
+            text.count('JC_QINGBO_TREES model=SM_BaiyinCypress') == count and
+            re.findall(r'JC_BAIYI mask=[^\r\n]+', text) == [f'JC_BAIYI {binding} lods=3']*count,
+            f'{name} 东池四株大柏材质、网格层级或碰撞异常')
+
+
 def inspect_shilu(name, text, *, active=True):
     walks = text.count('JC_TEMPLE_WALK pieces=')
     material = 'M_ShiluCourt' if active else 'M_QingjieCourt'
@@ -123,18 +144,21 @@ def inspect_lianqu(name, text):
                         f'{name} 花距、叶缘或倒影边界异常 {x} {y}')
 
 
-def inspect_chiwen(name, text, active=True, *, grouped=False):
+def inspect_chiwen(name, text, active=True, *, grouped=False, shelf=False):
     if grouped:
         inspect_lianqu(name, text)
     else:
         require('JC_LIANQU ' not in text, f'{name} 对照组不应加载莲曲')
-    material = 'M_LianquWater' if grouped else 'M_ChiwenWater'
+    if shelf:
+        require(grouped and active and '-JinCiOldHanan' not in text, f'{name} 涵岸缺少莲曲花位或开关冲突')
+    prior = 'M_LianquWater' if grouped else 'M_ChiwenWater'
     builds = text.count('JC_TEMPLE_WALK pieces=')
     count = builds if active else 0
     require(builds and ('-JinCiOldChiwen' in text) != active and text.count('JC_CHIWEN ') == 4*count,
             f'{name} 中轴长池批次异常')
     for x, side, size in ((-12650, 1110, '4410x845'), (-22600, 1020, '2780x610')):
         for y in (side, -side):
+            material = 'M_HananWater' if shelf and x == -12650 else prior
             line = f'JC_CHIWEN x={x} y={y} size={size} material={material} collision=0'
             require(text.count(line) == count, f'{name} 长池位置、材质或碰撞异常 {x} {y}')
     for line in ('JC_XINGYING pond=1 material=M_YeyingWater',
@@ -1431,11 +1455,13 @@ def main(*, scene_only=False, yinlin=False):
         inspect_guihuan(name, log)
         inspect_xianbian(name, log)
         inspect_jinglang(name, log)
-        inspect_chiwen(name, log, grouped=True)
+        inspect_chiwen(name, log, grouped=True, shelf=True)
         inspect_shuguang(name, log)
         require(inspect_baiwan(name, log) == 44148, f"{name} 缺少西池柏下植被")
         require(inspect_tinglu(name, log) == 46674, f"{name} 缺少东池树下植被")
         inspect_shilu(name, log)
+        inspect_baiyi(name, log)
+        inspect_shixia(name, log)
         require(inspect_chixi(name, log) == 8460, f"{name} 缺少南院池缝地被")
         steps=re.findall(r"JC_LIUZHAN_STEP key=(\d) large=(\d) small=(\d) solved=(\d)",log)
         require([''.join(step) for step in steps]==['1500','5230','4200','5020','1520','5431'],

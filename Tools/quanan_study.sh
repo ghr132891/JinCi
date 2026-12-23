@@ -6,9 +6,13 @@ study=Quanan
 folder=Guanquan
 capture=520
 limit=22
-if [[ ${1:-} == --tinglu || ${1:-} == --shilu ]]; then
+edition=
+if [[ ${1:-} == --tinglu || ${1:-} == --shilu || ${1:-} == --baiyi || ${1:-} == --hanan || ${1:-} == --shixia ]]; then
     study=Tinglu
     if [[ $1 == --shilu ]]; then study=Shilu; fi
+    if [[ $1 == --baiyi ]]; then study=Baiyi; fi
+    if [[ $1 == --hanan || $1 == --shixia ]]; then study=Hanan; fi
+    if [[ $1 == --shixia ]]; then edition=Shixia; fi
     folder=Chiwen
     capture=700
     limit=27
@@ -69,8 +73,14 @@ elif [[ ${1:-} == --chixi ]]; then
     shift
 fi
 [[ $# == 2 && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ ]] || exit 2
+edition=${edition:-$study}
 case "$2" in
-    keys) if [[ $study == Shilu ]]; then runs=(print printbase after south)
+    canal) [[ $edition == Shixia ]] || exit 2
+           runs=(prior current) ;;
+    archive) [[ $study == Hanan ]] || exit 2
+             runs=(prior current) ;;
+    keys) if [[ $study == Hanan ]]; then runs=(after south)
+          elif [[ $study == Shilu || $study == Baiyi ]]; then runs=(print printbase after south)
           elif [[ $study == Tinglu ]]; then runs=(after before south southbase print printbase lock skip)
           elif [[ $study == Lianqu ]]; then runs=(print printbase east eastsouth after south)
           elif [[ $study == Shuguang ]]; then runs=(after before south southbase east eastbase eastsouth)
@@ -82,36 +92,64 @@ case "$2" in
           elif [[ $study == Guihuan ]]; then runs=(after before side north northside)
           elif [[ $study == Chixi ]]; then runs=(after before skip)
           else runs=(after before mirror tap turn); fi ;;
-    views) if [[ $study == Tinglu || $study == Shilu ]]; then runs=(after before south southbase)
+    views) if [[ $study == Hanan || $study == Tinglu || $study == Shilu || $study == Baiyi ]]; then runs=(after before south southbase)
            elif [[ $study == Lianqu ]]; then runs=(after before east eastbase)
            elif [[ $study == Shuguang ]]; then runs=(after before south southbase)
            elif [[ $study == Baiwan ]]; then runs=(after before south southbase)
            elif [[ $study == Chiwen ]]; then runs=(after before west westbase)
            elif [[ $study == Lianguang ]]; then runs=(after before still)
            else runs=(after before); fi ;;
-    rubbing) if [[ $study == Shilu ]]; then runs=(print printbase)
+    rubbing) if [[ $study == Shilu || $study == Baiyi ]]; then runs=(print printbase)
              elif [[ $study == Tinglu ]]; then runs=(print lock)
              elif [[ $study == Lianqu ]]; then runs=(print)
              else exit 2; fi ;;
     junction) [[ $study == Shuguang || $study == Lianqu ]] || exit 2
               runs=(Base01 New02 New03 Base04) ;;
     timing) runs=(Base01 New02 New03 Base04) ;;
-    *) echo 'Usage: bash Tools/quanan_study.sh [--chixi|--guihuan|--xianbian|--jinglang|--lianguang|--chiwen|--baiwan|--shuguang|--lianqu|--tinglu|--shilu] NEW_LABEL keys|views|timing|junction|rubbing (junction for --shuguang or --lianqu, rubbing for --lianqu, --tinglu or --shilu)'; exit 2 ;;
+    *) echo 'Usage: bash Tools/quanan_study.sh [--chixi|--guihuan|--xianbian|--jinglang|--lianguang|--chiwen|--baiwan|--shuguang|--lianqu|--tinglu|--shilu|--baiyi|--hanan|--shixia] NEW_LABEL keys|views|timing|archive|canal|junction|rubbing (canal for --shixia, archive for --hanan or --shixia, junction for --shuguang or --lianqu, rubbing for --lianqu, --tinglu, --shilu or --baiyi)'; exit 2 ;;
 esac
 ed="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
-base="Saved/$study/$1"
-mkdir -p "Saved/$study"
+base="Saved/$edition/$1"
+mkdir -p "Saved/$edition"
 mkdir "$base"
 for run in "${runs[@]}"; do
     if pgrep -x UnrealEditor >/dev/null; then echo "Editor already running"; exit 1; fi
+    if [[ $2 == archive || $2 == canal ]]; then
+        token=$(uuidgen)
+        args=("-JinCiArchive=$token" -JinCiHananArchive -JinCiTest)
+        if [[ $edition == Shixia ]]; then args+=(-JinCiShixiaCanal)
+        else args+=(-JinCiOldShixia); fi
+        if [[ $run == prior ]]; then args+=("-JinCiOld$edition"); fi
+        mkdir "$base/$run"
+        for phase in Write Resume; do
+            log="$base/$run-$phase.log"
+            display=(-nullrhi)
+            if [[ $2 == canal && $phase == Resume ]]; then
+                display=(-RenderOffscreen -windowed -ResX=1280 -ResY=800 -JinCiPortraits)
+            fi
+            "$ed" "$PWD/JinCi.uproject" /Game/Maps/L_JinCi_Detail -game -DisablePython \
+                "-UserDir=$PWD/$base/$run" -nosound -unattended -NoSplash -NoLiveCoding -NoScreenMessages \
+                -stdout -FullStdOutLogOutput -ModelContextProtocolPort=8613 "${args[@]}" "${display[@]}" "-JinCi$phase" \
+                -benchmark -fps=60 -seconds=20 > "$log" 2>&1
+            if grep -E 'JC_FAIL|: Error:|Fatal error:|Ensure condition failed' "$log"; then exit 1; fi
+            grep -Ei "JC_HANAN_$phase " "$log"
+            if [[ $edition == Shixia && $phase == Resume ]]; then grep 'JC_SHIXIA_END' "$log"; fi
+        done
+        continue
+    fi
     args=(-JinCiPortraits -JinCiLiangquanStudy "-JinCi${study}Study")
-    if [[ $study == Tinglu || $study == Shilu ]]; then
+    if [[ $study == Tinglu || $study == Shilu || $study == Baiyi || $study == Hanan ]]; then
+        if [[ $study == Hanan || $study == Baiyi ]]; then args+=(-JinCiShiluStudy); fi
+        if [[ $edition == Hanan ]]; then args+=(-JinCiOldShixia); fi
+        if [[ $study == Baiyi ]]; then args+=(-JinCiOldHanan); fi
+        if [[ $study == Shilu ]]; then args+=(-JinCiOldBaiyi); fi
         if [[ $study == Tinglu ]]; then args+=(-JinCiOldShilu); fi
         args+=(-JinCiChiwenStudy -JinCiBaiwanStudy -JinCiLianquStudy)
         if [[ $run == print* || $run == lock ]]; then
             args+=(-JinCiShuguangReturn -JinCiLianquPrint)
             limit=48
             if [[ $study == Shilu ]]; then limit=58; fi
+            if [[ $study == Baiyi ]]; then limit=62; fi
         fi
         if [[ $run == lock ]]; then args+=(-JinCiTingluLock); fi
         if [[ $run == skip ]]; then
@@ -119,7 +157,7 @@ for run in "${runs[@]}"; do
             limit=42
         fi
         if [[ $run == south* ]]; then args+=(-JinCiChiwenSouth); fi
-        if [[ $run == *base ]]; then args+=("-JinCiOld$study"); fi
+        if [[ $run == *base ]]; then args+=("-JinCiOld$edition"); fi
     elif [[ $study == Lianqu ]]; then
         args+=(-JinCiOldTinglu -JinCiChiwenStudy -JinCiBaiwanStudy)
         limit=27
@@ -169,7 +207,7 @@ for run in "${runs[@]}"; do
         if [[ $run == turn ]]; then args+=(-JinCiQuananTurn); fi
         if [[ $run == mirror ]]; then args+=(-JinCiQuananMirror); fi
     fi
-    if [[ $run == before || $run == Base* ]]; then args+=("-JinCiOld$study"); fi
+    if [[ $run == before || $run == Base* ]]; then args+=("-JinCiOld$edition"); fi
     log="$base/$run.log"
     if [[ $2 == keys ]]; then
         args+=(-nullrhi)
@@ -188,13 +226,15 @@ for run in "${runs[@]}"; do
         "${args[@]}" -benchmark -fps=30 "-seconds=$limit" > "$log" 2>&1
     if grep -E 'JC_FAIL|: Error:|Fatal error:|Ensure condition failed|Failed to compile Material' "$log"; then exit 1; fi
     grep -E 'JC_JINGLANG_END |JC_XIANBIAN_END |JC_GUIHUAN_END |JC_QUANAN |JC_CHIXI |JC_LIANGQUAN_STOP |JC_LIANGQUAN_PROOF|JC_CHIXI_END' "$log"
-    if [[ $study == Shilu && $run == print* ]]; then
+    if [[ $study == Baiyi && $run == print* ]]; then
+        grep -q "JC_JINGLANG_END frames=1740 pages=2" "$log"
+    elif [[ $study == Shilu && $run == print* ]]; then
         grep -q "JC_JINGLANG_END frames=1620 pages=2" "$log"
     elif [[ ( $study == Lianqu || $study == Tinglu ) && ( $run == print* || $run == lock ) ]]; then
         grep -q "JC_JINGLANG_END frames=1330 pages=2" "$log"
     elif [[ $study == Tinglu && $run == skip ]]; then
         grep -q "JC_JINGLANG_END frames=1150 pages=0" "$log"
-    elif [[ $study == Lianqu || $study == Tinglu || $study == Shilu ]]; then
+    elif [[ $study == Lianqu || $study == Tinglu || $study == Shilu || $study == Baiyi || $study == Hanan ]]; then
         grep -q "JC_JINGLANG_END frames=640 pages=0" "$log"
     elif [[ $study == Shuguang && $run == east* ]]; then
         grep -q "JC_JINGLANG_END frames=1150 pages=0" "$log"
