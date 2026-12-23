@@ -25,6 +25,27 @@ int main()
     assert(!FollowingBank(-3310.,0.,0.,0.,0.));
     assert(!FollowingBank(-3140.,-200.,0.,-240.,180.));
     assert(!FollowingBank(3340.,-200.,0.,-240.,180.));
+    using JinCi::Yinpu::Doorway;
+    assert(Doorway(-4280,530,502,0)==6 && Doorway(-4280,-530,502,180)==6);
+    assert(Doorway(-4280,530,502,180)==2 && Doorway(-4280,-530,502,0)==2);
+    assert(Doorway(-4280,175,502,0)<0 && Doorway(-4280,771,502,0)<0);
+    assert(Doorway(-3890,530,502,0)<0 && Doorway(-4280,530,400,0)<0);
+    for (int Angle=-180;Angle<180;++Angle)
+        for (int Side : {-1,1})
+            for (int Start=-5450;Start<=-3950;Start+=50)
+            {
+                double X=Start,Y=Side*735.;
+                for (int I=0;std::abs(Y)>175.;++I)
+                {
+                    const int Key=Doorway(X,Y,502.,Angle);
+                    assert(I<45 && Key>=0 && Key<8);
+                    const double A=(Angle+Key*45.)*3.141592653589793/180.;
+                    X+=20.*std::cos(A);
+                    Y+=20.*std::sin(A);
+                    assert(X>=-5450 && X<=-3950);
+                }
+            }
+    std::printf("PASS 22320 doorway approaches\n");
     using JinCi::Yinpu::Descent;
     assert(Descent(-4210.,0.,502.,0.)==0 && Descent(-4210.,0.,502.,180.)==4);
     assert(Descent(-3848.,0.,502.,90.)==6 && Descent(-3848.,0.,502.,-90.)==2);

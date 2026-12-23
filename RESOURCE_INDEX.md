@@ -268,6 +268,9 @@
 | 阶荫 根床接触阴影 院门铺地 | 核对四处根床分布、土丘中心与遮罩 | `Art/Surfaces.md#1.293 阶荫 · 院门铺地与金环指引` `Tools/qingjie_mask.py` `Source/JinCi/GardenLife.cpp` | 内部 |
 | 阶荫导入 地坪湿痕 | 核对新遮罩、地坪采样和导入 | `Tools/jieyin_import.py` `Content/Jieyin/M_JieyinCourt.uasset` `Content/Jieyin/T_JieyinGround.uasset` | 内部 |
 | 金环转身 侧院回望 | 检查转身时的金环方向提示和按键恢复 | `Source/JinCi/FirstSteps.cpp` `Source/JinCi/Guihuan.h` `Tools/guihuan_check.py` | 内部 |
+| 映初 全景驻留 开场水面 | 对照庭院练习和山门，核对全景、法线、岸线、接触图的驻留层级与首帧耗时 | `Art/Detail.md#1.296 映初 · 庭院练习的开场倒影` `Tools/qiming_study.sh` `Tools/qiming_check.py` | 内部 |
+| 启明 鱼沼开场 献殿门洞 | 检查水面与门扇材质准备、门柱净空和侧向回中 | `Art/Detail.md#1.295 启明 · 鱼沼开场与献殿出门` `Source/JinCi/Court.cpp` `Source/JinCi/Yinpu.h` | 内部 |
+| 启明复测 开场倒影 门洞按键 | 两个开场机位和四条下阶路线，含按键、镜头和水面检查 | `Tools/qiming_study.sh` `Tools/qiming_check.py` `Prep/UE59/test_yinpu.cpp` | 内部 |
 | 丹彩 入廊材质 首轮预警 | 复查构件材质的后台请求、检测时机和首次落雨 | `Art/Rafters.md#1.294 丹彩 · 入廊彩绘与首轮预警` `Source/JinCi/RafterGallery.cpp` `Source/JinCi/HighRoute.cpp` | 内部 |
 | 丹彩复测 门扇灰格 | 对照异步启动的首个机位、梁廊彩绘及有界等待 | `Art/Rafters.md#丹彩复测` `Tools/check_playtest.py` `Prep/UE59/test_liangyin.cpp` | 内部 |
 | 梁廊彩绘 灰格占位 | 核对梁廊入场和落雨时两侧彩绘是否已经载入 | `Tools/check_playtest.py` `Art/Surfaces.md#阶荫复测` | 内部 |

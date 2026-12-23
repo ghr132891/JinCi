@@ -58,6 +58,7 @@
 #include "GameFramework/SpringArmComponent.h"
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/Material.h"
 #include "UObject/ConstructorHelpers.h"
 #include "UnrealClient.h"
 #include "Misc/Paths.h"
@@ -1986,6 +1987,28 @@ void ACourtRunner::BeginPlay()
         }
     }
 #if WITH_EDITOR && PLATFORM_MAC
+    // A direct court entry has no approach walk to hide the first mip request.
+    if (!WalkIn && (FastStart || Capturing) && JinCiGarden::Variant().Qiming &&
+        !GIsEditor && GShaderCompilingManager && GShaderCompilingManager->AllowAsynchronousShaderCompiling())
+    {
+        WarmPond();
+        // The direct practice start has no approach walk. Finish just the
+        // panorama request before play, never on a walk, return or tide change.
+        if (FastStart && !Capturing && !Testing && !GFrameCounter && NextPondWarmup>0. &&
+            JinCiGarden::Variant().Yingchu)
+        {
+            auto* Sky=FindObject<UTexture2D>(nullptr,TEXT("/Game/Detail/Textures/T_Court.T_Court"));
+            if (Sky && Sky->IsStreamable() && !Sky->IsFullyStreamedIn())
+            {
+                const double Start=FPlatformTime::Seconds();
+                const int Before=Sky->GetNumResidentMips();
+                Sky->WaitForStreaming();
+                UE_LOG(LogTemp,Display,TEXT("JC_YINGCHU_START before=%d after=%d allowed=%d bytes=%d ms=%.3f"),
+                    Before,Sky->GetNumResidentMips(),Sky->GetNumMipsAllowed(false),
+                    Sky->CalcTextureMemorySize(Sky->GetNumMipsAllowed(false)),(FPlatformTime::Seconds()-Start)*1000.);
+            }
+        }
+    }
     // One launch only. Ordinary side-gate returns never requeue finishes.
     if (WalkIn && !Capturing && !Testing && IsValid(Garden) && IsValid(NotesActor))
         Garden->PrepareGateMaterials(NotesActor->CypressMesh(),!FixedView && !FastStart);
@@ -2874,6 +2897,40 @@ void ACourtRunner::RangzhuRoute(float Dt)
 void ACourtRunner::YinpuRoute(float Dt)
 {
     const int Frame=TestInput++;
+    static const bool QimingStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiQimingStudy"));
+    if (QimingStudy)
+    {
+        auto* View=CastChecked<APlayerController>(Controller);
+        if (Frame>=560)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_QIMING_END runs=4"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        const int Run=Frame/140,I=Frame%140;
+        const bool Left=Run%2==0,Reverse=Run>=2;
+        if (!I)
+        {
+            ReturnToStart(true);
+            SetActorLocationAndRotation({-4280.,Left ? 530. : -530.,505.},FRotator::ZeroRotator,
+                false,nullptr,ETeleportType::TeleportPhysics);
+            GetCharacterMovement()->StopMovementImmediately();
+            View->SetViewTarget(this);
+        }
+        View->SetControlRotation(FRotator(-12.,Reverse ? 180. : 0.,0.));
+        if (I>=6) Controls(*View,Dt);
+        auto Key=[&](FKey K,int On,int Off)
+        {
+            if (I==On || I==Off)
+                View->InputKey(FInputKeyEventArgs::CreateSimulated(K,I==On ? IE_Pressed : IE_Released,I==On ? 1.f : 0.f));
+        };
+        Key(Left!=Reverse ? EKeys::A : EKeys::D,10,40);
+        Key(Reverse ? EKeys::S : EKeys::W,48,98);
+        const auto P=GetActorLocation();
+        UE_LOG(LogTemp,Display,TEXT("JC_QIMING_RUN run=%d i=%d x=%.2f y=%.2f z=%.2f yaw=%.2f floor=%d wet=%.3f goal=[%s]"),
+            Run,I,P.X,P.Y,P.Z,View->GetControlRotation().Yaw,int(GetCharacterMovement()->IsMovingOnGround()),Wet,*Objective());
+        return;
+    }
     const int Shot=Frame<180 ? 0 : Frame<300 ? 1 : Frame<510 ? 2 : 3;
     const int Step=Frame-(Shot==0 ? 0 : Shot==1 ? 180 : Shot==2 ? 300 : 510);
     auto* PC=CastChecked<APlayerController>(Controller);
@@ -3806,7 +3863,13 @@ FString ACourtRunner::Objective() const
             WindSigns.Num()==2 && GetCharacterMovement()->IsMovingOnGround())
         {
             const auto P=GetActorLocation();
-            const int K=Yinpu::Descent(P.X,P.Y,P.Z,Controller->GetControlRotation().Yaw);
+            const double Yaw=Controller->GetControlRotation().Yaw;
+            if (JinCiGarden::Variant().Qiming)
+            {
+                const int Side=Yinpu::Doorway(P.X,P.Y,P.Z,Yaw);
+                if (Side>=0) return FString::Printf(TEXT("先对准门洞  ·  按 %s 回到中间"),BankKeys[Side]);
+            }
+            const int K=Yinpu::Descent(P.X,P.Y,P.Z,Yaw);
             if (K>=0) return FString::Printf(TEXT("循青带  ·  按 %s 下阶"),BankKeys[K]);
         }
         if (SilkGuide.IsValid() && GetActorLocation().X<-3860. && FMath::Abs(GetActorLocation().Y)<820.)
@@ -4984,6 +5047,35 @@ void ACourtRunner::WarmPond()
         }
 #endif
     };
+#if WITH_EDITOR && PLATFORM_MAC
+    if (Entry && JinCiGarden::Variant().Qiming && !GIsEditor &&
+        GShaderCompilingManager && GShaderCompilingManager->AllowAsynchronousShaderCompiling())
+    {
+        // Queue only resident finishes. Use the active water and stair parents,
+        // including fallback variants. Never flush the global shader queue.
+        const double Start=FPlatformTime::Seconds();
+        int Found=0,Queued=0;
+        auto Prepare=[&](UMaterialInterface* Surface)
+        {
+            if (!Surface) return;
+            ++Found;
+            if (Surface->IsComplete() || Surface->IsCompiling()) return;
+            Surface->CacheShaders(EMaterialShaderPrecompileMode::Background);
+            ++Queued;
+        };
+        if (MovingPool) Prepare(MovingPool->GetMaterial());
+        if (StairFinish) Prepare(StairFinish->GetMaterial());
+        for (const TCHAR* Path : {
+            TEXT("/Game/Detail/Materials/M_Lacquer.M_Lacquer"),
+            TEXT("/Game/Detail/Materials/M_Timber.M_Timber"),
+            TEXT("/Game/Detail/Materials/M_Scroll.M_Scroll"),
+            TEXT("/Game/Detail/Materials/M_Gilt.M_Gilt"),
+            TEXT("/Game/Detail/Materials/M_Limestone.M_Limestone")})
+            Prepare(FindObject<UMaterialInterface>(nullptr,Path));
+        UE_LOG(LogTemp,Display,TEXT("JC_QIMING frame=%llu approach=%d resident=%d queued=%d ms=%.3f"),
+            GFrameCounter,int(WalkIn!=nullptr),Found,Queued,(FPlatformTime::Seconds()-Start)*1000.);
+    }
+#endif
     Request(TEXT("/Game/Detail/Textures/T_Court.T_Court"));
     if (Entry)
     {
@@ -5309,6 +5401,21 @@ void ACourtRunner::Tick(float Dt)
 {
     Super::Tick(Dt);
     WarmPond();
+#if !UE_BUILD_SHIPPING
+    static const bool YingchuStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiYingchuStudy"));
+    if (YingchuStudy && (GFrameCounter<=24 || GFrameCounter==60 || GFrameCounter==125))
+    {
+        auto Mips=[](const TCHAR* Path)
+        {
+            auto* T=FindObject<UTexture2D>(nullptr,Path);
+            return T ? T->GetNumResidentMips() : -1;
+        };
+        UE_LOG(LogTemp,Display,TEXT("JC_YINGCHU frame=%llu hall=%d spring=%d shore=%d contact=%d"),
+            GFrameCounter,Mips(TEXT("/Game/Detail/Textures/T_Court.T_Court")),
+            Mips(TEXT("/Game/Courtyard/Textures/T_Spring_N.T_Spring_N")),Mips(ShoreTexture()),
+            Mips(TEXT("/Game/Yihe/T_YiheContact.T_YiheContact")));
+    }
+#endif
 #if WITH_EDITOR
     // The lower chamber precedes the return lift and the upper vent. Only
     // touch the existing class default, never force a level or an actor load.

@@ -5,6 +5,23 @@
 
 namespace JinCi::Yinpu
 {
+    // The front posts stand at (-3890, +/-307). Centre the player on
+    // the offering platform before advising forward movement through them.
+    inline int Doorway(double X,double Y,double Z,double Yaw)
+    {
+        if (X< -5450. || X> -3950. || std::abs(Y)<=175. || std::abs(Y)>770. ||
+            Z<480. || Z>525.) return -1;
+        // Near the screen prefer a lateral or slightly inward step. A
+        // diagonal towards the front can drive a shoulder into the post.
+        const int Side=Guosun::Direction(0.,-Y,Yaw);
+        const double A=(Yaw+45.*Side)*.017453292519943295;
+        if (X> -4070. && std::cos(A)>.01)
+            return (Side+(Y>0 ? 7 : 1))%8;
+        if (X< -5310. && std::cos(A)<-.01)
+            return (Side+(Y>0 ? 1 : 7))%8;
+        return Side;
+    }
+
     // Keep the approach on the wide central flight until the dry apron.
     // Limit lateral correction so even an oblique camera makes progress.
     inline int Descent(double X,double Y,double Z,double Yaw)
