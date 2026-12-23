@@ -18,6 +18,13 @@
 | 莲摇 浮叶漂移 动态浮叶 叶片晃动 接触阴影 浮叶阴影 | 查南院浮叶运动、波相与接触阴影同步 | `Art/Surfaces.md#1.193 莲摇 · 浮叶与接触阴影` `Tools/lianyao_wave.py` `Tools/lianyao_import.py` | 内部 |
 | 睡莲 花苞 水线 莲隙 | 检查花茎、睡莲与水面的相交 | `Art/Surfaces.md#1.188 莲隙 · 南院睡莲水线` `Tools/lianxi_import.py` `Prep/UE59/test_lianxi.py` | 内部 |
 | 植被 植被层次 草叶 蒲草 花草 量泉池 | 分辨程序植被轮廓、密度和近景细节 | `Art/GardenLife.md#1.189 蒲纹 · 量泉池边的蒲草` `Source/JinCi/GardenLife.cpp` `Prep/UE59/test_garden.py` | 内部 |
+| 映渠 第二渠墨痕 半浊水色 | 五道逆流墨痕、树影与沉积物 | `Art/Surfaces.md#1.301 映渠 · 第二渠的树影和石灯` `Tools/quchi_water.py` `Content/Yingqu/M_YingquWater.uasset` | 内部 |
+| 第二渠两岸草叶 石缝草丛 | 调整草丛间距、叶脊弯曲方向、枯叶与嫩叶层次 | `Source/JinCi/GardenLife.cpp` `Art/Surfaces.md#1.301 映渠 · 第二渠的树影和石灯` | 内部 |
+| 绕过渠间灯座 两渠间回中 | 第一渠与第二渠间按视角绕开灯座后回到石道 | `Source/JinCi/Shequ.h` `Source/JinCi/FirstSteps.cpp` `Prep/UE59/test_shequ.cpp` | 内部 |
+| 第二渠复测 映渠计时 九路过渠 | 比较第二渠实机、石灯绕行和不截图的帧耗 | `Tools/yingqu_study.sh` `Tools/yingqu_check.py` | 内部 |
+| 渠水 第一渠墨痕 浅渠岸边反光 | 核对两道逆流墨痕、斜波、水下碎石与石岸交接 | `Art/Surfaces.md#1.300 渠水 · 第一渠水色与拓印后的去路` `Tools/quchi_water.py` `Content/Quchi/M_QuchiWater.uasset` | 内部 |
+| 绕开渠尺 第一渠重试 略过拓印 | 检查拓印后绕行、略过时双向指引、退回原岸与读档 | `Source/JinCi/FirstSteps.cpp` `Source/JinCi/TempleWalk.cpp` `Source/JinCi/ArchiveRoute.cpp` | 内部 |
+| 第一渠复测 水痕对照 渠水计时 | 同机位检查水面、两次进程的手动及自动档恢复和帧耗 | `Tools/quchi_study.sh` `Tools/quchi_check.py` | 内部 |
 | 余湿 浅渠湿印 山门湿脚印 浅渠鞋印 | 核对三渠沾水、主路投影范围与干燥时间 | `Art/Surfaces.md#1.212 余湿 · 山门石道` `Source/JinCi/Shiyin.h` `Source/JinCi/Shiyin.cpp` | 内部 |
 | 渠间指路 两渠之间 余湿复测 | 检查上岸提示结束后方位、折返、渠尺优先级与七段同机位对照 | `Source/JinCi/FirstSteps.cpp` `Tools/shequ_study.sh` `Tools/shequ_check.py` | 内部 |
 | 履波 浅渠脚步 浅渠波源 靴底落水 | 核对浅渠的踝膝水线、触水位置、波幅和声音源 | `Art/Surfaces.md#1.211 履波 · 浅渠落脚` `Source/JinCi/PilgrimVisual.cpp` `Source/JinCi/TempleWalk.cpp` | 内部 |
@@ -271,6 +278,8 @@
 | 阶荫 根床接触阴影 院门铺地 | 核对四处根床分布、土丘中心与遮罩 | `Art/Surfaces.md#1.293 阶荫 · 院门铺地与金环指引` `Tools/qingjie_mask.py` `Source/JinCi/GardenLife.cpp` | 内部 |
 | 阶荫导入 地坪湿痕 | 核对新遮罩、地坪采样和导入 | `Tools/jieyin_import.py` `Content/Jieyin/M_JieyinCourt.uasset` `Content/Jieyin/T_JieyinGround.uasset` | 内部 |
 | 金环转身 侧院回望 | 检查转身时的金环方向提示和按键恢复 | `Source/JinCi/FirstSteps.cpp` `Source/JinCi/Guihuan.h` `Tools/guihuan_check.py` | 内部 |
+| 引尺 山门材质预载 石道提前加载 | 核对直接进庭院后首次回山门的铺地、石灯与切换耗时 | `Art/Detail.md#1.299 引尺 · 过山门找渠尺` `Source/JinCi/FirstSteps.cpp` `Tools/yingcui_check.py` | 内部 |
+| 第一把渠尺 穿山门寻渠尺 门洞中央 | 从山门按镜头方向穿过两排门柱，斜向接近渠尺并按 E 拓印 | `Source/JinCi/FirstSteps.cpp` `Tools/yingcui_study.sh` `Tools/yingcui_check.py` | 内部 |
 | 迎翠 山门树冠 山门石灯 | 核对庭院转入山门时树冠、铺地及石灯的材质准备 | `Art/Detail.md#1.298 迎翠 · 山门切换与旅程册` `Source/JinCi/Court.cpp` `Source/JinCi/TempleWalk.cpp` | 内部 |
 | 旅程册快捷键 手动读档 空位提示 | 检查 M 与 F8 读取手动档、F9 恢复和空位输入 | `Source/JinCi/Expedition.cpp` `Source/JinCi/ArchiveRoute.cpp` `Tools/yingcui_check.py` | 内部 |
 | 迎翠复测 山门切换计时 | 运行同机位切换、无截图计时、标题和隔离的跨进程存档测试 | `Tools/yingcui_study.sh` `Tools/yingcui_check.py` | 内部 |

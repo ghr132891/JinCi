@@ -2,6 +2,86 @@
 
 打开 `/Game/Maps/L_JinCi_Surface`。在内容浏览器的 `Courtyard` 下查看 Geometry、Materials、Textures。材质和贴图均已存入 UE 资源包，试玩不需要 Blender、Python 或 Saved 中的缓存。原始白盒、第一版建筑地图和展示用 .blend 与 .glb 保持原样。
 
+## 1.301 映渠 · 第二渠的树影和石灯
+
+沿山门石道走向第二渠，远处先看见水色和墨痕，靠近岸边才看清水下的卵石。沿用[晋祠水系与石砾的参考](#1166-澄砾--山门浅渠的水下石砾)，将第二渠处理成第一渠清水与第三渠浑水之间的过渡。三渠的清浊顺序与五道墨痕属于剧情设计。
+
+[第二渠材质](../Content/Yingqu/M_YingquWater.uasset)从 `M_ShequWater` 派生。两组斜波错开，水下沉积色随水深过渡，树影和岸石的反光随波面变化。五道逆流墨痕保留原来的位置区间，墨丝交替向两侧分岔，边缘逐渐散开。继续使用原有六处贴图采样、靴边水线和三次落脚的波源。[关卡](../Source/JinCi/TempleWalk.cpp)只在第二渠加载新材质，缺失时回退到涉渠材质。[打包配置](../Config/DefaultGame.ini)已加入目录，尚未实测打包版。
+
+[两岸植被](../Source/JinCi/GardenLife.cpp)保留原有的 32 处石缝草丛，改成高低相间的小群落，两边错开。嫩叶竖起，宽叶向外弯曲，枯叶偏暖。沿用原有叶脊网格和风动权重，中央石道保持畅通。三渠石缝地被合计仍为 96 个种植点、132 丛草、144 颗碎石、130176 个三角形。
+
+### 灯座旁的回中提示
+
+旧版从第一渠两端沿石道外缘向前，可能正好顶在石灯底座上。现在[路标](../Source/JinCi/FirstSteps.cpp)根据[角色相对灯座的位置](../Source/JinCi/Shequ.h)和镜头朝向给出键盘提示。人在灯外侧时先纵向绕开灯座，再横移回中。离中线超过 4.4 米时触发，回到 1.15 米内解除，避免斜视时反复切换按键。保留碰撞和移动控制，方向状态不写入存档。
+
+### 第二渠复测
+
+UE 5.9 Mac Development，关闭编辑器后在工程根目录运行。材质随工程提供，下面的命令只读核对。首次创建缺失的副本时才给[生成脚本](../Tools/quchi_water.py)加 `-JinCiYingquApply`。
+
+```sh
+E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+  -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail \
+  -run=pythonscript -script="$PWD/Tools/quchi_water.py" -JinCiYingqu \
+  -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+bash Tools/jinci.sh build
+tag="Yingqu$(date +%Y%m%d%H%M%S)"
+for mode in keys views timing; do
+    bash Tools/yingqu_study.sh "${tag}_$mode" "$mode" || break
+    python3 -B Tools/yingqu_check.py "Saved/Yingqu/${tag}_$mode" "$mode" || break
+done
+```
+
+[复测脚本](../Tools/yingqu_study.sh)在精细地图上使用独立用户目录。对照组加 `-JinCiOldYingqu` 恢复第二渠原有材质、草丛和提示。[检查脚本](../Tools/yingqu_check.py)用 NumPy 和 Pillow 核对跳跃、涉水两条路线及 17 张同机位画面，计时另开四次进程并关闭截图。
+
+九种模拟键盘起步均走到对岸。旧版左右两次直行会停在灯座前，新版两次过水时离中线最多 30.3 厘米。四种斜视的回中提示各出现一次，沿中线直行的 142 次位置和提示记录与旧版一致。
+
+四次关闭截图的同路线测试采用旧、新、新、旧的顺序，跃过和涉水分别取 60 帧。1400 × 850 下，旧版越渠镜头的 GPU 帧耗第 95 百分位为 18.71 和 18.91 毫秒，新版为 19.85 和 19.15 毫秒。涉水近景的同一指标都在 11.53 到 11.97 毫秒间。四次近景最慢的一帧都在第 401 帧，此时角色刚到岸边，尚未入水。整帧耗时约 36 毫秒，渲染线程记录为 44 到 45 毫秒，GPU 约 11 毫秒。各线程可并行，具体等待原因有待进一步定位。数据来自固定步进的开发版，不能据此推断打包版帧率。
+
+## 1.300 渠水 · 第一渠水色与拓印后的去路
+
+从山门穿过门洞，第一把渠尺在石道左侧。原先从玩家视角俯看，清水里两道逆流墨痕连成很深的黑条，岸边有一条宽度几乎不变的暗带，清晰的斜波只出现在远离石道的位置。沿用[澄砾的晋祠水系取景和水下卵石依据](#1166-澄砾--山门浅渠的水下石砾)，逆流墨痕属于剧情线索。
+
+[新材质](../Content/Quchi/M_QuchiWater.uasset)从第一渠原来的 `M_ShequFanWater` 复制而来。[生成脚本](../Tools/quchi_water.py)保留六份贴图、第一渠漂叶、三次落脚的波源和靴边水线，调整四处着色代码。
+
+- 把斜向水波延伸到玩家走过的中段，岸边加入受回流影响的细波。远处细节按像素覆盖范围淡出。
+- 保留两道墨痕各自的中心和逆流速度，让细丝随涡流摆动，尾端逐渐消散，水面反光仍可穿过较深的墨色。
+- 结合沉积物、碎石颜色和水面斜率，调整水下坡脚的浅色散射、岸边阴影与细碎反光。
+
+[关卡](../Source/JinCi/TempleWalk.cpp)只将新材质接到第一渠。第二渠和第三渠仍分别用 `M_ShequWater` 和 `M_MohuiWater`。保留原始水面、渠岸几何、碰撞和拾取范围。缺少新材质时第一渠回退到涉渠版本。[打包配置](../Config/DefaultGame.ini)已加入新目录，尚未验证打包后的运行表现。
+
+### 过渠与折返
+
+[路标提示](../Source/JinCi/FirstSteps.cpp)在拓下第一张水痕后，先按视角提示横移绕过尺座，留出转弯空间再进入浅渠。未拓印就涉水时，过渠反馈结束后同时显示去第二渠和回渠尺的方向，避免把折返当成必走步骤。尝试涉水但退回出发岸时，按当前视角给出重新过第一渠的按键。[读档复测](../Source/JinCi/ArchiveRoute.cpp)从隔离存档恢复后，走过第三、第二渠，在第一渠下水又退回原岸，再试一次回到山门一侧。
+
+### 第一渠复测
+
+在 UE 5.9 Mac Development 工程根目录关闭编辑器后执行。Python 检查使用 NumPy 和 Pillow。材质已随工程保存，命令默认只读核验。首次创建缺失的副本时加 `-JinCiQuchiApply`。不能覆盖已有资产。
+
+```sh
+E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+  -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail \
+  -run=pythonscript -script="$PWD/Tools/quchi_water.py" \
+  -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+bash Tools/jinci.sh build
+tag="Quchi$(date +%Y%m%d%H%M%S)"
+for mode in keys views timing; do
+    bash Tools/quchi_study.sh "${tag}_$mode" "$mode" || break
+    python3 -B Tools/quchi_check.py "Saved/Quchi/${tag}_$mode" "$mode" || break
+done
+```
+
+[复测脚本](../Tools/quchi_study.sh)沿用精细地图和原有涉渠路线。对照进程加 `-JinCiOldQuchi` 回到引尺阶段的水面与过渠提示。[验收](../Tools/quchi_check.py)分别比较 1400 × 850 玩家画面和缓行近景、关闭截图的帧耗，以及四种视角的模拟键鼠拓印和两个进程的存档恢复。两种渲染路线都采用固定 30 帧步进，关闭异步着色器编译。
+
+### 第一渠实测
+
+四种正交视角均从山门按键移动，在第一把渠尺按 E 拓印。第 155 次更新开始绕开尺座，第 165 次更新转向第一渠，第 180 次更新涉水，第 190 次更新收到上岸提示。未拓印的路线在上岸反馈结束后显示“W 去第二渠 · S 回渠尺”。读档折返走完 1660 次更新，保留两张拓片、三次教学进度和 100 点生命。
+
+第一渠的画面在相同位置、相同相机朝向下取样，以 0 至 255 的 RGB 平均值比较。第 48 帧，近岸暗带的平均亮度由 47.8 变为 55.7。第 62 帧，两道墨痕区域的亮度第 5 百分位由 18.7 分别变为 36.3 和 34.3，与各自中位数仍相差 9.7 和 11.3。第 191 帧近景核对靴边水线、落脚环波与水下墨痕。
+
+关闭截图，按旧、新、新、旧各走一遍，取每轮玩家视角和缓行近景各 60 帧。GPU 耗时中位数依次为 14.05、14.60、14.14、14.21 毫秒，帧时间第 95 百分位为 18.12、18.19、18.24、18.12 毫秒。本机部分帧超过 16.67 毫秒，尚未稳定达到每秒 60 帧。
+
 ## 1.293 阶荫 · 院门铺地与金环指引
 
 在精细地图中从南北院穿过灯笼下方，沿石道走回中轴。在东池石灯后向两侧看，检查砾石与石板交接的阴影、湿痕和石缝。沿用[晋祠水系与院落的取景依据](Detail.md#实景依据与关卡取舍)，土丘的数量和位置取自关卡内的种植带。

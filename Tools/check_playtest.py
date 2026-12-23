@@ -166,10 +166,25 @@ def inspect_qupan(name, text, *, active=None):
     return 4*6942
 
 
-def inspect_mohui(name, text, *, active=True):
+def first_ford(text, quchi=None):
+    # Historical route logs predate the new graph. Live acceptance explicitly
+    # pins the requested version and must reject the fallback when enabled.
+    if quchi is None:
+        quchi = 'marks=2 material=M_QuchiWater' in text
+    return 'M_QuchiWater' if quchi else 'M_ShequFanWater'
+
+
+def inspect_mohui(name, text, *, active=True, quchi=None, yingqu=None):
     builds = text.count('JC_TEMPLE_WALK pieces=')
     third = 'M_MohuiWater' if active else 'M_ShequWater'
-    expected = ['-27900 marks=2 material=M_ShequFanWater', '-26400 marks=5 material=M_ShequWater',
+    require(not quchi or (active and '-JinCiOldQuchi' not in text), f'{name} 第一渠版本错误')
+    if yingqu is None:
+        yingqu = 'marks=5 material=M_YingquWater' in text
+    if yingqu:
+        require(active and '-JinCiOldYingqu' not in text and first_ford(text,quchi)=='M_QuchiWater',
+                f'{name} 第二渠版本错误')
+    second = 'M_YingquWater' if yingqu else 'M_ShequWater'
+    expected = [f'-27900 marks=2 material={first_ford(text, quchi)}', f'-26400 marks=5 material={second}',
                 f'-24900 marks=9 material={third}']
     require(builds and ('-JinCiOldMohui' in text) != active and
             re.findall(r'JC_MOHUI x=([^\r\n]+)', text) == expected*builds,
@@ -779,7 +794,7 @@ def inspect_channels(name, text, *, quying=False, chengli=False, piaoxing=False,
             f"{name} 三道浅渠、墨迹数量或水面材质异常")
     leaves = re.findall(r"JC_PIAOXING [^\r\n]+", text)
     require(not huilan or piaoxing, f"{name} 第一渠回澜缺少漂叶")
-    water = "M_ShequFanWater" if shequ else "M_HuilanWater" if huilan else "M_PiaoxingWater"
+    water = first_ford(text) if shequ else "M_HuilanWater" if huilan else "M_PiaoxingWater"
     stamp = f"JC_PIAOXING channel=-27900 vertices=468 triangles=600 water={water} leaf=M_PiaoxingLeaf collision=0"
     require((not piaoxing or chengli) and leaves == ([stamp]*count if piaoxing else []),
             f"{name} 第一渠漂叶、水纹或碰撞状态异常")
@@ -1782,7 +1797,7 @@ def main(*, scene_only=False, yinlin=False):
         inspect_shilu(name, log, beds=True)
         inspect_baiyi(name, log)
         inspect_shixia(name, log)
-        inspect_mohui(name, log)
+        inspect_mohui(name, log, quchi=True, yingqu=True)
         inspect_qupan(name, log, active=True)
         inspect_taimu(name, log)
         inspect_tongxiu(name, log)

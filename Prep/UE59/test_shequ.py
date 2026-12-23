@@ -1,4 +1,4 @@
-"""Check the actual shader variants and ensure both are included in cook."""
+"""Check the actual shader variants and ensure all are included in cook."""
 import ast
 from pathlib import Path
 import unittest
@@ -13,9 +13,16 @@ class FordMaterial(unittest.TestCase):
                and isinstance(n.targets[0],ast.Name) and n.targets[0].id=='wake']
         config=(ROOT/'Config/DefaultGame.ini').read_text().splitlines()
         runtime=(ROOT/'Source/JinCi/TempleWalk.cpp').read_text()
-        for folder,name in [('Piaoxing','M_ShequFanWater'),('Chengli','M_ShequWater'),('Mohui','M_MohuiWater')]:
+        for folder,name in [('Piaoxing','M_ShequFanWater'),('Chengli','M_ShequWater'),('Mohui','M_MohuiWater'),
+                            ('Quchi','M_QuchiWater'),('Yingqu','M_YingquWater')]:
             package=(ROOT/'Content'/folder/(name+'.uasset')).read_bytes()
             for item in (wake,'slope+=Ford.xy','Ford.z+reflected','StepA','StepB','StepC','BootL','BootR'):
                 self.assertIn(item.encode(),package)
+            if folder=='Yingqu':
+                for marker in ('float returnSlope=','float plume=','glints+glimmer','float contact=.56'):
+                    self.assertIn(marker.encode(),package)
+            if folder=='Quchi':
+                for marker in ('slope+=central','float plume=','glints+glimmer','float contact=.56'):
+                    self.assertIn(marker.encode(),package)
             self.assertIn(f'/Game/{folder}/{name}.{name}',runtime)
             self.assertIn(f'+DirectoriesToAlwaysCook=(Path="/Game/{folder}")',config)

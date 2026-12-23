@@ -5,6 +5,24 @@ using JinCi::FShequ;
 
 int main()
 {
+    using Line=FShequ::Line;
+    for (double y:{-1.,1.})
+    {
+        int sign=0;
+        assert(FShequ::Align(-27740,y*400,sign)==Line::Free);
+        assert(FShequ::Align(-27740,y*603,sign)==Line::In);
+        assert(FShequ::Align(-27640,y*400,sign)==Line::In);
+        assert(FShequ::Align(-27600,y*115,sign)==Line::Free && sign==0);
+        assert(FShequ::Align(-27500,y*600,sign)==Line::In);
+        assert(FShequ::Align(-26520,y*300,sign)==Line::Free && sign==0);
+        assert(FShequ::Causeway(-27780,y*603)==Line::Free);
+        assert(FShequ::Causeway(-27740,y*603)==Line::In);
+        assert(FShequ::Causeway(-27540,y*803)==Line::Back);
+        assert(FShequ::Causeway(-27530,y*803)==Line::Ahead);
+        assert(FShequ::Causeway(-27405,y*803)==Line::In);
+        assert(FShequ::Causeway(-27530,y*440)==Line::Free);
+        assert(FShequ::Causeway(-26520,y*600)==Line::Free);
+    }
     for (int fps:{30,60,120,144})
         for (int dir:{-1,1})
             for (bool slow:{false,true})

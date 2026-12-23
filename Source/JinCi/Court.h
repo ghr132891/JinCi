@@ -41,6 +41,9 @@ public:
     AJinCiMode();
     virtual void InitGame(const FString& MapName,const FString& Options,FString& ErrorMessage) override;
     TSharedPtr<struct FStreamableHandle> TakeApproachAssets();
+#if WITH_EDITOR && PLATFORM_MAC
+    void PrepareApproachFinishes();
+#endif
 private:
     TSharedPtr<FStreamableHandle> ApproachAssets;
     double ApproachStart=0.;

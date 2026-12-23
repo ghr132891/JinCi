@@ -44,6 +44,32 @@ def image(path):
     return rgb
 
 
+def approach(root):
+    log=read(root/'Ruler/log.txt')
+    require('-JinCiYinchiKeys' in log and 'JC_YINCHI_END routes=6' in log and
+            'JC_SAVE ' not in log and 'JC_LOAD ' not in log,'wrong ruler route')
+    cases=((0,0,'W'),(90,0,'A'),(180,0,'S'),(270,0,'D'),(21,360,'A'),(-63,-360,'S+D'))
+    for run,(angle,offset,key) in enumerate(cases):
+        rows=re.findall(rf'JC_YINCHI_ROUTE run={run} step=(\d+) x=([-\d.]+) y=([-\d.]+) '
+                        r'yaw=([-\d.]+) near=(\d) page=(\d) count=(\d) cue=([^\r\n]*)',log)
+        require([int(r[0]) for r in rows]==list(range(32,240)),'incomplete gauge trace')
+        start=rows[0]
+        require(abs(float(start[1])+30400)<5 and abs(float(start[2])-offset)<5 and
+                abs((float(start[3])-angle+180)%360-180)<1 and
+                start[-1].endswith('按 '+key),'wrong entrance key '+key)
+        require(any(-29500<float(r[1])< -29100 and abs(float(r[2]))<350 for r in rows),
+                'missed gate')
+        require(any('米' in r[-1] and '按 ' in r[-1] for r in rows),'no rubbing direction')
+        require(any(r[4:7]==('1','0','0') and '拓下' in r[-1] for r in rows),'not in reach')
+        counts=[int(r[6]) for r in rows]
+        require(counts==sorted(counts) and counts[-1]==1 and counts[0]==0 and
+                all(r[5]==r[6] for r in rows),'wrong or repeated page')
+        keys=[r[-1].split('按 ')[-1] for r in rows if '按 ' in r[-1]]
+        switches=sum(a!=b for a,b in zip(keys,keys[1:]))
+        print('yaw',angle,'gate',key,'rubbing at step',rows[counts.index(1)][0],'changes',switches)
+        require(switches<=(3 if not offset else 10),'unstable entrance cue')
+
+
 def samples(folder):
     import numpy as np
     # The fixed transition camera still has a fade at age seven. Track the
@@ -61,7 +87,18 @@ def samples(folder):
 def replay(root,name,mode):
     folder=root/name
     log=read(folder/'log.txt')
-    old='Base' in name
+    compare=mode in ('lead','gate')
+    old='Base' in name and not compare
+    require(('-JinCiOldYinchi' in log)==(compare and 'Base' in name),name+' wrong comparison')
+    if compare:
+        mode='timing' if mode=='lead' else 'views'
+        require(('JC_YINCHI requested=' in log)==('New' in name),name+' wrong warmup')
+        if 'New' in name:
+            require('JC_YINCHI requested=5 completed=5' in log and 'JC_YINCHI finishes=5' in log,
+                    name+' missing gate finishes')
+        pose=float(re.search(r'JC_ENTRY pose_ms=([\d.]+) ready=1',log)[1])
+        interval=float(re.search(r'JC_ENTRY tick=0 interval_ms=([\d.]+)',log)[1])
+        print(name,'pose / after pose (ms)',pose,round(interval-pose,3))
     require(('-JinCiOldYingcui' in log)==old and '-JinCiChuguangProbe' in log and
             'JC_APPROACH ready=1 visit=0' in log and '-fps=30' in log and
             not re.search(r'JC_SAVE |JC_LOAD |: Warning: Failed to load /Game/',log),name+' wrong run')
@@ -89,6 +126,8 @@ def replay(root,name,mode):
             ('-JinCiYingcuiTime' in log)==(mode=='timing'),name+' wrong approach')
     states=re.findall(r'JC_YINGCUI_VIEW age=(\d+) canopy=(\d) leaf=(\d) road=(\d) court=(\d) meshes=(\d+)',log)
     require([int(row[0]) for row in states]==list(range(22)),name+' incomplete material samples')
+    if compare and not old and 'New' in name:
+        require(states[0][1:5]==('1','1','1','1'),name+' unfinished gate at switch')
     ticks=re.findall(r'JC_ENTRY tick=(-?\d+) interval_ms=([\d.]+)',log)
     require([int(i) for i,_ in ticks]==list(range(-10,21)),name+' incomplete timings')
     print(name,requests,'first four intervals (ms)',[float(t) for _,t in ticks[10:14]],
@@ -111,15 +150,17 @@ def replay(root,name,mode):
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('root',type=Path)
-    parser.add_argument('mode',choices=('views','timing','title','books'))
+    parser.add_argument('mode',choices=('views','timing','title','books','lead','gate','ruler'))
     args=parser.parse_args()
-    if args.mode=='books':
+    if args.mode=='ruler':
+        approach(args.root)
+    elif args.mode=='books':
         books(args.root)
     elif args.mode=='title':
         a,b=[replay(args.root,name,'title') for name in ('TitleBase01','TitleNew01')]
         require(abs(a-b).mean()<6,'title camera or settled appearance changed')
     else:
-        prefix='Time' if args.mode=='timing' else 'Gate'
+        prefix='Time' if args.mode in ('timing','lead') else 'Gate'
         for suffix in ('Base01','New01','New02','Base02'):
             replay(args.root,prefix+suffix,args.mode)
     print('PASS',args.mode)

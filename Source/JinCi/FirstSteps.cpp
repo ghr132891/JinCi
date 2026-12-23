@@ -7,6 +7,7 @@
 #include "Engine/World.h"
 #include "Engine/AssetManager.h"
 #include "Engine/StreamableManager.h"
+#include "Materials/MaterialInterface.h"
 #include "GardenEdition.h"
 #include "Quanan.h"
 #include "Guihuan.h"
@@ -60,14 +61,57 @@ void AJinCiMode::InitGame(const FString& MapName,const FString& Options,FString&
 #endif
 }
 
+#if WITH_EDITOR && PLATFORM_MAC
+// Only direct starts lack the journey menu lead time. Keep the five
+// finishes alive until Build takes the handle. Never wait for it there.
+void AJinCiMode::PrepareApproachFinishes()
+{
+    if (ApproachAssets || !UAssetManager::IsInitialized() || GIsEditor ||
+        !FApp::CanEverRender() || IsRunningCommandlet()) return;
+    TArray<FSoftObjectPath> Paths;
+    for (const TCHAR* Path:{
+        TEXT("/Game/Qingjie/M_QingjieRoad.M_QingjieRoad"),
+        TEXT("/Game/Jieyin/M_JieyinCourt.M_JieyinCourt"),
+        TEXT("/Game/Quandeng/M_QuandengStone.M_QuandengStone"),
+        TEXT("/Game/Quandeng/M_QuandengPaper.M_QuandengPaper"),
+        TEXT("/Game/Quandeng/M_QuandengBronze.M_QuandengBronze")})
+        Paths.Emplace(Path);
+    ApproachStart=FPlatformTime::Seconds();
+    ApproachAssets=UAssetManager::GetStreamableManager().RequestAsyncLoad(MoveTemp(Paths),
+        FStreamableDelegateWithHandle::CreateLambda([](TSharedPtr<FStreamableHandle> Handle)
+        {
+            if (!Handle || !Handle->IsActive()) return;
+            TArray<UMaterialInterface*> Finishes;
+            Handle->GetLoadedAssets(Finishes);
+            int Queued=0;
+            const double Begin=FPlatformTime::Seconds();
+            for (auto* Finish:Finishes)
+                if (Finish && !Finish->IsComplete() && !Finish->IsCompiling())
+                {
+                    Finish->CacheShaders(EMaterialShaderPrecompileMode::Background);
+                    ++Queued;
+                }
+            UE_LOG(LogTemp,Display,TEXT("JC_YINCHI finishes=%d queued=%d ms=%.3f"),
+                Finishes.Num(),Queued,(FPlatformTime::Seconds()-Begin)*1000.);
+        }));
+}
+#endif
+
 TSharedPtr<FStreamableHandle> AJinCiMode::TakeApproachAssets()
 {
     if (ApproachAssets)
     {
         int32 Completed=0,Requested=0;
         ApproachAssets->GetLoadedCount(Completed,Requested);
-        UE_LOG(LogTemp,Display,TEXT("JC_SHOUJING requested=%d completed=%d lead_ms=%.3f"),
-            Requested,Completed,(FPlatformTime::Seconds()-ApproachStart)*1000.);
+        const double Lead=(FPlatformTime::Seconds()-ApproachStart)*1000.;
+        if (FParse::Param(FCommandLine::Get(),TEXT("JinCiShoujingWarm")))
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_SHOUJING requested=%d completed=%d lead_ms=%.3f"),Requested,Completed,Lead);
+        }
+        else
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_YINCHI requested=%d completed=%d lead_ms=%.3f"),Requested,Completed,Lead);
+        }
     }
     return MoveTemp(ApproachAssets);
 }
@@ -531,6 +575,19 @@ FString ACourtRunner::ApproachGoal() const
     if (const TCHAR* Hint=YardHint(false)) return Hint;
     if (WalkIn && WalkIn->HasChannels() && !Pad.UsingPad)
     {
+        if (JinCiGarden::Variant().Yingqu && GetCharacterMovement()->IsMovingOnGround())
+        {
+            using Line=FShequ::Line;
+            const auto Path=FShequ::Align(At.X,At.Y,WalkIn->CanalSide);
+            if (Path!=Line::Free)
+            {
+                const bool Inward=Path==Line::In;
+                const double Bias=FMath::Abs(At.Y)<650. ? .4 : 0.;
+                const int K=FInkReading::Bearing(Inward ? Bias : Path==Line::Back ? -1. : 1.,
+                    Inward ? (At.Y>0. ? -1. : 1.) : 0.,GetControlRotation().Yaw);
+                return FString::Printf(TEXT("%s  ·  按 %s"),Inward ? TEXT("回石道去第二渠") : TEXT("先绕开石灯"),Keys[K]);
+            }
+        }
         const auto Guide=WalkIn->CrossingHint(At,GetControlRotation().Yaw);
         if (!Guide.IsEmpty() && NearPage()!=0) return Guide;
     }
@@ -538,13 +595,51 @@ FString ACourtRunner::ApproachGoal() const
     {
         const auto To=River::Pages[0]-At;
         const bool Clear=Intro.Epilogue(Won);
-        if (To.Size2D()<875. && (!Intro.Has(0) || (Clear && !WalkIn->Ruler.Reviewed)))
+        // An optional rubbing must not send a player back across the water
+        // without also showing the path ahead. Wet and landing cues win above.
+        if (JinCiGarden::Variant().Quchi && !Pad.UsingPad && WalkIn->HasChannels() &&
+            GetCharacterMovement()->IsMovingOnGround() && FMath::Abs(At.Y)<750.)
+        {
+            const double FromWater=At.X-FShequ::Centre(0);
+            const int K=FInkReading::Bearing(1.,0.,GetControlRotation().Yaw);
+            if (!Intro.Has(0) && FromWater>120. && To.Size2D()<875.)
+                return FString::Printf(TEXT("%s 去第二渠  ·  %s 回渠尺"),Keys[K],Keys[(K+4)%8]);
+            if (Intro.Has(0) && !Intro.Has(1) && !Clear && FromWater< -120. && FromWater>= -940.)
+            {
+                // The solid gauge foot spans Y -623 to -549. Leave room
+                // for the capsule and for its turn after releasing E.
+                if (At.X< -28020. && At.Y< -440. && At.Y> -670.)
+                {
+                    const int Side=FInkReading::Bearing(0.,At.Y< -586. ? -1. : 1.,GetControlRotation().Yaw);
+                    return FString::Printf(TEXT("按 %s 绕开渠尺"),Keys[Side]);
+                }
+                return FString::Printf(TEXT("按 %s 过第一渠，前往水镜台"),Keys[K]);
+            }
+        }
+        // The gauge is left of the inner pillar. First clear the gate on
+        // the centre paving, then steer to the rubbing instead of the canal.
+        const bool Guide=JinCiGarden::Variant().Yinchi && !Pad.UsingPad && !Intro.Has(0) &&
+            At.Z>=3660. && At.Z<=3750. && FMath::Abs(At.Y)<1120.;
+        if (Guide && At.X< -28840.)
+        {
+            const bool Centre=WalkIn->Ruler.CentreGate(At.Y);
+            const int K=FInkReading::Bearing(Centre ? 0. : 1.,Centre ? -At.Y : 0.,GetControlRotation().Yaw);
+            return FString::Printf(TEXT("%s  ·  按 %s"),Centre ? TEXT("回到门洞中央") : TEXT("穿山门寻渠尺"),Keys[K]);
+        }
+        if ((To.Size2D()<875. || (Guide && At.X< -28300.)) &&
+            (!Intro.Has(0) || (Clear && !WalkIn->Ruler.Reviewed)))
         {
             if (NearPage()==0) return Clear ? TEXT("泉水已清，重看墨线") : TEXT("拓下渠尺的水痕");
             const int I=FInkReading::Bearing(To.X,To.Y,Controller ? Controller->GetControlRotation().Yaw : 0.);
             static const TCHAR* Direction[]={TEXT("前方"),TEXT("右前方"),TEXT("右侧"),TEXT("右后方"),
                 TEXT("后方"),TEXT("左后方"),TEXT("左侧"),TEXT("左前方")};
-            return FString::Printf(TEXT("渠尺  ·  %s %d 米"),Direction[I],FMath::Max(1,FMath::RoundToInt32(To.Size2D()/100.)));
+            const int Metres=FMath::Max(1,FMath::RoundToInt32(To.Size2D()/100.));
+            if (Guide)
+            {
+                const int K=WalkIn->Ruler.TowardsRuler(To.X,To.Y,GetControlRotation().Yaw);
+                return FString::Printf(TEXT("渠尺  ·  %s %d 米  ·  按 %s"),Direction[I],Metres,Keys[K]);
+            }
+            return FString::Printf(TEXT("渠尺  ·  %s %d 米"),Direction[I],Metres);
         }
     }
     if (At.X<-28300 && (!Intro.Has(0) || !WalkIn || !WalkIn->HasRuler())) return TEXT("循石道前行，查看渠尺");

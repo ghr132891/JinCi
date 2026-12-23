@@ -64,7 +64,8 @@ void ACourtRunner::ArchiveStep(APlayerController& PC)
         const int I=ArchiveFrame-421;
         const bool Retry=FParse::Param(FCommandLine::Get(),TEXT("JinCiMohuiCanal"));
         const bool Second=Retry && FParse::Param(FCommandLine::Get(),TEXT("JinCiQupanCanal"));
-        const int Frames=Second ? 1340 : Retry ? 790 : 616;
+        const bool First=Second && FParse::Param(FCommandLine::Get(),TEXT("JinCiQuchiCanal"));
+        const int Frames=First ? 1660 : Second ? 1340 : Retry ? 790 : 616;
         const bool Study=Second && FParse::Param(FCommandLine::Get(),TEXT("JinCiTaimuStudy"));
         const bool Turn=Study && FParse::Param(FCommandLine::Get(),TEXT("JinCiTaimuTurn"));
         const bool Render=Study && !FParse::Param(FCommandLine::Get(),TEXT("nullrhi")) &&
@@ -140,6 +141,12 @@ void ACourtRunner::ArchiveStep(APlayerController& PC)
             Hold(EKeys::S,1138,1168);
             Yaw-=90.*Pan(1172.,1190.,1199.,1220.);
             Hold(EKeys::W,1230,1310);
+            if (First)
+            {
+                Hold(EKeys::W,1339,1450);
+                Hold(EKeys::S,1450,1485);
+                Hold(EKeys::W,1510,1580);
+            }
         }
         PC.SetControlRotation(FRotator(Pitch,Yaw,0.));
         if (!WalkIn || SaveFailed || ContinueMenu || Locked>=0 || Intro.Warning>0 || Spirit.Life!=100 ||

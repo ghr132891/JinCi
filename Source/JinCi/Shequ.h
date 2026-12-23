@@ -7,6 +7,28 @@ namespace JinCi
     // Transient movement through one of the three shallow channels, in cm.
     struct FShequ
     {
+        // Between the first two fords, two 47 cm lamp plinths at
+        // (-27530, +/-603) interrupt the straight route along the bank.
+        enum class Line { Free, In, Back, Ahead };
+        static Line Causeway(double X,double Y)
+        {
+            if (X<=-27780. || X>=-26520. || std::abs(Y)<=440.) return Line::Free;
+            const double Gap=X+27530.;
+            if (std::abs(Y)>650. && std::abs(Gap)<120.)
+                return Gap<0. ? Line::Back : Line::Ahead;
+            return Line::In;
+        }
+        // An oblique view carries lateral velocity even while holding W.
+        // Finish the return before releasing the cue at the inner threshold.
+        static Line Align(double X,double Y,int& AlignSign)
+        {
+            const auto Path=Causeway(X,Y);
+            if (Path==Line::In) AlignSign=Y>0. ? 1 : -1;
+            else if (Path==Line::Free && X>-27780. && X<-26520. && AlignSign*Y>115.)
+                return Line::In;
+            else AlignSign=0;
+            return Path;
+        }
         struct Ring { double X=0.,Y=0.,Age=0.,Gain=0.; };
         struct Boot
         {

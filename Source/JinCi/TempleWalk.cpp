@@ -1041,6 +1041,14 @@ void ATempleWalk::Build()
             Ripples=true;
         }
     }
+    if (Style.Quchi && Ripples)
+    {
+        if (auto* First=LoadObject<UMaterialInterface>(nullptr,
+            TEXT("/Game/Quchi/M_QuchiWater.M_QuchiWater"),nullptr,LOAD_NoWarn))
+            DriftSurface=First;
+    }
+    auto* MiddleInk=Style.Yingqu && Ripples ? LoadObject<UMaterialInterface>(nullptr,
+        TEXT("/Game/Yingqu/M_YingquWater.M_YingquWater"),nullptr,LOAD_NoWarn) : nullptr;
     auto* ThirdInk=Style.Mohui && Ripples ? LoadObject<UMaterialInterface>(nullptr,
         TEXT("/Game/Mohui/M_MohuiWater.M_MohuiWater"),nullptr,LOAD_NoWarn) : nullptr;
     const auto* ReflectedChannel=ChannelSurface;
@@ -1065,7 +1073,9 @@ void ATempleWalk::Build()
         {
             const bool Floating=DriftSurface && Marks==2 && P.X==-27900.;
             const bool Third=Marks==9 && P.X==JinCi::FShequ::Centre(2);
-            auto* Finish=Floating ? DriftSurface : (Third && ThirdInk) ? ThirdInk : ChannelSurface;
+            const bool Second=Marks==5 && P.X==JinCi::FShequ::Centre(1);
+            auto* Finish=Floating ? DriftSurface : (Third && ThirdInk) ? ThirdInk :
+                (Second && MiddleInk) ? MiddleInk : ChannelSurface;
             if (auto* Surface=Sheet->CreateDynamicMaterialInstance(0,Finish))
             {
                 const float Load=Marks==2 ? 0.f : Marks==5 ? .49f : 1.f;
@@ -2446,6 +2456,7 @@ void ATempleWalk::UpdateTiles(FVector Position,bool Grounded,bool Moving,bool Sl
 
 void ATempleWalk::ResetRuler(bool Clear)
 {
+    CanalSide=0;
     if (!RulerMID) return;
     Ruler.Arrive(Clear);
     RefreshInk();
@@ -2589,10 +2600,11 @@ FString ATempleWalk::CrossingHint(FVector Player,double Yaw) const
             {
                 using Landing=JinCi::FShequ::Landing;
                 if (State.Result==Landing::Return && ((I==2 && JinCiGarden::Variant().Mohui) ||
-                    (I==1 && JinCiGarden::Variant().Qupan)))
+                    (I==1 && JinCiGarden::Variant().Qupan) || (I==0 && JinCiGarden::Variant().Quchi)))
                 {
                     const int K=JinCi::FInkReading::Bearing(-State.Side,0.,Yaw);
-                    return FString::Printf(TEXT("退回原岸  ·  按 %s 再过%s"),Keys[K],I==2 ? TEXT("第三渠") : TEXT("第二渠"));
+                    return FString::Printf(TEXT("退回原岸  ·  按 %s 再过%s"),Keys[K],
+                        I==2 ? TEXT("第三渠") : I==1 ? TEXT("第二渠") : TEXT("第一渠"));
                 }
                 if (State.Result==Landing::Return)
                     return State.Side<0 ? TEXT("已退回原岸  ·  过渠后前往水镜台") : TEXT("已退回原岸  ·  过渠后返回山门");

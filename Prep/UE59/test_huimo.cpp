@@ -6,6 +6,19 @@
 int main()
 {
     using namespace JinCi;
+    FInkReading guide;
+    for (double side:{-1.,1.})
+    {
+        assert(!guide.CentreGate(side*175.));
+        assert(guide.CentreGate(side*225.));
+        assert(guide.CentreGate(side*155.));
+        assert(!guide.CentreGate(side*15.));
+    }
+    assert(guide.TowardsRuler(750,-490,0)==7);
+    assert(guide.TowardsRuler(300,-120,0)==7);
+    assert(guide.TowardsRuler(300,-120,180)==4);
+    guide.Arrive(false);
+    assert(guide.ApproachKey<0 && !guide.AlignSide);
     for (int hz:{30,60,120,144})
     {
         FInkReading ink;

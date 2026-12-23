@@ -12,9 +12,36 @@ namespace JinCi
         double Time=-1.;
         bool Clean=false,Reviewed=false;
         static constexpr double Duration=2.1;
+        int AlignSide=0, ApproachKey=-1;
+
+        // A narrow dead band makes an oblique camera alternate keys every
+        // few steps. Finish a correction before asking for forward motion.
+        bool CentreGate(double Y)
+        {
+            ApproachKey=-1;
+            if (AlignSide*Y<35.) AlignSide=0;
+            if (std::abs(Y)>215.) AlignSide=Y>0. ? 1 : -1;
+            return AlignSide!=0;
+        }
+        int TowardsRuler(double DX,double DY,double Yaw)
+        {
+            AlignSide=0;
+            if (ApproachKey>=0)
+            {
+                const double Angle=(Yaw+45.*ApproachKey)*.017453292519943295;
+                const double X=std::cos(Angle),Y=std::sin(Angle);
+                const double Forward=DX*X+DY*Y,Miss=std::abs(DX*Y-DY*X);
+                // Stay on an inward heading if it will enter the 175 cm
+                // interaction radius, leaving room for movement smoothing.
+                if (Forward>0. && (Miss<135. || Miss<Forward*.62)) return ApproachKey;
+            }
+            return ApproachKey=Bearing(DX,DY,Yaw);
+        }
 
         void Arrive(bool Clear)
         {
+            AlignSide=0;
+            ApproachKey=-1;
             Lens={};
             Time=-1.;
             Clean=Clear;

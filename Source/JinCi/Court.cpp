@@ -2016,6 +2016,8 @@ void ACourtRunner::BeginPlay()
         !Depth() && JinCiGarden::Variant().Yingcui;
     if (!Testing && ((WalkIn && !Capturing) || FromCourt) && IsValid(Garden) && IsValid(NotesActor))
         Garden->PrepareGateMaterials(NotesActor->CypressMesh(),!FromCourt && !FixedView && !FastStart);
+    if (!Testing && FromCourt && JinCiGarden::Variant().Yinchi)
+        if (auto* Mode=GetWorld()->GetAuthGameMode<AJinCiMode>()) Mode->PrepareApproachFinishes();
     // Standalone frame zero can capture the sky before the first pawn tick.
     // Give completed assets one normal, time-limited update before that capture.
     // Never wait for unfinished jobs or override UE's normal recapture policy.
@@ -6126,6 +6128,54 @@ void ACourtRunner::TakeProof(float Dt)
                 FString::Printf(TEXT("Xinglu/Xinglu_%04d.png"),Shot*45+(Step-30)/2),false,false);
         return;
     }
+    static const bool YingquKeys=FParse::Param(FCommandLine::Get(),TEXT("JinCiYingquKeys"));
+    if (YingquKeys)
+    {
+        auto* PC=CastChecked<APlayerController>(Controller);
+        struct Start { double X,Y,Yaw; };
+        constexpr Start Starts[]={{-27740,603,0},{-27740,-603,90},{-27530,833,0},
+            {-27530,-833,180},{-27740,603,20},{-27740,-603,-20},{-27740,0,0},
+            {-27740,603,-20},{-27740,-603,20}};
+        const int Frame=TestInput++,Run=Frame/172,Step=Frame%172;
+        if (Run>=UE_ARRAY_COUNT(Starts))
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_YINGQU_END routes=%d"),int(UE_ARRAY_COUNT(Starts)));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        if (!Frame)
+        {
+            ReturnToStart(true);
+            OpenApproach(false);
+            Intro.Note(0);
+        }
+        if (!Step)
+        {
+            GetCharacterMovement()->StopMovementImmediately();
+            const auto& From=Starts[Run];
+            SetActorLocationAndRotation({From.X,From.Y,3695},FRotator(0.,From.Yaw,0.),
+                false,nullptr,ETeleportType::TeleportPhysics);
+            PC->SetControlRotation(FRotator(-16.,From.Yaw,0.));
+        }
+        if (Step<30) return;
+        Controls(*PC,Dt);
+        const auto At=GetActorLocation();
+        const FString Goal=ApproachGoal();
+        const bool Along=Goal.Contains(TEXT("去第二渠")) || Goal.Contains(TEXT("先绕开石灯"));
+        const FString Key=Goal.Contains(TEXT("按 ")) ? Goal.RightChop(Goal.Find(TEXT("按 "))+2) :
+            Goal.Left(Goal.Find(TEXT(" "))>=0 ? Goal.Find(TEXT(" ")) : 0);
+        auto Hold=[&](FKey K,const TCHAR* Symbol)
+        {
+            const bool Down=Step<147 && (Along ? Key.Contains(Symbol) :
+                K==(Run==1 ? EKeys::A : Run==3 ? EKeys::S : EKeys::W));
+            if (PC->IsInputKeyDown(K)!=Down)
+                PC->InputKey(FInputKeyEventArgs::CreateSimulated(K,Down ? IE_Pressed : IE_Released,Down ? 1.f : 0.f));
+        };
+        Hold(EKeys::W,TEXT("W")); Hold(EKeys::S,TEXT("S")); Hold(EKeys::A,TEXT("A")); Hold(EKeys::D,TEXT("D"));
+        UE_LOG(LogTemp,Display,TEXT("JC_YINGQU_RUN route=%d step=%d x=%.2f y=%.2f z=%.2f wet=%d exit=%d pages=%d goal=%s"),
+            Run,Step,At.X,At.Y,At.Z,int(WalkIn->ChannelAt(1).Wet),WalkIn->ChannelAt(1).Exit,Intro.Count(),*Goal);
+        return;
+    }
     static const bool ShequStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiShequStudy"));
     if (ShequStudy)
     {
@@ -6140,6 +6190,35 @@ void ACourtRunner::TakeProof(float Dt)
         {
             ReturnToStart(true);
             OpenApproach(false);
+        }
+        static const bool YingquViews=FParse::Param(FCommandLine::Get(),TEXT("JinCiYingquViews"));
+        if (YingquViews)
+        {
+            auto Capture=[&]()
+            {
+                FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                    FString::Printf(TEXT("Yingqu/Cut%d.png"),Frame+1),false,false);
+            };
+            if (Frame>=480)
+            {
+                if (Frame==480)
+                {
+                    if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+                    GetCharacterMovement()->StopMovementImmediately();
+                    ArtCamera({-26721,581,3738},{-26386,999,3606},62);
+                }
+                if (Frame==522) ArtCamera({-26401,-636,3668},{-26550,-850,3611},55);
+                if (Frame==564) ArtCamera({-26426,1393,3688},{-26237,1320,3611},58);
+                if (Frame==518 || Frame==559 || Frame==599 || Frame==608 || Frame==617) Capture();
+                if (Frame==626)
+                {
+                    UE_LOG(LogTemp,Display,TEXT("JC_YINGQU_VIEWS count=17"));
+                    FPlatformMisc::RequestExit(false);
+                }
+                return;
+            }
+            for (int At:{110,273,283,291,296,312,331,396,401,409,418,434})
+                if (Frame+1==At) Capture();
         }
         if (Yushi && Frame>=960 && Frame<1080)
         {
@@ -6193,6 +6272,52 @@ void ACourtRunner::TakeProof(float Dt)
         const int Index=(Retreat ? 660 : Shot*90)+Step-30;
         if (!Timing && (!Lvbo || Index%2==0)) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
             FString::Printf(TEXT("Shequ/Shequ_%04d.png"),Lvbo ? Index/2 : Index),false,false);
+        return;
+    }
+    static const bool YinchiStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiYinchiKeys"));
+    if (YinchiStudy)
+    {
+        auto* PC=CastChecked<APlayerController>(Controller);
+        constexpr double Angles[]={0.,90.,180.,270.,21.,-63.};
+        const int Frame=TestInput++,Run=Frame/240,Step=Frame%240;
+        if (Run>=UE_ARRAY_COUNT(Angles))
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_YINCHI_END routes=6"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        if (!Step)
+        {
+            ReturnToStart(true);
+            OpenApproach(false);
+            PC->SetViewTarget(this);
+            if (Run>=4) SetActorLocation(GetActorLocation()+FVector(0,Run==4 ? 360. : -360.,0));
+            PC->SetControlRotation(FRotator(-9,Angles[Run],0));
+        }
+        if (Step<32) return;
+        Controls(*PC,Dt);
+        const auto At=GetActorLocation();
+        const FString Cue=ApproachGoal();
+        const bool Near=NearPage()==0;
+        const bool Cross=Run<4 && Intro.Has(0) && FParse::Param(FCommandLine::Get(),TEXT("JinCiQuchiCross"));
+        const bool Walk=Step<232 && !Intro.Has(0) && !Near;
+        auto Hold=[PC](FKey Code,bool Down)
+        {
+            if (PC->IsInputKeyDown(Code)!=Down)
+                PC->InputKey(FInputKeyEventArgs::CreateSimulated(Code,Down ? IE_Pressed : IE_Released,Down ? 1.f : 0.f));
+        };
+        const bool Continue=Cross && Step<205;
+        const bool Follow=Walk || (Continue && Cue.StartsWith(TEXT("按 ")));
+        const bool Through=Continue && !Follow;
+        Hold(EKeys::W,(Through && Run==0) || (Follow && Cue.Contains(TEXT("W"))));
+        Hold(EKeys::S,(Through && Run==2) || (Follow && Cue.Contains(TEXT("S"))));
+        Hold(EKeys::A,(Through && Run==1) || (Follow && Cue.Contains(TEXT("A"))));
+        Hold(EKeys::D,(Through && Run==3) || (Follow && Cue.Contains(TEXT("D"))));
+        Hold(EKeys::E,Near && !Intro.Has(0) && Step<232);
+        UE_LOG(LogTemp,Display,TEXT("JC_YINCHI_ROUTE run=%d step=%d x=%.1f y=%.1f yaw=%.1f near=%d page=%d count=%d cue=%s"),
+            Run,Step,At.X,At.Y,PC->GetControlRotation().Yaw,int(Near),int(Intro.Has(0)),Intro.Count(),*Cue);
+        if (Step==239 && (!Intro.Has(0) || Intro.Count()!=1))
+            UE_LOG(LogTemp,Error,TEXT("JC_FAIL gauge approach run=%d"),Run);
         return;
     }
     static const bool HuimoStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiHuimoStudy"));

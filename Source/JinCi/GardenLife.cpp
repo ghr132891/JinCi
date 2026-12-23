@@ -1310,9 +1310,25 @@ namespace JinCiGarden
                                 FVector End=Aim+Along*(Size*(.22*Fold+.09*Wave));
                                 End.Z=FMath::Max(1.,Aim.Z*(.97-.49*T+.12*Wave));
                                 if (End.SizeSquared2D()<.25) End+=Along;
-                                const double Rise=Size*(.12+.41*T+.065*Wave);
+                                double Rise=Size*(.12+.41*T+.065*Wave);
                                 const bool Keeled=Variant().Yeshao;
-                                BankBlade(Base,End,W*(.50+.08*Fold),Rise,Phase,BladeHue,
+                                auto Hue=BladeHue;
+                                double Breadth=W*(.50+.08*Fold);
+                                if (Variant().Yingqu && FMath::Abs(P.X+26400.)<190.)
+                                {
+                                    // Young upright blades and broader overhanging outer
+                                    // leaves share a folded spine and the original wind mask.
+                                    const double BankLean=FMath::Sin(P.Y*.041+BankSide*1.43);
+                                    const double Outer=FMath::SmoothStep(.36,.92,T);
+                                    End.X-=BankSide*Size*Outer*(.46+.25*Wave);
+                                    End.Y+=Size*BankLean*(.12+.46*T);
+                                    End.Z*=1.30+.24*BankLean-.76*Outer;
+                                    Rise*=1.17+.26*Wave;
+                                    Breadth*=1.29+.47*Outer;
+                                    Hue*=Dry ? FLinearColor(1.12f,.94f,.77f) :
+                                        FLinearColor(.82f+.25f*float(T),1.02f,.84f);
+                                }
+                                BankBlade(Base,End,Breadth,Rise,Phase,Hue,
                                     Keeled && I<5 ? BankInner : BankOuter);
                                 if (I>=2 && I<=7)
                                 {
@@ -5653,7 +5669,21 @@ namespace JinCiGarden
                 const FVector P=A+(B-A)*((I+Pick(.09,.91))/Count);
                 const double S=Pick(.54,1.37)*Size;
                 if (BankSide!=0.)
-                    ChannelPocket(P,S,BankSide,I%3==1,I==(BankSide>0 ? 1 : 0) || I==(P.Y>0 ? 6 : 5));
+                {
+                    FVector Root=P;
+                    double Height=S;
+                    if (Variant().Yingqu && Count==8 && FMath::Abs(A.X+26400.)<190.)
+                    {
+                        // Root the existing eight pockets in broken groups rather
+                        // than equally spaced intervals. Keep the centre walk clear.
+                        constexpr double Stations[]={765.,832.,971.,1254.,1321.,1596.,1802.,1898.};
+                        const double Sign=A.Y>0. ? 1. : -1.;
+                        const double Stagger=FMath::Sin(P.Y*.046+BankSide*1.84);
+                        Root.Y=Sign*(Stations[I]+43.*(Sign*BankSide+1.)+19.*Stagger);
+                        Height*=I==0 || I==4 || I==7 ? .76 : 1.38+.19*Stagger;
+                    }
+                    ChannelPocket(Root,Height,BankSide,I%3==1,I==(BankSide>0 ? 1 : 0) || I==(P.Y>0 ? 6 : 5));
+                }
                 else if (Apron)
                 {
                     // Keep the original Tuft draws. Move the offset shoot along

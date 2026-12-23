@@ -32,6 +32,7 @@ public:
     JinCi::Xianbian::Visit Visit;
     JinCi::SpringWatch Watch;
     JinCi::FInkReading Ruler;
+    int CanalSide=0;
     bool HasRuler() const { return RulerMID!=nullptr; }
     void ResetRuler(bool Clear);
     void ReadRuler(bool Clear,bool Hold,FVector Player);
