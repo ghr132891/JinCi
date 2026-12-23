@@ -3,21 +3,37 @@
 
 namespace JinCi::Guihuan
 {
-    enum class Leg { None, Axis, Ring, Lane };
+    enum class Leg { None, Axis, Ring, Lane, Lamp };
     struct Hint { Leg Path=Leg::None; int Key=-1; double Turn=0.,Travel=0.; };
 
     // Join the central avenue between the two pairs of stone lamps before
     // turning towards the ring. A diagonal shortcut clips the lamp at -7870.
     inline Hint Guide(double X,double Y,double Yaw,double RingX,bool AtDoor=false,double Rise=0.,bool StoneBeds=false,
-                      bool PoolEnd=false)
+                      bool PoolEnd=false,bool LampEdge=false,bool AtFlank=false)
     {
         // The last lamp pair is at Y=+/-603, the pillars at +/-482.
         // Keep the diagonal return inside them, including a short overshoot.
         const bool Apron=AtDoor && X> -8650. && X<=RingX+390. && std::abs(Y)<=350.;
         // Clear the lamp at (-10300, +/-603) before crossing its line.
         // Beyond the lamp the inner avenue is already safe to walk across.
-        const bool Corner=PoolEnd && X< -9750. && X>=-10800. &&
-            std::abs(Y)<=(X>=-10205. ? 755. : 400.);
+        // Standing behind a lamp, clear its entire plinth before turning
+        // inwards. Keep the full strafe in the gap below the planted bed.
+        if (LampEdge && X>=-10390. && X< -10205. && std::abs(Y)>=700. && std::abs(Y)<=755.)
+        {
+            const int Key=Guosun::Direction(1.,0.,Yaw);
+            const double Delta=std::remainder(-Yaw-45.*Key,360.);
+            const double Travel=-10185.-X;
+            const double End=std::abs(Y-Travel*std::tan(Delta*.017453292519943295));
+            if (std::abs(Delta)>5. || End<700.-1.e-6 || End>755.+1.e-6)
+                return {Leg::Lamp,-1,Delta};
+            return {Leg::Lamp,Key,0.,Travel/std::cos(Delta*.017453292519943295)};
+        }
+        // Beside the lamp, keep the capsule on its current side until
+        // it has passed the inner edge. 23.5 cm plinth + 35 cm capsule.
+        const bool Flank=AtFlank && X>=-10800. && X< -10205. && std::abs(Y)<700. &&
+            (std::abs(Y)<=510. || (X>=-10390. && std::abs(X+10300.)>=75.));
+        const bool Corner=Flank || (PoolEnd && X< -9750. && X>=-10800. &&
+            std::abs(Y)<=(X>=-10205. ? 755. : 400.));
         if ((!Corner && X< -9750.) || (!Apron && X>RingX+265.) || std::abs(Y)>1900.) return {};
         const bool Axis=!Apron && std::abs(Y)>200.;
         if (Axis && X> -8650.) return {};
@@ -47,7 +63,13 @@ namespace JinCi::Guihuan
         {
             const double End=X+DY*C/S;
             const double Limit=Between ? 335. : 550.;
-            const double West=Corner ? (std::abs(Y)>400. ? -10205. : -10800.) : -9200.-Limit;
+            if (Flank && std::abs(Y)>510.)
+            {
+                const double Clear=X+(End-X)*(1.-510./std::abs(Y));
+                if (Clear< -10390.-1.e-6 || (X< -10300. ? Clear> -10375.+1.e-6 : Clear< -10225.-1.e-6))
+                    return {Leg::Axis,-1,Turn};
+            }
+            const double West=Corner ? (std::abs(Y)>400. && !Flank ? -10205. : -10800.) : -9200.-Limit;
             if (End<West-1.e-6 || End> -9200.+Limit+1.e-6) return {Leg::Axis,-1,Turn};
             return {Leg::Axis,K,0.,DY/S};
         }

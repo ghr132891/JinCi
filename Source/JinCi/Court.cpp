@@ -9165,15 +9165,55 @@ void ACourtRunner::TakeProof(float Dt)
             ReturnToStart(true);
             OpenApproach(false);
         }
-        if (I<0 || I>=580) return;
-        const int Site=I/290,Step=I%290;
+        const int Lead=FParse::Param(FCommandLine::Get(),TEXT("JinCiLiyuanStudy")) ? 42 : 0;
+        const int Flank=FParse::Param(FCommandLine::Get(),TEXT("JinCiYehuStudy")) ? 64 : 0;
+        const int Duration=290+Lead+Flank;
+        if (I<0 || I>=2*Duration) return;
+        const int Site=I/Duration,Step=I%Duration-Lead-Flank;
         const double Bank=Site ? -1. : 1.;
         auto* PC=CastChecked<APlayerController>(Controller);
-        if (!Step)
+        if (Step< -Lead)
         {
-            SetActorLocationAndRotation({-10185.,740.*Bank,3692.15},FRotator(0,135.*Bank,0),
-                false,nullptr,ETeleportType::TeleportPhysics);
+            const int Frame=Step+Lead+Flank;
+            if (!Frame)
+            {
+                SetActorLocationAndRotation({Site ? -10216. : -10382.,670.*Bank,3692.15},
+                    FRotator(0,-90.*Bank,0),false,nullptr,ETeleportType::TeleportPhysics);
+                GetCharacterMovement()->StopMovementImmediately();
+                PC->SetControlRotation(FRotator(-24.,-90.*Bank,0));
+            }
+            Controls(*PC,Dt);
+            if (Frame==6 || Frame==42)
+                PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::W,Frame==6 ? IE_Pressed : IE_Released,Frame==6 ? 1.f : 0.f));
+            const auto At=GetActorLocation();
+            UE_LOG(LogTemp,Display,TEXT("JC_YEHU_RUN site=%d i=%d x=%.2f y=%.2f z=%.2f goal=[%s]"),
+                Site,Frame,At.X,At.Y,At.Z,*ApproachGoal());
+            if (!FParse::Param(FCommandLine::Get(),TEXT("nullrhi")) && (Frame==5 || Frame==19 || Frame==49))
+                FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Guihuan")/
+                    FString::Printf(TEXT("Flank_%d_%03d.png"),Site,Frame),false,false);
+            return;
+        }
+        if (Step==-Lead)
+        {
+            SetActorLocationAndRotation({Lead ? -10358.45 : -10185.,740.*Bank,3692.15},
+                FRotator(0,Lead ? 0. : 135.*Bank,0),false,nullptr,ETeleportType::TeleportPhysics);
             GetCharacterMovement()->StopMovementImmediately();
+        }
+        if (Step<0)
+        {
+            const double Yaw=135.*Bank*FMath::SmoothStep(-18.,-2.,double(Step));
+            PC->SetControlRotation(FRotator(-31.,Yaw,0.));
+            Controls(*PC,Dt);
+            if (Step==-36 || Step==-24)
+                PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::W,Step==-36 ? IE_Pressed : IE_Released,Step==-36 ? 1.f : 0.f));
+            const auto P=GetActorLocation();
+            UE_LOG(LogTemp,Display,TEXT("JC_LIYUAN_RUN site=%d i=%d x=%.2f y=%.2f yaw=%.2f goal=[%s]"),
+                Site,Step+Lead,P.X,P.Y,Yaw,*ApproachGoal());
+            if (!FParse::Param(FCommandLine::Get(),TEXT("nullrhi")) &&
+                (Step==-37 || Step==-23 || Step==-16 || Step==-12 || Step==-8))
+                FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Guihuan")/
+                    FString::Printf(TEXT("Lamp_%d_%03d.png"),Site,Step+Lead),false,false);
+            return;
         }
         const double Look=FMath::SmoothStep(12.,28.,double(Step));
         const double TurnBack=FMath::SmoothStep(73.,98.,double(Step));
@@ -9198,7 +9238,7 @@ void ACourtRunner::TakeProof(float Dt)
              Step==160 || Step==246 || Step==277))
             FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Guihuan")/
                 FString::Printf(TEXT("Bank_%d_%03d.png"),Site,Step),false,false);
-        if (I==579)
+        if (I==2*Duration-1)
         {
             UE_LOG(LogTemp,Display,TEXT("JC_CHIJIAO_END frames=580 entered=%d clue=%d"),int(!WalkIn),int(Intro.Knows(1)));
             FPlatformMisc::RequestExit(false);

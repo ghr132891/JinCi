@@ -313,7 +313,9 @@ const TCHAR* ACourtRunner::YardHint(bool Detail) const
         if (Back.Path==Xianbian::Leg::South) return TEXT("走近石案按 E 试水，按住可俯看");
         if (Back.Path==Xianbian::Leg::North) return TEXT("按住 Ctrl 缓行，听听瓦声的变化");
         const auto Route=Guihuan::Guide(At.X,At.Y,GetControlRotation().Yaw,River::Exit.X,
-            JinCiGarden::Variant().Xianfang,At.Z-River::Exit.Z-90.,JinCiGarden::Variant().Shicong,JinCiGarden::Variant().Chijiao);
+            JinCiGarden::Variant().Xianfang,At.Z-River::Exit.Z-90.,JinCiGarden::Variant().Shicong,
+            JinCiGarden::Variant().Chijiao,JinCiGarden::Variant().Liyuan,JinCiGarden::Variant().Yehu);
+        if (Route.Path==Guihuan::Leg::Lamp) return TEXT("先沿池边走过石灯，再转向中央石道");
         if (Route.Path==Guihuan::Leg::Lane) return TEXT("离开石丛，回到两侧绿植之间的石道");
         if (Route.Path==Guihuan::Leg::Axis) return TEXT("从两盏石灯之间穿过，回到中央石道");
         if (Route.Path==Guihuan::Leg::Ring) return TEXT("金环在朱门前的地面上，走近后按 E 入殿");
@@ -467,10 +469,12 @@ FString ACourtRunner::ApproachGoal() const
         GetCharacterMovement()->IsMovingOnGround())
     {
         const auto Route=Guihuan::Guide(At.X,At.Y,GetControlRotation().Yaw,River::Exit.X,
-            JinCiGarden::Variant().Xianfang,At.Z-River::Exit.Z-90.,JinCiGarden::Variant().Shicong,JinCiGarden::Variant().Chijiao);
+            JinCiGarden::Variant().Xianfang,At.Z-River::Exit.Z-90.,JinCiGarden::Variant().Shicong,
+            JinCiGarden::Variant().Chijiao,JinCiGarden::Variant().Liyuan,JinCiGarden::Variant().Yehu);
         if (Route.Path!=Guihuan::Leg::None)
         {
-            const TCHAR* Goal=Route.Path==Guihuan::Leg::Lane ? TEXT("绕开石丛") :
+            const TCHAR* Goal=Route.Path==Guihuan::Leg::Lamp ? TEXT("绕过石灯") :
+                Route.Path==Guihuan::Leg::Lane ? TEXT("绕开石丛") :
                 Route.Path==Guihuan::Leg::Axis ? TEXT("金环  ·  先回中轴") : TEXT("前往金环");
             if (Route.Key<0)
                 return FString::Printf(TEXT("%s  ·  向%s转 %d°"),Goal,Route.Turn>0. ? TEXT("右") : TEXT("左"),

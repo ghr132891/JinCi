@@ -205,6 +205,12 @@
 | 木伶 悬梁影 戏台 | 复核悬索形体和姿态 | `Art/Rafters.md#1.42　千手木伶 · 弦音` `Source/JinCi/MulingPose.h` | 内部，图板另核 |
 | 邑姜 终战 首领 Boss | 区分战斗阶段、造型与动画 | `Design/03-敌人与首领.md#5.3　阶段时序` `Art/Sanctum.md#1.45　邑姜之影 · 澄漪` `Source/JinCi/YiJiangPose.h` | 内部，图板另核 |
 | 关卡 白盒 动线 谜题 水位 | 先核对玩家路径与机关约束，再定位白盒 | `Design/02-关卡与谜题.md#1　总图和玩家动线` `Design/02-关卡与谜题.md#3　机关、水位与三处高差` `Content/Maps/L_FishPond.umap` | 内部 |
+| 叶弧 阔叶卷边 地被阔叶 | 核对四处根床的叶脊、下垂、叶脉与透光材质 | `Art/GardenLife.md#1.290 叶弧 · 池边阔叶与灯侧通行` `Source/JinCi/GardenLife.cpp` `Tools/quanting_leaf.py` | 内部 |
+| 灯侧通行 灯旁回中轴 | 复查灯座两侧留距和回中轴时的键鼠指引 | `Source/JinCi/Guihuan.h` `Source/JinCi/FirstSteps.cpp` `Prep/UE59/test_guihuan.cpp` | 内部 |
+| 叶弧复测 阔叶明暗 | 校验石灯近景、阴影区、两院行走与计时 | `Tools/quanan_study.sh` `Tools/chijiao_check.py` `Art/GardenLife.md#叶弧复测` | 内部 |
+| 砾缘 根床外缘 碎石短草 | 复查四处种植带与铺地交界的弯折、碎石、苔垫和短叶 | `Art/GardenLife.md#1.289 砾缘 · 根床与石灯绕行` `Source/JinCi/GardenLife.cpp` `Tools/check_playtest.py` | 内部 |
+| 绕过石灯 灯座避让 | 检查灯座后方的绕行按键、转向与回中轴提示 | `Source/JinCi/Guihuan.h` `Source/JinCi/FirstSteps.cpp` `Prep/UE59/test_guihuan.cpp` | 内部 |
+| 砾缘复测 灯后起步 | 对照南北池边起步、走过灯座和穿门到献殿的画面及帧耗 | `Tools/quanan_study.sh` `Tools/chijiao_check.py` `Art/GardenLife.md#砾缘复测` | 内部 |
 | 池角 长池东端 石缝垂叶 | 核对两岸浅滩、覆苔砾石和压顶石缝 | `Art/GardenLife.md#1.288 池角 · 长池东端与石灯旁返程` `Source/JinCi/GardenLife.cpp` `Tools/check_playtest.py` | 内部 |
 | 看水回中轴 池边石灯 | 复查池角背对献殿时的横移按键、灯座留距和金环交接 | `Source/JinCi/Guihuan.h` `Prep/UE59/test_guihuan.cpp` `Design/02-关卡与谜题.md` | 内部 |
 | 池角复测 长池端头回放 | 对照南北池岸、入殿和穿门帧耗 | `Tools/chijiao_check.py` `Tools/quanan_study.sh` `Art/GardenLife.md#池角复测` | 内部 |

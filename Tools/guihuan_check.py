@@ -81,6 +81,16 @@ def timing(base):
         for part, a, b in (('gate', 16, 200), ('axis', 205, 295), ('ring', 340, 465)):
             print(name, part, 'frame / gpu / depth / base / shadow median and p95',
                   np.percentile(values[a:b, :5], [50, 95], axis=0).T.round(2).tolist())
+            # A single pause may fall below p95. Keep its route index and
+            # thread timings so a later pass can check the same position.
+            threads=('GameThreadTime','RenderThreadTime','RHIThreadTime')
+            if all(k in cols for k in threads):
+                peak=a+int(values[a:b,0].argmax())
+                costs=[float(rows[int(data[peak,0])][cols.index(k)]) for k in threads]
+                require(np.isfinite(costs).all(),'invalid thread timing')
+                print(name,part,'over33ms',int((values[a:b,0]>33.33).sum()),
+                      'peak_i',peak,'frame / gpu / game / render / rhi',
+                      np.array([*values[peak,:2],*costs]).round(2).tolist())
 
 
 def compare(base, images):

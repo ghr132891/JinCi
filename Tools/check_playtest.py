@@ -285,6 +285,45 @@ def inspect_xianbian(name, text, active=True):
                 f'{name} 山门或水镜台匾额异常')
 
 
+def inspect_yehu(name, text, *, active=None):
+    marker='JC_YEHU bank='
+    if active is None and marker not in text:
+        return 0
+    walks=text.count('JC_GARDEN_ZONE zone=walk ')
+    if active is False:
+        require(walks and '-JinCiOldYehu' in text and marker not in text,
+                f'{name} 叶弧对照组不一致')
+        return 0
+    rows=re.findall(r'JC_YEHU bank=(-?1) leaves=(\d+) long=(\d+) rows=(\d+) '
+                    r'added=(\d+) invalid=0\s*$',text,re.M)
+    expected=[(-1,250,138,1388,7104)]*walks+[(1,300,153,1653,8424)]*walks
+    require(walks and '-JinCiOldYehu' not in text and len(rows)==text.count(marker) and
+            sorted(tuple(map(int,r)) for r in rows)==expected and
+            text.count('JC_QUANTING_ZONE zone=walk ')==walks and
+            len(re.findall(r'JC_QUANTING_ZONE zone=walk .*material=M_QuantingLeaf\b',text))==walks,
+            f'{name} 阔叶弯折、叶脉、材质或三角形数量异常')
+    return 15528
+
+
+def inspect_liyuan(name, text, *, active=None):
+    marker='JC_LIYUAN bank='
+    if active is None and marker not in text:
+        return 0
+    walks=text.count('JC_GARDEN_ZONE zone=walk ')
+    if active is False:
+        require(walks and '-JinCiOldLiyuan' in text and marker not in text,
+                f'{name} 砾缘对照组不一致')
+        return 0
+    rows=re.findall(r'JC_LIYUAN bank=(-?1) arcs=(\d+) tris=(\d+) gap=([\d.]+) axis=([\d.]+) '
+                    r'high=([\d.]+) invalid=0\s*$',text,re.M)
+    require(walks and '-JinCiOldLiyuan' not in text and len(rows)==text.count(marker) and
+            sorted((int(bank),int(arcs),int(n)) for bank,arcs,n,*_ in rows)==
+            [(-1,62,8575)]*walks+[(1,68,9643)]*walks and
+            all(415<float(gap)<460 and 840<float(axis)<970 and 18<float(high)<26
+                for _,_,_,gap,axis,high in rows),f'{name} 根床边缘、石灯留距或通路异常')
+    return 18218
+
+
 def inspect_chijiao(name, text, *, active=None):
     marker='JC_CHIJIAO bank='
     if active is None and marker not in text:
@@ -522,6 +561,7 @@ def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, ol
         faces += inspect_chixi(name, text) + inspect_baiwan(name, text) + inspect_tinglu(name, text)
         faces += inspect_qupan(name, text) + inspect_tingyu(name, text) + inspect_xingwan(name, text)
         faces += inspect_xinggen(name, text) + inspect_shicong(name, text) + inspect_chijiao(name, text)
+        faces += inspect_liyuan(name, text) + inspect_yehu(name, text)
         geometry = {**geometry, "walk": (40, faces)}
     elif yanjie:
         require(taihen, f"{name} 缺少前置石缝地被")
@@ -1632,6 +1672,8 @@ def main(*, scene_only=False, yinlin=False):
         inspect_xianfang(name, log)
         inspect_shicong(name, log, active=True)
         inspect_chijiao(name, log, active=True)
+        inspect_liyuan(name, log, active=True)
+        inspect_yehu(name, log, active=True)
         inspect_xianbian(name, log)
         inspect_jinglang(name, log)
         inspect_chiwen(name, log, grouped=True, shelf=True)

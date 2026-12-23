@@ -4,12 +4,44 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'Tools'))
-from check_playtest import inspect_chixi, inspect_quanan, inspect_tingyu, inspect_xingwan, inspect_xinggen, inspect_mendao, inspect_mencai, inspect_dengsha, inspect_xianfang, inspect_shicong, inspect_chijiao
+from check_playtest import inspect_chixi, inspect_quanan, inspect_tingyu, inspect_xingwan, inspect_xinggen, inspect_mendao, inspect_mencai, inspect_dengsha, inspect_xianfang, inspect_shicong, inspect_chijiao, inspect_liyuan, inspect_yehu
 
 
 class SpringTable(unittest.TestCase):
     cups = 'JC_LIANGQUAN cups=SM_Liangquan water=M_LiangquanWater_Guanquan\n'
     seat = 'JC_QUANAN trays=2 tris=21312 invalid=0 collision=0\n'
+
+    def test_curved_leaves(self):
+        zone=('JC_GARDEN_ZONE zone=walk batches=40 triangles=2384832 ready=1\n'
+              'JC_QUANTING_ZONE zone=walk workers=1 material=M_QuantingLeaf\n')
+        north='JC_YEHU bank=1 leaves=300 long=153 rows=1653 added=8424 invalid=0\n'
+        south='JC_YEHU bank=-1 leaves=250 long=138 rows=1388 added=7104 invalid=0\n'
+        full=north+south+zone
+        self.assertEqual(inspect_yehu('new',full*2,active=True),15528)
+        self.assertEqual(inspect_yehu('old',zone+'-JinCiOldYehu',active=False),0)
+        self.assertEqual(inspect_yehu('archive',zone),0)
+        for bad in (zone,full+north,full+zone,full+'-JinCiOldYehu',
+                    full.replace('bank=-1','bank=1'),full.replace('153','152'),
+                    full.replace('1653','1654'),full.replace('8424','8422'),
+                    full.replace('M_QuantingLeaf','M_Leaf'),full.replace('invalid=0','invalid=1')):
+            with self.assertRaises(ValueError):
+                inspect_yehu('bad',bad,active=True)
+
+    def test_bed_edges(self):
+        zone='JC_GARDEN_ZONE zone=walk batches=40 triangles=2369304 ready=1\n'
+        north='JC_LIYUAN bank=1 arcs=68 tris=9643 gap=430.5 axis=863.8 high=22.6 invalid=0\n'
+        south='JC_LIYUAN bank=-1 arcs=62 tris=8575 gap=437.4 axis=932.4 high=22.4 invalid=0\n'
+        full=north+south+zone
+        self.assertEqual(inspect_liyuan('new',full*2,active=True),18218)
+        self.assertEqual(inspect_liyuan('old',zone+'-JinCiOldLiyuan',active=False),0)
+        self.assertEqual(inspect_liyuan('archive',zone),0)
+        for bad in (zone,full+north,full+zone,full+'-JinCiOldLiyuan',
+                    full.replace('bank=-1','bank=1'),full.replace('9643','7934'),
+                    full.replace('62 tris','55 tris'),full.replace('430.5','341.0'),
+                    full.replace('932.4','755.0'),full.replace('22.6','52.0'),
+                    full.replace('invalid=0','invalid=1')):
+            with self.assertRaises(ValueError):
+                inspect_liyuan('bad',bad,active=True)
 
     def test_pond_ends(self):
         zone='JC_GARDEN_ZONE zone=walk batches=40 triangles=2351086 ready=1\n'

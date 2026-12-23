@@ -1479,6 +1479,55 @@ namespace JinCiGarden
             Out.Tri(Tip-2,Tip,Tip-1);
         }
 
+        // Broad perennial leaves at the four gate beds. The existing
+        // Quanting shader follows the centre UV for fine veins and wind.
+        void CurvedBlade(FVector P,FVector D,double L,FLinearColor C,double Exposure)
+        {
+            auto& Out=Layer[Grove];
+            const FVector S=Side(D).GetSafeNormal();
+            const double Phase=.18*P.X+.11*P.Z+.73*D.Y;
+            const double Twist=FMath::Sin(Phase),Bias=FMath::Cos(1.71*Phase);
+            const double Width=L*(.167+.031*Bias);
+            const FVector Arc=(Up*(.14+.045*Twist)+S*(.042*Bias))*L;
+            const double Sag=L*(.091+.045*Bias);
+            const int Rows=L>38. ? 6 : 5;
+            const FLinearColor DyeLeaf=C*FLinearColor(.72f,.82f,.87f)*float(.61+.39*Exposure+.081*Twist);
+            const FVector RootN=FVector::CrossProduct(D+Arc*4.,S).GetSafeNormal();
+            const int Root=Out.Vertex(P,RootN,S,DyeLeaf*.32f,.5,1.);
+            for (int I=1;I<=Rows;++I)
+            {
+                const double T=double(I)/(Rows+1);
+                const FVector Mid=P+D*T+Arc*(4.*T*(1.-T))-Up*(Sag*T*T*T);
+                const FVector Axis=(D+Arc*(4.-8.*T)-Up*(3.*Sag*T*T)).GetSafeNormal();
+                const FVector Face=FVector::CrossProduct(Axis,S).GetSafeNormal();
+                const FVector X=(S+Face*(Twist*(1.16*T-.38))).GetSafeNormal();
+                const FVector N=FVector::CrossProduct(Axis,X).GetSafeNormal();
+                const double W=Width*FMath::Pow(FMath::Sin(UE_DOUBLE_PI*T),.78)*(1.16-.38*T);
+                for (int J=-2;J<=2;++J)
+                {
+                    const double U=J*.5,H=FMath::Abs(U);
+                    const double Wave=FMath::Sin(15.*T+Phase+U*1.9);
+                    const double Roll=.19+.09*Wave;
+                    const double Drop=H*(.19+Roll*H)-.065*(1.-H);
+                    const double Span=U*(1.+.08*Twist*U+.057*Wave*H);
+                    const FVector Q=Mid+(X*Span-N*Drop+Axis*(.067*H*Wave))*W;
+                    const FVector Normal=(N+X*(U*(.31+2.*Roll*H))+Up*.08).GetSafeNormal();
+                    const FVector Tangent=FVector::CrossProduct(Normal,Axis).GetSafeNormal();
+                    const double Gain=(.49+.55*T)*(.92+.066*U+.06*Wave+(J==0 ? .16 : .0));
+                    Out.Vertex(Q,Normal,Tangent,DyeLeaf*float(Gain),.5+.5*U,1.-T);
+                }
+                const int First=Root+1+5*(I-1);
+                for (int K=First;K<First+4;++K)
+                {
+                    if (I==1) Out.Tri(Root,K,K+1);
+                    else Out.Quad(K-5,K,K+1,K-4);
+                }
+            }
+            const FVector TipN=FVector::CrossProduct(D-Arc*4.-Up*(3.*Sag),S).GetSafeNormal();
+            const int Tip=Out.Vertex(P+D-Up*Sag,TipN,S,DyeLeaf*FLinearColor(1.14f,1.04f,.88f),.5,0.);
+            for (int K=Tip-5;K<Tip-1;++K) Out.Tri(K,Tip,K+1);
+        }
+
         // Each flower sits on the existing pedicel. The lower lateral flowers
         // open less than the terminal ones. The five sepals cover the join.
         void Blossom(FVector P,double R,double A,bool Lateral)
@@ -4976,13 +5025,108 @@ namespace JinCiGarden
 #endif
         }
 
+        // Follow each exposed soil edge where it meets the paving. Keep
+        // indices, never references, while growing the same vertex buffer.
+        void BedMargins(double Sign,const int (&Beds)[2][5])
+        {
+            TGuardValue<FRandomStream> Restore(Seed,FRandomStream(Sign>0. ? 64121 : 90173));
+            const auto& Soil=Layer[Ground].Section.ProcVertexBuffer;
+#if !UE_BUILD_SHIPPING
+            const int Start[]={Soil.Num(),Layer[Grove].Section.ProcVertexBuffer.Num()};
+            const int Before=Layer[Ground].Section.ProcIndexBuffer.Num()+Layer[Grove].Section.ProcIndexBuffer.Num();
+            int Count=0;
+#endif
+            for (int Bed=0;Bed<2;++Bed)
+            for (int J=0;J<5;++J)
+            {
+                const int Base=Beds[Bed][J];
+                const FVector Centre=Soil[Base].Position;
+                const auto Foot=[&](int I)
+                {
+                    const int K=Base+1+2*(I%12);
+                    const FVector A=Soil[K].Position,B=Soil[K+1].Position;
+                    return FMath::Lerp(A,B,A.Z/(A.Z-B.Z));
+                };
+                for (int I=0;I<12;++I)
+                {
+                    // Test overlap against the neighbouring mounds. The
+                    // bend exposes diagonal edges even on interior mounds.
+                    const FVector A=Foot(I),B=Foot(I+1);
+                    const FVector Out=((A+B)*.5-Centre).GetSafeNormal2D();
+                    const FVector Along=(B-A).GetSafeNormal2D();
+                    const FVector Mid=(A+B)*.5+Out*6.;
+                    bool Buried=false;
+                    for (int K=0;K<5;++K)
+                    {
+                        if (J==K) continue;
+                        const FVector D=Mid-Soil[Beds[Bed][K]].Position;
+                        const double Scale=1.-.38*FMath::Square(K*.25);
+                        if (FMath::Square(D.X/106.)+FMath::Square(D.Y/89.)<Scale*Scale)
+                        {
+                            Buried=true;
+                            break;
+                        }
+                    }
+                    if (Buried) continue;
+                    const double R=FMath::Clamp((B-A).Size()*.44,12.,27.);
+                    const FVector P=FMath::Lerp(A,B,Pick(.31,.67))+Out*(.18*R);
+                    Stone(P,R,Pick(.68,.94),R*Pick(.48,.86));
+                    for (double S:{-1.,1.})
+                    {
+                        const FVector Chip=P+Along*(S*R*Pick(.74,1.41))+Out*(R*Pick(.26,.83));
+                        const double W=R*Pick(.28,.67);
+                        ApronSoil(Seed,Chip,W,W*Pick(.5,.88),Pick(.33,.67)*W,
+                                  Dye(S>0. ? 0x6A664F : 0x494B32),true);
+                    }
+                    if ((I+J+Bed)%3!=1)
+                    {
+                        const FVector Root=P+Along*(.84*R)+Out*3.+Up*1.7;
+                        MossCushion(Root,Along,R*.93,Pick(3.,6.));
+                        for (int K=0;K<5;++K)
+                        {
+                            const FVector D=Rad(K*Phyllotaxis+I)*Pick(6.,15.)+Out*4.;
+                            Sedge(Root+Up,D+Up*Pick(2.,14.),Pick(.76,1.54),Pick(3.,9.),
+                                  Dye(K==0 ? 0x9A9048 : K%2 ? 0x547337 : 0x788941),4,true);
+                        }
+                    }
+#if !UE_BUILD_SHIPPING
+                    ++Count;
+#endif
+                }
+            }
+#if !UE_BUILD_SHIPPING
+            int Bad=0;
+            double Gap=9999.,NearAxis=9999.,High=0.;
+            for (int Id:{Ground,Grove})
+            {
+                const auto& V=Layer[Id].Section.ProcVertexBuffer;
+                for (int I=Start[Id];I<V.Num();++I)
+                {
+                    const auto& Pt=V[I];
+                    const FVector Q=Pt.Position;
+                    Gap=FMath::Min(Gap,FMath::Abs(Q.X+9200.));
+                    NearAxis=FMath::Min(NearAxis,Q.Y*Sign);
+                    High=FMath::Max(High,Q.Z);
+                    if (Q.ContainsNaN() || Pt.Normal.ContainsNaN() || Pt.Normal.IsNearlyZero() ||
+                        Q.X< -10400. || Q.X> -7900. || Q.Y*Sign>2080. || Q.Z< -5.) ++Bad;
+                }
+            }
+            const int Tris=(Layer[Ground].Section.ProcIndexBuffer.Num()+Layer[Grove].Section.ProcIndexBuffer.Num()-Before)/3;
+            UE_LOG(LogTemp,Display,TEXT("JC_LIYUAN bank=%d arcs=%d tris=%d gap=%.1f axis=%.1f high=%.1f invalid=%d"),
+                Sign>0. ? 1 : -1,Count,Tris,Gap,NearAxis,High,Bad);
+#endif
+        }
+
         // East avenue. Three uneven root beds per bank, with two open
         // crossings. All distances are relative to the existing tree bases.
         // The two stone groups just inside each lantern gate stand on the
         // paving. Extend their soil away from the walk, towards water and tree.
         void GateIslands(double Sign)
         {
+            int Beds[2][5];
+            const bool Curved=Variant().Yehu;
 #if !UE_BUILD_SHIPPING
+            int Added=0,Blades=0,Long=0,Veins=0,Faults=0;
             const int Start[]={Layer[Ground].Section.ProcVertexBuffer.Num(),Layer[Grove].Section.ProcVertexBuffer.Num()};
             const int Before=Layer[Ground].Section.ProcIndexBuffer.Num()+Layer[Grove].Section.ProcIndexBuffer.Num();
 #endif
@@ -5001,7 +5145,9 @@ namespace JinCiGarden
                     const double Size=1.-.38*U*U;
                     const double Bend=(East ? -128. : 89.)*U+54.*FMath::Sin(Phase+4.3*U);
                     const FVector P=Centre+Along*(Span*U)+Across*Bend;
-                    ApronSoil(Seed,P,124.*Size,104.*Size,11.*Size,Dye(J%2 ? 0x49452C : 0x535235));
+                    Beds[SideId][J]=Layer[Ground].Section.ProcVertexBuffer.Num();
+                    const double Extent=Variant().Liyuan ? .88*Size : Size;
+                    ApronSoil(Seed,P,124.*Extent,104.*Extent,11.*Size,Dye(J%2 ? 0x49452C : 0x535235));
                     if (J==2)
                         Shrub(P+Across*(North ? 27. : -25.)+Up*5.,East ? 114. : 87.,false,true);
                     if (J==1 || J==3)
@@ -5059,7 +5205,7 @@ namespace JinCiGarden
                         const double Offset=(K-1.5)*52.+Pick(-11.,11.);
                         const FVector Root=P+Across*(Offset*Size)+Along*(Pick(-47.,47.)*Size);
                         const double H=Pick(46.,86.)*Size*(K==1 || K==2 ? 1. : .71);
-                        MossCushion(Root,Along,(K%2 ? 63. : 54.)*Size,Pick(6.,13.)*Size);
+                        MossCushion(Root,Along,(K%2 ? 63. : 54.)*Extent,Pick(6.,13.)*Size);
                         const bool Thin=(K+SideId+int(North))%3==0;
                         const double Spin=Pick(0.,Turn);
                         for (int L=0;L<10;++L)
@@ -5071,7 +5217,29 @@ namespace JinCiGarden
                             const auto Green=Dye(L<2 ? 0x97AA5A : Thin ? 0x778A40 :
                                 (K%2 ? 0x40673A : 0x587E41))*float(Pick(.75,1.16));
                             if (Thin) Sedge(Foot,Axis,Size*Pick(2.1,3.6),H*(.15+.24*T),Green,5,true);
-                            else Ovate(Foot,Axis,Axis.Size()*.89,Green,.77-.27*T);
+                            else if (!Curved) Ovate(Foot,Axis,Axis.Size()*.89,Green,.77-.27*T);
+                            else
+                            {
+                                const double Length=Axis.Size()*.89;
+#if !UE_BUILD_SHIPPING
+                                const auto& Mesh=Layer[Grove].Section;
+                                const int V=Mesh.ProcVertexBuffer.Num(),F=Mesh.ProcIndexBuffer.Num();
+#endif
+                                CurvedBlade(Foot,Axis,Length,Green,.77-.27*T);
+#if !UE_BUILD_SHIPPING
+                                ++Blades;
+                                Long+=Length>38.;
+                                Added+=(Mesh.ProcIndexBuffer.Num()-F)/3-16;
+                                for (int M=V+1;M<Mesh.ProcVertexBuffer.Num()-1;M+=5)
+                                {
+                                    const auto* Row=&Mesh.ProcVertexBuffer[M];
+                                    const FVector Lift=Row[2].Position-(Row[0].Position+Row[4].Position)*.5;
+                                    if (FVector::DotProduct(Lift,Row[2].Normal)<=0. ||
+                                        Row[0].UV0.X!=0. || Row[2].UV0.X!=.5 || Row[4].UV0.X!=1.) ++Faults;
+                                    ++Veins;
+                                }
+#endif
+                            }
                         }
                     }
                 }
@@ -5095,8 +5263,12 @@ namespace JinCiGarden
             }
             const int Tris=(Layer[Ground].Section.ProcIndexBuffer.Num()+Layer[Grove].Section.ProcIndexBuffer.Num()-Before)/3;
             UE_LOG(LogTemp,Display,TEXT("JC_SHICONG bank=%d tris=%d gap=%.1f axis=%.1f height=%.1f invalid=%d"),
-                North ? 1 : -1,Tris,Gap,Nearest,Peak,Bad);
+                North ? 1 : -1,Tris-Added,Gap,Nearest,Peak,Bad);
+            if (Curved)
+                UE_LOG(LogTemp,Display,TEXT("JC_YEHU bank=%d leaves=%d long=%d rows=%d added=%d invalid=%d"),
+                    North ? 1 : -1,Blades,Long,Veins,Added,Faults);
 #endif
+            if (Variant().Liyuan) BedMargins(Sign,Beds);
         }
 
         void EastUnderstory(double Sign)

@@ -131,6 +131,72 @@ int main()
         ++Corners;
     }
     std::printf("PASS %d pond-end headings\n",Corners);
+    // Clear the stone lamp, including an outward strafe on the
+    // boundary, then reacquire the axis from either side of the pool.
+    assert(Guide(-10358.,740.,0.,Ring,true,2.,true,true).Path==Leg::None);
+    for (int Y : {699,756,-699,-756})
+        assert(Guide(-10358.,Y,0.,Ring,true,2.,true,true,true).Path==Leg::None);
+    assert(Guide(-10391.,740.,0.,Ring,true,2.,true,true,true).Path==Leg::None);
+    assert(Guide(-10205.,740.,0.,Ring,true,2.,true,true,true).Path==Leg::Axis);
+    int Lamps=0;
+    for (int Bank : {-1,1})
+    for (int X=-10390;X< -10205;X+=4)
+    for (int Y : {700,701,725,740,754,755})
+    for (int A=-180;A<180;++A)
+    {
+        double Yaw=A;
+        auto H=Guide(X,Bank*Y,Yaw,Ring,true,2.,true,true,true);
+        if (H.Key<0)
+        {
+            assert(std::abs(H.Turn)>.001 && std::abs(H.Turn)<=22.50001);
+            Yaw+=H.Turn;
+            H=Guide(X,Bank*Y,Yaw,Ring,true,2.,true,true,true);
+        }
+        assert(H.Path==Leg::Lamp && H.Key>=0 && H.Key<8 && H.Travel>0.);
+        const double R=(Yaw+45.*H.Key)*.017453292519943295;
+        const double EndX=X+H.Travel*std::cos(R),EndY=Bank*Y+H.Travel*std::sin(R);
+        assert(std::abs(EndX+10185.)<.001 && Bank*EndY>=699.999 && Bank*EndY<=755.001);
+        const auto Next=Guide(EndX,EndY,Yaw,Ring,true,2.,true,true,true);
+        assert(Next.Path==Leg::Axis);
+        ++Lamps;
+    }
+    std::printf("PASS %d lamp approaches\n",Lamps);
+    // Stay clear of the two 47 cm bases with a 35 cm capsule. Check
+    // continuity inside the flank as well as at the avenue handoff.
+    int Flanks=0;
+    for (int Bank : {-1,1})
+    for (int X : {-10390,-10382,-10375,-10225,-10216,-10206})
+    for (int Y : {401,510,511,600,670,699})
+    for (int A=-180;A<180;++A)
+    {
+        double Yaw=A;
+        auto H=Guide(X,Bank*Y,Yaw,Ring,true,2.,true,true,true,true);
+        if (H.Key<0)
+        {
+            assert(std::abs(H.Turn)>.001 && std::abs(H.Turn)<=22.50001);
+            Yaw+=H.Turn;
+            H=Guide(X,Bank*Y,Yaw,Ring,true,2.,true,true,true,true);
+        }
+        assert(H.Path==Leg::Axis && H.Key>=0 && H.Key<8 && H.Travel>0.);
+        const double R=(Yaw+45.*H.Key)*.017453292519943295;
+        for (int I=0; I<=20; ++I)
+        {
+            const double T=I*.05;
+            const double Px=X+T*H.Travel*std::cos(R),Py=Bank*Y+T*H.Travel*std::sin(R);
+            assert(std::abs(Py)<510.001 || std::abs(Px+10300.)>74.999);
+            auto Next=Guide(Px,Py,Yaw,Ring,true,2.,true,true,true,true);
+            if (Next.Path==Leg::None)
+            {
+                std::printf("flank gap %d %d %.1f %.1f %.1f\n",X,Y,Yaw,Px,Py);
+                return 1;
+            }
+            if (I==20) assert(Next.Path==Leg::Ring && std::abs(Py)<.001);
+        }
+        ++Flanks;
+    }
+    assert(Guide(-10300.,603.,0.,Ring,true,2.,true,true,true,true).Path==Leg::None);
+    assert(Guide(-10382.,670.,-90.,Ring,true,2.,true,true,true).Path==Leg::None);
+    std::printf("PASS %d lamp flank angles\n",Flanks);
     int N=0;
     for (int X=-9750;X<=-6750;X+=50)
     for (int Y=-1900;Y<=1900;Y+=50)
