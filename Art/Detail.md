@@ -2,6 +2,45 @@
 
 UE 5.9 直接打开 `/Game/Maps/L_JinCi_Detail`。建筑、美术材质和新增贴图在 `/Game/Detail`，沿用的青瓦、木纹、石材等贴图在 `/Game/Courtyard/Textures`。保留这两个目录。初版建筑、材质版和白盒地图可以单独打开。
 
+## 1.329 承枋 · 南廊承枋与阵卫方位
+
+从东廊转向鱼沼对岸，南廊两侧可见三段长枋，跳口两端分开承重。沿用[实景依据与关卡取舍](#实景依据与关卡取舍)的木构用色。廊道高度、断口和具体柱位按游戏地图设计。
+
+[InstallTuoliang](../Source/JinCi/Fengsui.cpp) 沿用东廊顺纹、倒棱与梁端收暗的做法。按 [timber_ways](../Tools/jinci_art.py) 的板面跨度分三段搭建，六处柱头增设横枋、阶梯托木和外张斜撑。靠近断口及端部的斜撑缩短。新组件仅用 M_Carved，一组材质分段，共 8960 个三角形。随庭院显隐并投射阴影，无碰撞，不参与导航。保留 X 从 −2210 到 −1915 厘米的整段跳口，原有包铜、板面和脚下判定不变。
+
+[首次锁定](../Source/JinCi/Court.cpp) 仍由 F 键选取目标。沿东廊靠近阵卫时，目标偏到镜头水平半幅的 85% 以外，提示它在左侧或右侧。用实际肩后镜头的位置、旋转和水平视野判断，居中时保留正常锁定与缓行提示。锁定、解除及后续教学继续使用原有规则。
+
+[石台副本](../Content/Chengfang/SM_ChengfangStone.uasset) 解决归廊柱脚的重影。原庭院石台自带六根木柱，精细地图已有带柱础和箍饰的朱柱，两者相差 40 至 130 厘米。按朱柱中心 X 为 1350、2110、2820 厘米对齐归廊托木，最外端仅向内支撑。[Blender 脚本](../Tools/chengfang_stone.py) 从原模型的内存副本排除与其他面不连接的六根旧柱。核对其余面的顶点、颜色、材质、法线和 UV 一致。两侧石台共减少 264 个三角形，沿用石材和原碰撞。副本缺失时仍显示原石台。
+
+[导入脚本](../Tools/chengfang_import.py) 在 UE 5.9 中回读面数、材质和碰撞。用 Blender 5.2.2 LTS 执行以下命令可重建中间文件，输出在本地 Saved/Chengfang/mesh，已有文件时停止。仓库包含导入后的网格，直接验证可跳过第一行。仅在目标资产缺失时将 Check 改成 Apply。
+
+```sh
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup Art/JinCi_Detail.blend --python-exit-code 1 -P Tools/chengfang_stone.py
+ed="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+"$ed" "$PWD/JinCi.uproject" -JinCiDetail -run=pythonscript -script="$PWD/Tools/chengfang_import.py" -JinCiChengfangCheck -unattended -nullrhi -nosound -nop4 -NoShaderCompile -NoLiveCoding \
+  '-ini:Engine:[ConsoleVariables]:Interchange.FeatureFlags.Import.FBX=False' -UserDir=Saved/Chengfang/Reread
+```
+
+### 承枋复测
+
+UE 5.9 开发版用 `-JinCiOldChengfang` 回退。使用工程根目录及各自的新标签。前三张 Bay 是廊下、跳口和归廊检查机位。其余五张在廊心设置角色起点，依次检查右侧、居中、左侧、按 F 锁定与解除。Cove 复查实际水面背景下的转身。另在南廊验证助跑、起跳、失足恢复与开桥。计时关闭截图，单独测北台停留、退水与回台。
+
+```sh
+bash Tools/jinci.sh build
+bash Tools/guiting_study.sh --chengfang BayRun views
+python3 -B Tools/chengfang_check.py Saved/Chengfang/BayRun views
+bash Tools/guosun_study.sh BayJump keys Nanjian
+python3 -B Tools/nanjian_check.py Saved/Nanjian/BayJump roof
+bash Tools/guiting_study.sh --chengfang BayTime timing
+python3 -B Tools/chengfang_check.py Saved/Chengfang/BayTime timing
+bash Tools/guiting_study.sh --chengfang BaySky sky
+python3 -B Tools/chengfang_check.py Saved/Chengfang/BaySky sky
+bash Tools/guiting_study.sh --chengfang BayFirst first
+python3 -B Tools/chengfang_check.py Saved/Chengfang/BayFirst first
+```
+
+最后四行单独核对[庭院天空光](Daylight.md#1316-庭光--庭院天空光与石墩通行)。普通 timing 比较承枋前后的几何，不加 `-JinCiCourt`。sky 在两组都启用当前场景与庭院直入，只有 Base01 和 Base04 使用 `-JinCiOldGateSky`。first 统一关闭预过滤天空光，Base01 和 Base04 再加 `-JinCiOldChuguang` 跳过初光路径，另外两组保留首帧光照应用与资源处理。对比时核对天空光载入记录、相机路径与同一段 240 帧停留，避免将两种启动方式混在一起。
+
 ## 1.327 履木 · 东廊踏板与锁定距离
 
 钟楼东侧固定廊道原本每四块板重复一道深色。沿用[托梁](#1326-托梁--东廊木构与回台)的木材与金属材质，在 [InstallTuoliang](../Source/JinCi/Fengsui.cpp) 中铺设 55 块横向踏板。木纹顺着板长，板边倒棱，顶面微拱，临栏处收暗。两侧共 110 枚旧钉。木料增加 6600 个三角形，钉头增加 5280 个，沿用两组网格分段。原廊道继续负责碰撞，脚下高度不变。廊道布局与钉位属于游戏设计。

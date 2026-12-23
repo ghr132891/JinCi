@@ -166,7 +166,7 @@ private:
     TWeakObjectPtr<UPrimitiveComponent> JumpTrim;
     bool MissedGap=false;
     void InstallJumpTrim();
-    TWeakObjectPtr<UProceduralMeshComponent> CrossTimber,SideTimber;
+    TWeakObjectPtr<UProceduralMeshComponent> CrossTimber,SideTimber,SouthBearing;
     TWeakObjectPtr<UProceduralMeshComponent> TowerBell,WheelMarks;
     void InstallTowerBell();
     void InstallLiangcai(UStaticMeshComponent* Frame,int Side);

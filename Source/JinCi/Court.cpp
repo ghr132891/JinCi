@@ -275,7 +275,7 @@ void ACourtRunner::BeginPlay()
         }
     }
     TMap<int32,UStaticMeshComponent*> ReturnSteps;
-    UStaticMeshComponent *Walkways=nullptr,*PondFloor=nullptr;
+    UStaticMeshComponent *Walkways=nullptr,*PondFloor=nullptr,*TerraceStone=nullptr;
     bool HasBedContact=false, HasArchContact=false;
     UStaticMeshComponent *Piers=nullptr,*Rails=nullptr,*Deck=nullptr,*Water=nullptr,*Zhou=nullptr;
     for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It)
@@ -520,6 +520,7 @@ void ACourtRunner::BeginPlay()
                 }
             }
             if (MeshName==TEXT("SM_Court_Walkways") && Part->IsVisible()) Walkways=Part;
+            if (MeshName==TEXT("SM_Court_Terraces") && Part->IsVisible()) TerraceStone=Part;
             if (MeshName==TEXT("SM_Garden_Layers") && Part->IsVisible()) Beds=Part;
             if (MeshName==TEXT("SM_Undergrowth") && Part->IsVisible()) GroundCover=Part;
             if (MeshName==TEXT("SM_ShengMu_Frame")) Frame=Part;
@@ -917,6 +918,26 @@ void ACourtRunner::BeginPlay()
                         Platforms->SetCastShadow(Walkways->CastShadow);
                         CourtDecor.Add(Platforms);
                         if (JinCiGarden::Variant().Tuoliang) InstallTuoliang();
+                        if (SouthBearing.IsValid() && TerraceStone)
+                        {
+                            // Both sides of the detail map already have dressed posts.
+                            // Keep the original floor and collision while displaying
+                            // the copy that excludes six redundant wooden cylinders.
+                            auto* Stone=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Chengfang/SM_ChengfangStone.SM_ChengfangStone"),nullptr,LOAD_NoWarn);
+                            const int Slot=TerraceStone->GetMaterialIndex(TEXT("Limestone"));
+                            if (Stone && Slot>=0 && Stone->GetMaterialIndex(TEXT("Limestone"))==0 &&
+                                Stone->GetStaticMaterials().Num()==1 && TerraceStone->GetMaterial(Slot))
+                            {
+                                auto* Plinths=PondDisplay(TerraceStone,Stone);
+                                Plinths->SetMaterial(0,TerraceStone->GetMaterial(Slot));
+                                Plinths->SetCastShadow(TerraceStone->CastShadow);
+                                CourtDecor.Add(Plinths);
+                                CourtDecor.Remove(TerraceStone);
+                                TerraceStone->SetVisibility(false);
+                                UE_LOG(LogTemp,Display,TEXT("JC_CHENGFANG_STONE removed=6 hidden=%d visible=%d collision=%d"),
+                                    int(!TerraceStone->IsVisible()),int(Plinths->IsVisible()),int(Plinths->GetCollisionEnabled()));
+                            }
+                        }
                         CourtDecor.Remove(Walkways);
                         Walkways->SetVisibility(false);
                         for (auto& Pair:ReturnSteps) Pair.Value->SetVisibility(false);
@@ -1122,8 +1143,17 @@ void ACourtRunner::BeginPlay()
                         {
                             if (JinCiGarden::Variant().Puzhao)
                             {
-                                Calm=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Puzhao/M_YingboPool.M_YingboPool"),nullptr,LOAD_NoWarn);
-                                Wake=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Puzhao/M_YingboWake.M_YingboWake"),nullptr,LOAD_NoWarn);
+                                if (JinCiGarden::Variant().Langyi)
+                                {
+                                    Calm=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Langyi/M_YingboPool.M_YingboPool"),nullptr,LOAD_NoWarn);
+                                    Wake=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Langyi/M_YingboWake.M_YingboWake"),nullptr,LOAD_NoWarn);
+                                    UE_LOG(LogTemp,Display,TEXT("JC_LANGYI pair=%d"),int(Calm && Wake));
+                                }
+                                if (!Calm || !Wake)
+                                {
+                                    Calm=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Puzhao/M_YingboPool.M_YingboPool"),nullptr,LOAD_NoWarn);
+                                    Wake=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Puzhao/M_YingboWake.M_YingboWake"),nullptr,LOAD_NoWarn);
+                                }
                                 RushReflection=Calm && Wake;
                                 UE_LOG(LogTemp,Display,TEXT("JC_PUZHAO pair=%d"),int(RushReflection));
                             }
@@ -3395,6 +3425,8 @@ void ACourtRunner::GuitingRoute(float Dt)
         Press(EKeys::F,84,85);
         if (I==92) View->SetControlRotation(FRotator(-32.,180.,0.));
         Press(EKeys::F,112,113);
+        if ((I==28 || I==88) && FParse::Param(FCommandLine::Get(),TEXT("JinCiLangyiStudy")))
+            UE_LOG(LogTemp,Display,TEXT("JC_LANGYI_PRESS step=%d flash=[%s]"),I,*Notice);
         const auto P=GetActorLocation();
         UE_LOG(LogTemp,Display,TEXT("JC_LVMU_RUN step=%d x=%.2f y=%.2f z=%.2f floor=%d lock=%d target=%d lesson=%d gap=%d advice=[%s]"),
             I,P.X,P.Y,P.Z,int(GetCharacterMovement()->IsMovingOnGround()),Locked,EastLockTarget,
@@ -3403,6 +3435,82 @@ void ACourtRunner::GuitingRoute(float Dt)
             FParse::Param(FCommandLine::Get(),TEXT("JinCiNanpuViews")))
             FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
                 FString::Printf(TEXT("Guiting/Plank_%03d.png"),I),false,false);
+        return;
+    }
+    if (BankStudy && Margin && Sweep && Raw>=5050 && Raw<5240 &&
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiLangyiStudy")))
+    {
+        const int I=Raw-5050;
+        auto* View=CastChecked<APlayerController>(Controller);
+        if (!I)
+        {
+            ReturnToStart(true);
+            Apply(Progress,PondAction::SouthMechanism);
+            Sync();
+            View->SetViewTarget(this);
+            SetActorLocationAndRotation({-700.,3500.,1000.},FRotator::ZeroRotator,false,nullptr,ETeleportType::TeleportPhysics);
+            View->SetControlRotation(FRotator(-32.,-145.,0.));
+            GetCharacterMovement()->StopMovementImmediately();
+        }
+        if (I>=15) Controls(*View,Dt);
+        if (I>=50 && I<=119) View->SetControlRotation(FRotator(-32.,-145.+(I-50)*2.,0.));
+        if (I==128 || I==140) View->SetControlRotation(FRotator(-32.,I==128 ? -145. : -7.,0.));
+        if (I==25 || I==26 || I==131 || I==132 || I==144 || I==145 || I==169 || I==170)
+        {
+            const bool Down=I==25 || I==131 || I==144 || I==169;
+            View->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::F,
+                Down ? IE_Pressed : IE_Released,Down ? 1.f : 0.f));
+        }
+        const auto P=GetActorLocation();
+        UE_LOG(LogTemp,Display,TEXT("JC_LANGYI_RUN step=%d x=%.2f y=%.2f z=%.2f yaw=%.1f floor=%d lock=%d target=%d lesson=%d advice=[%s] flash=[%s]"),
+            I,P.X,P.Y,P.Z,View->GetControlRotation().Yaw,int(GetCharacterMovement()->IsMovingOnGround()),
+            Locked,EastLockTarget,int(Intro.Lessons&1),*EastLockAdvice(),MessageFor>0 ? *Notice : TEXT(""));
+        if ((I==30 || I==46 || I==64 || I==77 || I==91 || I==108 || I==134 || I==150 || I==178) &&
+            FParse::Param(FCommandLine::Get(),TEXT("JinCiNanpuViews")))
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                FString::Printf(TEXT("Guiting/Cove_%03d.png"),I),false,false);
+        return;
+    }
+    if (BankStudy && Margin && Sweep && Raw>=5240 && Raw<5480 &&
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiChengfangStudy")))
+    {
+        const int I=Raw-5240;
+        auto* View=CastChecked<APlayerController>(Controller);
+        if (!I)
+        {
+            ReturnToStart(true);
+            Apply(Progress,PondAction::SouthMechanism);
+            Sync();
+            SetActorLocationAndRotation({-700.,3500.,1000.},FRotator::ZeroRotator,false,nullptr,ETeleportType::TeleportPhysics);
+            GetCharacterMovement()->StopMovementImmediately();
+            if (auto* HUD=View->GetHUD()) HUD->bShowHUD=false;
+            ArtCamera({-1010.,-2160.,422.},{-1600.,-3440.,643.},76.);
+        }
+        if (I==36) ArtCamera({-1950.,-1850.,564.},{-2060.,-3460.,714.},73.);
+        if (I==72) ArtCamera({1860.,-1910.,511.},{1840.,-3400.,604.},78.);
+        if (I==108)
+        {
+            View->SetViewTarget(this);
+            if (auto* HUD=View->GetHUD()) HUD->bShowHUD=true;
+            View->SetControlRotation(FRotator(-26.,-92.,0.));
+        }
+        if (I==144) View->SetControlRotation(FRotator(-26.,-7.,0.));
+        if (I==171) View->SetControlRotation(FRotator(-26.,74.,0.));
+        if (I>=109) Controls(*View,Dt);
+        if (I==204 || I==205 || I==224 || I==225)
+        {
+            const bool Down=I==204 || I==224;
+            View->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::F,
+                Down ? IE_Pressed : IE_Released,Down ? 1.f : 0.f));
+        }
+        const auto P=GetActorLocation();
+        UE_LOG(LogTemp,Display,TEXT("JC_CHENGFANG_RUN step=%d x=%.2f y=%.2f z=%.2f yaw=%.1f floor=%d lock=%d target=%d visible=%d advice=[%s]"),
+            I,P.X,P.Y,P.Z,View->GetControlRotation().Yaw,int(GetCharacterMovement()->IsMovingOnGround()),
+            Locked,EastLockTarget,int(SouthBearing.IsValid() && SouthBearing->IsVisible()),*EastLockAdvice());
+        if ((I==30 || I==66 || I==102 || I==138 || I==164 || I==197 || I==218 || I==236) &&
+            FParse::Param(FCommandLine::Get(),TEXT("JinCiNanpuViews")))
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                FString::Printf(TEXT("Guiting/Bay_%03d.png"),I),false,false);
         return;
     }
     if (F>=End)
@@ -4780,6 +4888,22 @@ FString ACourtRunner::EastLockAdvice() const
         return FString::Printf(TEXT("距锁定范围还差 %.1f 米"),FMath::CeilToInt((Range-Zhongbai::LockRange)*.1)*.1);
     if (EastLockTarget<0 || EastLockTarget>=2)
         return TEXT("面向阵卫，避开遮挡后再锁定");
+    if (JinCiGarden::Variant().Chengfang)
+    {
+        const auto* PC=Cast<APlayerController>(Controller);
+        if (PC && PC->PlayerCameraManager)
+        {
+            // The shoulder camera is offset from the pawn. Measure from
+            // the actual eye, without changing the lock cone or tracing again.
+            const auto* Camera=PC->PlayerCameraManager.Get();
+            const auto Aim=Camera->GetCameraRotation().UnrotateVector(
+                FocusPoint(EastLockTarget)-Camera->GetCameraLocation());
+            const double Half=FMath::DegreesToRadians(.5*Camera->GetFOVAngle());
+            if (Half>0. && FMath::Abs(Aim.Y)>.85*FMath::Max(0.,Aim.X)*FMath::Tan(Half))
+                return FString::Printf(TEXT("%s在%s侧    ·    按 F 锁定"),
+                    EastLockTarget ? TEXT("西卫") : TEXT("东卫"),Aim.Y>0. ? TEXT("右") : TEXT("左"));
+        }
+    }
     return EastLockTarget ? TEXT("按 F 锁定西卫    ·    也可按住 Ctrl 缓行绕后") :
         TEXT("按 F 锁定东卫    ·    也可按住 Ctrl 缓行绕后");
 }
@@ -5316,9 +5440,17 @@ void ACourtRunner::Controls(APlayerController& PC,float Dt)
     {
         const bool PauseWave=Locked==23 && WalkIn && !Pad.Lock && !Pad.UsingPad &&
             JinCiGarden::Variant().Baiyi && Intro.StopPracticeWave();
-        Locked=Locked>=0 ? -1 : Hall && CanSee(13,1450) ? 13 : ChooseBell(850);
+        static const TCHAR* const MissedGuard=TEXT("未锁定阵卫");
+        const bool Release=Locked>=0;
+        Locked=Release ? -1 : Hall && CanSee(13,1450) ? 13 : ChooseBell(850);
         if (PauseWave) Flash(TEXT("练习已暂停  ·  已学招式保留"),1.1f);
-        else if (Locked<0) Flash(TEXT("自由视角"),.65f);
+        else if (Locked<0)
+        {
+            const bool Miss=!Release && !Pad.Lock && JinCiGarden::Variant().Langyi &&
+                !EastLockAdvice().IsEmpty();
+            Flash(Miss ? MissedGuard : TEXT("自由视角"),.65f);
+        }
+        else if (MessageFor>0 && Notice==MissedGuard) MessageFor=0;
     }
     if (Locked>=0 && (Pad.Cycle || Tap(EKeys::MouseScrollUp) || Tap(EKeys::MouseScrollDown)))
         for (int Offset=1;Offset<24;Offset++)
@@ -5739,6 +5871,7 @@ void ACourtRunner::Pose(float Dt)
         for (auto& Ref:SiltFans) if (auto* Fan=Ref.Get()) Fan->SetVisibility(Visible);
         if (auto* Caps=RailCaps.Get()) Caps->SetVisibility(Visible);
         if (auto* Timber=SideTimber.Get()) Timber->SetVisibility(Visible);
+        if (auto* Bearing=SouthBearing.Get()) Bearing->SetVisibility(Visible);
         if (auto* Rail=UpperRail.Get()) Rail->SetVisibility(Visible);
         if (auto* Stair=OfferingStair.Get()) Stair->SetVisibility(Visible);
     }

@@ -1347,7 +1347,7 @@ void ACourtRunner::InstallTuoliang()
         Patina(.043,.096,.081),Brass(.49,.236,.069);
     FRandomStream Wear(326175);
     // Eight flat-shaded sides. Long grain follows V even on the diagonal braces.
-    auto Beam=[&](FVector A,FVector B,double W,double H,FLinearColor Dye)
+    auto CutBeam=[&](FWeave& Mesh,FVector A,FVector B,double W,double H,FLinearColor Dye)
     {
         const auto Along=(B-A).GetSafeNormal();
         const auto Side=FVector::CrossProduct(Up,Along).GetSafeNormal();
@@ -1360,28 +1360,32 @@ void ACourtRunner::InstallTuoliang()
         for (int J=0;J<8;++J)
         {
             const auto P=Cut[J],Q=Cut[(J+1)%8];
-            Wood.Grid(1,4,[&](double U,double V){
+            Mesh.Grid(1,4,[&](double U,double V){
                 const auto Point=P+(Q-P)*U;
                 const float Shading=(J==6 ? .55f : J%2 ? 1.23f : .93f)*(V==0 || V==1 ? .72f : 1.f);
-                Wood.Put(A+(B-A)*V+Side*Point.X+Rise*Point.Y,Dye*(Age*Shading),255,
+                Mesh.Put(A+(B-A)*V+Side*Point.X+Rise*Point.Y,Dye*(Age*Shading),255,
                     {Offset+U*(Q-P).Size()/121.,Offset+Length*V/282.});
             });
             for (int End:{-1,1})
             {
                 const auto Normal=Along*End;
-                const int First=Wood.Put(End<0 ? A : B,Dark,255,{Offset,Offset});
+                const int First=Mesh.Put(End<0 ? A : B,Dark,255,{Offset,Offset});
                 for (auto T:{End<0 ? Q : P,End<0 ? P : Q})
-                    Wood.Put((End<0 ? A : B)+T.X*Side+T.Y*Rise,Oak*(Age*.67f),255,
+                    Mesh.Put((End<0 ? A : B)+T.X*Side+T.Y*Rise,Oak*(Age*.67f),255,
                         {Offset+T.X/91.,Offset+T.Y/91.});
                 for (int K=0;K<3;++K)
                 {
-                    auto& Vertex=Wood.S.ProcVertexBuffer[First+K];
+                    auto& Vertex=Mesh.S.ProcVertexBuffer[First+K];
                     Vertex.Normal=Normal;
                     Vertex.Tangent.TangentX=Side;
                 }
-                for (int K:{0,2,1}) Wood.S.ProcIndexBuffer.Add(First+K);
+                for (int K:{0,2,1}) Mesh.S.ProcIndexBuffer.Add(First+K);
             }
         }
+    };
+    auto Beam=[&](FVector A,FVector B,double W,double H,FLinearColor Dye)
+    {
+        CutBeam(Wood,A,B,W,H,Dye);
     };
     for (int S:{-1,1})
     {
@@ -1507,6 +1511,85 @@ void ACourtRunner::InstallTuoliang()
         UE_LOG(LogTemp,Display,TEXT("JC_LVMU boards=55 pins=110 wood=%d metal=%d invalid=%d sections=%d collision=%d"),
             Wood.S.ProcIndexBuffer.Num()/3-TimberBase,Iron.S.ProcIndexBuffer.Num()/3-MetalBase,BoardBad,
             Part->GetNumSections(),int(Part->GetCollisionEnabled()));
+#endif
+    if (!JinCiGarden::Variant().Chengfang) return;
+
+    // Build a separate fixed south section. Keep the launch and landing
+    // completely apart, including all the knees below the copper shoes.
+    FWeave South;
+    auto Rail=[&](double X1,double X2,double Y,double Z,double W,double H,FLinearColor Color)
+    {
+        CutBeam(South,{X1,Y,Z},{X2,Y,Z},W,H,Color);
+    };
+    auto Span=[&](double Start,double End,double Half)
+    {
+        for (int S:{-1,1})
+        {
+            const double Y=-3500.+S*Half;
+            Rail(Start,End,Y,693.,53.,65.,Red);
+            Rail(Start+2.,End-2.,Y+S*26.,713.,6.,8.,Oak);
+            Rail(Start+5.,End-5.,Y+S*26.,669.,5.,9.,Dark);
+        }
+    };
+    Span(-2838.,-2223.,298.);
+    Span(-1902.,-338.,298.);
+    Span(928.,2832.,288.);
+    // The return walk has three stone-supported posts in the detail mesh.
+    for (double X:{-2380.,-1580.,-780.,1350.,2110.,2820.})
+    {
+        // The terminal post has a shorter overhang. Inset its shoulders,
+        // leaving the open end clear instead of cantilevering past the rim.
+        const bool Last=X==2820.;
+        const double Centre=Last ? X-13. : X;
+        const double Half=X<0. ? 298. : 288.;
+        const double Tip=Half+67.;
+        CutBeam(South,{Centre,-3500.-Tip,752.},{Centre,-3500.+Tip,752.},66.,58.,Red);
+        CutBeam(South,{Centre,-3500.-Half,640.},{Centre,-3500.+Half,640.},60.,44.,Dark);
+        for (int S:{-1,1})
+        {
+            const double Y=-3500.+S*Half;
+            Rail(X-82.,Last ? X+19. : X+82.,Y,738.,72.,27.,Dark);
+            Rail(X-64.,Last ? X+19. : X+64.,Y,765.,89.,32.,Oak);
+            Rail(X-45.,Last ? X+19. : X+45.,Y,652.,68.,19.,Oak);
+            // Two short splayed braces distribute the load along the sill.
+            // The outermost post leaves less room towards the end of its span.
+            for (int D:{-1,1})
+            {
+                if (Last && D>0) continue;
+                const double Reach=X==-2380. && D>0 ? 108. : 191.;
+                CutBeam(South,{X+D*12.,-3500.+S*13.,491.},
+                    {X+D*Reach,Y,685.},32.,36.,Oak);
+            }
+            // Two stepped shoulders project out from the ends of the crossbeam.
+            Rail(X-46.,Last ? X+19. : X+46.,Y+S*44.,743.,32.,29.,Dark);
+            Rail(X-36.,Last ? X+19. : X+36.,Y+S*52.,765.,32.,23.,Oak);
+        }
+    }
+    auto* Fixed=NewObject<UProceduralMeshComponent>(this);
+    Fixed->SetupAttachment(RootComponent);
+    Fixed->SetAbsolute(true,true,true);
+    Fixed->SetWorldLocation(FVector::ZeroVector);
+    Fixed->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Fixed->SetCanEverAffectNavigation(false);
+    Fixed->SetGenerateOverlapEvents(false);
+    Fixed->SetReceivesDecals(false);
+    Fixed->SetCastShadow(true);
+    Fixed->SetMaterial(0,Timber);
+    Fixed->SetProcMeshSection(0,South.S);
+    Fixed->RegisterComponent();
+    if (!Fixed->IsRegistered()) return;
+    SouthBearing=Fixed;
+#if !UE_BUILD_SHIPPING
+    int Invalid=0;
+    for (const auto& V:South.S.ProcVertexBuffer)
+    {
+        const auto P=V.Position;
+        if (P.ContainsNaN() || !V.Normal.IsNormalized() || FMath::Abs(P.Y+3500.)>369. ||
+            P.Z<460. || P.Z>782. || P.X< -2850. || P.X>2845. ||
+            (P.X> -2210. && P.X< -1915.) || (P.X> -325. && P.X<915.)) ++Invalid;
+    }
+    UE_LOG(LogTemp,Display,TEXT("JC_CHENGFANG spans=3 posts=6 triangles=%d invalid=%d sections=%d collision=%d cast=%d"),
+        South.S.ProcIndexBuffer.Num()/3,Invalid,Fixed->GetNumSections(),int(Fixed->GetCollisionEnabled()),int(Fixed->CastShadow));
 #endif
 }
 

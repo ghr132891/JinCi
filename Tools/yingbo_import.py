@@ -13,7 +13,8 @@ import yihe_water
 import yingbo
 
 args = u.SystemLibrary.get_command_line().lower().split()
-rush = '-jincipuzhaoapply' in args or '-jincipuzhaocheck' in args
+gallery = '-jincilangyiapply' in args or '-jincilangyicheck' in args
+rush = gallery or '-jincipuzhaoapply' in args or '-jincipuzhaocheck' in args
 stone = rush or '-jinciqiboapply' in args or '-jinciqibocheck' in args
 west = stone or '-jincitingzhaoapply' in args or '-jincitingzhaocheck' in args
 folder = '/Game/Tingzhao' if west else '/Game/Yingbo'
@@ -27,12 +28,18 @@ if rush:
     folder = '/Game/Puzhao'
     shore = 'Puzhao'
     apply = '-jincipuzhaoapply' in args
+if gallery:
+    import langyi
+    folder = '/Game/Langyi'
+    apply = '-jincilangyiapply' in args
 for label,base in [('YingboPool',prior.idle),('YingboWake',prior.wake)]:
     tide=yingbo.water(xilan.finish(base))
     if stone:
         tide=qibo.finish(tide)
         if rush:
             tide.rim += qibo.rush_contact
+    if gallery:
+        tide=langyi.finish(tide)
     tide.wash_inputs=inputs
     water=yihe_water.make_water(apply,folder=folder,name=label,tide=tide,shore=shore)
     assert water.get_path_name()==f'{folder}/M_{label}.M_{label}'
@@ -46,7 +53,9 @@ for label,base in [('YingboPool',prior.idle),('YingboWake',prior.wake)]:
     for pin in ('NORMAL','ROUGHNESS','EMISSIVE_COLOR','BASE_COLOR'):
         assert g.mel.get_material_property_input_node(water,getattr(u.MaterialProperty,'MP_'+pin)),pin
     u.log(f'JC_YINGBO_ASSET mat={label} events={len(events)} textures=5')
-if rush:
+if gallery:
+    u.log(f'JC_LANGYI_OK shore={shore} apply={int(apply)} ready=2')
+elif rush:
     u.log(f'JC_PUZHAO_OK shore={shore} apply={int(apply)} ready=2')
 elif stone:
     u.log(f'JC_QIBO_OK shore={shore} apply={int(apply)} ready=2')

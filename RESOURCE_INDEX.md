@@ -18,6 +18,11 @@
 | 莲摇 浮叶漂移 动态浮叶 叶片晃动 接触阴影 浮叶阴影 | 查南院浮叶运动、波相与接触阴影同步 | `Art/Surfaces.md#1.193 莲摇 · 浮叶与接触阴影` `Tools/lianyao_wave.py` `Tools/lianyao_import.py` | 内部 |
 | 睡莲 花苞 水线 莲隙 | 检查花茎、睡莲与水面的相交 | `Art/Surfaces.md#1.188 莲隙 · 南院睡莲水线` `Tools/lianxi_import.py` `Prep/UE59/test_lianxi.py` | 内部 |
 | 植被 植被层次 草叶 蒲草 花草 量泉池 | 分辨程序植被轮廓、密度和近景细节 | `Art/GardenLife.md#1.189 蒲纹 · 量泉池边的蒲草` `Source/JinCi/GardenLife.cpp` `Prep/UE59/test_garden.py` | 内部 |
+| 承枋 南廊柱头 断廊梁架 | 检查三段长枋、六处托木、斜撑与跳口净空 | `Art/Detail.md#1.329 承枋 · 南廊承枋与阵卫方位` `Source/JinCi/Fengsui.cpp` `Tools/jinci_art.py` | 内部 |
+| 承枋石台 归廊重柱 柱脚重影 | 检查六根旧柱、保留面一致性、材质、导入和碰撞 | `Tools/chengfang_stone.py` `Tools/chengfang_import.py` `Content/Chengfang/SM_ChengfangStone.uasset` | 内部 |
+| 承枋复测 阵卫方位 侧向锁定 北台天空光对照 | 核对左右提示、回正、主动释放与直入庭院长帧 | `Source/JinCi/Court.cpp` `Tools/chengfang_check.py` `Tools/guiting_study.sh` | 内部 |
+| 廊漪 东廊水光 鱼沼东岸回波 | 检查东廊下的细波、近水浅色与静水和脚步材质 | `Art/Surfaces.md#1.328 廊漪 · 东廊水光与锁定反馈` `Tools/langyi.py` `Tools/yingbo_import.py` | 内部 |
+| 廊漪复测 背向阵卫 锁定落空 | 验证转身重试、错误提示清除和实机水面差异 | `Source/JinCi/Court.cpp` `Tools/langyi_check.py` `Prep/UE59/test_tingzhao.py` | 内部 |
 | 履木 东廊踏板 木板钉头 | 核对东廊面层、纹理方向与原碰撞的关系 | `Art/Detail.md#1.327 履木 · 东廊踏板与锁定距离` `Source/JinCi/Fengsui.cpp` | 内部 |
 | 履木复测 踏板锁定 首次锁定距离 | 复查进入范围、锁定、释放和背向按键 | `Source/JinCi/Court.cpp` `Tools/lvmu_check.py` | 内部 |
 | 托梁 东廊木构 北台侧廊 廊下斜撑 | 复核固定廊道的梁枋、柱头、包铁和投影范围 | `Art/Detail.md#1.326 托梁 · 东廊木构与回台` `Source/JinCi/Fengsui.cpp` `Tools/jinci_art.py` | 内部 |

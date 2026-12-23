@@ -2,6 +2,30 @@
 
 打开 `/Game/Maps/L_JinCi_Surface`。在内容浏览器的 `Courtyard` 下查看 Geometry、Materials、Textures。材质和贴图均已存入 UE 资源包，试玩不需要 Blender、Python 或 Saved 中的缓存。原始白盒、第一版建筑地图和展示用 .blend 与 .glb 保持原样。
 
+## 1.328 廊漪 · 东廊水光与锁定反馈
+
+在精细地图上开桥后沿东廊向北走，回望树影下的水线。延续[山门浅渠的晋祠水系取景依据](#1166-澄砾--山门浅渠的水下石砾)与[蒲照](#1313-蒲照--鱼沼西岸倒影与靠水提示)的水色。廊道、波向与浅水范围按关卡设计。
+
+[廊漪](../Tools/langyi.py)在池面正 Y 一侧叠加斜入射波、岸石回波与较短的交叉细波。视距拉远时先减弱短波，水位降低时逐渐淡出。以原有岸石边界估算离岸距离，压暗贴石水线，再以变化的浅青色和碎光衔接树影。只改变水面斜率与颜色，沿用原有全景倒影、睡莲接触、脚步扰动和水下碰撞。未重建池底，侧面斜视时仍会受全景投影精度限制。
+
+[导入脚本](../Tools/yingbo_import.py)同时生成 [静水](../Content/Langyi/M_YingboPool.uasset) 和 [波纹](../Content/Langyi/M_YingboWake.uasset)。每份沿用原五张纹理，波纹保留四组脚步参数。任一材质缺失时整对退回蒲照。项目打包清单已补入 Langyi 和动态加载的北楼柏梢 Shushao。开发版加 `-JinCiOldLangyi` 回到履木版本。
+
+### 东廊回望复测
+
+高水位首次接近阵卫，在距离外或背向目标时按 F 显示“未锁定阵卫”。正对目标快速重试，成功后立即撤去失败提示。主动解除时才显示“自由视角”。此修改仅针对尚未学习锁定时的东廊键鼠引导。
+
+在工程根目录运行。材质已在仓库时用 Check 回读。仅在需要补建时将 Check 改成 Apply。使用新目录名、UE 5.9 Mac Development 和带有 NumPy 与 Pillow 的 Python。回放从廊心设置起点，固定角色位置，转动第三人称镜头检查岸线、背向按键与快速重试。Plank 检查走近阵卫，Cove 检查原地转身。计时另走北台等待、退水和回台路线。
+
+```sh
+bash Tools/jinci.sh build
+ed="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+"$ed" "$PWD/JinCi.uproject" -JinCiDetail -run=pythonscript -script="$PWD/Tools/yingbo_import.py" -JinCiLangyiCheck -unattended -nullrhi -nosound -nop4 -NoShaderCompile -NoLiveCoding -UserDir=Saved/Langyi/Reread
+bash Tools/guiting_study.sh --langyi EastPond views
+python3 -B Tools/langyi_check.py Saved/Langyi/EastPond views
+bash Tools/guiting_study.sh --langyi PondTime timing
+python3 -B Tools/langyi_check.py Saved/Langyi/PondTime timing
+```
+
 ## 1.322 渗青 · 池壁湿痕与转向回台
 
 在精细地图 `/Game/Maps/L_JinCi_Detail` 走上北台转动绞盘，向南看鱼沼池壁。刚离水的石面颜色较深，细长的湿痕沿墙面向下延伸，旧水位附近留下断续的浅色沉积。低处的石面保留较多水膜。机关退水和苔斑分布沿用关卡美术设计。
