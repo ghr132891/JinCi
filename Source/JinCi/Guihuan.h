@@ -23,9 +23,14 @@ namespace JinCi::Guihuan
             Started=true;
         }
 
-        bool Changing(Leg Path,bool FromGate=false) const
+        static bool FromLamp(double X,double Y)
         {
-            return Hold>0. && (Path==Leg::Shore || Path==Leg::Lamp || (FromGate && Path==Leg::Ring));
+            return X>=-10800. && X< -9750. && std::abs(Y)<=200.;
+        }
+
+        bool Changing(Leg Path,bool Returning=false) const
+        {
+            return Hold>0. && (Path==Leg::Shore || Path==Leg::Lamp || (Returning && Path==Leg::Ring));
         }
     };
 

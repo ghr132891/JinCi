@@ -208,6 +208,9 @@
 | 汀砾 草根砾石 水中孤石 | 核对东池水线的砾石高低、苔垫与短叶 | `Art/GardenLife.md#1.292 汀砾 · 草根砾石与灯后转身` `Source/JinCi/GardenLife.cpp` `Tools/check_playtest.py` | 内部 |
 | 灯后转身 沿池按键闪动 | 核对快速转身时目标栏的方向切换与恢复 | `Source/JinCi/Guihuan.h` `Source/JinCi/FirstSteps.cpp` `Prep/UE59/test_guihuan.cpp` | 内部 |
 | 汀砾复测 水岸计时 | 复测两岸横移、绕灯与转身，核对独立帧时间 | `Tools/quanan_study.sh` `Tools/chijiao_check.py` `Art/GardenLife.md#汀砾复测` | 内部 |
+| 参差 灯旁嫩叶 灯后金环 | 调整四处根床阔叶展开程度，核对离开石灯后快速转向金环的方向提示 | `Art/GardenLife.md#1.297 参差 · 灯旁阔叶与回身指引` `Source/JinCi/GardenLife.cpp` `Source/JinCi/Guihuan.h` | 内部 |
+| 山门灰树 石道缺纹理 | 从山门前固定机位检查树冠色彩与中央石板细节 | `Tools/check_playtest.py` `Prep/UE59/test_shilu.py` | 内部 |
+| 参差复测 石灯转向复测 | 核对两岸键鼠、叶片明暗、金环转身及两院帧耗 | `Tools/quanan_study.sh` `Tools/chijiao_check.py` `Prep/UE59/test_guihuan.cpp` | 内部 |
 | 叶弧 阔叶卷边 地被阔叶 | 核对四处根床的叶脊、下垂、叶脉与透光材质 | `Art/GardenLife.md#1.290 叶弧 · 池边阔叶与灯侧通行` `Source/JinCi/GardenLife.cpp` `Tools/quanting_leaf.py` | 内部 |
 | 灯侧通行 灯旁回中轴 | 复查灯座两侧留距和回中轴时的键鼠指引 | `Source/JinCi/Guihuan.h` `Source/JinCi/FirstSteps.cpp` `Prep/UE59/test_guihuan.cpp` | 内部 |
 | 叶弧复测 阔叶明暗 | 校验石灯近景、阴影区、两院行走与计时 | `Tools/quanan_study.sh` `Tools/chijiao_check.py` `Art/GardenLife.md#叶弧复测` | 内部 |
@@ -268,6 +271,9 @@
 | 阶荫 根床接触阴影 院门铺地 | 核对四处根床分布、土丘中心与遮罩 | `Art/Surfaces.md#1.293 阶荫 · 院门铺地与金环指引` `Tools/qingjie_mask.py` `Source/JinCi/GardenLife.cpp` | 内部 |
 | 阶荫导入 地坪湿痕 | 核对新遮罩、地坪采样和导入 | `Tools/jieyin_import.py` `Content/Jieyin/M_JieyinCourt.uasset` `Content/Jieyin/T_JieyinGround.uasset` | 内部 |
 | 金环转身 侧院回望 | 检查转身时的金环方向提示和按键恢复 | `Source/JinCi/FirstSteps.cpp` `Source/JinCi/Guihuan.h` `Tools/guihuan_check.py` | 内部 |
+| 迎翠 山门树冠 山门石灯 | 核对庭院转入山门时树冠、铺地及石灯的材质准备 | `Art/Detail.md#1.298 迎翠 · 山门切换与旅程册` `Source/JinCi/Court.cpp` `Source/JinCi/TempleWalk.cpp` | 内部 |
+| 旅程册快捷键 手动读档 空位提示 | 检查 M 与 F8 读取手动档、F9 恢复和空位输入 | `Source/JinCi/Expedition.cpp` `Source/JinCi/ArchiveRoute.cpp` `Tools/yingcui_check.py` | 内部 |
+| 迎翠复测 山门切换计时 | 运行同机位切换、无截图计时、标题和隔离的跨进程存档测试 | `Tools/yingcui_study.sh` `Tools/yingcui_check.py` | 内部 |
 | 映初 全景驻留 开场水面 | 对照庭院练习和山门，核对全景、法线、岸线、接触图的驻留层级与首帧耗时 | `Art/Detail.md#1.296 映初 · 庭院练习的开场倒影` `Tools/qiming_study.sh` `Tools/qiming_check.py` | 内部 |
 | 启明 鱼沼开场 献殿门洞 | 检查水面与门扇材质准备、门柱净空和侧向回中 | `Art/Detail.md#1.295 启明 · 鱼沼开场与献殿出门` `Source/JinCi/Court.cpp` `Source/JinCi/Yinpu.h` | 内部 |
 | 启明复测 开场倒影 门洞按键 | 两个开场机位和四条下阶路线，含按键、镜头和水面检查 | `Tools/qiming_study.sh` `Tools/qiming_check.py` `Prep/UE59/test_yinpu.cpp` | 内部 |

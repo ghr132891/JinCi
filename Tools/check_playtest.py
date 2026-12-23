@@ -1123,6 +1123,22 @@ def inspect_gate_paint(folder):
         print(f"鱼沼门扇 {counts}")
 
 
+def inspect_mountain_paint(folder):
+    # The portal can be ready while the trees and the central paving still
+    # show fallback surfaces. Sample the same unoccluded patches every run.
+    from PIL import Image, ImageChops
+    with Image.open(folder / "JinCi_Mountain.png") as image:
+        require(image.size == (1400, 850), "山门机位尺寸不匹配")
+        canopy = image.crop((444,238,554,320)).convert("RGB")
+        green = sum(n for n,(r,g,b) in canopy.getcolors(110*82) if g>r+6 and g>b+4)
+        road = image.crop((650,450,920,550)).convert("RGB")
+        edges = ImageChops.difference(road.crop((0,0,269,100)),road.crop((1,0,270,100)))
+        grain = sum(n for n,rgb in edges.getcolors(269*100) if sum(rgb)>6)
+        print(f"山门树冠 {green}，石板纹理 {grain}")
+        require(green>800, f"山门树冠缺少植被颜色，绿色像素 {green}")
+        require(grain>5500, f"山门石道缺少材质细节，相邻像素变化 {grain}")
+
+
 def inspect_loft_paint(folder):
     """Reject a valid PNG captured while the loft still shows grey fallback materials."""
     from PIL import Image
@@ -1900,6 +1916,7 @@ if __name__ == "__main__":
     elif sys.argv[1:] in (["--scene"],["--scene","--yinlin"],["--scene","--paint"]):
         if "--paint" in sys.argv:
             inspect_gate_paint(PROOF)
+            inspect_mountain_paint(PROOF)
             inspect_loft_paint(PROOF)
             log = (PROOF/"proof.txt").read_text(errors="replace")
             if "-JinCiOldDancai" not in log:

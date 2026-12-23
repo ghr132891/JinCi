@@ -1262,6 +1262,27 @@ void ATempleWalk::Build()
         if (Flags) CourtMaterial=Flags;
     }
     const bool Paved=RoadMaterial && CourtMaterial;
+#if WITH_EDITOR && PLATFORM_MAC
+    // Overlap the active road and lamp finishes with laying the paving.
+    // A compiling mesh can block on slot access. The three names below
+    // match quandeng_import.py and are only looked up if already resident.
+    const bool PrepareEntry=Style.Yingcui && !GIsEditor && FApp::CanEverRender() && !IsRunningCommandlet();
+    auto QueueFinish=[](UMaterialInterface* Finish)
+    {
+        if (!Finish || Finish->IsComplete() || Finish->IsCompiling()) return false;
+        Finish->CacheShaders(EMaterialShaderPrecompileMode::Background);
+        return true;
+    };
+    if (PrepareEntry && Paved)
+    {
+        const double Started=FPlatformTime::Seconds();
+        const bool RoadQueued=QueueFinish(RoadMaterial);
+        const bool CourtQueued=QueueFinish(CourtMaterial);
+        UE_LOG(LogTemp,Display,TEXT("JC_YINGCUI paved=%s court=%s roadQueued=%d courtQueued=%d ms=%.3f"),
+            *GetNameSafe(RoadMaterial),*GetNameSafe(CourtMaterial),int(RoadQueued),int(CourtQueued),
+            (FPlatformTime::Seconds()-Started)*1000.);
+    }
+#endif
     int Slabs=0, Strips=0;
     const bool Edging=Paved && Style.Chentong && Inlay;
     const bool StoneCaps=Edging && Style.Qushi && BankStone;
@@ -2231,6 +2252,22 @@ void ATempleWalk::Build()
     }
     auto* StoneLamp=Style.Quandeng ? LoadObject<UStaticMesh>(nullptr,
         TEXT("/Game/Quandeng/SM_Quandeng.SM_Quandeng")) : nullptr;
+#if WITH_EDITOR && PLATFORM_MAC
+    if (PrepareEntry && StoneLamp)
+    {
+        int Found=0,Queued=0;
+        for (const TCHAR* Path:{
+            TEXT("/Game/Quandeng/M_QuandengStone.M_QuandengStone"),
+            TEXT("/Game/Quandeng/M_QuandengPaper.M_QuandengPaper"),
+            TEXT("/Game/Quandeng/M_QuandengBronze.M_QuandengBronze")})
+            if (auto* Mat=FindObject<UMaterialInterface>(nullptr,Path))
+            {
+                ++Found;
+                Queued+=int(QueueFinish(Mat));
+            }
+        UE_LOG(LogTemp,Display,TEXT("JC_YINGCUI lamp=%s found=%d queued=%d"),*StoneLamp->GetName(),Found,Queued);
+    }
+#endif
     int32 ShadowGroups=0,ShadowInstances=0;
     for (int I=0;I<WalkBatchCount;++I)
     {

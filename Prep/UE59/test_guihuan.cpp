@@ -203,6 +203,9 @@ int main()
     {
         LookMotion View;
         const double Dt=1./Fps;
+        assert(LookMotion::FromLamp(-10800.,200.));
+        assert(!LookMotion::FromLamp(-10801.,0.) && !LookMotion::FromLamp(-9750.,0.));
+        assert(!LookMotion::FromLamp(-10185.,201.));
         View.Observe(179.8,Dt);
         View.Observe(-179.8,Dt);
         assert(!View.Changing(Leg::Shore));
@@ -211,10 +214,15 @@ int main()
             View.Observe(-179.8+180.*N*Dt,Dt);
             assert(View.Changing(Leg::Lamp) && View.Changing(Leg::Shore));
             assert(!View.Changing(Leg::Ring) && !View.Changing(Leg::Axis));
+            for (int Bank : {-1,1})
+            {
+                const bool FromBank=LookMotion::FromLamp(-10185.,Bank*46.54);
+                assert(View.Changing(Leg::Ring,FromBank) && !View.Changing(Leg::Axis,FromBank));
+            }
             assert(View.Changing(Leg::Ring,true) && !View.Changing(Leg::Axis,true));
         }
         for (int N=0;N<Fps/10;++N) View.Observe(.2,Dt);
-        assert(!View.Changing(Leg::Lamp));
+        assert(!View.Changing(Leg::Lamp) && !View.Changing(Leg::Ring,true));
         View.Observe(174.,.5);
         assert(!View.Changing(Leg::Lamp) && !View.Changing(Leg::Ring,true));
     }

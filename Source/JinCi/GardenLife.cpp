@@ -1481,13 +1481,15 @@ namespace JinCiGarden
 
         // Broad perennial leaves at the four gate beds. The existing
         // Quanting shader follows the centre UV for fine veins and wind.
-        void CurvedBlade(FVector P,FVector D,double L,FLinearColor C,double Exposure)
+        void CurvedBlade(FVector P,FVector D,double L,FLinearColor C,double Exposure,double Unroll)
         {
             auto& Out=Layer[Grove];
             const FVector S=Side(D).GetSafeNormal();
             const double Phase=.18*P.X+.11*P.Z+.73*D.Y;
             const double Twist=FMath::Sin(Phase),Bias=FMath::Cos(1.71*Phase);
-            const double Width=L*(.167+.031*Bias);
+            // Preserve the original section count and vein UVs. The upright
+            // centre is a rolled shoot, the lower leaves have opened out.
+            const double Width=L*(.167+.031*Bias)*(.46+.54*Unroll);
             const FVector Arc=(Up*(.14+.045*Twist)+S*(.042*Bias))*L;
             const double Sag=L*(.091+.045*Bias);
             const int Rows=L>38. ? 6 : 5;
@@ -1507,7 +1509,7 @@ namespace JinCiGarden
                 {
                     const double U=J*.5,H=FMath::Abs(U);
                     const double Wave=FMath::Sin(15.*T+Phase+U*1.9);
-                    const double Roll=.19+.09*Wave;
+                    const double Roll=.19+.09*Wave+.31*(1.-Unroll);
                     const double Drop=H*(.19+Roll*H)-.065*(1.-H);
                     const double Span=U*(1.+.08*Twist*U+.057*Wave*H);
                     const FVector Q=Mid+(X*Span-N*Drop+Axis*(.067*H*Wave))*W;
@@ -5265,7 +5267,27 @@ namespace JinCiGarden
                                 const auto& Mesh=Layer[Grove].Section;
                                 const int V=Mesh.ProcVertexBuffer.Num(),F=Mesh.ProcIndexBuffer.Num();
 #endif
-                                CurvedBlade(Foot,Axis,Length,Green,.77-.27*T);
+                                FVector Leaf=Axis;
+                                double Open=1.;
+                                FLinearColor Shade=Green;
+                                if (Variant().Cenci)
+                                {
+                                    // Share a lean within a clump. Vary the opening and
+                                    // pitch of each blade without consuming planting RNG.
+                                    const double Fan=FMath::Sin(Spin+J*1.87+SideId);
+                                    const double BladePhase=Spin*2.27+L*4.1+J;
+                                    const double Tilt=FMath::Sin(BladePhase);
+                                    const double Curl=FMath::Cos(BladePhase*1.63);
+                                    Open=FMath::Clamp(.07+1.95*T+.22*Curl,.04,1.);
+                                    const double Reach=.89+.14*Curl+.09*Fan;
+                                    Leaf=Axis*Reach+Along*(H*Fan*(.23-.13*T))+
+                                        Dir*(H*(.12*Open+.09*Tilt));
+                                    Leaf.Z+=H*((.12*Fan+.16*Tilt)*(1.-T)-.09*T);
+                                    Leaf.Z=FMath::Max(Leaf.Z,.08*H);
+                                    if (L<2) Shade=FMath::Lerp(Dye(0x638243),Green,float(.24+.19*Fan));
+                                    Shade*=float(.98+.09*Curl+.09*Open);
+                                }
+                                CurvedBlade(Foot,Leaf,Length,Shade,.77-.27*T,Open);
 #if !UE_BUILD_SHIPPING
                                 ++Blades;
                                 Long+=Length>38.;

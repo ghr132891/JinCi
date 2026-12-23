@@ -482,7 +482,8 @@ FString ACourtRunner::ApproachGoal() const
                 Route.Path==Guihuan::Leg::Axis ? TEXT("金环  ·  先回中轴") : TEXT("前往金环");
             const bool FromGate=JinCiGarden::Variant().Jieyin && At.X>=-9750. && At.X<=-8650. &&
                 FMath::Abs(At.Y)<=200.;
-            if (JinCiGarden::Variant().Tingli && BankLook.Changing(Route.Path,FromGate)) return Goal;
+            const bool FromLamp=JinCiGarden::Variant().Cenci && Guihuan::LookMotion::FromLamp(At.X,At.Y);
+            if (JinCiGarden::Variant().Tingli && BankLook.Changing(Route.Path,FromGate || FromLamp)) return Goal;
             if (Route.Key<0)
                 return FString::Printf(TEXT("%s  ·  向%s转 %d°"),Goal,Route.Turn>0. ? TEXT("右") : TEXT("左"),
                     FMath::Max(1,FMath::RoundToInt32(FMath::Abs(Route.Turn))));

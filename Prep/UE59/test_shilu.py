@@ -21,6 +21,26 @@ class LoftPaint(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "鱼沼门扇"):
                 inspect_gate_paint(folder)
 
+    def test_mountain_placeholder(self):
+        from tempfile import TemporaryDirectory
+        from check_playtest import inspect_mountain_paint
+        from PIL import Image
+        with TemporaryDirectory() as directory:
+            folder = Path(directory)
+            frame = Image.new("RGB", (1400,850), (100,95,90))
+            frame.paste((60,100,55), (444,238,554,320))
+            frame.save(folder/"JinCi_Mountain.png")
+            with self.assertRaisesRegex(ValueError, "山门石道"):
+                inspect_mountain_paint(folder)
+            for x in range(650,920,2):
+                frame.paste((115,110,105), (x,450,x+1,550))
+            frame.save(folder/"JinCi_Mountain.png")
+            inspect_mountain_paint(folder)
+            frame.paste((90,90,90), (444,238,554,320))
+            frame.save(folder/"JinCi_Mountain.png")
+            with self.assertRaisesRegex(ValueError, "山门树冠"):
+                inspect_mountain_paint(folder)
+
     def test_ready_before_first_rain(self):
         from check_playtest import inspect_dancai
         log = ("JC_DANCAI materials=16 missing=16 busy=0 requested=1 ms=2.1 frame=20\n"

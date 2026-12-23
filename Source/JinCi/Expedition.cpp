@@ -503,17 +503,20 @@ bool ACourtRunner::JourneyControls(APlayerController& PC)
         return true;
     }
     const auto& Card=Cards[Cursor];
+    const bool ManualKey=PC.WasInputKeyJustPressed(EKeys::M) || PC.WasInputKeyJustPressed(EKeys::F8);
     if (Card.Newer)
     {
-        if (Tap(EKeys::P) || Tap(EKeys::E)) Flash(TEXT("请先升级游戏，再读取这段旅程"));
+        if (Tap(EKeys::P) || Tap(EKeys::E) || ManualKey || Tap(EKeys::F9)) Flash(TEXT("请先升级游戏，再读取这段旅程"));
         return true;
     }
     if (Tap(EKeys::P) && (Card.Valid || Card.Damaged)) { AskRestart=true; MessageFor=0; }
-    else if (Tap(EKeys::M) && Card.Manual) SelectJourney(true,false);
+    else if ((ManualKey || Tap(EKeys::M)) && Card.Manual) SelectJourney(true,false);
+    else if (ManualKey) Flash(TEXT("此旅程没有可用的手动记录"));
     else if (Tap(EKeys::E) || Tap(EKeys::F9))
     {
         if (Card.Damaged) Flash(TEXT("记录损坏，按 P 可重开此旅程"));
         else if (Card.Valid || Tap(EKeys::E)) SelectJourney(false,!Card.Valid);
+        else Flash(TEXT("暂无自动档，按 E 开始旅程"));
     }
     return true;
 }

@@ -7,6 +7,13 @@ folder=Guanquan
 capture=520
 limit=22
 edition=
+comparison=
+# The same routes and cameras as Jieyin, with a separate rollback switch.
+if [[ ${1:-} == --cenci ]]; then
+    comparison=Cenci
+    shift
+    set -- --jieyin "$@"
+fi
 if [[ ${1:-} == --chijiao || ${1:-} == --liyuan || ${1:-} == --yehu || ${1:-} == --tanwen || ${1:-} == --tingli || ${1:-} == --jieyin ]]; then
     edition=Chijiao
     if [[ $1 == --liyuan ]]; then edition=Liyuan; fi
@@ -190,13 +197,20 @@ case "$2" in
         capture=990
         limit=36
         runs=(Base01 New02 New03 Base04) ;;
-    timing) runs=(Base01 New02 New03 Base04) ;;
-    *) echo 'Usage: bash Tools/quanan_study.sh [--chixi|--guihuan|--xianbian|--jinglang|--lianguang|--chiwen|--baiwan|--shuguang|--lianqu|--tinglu|--shilu|--baiyi|--hanan|--shixia|--mohui|--qupan|--taimu|--tongxiu|--tingyu|--xingwan|--xinggen|--mendao|--mencai|--dengsha|--xianfang|--shicong|--chijiao|--liyuan|--yehu|--tanwen|--tingli|--jieyin] NEW_LABEL keys|bank|lane|transfer|roots|views|timing|archive|canal|junction|rubbing (--tingli also supports shoretime, --jieyin, --tanwen, --yehu, --liyuan and --chijiao support keys, bank, views and timing, --shicong supports keys, lane, views and timing, --xianfang supports keys, edge, views and timing, --dengsha and --mencai support keys, views, pools and timing, --mendao supports keys, lane, pools, timing and transfer, --xinggen supports keys, roots, pools and timing, --xingwan and --tingyu support keys, pier, pools and timing, --tongxiu supports keys, views, pools, canal and timing, --taimu, --qupan and --mohui support archive, canal and timing, canal for --shixia, archive for --hanan or --shixia, junction for --shuguang or --lianqu, rubbing for --lianqu, --tinglu, --shilu or --baiyi)'; exit 2 ;;
+    timing)
+        runs=(Base01 New02 New03 Base04)
+        # Keep mode names stable for the parser. Put both controls in
+        # the middle for a second pass with reversed launch order.
+        if [[ $comparison == Cenci && ${JINCI_CENCI_REVERSE:-0} == 1 ]]; then
+            runs=(New02 Base01 Base04 New03)
+        fi ;;
+    *) echo 'Usage: bash Tools/quanan_study.sh [--chixi|--guihuan|--xianbian|--jinglang|--lianguang|--chiwen|--baiwan|--shuguang|--lianqu|--tinglu|--shilu|--baiyi|--hanan|--shixia|--mohui|--qupan|--taimu|--tongxiu|--tingyu|--xingwan|--xinggen|--mendao|--mencai|--dengsha|--xianfang|--shicong|--chijiao|--liyuan|--yehu|--tanwen|--tingli|--jieyin|--cenci] NEW_LABEL keys|bank|lane|transfer|roots|views|timing|archive|canal|junction|rubbing (--tingli also supports shoretime, --jieyin, --tanwen, --yehu, --liyuan and --chijiao support keys, bank, views and timing, --shicong supports keys, lane, views and timing, --xianfang supports keys, edge, views and timing, --dengsha and --mencai support keys, views, pools and timing, --mendao supports keys, lane, pools, timing and transfer, --xinggen supports keys, roots, pools and timing, --xingwan and --tingyu support keys, pier, pools and timing, --tongxiu supports keys, views, pools, canal and timing, --taimu, --qupan and --mohui support archive, canal and timing, canal for --shixia, archive for --hanan or --shixia, junction for --shuguang or --lianqu, rubbing for --lianqu, --tinglu, --shilu or --baiyi)'; exit 2 ;;
 esac
 ed="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 if [[ $edition == Taimu && $2 != timing ]]; then runs+=(turn); fi
-base="Saved/$edition/$1"
-mkdir -p "Saved/$edition"
+comparison=${comparison:-$edition}
+base="Saved/$comparison/$1"
+mkdir -p "Saved/$comparison"
 mkdir "$base"
 for run in "${runs[@]}"; do
     if pgrep -x UnrealEditor >/dev/null; then echo "Editor already running"; exit 1; fi
@@ -313,7 +327,10 @@ for run in "${runs[@]}"; do
             elif [[ $edition == Liyuan ]]; then args+=(-JinCiLiyuanStudy -JinCiOldYehu)
             else args+=(-JinCiOldLiyuan); fi
             args+=(-JinCiChijiaoStudy -JinCiXianfangStudy -JinCiMencaiStudy)
-            if [[ $run == *base ]]; then args+=("-JinCiOld$edition"); fi
+            if [[ $run == *base ]]; then args+=("-JinCiOld$comparison"); fi
+            if [[ $comparison == Cenci ]]; then args+=(-JinCiCenciStudy)
+            elif [[ $edition == Jieyin ]]; then args+=(-JinCiOldCenci)
+            fi
             if [[ $run == before || $run == after || $2 == shoretime ]]; then args+=(-JinCiChijiaoBank); fi
         elif [[ $edition == Shicong ]]; then
             args+=(-JinCiOldChijiao)
@@ -367,7 +384,7 @@ for run in "${runs[@]}"; do
     if [[ $edition == Mendao ]]; then args+=(-JinCiOldMencai); fi
     if [[ $edition == Mencai ]]; then args+=(-JinCiOldDengsha); fi
     if [[ $edition == Dengsha ]]; then args+=(-JinCiDengshaStudy -JinCiOldXianfang); fi
-    if [[ $run == before || $run == Base* ]]; then args+=("-JinCiOld$edition"); fi
+    if [[ $run == before || $run == Base* ]]; then args+=("-JinCiOld$comparison"); fi
     log="$base/$run.log"
     if [[ $2 == keys || $2 == transfer || ( $2 == pools && $run == skip ) ]]; then
         args+=(-nullrhi)

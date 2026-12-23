@@ -173,6 +173,30 @@ void ACourtRunner::ArchiveStep(APlayerController& PC)
         }
         return;
     }
+    // Extra keyboard edges only in the isolated two-process fixture. On
+    // an empty card neither shortcut may start a journey or write a slot.
+    const bool BookKeys=FParse::Param(FCommandLine::Get(),TEXT("JinCiYingcuiBooks"));
+    if (BookKeys && !ArchiveRead && ArchiveFrame<60)
+    {
+        if (ArchiveFrame==12 || ArchiveFrame==30)
+        {
+            ArchiveKey=ArchiveFrame==12 ? EKeys::F8 : EKeys::F9;
+            PC.InputKey(FInputKeyEventArgs::CreateSimulated(ArchiveKey,IE_Pressed,1.f));
+        }
+        if (ArchiveFrame==21 || ArchiveFrame==39)
+        {
+            const auto* Expected=ArchiveFrame==21 ? TEXT("此旅程没有可用的手动记录") : TEXT("暂无自动档，按 E 开始旅程");
+            bool Empty=true;
+            for (const auto* Suffix:{TEXT("_A"),TEXT("_B"),TEXT("_M"),TEXT("_N")})
+                Empty&=!UGameplayStatics::DoesSaveGameExist(JournalName(0)+Suffix,0);
+            if (!ContinueMenu || AskRestart || Cursor!=0 || !Empty || MessageFor<=0 || Notice!=Expected)
+            {
+                UE_LOG(LogTemp,Error,TEXT("JC_FAIL empty card key frame=%d empty=%d notice=[%s]"),ArchiveFrame,int(Empty),*Notice);
+                FPlatformMisc::RequestExit(false);
+            }
+            else UE_LOG(LogTemp,Display,TEXT("JC_YINGCUI_BOOK key=F%d empty=1 notice=[%s]"),ArchiveFrame==21 ? 8 : 9,*Notice);
+        }
+    }
     if (ArchiveFrame%60!=0) return;
     const int Step=ArchiveFrame/60-1;
     auto Press=[&](FKey Key)
@@ -414,10 +438,11 @@ void ACourtRunner::ArchiveStep(APlayerController& PC)
         return;
     case 2:
         if (!ContinueMenu || Cursor!=2) { Fail(); return; }
-        Press(EKeys::M);
+        Press(BookKeys ? EKeys::F8 : EKeys::M);
         return;
     case 3:
         if (ContinueMenu || Intro.Rubbings!=1 || !WalkIn || !Won) { Fail(); return; }
+        if (BookKeys) UE_LOG(LogTemp,Display,TEXT("JC_YINGCUI_BOOK key=F8 manual=1 restored=1"));
         Press(EKeys::F9);
         return;
     case 4:

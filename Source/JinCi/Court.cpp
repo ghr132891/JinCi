@@ -2010,8 +2010,12 @@ void ACourtRunner::BeginPlay()
         }
     }
     // One launch only. Ordinary side-gate returns never requeue finishes.
-    if (WalkIn && !Capturing && !Testing && IsValid(Garden) && IsValid(NotesActor))
-        Garden->PrepareGateMaterials(NotesActor->CypressMesh(),!FixedView && !FastStart);
+    // A direct court launch skips the journey menu. Give the tree shaders
+    // the whole approach lead time instead of starting them on the return tick.
+    const bool FromCourt=!WalkIn && (FastStart || Capturing) && !Hall && !Gallery &&
+        !Depth() && JinCiGarden::Variant().Yingcui;
+    if (!Testing && ((WalkIn && !Capturing) || FromCourt) && IsValid(Garden) && IsValid(NotesActor))
+        Garden->PrepareGateMaterials(NotesActor->CypressMesh(),!FromCourt && !FixedView && !FastStart);
     // Standalone frame zero can capture the sky before the first pawn tick.
     // Give completed assets one normal, time-limited update before that capture.
     // Never wait for unfinished jobs or override UE's normal recapture policy.
@@ -5472,6 +5476,27 @@ void ACourtRunner::Tick(float Dt)
             UE_LOG(LogTemp,Display,TEXT("JC_ENTRY tick=%d interval_ms=%.3f"),EntryProbe-121,(Now-EntryClock)*1000.);
         EntryClock=Now;
         if (EntryProbe==120) OpenApproach(false);
+#if WITH_EDITOR && PLATFORM_MAC
+        if (EntryProbe>=120 && FParse::Param(FCommandLine::Get(),TEXT("JinCiYingcuiStudy")))
+        {
+            auto Complete=[](const TCHAR* Name)
+            {
+                auto* Finish=FindObject<UMaterialInterface>(nullptr,Name);
+                return Finish ? int(Finish->IsComplete()) : -1;
+            };
+            const int Age=EntryProbe-120;
+            UE_LOG(LogTemp,Display,TEXT("JC_YINGCUI_VIEW age=%d canopy=%d leaf=%d road=%d court=%d meshes=%d"),
+                Age,Complete(TEXT("/Game/Linting/M_LintingGrove.M_LintingGrove")),
+                Complete(TEXT("/Game/Quanting/M_QuantingLeaf.M_QuantingLeaf")),
+                Complete(TEXT("/Game/Qingjie/M_QingjieRoad.M_QingjieRoad")),
+                Complete(TEXT("/Game/Jieyin/M_JieyinCourt.M_JieyinCourt")),
+                FStaticMeshCompilingManager::Get().GetNumRemainingMeshes());
+            if ((Age==1 || Age==3 || Age==7 || Age==18) &&
+                !FParse::Param(FCommandLine::Get(),TEXT("JinCiYingcuiTime")))
+                FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Yingcui")/
+                    FString::Printf(TEXT("Gate_%02d.png"),Age),false,false);
+        }
+#endif
         if (++EntryProbe>141) EntryProbe=INDEX_NONE;
     }
     if (FixedView && ((WestControl.Num()==2 && (WestSectors.Num()==6 || WestSectors.Num()==2)) ||
@@ -9395,6 +9420,7 @@ void ACourtRunner::TakeProof(float Dt)
             Site,Step,P.X,P.Y,P.Z,Yaw,int(Nearby()==Action::ToCourt),*Goal);
         if (Pictures &&
             (Step==10 || Step==21 || Step==30 || Step==46 || Step==70 || Step==98 ||
+             ((Step==78 || Step==86 || Step==94) && FParse::Param(FCommandLine::Get(),TEXT("JinCiCenciStudy"))) ||
              Step==160 || Step==246 || Step==277))
             FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Guihuan")/
                 FString::Printf(TEXT("Bank_%d_%03d.png"),Site,Step),false,false);
