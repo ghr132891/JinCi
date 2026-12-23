@@ -4,12 +4,41 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'Tools'))
-from check_playtest import inspect_chixi, inspect_quanan, inspect_tingyu, inspect_xingwan, inspect_xinggen, inspect_mendao, inspect_mencai, inspect_dengsha, inspect_xianfang
+from check_playtest import inspect_chixi, inspect_quanan, inspect_tingyu, inspect_xingwan, inspect_xinggen, inspect_mendao, inspect_mencai, inspect_dengsha, inspect_xianfang, inspect_shicong, inspect_chijiao
 
 
 class SpringTable(unittest.TestCase):
     cups = 'JC_LIANGQUAN cups=SM_Liangquan water=M_LiangquanWater_Guanquan\n'
     seat = 'JC_QUANAN trays=2 tris=21312 invalid=0 collision=0\n'
+
+    def test_pond_ends(self):
+        zone='JC_GARDEN_ZONE zone=walk batches=40 triangles=2351086 ready=1\n'
+        north='JC_CHIJIAO bank=1 tris=7040 submerged=544 low=-3.6 high=92.9 front=-10439.7 invalid=0\n'
+        south='JC_CHIJIAO bank=-1 tris=7040 submerged=561 low=-3.6 high=95.6 front=-10439.8 invalid=0\n'
+        full=north+south+zone
+        self.assertEqual(inspect_chijiao('new',full*2,active=True),14080)
+        self.assertEqual(inspect_chijiao('old',zone+'-JinCiOldChijiao',active=False),0)
+        self.assertEqual(inspect_chijiao('archive',zone),0)
+        for bad in (zone,full+north,full+zone,full+'-JinCiOldChijiao',
+                    full.replace('bank=-1','bank=1'),full.replace('7040','7043'),
+                    full.replace('544','0'),full.replace('-3.6','4.0'),full.replace('95.6','132'),
+                    full.replace('-10439.8','-10300'),full.replace('invalid=0','invalid=1')):
+            with self.assertRaises(ValueError):
+                inspect_chijiao('bad',bad,active=True)
+
+    def test_stone_planting(self):
+        zone = 'JC_GARDEN_ZONE zone=walk batches=40 triangles=2337006 ready=1\n'
+        north = 'JC_SHICONG bank=1 tris=22286 gap=434.0 axis=845.9 height=146.3 invalid=0\n'
+        south = 'JC_SHICONG bank=-1 tris=22486 gap=440.7 axis=924.7 height=143.7 invalid=0\n'
+        full = north+south+zone
+        self.assertEqual(inspect_shicong('new',full*2,active=True),44772)
+        self.assertEqual(inspect_shicong('old',zone+'-JinCiOldShicong',active=False),0)
+        self.assertEqual(inspect_shicong('archive',zone),0)
+        for bad in (zone,full+north,full+zone,full+'-JinCiOldShicong',
+                    full.replace('bank=-1','bank=1'),full.replace('434.0','332.0'),
+                    full.replace('845.9','490.0'),full.replace('invalid=0','invalid=1')):
+            with self.assertRaises(ValueError):
+                inspect_shicong('bad',bad,active=True)
 
     def test_door_friezes(self):
         walk = 'JC_TEMPLE_WALK pieces=4291 supports=136 ready=1\n'

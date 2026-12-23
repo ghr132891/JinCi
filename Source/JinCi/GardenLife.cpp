@@ -2974,6 +2974,105 @@ namespace JinCiGarden
             if (Variant().Xinggen) GinkgoFeet(P);
         }
 
+        void ShallowFan(FVector Root,FVector Along,FVector In,double H)
+        {
+            // Partly submerged gravel, with a sheltered moss shoulder
+            // on the larger stone. The water plane is at local Z=3.2.
+            const double Rise=8.+.16*H;
+            Stone(Root,14.+H*.24,.87,Rise);
+            MossCushion(Root+Up*(Rise*.78),Along,9.+.16*H,4.);
+            for (double S:{-1.,1.})
+            {
+                const FVector Toe=Root+Along*(S*Pick(19.,33.))+In*Pick(6.,21.);
+                Stone(Toe,Pick(12.,21.),.82,Pick(10.,24.),true);
+            }
+            // Short outward blades droop over the water. A taller tier
+            // emerges between them, with a folded cross-section and rib UV.
+            for (int J=0;J<18;++J)
+            {
+                const double F=J/17.,A=Phyllotaxis*J+Pick(-.27,.27);
+                const FVector D=Along*FMath::Cos(A)+In*FMath::Sin(A);
+                const FVector P=Root+D*(3.+8.*F)+In*4.+Up*4.;
+                const double L=H*Pick(.79,1.12);
+                const auto C=Dye(J==15 || J==17 ? 0xAA8D46 : J%3 ? 0x72863E : 0x45672E);
+                Sedge(P,(D*(.17+.67*F)+Up*(1.06-.97*F))*L,
+                      Pick(1.23,2.31),(.12+.27*F)*L,C,6,true);
+            }
+            if (H>=50.)
+            {
+                for (double S:{-1.,1.})
+                {
+                    const FVector P=Root+Along*(6.*S)+In*8.;
+                    const FVector Q=P+Up*(H*Pick(.98,1.21))+Along*(S*Pick(5.,14.));
+                    const FVector Axis=(Q-P).GetSafeNormal();
+                    Stem(P,Q,.78,.43,Dye(0x7B8040),Ground);
+                    Stem(Q,Q+Axis*10.,1.65,1.24,Dye(0x814926),Ground,7);
+                    Stem(Q+Axis*10.,Q+Axis*12.,1.24,.22,Dye(0xA16D3D),Ground,7);
+                }
+            }
+        }
+
+        // The end course is eight blocks over 802 cm. Leave open intervals
+        // between fans for lily reflections and the original coping profile.
+        void PondEnd(double Sign)
+        {
+            const bool North=Sign>0.;
+            TGuardValue<FRandomStream> Restore(Seed,FRandomStream(North ? 88343 : 39107));
+#if !UE_BUILD_SHIPPING
+            const int Start[]={Layer[Ground].Section.ProcVertexBuffer.Num(),Layer[Grove].Section.ProcVertexBuffer.Num()};
+            const int Before=Layer[Ground].Section.ProcIndexBuffer.Num()+Layer[Grove].Section.ProcIndexBuffer.Num();
+#endif
+            const FVector Along(0,Sign,0),In(-1,0,0);
+            const int Sites[][3]={{777,26,34},{821,50,64},{864,29,43},{1028,25,27},
+                                  {1231,31,45},{1281,53,75},{1323,25,32},{1461,28,39}};
+            for (const auto& Site:Sites)
+            {
+                const double Y=North ? Site[0] : 2220.-Site[0];
+                const FVector P(-10466.5-Site[1],Sign*Y,2.);
+                ShallowFan(P,Along,In,Site[2]*Pick(.87,1.09));
+                // Scatter flat, mostly submerged toes on the inward side.
+                for (int I=0;I<4;++I)
+                {
+                    const FVector Toe=P+In*Pick(18.,52.)+Along*Pick(-29.,33.)-Up*1.6;
+                    Stone(Toe,Pick(5.,15.),Pick(.55,.89),Pick(4.,9.));
+                }
+            }
+            for (int J:{-3,-1,1,2})
+            {
+                const FVector Joint(-10460.,Sign*(1110.+(North ? J : -J)*100.25),18.1);
+                MossCushion(Joint,Along,Pick(12.,21.),4.);
+                MossCushion(Joint-In*13.,Along,10.,3.);
+                for (int K=0;K<9;++K)
+                {
+                    const FVector Root=Joint+Along*Pick(-7.,7.)+Up;
+                    const FVector D=In*Pick(12.,27.)+Along*Pick(-22.,22.)-Up*Pick(2.,12.);
+                    Sedge(Root,D,Pick(.8,1.5),Pick(6.,15.),Dye(K%3 ? 0x68863B : 0x91863C),5,true);
+                }
+            }
+#if !UE_BUILD_SHIPPING
+            int Bad=0,Submerged=0;
+            double High=0.,Low=9999.,Front=-99999.;
+            for (int Id:{Ground,Grove})
+            {
+                const auto& V=Layer[Id].Section.ProcVertexBuffer;
+                for (int I=Start[Id];I<V.Num();++I)
+                {
+                    const auto& Pt=V[I];
+                    const FVector Q=Pt.Position;
+                    Low=FMath::Min(Low,Q.Z);
+                    High=FMath::Max(High,Q.Z);
+                    Front=FMath::Max(Front,Q.X);
+                    if (Q.Z<3.2) ++Submerged;
+                    if (Q.ContainsNaN() || Pt.Normal.ContainsNaN() || Pt.Normal.IsNearlyZero() ||
+                        Q.X< -10625. || Q.X> -10423. || Q.Y*Sign<709. || Q.Y*Sign>1511.) ++Bad;
+                }
+            }
+            const int Tris=(Layer[Ground].Section.ProcIndexBuffer.Num()+Layer[Grove].Section.ProcIndexBuffer.Num()-Before)/3;
+            UE_LOG(LogTemp,Display,TEXT("JC_CHIJIAO bank=%d tris=%d submerged=%d low=%.1f high=%.1f front=%.1f invalid=%d"),
+                North ? 1 : -1,Tris,Submerged,Low,High,Front,Bad);
+#endif
+        }
+
         // Third gauge pool. Set separate root clumps into the shallow shelf
         // behind the near coping, turning the last two around the east corner.
         void ArchShallows()
@@ -2995,40 +3094,7 @@ namespace JinCiGarden
                 const FVector Along=Site.X< -10450. ? FVector(1,0,0) : FVector(0,-1,0);
                 const FVector In=-Side(Along);
                 const double H=Site.H;
-                // Partly submerged gravel, with a sheltered moss shoulder
-                // on the larger stone. The water plane is at local Z=3.2.
-                const double Rise=8.+.16*H;
-                Stone(Root,14.+H*.24,.87,Rise);
-                MossCushion(Root+Up*(Rise*.78),Along,9.+.16*H,4.);
-                for (double S:{-1.,1.})
-                {
-                    const FVector Toe=Root+Along*(S*Pick(19.,33.))+In*Pick(6.,21.);
-                    Stone(Toe,Pick(12.,21.),.82,Pick(10.,24.),true);
-                }
-                // Short outward blades droop over the water. A taller tier
-                // emerges between them, with a folded cross-section and rib UV.
-                for (int J=0;J<18;++J)
-                {
-                    const double F=J/17.,A=Phyllotaxis*J+Pick(-.27,.27);
-                    const FVector D=Along*FMath::Cos(A)+In*FMath::Sin(A);
-                    const FVector P=Root+D*(3.+8.*F)+In*4.+Up*4.;
-                    const double L=H*Pick(.79,1.12);
-                    const auto C=Dye(J==15 || J==17 ? 0xAA8D46 : J%3 ? 0x72863E : 0x45672E);
-                    Sedge(P,(D*(.17+.67*F)+Up*(1.06-.97*F))*L,
-                          Pick(1.23,2.31),(.12+.27*F)*L,C,6,true);
-                }
-                if (H>=50.)
-                {
-                    for (double S:{-1.,1.})
-                    {
-                        const FVector P=Root+Along*(6.*S)+In*8.;
-                        const FVector Q=P+Up*(H*Pick(.98,1.21))+Along*(S*Pick(5.,14.));
-                        const FVector Axis=(Q-P).GetSafeNormal();
-                        Stem(P,Q,.78,.43,Dye(0x7B8040),Ground);
-                        Stem(Q,Q+Axis*10.,1.65,1.24,Dye(0x814926),Ground,7);
-                        Stem(Q+Axis*10.,Q+Axis*12.,1.24,.22,Dye(0xA16D3D),Ground,7);
-                    }
-                }
+                ShallowFan(Root,Along,In,H);
             }
 #if !UE_BUILD_SHIPPING
             int Bad=0;
@@ -4912,6 +4978,127 @@ namespace JinCiGarden
 
         // East avenue. Three uneven root beds per bank, with two open
         // crossings. All distances are relative to the existing tree bases.
+        // The two stone groups just inside each lantern gate stand on the
+        // paving. Extend their soil away from the walk, towards water and tree.
+        void GateIslands(double Sign)
+        {
+#if !UE_BUILD_SHIPPING
+            const int Start[]={Layer[Ground].Section.ProcVertexBuffer.Num(),Layer[Grove].Section.ProcVertexBuffer.Num()};
+            const int Before=Layer[Ground].Section.ProcIndexBuffer.Num()+Layer[Grove].Section.ProcIndexBuffer.Num();
+#endif
+            const bool North=Sign>0.;
+            for (int SideId=0;SideId<2;++SideId)
+            {
+                const bool East=SideId==1;
+                TGuardValue<FRandomStream> Restore(Seed,FRandomStream((North ? 41137 : 74099)+SideId*577));
+                const FVector Centre=East ? FVector(-8610,Sign*1720.,0) : FVector(-9890,Sign*1020.,0);
+                const FVector Along(East ? 1. : -1.,0,0),Across(0,Sign,0);
+                const double Phase=Pick(0.,Turn);
+                const double Span=East ? (North ? 433. : 368.) : (North ? 310. : 352.);
+                for (int J=0;J<5;++J)
+                {
+                    const double U=J*.25;
+                    const double Size=1.-.38*U*U;
+                    const double Bend=(East ? -128. : 89.)*U+54.*FMath::Sin(Phase+4.3*U);
+                    const FVector P=Centre+Along*(Span*U)+Across*Bend;
+                    ApronSoil(Seed,P,124.*Size,104.*Size,11.*Size,Dye(J%2 ? 0x49452C : 0x535235));
+                    if (J==2)
+                        Shrub(P+Across*(North ? 27. : -25.)+Up*5.,East ? 114. : 87.,false,true);
+                    if (J==1 || J==3)
+                    {
+                        const FVector Foot=P+Across*(J==1 ? -52. : 54.);
+                        Stone(Foot,Pick(40.,58.)*Size,.74,Pick(19.,45.)*Size);
+                        Fern(Foot+Along*(46.*Size)+Up*4.,Pick(62.,88.)*Size);
+                    }
+                    // Tuck the soil under a broken edge of low stones. Use a
+                    // separate stream so the taller leaves and stems stay put.
+                    {
+                        TGuardValue<FRandomStream> Margin(Seed,FRandomStream(
+                            (North ? 33287 : 39241)+J*37+SideId*509));
+                        const auto Lip=[&](FVector Q,FVector Out,double Radius,int Kind)
+                        {
+                            const FVector Tangent=Side(Out);
+                            const double R=Radius*Pick(.82,1.19);
+                            Stone(Q,R,Pick(.66,.92),R*Pick(.36,.73));
+                            const FVector Outer=Q+Out*(R*.84)+Tangent*Pick(-R*.64,R*.64);
+                            Stone(Outer,R*Pick(.29,.53),.77,Pick(4.,9.));
+                            if (Kind%3!=0) return;
+                            const FVector Root=Q+Tangent*(R*.76)-Out*(R*.24)+Up*3.;
+                            MossCushion(Root,Tangent,29.*Size,7.*Size);
+                            for (int I=0;I<7;++I)
+                            {
+                                const double T=I/6.;
+                                const FVector D=Rad(Phyllotaxis*I+J);
+                                const FVector Shoot=(D*(.23+.56*T)+Up*(.91-.74*T)+Out*.36)*Pick(24.,42.)*Size;
+                                Sedge(Root+D*4.,Shoot,Pick(1.2,2.3),11.*Size,
+                                    Dye(I%3 ? 0x839A47 : 0x59733D),4,true);
+                            }
+                        };
+                        for (int Edge=0;Edge<2;++Edge)
+                        {
+                            const FVector Out=Across*(Edge ? 1. : -1.);
+                            for (int M=0;M<2;++M)
+                            {
+                                const int K=4*J+Edge*2+M;
+                                const FVector Q=P+Along*((M ? 27. : -29.)+Pick(-7.,7.))+
+                                    Out*(Pick(82.,104.)*Size);
+                                Lip(Q,Out,(K%4 ? 29. : 42.)*Size,K);
+                            }
+                        }
+                        if (J==0 || J==4)
+                        {
+                            const FVector Out=J==0 ? -Along : Along;
+                            for (int M=-1;M<=1;++M)
+                                Lip(P+(Out*(M ? 94. : 114.)+Across*(M*55.))*Size,Out,33.*Size,3+M);
+                        }
+                    }
+                    // A loose fan of arched sedges on one shoulder, broader
+                    // folded leaves in the shade, short shoots at the margins.
+                    for (int K=0;K<4;++K)
+                    {
+                        const double Offset=(K-1.5)*52.+Pick(-11.,11.);
+                        const FVector Root=P+Across*(Offset*Size)+Along*(Pick(-47.,47.)*Size);
+                        const double H=Pick(46.,86.)*Size*(K==1 || K==2 ? 1. : .71);
+                        MossCushion(Root,Along,(K%2 ? 63. : 54.)*Size,Pick(6.,13.)*Size);
+                        const bool Thin=(K+SideId+int(North))%3==0;
+                        const double Spin=Pick(0.,Turn);
+                        for (int L=0;L<10;++L)
+                        {
+                            const double T=L/9.;
+                            const FVector Dir=Rad(Spin+L*Phyllotaxis+Pick(-.24,.24));
+                            const FVector Axis=(Dir*(.25+.74*T)+Up*(1.11-1.03*T))*H*Pick(.75,1.17);
+                            const FVector Foot=Root+Up*4.+Dir*(7.*T);
+                            const auto Green=Dye(L<2 ? 0x97AA5A : Thin ? 0x778A40 :
+                                (K%2 ? 0x40673A : 0x587E41))*float(Pick(.75,1.16));
+                            if (Thin) Sedge(Foot,Axis,Size*Pick(2.1,3.6),H*(.15+.24*T),Green,5,true);
+                            else Ovate(Foot,Axis,Axis.Size()*.89,Green,.77-.27*T);
+                        }
+                    }
+                }
+            }
+#if !UE_BUILD_SHIPPING
+            int Bad=0;
+            double Gap=9999.,Nearest=9999.,Peak=0.;
+            for (int Id=0;Id<2;++Id)
+            {
+                const auto& V=Layer[Id].Section.ProcVertexBuffer;
+                for (int I=Start[Id];I<V.Num();++I)
+                {
+                    const auto& Pt=V[I];
+                    const FVector Q=Pt.Position;
+                    Gap=FMath::Min(Gap,FMath::Abs(Q.X+9200.));
+                    Nearest=FMath::Min(Nearest,Q.Y*Sign);
+                    Peak=FMath::Max(Peak,Q.Z);
+                    if (Q.ContainsNaN() || Pt.Normal.ContainsNaN() || Pt.Normal.IsNearlyZero() ||
+                        Q.X< -10400. || Q.X> -7900. || Q.Y*Sign>2080. || Q.Z< -15.) ++Bad;
+                }
+            }
+            const int Tris=(Layer[Ground].Section.ProcIndexBuffer.Num()+Layer[Grove].Section.ProcIndexBuffer.Num()-Before)/3;
+            UE_LOG(LogTemp,Display,TEXT("JC_SHICONG bank=%d tris=%d gap=%.1f axis=%.1f height=%.1f invalid=%d"),
+                North ? 1 : -1,Tris,Gap,Nearest,Peak,Bad);
+#endif
+        }
+
         void EastUnderstory(double Sign)
         {
             const bool North=Sign>0.;
@@ -6487,6 +6674,8 @@ namespace JinCiGarden
             Lane.Seam({-14788,S*1580,0},{-10530,S*1580,0},18,21);
             Lane.Seam({-8750,S*511,0},{-7120,S*511,0},9,17);
             if (Variant().Tinglu) Lane.EastUnderstory(S);
+            if (Variant().Shicong) Lane.GateIslands(S);
+            if (Variant().Chijiao) Lane.PondEnd(S);
         }
         else if (Slot==6 || Slot==7)
         {
@@ -6743,15 +6932,16 @@ void AGardenLife::PrepareWalk()
             const int32 ExtraTips=Reeds ? 66*6*2 : 0;
             const bool Bays=((Slot==1 || Slot==4) && Variant().Baiwan) ||
                 ((Slot==2 || Slot==5) && Variant().Tinglu);
-            Layers[Ground].Reserve(Budget+(Bays ? 8000 : 0)+ExtraRows*3+ExtraTips+1641*Groups+252*Pads+130*Feet+145*Spikes+Leaves*DriftVerticesPerLeaf,
-                3*Budget+(Bays ? 28000 : 0)+ExtraRows*12+7008*Groups+1404*Pads+540*Feet+696*Spikes+3*Leaves*DriftFacesPerLeaf);
+            const bool Islands=(Slot==2 || Slot==5) && Variant().Shicong;
+            Layers[Ground].Reserve(Budget+(Islands ? 5800 : 0)+(Bays ? 8000 : 0)+ExtraRows*3+ExtraTips+1641*Groups+252*Pads+130*Feet+145*Spikes+Leaves*DriftVerticesPerLeaf,
+                3*Budget+(Islands ? 20500 : 0)+(Bays ? 28000 : 0)+ExtraRows*12+7008*Groups+1404*Pads+540*Feet+696*Spikes+3*Leaves*DriftFacesPerLeaf);
             const int32 Shrubs=Variant().Hanfang ? Size.Shrubs*4/3 : Size.Shrubs;
             const bool SouthFan=(Slot==6 || Slot==9) && Variant().Xingwan;
             const int32 NewSpurs=(Slot==7 && Variant().Xingshao) || (Slot==0 && Variant().Shuxing) || SouthFan ? 280 : 0;
             const int32 Shoots=Slot==0 && Variant().Xingye ? 840 : 0;
             const int32 InlineShoots=Variant().Yuanxing ? 0 : Shoots;
-            Layers[Grove].Reserve(Shrubs+(Bays ? 14000 : 0)+NewSpurs*68+183*Feet+InlineShoots*150,
-                3*Shrubs+(Bays ? 46000 : 0)+NewSpurs*168+972*Feet+InlineShoots*360);
+            Layers[Grove].Reserve(Shrubs+(Islands ? 12600 : 0)+(Bays ? 14000 : 0)+NewSpurs*68+183*Feet+InlineShoots*150,
+                3*Shrubs+(Islands ? 47700 : 0)+(Bays ? 46000 : 0)+NewSpurs*168+972*Feet+InlineShoots*360);
             const bool Curved=Variant().Cuiyu;
             const bool Steps=Slot==8 && Variant().Jiebai;
             const bool SpringPine=(Slot==9 && Variant().Quanbai) || (Slot==7 && Variant().Tingbai);

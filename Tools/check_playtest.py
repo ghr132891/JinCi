@@ -285,6 +285,42 @@ def inspect_xianbian(name, text, active=True):
                 f'{name} 山门或水镜台匾额异常')
 
 
+def inspect_chijiao(name, text, *, active=None):
+    marker='JC_CHIJIAO bank='
+    if active is None and marker not in text:
+        return 0
+    walks=text.count('JC_GARDEN_ZONE zone=walk ')
+    if active is False:
+        require(walks and '-JinCiOldChijiao' in text and marker not in text,
+                f'{name} 池角对照组不一致')
+        return 0
+    rows=re.findall(r'JC_CHIJIAO bank=(-?1) tris=7040 submerged=(\d+) low=(-?[\d.]+) '
+                    r'high=([\d.]+) front=(-?[\d.]+) invalid=0\s*$',text,re.M)
+    require(walks and '-JinCiOldChijiao' not in text and len(rows)==text.count(marker) and
+            sorted(int(r[0]) for r in rows)==[-1]*walks+[1]*walks and
+            all(510<=int(n)<=610 and -4.1<float(low)<-3. and 85<float(high)<106 and
+                -10450<float(front)<-10423 for _,n,low,high,front in rows),
+            f'{name} 池角水线、两岸株丛或通路净空异常')
+    return 14080
+
+
+def inspect_shicong(name, text, *, active=None):
+    if active is None and 'JC_SHICONG bank=' not in text:
+        return 0  # archived builds
+    rows = re.findall(r'JC_SHICONG bank=(-?1) tris=(\d+) gap=([\d.]+) axis=([\d.]+) '
+                      r'height=([\d.]+) invalid=0\s*$',text,re.M)
+    walks = text.count('JC_GARDEN_ZONE zone=walk ')
+    if active is False:
+        require(walks and '-JinCiOldShicong' in text and 'JC_SHICONG bank=' not in text,
+                f'{name} 石丛对照组不一致')
+        return 0
+    require(walks and '-JinCiOldShicong' not in text and len(rows)==text.count('JC_SHICONG bank=') and
+            sorted((int(bank),int(n)) for bank,n,*_ in rows)==[(-1,22486)]*walks+[(1,22286)]*walks and
+            all(410<=float(gap)<480 and 800<float(axis)<980 and 110<float(h)<165
+                for _,_,gap,axis,h in rows),f'{name} 石丛缺失、占用门道或高度异常')
+    return 44772
+
+
 def inspect_xianfang(name, text, *, active=True):
     starts = text.count('JC_TEMPLE_WALK pieces=')
     rows = re.findall(r'JC_XIANFANG x=([^\r\n]+)',text)
@@ -485,7 +521,7 @@ def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, ol
             faces += 7994 + 280*2*8
         faces += inspect_chixi(name, text) + inspect_baiwan(name, text) + inspect_tinglu(name, text)
         faces += inspect_qupan(name, text) + inspect_tingyu(name, text) + inspect_xingwan(name, text)
-        faces += inspect_xinggen(name, text)
+        faces += inspect_xinggen(name, text) + inspect_shicong(name, text) + inspect_chijiao(name, text)
         geometry = {**geometry, "walk": (40, faces)}
     elif yanjie:
         require(taihen, f"{name} 缺少前置石缝地被")
@@ -1594,6 +1630,8 @@ def main(*, scene_only=False, yinlin=False):
         inspect_mencai(name, log)
         inspect_dengsha(name, log)
         inspect_xianfang(name, log)
+        inspect_shicong(name, log, active=True)
+        inspect_chijiao(name, log, active=True)
         inspect_xianbian(name, log)
         inspect_jinglang(name, log)
         inspect_chiwen(name, log, grouped=True, shelf=True)

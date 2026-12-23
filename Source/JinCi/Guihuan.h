@@ -3,19 +3,39 @@
 
 namespace JinCi::Guihuan
 {
-    enum class Leg { None, Axis, Ring };
+    enum class Leg { None, Axis, Ring, Lane };
     struct Hint { Leg Path=Leg::None; int Key=-1; double Turn=0.,Travel=0.; };
 
     // Join the central avenue between the two pairs of stone lamps before
     // turning towards the ring. A diagonal shortcut clips the lamp at -7870.
-    inline Hint Guide(double X,double Y,double Yaw,double RingX,bool AtDoor=false,double Rise=0.)
+    inline Hint Guide(double X,double Y,double Yaw,double RingX,bool AtDoor=false,double Rise=0.,bool StoneBeds=false,
+                      bool PoolEnd=false)
     {
         // The last lamp pair is at Y=+/-603, the pillars at +/-482.
         // Keep the diagonal return inside them, including a short overshoot.
         const bool Apron=AtDoor && X> -8650. && X<=RingX+390. && std::abs(Y)<=350.;
-        if (X< -9750. || (!Apron && X>RingX+265.) || std::abs(Y)>1900.) return {};
+        // Clear the lamp at (-10300, +/-603) before crossing its line.
+        // Beyond the lamp the inner avenue is already safe to walk across.
+        const bool Corner=PoolEnd && X< -9750. && X>=-10800. &&
+            std::abs(Y)<=(X>=-10205. ? 755. : 400.);
+        if ((!Corner && X< -9750.) || (!Apron && X>RingX+265.) || std::abs(Y)>1900.) return {};
         const bool Axis=!Apron && std::abs(Y)>200.;
         if (Axis && X> -8650.) return {};
+        // Leave room for the capsule and a step of coasting at both rock groups.
+        const bool Between=StoneBeds && !Corner && Axis && std::abs(Y)>650.;
+        const double Offset=X+9200.;
+        if (Between && std::abs(Offset)>335.)
+        {
+            const int Key=Guosun::Direction(-Offset,0.,Yaw);
+            const double Delta=std::remainder((Offset>0. ? 180. : 0.)-Yaw-45.*Key,360.);
+            // Do not send the player back across the 19 m handoff while
+            // still outside the gate guide's 3.5 m half-width.
+            const double Travel=std::abs(Offset)-300.;
+            const double Drift=Travel*std::sin((Yaw+45.*Key)*.017453292519943295);
+            if (std::abs(Delta)>4. || std::abs(Y+Drift)>1900.+1.e-6)
+                return {Leg::Lane,-1,Delta};
+            return {Leg::Lane,Key,0.,Travel};
+        }
         const double DX=Axis ? 0. : RingX-X;
         const double DY=-Y;
         const int K=Guosun::Direction(DX,DY,Yaw);
@@ -26,7 +46,9 @@ namespace JinCi::Guihuan
         if (Axis)
         {
             const double End=X+DY*C/S;
-            if (End< -9750.-1.e-6 || End> -8650.+1.e-6) return {Leg::Axis,-1,Turn};
+            const double Limit=Between ? 335. : 550.;
+            const double West=Corner ? (std::abs(Y)>400. ? -10205. : -10800.) : -9200.-Limit;
+            if (End<West-1.e-6 || End> -9200.+Limit+1.e-6) return {Leg::Axis,-1,Turn};
             return {Leg::Axis,K,0.,DY/S};
         }
         // Match the strict, three-dimensional interaction test at the doors.

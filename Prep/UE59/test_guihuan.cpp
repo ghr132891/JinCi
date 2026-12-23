@@ -1,6 +1,7 @@
 #include "../../Source/JinCi/Guihuan.h"
 #include <cassert>
 #include <cstdio>
+#include <initializer_list>
 
 int main()
 {
@@ -54,6 +55,82 @@ int main()
         ++Checked;
     }
     std::printf("PASS %d final doorway headings\n",Checked);
+    // Both banks have an offset rock group. Rejoin before walking past
+    // the shrubs, then check that drift does not lead into the opposite bed.
+    int Rejoins=0;
+    for (int Bank : {-1,1})
+    for (int X=-9750;X<=-8650;X+=25)
+    for (int Y=680;Y<=1900;Y+=61)
+    for (int A=-180;A<180;++A)
+    {
+        double Yaw=A;
+        auto H=Guide(X,Bank*Y,Yaw,Ring,true,2.15,true);
+        if (H.Key<0)
+        {
+            assert(std::abs(H.Turn)>.001 && std::abs(H.Turn)<=22.50001);
+            Yaw+=H.Turn;
+            H=Guide(X,Bank*Y,Yaw,Ring,true,2.15,true);
+        }
+        assert(H.Key>=0 && H.Key<8 && H.Travel>0.);
+        const double R=(Yaw+45.*H.Key)*.017453292519943295;
+        const double EndX=X+H.Travel*std::cos(R),EndY=Bank*Y+H.Travel*std::sin(R);
+        assert(std::abs(EndX+9200.)<=335.001);
+        if (std::abs(X+9200)>335)
+        {
+            assert(H.Path==Leg::Lane && std::abs(EndY-Bank*Y)<18.);
+            const auto Next=Guide(EndX,EndY,Yaw,Ring,true,2.15,true);
+            assert(Next.Path==Leg::Axis);
+        }
+        else assert(H.Path==Leg::Axis && std::abs(EndY)<.001);
+        ++Rejoins;
+    }
+    // An outward four-degree strafe used to leave the hint region before
+    // the runner could recover from a 5.5 m offset.
+    const auto Boundary=Guide(-9750.,-1900.,-139.,Ring,true,2.15,true);
+    assert(Boundary.Path==Leg::Lane && Boundary.Key==-1 && Boundary.Turn==4.);
+    assert(Guide(-8720.,650.,-90.,Ring,true,2.15,true).Path==Leg::Axis);
+    assert(Guide(-8720.,1901.,-90.,Ring,true,2.15,true).Path==Leg::None);
+    assert(Guide(-8720.,1880.,-90.,Ring,true,2.15,true).Key==6);
+    assert(Guide(-9680.,1880.,-90.,Ring,true,2.15,true).Key==2);
+    std::printf("PASS %d rock bed approaches\n",Rejoins);
+    // At the pond end, face away from the hall and strafe between the lamps.
+    assert(Guide(-10185.,740.,180.,Ring,true,2.,true,true).Key==2);
+    assert(Guide(-10185.,-740.,-180.,Ring,true,2.,true,true).Key==6);
+    assert(Guide(-10185.,740.,180.,Ring,true,2.,true).Path==Leg::None);
+    assert(Guide(-10206.,401.,90.,Ring,true,2.,true,true).Path==Leg::None);
+    assert(Guide(-10205.,756.,90.,Ring,true,2.,true,true).Path==Leg::None);
+    assert(Guide(-10801.,0.,0.,Ring,true,2.,true,true).Path==Leg::None);
+    int Corners=0;
+    for (int X : {-10800,-10300,-10205,-10185,-9850,-9751})
+    for (int Y : {-755,-740,-401,-400,-201,-200,0,200,201,400,401,740,755})
+    for (int A=-180;A<180;++A)
+    {
+        if (X< -10205 && std::abs(Y)>400) continue;
+        double Yaw=A;
+        auto H=Guide(X,Y,Yaw,Ring,true,2.,true,true);
+        if (H.Key<0)
+        {
+            assert(std::abs(H.Turn)>1.e-6 && std::abs(H.Turn)<=22.50001);
+            Yaw+=H.Turn;
+            H=Guide(X,Y,Yaw,Ring,true,2.,true,true);
+        }
+        assert(H.Key>=0 && H.Key<8 && H.Travel>0.);
+        const double R=(Yaw+45.*H.Key)*.017453292519943295;
+        const double EndX=X+H.Travel*std::cos(R),EndY=Y+H.Travel*std::sin(R);
+        if (std::abs(Y)>200)
+        {
+            assert(H.Path==Leg::Axis && std::abs(EndY)<.001);
+            assert(EndX>=(std::abs(Y)>400 ? -10205.001 : -10800.001));
+            assert(EndX<= -8649.999);
+        }
+        else
+        {
+            assert(H.Path==Leg::Ring && std::abs(EndY)<231.);
+            assert(std::abs(std::hypot(EndX-Ring,EndY)-230.)<.001);
+        }
+        ++Corners;
+    }
+    std::printf("PASS %d pond-end headings\n",Corners);
     int N=0;
     for (int X=-9750;X<=-6750;X+=50)
     for (int Y=-1900;Y<=1900;Y+=50)

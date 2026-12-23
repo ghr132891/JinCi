@@ -9157,6 +9157,99 @@ void ACourtRunner::TakeProof(float Dt)
         }
         return;
     }
+    if (Stage==430 && FParse::Param(FCommandLine::Get(),TEXT("JinCiChijiaoBank")))
+    {
+        const int I=TestInput++-30;
+        if (I==-30)
+        {
+            ReturnToStart(true);
+            OpenApproach(false);
+        }
+        if (I<0 || I>=580) return;
+        const int Site=I/290,Step=I%290;
+        const double Bank=Site ? -1. : 1.;
+        auto* PC=CastChecked<APlayerController>(Controller);
+        if (!Step)
+        {
+            SetActorLocationAndRotation({-10185.,740.*Bank,3692.15},FRotator(0,135.*Bank,0),
+                false,nullptr,ETeleportType::TeleportPhysics);
+            GetCharacterMovement()->StopMovementImmediately();
+        }
+        const double Look=FMath::SmoothStep(12.,28.,double(Step));
+        const double TurnBack=FMath::SmoothStep(73.,98.,double(Step));
+        const double Yaw=Bank*(135.+45.*Look)*(1.-TurnBack);
+        PC->SetControlRotation(FRotator(-31.+13.*Look,Yaw,0.));
+        Controls(*PC,Dt);
+        auto Key=[&](FKey Button,int Down,int Release)
+        {
+            if (Step==Down || Step==Release)
+                PC->InputKey(FInputKeyEventArgs::CreateSimulated(Button,Step==Down ? IE_Pressed : IE_Released,Step==Down ? 1.f : 0.f));
+        };
+        Key(Site ? EKeys::A : EKeys::D,31,69);
+        if (Step==100 || (Step>100 && PC->IsInputKeyDown(EKeys::W) && (Nearby()==Action::ToCourt || Step==263)))
+            Key(EKeys::W,100,Step);
+        if (Site) Key(EKeys::E,269,270);
+        const auto P=GetActorLocation();
+        const FString Goal=WalkIn ? ApproachGoal() : TEXT("献殿");
+        UE_LOG(LogTemp,Display,TEXT("JC_CHIJIAO_RUN site=%d i=%d x=%.2f y=%.2f z=%.2f yaw=%.2f ready=%d goal=[%s]"),
+            Site,Step,P.X,P.Y,P.Z,Yaw,int(Nearby()==Action::ToCourt),*Goal);
+        if (!FParse::Param(FCommandLine::Get(),TEXT("nullrhi")) &&
+            (Step==10 || Step==21 || Step==30 || Step==46 || Step==70 || Step==98 ||
+             Step==160 || Step==246 || Step==277))
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Guihuan")/
+                FString::Printf(TEXT("Bank_%d_%03d.png"),Site,Step),false,false);
+        if (I==579)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_CHIJIAO_END frames=580 entered=%d clue=%d"),int(!WalkIn),int(Intro.Knows(1)));
+            FPlatformMisc::RequestExit(false);
+        }
+        return;
+    }
+    if (Stage==430 && FParse::Param(FCommandLine::Get(),TEXT("JinCiShicongLane")))
+    {
+        const int I=TestInput++-30;
+        if (I==-30)
+        {
+            ReturnToStart(true);
+            OpenApproach(false);
+        }
+        if (I<0 || I>=600) return;
+        const int Site=I/150,Step=I%150;
+        const double Bank=Site<2 ? 1. : -1.;
+        const bool East=Site%2==1;
+        const FKey Side=(Bank>0.)==East ? EKeys::A : EKeys::D;
+        auto* PC=CastChecked<APlayerController>(Controller);
+        if (!Step)
+        {
+            const FVector Start(-9200.+(East ? 480. : -480.),Bank*1880.,3692.15);
+            SetActorLocationAndRotation(Start,FRotator(0,-90.*Bank,0),false,nullptr,ETeleportType::TeleportPhysics);
+            GetCharacterMovement()->StopMovementImmediately();
+            PC->SetControlRotation(FRotator(-18.,-90.*Bank,0.));
+        }
+        Controls(*PC,Dt);
+        auto Press=[&](FKey Key,bool Down)
+        {
+            PC->InputKey(FInputKeyEventArgs::CreateSimulated(Key,Down ? IE_Pressed : IE_Released,Down ? 1.f : 0.f));
+        };
+        const FString Guide=ApproachGoal();
+        const bool Align=Guide.Contains(TEXT("绕开石丛"));
+        if (Step==5 && Align) Press(Side,true);
+        if (Step>5 && Step<=25 && PC->IsInputKeyDown(Side) && (!Align || Step==25)) Press(Side,false);
+        if (Step==28 || Step==124) Press(EKeys::W,Step==28);
+        const auto P=GetActorLocation();
+        UE_LOG(LogTemp,Display,TEXT("JC_SHICONG_RUN site=%d i=%d x=%.2f y=%.2f z=%.2f goal=[%s]"),
+            Site,Step,P.X,P.Y,P.Z,*Guide);
+        if (!FParse::Param(FCommandLine::Get(),TEXT("nullrhi")) &&
+            (Step==4 || Step==25 || Step==46 || Step==75 || Step==109 || Step==140))
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Guihuan")/
+                FString::Printf(TEXT("Lane_%d_%03d.png"),Site,Step),false,false);
+        if (I==599)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_SHICONG_END frames=600 walk=%d clue=%d"),int(WalkIn!=nullptr),int(Intro.Knows(1)));
+            FPlatformMisc::RequestExit(false);
+        }
+        return;
+    }
     if (Stage==430 && FParse::Param(FCommandLine::Get(),TEXT("JinCiXianfangEdge")))
     {
         const int I=TestInput++-30;

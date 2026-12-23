@@ -205,6 +205,12 @@
 | 木伶 悬梁影 戏台 | 复核悬索形体和姿态 | `Art/Rafters.md#1.42　千手木伶 · 弦音` `Source/JinCi/MulingPose.h` | 内部，图板另核 |
 | 邑姜 终战 首领 Boss | 区分战斗阶段、造型与动画 | `Design/03-敌人与首领.md#5.3　阶段时序` `Art/Sanctum.md#1.45　邑姜之影 · 澄漪` `Source/JinCi/YiJiangPose.h` | 内部，图板另核 |
 | 关卡 白盒 动线 谜题 水位 | 先核对玩家路径与机关约束，再定位白盒 | `Design/02-关卡与谜题.md#1　总图和玩家动线` `Design/02-关卡与谜题.md#3　机关、水位与三处高差` `Content/Maps/L_FishPond.umap` | 内部 |
+| 池角 长池东端 石缝垂叶 | 核对两岸浅滩、覆苔砾石和压顶石缝 | `Art/GardenLife.md#1.288 池角 · 长池东端与石灯旁返程` `Source/JinCi/GardenLife.cpp` `Tools/check_playtest.py` | 内部 |
+| 看水回中轴 池边石灯 | 复查池角背对献殿时的横移按键、灯座留距和金环交接 | `Source/JinCi/Guihuan.h` `Prep/UE59/test_guihuan.cpp` `Design/02-关卡与谜题.md` | 内部 |
+| 池角复测 长池端头回放 | 对照南北池岸、入殿和穿门帧耗 | `Tools/chijiao_check.py` `Tools/quanan_study.sh` `Art/GardenLife.md#池角复测` | 内部 |
+| 石丛 门道植被 院门地被 | 检查四处石丛的石边、苔垫、弯叶与通行净空 | `Art/GardenLife.md#1.287 石丛 · 院门地被与中轴通行` `Source/JinCi/GardenLife.cpp` `Tools/check_playtest.py` | 内部 |
+| 绕开石丛 门内横移 石灯纠偏 | 检查偏离石道后的按键和提示交接 | `Source/JinCi/Guihuan.h` `Source/JinCi/FirstSteps.cpp` `Prep/UE59/test_guihuan.cpp` | 内部 |
+| 石丛复测 门道地被回放 | 对比四个起点、两院穿门到献殿的通路和帧耗 | `Tools/shicong_check.py` `Tools/quanan_study.sh` `Art/GardenLife.md#石丛复测` | 内部 |
 | 献枋 献殿彩画 匾额两侧花纹 | 核对朱门四道彩枋、投影与匾额净空 | `Art/Prelude.md#1.286 献枋 · 献殿彩画与金环引导` `Source/JinCi/TempleWalk.cpp` `Tools/check_playtest.py` | 内部 |
 | 走过金环 金环侧入 朱门纠偏 | 检查进殿距离、方向按键与穿过金环后的返回提示 | `Source/JinCi/Guihuan.h` `Source/JinCi/FirstSteps.cpp` `Prep/UE59/test_guihuan.cpp` | 内部 |
 | 献枋复测 金环回放 | 复测三种入殿方向、朱门实机画面和帧耗 | `Tools/xianfang_check.py` `Tools/quanan_study.sh` `Art/Prelude.md#献枋复测` | 内部 |
