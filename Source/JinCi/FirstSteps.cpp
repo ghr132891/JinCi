@@ -478,12 +478,14 @@ FString ACourtRunner::ApproachGoal() const
         !WalkIn->NearMeasures(At) && At.Z>=3660. && At.Z<=3750. && GetCharacterMovement()->IsMovingOnGround())
     {
         const double Yaw=GetControlRotation().Yaw;
-        const auto Exit=JinCiGarden::Variant().Xingwan ? Chixi::LanternExit(At.X,At.Y,Yaw) :
+        const auto Exit=JinCiGarden::Variant().Mendao ? Chixi::GatePath(At.X,At.Y,Yaw) :
+            JinCiGarden::Variant().Xingwan ? Chixi::LanternExit(At.X,At.Y,Yaw) :
             JinCiGarden::Variant().Tingyu ? Chixi::ArchExit(At.X,At.Y,Yaw) :
             Chixi::Exit(At.X,At.Y,Yaw);
         if (Exit.Section!=Chixi::Leg::None)
         {
-            const TCHAR* Goal=Exit.Section==Chixi::Leg::Gate ?
+            const TCHAR* Goal=Exit.Section==Chixi::Leg::Rejoin ? TEXT("回到院门石道") :
+                Exit.Section==Chixi::Leg::Gate ?
                 (JinCiGarden::Variant().Xingwan && Exit.Key<0 && At.Y<=-4870. ? TEXT("面向灯笼院门") : TEXT("穿院门回石道")) :
                 Exit.Section==Chixi::Leg::ClearPier ? TEXT("先离开门柱") :
                 Exit.Section==Chixi::Leg::Centre ? TEXT("对准拱门中央") :

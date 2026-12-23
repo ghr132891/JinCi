@@ -5,7 +5,7 @@ import re
 
 import numpy as np
 
-from check_playtest import inspect_tongxiu, inspect_taimu, require
+from check_playtest import inspect_tongxiu, inspect_taimu, inspect_guihuan, inspect_mendao, require
 from chiwen_check import view
 from quanan_check import replay
 from qupan_check import route
@@ -68,14 +68,23 @@ def canal(base):
             print(shot, 'mean change',round(delta.mean(),3), 'over 12 pixels', (delta>12).sum())
 
 
-def pools(base, timed, *, tingyu=False, xingwan=False):
+def pools(base, timed, *, tingyu=False, xingwan=False, xinggen=False, mendao=False):
     reference = None
+    xinggen = xinggen or mendao
+    xingwan = xingwan or xinggen
     names = ('Base01','New02','New03','Base04') if timed else ('before','after','skip')
     for name in names:
         active = name in ('after','skip','New02','New03')
         data, log = crossing(base,name,tongxiu=True,tingyu=xingwan or (tingyu and active),
-                             xingwan=xingwan and active)
-        if xingwan:
+                             xingwan=xinggen or (xingwan and active),xinggen=mendao or (xinggen and active))
+        if mendao:
+            require('-JinCiMendaoStudy' in log and '-JinCiOldXinggen' not in log, 'gate version')
+            inspect_guihuan(name,log)
+            inspect_mendao(name,log,active=active)
+        elif xinggen:
+            require('-JinCiXinggenStudy' in log and ('-JinCiOldXinggen' in log)!=active and
+                    '-JinCiOldXingwan' not in log, 'root version')
+        elif xingwan:
             require('-JinCiXingwanStudy' in log and ('-JinCiOldXingwan' in log)!=active, 'tree version')
         if tingyu:
             require(('-JinCiOldTingyu' in log) != active, 'incorrect shallow bank version')
@@ -98,6 +107,14 @@ def pools(base, timed, *, tingyu=False, xingwan=False):
             sections = [('ponds',100,300),('arch',300,383),('walk',10,646)]
             if xingwan:
                 sections.extend([('turn',405,450),('gate',450,590)])
+            if xinggen:
+                # Keep the three counters separate. GPU timings can overlap.
+                for key in ('GPU/Basepass','GPU/ShadowDepths','GPU/Prepass'):
+                    if key in cols:
+                        samples = np.array([float(row[cols.index(key)]) for row in rows[31:771]])
+                        print(name,key,'arch/turn/gate median',
+                              [round(float(np.median(samples[a:b])),2) for a,b in
+                               ((300,383),(405,450),(450,590))])
             for zone,a,b in sections:
                 print(name,zone,'frame/GPU median and p95',np.percentile(values[a:b,:2],[50,95],axis=0).T.round(2).tolist())
         require(reference is None or np.allclose(reference,pose,atol=.25,rtol=0), 'movement or camera changed')

@@ -6,12 +6,12 @@ import re
 import numpy as np
 from PIL import Image
 
-from check_playtest import inspect_chixi, inspect_quanan, inspect_tingyu, inspect_xingwan, require
+from check_playtest import inspect_chixi, inspect_quanan, inspect_tingyu, inspect_xingwan, inspect_xinggen, require
 from xiyin_check import frames
 from yuyin_check import read_capture
 
 
-def replay(base, name, *, tongxiu=False, tingyu=False, xingwan=False):
+def replay(base, name, *, tongxiu=False, tingyu=False, xingwan=False, xinggen=False):
     log = (base / (name+'.log')).read_text(errors='replace')
     active = tongxiu or name not in ('before', 'Base01', 'Base04')
     skip = name == 'skip'
@@ -25,6 +25,7 @@ def replay(base, name, *, tongxiu=False, tingyu=False, xingwan=False):
     baseline = 2233206-8460 if tongxiu else 2106156
     baseline += inspect_tingyu(name,log,active=tingyu)
     baseline += inspect_xingwan(name,log,active=xingwan)
+    baseline += inspect_xinggen(name,log,active=xinggen)
     require(extra == (8460 if active else 0) and
             log.count(f'JC_GARDEN_ZONE zone=walk batches=40 triangles={baseline+extra} ready=1') == 1 and
             'JC_QUANYI gauges=3 others=6 material=M_LianyaoWater' in log and

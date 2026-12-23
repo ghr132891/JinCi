@@ -4,12 +4,47 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'Tools'))
-from check_playtest import inspect_chixi, inspect_quanan, inspect_tingyu, inspect_xingwan
+from check_playtest import inspect_chixi, inspect_quanan, inspect_tingyu, inspect_xingwan, inspect_xinggen, inspect_mendao
 
 
 class SpringTable(unittest.TestCase):
     cups = 'JC_LIANGQUAN cups=SM_Liangquan water=M_LiangquanWater_Guanquan\n'
     seat = 'JC_QUANAN trays=2 tris=21312 invalid=0 collision=0\n'
+
+    def test_gate_distances(self):
+        walk = 'JC_TEMPLE_WALK pieces=4291 supports=136 ready=1\n'
+        parts = [('Roof',8,.66),('Lights',8,.25),('North',3,.75),('South',7,.75)]
+        meshes = ''.join(f'JC_MENDAO mesh=SM_Guihuan{k} pieces={n} scale={s:.2f} lods=3 ready=1\n'
+                         for k,n,s in parts)
+        full = walk+meshes
+        inspect_mendao('new',full*2)
+        inspect_mendao('old',walk+'-JinCiOldMendao',active=False)
+        for bad in (walk,full+walk,full+meshes,full+'-JinCiOldMendao',
+                    full.replace('ready=1','ready=0'),full.replace('scale=0.25','scale=1.00'),
+                    full.replace('lods=3','lods=1'),
+                    full.replace('Lights','Roof')):
+            with self.assertRaises(ValueError):
+                inspect_mendao('bad',bad)
+
+    def test_ginkgo_root_guards(self):
+        root = ' tris=1630 radius=141.2 peak=74.0 invalid=0\n'
+        a = 'JC_XINGGEN x=-9945 y=-4650'+root
+        b = 'JC_XINGGEN x=-8520 y=-7120'+root
+        zone = 'JC_GARDEN_ZONE zone=walk batches=40 triangles=2292234 ready=1\n'
+        old = 'JC_QUANBAI trees=2 guards=8 camera=0\n'
+        new = 'JC_GINKGO trees=2 guards=8 camera=0\n'
+        entry = a+b+zone+new+old
+        self.assertEqual(inspect_xinggen('old',zone+old,active=False),0)
+        # A return trip can rebuild the walk without regenerating the garden.
+        self.assertEqual(inspect_xinggen('return',entry+new+old,active=True),3260)
+        for wrong in (old+zone,a+a+zone+new+old,entry+old,entry+new,entry+'-JinCiOldXinggen',
+                      entry.replace('1630','1629'),entry.replace('141.2','150.2'),
+                      entry.replace('74.0','110.0'),entry.replace('invalid=0','invalid=1'),
+                      entry.replace('camera=0','camera=1'),entry.replace('guards=8','guards=4')):
+            with self.assertRaises(ValueError):
+                inspect_xinggen('bad',wrong,active=True)
+        with self.assertRaises(ValueError):
+            inspect_xinggen('old',entry,active=False)
 
     def test_south_ginkgos(self):
         crown = ' bark=17226 grove=26540 sprays=6720 low=297.7 high=907.3 axes=0 invalid=0\n'

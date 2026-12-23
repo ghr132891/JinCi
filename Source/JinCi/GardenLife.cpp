@@ -52,7 +52,7 @@ namespace JinCiGarden
     {
         FProcMeshSection Section;
         FVector Pivot=FVector::ZeroVector;
-        TArray<FVector> BoleAxis;
+        TArray<FVector> BoleAxis,GinkgoAxis;
         TArray<FBox> SightBounds;
         // Negative UVs label stationary details. -2: rock, -3: loam, -4: petals.
         // Dry leaf U spans [-.9,-.1], keeping it out of wind displacement.
@@ -250,6 +250,7 @@ namespace JinCiGarden
                 Batch.ChannelBeds=Batch.ChannelTufts=Batch.ChannelFaces=Batch.ChannelGrains=0;
                 Batch.DetailMeshes.Reset();
                 Batch.BoleAxis.Reset();
+                Batch.GinkgoAxis.Reset();
                 Batch.SightBounds.Reset();
                 Batch.RootMask=0;
                 Batch.RootFaces=Batch.BadRoots=0;
@@ -2845,8 +2846,98 @@ namespace JinCiGarden
 #endif
         }
 
-        // Keep the planting stream and the collision axes of the older
-        // courtyard trees intact. Only the wood and crown of these two change.
+        // Follow the lowest measured span of this tree. The thick end begins
+        // inside the flare. Both the main root and its fork end below grade.
+        void GinkgoFeet(FVector P)
+        {
+            auto& Wood=Layer[Bark];
+            FVector Lean=Wood.GinkgoAxis.Last(3)-P;
+            Lean.Z=0.;
+            const double Start=FMath::Atan2(Lean.Y,Lean.X);
+            TGuardValue<FRandomStream> Restore(Seed,FRandomStream(int32(P.X)*43+int32(P.Y)));
+#if !UE_BUILD_SHIPPING
+            const int32 BarkStart=Wood.Section.ProcVertexBuffer.Num();
+            const int32 MossStart=Layer[Grove].Section.ProcVertexBuffer.Num();
+            const int32 Before=Wood.Section.ProcIndexBuffer.Num()+Layer[Grove].Section.ProcIndexBuffer.Num();
+#endif
+            const auto BarkTint=Dye(0x705442);
+            for (int32 L=0;L<5;++L)
+            {
+                const FVector Out=Rad(Start+L*Turn/5.+Pick(-.11,.11));
+                const FVector Across=Side(Out);
+                const double Length=Pick(92.,128.);
+                const double Sway=Pick(-19.,19.);
+                const double Lift=Pick(43.,63.);
+                auto Main=[&](double T)
+                {
+                    const double H=Lift*FMath::Square(1.-T)+8.*FMath::Sin(3.4*T)-5.*T;
+                    return P+Out*(12.+Length*T)+Across*(Sway*FMath::Sin(T*4.1))+
+                        Lean*(.32*FMath::Square(1.-T))+Up*H;
+                };
+                auto Grow=[&](auto Path,int32 Steps,int32 Sides,double Width)
+                {
+                    double V=0.;
+                    FVector Last=Path(0.);
+                    for (int32 I=0;I<=Steps;++I)
+                    {
+                        const double T=double(I)/Steps;
+                        const FVector Q=Path(T);
+                        const FVector D=(Path(T+.01)-Path(T-.01)).GetSafeNormal();
+                        const FVector B=Side(D).GetSafeNormal();
+                        const FVector N=FVector::CrossProduct(D,B);
+                        const double R=Width*(.12+.88*FMath::Square(1.-T));
+                        V-=(Q-Last).Size()/187.;
+                        Last=Q;
+                        for (int32 J=0;J<=Sides;++J)
+                        {
+                            const double U=double(J)/Sides,A=Turn*U;
+                            const double Ridge=FMath::Cos(3.*A+T*3.2+L);
+                            const FVector Face=B*FMath::Cos(A)+N*FMath::Sin(A);
+                            const FVector Normal=(Face+D*(Width*.009*(1.-T))).GetSafeNormal();
+                            const double Light=.49+.22*Face.Z+.08*Ridge+.08*(1.-T);
+                            const int32 K=Wood.Vertex(Q+Face*(R*(1.+.115*Ridge)),Normal,
+                                FVector::CrossProduct(D,Face),BarkTint*float(Light),U*Width*.032,V);
+                            if (I && J) Wood.Quad(K-Sides-2,K-Sides-1,K,K-1);
+                        }
+                    }
+                };
+                Grow(Main,10,10,19.);
+                const double Sign=L%2 ? 1. : -1.;
+                const FVector Branch=Main(.39);
+                const FVector Tip=P+Out*(Length*.88)+Across*(Sign*49.)-Up*5.;
+                auto ForkPath=[&](double T)
+                {
+                    return FMath::Lerp(Branch,Tip,T)+Out*(12.*FMath::Sin(T*3.14159));
+                };
+                Grow(ForkPath,6,6,7.);
+                for (int32 I=0;I<2;++I)
+                {
+                    FVector Foot=Main(.55+.18*I)+Across*((I ? -1. : 1.)*Sign*9.);
+                    Foot.Z=P.Z+(I ? 4. : 8.);
+                    MossCushion(Foot,Out,Pick(10.,17.),Pick(3.8,7.6));
+                }
+            }
+#if !UE_BUILD_SHIPPING
+            int32 Bad=0;
+            double Reach=0.,Peak=0.;
+            for (ELayer Id:{Bark,Grove})
+            {
+                const auto& Vertices=Layer[Id].Section.ProcVertexBuffer;
+                for (int32 J=Id==Bark ? BarkStart : MossStart;J<Vertices.Num();++J)
+                {
+                    const auto& V=Vertices[J];
+                    if (V.Position.ContainsNaN() || V.Normal.ContainsNaN() || V.Normal.IsNearlyZero()) ++Bad;
+                    Reach=FMath::Max(Reach,FVector::Dist2D(P,V.Position));
+                    Peak=FMath::Max(Peak,V.Position.Z-P.Z);
+                }
+            }
+            const int32 Tris=(Wood.Section.ProcIndexBuffer.Num()+Layer[Grove].Section.ProcIndexBuffer.Num()-Before)/3;
+            UE_LOG(LogTemp,Display,TEXT("JC_XINGGEN x=%.0f y=%.0f tris=%d radius=%.1f peak=%.1f invalid=%d"),
+                P.X,P.Y,Tris,Reach,Peak,Bad);
+#endif
+        }
+
+        // Preserve the planting stream and the cypress collision axes.
         void SouthAutumn(FVector P,double H)
         {
 #if !UE_BUILD_SHIPPING
@@ -2880,6 +2971,7 @@ namespace JinCiGarden
             UE_LOG(LogTemp,Display,TEXT("JC_XINGWAN x=%.0f y=%.0f bark=%d grove=%d sprays=%d low=%.1f high=%.1f axes=%d invalid=%d"),
                 P.X,P.Y,Index[Bark],Index[Grove],Index[Sprays],Low,High,Layer[Bark].BoleAxis.Num()-Axes,Bad);
 #endif
+            if (Variant().Xinggen) GinkgoFeet(P);
         }
 
         // Third gauge pool. Set separate root clumps into the shallow shelf
@@ -3860,6 +3952,8 @@ namespace JinCiGarden
             };
             // Five centreline samples on the actual generated trunk. Do not
             // derive collision from foliage bounds or consume a second seed.
+            if (SouthFan && Variant().Xinggen)
+                for (int32 K=0;K<=4;++K) Layer[Bark].GinkgoAxis.Add(Axis(K/6.));
             if ((Detailed && Pine && Variant().Quanbai) || TrackBole)
                 for (int32 K=0;K<=4;++K) Layer[Bark].BoleAxis.Add(Axis(K/6.));
             const auto Wood=Dye(Pine ? 0x674939 : 0x705442);
@@ -5682,6 +5776,8 @@ bool AGardenLife::EnsureZone(bool Approach,bool Fast,FVector Eye,bool Trim)
         {
             for (const FVector& Point:Layers[Bark].BoleAxis)
                 (Point.X<-24000. ? GateAxes : Point.Y>0. ? NorthAxes : WalkAxes).Add(Point+FVector(0,0,Height));
+            for (const FVector& Point:Layers[Bark].GinkgoAxis)
+                GinkgoAxes.Add(Point+FVector(0,0,Height));
             for (const FBox& Bounds:Layers[Bark].SightBounds)
                 NorthCrowns.Add(Bounds.ShiftBy(FVector(0,0,Height)));
         }
@@ -6731,7 +6827,7 @@ void AGardenLife::UpdateCypressView(FVector Target,FVector Eye,FVector ArmEnd)
             if (FVector::DistSquared2D(Target,Axes[I])<=800.*800.) return true;
         return false;
     };
-    if (!Nearby(WalkAxes) && !Nearby(GateAxes))
+    if (!Nearby(WalkAxes) && !Nearby(GateAxes) && !Nearby(GinkgoAxes))
     {
         bool North=Nearby(NorthAxes);
         if (North && NorthCrowns.Num()==2)

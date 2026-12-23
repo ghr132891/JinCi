@@ -205,6 +205,12 @@
 | 木伶 悬梁影 戏台 | 复核悬索形体和姿态 | `Art/Rafters.md#1.42　千手木伶 · 弦音` `Source/JinCi/MulingPose.h` | 内部，图板另核 |
 | 邑姜 终战 首领 Boss | 区分战斗阶段、造型与动画 | `Design/03-敌人与首领.md#5.3　阶段时序` `Art/Sanctum.md#1.45　邑姜之影 · 澄漪` `Source/JinCi/YiJiangPose.h` | 内部，图板另核 |
 | 关卡 白盒 动线 谜题 水位 | 先核对玩家路径与机关约束，再定位白盒 | `Design/02-关卡与谜题.md#1　总图和玩家动线` `Design/02-关卡与谜题.md#3　机关、水位与三处高差` `Content/Maps/L_FishPond.umap` | 内部 |
+| 门道 院门远景帧耗 廊灯距离 | 检查屋顶、廊灯和楼阁切换细节的距离及材质槽 | `Art/Performance.md#1.283 门道 · 院门远景与石道纠偏` `Source/JinCi/TempleWalk.cpp` `Tools/check_playtest.py` | 内部 |
+| 石道纠偏 院门两侧 横移引导 | 检查靠近门灯时两侧的按键、偏角与接回中轴 | `Source/JinCi/Chixi.h` `Source/JinCi/FirstSteps.cpp` `Prep/UE59/test_chixi.cpp` | 内部 |
+| 门道复测 入殿回放 两侧起步 | 对比沿池机位和院门帧时，复测南北两院按 E 入殿 | `Tools/mendao_check.py` `Tools/quanan_study.sh` `Art/Performance.md#门道复测` | 内部 |
+| 杏根 银杏根颈 暴露根系 | 检查两株银杏的粗根、分叉和苔垫 | `Art/GardenLife.md#1.282 杏根 · 南院树根与绕树视线` `Source/JinCi/GardenLife.cpp` `Prep/UE59/test_quanan.py` | 内部 |
+| 南院银杏碰撞 树干通行 绕树视线 | 核对银杏中心线、角色阻挡、镜头避让和重新入院 | `Source/JinCi/TempleWalk.cpp` `Source/JinCi/GardenLife.h` `Source/JinCi/Court.cpp` | 内部 |
+| 杏根复测 绕树回放 | 对照碰撞、肩背视野、沿池和院门路线 | `Tools/xinggen_check.py` `Tools/quanan_study.sh` `Art/GardenLife.md#杏根复测` | 内部 |
 | 杏弯 南院银杏 转角树冠 | 检查两株银杏的枝条、扇叶与叶簇 | `Art/GardenLife.md#1.281 杏弯 · 南院两株银杏与灯笼院门` `Source/JinCi/GardenLife.cpp` `Prep/UE59/test_quanan.py` | 内部 |
 | 灯笼院门 转角朝向 | 检查转向角度与前进条件 | `Source/JinCi/Chixi.h` `Source/JinCi/FirstSteps.cpp` `Prep/UE59/test_chixi.cpp` | 内部 |
 | 杏弯复测 院门回放 | 验证鼠标转向、银杏轮廓、通行与帧耗 | `Tools/xingwan_check.py` `Tools/quanan_study.sh` `Art/GardenLife.md#杏弯复测` | 内部 |

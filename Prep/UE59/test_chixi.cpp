@@ -83,6 +83,43 @@ int main()
     assert(LanternExit(-9200.,-4900.,90.).Key==0);
     assert(LanternExit(-9200.,-3100.,-45.).Key==3);
     assert(LanternExit(-11400.,-5272.,0.).Key==6);
+    // At both edges a sideways correction must move away from the lamps.
+    // Use the same integral degree shown to the player, then walk 20 cm.
+    int Rejoins=0;
+    for (int Side=-1;Side<=1;Side+=2)
+    for (int L=201;L<=350;L+=3)
+    for (int Y=-4850;Y<=-1950;Y+=145)
+    for (int A=-180;A<180;A+=3)
+    {
+        double X=-9200.+Side*L,North=Y,Yaw=A;
+        for (int Step=0;Step<10 && std::abs(X+9200.)>200.;++Step)
+        {
+            auto H=GatePath(X,North,Yaw);
+            assert(H.Section==Leg::Rejoin);
+            if (H.Key<0)
+            {
+                Yaw+=std::round(H.Turn);
+                H=GatePath(X,North,Yaw);
+            }
+            assert(H.Section==Leg::Rejoin && H.Key>=0 && H.Key<8);
+            const double R=(Yaw+45.*H.Key)*.017453292519943295;
+            assert(std::cos(R)*Side<-.99);
+            X+=20.*std::cos(R);
+            North+=20.*std::sin(R);
+            assert(std::abs(X+9200.)<351.);
+        }
+        assert(GatePath(X,North,Yaw).Section==Leg::Gate);
+        ++Rejoins;
+    }
+    assert(GatePath(-9521.,-4450.,90.).Key==6);
+    assert(GatePath(-8879.,-4450.,90.).Key==2);
+    assert(GatePath(-9551.,-4450.,90.).Section==Leg::None);
+    assert(GatePath(-8849.,-4450.,90.).Section==Leg::None);
+    assert(GatePath(-9521.,-1900.,90.).Section==Leg::None);
+    assert(GatePath(-9521.,-4870.,90.).Section==Leg::Bend);
+    assert(GatePath(-9400.,-4600.,90.).Section==Leg::Gate);
+    assert(GatePath(-9000.,-4600.,90.).Section==Leg::Gate);
+    std::printf("PASS %d gate rejoins\n",Rejoins);
     int N=0;
     for (int X=-15900;X<=-9000;X+=100)
     for (int Y=-5780;Y< -1900;Y+=90)

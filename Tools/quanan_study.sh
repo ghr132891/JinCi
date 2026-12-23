@@ -7,7 +7,17 @@ folder=Guanquan
 capture=520
 limit=22
 edition=
-if [[ ${1:-} == --tingyu || ${1:-} == --xingwan ]]; then
+if [[ ${1:-} == --mendao ]]; then
+    edition=Mendao
+    shift
+    [[ ${2:-} == keys || ${2:-} == lane || ${2:-} == pools || ${2:-} == timing || ${2:-} == transfer ]] || exit 2
+    study=Chixi; folder=Chixi; capture=800; limit=30
+elif [[ ${1:-} == --xinggen ]]; then
+    edition=Xinggen
+    shift
+    [[ ${2:-} == keys || ${2:-} == roots || ${2:-} == pools || ${2:-} == timing ]] || exit 2
+    study=Chixi; folder=Chixi; capture=800; limit=30
+elif [[ ${1:-} == --tingyu || ${1:-} == --xingwan ]]; then
     edition=Tingyu
     if [[ $1 == --xingwan ]]; then edition=Xingwan; fi
     shift
@@ -99,14 +109,20 @@ edition=${edition:-$study}
 case "$2" in
     pier) [[ $edition == Tingyu || $edition == Xingwan ]] || exit 2
           runs=(before after) ;;
-    pools) [[ $edition == Tongxiu || $edition == Tingyu || $edition == Xingwan ]] || exit 2
+    transfer) [[ $edition == Mendao ]] || exit 2
+              study=Guihuan; runs=(south north southside northside) ;;
+    lane) [[ $edition == Mendao ]] || exit 2
+          runs=(before after) ;;
+    roots) [[ $edition == Xinggen ]] || exit 2
+           runs=(before after) ;;
+    pools) [[ $edition == Tongxiu || $edition == Tingyu || $edition == Xingwan || $edition == Xinggen || $edition == Mendao ]] || exit 2
            runs=(before after skip) ;;
     canal) [[ $edition == Shixia || $edition == Mohui || $edition == Qupan || $edition == Taimu || $edition == Tongxiu ]] || exit 2
            runs=(prior current)
            if [[ $edition == Qupan ]]; then runs+=(southbase south); fi ;;
     archive) [[ $study == Hanan ]] || exit 2
              runs=(prior current) ;;
-    keys) if [[ $edition == Tingyu || $edition == Xingwan ]]; then runs=(before after)
+    keys) if [[ $edition == Tingyu || $edition == Xingwan || $edition == Xinggen || $edition == Mendao ]]; then runs=(before after)
           elif [[ $study == Hanan ]]; then runs=(after south)
           elif [[ $study == Shilu || $study == Baiyi ]]; then runs=(print printbase after south)
           elif [[ $study == Tinglu ]]; then runs=(after before south southbase print printbase lock skip)
@@ -134,7 +150,7 @@ case "$2" in
     junction) [[ $study == Shuguang || $study == Lianqu ]] || exit 2
               runs=(Base01 New02 New03 Base04) ;;
     timing) runs=(Base01 New02 New03 Base04) ;;
-    *) echo 'Usage: bash Tools/quanan_study.sh [--chixi|--guihuan|--xianbian|--jinglang|--lianguang|--chiwen|--baiwan|--shuguang|--lianqu|--tinglu|--shilu|--baiyi|--hanan|--shixia|--mohui|--qupan|--taimu|--tongxiu|--tingyu|--xingwan] NEW_LABEL keys|views|timing|archive|canal|junction|rubbing (--xingwan and --tingyu support keys, pier, pools and timing, --tongxiu supports keys, views, pools, canal and timing, --taimu, --qupan and --mohui support archive, canal and timing, canal for --shixia, archive for --hanan or --shixia, junction for --shuguang or --lianqu, rubbing for --lianqu, --tinglu, --shilu or --baiyi)'; exit 2 ;;
+    *) echo 'Usage: bash Tools/quanan_study.sh [--chixi|--guihuan|--xianbian|--jinglang|--lianguang|--chiwen|--baiwan|--shuguang|--lianqu|--tinglu|--shilu|--baiyi|--hanan|--shixia|--mohui|--qupan|--taimu|--tongxiu|--tingyu|--xingwan|--xinggen|--mendao] NEW_LABEL keys|lane|transfer|roots|views|timing|archive|canal|junction|rubbing (--mendao supports keys, lane, pools, timing and transfer, --xinggen supports keys, roots, pools and timing, --xingwan and --tingyu support keys, pier, pools and timing, --tongxiu supports keys, views, pools, canal and timing, --taimu, --qupan and --mohui support archive, canal and timing, canal for --shixia, archive for --hanan or --shixia, junction for --shuguang or --lianqu, rubbing for --lianqu, --tinglu, --shilu or --baiyi)'; exit 2 ;;
 esac
 ed="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 if [[ $edition == Taimu && $2 != timing ]]; then runs+=(turn); fi
@@ -243,12 +259,21 @@ for run in "${runs[@]}"; do
         if [[ $run == north ]]; then args+=(-JinCiXianbianNorth); fi
         if [[ $run == south ]]; then args+=(-JinCiXianbianSouth); fi
     elif [[ $study == Guihuan ]]; then
-        args+=(-JinCiOldXianbian)
+        if [[ $edition == Mendao ]]; then args+=(-JinCiMendaoStudy)
+        else args+=(-JinCiOldXianbian); fi
         if [[ $run == north* ]]; then args+=(-JinCiGuihuanNorth); fi
         if [[ $run == *side ]]; then args+=(-JinCiGuihuanSide); fi
     elif [[ $study == Chixi ]]; then
-        if [[ $edition == Xingwan ]]; then
-            args+=(-JinCiXingwanStudy -JinCiTongxiuPools)
+        if [[ $edition == Mendao ]]; then
+            args+=(-JinCiMendaoStudy)
+            if [[ $2 == keys || $2 == lane ]]; then args+=(-JinCiMendaoLane)
+            else args+=(-JinCiXingwanStudy -JinCiTongxiuPools); fi
+        elif [[ $edition == Xinggen ]]; then
+            args+=(-JinCiOldMendao -JinCiXinggenStudy)
+            if [[ $2 == keys || $2 == roots ]]; then args+=(-JinCiGinkgoRun)
+            else args+=(-JinCiXingwanStudy -JinCiTongxiuPools); fi
+        elif [[ $edition == Xingwan ]]; then
+            args+=(-JinCiOldXinggen -JinCiXingwanStudy -JinCiTongxiuPools)
             if [[ $2 == keys ]]; then args+=(-JinCiXingwanMouse); fi
             if [[ $2 == pier ]]; then args+=(-JinCiTingyuPier); fi
         elif [[ $edition == Tingyu && ( $2 == keys || $2 == pier ) ]]; then args+=(-JinCiTingyuPier)
@@ -267,7 +292,7 @@ for run in "${runs[@]}"; do
     if [[ $edition == Tingyu ]]; then args+=(-JinCiOldXingwan); fi
     if [[ $run == before || $run == Base* ]]; then args+=("-JinCiOld$edition"); fi
     log="$base/$run.log"
-    if [[ $2 == keys || ( $2 == pools && $run == skip ) ]]; then
+    if [[ $2 == keys || $2 == transfer || ( $2 == pools && $run == skip ) ]]; then
         args+=(-nullrhi)
     else
         args+=(-RenderOffscreen -windowed -ResX=1280 -ResY=800)
@@ -278,7 +303,7 @@ for run in "${runs[@]}"; do
         fi
     fi
     runpath="$base/$run"
-    if [[ ( $edition == Tongxiu || $edition == Tingyu || $edition == Xingwan ) && $study == Chixi ]]; then runpath="$PWD/$runpath"; fi
+    if [[ ( $edition == Tongxiu || $edition == Tingyu || $edition == Xingwan || $edition == Xinggen || $edition == Mendao ) && ( $study == Chixi || $2 == transfer ) ]]; then runpath="$PWD/$runpath"; fi
     "$ed" "$PWD/JinCi.uproject" /Game/Maps/L_JinCi_Detail -game -DisablePython \
         "-UserDir=$runpath" -nosound -unattended -NoSplash -NoLiveCoding -NoScreenMessages \
         -stdout -FullStdOutLogOutput -ModelContextProtocolPort=8613 \
@@ -314,6 +339,8 @@ for run in "${runs[@]}"; do
         clue=1
         if [[ $run == north* ]]; then clue=0; fi
         grep -q "JC_GUIHUAN_END frames=510 entered=1 clue=$clue" "$log"
+    elif [[ $edition == Mendao && ( $2 == keys || $2 == lane ) ]]; then grep -q 'JC_MENDAO_END frames=370 clue=1' "$log"
+    elif [[ $edition == Xinggen && ( $2 == keys || $2 == roots ) ]]; then grep -q 'JC_GINKGO_END frames=300 clue=1' "$log"
     elif [[ $2 == pier || ( $edition == Tingyu && $2 == keys ) ]]; then grep -q 'JC_TINGYU_END frames=130 clue=1' "$log"
     elif [[ $study == Chixi ]]; then grep -q 'JC_CHIXI_END frames=740 clue=1' "$log"
     else grep -q 'JC_LIANGQUAN_PROOF old=0 clue=1' "$log"; fi

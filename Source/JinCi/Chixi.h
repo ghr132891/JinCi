@@ -3,7 +3,7 @@
 
 namespace JinCi::Chixi
 {
-    enum class Leg { None, Pools, Gate, ClearPier, Centre, Arch, Bend };
+    enum class Leg { None, Pools, Gate, ClearPier, Centre, Arch, Bend, Rejoin };
     struct Hint { Leg Section=Leg::None; int Key=-1; double Turn=0.; };
 
     // Two straight paved legs with a shared turn in front of the east exit.
@@ -72,5 +72,19 @@ namespace JinCi::Chixi
         const double Turn=std::remainder(Aim-Yaw,360.);
         if (Route.Key==0 && std::abs(Turn)<=4.) return Route;
         return {Leg::Gate,-1,Turn};
+    }
+
+    // The paved strip is 613 cm wide, with lamps at +/-446 and posts
+    // at +/-595. Guide the player from either rim into the 400 cm lane.
+    inline Hint GatePath(double X,double Y,double Yaw)
+    {
+        const double Across=X+9200.;
+        if (Y<=-4870. || Y>=-1900. || std::abs(Across)<=200. || std::abs(Across)>350.)
+            return LanternExit(X,Y,Yaw);
+        const int K=Guosun::Direction(-Across,0.,Yaw);
+        const double Angle=Across>0. ? 180. : 0.;
+        const double Delta=std::remainder(Angle-Yaw-K*45.,360.);
+        if (std::abs(Delta)>4.) return {Leg::Rejoin,-1,Delta};
+        return {Leg::Rejoin,K};
     }
 }

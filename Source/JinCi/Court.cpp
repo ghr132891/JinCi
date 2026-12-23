@@ -5220,7 +5220,8 @@ void ACourtRunner::Pose(float Dt)
     RefreshDaylight();
     if (WalkIn && Garden)
     {
-        WalkIn->GuardCypresses(Garden->CypressAxes(),Garden->GateTrunks(),Garden->NorthTrunks());
+        WalkIn->GuardCypresses(Garden->CypressAxes(),Garden->GateTrunks(),Garden->NorthTrunks(),
+                               Garden->GinkgoTrunks());
         const auto* Viewer=Cast<APlayerController>(Controller);
         const FVector Focus=Viewer && Viewer->GetViewTarget()==this && !IsHidden() ?
             GetActorLocation()+FVector(0,0,20) : FVector::ZeroVector;
@@ -9227,6 +9228,103 @@ void ACourtRunner::TakeProof(float Dt)
         {
             UE_LOG(LogTemp,Error,TEXT("JC_FAIL south pool isolation"));
             FPlatformMisc::RequestExit(false);
+            return;
+        }
+        if (FParse::Param(FCommandLine::Get(),TEXT("JinCiMendaoLane")))
+        {
+            const int Site=I/185,Step=I%185;
+            const FKey Side=Site ? EKeys::D : EKeys::A;
+            if (!Step)
+            {
+                SetActorLocationAndRotation(FVector(-9200.+(Site ? 321. : -321.),-4450.,3692.15),
+                    FRotator(0,90.,0),false,nullptr,ETeleportType::TeleportPhysics);
+                GetCharacterMovement()->StopMovementImmediately();
+                PC->SetControlRotation(FRotator(-15.,90.,0.));
+            }
+            Controls(*PC,Dt);
+            auto Press=[&](FKey Key,bool Down)
+            {
+                PC->InputKey(FInputKeyEventArgs::CreateSimulated(Key,Down ? IE_Pressed : IE_Released,Down ? 1.f : 0.f));
+            };
+            const FString Guide=ApproachGoal();
+            const bool Align=Guide.Contains(TEXT("回到院门石道"));
+            if (Step==5 && Align) Press(Side,true);
+            if (Step>5 && Step<26 && PC->IsInputKeyDown(Side) && (!Align || Step==25)) Press(Side,false);
+            if (Step==28 || Step==166) Press(EKeys::W,Step==28);
+            const auto Pos=GetActorLocation();
+            UE_LOG(LogTemp,Display,TEXT("JC_MENDAO_RUN site=%d i=%d x=%.2f y=%.2f z=%.2f goal=[%s]"),
+                Site,Step,Pos.X,Pos.Y,Pos.Z,*Guide);
+            if (Shots && (Step==4 || Step==25 || Step==80 || Step==119 || Step==144 || Step==175))
+                FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Chixi")/
+                    FString::Printf(TEXT("Lane_%d_%03d.png"),Site,Step),false,false);
+            if (I==369)
+            {
+                UE_LOG(LogTemp,Display,TEXT("JC_MENDAO_END frames=370 clue=%d"),int(Intro.Knows(1)));
+                FPlatformMisc::RequestExit(false);
+            }
+            return;
+        }
+        if (FParse::Param(FCommandLine::Get(),TEXT("JinCiGinkgoRun")))
+        {
+            if (!Garden)
+            {
+                UE_LOG(LogTemp,Error,TEXT("JC_FAIL ginkgo garden"));
+                FPlatformMisc::RequestExit(false);
+                return;
+            }
+            const int Site=I/150, Step=I%150;
+            const FVector Root=Site ? FVector(-8520,-7120,3600) : FVector(-9945,-4650,3600);
+            const double Sign=Site ? -1. : 1.;
+            if (Step==0 || Step==120)
+            {
+                // Last view puts the trunk between camera and shoulders.
+                const double Offset=Step ? 249. : -472.;
+                SetActorLocationAndRotation(Root+FVector(0,Offset*Sign,92.15),FRotator(0,90.*Sign,0),
+                    false,nullptr,ETeleportType::TeleportPhysics);
+                GetCharacterMovement()->StopMovementImmediately();
+                PC->SetControlRotation(FRotator(-16.,90.*Sign,0));
+            }
+            if (Step==18)
+            {
+                int32 Hits=0,Camera=0;
+                const auto& Axes=Garden->GinkgoTrunks();
+                for (int32 J=0;J+4<Axes.Num();J+=5)
+                {
+                    if (FVector::DistSquared2D(Root,Axes[J])>1.) continue;
+                    for (int K=0;K<4;++K)
+                    {
+                        const FVector Mid=(Axes[J+K]+Axes[J+K+1])*.5;
+                        auto Probe=[&](ECollisionChannel Channel)
+                        {
+                            FHitResult Hit;
+                            return GetWorld()->LineTraceSingleByChannel(Hit,Mid-FVector(60,0,0),Mid+FVector(60,0,0),
+                                Channel,FCollisionQueryParams(NAME_None,false,this)) && Hit.GetActor()==WalkIn &&
+                                Cast<UCapsuleComponent>(Hit.GetComponent())!=nullptr;
+                        };
+                        Hits+=Probe(ECC_Pawn);
+                        Camera+=Probe(ECC_Camera);
+                    }
+                }
+                UE_LOG(LogTemp,Display,TEXT("JC_GINKGO_SWEEP site=%d hits=%d camera=%d"),Site,Hits,Camera);
+            }
+            Controls(*PC,Dt);
+            auto Key=[&](FKey K,bool Down)
+            {
+                PC->InputKey(FInputKeyEventArgs::CreateSimulated(K,Down ? IE_Pressed : IE_Released,Down ? 1.f : 0.f));
+            };
+            if (Step==30 || Step==61 || Step==78 || Step==107) Key(EKeys::W,Step==30 || Step==78);
+            if (Step==64 || Step==77) Key(Site ? EKeys::A : EKeys::D,Step==64);
+            const FVector Local=GetActorLocation()-Root;
+            UE_LOG(LogTemp,Display,TEXT("JC_GINKGO_RUN site=%d i=%d x=%.2f y=%.2f z=%.2f"),
+                Site,Step,Local.X,Local.Y*Sign,Local.Z);
+            if (Shots && (Step==27 || Step==39 || Step==49 || Step==60 || Step==75 || Step==95 || Step==142))
+                FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Chixi")/
+                    FString::Printf(TEXT("Root_%d_%03d.png"),Site,Step),false,false);
+            if (I==299)
+            {
+                UE_LOG(LogTemp,Display,TEXT("JC_GINKGO_END frames=300 clue=%d"),int(Intro.Knows(1)));
+                FPlatformMisc::RequestExit(false);
+            }
             return;
         }
         if (Pier)

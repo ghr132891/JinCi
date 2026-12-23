@@ -23,7 +23,8 @@ public:
     ATempleWalk();
     void Build();
     bool Ready() const;
-    void GuardCypresses(const TArray<FVector>& Points,const TArray<FVector>& Gate,const TArray<FVector>& North);
+    void GuardCypresses(const TArray<FVector>& Points,const TArray<FVector>& Gate,const TArray<FVector>& North,
+                          const TArray<FVector>& Ginkgo);
     bool HasMeasures() const { return MeasureSurface!=nullptr; }
     bool NearMeasures(FVector Position) const;
     bool StartMeasure() { return MeasureSurface && Demo.Begin(); }

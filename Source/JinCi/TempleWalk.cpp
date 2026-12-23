@@ -583,7 +583,8 @@ ATempleWalk::ATempleWalk()
     }
 }
 
-void ATempleWalk::GuardCypresses(const TArray<FVector>& Points,const TArray<FVector>& Gate,const TArray<FVector>& North)
+void ATempleWalk::GuardCypresses(const TArray<FVector>& Points,const TArray<FVector>& Gate,const TArray<FVector>& North,
+                          const TArray<FVector>& Ginkgo)
 {
     if (GuardedTrees || Points.Num()!=10) return;
     GuardedTrees=true;
@@ -619,6 +620,11 @@ void ATempleWalk::GuardCypresses(const TArray<FVector>& Points,const TArray<FVec
         }
         return Registered;
     };
+    if (Ginkgo.Num()==10)
+    {
+        const int32 Guards=Install(Ginkgo,true);
+        UE_LOG(LogTemp,Display,TEXT("JC_GINKGO trees=2 guards=%d camera=0"),Guards);
+    }
     const int32 South=Install(Points,false);
     UE_LOG(LogTemp,Display,TEXT("JC_QUANBAI trees=2 guards=%d camera=0"),South);
     if (Gate.Num()==20)
@@ -2190,6 +2196,12 @@ void ATempleWalk::Build()
         Mesh->SetGenerateOverlapEvents(false);
         Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         const int Type=I/TintCount;
+        // The lantern mesh spans six separate shades and the empty bays
+        // between them. Select its existing LODs by the size of the lamps,
+        // with a gentler bias for the continuous eaves and distant pavilions.
+        const bool GateDetail=Type==Pagoda || Type==Pavilion || Type==Roof || Type==Shades;
+        if (Style.Mendao && GateDetail)
+            Mesh->SetLODDistanceScale(Type==Shades ? .25f : Type==Roof ? .66f : .75f);
         // The roof and main posts project the silhouette. Avoid drawing the
         // small tassels, ground lanterns and remote backdrop in every cascade.
         if (Type==Shades || (Type==Lamp && !StoneLamp) || Type==Bead || Type==Pagoda || Type==Pavilion)
@@ -2257,7 +2269,12 @@ void ATempleWalk::Build()
             UE_LOG(LogTemp,Display,TEXT("JC_JINGLANG mesh=%s pieces=%d slots=%d collision=%d shadow=%d"),
                 *GetNameSafe(Mesh->GetStaticMesh()),Mesh->GetInstanceCount(),Mesh->GetNumMaterials(),
                 int(Mesh->GetCollisionEnabled()),int(Mesh->CastShadow));
-        if (Style.Guihuan && (Type==Pagoda || Type==Pavilion || Type==Roof || Type==Shades))
+        if (Style.Mendao && GateDetail)
+            UE_LOG(LogTemp,Display,TEXT("JC_MENDAO mesh=%s pieces=%d scale=%.2f lods=%d ready=%d"),
+                *GetNameSafe(Mesh->GetStaticMesh()),Mesh->GetInstanceCount(),Mesh->GetLODDistanceScale(),
+                Mesh->GetStaticMesh()->GetNumLODs(),
+                int(Mesh->IsRegistered() && (Type!=Shades || Mesh->GetMaterial(2)==Surfaces[Flame])));
+        if (Style.Guihuan && GateDetail)
             UE_LOG(LogTemp,Display,TEXT("JC_GUIHUAN mesh=%s pieces=%d slots=%d collision=%d shadow=%d"),
                 *GetNameSafe(Mesh->GetStaticMesh()),Mesh->GetInstanceCount(),Mesh->GetNumMaterials(),
                 int(Mesh->GetCollisionEnabled()),int(Mesh->CastShadow));
