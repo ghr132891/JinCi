@@ -80,6 +80,33 @@ def inspect_baiwan(name, text):
     return 44148
 
 
+def inspect_qupan(name, text, *, active=None):
+    count = text.count('JC_QUPAN ')
+    if active is False or (active is None and not count):
+        require(not count, f'{name} 旧版出现渠畔植被')
+        return 0
+    rows = re.findall(r'JC_QUPAN x=(-?\d+) bank=(-?1) tris=6942 nearest=([\d.]+) gap=([\d.]+) '
+                      r'height=([\d.]+) invalid=0\s*$', text, re.M)
+    walks = text.count('JC_GARDEN_ZONE zone=walk ')
+    sites = [(x, s) for x in (-25330, -24452) for s in (-1, 1)]
+    require(walks and '-JinCiOldQupan' not in text and
+            len(rows) == count == walks*4 and
+            sorted((int(x), int(s)) for x, s, *_ in rows) == sorted(sites*walks) and
+            all(920 < float(y) < 1160 and 20 < float(gap) < 90 and 44 < float(h) < 76
+                for _, _, y, gap, h in rows), f'{name} 渠畔植被根床、地面净空或面数异常')
+    return 4*6942
+
+
+def inspect_mohui(name, text, *, active=True):
+    builds = text.count('JC_TEMPLE_WALK pieces=')
+    third = 'M_MohuiWater' if active else 'M_ShequWater'
+    expected = ['-27900 marks=2 material=M_ShequFanWater', '-26400 marks=5 material=M_ShequWater',
+                f'-24900 marks=9 material={third}']
+    require(builds and ('-JinCiOldMohui' in text) != active and
+            re.findall(r'JC_MOHUI x=([^\r\n]+)', text) == expected*builds,
+            f'{name} 三渠水面绑定或逆流墨痕数量异常')
+
+
 def inspect_shixia(name, text, *, active=True):
     builds = text.count('JC_TEMPLE_WALK pieces=')
     rims = re.findall(r'JC_SHIXIA y=([^\r\n]+)', text)
@@ -349,6 +376,7 @@ def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, ol
             require('JC_MENBAI trees=' in text, f"{name} 北院树木缺少山门树干")
             faces += 7994 + 280*2*8
         faces += inspect_chixi(name, text) + inspect_baiwan(name, text) + inspect_tinglu(name, text)
+        faces += inspect_qupan(name, text)
         geometry = {**geometry, "walk": (40, faces)}
     elif yanjie:
         require(taihen, f"{name} 缺少前置石缝地被")
@@ -1462,6 +1490,8 @@ def main(*, scene_only=False, yinlin=False):
         inspect_shilu(name, log)
         inspect_baiyi(name, log)
         inspect_shixia(name, log)
+        inspect_mohui(name, log)
+        inspect_qupan(name, log, active=True)
         require(inspect_chixi(name, log) == 8460, f"{name} 缺少南院池缝地被")
         steps=re.findall(r"JC_LIUZHAN_STEP key=(\d) large=(\d) small=(\d) solved=(\d)",log)
         require([''.join(step) for step in steps]==['1500','5230','4200','5020','1520','5431'],

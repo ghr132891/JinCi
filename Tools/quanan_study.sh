@@ -7,7 +7,13 @@ folder=Guanquan
 capture=520
 limit=22
 edition=
-if [[ ${1:-} == --tinglu || ${1:-} == --shilu || ${1:-} == --baiyi || ${1:-} == --hanan || ${1:-} == --shixia ]]; then
+if [[ ${1:-} == --mohui || ${1:-} == --qupan ]]; then
+    study=Hanan
+    edition=Mohui
+    if [[ $1 == --qupan ]]; then edition=Qupan; fi
+    shift
+    [[ ${2:-} == archive || ${2:-} == canal || ${2:-} == timing ]] || exit 2
+elif [[ ${1:-} == --tinglu || ${1:-} == --shilu || ${1:-} == --baiyi || ${1:-} == --hanan || ${1:-} == --shixia ]]; then
     study=Tinglu
     if [[ $1 == --shilu ]]; then study=Shilu; fi
     if [[ $1 == --baiyi ]]; then study=Baiyi; fi
@@ -75,8 +81,9 @@ fi
 [[ $# == 2 && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ ]] || exit 2
 edition=${edition:-$study}
 case "$2" in
-    canal) [[ $edition == Shixia ]] || exit 2
-           runs=(prior current) ;;
+    canal) [[ $edition == Shixia || $edition == Mohui || $edition == Qupan ]] || exit 2
+           runs=(prior current)
+           if [[ $edition == Qupan ]]; then runs+=(southbase south); fi ;;
     archive) [[ $study == Hanan ]] || exit 2
              runs=(prior current) ;;
     keys) if [[ $study == Hanan ]]; then runs=(after south)
@@ -106,7 +113,7 @@ case "$2" in
     junction) [[ $study == Shuguang || $study == Lianqu ]] || exit 2
               runs=(Base01 New02 New03 Base04) ;;
     timing) runs=(Base01 New02 New03 Base04) ;;
-    *) echo 'Usage: bash Tools/quanan_study.sh [--chixi|--guihuan|--xianbian|--jinglang|--lianguang|--chiwen|--baiwan|--shuguang|--lianqu|--tinglu|--shilu|--baiyi|--hanan|--shixia] NEW_LABEL keys|views|timing|archive|canal|junction|rubbing (canal for --shixia, archive for --hanan or --shixia, junction for --shuguang or --lianqu, rubbing for --lianqu, --tinglu, --shilu or --baiyi)'; exit 2 ;;
+    *) echo 'Usage: bash Tools/quanan_study.sh [--chixi|--guihuan|--xianbian|--jinglang|--lianguang|--chiwen|--baiwan|--shuguang|--lianqu|--tinglu|--shilu|--baiyi|--hanan|--shixia|--mohui|--qupan] NEW_LABEL keys|views|timing|archive|canal|junction|rubbing (--qupan and --mohui support archive, canal and timing, canal for --shixia, archive for --hanan or --shixia, junction for --shuguang or --lianqu, rubbing for --lianqu, --tinglu, --shilu or --baiyi)'; exit 2 ;;
 esac
 ed="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 base="Saved/$edition/$1"
@@ -114,26 +121,37 @@ mkdir -p "Saved/$edition"
 mkdir "$base"
 for run in "${runs[@]}"; do
     if pgrep -x UnrealEditor >/dev/null; then echo "Editor already running"; exit 1; fi
-    if [[ $2 == archive || $2 == canal ]]; then
+    if [[ $2 == archive || $2 == canal || $edition == Mohui || $edition == Qupan ]]; then
         token=$(uuidgen)
         args=("-JinCiArchive=$token" -JinCiHananArchive -JinCiTest)
-        if [[ $edition == Shixia ]]; then args+=(-JinCiShixiaCanal)
+        frames=1260
+        seconds=24
+        if [[ $edition == Qupan ]]; then
+            args+=(-JinCiShixiaCanal -JinCiMohuiCanal -JinCiQupanCanal)
+            if [[ $run == south* ]]; then args+=(-JinCiQupanSouth); fi
+            frames=1810
+            seconds=34
+        elif [[ $edition == Mohui ]]; then args+=(-JinCiShixiaCanal -JinCiMohuiCanal -JinCiOldQupan)
+        elif [[ $edition == Shixia ]]; then args+=(-JinCiShixiaCanal -JinCiOldMohui)
         else args+=(-JinCiOldShixia); fi
-        if [[ $run == prior ]]; then args+=("-JinCiOld$edition"); fi
+        if [[ $run == prior || $run == Base* || $run == southbase ]]; then args+=("-JinCiOld$edition"); fi
         mkdir "$base/$run"
         for phase in Write Resume; do
             log="$base/$run-$phase.log"
             display=(-nullrhi)
-            if [[ $2 == canal && $phase == Resume ]]; then
+            if [[ ( $2 != archive && $phase == Resume ) || ( $edition == Mohui && $2 == canal ) ]]; then
                 display=(-RenderOffscreen -windowed -ResX=1280 -ResY=800 -JinCiPortraits)
+                if [[ $2 == timing ]]; then
+                    display+=(-csvGpuStats -csvCaptureFrames="$frames" -csvCompression=0 -ExitAfterCsvProfiling)
+                fi
             fi
             "$ed" "$PWD/JinCi.uproject" /Game/Maps/L_JinCi_Detail -game -DisablePython \
                 "-UserDir=$PWD/$base/$run" -nosound -unattended -NoSplash -NoLiveCoding -NoScreenMessages \
                 -stdout -FullStdOutLogOutput -ModelContextProtocolPort=8613 "${args[@]}" "${display[@]}" "-JinCi$phase" \
-                -benchmark -fps=60 -seconds=20 > "$log" 2>&1
+                -benchmark -fps=60 -seconds="$seconds" > "$log" 2>&1
             if grep -E 'JC_FAIL|: Error:|Fatal error:|Ensure condition failed' "$log"; then exit 1; fi
             grep -Ei "JC_HANAN_$phase " "$log"
-            if [[ $edition == Shixia && $phase == Resume ]]; then grep 'JC_SHIXIA_END' "$log"; fi
+            if [[ $edition != Hanan && $phase == Resume ]]; then grep 'JC_SHIXIA_END' "$log"; fi
         done
         continue
     fi
@@ -141,6 +159,7 @@ for run in "${runs[@]}"; do
     if [[ $study == Tinglu || $study == Shilu || $study == Baiyi || $study == Hanan ]]; then
         if [[ $study == Hanan || $study == Baiyi ]]; then args+=(-JinCiShiluStudy); fi
         if [[ $edition == Hanan ]]; then args+=(-JinCiOldShixia); fi
+        if [[ $edition == Shixia ]]; then args+=(-JinCiOldMohui); fi
         if [[ $study == Baiyi ]]; then args+=(-JinCiOldHanan); fi
         if [[ $study == Shilu ]]; then args+=(-JinCiOldBaiyi); fi
         if [[ $study == Tinglu ]]; then args+=(-JinCiOldShilu); fi

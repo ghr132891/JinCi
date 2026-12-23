@@ -23,18 +23,17 @@ def walk(base, name):
     return data, log
 
 
-def canal(base, name, rendered):
-    current = name == 'current'
+def canal_data(base, name, *, active, count):
     write, resume = [(base/f'{name}-{phase}.log').read_text(errors='replace') for phase in ('Write', 'Resume')]
     for log in (write, resume):
         require('LogExit: Exiting.' in log and '-JinCiShixiaCanal' in log and
                 not re.search('JC_FAIL|: Error:|Fatal error:|Ensure condition failed|Failed to compile Material', log),
                 'canal run')
         inspect_chiwen(name, log, grouped=True, shelf=True)
-        inspect_shixia(name, log, active=current)
+        inspect_shixia(name, log, active=active)
     require('JC_HANAN_WRITE manual=1 auto=2' in write and
             'JC_HANAN_RESUME manual=1 auto=2 lessons=3 retry=1 canal=1' in resume and
-            'JC_SHIXIA_END frames=616 life=100 pages=2 lessons=3' in resume, 'missing progress')
+            f'JC_SHIXIA_END frames={count} life=100 pages=2 lessons=3' in resume, 'missing progress')
     records = list((base/name/'Saved/SaveGames').glob('*.sav'))
     require(len(records) == 3 and len({p.stem[:-2] for p in records}) == 1, 'unexpected slots')
     data = {}
@@ -55,6 +54,13 @@ def canal(base, name, rendered):
     rows = re.findall(r'JC_SHIXIA_WALK i=(\d+) x=(-?[\d.]+) y=(-?[\d.]+) z=(-?[\d.]+) yaw=(-?[\d.]+) '
                       r'goal=\[([^\]]+)\] tip=\[([^\]]*)\]', resume)
     trail = np.array([r[:5] for r in rows], float)
+    require(len(trail) == count and np.isfinite(trail).all(), 'incomplete walking sequence')
+    return trail, rows, resume
+
+
+def canal(base, name, rendered):
+    current = name == 'current'
+    trail, rows, _ = canal_data(base, name, active=current, count=616)
     i, x, y, z, yaw = trail.T
     require(np.array_equal(i, np.arange(616)) and np.isfinite(trail).all() and abs(x[0]+20370.) < .2 and
             np.all(np.diff(x[30:358]) < -9.) and np.all(np.diff(x[420:590]) < -8.) and

@@ -5,7 +5,7 @@ import re
 
 import numpy as np
 
-from check_playtest import inspect_chiwen, inspect_shilu, inspect_tinglu, require
+from check_playtest import inspect_chiwen, inspect_qupan, inspect_shilu, inspect_tinglu, require
 from chiwen_check import view, walk_data
 from jinglang_check import read_walk, timing
 from lianqu_check import validate
@@ -16,7 +16,7 @@ def rig(name, log, lesson=False, *, stone=None):
     validate(name, log, True, lesson=lesson)
     inspect_shilu(name, log, active=current if stone is None else stone)
     require('-JinCiShiluStudy' in log and inspect_tinglu(name, log) == 46674 and
-            log.count('JC_GARDEN_ZONE zone=walk batches=40 triangles=2205438 ready=1') == 1 and
+            log.count(f'JC_GARDEN_ZONE zone=walk batches=40 triangles={2205438+inspect_qupan(name, log)} ready=1') == 1 and
             log.count('JC_QINGJIE strips=10 slabs=1834 triangles=73360') == 1,
             'wrong branch, plants or seven-lane road')
     return current

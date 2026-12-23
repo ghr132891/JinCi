@@ -62,6 +62,10 @@ void ACourtRunner::ArchiveStep(APlayerController& PC)
         // Resume on the same stone, back away from the puppet, turn
         // towards the gate and cross the third channel on foot.
         const int I=ArchiveFrame-421;
+        const bool Retry=FParse::Param(FCommandLine::Get(),TEXT("JinCiMohuiCanal"));
+        const bool Second=Retry && FParse::Param(FCommandLine::Get(),TEXT("JinCiQupanCanal"));
+        const int Frames=Second ? 1340 : Retry ? 790 : 616;
+        if (I>=Frames) return;
         auto Hold=[&](FKey Key,int Start,int End)
         {
             if (I==Start || I==End)
@@ -69,9 +73,34 @@ void ACourtRunner::ArchiveStep(APlayerController& PC)
         };
         Hold(EKeys::S,0,360);
         Hold(EKeys::D,4,12);
-        Hold(EKeys::W,405,593);
-        const double Yaw=180.*FMath::SmoothStep(366.,401.,double(I));
-        PC.SetControlRotation(FRotator(-12.,Yaw,0.));
+        const bool Timed=Retry && FParse::Param(FCommandLine::Get(),TEXT("csvGpuStats"));
+        Hold(EKeys::W,405,Retry ? 511 : 593);
+        double Yaw=180.*FMath::SmoothStep(366.,401.,double(I));
+        double Pitch=-12.;
+        if (Retry)
+        {
+            Hold(EKeys::S,511,552);
+            Hold(EKeys::W,635,757);
+            Yaw-=90.*(FMath::SmoothStep(565.,581.,double(I))-FMath::SmoothStep(587.,608.,double(I)));
+            Pitch-=23.*(FMath::SmoothStep(594.,623.,double(I))-FMath::SmoothStep(687.,730.,double(I)));
+        }
+        if (Second && I>=780)
+        {
+            const double Sign=FParse::Param(FCommandLine::Get(),TEXT("JinCiQupanSouth")) ? -1. : 1.;
+            auto Pan=[I](double A,double B,double C,double D)
+            {
+                return FMath::SmoothStep(A,B,double(I))-FMath::SmoothStep(C,D,double(I));
+            };
+            Yaw-=Sign*(90.*Pan(782.,811.,1047.,1069.)+35.*Pan(907.,920.,932.,949.));
+            Pitch-=18.*Pan(893.,920.,932.,952.);
+            Hold(EKeys::W,818,908);
+            Hold(EKeys::S,952,1042);
+            Hold(EKeys::W,1070,1138);
+            Hold(EKeys::S,1138,1168);
+            Yaw-=90.*Pan(1172.,1190.,1199.,1220.);
+            Hold(EKeys::W,1230,1310);
+        }
+        PC.SetControlRotation(FRotator(Pitch,Yaw,0.));
         if (!WalkIn || SaveFailed || ContinueMenu || Locked>=0 || Intro.Warning>0 || Spirit.Life!=100 ||
             Intro.Lessons!=3 || Intro.Count()!=2)
         {
@@ -83,13 +112,20 @@ void ACourtRunner::ArchiveStep(APlayerController& PC)
         const auto* Tip=YardHint(true);
         UE_LOG(LogTemp,Display,TEXT("JC_SHIXIA_WALK i=%d x=%.2f y=%.2f z=%.2f yaw=%.1f goal=[%s] tip=[%s]"),
             I,At.X,At.Y,At.Z,Yaw,*ApproachGoal(),Tip ? Tip : TEXT(""));
-        if (!FParse::Param(FCommandLine::Get(),TEXT("nullrhi")) &&
-            (I==12 || I==207 || I==325 || I==340 || I==382 || I==415 || I==475 || I==490 || I==517 || I==603))
+        const bool Capture=Second ?
+            (I==490 || I==556 || I==583 || I==675 || I==705 || I==775 || I==811 || I==835 || I==866 ||
+             I==894 || (I>=908 && I<=934 && I%2==0) || I==958 || I==993 || I==1059 || I==1104 ||
+             I==1144 || I==1172 || I==1195 || I==1225 || I==1261 || I==1308 || I==1339) :
+            Retry ?
+            (I==340 || I==415 || I==490 || I==510 || I==517 || I==540 || I==556 || I==583 || I==603 ||
+             (I>=622 && I<=636) || I==653 || (I>=666 && I<=707 && I%3==0) || I==724 || I==775) :
+            (I==12 || I==207 || I==325 || I==340 || I==382 || I==415 || I==475 || I==490 || I==517 || I==603);
+        if (Capture && !Timed && !FParse::Param(FCommandLine::Get(),TEXT("nullrhi")))
             FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Canal_%03d"),I),false,false);
-        if (I==615)
+        if (I+1==Frames)
         {
-            UE_LOG(LogTemp,Display,TEXT("JC_SHIXIA_END frames=616 life=100 pages=2 lessons=3"));
-            FPlatformMisc::RequestExit(false);
+            UE_LOG(LogTemp,Display,TEXT("JC_SHIXIA_END frames=%d life=100 pages=2 lessons=3"),I+1);
+            if (!Timed) FPlatformMisc::RequestExit(false);
         }
         return;
     }
@@ -158,6 +194,9 @@ void ACourtRunner::ArchiveStep(APlayerController& PC)
                 if (!AtRest() || Intro.Warning>0 || !ApproachGoal().Contains(TEXT("第三渠"))) { Fail(); return; }
                 Press(EKeys::F5);
             }
+            if ((Step==7 || Step==8) && FParse::Param(FCommandLine::Get(),TEXT("JinCiMohuiCanal")) &&
+                !FParse::Param(FCommandLine::Get(),TEXT("nullrhi")))
+                FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Manual_%d"),Step),false,false);
             if (Step==8) Intro.Note(0); // Distinguish the next autosave from the manual one.
             if (Step==9)
             {

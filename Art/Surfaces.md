@@ -2,6 +2,38 @@
 
 打开 `/Game/Maps/L_JinCi_Surface`。在内容浏览器的 `Courtyard` 下查看 Geometry、Materials、Textures。材质和贴图均已存入 UE 资源包，试玩不需要 Blender、Python 或 Saved 中的缓存。原始白盒、第一版建筑地图和展示用 .blend 与 .glb 保持原样。
 
+## 1.276 墨洄 · 第三渠逆流与折返
+
+精细关卡中，从水镜台沿中轴返回山门，在第三渠下坡前低头看水。三道渠的墨痕由两道增至五道、九道，供玩家辨认水流异常。浅渠外观沿用[涉渠的水系参考](#1204-涉渠--山门三道浅渠)，逆流、间距和浓淡为游戏设定。
+
+[材质脚本](../Tools/mohui_ink.py)从涉渠水面复制出 [M_MohuiWater](../Content/Mohui/M_MohuiWater.uasset)。每段 135 厘米保留一道墨痕，取原有旋流和种子改变转折、粗细与拖尾。沿用每秒 16 厘米的逆向相位，远处淡出细丝，减轻墨迹对反光的遮蔽。保留三次落脚的波源、两靴水线和原贴图。[前院](../Source/JinCi/TempleWalk.cpp)仅第三渠替换材质，缺失时回退到涉渠。无新增几何、碰撞与反射相机。
+
+开发版用 `-JinCiOldMohui` 一起回看原墨痕和折返提示。两组使用同一份[工程输入配置](../Config/DefaultInput.ini)，只解除 F5 和 F9 的两个调试绑定。保留引擎文件和其他调试键。
+
+UE 5.9 Mac Development 实机，1280×800。停在原岸时取 15 帧，水面中段窗口的灰度第 5 百分位从 32.67 提高到 46.33，六处可见墨痕与周围水色仍有 8.67 至 15 级的明暗差。九道墨痕的参数通过实机绑定核对，画面只检查视野中未被人物、树影与高光遮挡的部分。转向后右上角由 W 换为 D，转回后恢复 W。
+
+关闭截图，按旧、新、新、旧复走同一路线，GPU 中位数为 13.74、13.79、13.92、14.10 毫秒，帧时间第 95 百分位为 20.46、20.34、20.43、20.66 毫秒。单看再次下水至上岸，第 95 百分位为 12.59、12.42、12.39、12.29 毫秒。整体差异落在本次测量波动内，全程未稳定每秒 60 帧，未验证打包版。
+
+### 墨洄复测
+
+在工程根目录关闭编辑器后执行。工程已含材质包，下面的命令默认只读核验节点及贴图，首次生成缺失副本时加 `-JinCiMohuiApply`。检查脚本需要 NumPy 与 Pillow。
+
+```sh
+E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+  -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail \
+  -run=pythonscript -script="$PWD/Tools/mohui_ink.py" \
+  -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+bash Tools/jinci.sh build
+tag="Ink$(date +%Y%m%d%H%M%S)"
+for mode in archive canal timing; do
+    bash Tools/quanan_study.sh --mohui "${tag}_$mode" "$mode" || break
+    python3 -B Tools/mohui_check.py "Saved/Mohui/${tag}_$mode" "$mode" || break
+done
+```
+
+`archive` 用独立旅程写档并重启读取，两组均复查纸偶重锁、键鼠存读档、折返与过渠。核对三份隔离存档的内容、校验和与存档顺序。`canal` 加拍手动保存前后及返程关键帧。第 622–636 帧在原岸停步观察墨迹，第 666–705 帧再次入水并上岸。`timing` 关闭截图，按旧、新、新、旧采样。比较 790 帧走位和相机位置，统计其中第 10–777 帧。
+
 ## 1.275 石罅 · 东池压顶石与第三渠
 
 沿用[庭院与水系的取景依据](Detail.md#实景依据与关卡取舍)。东长池的压顶石为游戏动线设计。从献殿向西走，在两岸分别绕过石灯、转身看水。原来的水线和石缝已有对应关系，石块上方的圆角和磨损却较一致。

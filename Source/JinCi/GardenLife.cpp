@@ -4488,6 +4488,110 @@ namespace JinCiGarden
             }
         }
 
+        // Two pockets flank the third channel. Keep roots off the apron,
+        // and isolate the stream so the remaining trees never move.
+        void CanalSkirt(FVector Centre,double Sign,bool East)
+        {
+            const double Toward=East ? 1. : -1.;
+            TGuardValue<FRandomStream> Restore(Seed,FRandomStream((East ? 9371 : 9413)+(Sign>0 ? 53 : 0)));
+#if !UE_BUILD_SHIPPING
+            const int32 Start[]={Layer[Ground].Section.ProcVertexBuffer.Num(),Layer[Grove].Section.ProcVertexBuffer.Num()};
+            const int32 Before=Layer[Ground].Section.ProcIndexBuffer.Num()+Layer[Grove].Section.ProcIndexBuffer.Num();
+#endif
+            const FVector Along(0.,Sign,0.),Across(Toward,0.,0.);
+            const double Lean=Sign*Toward;
+            ApronSoil(Seed,Centre,East ? 118. : 148.,East ? 93. : 117.,8.,Dye(0x675C43));
+            for (int J=-2;J<=2;++J)
+            {
+                const double T=J*.5,Size=1.-.39*T*T+.12*Lean*T;
+                const FVector P=Centre+Along*(T*(East ? 207. : 184.)+Pick(-11.,11.))+
+                    Across*(126.-74.*T*T+Lean*T*57.+Pick(-12.,12.));
+                ApronSoil(Seed,P+Across*(14.*Size),69.*Size,102.*Size,8.*Size,Dye(J%2 ? 0x746647 : 0x67643F));
+                // Break the exposed soil silhouette at paving level. Keep
+                // the original seed sequence for the taller leaf tier.
+                {
+                    TGuardValue<FRandomStream> Fringe(Seed,FRandomStream(Seed.GetCurrentSeed()+17u));
+                    for (int K=-1;K<=1;++K)
+                    {
+                        const FVector Q=P+Along*(K*49.*Size)-Across*(Size*Pick(26.,53.));
+                        const double R=Pick(23.,38.)*Size;
+                        Stone(Q,R,Pick(.63,.94),R*Pick(.42,.86));
+                        const FVector Foot=Q-Along*(R*.71)-Across*(R*.44);
+                        MossCushion(Foot,Along,R*.92,5.);
+                        Stone(Foot-Across*(R*.74),R*.41,.81,R*.24);
+                        for (int L=0;L<7;++L)
+                        {
+                            const FVector D=Rad(L*Phyllotaxis+J);
+                            const double H=Pick(19.,48.)*Size;
+                            const double Spread=.24+.106*L;
+                            const auto Hue=Dye(L==6 ? 0xAD924C : L%2 ? 0x7E944B : 0x536832);
+                            Leaf(Foot+Up*2.,(D*Spread+Up*(.98-Spread))*H,H*.088,H*.37,Hue);
+                        }
+                    }
+                }
+                for (int I=-1;I<=1;++I)
+                {
+                    const FVector Q=P+(Along*(I*54.+Pick(-12.,12.))+Across*Pick(14.,61.))*Size;
+                    const double R=Size*Pick(24.,46.);
+                    MossCushion(Q,Along,R,6.*Size);
+                    const FVector Root=Q-Along*(R*.38);
+                    ApronSoil(Seed,Root,R*.57,R*.64,R*Pick(.24,.47),Dye(I ? 0x756B59 : 0x66664C));
+                    // A broad folded lower tier holds in silhouette at the
+                    // path. Shorter, finer tips take over near the bank.
+                    const double H=Size*Pick(33.,63.);
+                    const double Phase=Pick(0.,Turn);
+                    for (int K=0;K<10;++K)
+                    {
+                        const FVector D=Rad(Phase+K*Phyllotaxis);
+                        const double Reach=.18+.078*K;
+                        const double L=H*Pick(.68,1.09);
+                        const auto Hue=Dye(K==8 ? 0x968548 : K%3 ? 0x678447 : 0x476034);
+                        Leaf(Q+D*3.+Up*2.,(D*Reach+Up*(.99-1.02*Reach))*L,
+                            L*(.047+.051*Reach),L*(.14+.28*Reach),Hue);
+                    }
+                    for (int K=0;K<4;++K)
+                    {
+                        const FVector D=Rad(Phase+K*Phyllotaxis);
+                        Arc(Q+D*4.,(D*Pick(.22,.61)+Up*Pick(.44,1.09))*H,
+                            Pick(.94,1.67),H*.23,Dye(K==2 ? 0xAB934F : 0x839452),Ground,5);
+                    }
+                    if (!I && (J==-1 || J==2)) Fern(Q+Up*3.,H*1.18);
+                    if (I && J%2)
+                    {
+                        TGuardValue<FRandomStream> Lip(Seed,FRandomStream(Seed.GetCurrentSeed()+31u));
+                        Stone(Q+Along*(R*.79)+Across*(R*.29),R*.72,.81,R*.55);
+                    }
+                    for (int K=0;K<3;++K)
+                    {
+                        const FVector Edge=Q+(Across*Pick(.68,1.34)+Along*Pick(-.67,.67))*R;
+                        const double G=Pick(4.,12.)*Size;
+                        ApronSoil(Seed,Edge,G,G*.78,G*.36,Dye(K ? 0x7B715B : 0x596337),true);
+                    }
+                }
+            }
+#if !UE_BUILD_SHIPPING
+            int32 Bad=0;
+            double Nearest=9999.,Gap=9999.,Peak=0.;
+            for (int Id=0;Id<2;++Id)
+            {
+                const auto& V=Layer[Id].Section.ProcVertexBuffer;
+                for (int K=Start[Id];K<V.Num();++K)
+                {
+                    const auto& Q=V[K];
+                    const auto& P=Q.Position;
+                    Nearest=FMath::Min(Nearest,Sign*P.Y);
+                    Gap=FMath::Min(Gap,Toward*(-24900.-P.X)-145.);
+                    Peak=FMath::Max(Peak,P.Z);
+                    if (P.ContainsNaN() || Q.Normal.ContainsNaN() || Q.Normal.IsNearlyZero() ||
+                        P.Z< -5. || P.Y*Sign>1800. || FMath::Abs(P.X-Centre.X)>310.) ++Bad;
+                }
+            }
+            const int32 Faces=(Layer[Ground].Section.ProcIndexBuffer.Num()+Layer[Grove].Section.ProcIndexBuffer.Num()-Before)/3;
+            UE_LOG(LogTemp,Display,TEXT("JC_QUPAN x=%.0f bank=%d tris=%d nearest=%.1f gap=%.1f height=%.1f invalid=%d"),
+                Centre.X,Sign>0 ? 1 : -1,Faces,Nearest,Gap,Peak,Bad);
+#endif
+        }
+
         // Western pools. Extend both cypress skirts along the outer bank.
         // Leave the central cross path open and the coping free of foliage.
         void CypressBays(double Sign)
@@ -6092,6 +6196,7 @@ namespace JinCiGarden
             Gate.Island({-28340,S*1030,0},.81);
             Gate.CypressIsland(BankId+1,{S>0 ? -26033. : -26067.,S*1855,0},S>0 ? 1.25 : .89,false);
             Gate.Island({-25330,S*1370,0},.97,true);
+            if (Variant().Qupan) Gate.CanalSkirt({-25330,S*1370,0},S,true);
             Gate.Seam({-30970,511*S,0},{-29860,511*S,0},7,17);
             Gate.Seam({-29000,511*S,0},{-28450,511*S,0},5,16);
             for (double X:{-27900.,-26400.,-24900.})
@@ -6128,6 +6233,7 @@ namespace JinCiGarden
             Stage.CypressIsland(BankId+2,{-23530+S*91,S*1628,0},1.18,false);
             Stage.CypressIsland(BankId+3,{-21495+S*91,S*1792,0},1.18,true);
             Stage.Island({-24452,S*1220,0},1.26);
+            if (Variant().Qupan) Stage.CanalSkirt({-24452,S*1220,0},S,false);
             Stage.Tree({-20410,S*1570,0},S>0 ? 666 : 476,S<0);
             Stage.Island({-19950,S*1287,0},.92,true);
             Stage.Island({-19490,S*1620,0},.88);

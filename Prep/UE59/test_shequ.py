@@ -13,7 +13,7 @@ class FordMaterial(unittest.TestCase):
                and isinstance(n.targets[0],ast.Name) and n.targets[0].id=='wake']
         config=(ROOT/'Config/DefaultGame.ini').read_text().splitlines()
         runtime=(ROOT/'Source/JinCi/TempleWalk.cpp').read_text()
-        for folder,name in [('Piaoxing','M_ShequFanWater'),('Chengli','M_ShequWater')]:
+        for folder,name in [('Piaoxing','M_ShequFanWater'),('Chengli','M_ShequWater'),('Mohui','M_MohuiWater')]:
             package=(ROOT/'Content'/folder/(name+'.uasset')).read_bytes()
             for item in (wake,'slope+=Ford.xy','Ford.z+reflected','StepA','StepB','StepC','BootL','BootR'):
                 self.assertIn(item.encode(),package)

@@ -498,6 +498,16 @@ FString ACourtRunner::ApproachGoal() const
         const int Bank=At.X>FShequ::Centre(2)+120. ? 2 : At.X>FShequ::Centre(1)+120. ? 1 : 0;
         static const TCHAR* Next[]={TEXT("第二渠"),TEXT("第三渠"),TEXT("水镜台")};
         static const TCHAR* Prior[]={TEXT("第一渠"),TEXT("第二渠"),TEXT("第三渠")};
+        if (Bank==1 && JinCiGarden::Variant().Qupan && At.X<FShequ::Centre(2)-120.)
+        {
+            if (FMath::Abs(At.Y)>510.)
+            {
+                const int Inward=FInkReading::Bearing(0.,-At.Y,GetControlRotation().Yaw);
+                return FString::Printf(TEXT("%s 回石道  ·  %s 回第二渠"),Keys[Inward],Keys[(K+4)%8]);
+            }
+            return FString::Printf(TEXT("%s 去第三渠  ·  %s 回第二渠 %.1f 米"),
+                Keys[K],Keys[(K+4)%8],(At.X-FShequ::Centre(1))*.01);
+        }
         return FString::Printf(TEXT("%s 去%s  ·  %s 回%s"),Keys[K],Next[Bank],Keys[(K+4)%8],Prior[Bank]);
     }
     if (At.X<-23600) return TEXT("跨过三道浅渠，前往水镜台");

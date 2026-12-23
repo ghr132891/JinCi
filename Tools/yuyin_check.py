@@ -96,7 +96,6 @@ def verify_surfaces(text):
 def read_capture(text, *, user_dir=None, expected_frames=220):
     # UE stores its own profile in the user directory. Copy only measured
     # counters for this run, leaving launch metadata out of the report.
-    import csv
     filename=re.findall(r'Writing CSV to file : .*/CSV/(Profile[a-zA-Z0-9_().-]+\.csv)',text)
     if len(filename)!=1:
         raise ValueError("Missing UE CSV")
@@ -106,7 +105,11 @@ def read_capture(text, *, user_dir=None, expected_frames=220):
         if user_dir.is_absolute() or '..' in user_dir.parts:
             raise ValueError("Expected a relative user directory")
         root=root.parent/user_dir/'Saved'
-    path=root/'Profiling/CSV'/filename[0]
+    return read_capture_file(root/'Profiling/CSV'/filename[0], expected_frames)
+
+
+def read_capture_file(path, expected_frames):
+    import csv
     csv.field_size_limit(32*1024*1024)
     with path.open(encoding="utf-8-sig",newline="") as stream:
         header,*rows=list(csv.reader(stream))

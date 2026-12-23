@@ -985,6 +985,8 @@ void ATempleWalk::Build()
             Ripples=true;
         }
     }
+    auto* ThirdInk=Style.Mohui && Ripples ? LoadObject<UMaterialInterface>(nullptr,
+        TEXT("/Game/Mohui/M_MohuiWater.M_MohuiWater"),nullptr,LOAD_NoWarn) : nullptr;
     const auto* ReflectedChannel=ChannelSurface;
     if (!ChannelSurface && Style.Suhen)
         ChannelSurface=LoadObject<UMaterialInterface>(nullptr,
@@ -1006,11 +1008,18 @@ void ATempleWalk::Build()
         if (ChannelSurface && Marks>0)
         {
             const bool Floating=DriftSurface && Marks==2 && P.X==-27900.;
-            if (auto* Surface=Sheet->CreateDynamicMaterialInstance(0,Floating ? DriftSurface : ChannelSurface))
+            const bool Third=Marks==9 && P.X==JinCi::FShequ::Centre(2);
+            auto* Finish=Floating ? DriftSurface : (Third && ThirdInk) ? ThirdInk : ChannelSurface;
+            if (auto* Surface=Sheet->CreateDynamicMaterialInstance(0,Finish))
             {
                 const float Load=Marks==2 ? 0.f : Marks==5 ? .49f : 1.f;
                 Surface->SetVectorParameterValue(TEXT("Channel"),FLinearColor(P.X,X*.5,Marks,Load));
                 if (Ripples) FordWater[Marks==2 ? 0 : Marks==5 ? 1 : 2]=Surface;
+#if !UE_BUILD_SHIPPING
+                if (Ripples && Sheet->GetMaterial(0)==Surface &&
+                    Surface->K2_GetVectorParameterValue(TEXT("Channel")).Equals(FLinearColor(P.X,X*.5,Marks,Load),.0001f))
+                    UE_LOG(LogTemp,Display,TEXT("JC_MOHUI x=%.0f marks=%d material=%s"),P.X,Marks,*GetNameSafe(Finish));
+#endif
                 ++Channels;
                 InkTraces+=Marks;
                 if (Floating)
@@ -2405,10 +2414,10 @@ FString ATempleWalk::CrossingHint(FVector Player,double Yaw) const
         if (!FordWater[I]) continue;
         const auto& State=Ford[I];
         const double Delta=Player.X-State.Centre(I);
+        static const TCHAR* Keys[]={TEXT("W"),TEXT("W+D"),TEXT("D"),TEXT("S+D"),
+            TEXT("S"),TEXT("S+A"),TEXT("A"),TEXT("W+A")};
         if (State.Wet)
         {
-            static const TCHAR* Keys[]={TEXT("W"),TEXT("W+D"),TEXT("D"),TEXT("S+D"),
-                TEXT("S"),TEXT("S+A"),TEXT("A"),TEXT("W+A")};
             const int K=JinCi::FInkReading::Bearing(1.,0.,Yaw);
             return FString::Printf(TEXT("%s 去水镜台  ·  %s 回山门"),Keys[K],Keys[(K+4)%8]);
         }
@@ -2417,6 +2426,12 @@ FString ATempleWalk::CrossingHint(FVector Player,double Yaw) const
             if (JinCiGarden::Variant().Lvbo)
             {
                 using Landing=JinCi::FShequ::Landing;
+                if (State.Result==Landing::Return && ((I==2 && JinCiGarden::Variant().Mohui) ||
+                    (I==1 && JinCiGarden::Variant().Qupan)))
+                {
+                    const int K=JinCi::FInkReading::Bearing(-State.Side,0.,Yaw);
+                    return FString::Printf(TEXT("退回原岸  ·  按 %s 再过%s"),Keys[K],I==2 ? TEXT("第三渠") : TEXT("第二渠"));
+                }
                 if (State.Result==Landing::Return)
                     return State.Side<0 ? TEXT("已退回原岸  ·  过渠后前往水镜台") : TEXT("已退回原岸  ·  过渠后返回山门");
                 if (State.Result==Landing::Jump)
