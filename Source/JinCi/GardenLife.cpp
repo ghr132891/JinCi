@@ -58,7 +58,7 @@ namespace JinCiGarden
         // Dry leaf U spans [-.9,-.1], keeping it out of wind displacement.
         // Cards and bark always supply explicit coordinates.
         double StillUV=0.;
-        int32 GaugeLeaves=0;
+        int32 GaugeLeaves=0,StageGrains=0;
         uint32 RootMask=0;
         int32 JointRoots=0,JointBeds=0,Grains=0,TuftBeds=0;
         int32 ChannelBeds=0,ChannelTufts=0,ChannelFaces=0,ChannelGrains=0;
@@ -249,6 +249,7 @@ namespace JinCiGarden
                 Batch.JointRoots=Batch.JointBeds=Batch.Grains=Batch.TuftBeds=0;
                 Batch.ChannelBeds=Batch.ChannelTufts=Batch.ChannelFaces=Batch.ChannelGrains=0;
                 Batch.DetailMeshes.Reset();
+                Batch.StageGrains=0;
                 Batch.BoleAxis.Reset();
                 Batch.GinkgoAxis.Reset();
                 Batch.SightBounds.Reset();
@@ -1014,10 +1015,11 @@ namespace JinCiGarden
 
         // Sample both triangles of each verge sector where they cross the
         // paving. Broken moss cushions thin out to isolated flecks of grit.
-        void VergeSeam(FVector P,int32 Start,int32 N)
+        void VergeSeam(FVector P,int32 Start,int32 N,bool Rim=false)
         {
             auto& Out=Layer[Ground];
-            ++Out.Seams;
+            // The long stage beds have their own geometry budget.
+            if (!Rim) ++Out.Seams;
             const auto& V=Layer[Grove].Section.ProcVertexBuffer;
             FRandomStream Local(127*int32(P.X)+int32(P.Y));
             auto Cross=[&](int32 A,int32 B)
@@ -1030,12 +1032,17 @@ namespace JinCiGarden
                 const int32 A=Start+I,B=Start+(I+1)%N;
                 const FVector Edge[]={Cross(A,A+N),Cross(A,B+N),Cross(B,B+N)};
                 const double Growth=.5+.5*FMath::Sin(P.X*.13+P.Y*.15+I*1.84);
-                for (int32 K=0;K<5;++K)
+                const int32 Count=Rim ? 12 : 5;
+                if (Rim) Out.StageGrains+=Count;
+                for (int32 K=0;K<Count;++K)
                 {
-                    const double T=(K+.22+.56*Local.FRand())*.4;
+                    const double T=(K+.22+.56*Local.FRand())*(2./Count);
                     const FVector Q=FMath::Lerp(Edge[int32(T)],Edge[int32(T)+1],T-int32(T));
                     const FVector D=(Q-P).GetSafeNormal2D(),S=Side(D);
-                    const double R=(.62+3.8*Growth)*(.38+.9*Local.FRand());
+                    // Ground the stepped edge in an irregular band of moss
+                    // and grains. Keep their phase independent from the shrubs.
+                    const double R=(.62+3.8*Growth)*(.38+.9*Local.FRand())*
+                        (Rim ? 1.55+.81*FMath::Sin(2.14*K+I) : 1.);
                     const double H=.25+R*(.16+.29*Local.FRand());
                     const FVector O=Q+D*(K==3 ? R+Local.FRand()*3. : (Local.FRand()-.37)*R);
                     const auto Shade=Dye(K==3 ? 0x655337 : Growth>.34 ? 0x647133 : 0x494331)*float(.62+.63*Local.FRand());
@@ -1054,7 +1061,7 @@ namespace JinCiGarden
         }
 
         // Rough, bedded stone and mossy soil. The first ring is sunk to avoid floating rims.
-        void Stone(FVector P,double R,double Ratio,double H,bool Moss=false,bool Seam=false)
+        void Stone(FVector P,double R,double Ratio,double H,bool Moss=false,bool Seam=false,double Bank=0.)
         {
             FBatch& Out=Layer[Grove];
             TGuardValue<double> StoneUV(Out.StillUV,Quanting ? (Moss ? -3. : -2.) : Out.StillUV);
@@ -1062,7 +1069,7 @@ namespace JinCiGarden
             if (Qingbo && Moss) H*=.59;
             const double A=Pick(0,Turn);
             const FLinearColor C=Dye(Moss ? 0x465133 : (Pick(0,1)<.48 ? 0x817B6B : 0x69716A))*float(Pick(.74,1.14));
-            const FVector X=Rad(A),Y=Side(X);
+            const FVector X=Rad(Bank==0. ? A : -.32*Bank),Y=Side(X);
             const int32 Start=Out.Section.ProcVertexBuffer.Num();
             for (int32 Ring=0;Ring<3;++Ring)
             {
@@ -1093,6 +1100,7 @@ namespace JinCiGarden
                 Out.Tri(I+2*N,K+2*N,Tip);
             }
             if (Qiye && Seam) VergeSeam(P,Start,N);
+            if (Bank!=0. && Variant().Shuyuan) VergeSeam(P,Start,N,true);
         }
 
         // A folded blade casts a thin shadow even when viewed along the edge.
@@ -1656,7 +1664,7 @@ namespace JinCiGarden
             }
         }
 
-        void Shrub(FVector P,double H,bool Bloom,bool WestShade=false)
+        void Shrub(FVector P,double H,bool Bloom,bool WestShade=false,bool GateShade=false)
         {
             const auto Wood=Dye(0x674A32);
             if (Qingbo) RootCollar(P,H);
@@ -1718,15 +1726,22 @@ namespace JinCiGarden
                 for (int32 J=0;J<11;++J)
                 {
                     const double U=.28+J*.069;
-                    const FVector D2=Rad(J*Phyllotaxis+K);
-                    const FVector Axis=(D2*Pick(.14,.33)+Up*Pick(.01,.16))*H;
+                    // Spread the lower leaves into the gap between neighbours.
+                    // Tilt the new growth upwards and let older tips hang.
+                    const double Fan=GateShade ? .46*FMath::Sin(Phase+J*.83+K*2.3) : 0.;
+                    const FVector D2=Rad(J*Phyllotaxis+K+Fan);
+                    const double Reach=Pick(.14,.33);
+                    const double Lift=Pick(.01,.16);
+                    const FVector Axis=GateShade ?
+                        (D2*(Reach*(1.56-.56*U))+D*.048+Up*(Lift+.27*(U-.62)))*H :
+                        (D2*Reach+Up*Lift)*H;
                     const auto Tint=Dye(J>=8 ? 0x8F994B : K%2 ? 0x38633E : 0x3F7154);
                     if (Qingbo)
                     {
                         const double Length=Axis.Size();
                         const FVector Droop=Axis-Up*(Length*(.13+.19*FMath::Cos(Phase+J*2.3)));
                         const auto Green=Dye(J>=9 ? 0x869B54 : K%2 ? 0x487643 : 0x456A39);
-                        if (Hanfang) Ovate(Site(U),Droop,Length,Green,U);
+                        if (Hanfang) Ovate(Site(U),Droop,GateShade ? Length*1.15 : Length,Green,U);
                         else Arc(Site(U),Droop,Length*.216,Length*.178,Green*float(.53+.62*U),Grove,6);
                     }
                     else Leaf(Site(U),Axis,H*.063,H*.042,Tint*float(.57+.6*U),Grove);
@@ -2810,22 +2825,29 @@ namespace JinCiGarden
             }
         }
 
-        void Island(FVector P,double Scale,bool Flowers=false,bool Trunk=false,bool Fine=false)
+        void Island(FVector P,double Scale,bool Flowers=false,bool Trunk=false,bool Fine=false,double Bank=0.)
         {
-            Stone(P,126*Scale,.77,13*Scale,true);
+            if (Bank==0.) Stone(P,126*Scale,.77,13*Scale,true);
+            else Stone(P,248*Scale,.55,13*Scale,true,false,Bank);
             const double A=Pick(0,Turn);
             for (int32 I=0;I<5;++I)
             {
                 const double R=Scale*Pick(21,49);
-                const FVector Q=P+Rad(A+I*1.26)*(Pick(58,94)*Scale);
+                const FVector Ring=Rad(A+I*1.26)*(Pick(58,94)*Scale);
+                // Fold the same five rocks along a curved edge. Retain the
+                // seed sequence for all downstream roots and paving leaves.
+                const double T=(I-2)*.5;
+                const FVector Offset=Bank==0. ? Ring :
+                    FVector(158*T*Scale+Ring.X*.24,Bank*Scale*(66*T*T-49*T-61)+Ring.Y*.27,0.);
+                const FVector Q=P+Offset;
                 Stone(Q,R,Pick(.65,.87),R*Pick(.39,.9)*(Trunk ? .51 : 1.));
                 Tuft(Q+Rad(A+I*1.26+.6)*R,Scale*Pick(19,47),false,Fine);
             }
             // Move understory out of the trunk without perturbing the seed.
             const double Skirt=Trunk ? 1.54 : 1.;
-            Shrub(Trunk ? P+Rad(A+.6)*(139*Scale) : P,Scale*Pick(72,109),Flowers);
-            Fern(P+Rad(A+1.)*(77*Scale*Skirt),Scale*52,Fine);
-            Fern(P+Rad(A-1.8)*(75*Scale*Skirt),Scale*41,Fine);
+            Shrub(Trunk ? P+Rad(A+.6)*(139*Scale) : P,Scale*Pick(72,109),Flowers,false,Bank!=0.);
+            Fern(P+(Bank==0. ? Rad(A+1.)*(77*Scale*Skirt) : FVector(-94,-61*Bank,0)*Scale),Scale*52,Fine);
+            Fern(P+(Bank==0. ? Rad(A-1.8)*(75*Scale*Skirt) : FVector(118,-52*Bank,0)*Scale),Scale*41,Fine);
             if (Trunk) RootBed(P,154*Scale,A,Fine);
             if (Qingbo) Understory(P,136.*Scale,A,Fine);
         }
@@ -6956,8 +6978,39 @@ namespace JinCiGarden
             Stage.Tree({-20410,S*1570,0},S>0 ? 666 : 476,S<0);
             Stage.Island({-19950,S*1287,0},.92,true);
             Stage.Island({-19490,S*1620,0},.88);
-            Stage.Island({-18020,S*1635,0},1.15);
-            Stage.Island({-17710,S*860,0},.95,true);
+            if (Variant().Taiyin)
+            {
+#if !UE_BUILD_SHIPPING
+                int32 Start[LayerCount];
+                for (int32 I=0;I<LayerCount;++I) Start[I]=Scratch[I].Section.ProcVertexBuffer.Num();
+#endif
+                // A staggered high and low shoulder between the plinth and lantern.
+                Stage.Island({-18020+42*S,S*(1100-42*S),0},1.15,false,false,false,S);
+                Stage.Island({-17662-28*S,S*(885+23*S),0},.95,true,false,false,S);
+#if !UE_BUILD_SHIPPING
+                if (Variant().Shuyuan)
+                    UE_LOG(LogTemp,Display,TEXT("JC_SHUYUAN side=%.0f grains=%d"),S,Scratch[Ground].StageGrains);
+                FBox Bounds(ForceInit);
+                double Light=1.e6;
+                for (int32 I=0;I<LayerCount;++I)
+                {
+                    const auto& Points=Scratch[I].Section.ProcVertexBuffer;
+                    for (int32 J=Start[I];J<Points.Num();++J)
+                    {
+                        const auto& P=Points[J].Position;
+                        Bounds+=P;
+                        Light=FMath::Min(Light,FVector::Dist2D(P,FVector(-17350,S*603,0)));
+                    }
+                }
+                UE_LOG(LogTemp,Display,TEXT("JC_TAIYIN_BED side=%.0f inside=%.1f lamp=%.1f span=%.1f height=%.1f"),
+                    S,FMath::Min(FMath::Abs(Bounds.Min.Y),FMath::Abs(Bounds.Max.Y)),Light,Bounds.GetSize().X,Bounds.GetSize().Z);
+#endif
+            }
+            else
+            {
+                Stage.Island({-18020,S*1635,0},1.15);
+                Stage.Island({-17710,S*860,0},.95,true);
+            }
             if (!Variant().Suifeng) Stage.Seam({-20116,546*S,0},{-19684,546*S,0},5,17);
             if (Variant().Yanjie) Stage.ApronMargin(S);
             Stage.Seam({-24030,S*676,0},{-21172,S*676,0},14,18);
@@ -7199,6 +7252,15 @@ void AGardenLife::PrepareGateMaterials(const UStaticMesh* Cypress,bool Menu)
     UE_LOG(LogTemp,Display,TEXT("JC_CHUYE menu=%d fans=%s bark=%s grass=%s queued=%d submit_ms=%.3f"),
         int(Menu),*Pigments[0]->GetName(),*Pigments[2]->GetName(),*GetNameSafe(Grass),Queued,
         (FPlatformTime::Seconds()-Extra)*1000.);
+    // The south pond bed is initially hidden. Request its distinct pad
+    // material alongside the gate grass, before a walk can wake its proxy.
+    if (JinCiGarden::Variant().Shuyuan)
+    {
+        auto* Pads=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Pujing/M_LianyaoLeaf.M_LianyaoLeaf"));
+        const int Before=Queued;
+        Request(Pads);
+        UE_LOG(LogTemp,Display,TEXT("JC_SHUYUAN_WARM pads=%s queued=%d"),*GetNameSafe(Pads),Queued-Before);
+    }
 }
 #endif
 

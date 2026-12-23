@@ -40,7 +40,7 @@ void AJinCiMode::InitGame(const FString& MapName,const FString& Options,FString&
         JinCiGarden::Variant().Chengli ? TEXT("/Game/Chengli/M_ChengliWater.M_ChengliWater") :
         JinCiGarden::Variant().Quying ? TEXT("/Game/Quying/M_QuyingWater.M_QuyingWater") :
             TEXT("/Game/Taigen/M_SuhenWater.M_SuhenWater"),
-        TEXT("/Game/Qingjie/M_QingjieRoad.M_QingjieRoad"),
+        JinCiGarden::RoadPath(),
         TEXT("/Game/Taigen/M_QingjieCourt.M_QingjieCourt"),
         TEXT("/Game/Yuyuan/SM_YuyuanTiles.SM_YuyuanTiles"),
         TEXT("/Game/Yuyuan/M_YuyuanLime.M_YuyuanLime"),
@@ -70,7 +70,7 @@ void AJinCiMode::PrepareApproachFinishes()
         !FApp::CanEverRender() || IsRunningCommandlet()) return;
     TArray<FSoftObjectPath> Paths;
     for (const TCHAR* Path:{
-        TEXT("/Game/Qingjie/M_QingjieRoad.M_QingjieRoad"),
+        JinCiGarden::RoadPath(),
         TEXT("/Game/Jieyin/M_JieyinCourt.M_JieyinCourt"),
         TEXT("/Game/Quandeng/M_QuandengStone.M_QuandengStone"),
         TEXT("/Game/Quandeng/M_QuandengPaper.M_QuandengPaper"),
@@ -133,6 +133,7 @@ void ACourtRunner::OpenApproach(bool AtExit)
             return;
         }
     }
+    ReturnToLane=false;
     WalkIn->Visit.Begin(AtExit && JinCiGarden::Variant().Xianbian,River::Exit.X-300.,
         JinCiGarden::Variant().Jinglang ? River::Pages[1].X : 0.,River::Pages[1].Y);
     WalkIn->ResetRuler(Intro.Epilogue(Won));
@@ -191,6 +192,10 @@ void ACourtRunner::LessonStep(float Dt,bool Hit)
 {
     if (!WalkIn) return;
     const auto Loc=GetActorLocation();
+    // Hold the suggestion until the player has actually moved inwards.
+    // A single threshold flickers when an oblique approach crosses it repeatedly.
+    ReturnToLane=Loc.X>-19245. && Loc.X<-14855. &&
+        FMath::Abs(Loc.Y)>(ReturnToLane ? 150. : 340.);
     WalkIn->Visit.Advance(Loc.X,Loc.Y,River::Exit.X,JinCiGarden::Variant().Lianguang,Intro.Has(1),
         JinCiGarden::Variant().Chiwen,JinCiGarden::Variant().Shuguang,
         JinCiGarden::Variant().Shilu && !Pad.UsingPad && Locked==23 && FVector::Dist2D(Loc,River::Paper)<780.);
@@ -451,6 +456,18 @@ const TCHAR* ACourtRunner::YardHint(bool Detail) const
     }
 }
 
+bool ACourtRunner::FollowingScroll() const
+{
+    if (!WalkIn || !JinCiGarden::Variant().Lushi || Pad.UsingPad || WalkIn->Visit.Active ||
+        Locked>=0 || Intro.Warning>0 || Reading) return false;
+    const auto At=GetActorLocation();
+    if (At.X<River::Paper.X || At.X>=-18400. || At.Y<=-525. || At.Y>=1000. ||
+        At.Z<3660. || At.Z>3750.) return false;
+    // Turning back towards the paper puppet restores its lesson panel.
+    return FVector::DotProduct(GetControlRotation().Vector().GetSafeNormal2D(),
+        (River::Paper-At).GetSafeNormal2D())<.35;
+}
+
 FString ACourtRunner::ApproachGoal() const
 {
     const auto At=GetActorLocation();
@@ -689,6 +706,37 @@ FString ACourtRunner::ApproachGoal() const
         return FString::Printf(TEXT("%s 去%s  ·  %s 回%s"),Keys[K],Next[Bank],Keys[(K+4)%8],Prior[Bank]);
     }
     if (At.X<-23600) return TEXT("跨过三道浅渠，前往水镜台");
+    if (JinCiGarden::Variant().Taiyin && WalkIn && !Pad.UsingPad && !WalkIn->Visit.Active &&
+        Intro.Has(1) && !Reading && Locked<0 && Intro.Warning<=0 &&
+        At.X>-19245. && At.X<-14855. && FMath::Abs(At.Y)<695. && At.Z>=3660. && At.Z<=3750.)
+    {
+        // Keep the reverse route and side visits free. Point back between
+        // the lamp rows only after clearing the pillar beside the rubbing.
+        const double Yaw=GetControlRotation().Yaw;
+        if (FInkReading::Bearing(1.,0.,Yaw)==0)
+        {
+            if (ReturnToLane)
+            {
+                const int Inward=FInkReading::Bearing(1.,At.Y>0. ? -1. : 1.,Yaw);
+                return FString::Printf(TEXT("%s 回到石道中央  ·  前往献殿"),Keys[Inward]);
+            }
+            return TEXT("沿两排石灯之间的石道前往献殿");
+        }
+    }
+    if (FollowingScroll())
+    {
+        // Past the puppet the lesson remains optional. Let the scroll win
+        // at arm's reach and never steer back into an already collected page.
+        if (Intro.Has(1)) return TEXT("倒字已收录  ·  沿石道前往献殿");
+        if (NearPage()==1) return TEXT("按 E 拓下倒字  ·  也可沿石道去献殿");
+        if (At.X<=River::Pages[1].X+170.)
+        {
+            const auto Delta=River::Pages[1]-At;
+            const int K=FInkReading::Bearing(Delta.X,Delta.Y,GetControlRotation().Yaw);
+            return FString::Printf(TEXT("北柱倒字  ·  按 %s 靠近  %.1f 米"),Keys[K],Delta.Size2D()*.01);
+        }
+        return TEXT("可回台门北柱拓印，或继续去献殿");
+    }
     if (WalkIn && !Pad.UsingPad && JinCiGarden::Variant().Puze && !WalkIn->Visit.Active &&
         At.X>=-23600. && At.X<-18400. && FMath::Abs(At.Y)<530. && At.Z>=3660. && At.Z<=3750.)
     {

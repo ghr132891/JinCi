@@ -1259,7 +1259,10 @@ void ATempleWalk::Build()
     };
     const FLinearColor Warm(1,.45,.15), Cool(.32,.78,1);
     auto Surface=[](const TCHAR* Path){ return LoadObject<UMaterialInterface>(nullptr,Path); };
-    auto* RoadMaterial=Style.Qingjie ? Surface(TEXT("/Game/Qingjie/M_QingjieRoad.M_QingjieRoad")) : nullptr;
+    auto* RoadMaterial=Style.Qingjie ? LoadObject<UMaterialInterface>(nullptr,
+        JinCiGarden::RoadPath(),nullptr,LOAD_NoWarn) : nullptr;
+    if (!RoadMaterial && Style.Lushi)
+        RoadMaterial=Surface(TEXT("/Game/Qingjie/M_QingjieRoad.M_QingjieRoad"));
     auto* CourtMaterial=Style.Qingjie ? Surface(Style.Taigen ? TEXT("/Game/Taigen/M_QingjieCourt.M_QingjieCourt") :
         TEXT("/Game/Qingjie/M_QingjieCourt.M_QingjieCourt")) : nullptr;
     if (Style.Taigen)
@@ -1322,6 +1325,10 @@ void ATempleWalk::Build()
         Patch->SetCastShadow(false);
         Patch->SetProcMeshSection(0,Tiles.Mesh);
         Patch->SetMaterial(0,RoadMaterial);
+#if !UE_BUILD_SHIPPING
+        UE_LOG(LogTemp,Display,TEXT("JC_LUSHI_ROAD strip=%d count=%d material=%s collision=%d"),
+            Strips,Tiles.Count,*GetNameSafe(Patch->GetMaterial(0)),int(Patch->GetCollisionEnabled()));
+#endif
         if (Edging && RoadUnits>0)
         {
             FPaver Metal(38191+Strips),Caps(63217+Strips);

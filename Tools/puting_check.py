@@ -6,7 +6,7 @@ import re
 import numpy as np
 from PIL import Image
 
-from check_playtest import inspect_mohui, require
+from check_playtest import inspect_mohui, inspect_shuyuan, require
 from yuyin_check import read_capture_file
 
 SHOTS=(40,58,74,86,95,108,119,141,174,217,258,288,322,354,404,436,450,494,526,540)
@@ -20,7 +20,8 @@ def read(root,name,edition='Puting'):
             not re.search(r'JC_FAIL|: Error:|Fatal error:|Ensure condition failed|Failed to compile Material|JC_SAVE |JC_LOAD ',text),
             name+' map, version or exit')
     inspect_mohui(name,text,quchi=True,yingqu=True,huiguang=True)
-    require('JC_GARDEN_ZONE zone=walk batches=40 triangles=2387504 ready=1' in text and
+    faces=2387504+inspect_shuyuan(name,text)
+    require(f'JC_GARDEN_ZONE zone=walk batches=40 triangles={faces} ready=1' in text and
             'JC_PUYING tufts=225 blades=2475 sheaths=900 heads=174' in text,name+' growth budget')
     return text
 

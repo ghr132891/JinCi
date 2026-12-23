@@ -7,6 +7,48 @@
 - **南院**　草穗和浅色花灌木集中于水岸，三座小池外围用山石收边。两杯、石拱门与三块刻度碑前保留操作空间。
 - **主庭院**　以既有古柏为主，为献殿台脚、廊下与池沿补少量地被，退水后在四处白阶外露出浅滩，保留阶口净空。
 
+## 1.307 疏缘 · 台门苔缘与南院浮叶准备
+
+从台门北柱朝献殿走，苔土外圈过去有几段笔直的边，两侧铺石像被切开。四组地被沿用原有苔土石块与草束，按苔土侧面和铺石的实际交线放置大小不一的苔粒。每处 11 条边，每边 12 粒，每粒 6 个三角面。共增加 528 粒、3,168 个三角面。沿用地被批次与静态顶点，不加碰撞。用各处位置派生的局部随机种子，避免改变后续树木、草丛的分布。
+
+### 石灯后停顿复测
+
+Mac 编辑器以游戏模式运行时，南院浮叶与岸草共用独立材质 `M_LianyaoLeaf`。顺着中轴走过第一排石灯时，尚未进入南院，南院这批地被已进入渲染准备范围。此前把准备距离提早，只会让长帧提前。把 194,434 个顶点分成两段或三段也没有消除长帧。保留原有网格和可见范围，在 `AGardenLife::PrepareGateMaterials` 中把浮叶材质加入山门的后台着色器准备。继续使用 40 个植被组件和原有阴影范围。这项准备仅影响带编辑器的游戏模式，打包版需要单独测量。
+
+用新的标签分别运行。键鼠路线沿用台荫复测。画面和计时加上 `shuyuan`，基线启用 `-JinCiOldShuyuan`，保留台荫提示和灌木。比较同一机位时检查近景苔缘、石灯和献殿视线。计时模式不请求截图，核对第 32 至 1019 帧中的长帧，再分别看开场 31 帧、出台门段与 GPU 时间。截图模式在第 886 步附近会读回图像，不用这一帧的截图日志判定游玩卡顿。
+
+```sh
+bash Tools/taiyin_study.sh ShuyuanA keys
+python3 -B Tools/taiyin_check.py Saved/Taiyin/ShuyuanA keys
+bash Tools/taiyin_study.sh ViewsA views shuyuan
+python3 -B Tools/taiyin_check.py Saved/Shuyuan/ViewsA views --shuyuan
+bash Tools/taiyin_study.sh TimingA timing shuyuan
+python3 -B Tools/taiyin_check.py Saved/Shuyuan/TimingA timing --shuyuan
+```
+
+## 1.306 台荫 · 台门到长池
+
+站在水镜台北柱旁往献殿看。出柱时能看见两侧苔石，靠近第一对石灯时，灌木从画面两侧退出，露出长池入口。这里保留游戏的宽石道与灯列，参考晋祠台前的林荫、石岸和院落关系。种植带的位置与品种属于美术设计。
+
+`GardenLife.cpp` 只在台门出口的四处 `Stage.Island` 传入南北方向。每处沿弧线错开五块石头，沿同一斜向延长苔土，分开高低两簇蕨草。灌木下层叶片向周围展开，上层新叶朝上。保留每处随机采样顺序、叶片分段、碰撞和石灯位置。检查 `JC_TAIYIN_BED` 时，inside 是静态顶点离中轴的最近距离，lamp 是到同侧第一盏石灯中心的最近平面距离，单位为厘米。两项都没有计入风动。
+
+`FirstSteps.cpp` 在收下第二张拓片、面朝献殿并越过北柱之后才提示回中。偏离中线超过 340 厘米时显示对应的斜向键，回到 150 厘米内解除。两道阈值避免玩家在边界走动时提示来回闪动。手记、试印锁定、回访与侧身探索保留原有优先级。提示不会替玩家转向，也不写入存档。
+
+### 台荫复测
+
+使用新的运行名，逐项执行。每次都从山门出发，连续走过三渠、收两张拓片、锁定和解除纸偶、开合手记，再穿过台门。基线用 `-JinCiOldTaiyin`，保留履石材质。键鼠测试分别向北偏 13°、向南偏 16°，基线按住 W，新版按画面提示修正。画面和计时测试两版都只在离开北柱时按住 W，沿相同路线比较。最后三个固定机位用于核对近处的石缘和树叶，不计入游玩帧耗时。
+
+```sh
+bash Tools/taiyin_study.sh KeysA keys
+python3 -B Tools/taiyin_check.py Saved/Taiyin/KeysA keys
+bash Tools/taiyin_study.sh ViewsA views
+python3 -B Tools/taiyin_check.py Saved/Taiyin/ViewsA views
+bash Tools/taiyin_study.sh TimingA timing
+python3 -B Tools/taiyin_check.py Saved/Taiyin/TimingA timing
+```
+
+检查脚本依赖工程已有的 NumPy 和 Pillow。核对画面完整性、机位和提示，确认没有遮挡石灯、柱础、献殿入口，再保留各机位最后通过的画面。复查已清理的基线时需另起运行名重拍。
+
 ## 1.303 蒲汀 · 水镜台前的西池与石灯
 
 从第三渠上岸，原先两座长池入口的蒲草挤在四个角上，侧看能看见近似等距的穗头，沿石道走几步就只剩空池沿。本次延续[柏湾的水镜台西池布置](#1268-柏湾--西池柏下与池边转身)，只调整通路附近的近岸植物。两池、石灯与纸偶的位置属于游戏关卡布局。

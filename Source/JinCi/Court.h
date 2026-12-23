@@ -318,6 +318,7 @@ private:
     bool TurningToThirdChannel() const;
     FString PaperTip() const;
     const TCHAR* YardHint(bool Detail) const;
+    bool FollowingScroll() const;
     FString ApproachGoal() const;
     JinCi::Guihuan::LookMotion BankLook;
     UPROPERTY()
@@ -325,6 +326,7 @@ private:
     UPROPERTY()
     TObjectPtr<class ARiverNotes> NotesActor;
     JinCi::Prologue Intro;
+    bool ReturnToLane=false;
     int WalkStage=0, SelectedPage=-1, PageNotice=-1;
     bool ShowPages=false,ContinueMenu=false,AskRestart=false,FastStart=false;
     JinCi::GateInput GateSense(int Only=-1) const;

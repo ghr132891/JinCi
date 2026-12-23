@@ -5491,7 +5491,7 @@ void ACourtRunner::Tick(float Dt)
             UE_LOG(LogTemp,Display,TEXT("JC_YINGCUI_VIEW age=%d canopy=%d leaf=%d road=%d court=%d meshes=%d"),
                 Age,Complete(TEXT("/Game/Linting/M_LintingGrove.M_LintingGrove")),
                 Complete(TEXT("/Game/Quanting/M_QuantingLeaf.M_QuantingLeaf")),
-                Complete(TEXT("/Game/Qingjie/M_QingjieRoad.M_QingjieRoad")),
+                Complete(JinCiGarden::RoadPath()),
                 Complete(TEXT("/Game/Jieyin/M_JieyinCourt.M_JieyinCourt")),
                 FStaticMeshCompilingManager::Get().GetNumRemainingMeshes());
             if ((Age==1 || Age==3 || Age==7 || Age==18) &&
@@ -6343,6 +6343,93 @@ void ACourtRunner::TakeProof(float Dt)
         const int Index=(Retreat ? 660 : Shot*90)+Step-30;
         if (!Timing && (!Lvbo || Index%2==0)) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
             FString::Printf(TEXT("Shequ/Shequ_%04d.png"),Lvbo ? Index/2 : Index),false,false);
+        return;
+    }
+    static const bool LushiStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiLushiStudy"));
+    if (LushiStudy)
+    {
+        auto* PC=CastChecked<APlayerController>(Controller);
+        const int Step=TestInput++;
+        static const bool Views=FParse::Param(FCommandLine::Get(),TEXT("JinCiLushiViews"));
+        if (!Step)
+        {
+            ReturnToStart(true);
+            OpenApproach(false);
+            PC->SetViewTarget(this);
+            PC->SetControlRotation(FRotator(-19,0,0));
+        }
+        if (Step<32) return;
+        Controls(*PC,Dt);
+        const auto At=GetActorLocation();
+        const FString Cue=ApproachGoal();
+        const int Page=NearPage();
+        const bool First=!Intro.Has(0);
+        const bool ToRuler=First && Page<0;
+        const bool Round=!First && Cue.Contains(TEXT("绕开渠尺"));
+        const bool Centre=At.X>-27550. && At.X<-26800. && At.Y< -13.;
+        const bool Brake=At.X>=-20300. && Step<626;
+        static const bool Follow=FParse::Param(FCommandLine::Get(),TEXT("JinCiLushiFollow"));
+        const bool ToScroll=At.X>=(Follow ? River::Paper.X : -19870.) && !Intro.Has(1) && Page!=1;
+        const bool March=!First && !Round && !Brake && !Intro.Has(1) && Page!=1;
+        auto Hold=[PC](FKey Code,bool Down)
+        {
+            if (PC->IsInputKeyDown(Code)!=Down)
+                PC->InputKey(FInputKeyEventArgs::CreateSimulated(Code,Down ? IE_Pressed : IE_Released,Down ? 1.f : 0.f));
+        };
+        static const bool ExitStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiTaiyinStudy"));
+        if (ExitStudy && Step>750)
+        {
+            static const bool ExitViews=FParse::Param(FCommandLine::Get(),TEXT("JinCiTaiyinViews"));
+            static const bool Slant=FParse::Param(FCommandLine::Get(),TEXT("JinCiTaiyinSlant"));
+            static const bool South=FParse::Param(FCommandLine::Get(),TEXT("JinCiTaiyinSouth"));
+            if (Step==751 && (Slant || South))
+                PC->SetControlRotation(FRotator(-19,Slant ? 13. : -16.,0));
+            const bool Advance=Step<1010;
+            const bool Inward=(Slant || South) && Advance && Cue.Contains(TEXT("回到石道中央"));
+            Hold(EKeys::W,Advance && (!Inward || Cue.Contains(TEXT("W"))));
+            Hold(EKeys::A,Inward && Cue.Contains(TEXT("A")));
+            Hold(EKeys::D,Inward && Cue.Contains(TEXT("D")));
+            UE_LOG(LogTemp,Display,TEXT("JC_TAIYIN_RUN step=%d x=%.2f y=%.2f z=%.2f yaw=%.2f pages=%d lock=%d read=%d cue=%s"),
+                Step,At.X,At.Y,At.Z,PC->GetControlRotation().Yaw,Intro.Count(),Locked,int(Reading),*Cue);
+            if (ExitViews)
+            {
+                if (Step==1020) ArtCamera({-18230,487,3740},{-17915,1050,3645},58);
+                if (Step==1046) ArtCamera({-17930,-468,3710},{-17660,-910,3638},60);
+                if (Step==1072) ArtCamera({-17150,420,3708},{-17675,930,3637},65);
+                for (int Shot:{757,767,781,798,806,818,835,851,864,886,914,955,1002,1044,1070,1096})
+                    if (Step+1==Shot) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                        FString::Printf(TEXT("Taiyin/Exit%d.png"),Shot),false,false);
+            }
+            if (Step==1019)
+                UE_LOG(LogTemp,Display,TEXT("JC_TAIYIN_END pages=%d read=%d wet=%d visible=%d"),
+                    Intro.Count(),int(Reading),int(Shoes.Active()),int(Prints.IsValid() && Prints->IsVisible()));
+            if (Step==(ExitViews ? 1100 : 1020) && !FParse::Param(FCommandLine::Get(),TEXT("csvGpuStats")))
+                FPlatformMisc::RequestExit(false);
+            return;
+        }
+        Hold(EKeys::W,(ToRuler && Cue.Contains(TEXT("W"))) || (March && (!ToScroll || (Follow ? Cue.Contains(TEXT("W")) : At.X<-19395.))));
+        Hold(EKeys::A,(ToRuler || Round) && Cue.Contains(TEXT("A")));
+        Hold(EKeys::D,((ToRuler || Round) && Cue.Contains(TEXT("D"))) ||
+            (March && (Centre || (ToScroll && (Follow ? Cue.Contains(TEXT("D")) : At.Y<494.)))));
+        Hold(EKeys::E,(Page==0 && First) || (Page==1 && !Intro.Has(1)));
+        Hold(EKeys::F,Step==584 || Step==610);
+        Hold(EKeys::Tab,Step==712 || Step==728);
+        const int FordMask=int(WalkIn->ChannelAt(0).Wet)+2*int(WalkIn->ChannelAt(1).Wet)+4*int(WalkIn->ChannelAt(2).Wet);
+        UE_LOG(LogTemp,Display,TEXT("JC_LUSHI_RUN step=%d x=%.2f y=%.2f z=%.2f wet=%d lock=%d near=%d pages=%d read=%d cue=%s"),
+            Step,At.X,At.Y,At.Z,FordMask,Locked,Page,Intro.Count(),int(Reading),*Cue);
+        if (Views)
+        {
+            for (int Shot:{45,95,125,153,175,188,201,224,259,273,308,334,349,365,391,444,510,552,598,642,656,672,682,701,720,745})
+                if (Step+1==Shot) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                    FString::Printf(TEXT("Lushi/Way%d.png"),Shot),false,false);
+        }
+        if (Step==598 || Step==672 || Step==701 || Step==720 || Step==745)
+            UE_LOG(LogTemp,Display,TEXT("JC_LUSHI_SCROLL step=%d guide=%d"),Step,int(FollowingScroll()));
+        if (Step==750)
+            UE_LOG(LogTemp,Display,TEXT("JC_LUSHI_END pages=%d read=%d wet=%d visible=%d"),
+                Intro.Count(),int(Reading),int(Shoes.Active()),int(Prints.IsValid() && Prints->IsVisible()));
+        if (Step==755 && !FParse::Param(FCommandLine::Get(),TEXT("csvGpuStats")))
+            FPlatformMisc::RequestExit(false);
         return;
     }
     static const bool YinchiStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiYinchiKeys"));
@@ -11951,7 +12038,8 @@ void ACourtHUD::DrawHUD()
         // the player to turn back to a puppet they just turned away from.
         const bool Returning=JinCiGarden::Variant().Taimu && !R->Pad.UsingPad &&
             R->WalkIn->Visit.Active && R->WalkIn->Visit.Gateward && R->Locked<0 && Book.Warning<=0;
-        const bool Lesson=FVector::Dist2D(At,River::Paper)<780 && !(Returning &&
+        const bool Scroll=R->FollowingScroll();
+        const bool Lesson=!Scroll && FVector::Dist2D(At,River::Paper)<780 && !(Returning &&
             (R->TurningToThirdChannel() || FVector::DotProduct(R->GetControlRotation().Vector().GetSafeNormal2D(),
                                                              River::Paper-At)<=0.));
         if (Lesson)
@@ -11976,6 +12064,7 @@ void ACourtHUD::DrawHUD()
             const TCHAR* Yard=R->YardHint(true);
             const TCHAR* Leaf=R->Pad.UsingPad ? nullptr : R->WalkIn->LeafHint();
             const TCHAR* Hint=Yard ? Yard : Leaf ? Leaf :
+                Scroll && R->Intro.Has(1) ? TEXT("按 Tab 翻看手记    ·    沿石道前往献殿") :
                 Lesson ? TEXT("铜环只用来练习，错过不会受伤    ·    也可以直接穿过台门") :
                 At.X<-23700 && R->WalkIn->HasChannels() && !R->Pad.UsingPad ?
                     (At.X<-28600 ? TEXT("WASD  沿石道前行    ·    鼠标  转动视角") :

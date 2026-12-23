@@ -14,11 +14,22 @@ class ApproachTest(unittest.TestCase):
         code=ROOT/"Source/JinCi"
         block=(code/"FirstSteps.cpp").read_text().split("void AJinCiMode::InitGame(",1)[1]
         targets=re.findall(r'TEXT\("(/Game/[^"]+)"\)',block.split("RequestAsyncLoad(",1)[0])
+        # Both preload sites and the road renderer share a single edition selector.
+        selector=(code/"GardenEdition.h").read_text().split("const TCHAR* RoadPath()",1)[1].split("}",1)[0]
+        roads=re.findall(r'TEXT\("(/Game/[^"]+)"\)',selector)
+        self.assertEqual(roads,["/Game/Lushi/M_LushiRoad.M_LushiRoad",
+                                "/Game/Qingjie/M_QingjieRoad.M_QingjieRoad"])
+        self.assertIn("Variant().Lushi ?",selector)
+        self.assertEqual(block.split("RequestAsyncLoad(",1)[0].count("JinCiGarden::RoadPath()"),1)
+        preload=block.split("void AJinCiMode::PrepareApproachFinishes()",1)[1].split("RequestAsyncLoad(",1)[0]
+        self.assertEqual(preload.count("JinCiGarden::RoadPath()"),1)
+        self.assertIn("JinCiGarden::RoadPath()", (code/"TempleWalk.cpp").read_text())
+        targets.extend(roads)
         # One north pond finish per run, including the historical variants.
         north=("Yeying","Suibo","Lianmai")
         # Gate channels select exactly one water material per edition as well.
         channels=("/Game/Chengli/M_ChengliWater.M_ChengliWater","/Game/Quying/M_QuyingWater.M_QuyingWater","/Game/Taigen/M_SuhenWater.M_SuhenWater")
-        self.assertEqual(len(targets),19+len(north)+len(channels))
+        self.assertEqual(len(targets),18+len(roads)+len(north)+len(channels))
         self.assertIn(f'Variant().Chengli ? TEXT("{channels[0]}") : JinCiGarden::Variant().Quying ? '
                       f'TEXT("{channels[1]}") : TEXT("{channels[2]}")',
                       " ".join(block.split()))
@@ -27,6 +38,7 @@ class ApproachTest(unittest.TestCase):
             self.assertIn(f"/Game/Xingying/M_{edition}Water.M_{edition}Water",targets)
         self.assertIn('Variant().Suibo ? TEXT("/Game/Xingying/M_SuiboWater.',block)
         consumers="\n".join((code/f).read_text() for f in ("TempleWalk.cpp","MeasureFlow.cpp","GardenLife.cpp"))
+        consumers+="\n"+selector
         cook=(ROOT/"Config/DefaultGame.ini").read_text()
         for target in targets:
             package,asset=target.rsplit(".",1)

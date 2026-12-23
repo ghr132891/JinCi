@@ -18,6 +18,13 @@
 | 莲摇 浮叶漂移 动态浮叶 叶片晃动 接触阴影 浮叶阴影 | 查南院浮叶运动、波相与接触阴影同步 | `Art/Surfaces.md#1.193 莲摇 · 浮叶与接触阴影` `Tools/lianyao_wave.py` `Tools/lianyao_import.py` | 内部 |
 | 睡莲 花苞 水线 莲隙 | 检查花茎、睡莲与水面的相交 | `Art/Surfaces.md#1.188 莲隙 · 南院睡莲水线` `Tools/lianxi_import.py` `Prep/UE59/test_lianxi.py` | 内部 |
 | 植被 植被层次 草叶 蒲草 花草 量泉池 | 分辨程序植被轮廓、密度和近景细节 | `Art/GardenLife.md#1.189 蒲纹 · 量泉池边的蒲草` `Source/JinCi/GardenLife.cpp` `Prep/UE59/test_garden.py` | 内部 |
+| 疏缘 苔粒接缝 台门苔缘 | 台门苔土与铺石交线、地被批次及面数 | `Art/GardenLife.md#1.307 疏缘 · 台门苔缘与南院浮叶准备` `Source/JinCi/GardenLife.cpp` `Prep/UE59/test_shuyuan.py` | 内部 |
+| 石灯后停顿 南院浮叶预热 地被唤醒 | 复查山门预热、台门到长池的渲染长帧及同机位画面 | `Art/GardenLife.md#石灯后停顿复测` `Tools/taiyin_study.sh` `Tools/taiyin_check.py` | 内部 |
+| 台荫 台门地被 灯间石道 | 检查台门外的苔土、石缘、蕨草和灌木轮廓 | `Art/GardenLife.md#1.306 台荫 · 台门到长池` `Source/JinCi/GardenLife.cpp` `Source/JinCi/GardenEdition.h` | 内部 |
+| 台荫复测 北柱出门 台门柱础 | 核对第二张拓片后左右偏航的键位提示、通行和近景 | `Tools/taiyin_study.sh` `Tools/taiyin_check.py` `Source/JinCi/FirstSteps.cpp` | 内部 |
+| 履石 三渠石道 石纹穿缝 中轴磨损 | 查看石板独立采样、磨亮区域及湿润接缝 | `Art/Surfaces.md#1.305 履石 · 山门到水镜台` `Tools/lushi_road.py` `Content/Lushi/M_LushiRoad.uasset` | 内部 |
+| 履石复测 三渠全程 山门至水镜台 三渠首脚 | 比较连续过渠、湿脚印、台门锁定、第二张拓片和键鼠手记 | `Tools/lushi_study.sh` `Tools/lushi_check.py` `Art/Surfaces.md#履石复测` | 内部 |
+| 北柱引导 纸偶面板冲突 台门倒字 | 检查首次过水镜台的卷轴提示、纸偶练习退出与恢复 | `Source/JinCi/FirstSteps.cpp` `Source/JinCi/Court.cpp` `Tools/lushi_check.py` | 内部 |
 | 蒲泽 西池倒影 蒲草根部 西池水线 | 核对两座西池的根部阴影、近岸倒影、反射方向和荷叶变换 | `Art/Surfaces.md#1.304 蒲泽 · 西池水线与纸偶引导` `Tools/puze_water.py` `Content/Puze/M_PuzeWater.uasset` | 内部 |
 | 湿脚印预热 首次落脚 上岸停顿 | 对照湿印的首次提交、干燥隐藏与行走峰值 | `Source/JinCi/Shiyin.cpp` `Tools/puze_check.py` `Art/Surfaces.md#蒲泽复测` | 内部 |
 | 蒲泽复测 浅渠长帧 纸偶距离 | 对照延后起步、静止与界面开关，检查绕灯和试印引导 | `Tools/yingqu_study.sh` `Tools/puze_check.py` `Source/JinCi/FirstSteps.cpp` | 内部 |

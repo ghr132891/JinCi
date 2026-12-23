@@ -106,7 +106,9 @@ def replay(root,name,mode):
     requests=re.findall(r'JC_YINGCUI paved=(\w+) court=(\w+) roadQueued=(\d) courtQueued=(\d) ms=([\d.]+)',log)
     require(len(requests)==int(not old),name+' unexpected road request')
     if not old:
-        require(requests[0][:2]==('M_QingjieRoad','M_JieyinCourt') and
+        roads=set(re.findall(r'JC_LUSHI_ROAD strip=\d+ count=\d+ material=(\w+) collision=0',log))
+        road='M_LushiRoad' if roads=={'M_LushiRoad'} else 'M_QingjieRoad'
+        require(requests[0][:2]==(road,'M_JieyinCourt') and
                 'JC_YINGCUI lamp=SM_Quandeng found=3 ' in log,name+' missing entry finishes')
     if mode=='title':
         import numpy as np

@@ -2,6 +2,34 @@
 
 打开 `/Game/Maps/L_JinCi_Surface`。在内容浏览器的 `Courtyard` 下查看 Geometry、Materials、Textures。材质和贴图均已存入 UE 资源包，试玩不需要 Blender、Python 或 Saved 中的缓存。原始白盒、第一版建筑地图和展示用 .blend 与 .glb 保持原样。
 
+## 1.305 履石 · 山门到水镜台
+
+从山门沿中轴走到水镜台，原来的石灰岩纹理在相邻石板间连续，晴天一眼望过去接缝格外齐整。沿用[青阶](../Tools/qingjie_import.py)的四处贴图引用、庭院遮罩、碰撞及网格。每块石板已有独立的随机值，新[石道材质](../Content/Lushi/M_LushiRoad.uasset)用它为细石纹和大块矿斑分别选择起点，保留每块石板上的连续采样。减少整块冷暖跳变，增强石纹变化和缝边积灰。中轴常走区域略微磨亮，减弱表面起伏，湿润与遮蔽区减弱这种变化。磨损分布按路宽和石面估算，不记录玩家走过的位置。
+
+[石道](../Source/JinCi/TempleWalk.cpp)仍有 10 段、1,834 块石板、73,360 个三角形。新材质包含两院小路，磨亮的通行区域只在中轴。铜嵌条、渠岸、脚印和石灯不变。开场预载与实机使用同一材质路径，加载失败回退青阶。
+
+沿[三渠路线](../Source/JinCi/FirstSteps.cpp)经过纸偶后，走向北柱时显示台门倒字方向、按键和距离。靠近后按 E 取得第二张拓片，按 Tab 可回看手记，也可直接去献殿。纸偶位于身后时收起练习面板。转身面向纸偶可继续练习，锁定和回响期间保留原提示。回访和手柄操作不受影响。
+
+### 履石复测
+
+UE 5.9 Mac Development，精细地图，1400 × 850。关闭编辑器后在项目根目录运行。复测需要 NumPy 和 Pillow。材质已随项目提供，下列命令默认只回读核验。首次创建缺失的副本时才加 `-JinCiLushiApply`。
+
+```sh
+E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+  -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail \
+  -run=pythonscript -script="$PWD/Tools/lushi_road.py" \
+  -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+bash Tools/jinci.sh build
+tag="Lushi$(date +%Y%m%d%H%M%S)"
+for mode in keys views timing; do
+    bash Tools/lushi_study.sh "${tag}_$mode" "$mode" || break
+    python3 -B Tools/lushi_check.py "Saved/Lushi/${tag}_$mode" "$mode" || break
+done
+```
+
+[复测](../Tools/lushi_check.py)从山门直接开始，启动后使用模拟键盘，途中不重置位置。第 32 步开始接受输入。核对渠尺、三次出入水、12 次落脚、纸偶锁定和解除、第二次拓印和手记开关。键盘模式另跑一次跟随北柱提示的路线。画面对照覆盖 26 个时刻。计时模式依次测试 1.303、1.304、两次当前版、1.304 和 1.303 的场景开关，禁用截图。整体版本对照还包含西池和提示的变化，不宜将所有耗时差异归因于单一材质。`-JinCiOldLushi` 回到蒲泽，`-JinCiOldPuze` 同时关闭蒲泽的植被倒影和湿印预热。
+
 ## 1.304 蒲泽 · 西池水线与纸偶引导
 
 [水镜台前两座长池](GardenLife.md#1303-蒲汀--水镜台前的西池与石灯)的西端现在有四组蒲草。原来的接触阴影仍按四个池角的椭圆估算，第二排草根像浮在水面上。新材质从[莲曲](../Tools/lianqu_water.py)复制，沿用九处纹理引用、五组荷花的位置和池岸纹理。没有加反射相机和碰撞体。
