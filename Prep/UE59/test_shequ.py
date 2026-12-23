@@ -14,10 +14,14 @@ class FordMaterial(unittest.TestCase):
         config=(ROOT/'Config/DefaultGame.ini').read_text().splitlines()
         runtime=(ROOT/'Source/JinCi/TempleWalk.cpp').read_text()
         for folder,name in [('Piaoxing','M_ShequFanWater'),('Chengli','M_ShequWater'),('Mohui','M_MohuiWater'),
-                            ('Quchi','M_QuchiWater'),('Yingqu','M_YingquWater')]:
+                            ('Quchi','M_QuchiWater'),('Yingqu','M_YingquWater'),
+                            ('Huiguang','M_HuiguangWater')]:
             package=(ROOT/'Content'/folder/(name+'.uasset')).read_bytes()
             for item in (wake,'slope+=Ford.xy','Ford.z+reflected','StepA','StepB','StepC','BootL','BootR'):
                 self.assertIn(item.encode(),package)
+            if folder=='Huiguang':
+                for marker in ('float visibleFord=', 'deepColour', 'glints+shine', 'float fork=', 'Ink*.86'):
+                    self.assertIn(marker.encode(),package)
             if folder=='Yingqu':
                 for marker in ('float returnSlope=','float plume=','glints+glimmer','float contact=.56'):
                     self.assertIn(marker.encode(),package)

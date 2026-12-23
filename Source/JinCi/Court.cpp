@@ -5392,7 +5392,8 @@ void ACourtRunner::Pose(float Dt)
             if (Prints.IsValid() && JinCiGarden::Variant().Yushi)
             {
                 Shoes.Road(Dt,At.X,At.Y,Soak);
-                if (Shoes.Active() || Prints->IsVisible()) UpdatePrints();
+                if (Shoes.Active() || Prints->IsVisible() ||
+                    (JinCiGarden::Variant().Puze && !Prints->GetProcMeshSection(0))) UpdatePrints();
             }
         }
     }
@@ -6129,14 +6130,17 @@ void ACourtRunner::TakeProof(float Dt)
         return;
     }
     static const bool YingquKeys=FParse::Param(FCommandLine::Get(),TEXT("JinCiYingquKeys"));
-    if (YingquKeys)
+    static const bool HuiguangKeys=FParse::Param(FCommandLine::Get(),TEXT("JinCiHuiguangKeys"));
+    static const bool PutingKeys=FParse::Param(FCommandLine::Get(),TEXT("JinCiPutingKeys"));
+    if (YingquKeys || HuiguangKeys || PutingKeys)
     {
         auto* PC=CastChecked<APlayerController>(Controller);
         struct Start { double X,Y,Yaw; };
         constexpr Start Starts[]={{-27740,603,0},{-27740,-603,90},{-27530,833,0},
             {-27530,-833,180},{-27740,603,20},{-27740,-603,-20},{-27740,0,0},
             {-27740,603,-20},{-27740,-603,20}};
-        const int Frame=TestInput++,Run=Frame/172,Step=Frame%172;
+        const int Length=PutingKeys ? 410 : 172;
+        const int Frame=TestInput++,Run=Frame/Length,Step=Frame%Length;
         if (Run>=UE_ARRAY_COUNT(Starts))
         {
             UE_LOG(LogTemp,Display,TEXT("JC_YINGQU_END routes=%d"),int(UE_ARRAY_COUNT(Starts)));
@@ -6147,13 +6151,16 @@ void ACourtRunner::TakeProof(float Dt)
         {
             ReturnToStart(true);
             OpenApproach(false);
-            Intro.Note(0);
+            if (YingquKeys) Intro.Note(0);
         }
         if (!Step)
         {
             GetCharacterMovement()->StopMovementImmediately();
             const auto& From=Starts[Run];
-            SetActorLocationAndRotation({From.X,From.Y,3695},FRotator(0.,From.Yaw,0.),
+            const bool Outside=Run==2 || Run==3;
+            const double X=PutingKeys ? (Outside ? -24100. : -24600.) :
+                HuiguangKeys ? (Outside ? -25920. : -26220.) : From.X;
+            SetActorLocationAndRotation({X,From.Y,3695},FRotator(0.,From.Yaw,0.),
                 false,nullptr,ETeleportType::TeleportPhysics);
             PC->SetControlRotation(FRotator(-16.,From.Yaw,0.));
         }
@@ -6161,19 +6168,81 @@ void ACourtRunner::TakeProof(float Dt)
         Controls(*PC,Dt);
         const auto At=GetActorLocation();
         const FString Goal=ApproachGoal();
-        const bool Along=Goal.Contains(TEXT("去第二渠")) || Goal.Contains(TEXT("先绕开石灯"));
+        const bool Along=PutingKeys ? (Goal.Contains(TEXT("回石道去水镜台")) || Goal.Contains(TEXT("退到石灯前")) ||
+            Goal.Contains(TEXT("绕到石灯后"))) :
+            (HuiguangKeys ? Goal.Contains(TEXT("回石道")) : Goal.Contains(TEXT("去第二渠"))) ||
+            Goal.Contains(TEXT("先绕开石灯"));
         const FString Key=Goal.Contains(TEXT("按 ")) ? Goal.RightChop(Goal.Find(TEXT("按 "))+2) :
             Goal.Left(Goal.Find(TEXT(" "))>=0 ? Goal.Find(TEXT(" ")) : 0);
         auto Hold=[&](FKey K,const TCHAR* Symbol)
         {
-            const bool Down=Step<147 && (Along ? Key.Contains(Symbol) :
+            const bool Moving=PutingKeys ? Step<385 && At.X<-20380. : Step<147;
+            const bool Down=Moving && (Along ? Key.Contains(Symbol) :
                 K==(Run==1 ? EKeys::A : Run==3 ? EKeys::S : EKeys::W));
             if (PC->IsInputKeyDown(K)!=Down)
                 PC->InputKey(FInputKeyEventArgs::CreateSimulated(K,Down ? IE_Pressed : IE_Released,Down ? 1.f : 0.f));
         };
         Hold(EKeys::W,TEXT("W")); Hold(EKeys::S,TEXT("S")); Hold(EKeys::A,TEXT("A")); Hold(EKeys::D,TEXT("D"));
         UE_LOG(LogTemp,Display,TEXT("JC_YINGQU_RUN route=%d step=%d x=%.2f y=%.2f z=%.2f wet=%d exit=%d pages=%d goal=%s"),
-            Run,Step,At.X,At.Y,At.Z,int(WalkIn->ChannelAt(1).Wet),WalkIn->ChannelAt(1).Exit,Intro.Count(),*Goal);
+            Run,Step,At.X,At.Y,At.Z,int(WalkIn->ChannelAt(HuiguangKeys ? 2 : 1).Wet),
+            WalkIn->ChannelAt(HuiguangKeys ? 2 : 1).Exit,Intro.Count(),*Goal);
+        return;
+    }
+    static const bool PutingStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiPutingStudy"));
+    if (PutingStudy)
+    {
+        auto* PC=CastChecked<APlayerController>(Controller);
+        const int Frame=TestInput++;
+        static const bool Timed=FParse::Param(FCommandLine::Get(),TEXT("csvGpuStats"));
+        if (!Frame)
+        {
+            if (Timed && FParse::Param(FCommandLine::Get(),TEXT("JinCiHidePoolHUD")))
+                if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+            ReturnToStart(true);
+            OpenApproach(false);
+            PC->SetViewTarget(this);
+            GetCharacterMovement()->StopMovementImmediately();
+            SetActorLocationAndRotation({-25380,0,3695},FRotator::ZeroRotator,false,nullptr,ETeleportType::TeleportPhysics);
+            PC->SetControlRotation(FRotator(-19.,0.,0.));
+        }
+        if (Frame<25) return;
+        Controls(*PC,Dt);
+        auto Key=[&](FKey K,bool Down)
+        {
+            if (PC->IsInputKeyDown(K)!=Down)
+                PC->InputKey(FInputKeyEventArgs::CreateSimulated(K,Down ? IE_Pressed : IE_Released,Down ? 1.f : 0.f));
+        };
+        static const bool Delay=Timed && FParse::Param(FCommandLine::Get(),TEXT("JinCiDelayPool"));
+        static const bool Idle=Timed && FParse::Param(FCommandLine::Get(),TEXT("JinCiIdlePool"));
+        const int InputFrame=Frame-(Delay ? 75 : 0);
+        Key(EKeys::W,!Idle && InputFrame>=30 && InputFrame<288);
+        Key(EKeys::F,!Idle && (InputFrame==306 || InputFrame==336));
+        if (Frame<370)
+        {
+            const auto At=GetActorLocation();
+            UE_LOG(LogTemp,Display,TEXT("JC_PUTING_RUN step=%d x=%.2f y=%.2f z=%.2f wet=%d lock=%d pages=%d goal=%s"),
+                Frame,At.X,At.Y,At.Z,int(WalkIn->ChannelAt(2).Wet),Locked,Intro.Count(),*ApproachGoal());
+        }
+        if (Frame==369)
+            UE_LOG(LogTemp,Display,TEXT("JC_PUZE_DRY active=%d visible=%d"),int(Shoes.Active()),
+                int(Prints.IsValid() && Prints->IsVisible()));
+        if (Timed) return;
+        if (Frame==370)
+        {
+            if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
+            ArtCamera({-24400,490,3750},{-23798,864,3640},57);
+        }
+        if (Frame==410) ArtCamera({-23993,476,3691},{-23726,789,3646},53);
+        if (Frame==460) ArtCamera({-24400,-490,3750},{-23798,-864,3640},57);
+        if (Frame==500) ArtCamera({-23993,-476,3691},{-23726,-789,3646},53);
+        for (int Shot:{40,58,74,86,95,108,119,141,174,217,258,288,322,354,404,436,450,494,526,540})
+            if (Frame+1==Shot) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                FString::Printf(TEXT("Puting/Bank%d.png"),Shot),false,false);
+        if (Frame==548)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_PUTING_END views=20"));
+            FPlatformMisc::RequestExit(false);
+        }
         return;
     }
     static const bool ShequStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiShequStudy"));
@@ -6192,12 +6261,14 @@ void ACourtRunner::TakeProof(float Dt)
             OpenApproach(false);
         }
         static const bool YingquViews=FParse::Param(FCommandLine::Get(),TEXT("JinCiYingquViews"));
+        static const bool HuiguangStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiHuiguangStudy"));
+        const double Offset=HuiguangStudy ? 1500. : 0.;
         if (YingquViews)
         {
             auto Capture=[&]()
             {
                 FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
-                    FString::Printf(TEXT("Yingqu/Cut%d.png"),Frame+1),false,false);
+                    FString::Printf(TEXT("%s/Cut%d.png"),HuiguangStudy ? TEXT("Huiguang") : TEXT("Yingqu"),Frame+1),false,false);
             };
             if (Frame>=480)
             {
@@ -6205,10 +6276,10 @@ void ACourtRunner::TakeProof(float Dt)
                 {
                     if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=false;
                     GetCharacterMovement()->StopMovementImmediately();
-                    ArtCamera({-26721,581,3738},{-26386,999,3606},62);
+                    ArtCamera({-26721+Offset,581,3738},{-26386+Offset,999,3606},62);
                 }
-                if (Frame==522) ArtCamera({-26401,-636,3668},{-26550,-850,3611},55);
-                if (Frame==564) ArtCamera({-26426,1393,3688},{-26237,1320,3611},58);
+                if (Frame==522) ArtCamera({-26401+Offset,-636,3668},{-26550+Offset,-850,3611},55);
+                if (Frame==564) ArtCamera({-26426+Offset,1393,3688},{-26237+Offset,1320,3611},58);
                 if (Frame==518 || Frame==559 || Frame==599 || Frame==608 || Frame==617) Capture();
                 if (Frame==626)
                 {
@@ -6236,7 +6307,7 @@ void ACourtRunner::TakeProof(float Dt)
         }
         const bool Slow=Shot==1 || Shot==4,Reverse=Shot==4;
         // Take 5 traverses all three, then take 6 retreats to the starting bank.
-        const int Id=Retreat ? 1 : Shot!=5 ? Shot/2 : FMath::Clamp(FMath::RoundToInt32((GetActorLocation().X+27900.)/1500.),0,2);
+        const int Id=Retreat ? 1 : Shot!=5 ? FMath::Min(2,Shot/2+int(HuiguangStudy)) : FMath::Clamp(FMath::RoundToInt32((GetActorLocation().X+27900.)/1500.),0,2);
         const double Centre=FShequ::Centre(Id);
         if (!Step)
         {

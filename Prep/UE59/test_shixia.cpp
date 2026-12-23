@@ -27,6 +27,23 @@ int main()
         }
         ++count;
     }
+    using JinCi::FShequ;
+    using Line=FShequ::Line;
+    for (int side : {-1,1})
+    {
+        int hint=0;
+        assert(FShequ::PoolEntry(-24780,side*603,hint)==Line::Free);
+        assert(FShequ::PoolEntry(-24100,side*833,hint)==Line::Back);
+        assert(FShequ::PoolEntry(-24221,side*833,hint)==Line::In);
+        assert(FShequ::PoolEntry(-24230,side*290,hint)==Line::In);
+        assert(FShequ::PoolEntry(-24230,side*115,hint)==Line::Free);
+        assert(FShequ::PoolEntry(-24190,side*603,hint)==Line::In);
+        assert(FShequ::PoolEntry(-23599,side*600,hint)==Line::In);
+        assert(FShequ::PoolEntry(-21040,side*800,hint)==Line::Ahead);
+        assert(FShequ::PoolEntry(-20915,side*800,hint)==Line::In);
+        assert(FShequ::PoolEntry(-20600,side*600,hint)==Line::Free && !hint);
+        assert(FShequ::PoolEntry(-24100,side*440,hint)==Line::Free);
+    }
     constexpr auto third=JinCi::FShequ::Centre(2);
     for (int x=-25050;x<=-23500;++x)
         assert(Approach(x,third)==(x<=-23600 && x>-24780));

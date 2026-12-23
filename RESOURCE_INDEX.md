@@ -18,6 +18,15 @@
 | 莲摇 浮叶漂移 动态浮叶 叶片晃动 接触阴影 浮叶阴影 | 查南院浮叶运动、波相与接触阴影同步 | `Art/Surfaces.md#1.193 莲摇 · 浮叶与接触阴影` `Tools/lianyao_wave.py` `Tools/lianyao_import.py` | 内部 |
 | 睡莲 花苞 水线 莲隙 | 检查花茎、睡莲与水面的相交 | `Art/Surfaces.md#1.188 莲隙 · 南院睡莲水线` `Tools/lianxi_import.py` `Prep/UE59/test_lianxi.py` | 内部 |
 | 植被 植被层次 草叶 蒲草 花草 量泉池 | 分辨程序植被轮廓、密度和近景细节 | `Art/GardenLife.md#1.189 蒲纹 · 量泉池边的蒲草` `Source/JinCi/GardenLife.cpp` `Prep/UE59/test_garden.py` | 内部 |
+| 蒲泽 西池倒影 蒲草根部 西池水线 | 核对两座西池的根部阴影、近岸倒影、反射方向和荷叶变换 | `Art/Surfaces.md#1.304 蒲泽 · 西池水线与纸偶引导` `Tools/puze_water.py` `Content/Puze/M_PuzeWater.uasset` | 内部 |
+| 湿脚印预热 首次落脚 上岸停顿 | 对照湿印的首次提交、干燥隐藏与行走峰值 | `Source/JinCi/Shiyin.cpp` `Tools/puze_check.py` `Art/Surfaces.md#蒲泽复测` | 内部 |
+| 蒲泽复测 浅渠长帧 纸偶距离 | 对照延后起步、静止与界面开关，检查绕灯和试印引导 | `Tools/yingqu_study.sh` `Tools/puze_check.py` `Source/JinCi/FirstSteps.cpp` | 内部 |
+| 蒲汀 西池蒲草 西池入口 水镜台长池 | 查看近岸扭叶、枯梢、穗头和石缝草丛分布 | `Art/GardenLife.md#1.303 蒲汀 · 水镜台前的西池与石灯` `Source/JinCi/GardenLife.cpp` | 内部 |
+| 西池绕灯 两池之间回中 | 从第三渠上岸到纸偶前，按所处池端和镜头方向提示绕开灯座 | `Source/JinCi/Shequ.h` `Source/JinCi/FirstSteps.cpp` `Prep/UE59/test_shixia.cpp` | 内部 |
+| 蒲汀复测 西池连续行走 纸偶锁定复测 | 对照九路按键、连续穿行、两岸近景、解除锁定后重试和整段帧耗 | `Tools/yingqu_study.sh` `Tools/puting_check.py` `Source/JinCi/Court.cpp` | 内部 |
+| 洄光 第三渠浊水 近岸反光 | 在第三渠保留九道逆流墨痕，检查浑水深浅、回波与岸边透光 | `Art/Surfaces.md#1.302 洄光 · 第三渠水色与灯座绕行` `Tools/huiguang_water.py` `Content/Huiguang/M_HuiguangWater.uasset` | 内部 |
+| 第三渠绕灯 漏拓印过渠 | 检查第二渠上岸后横移被石灯挡住时的绕行和回中 | `Source/JinCi/Shequ.h` `Source/JinCi/FirstSteps.cpp` `Prep/UE59/test_shequ.cpp` | 内部 |
+| 洄光复测 第三渠复测 第三渠计时 可见性调度对照 | 从第二渠上岸到水镜台，对照九条键盘路线、两岸和涉水画面 | `Tools/huiguang_study.sh` `Tools/yingqu_check.py` `Source/JinCi/Court.cpp` | 内部 |
 | 映渠 第二渠墨痕 半浊水色 | 五道逆流墨痕、树影与沉积物 | `Art/Surfaces.md#1.301 映渠 · 第二渠的树影和石灯` `Tools/quchi_water.py` `Content/Yingqu/M_YingquWater.uasset` | 内部 |
 | 第二渠两岸草叶 石缝草丛 | 调整草丛间距、叶脊弯曲方向、枯叶与嫩叶层次 | `Source/JinCi/GardenLife.cpp` `Art/Surfaces.md#1.301 映渠 · 第二渠的树影和石灯` | 内部 |
 | 绕过渠间灯座 两渠间回中 | 第一渠与第二渠间按视角绕开灯座后回到石道 | `Source/JinCi/Shequ.h` `Source/JinCi/FirstSteps.cpp` `Prep/UE59/test_shequ.cpp` | 内部 |

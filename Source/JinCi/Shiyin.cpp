@@ -1,4 +1,5 @@
 #include "Shiyin.h"
+#include "GardenEdition.h"
 #include "Court.h"
 #include "Camera/PlayerCameraManager.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -102,7 +103,12 @@ void ACourtRunner::UpdatePrints()
                 TestInput,Slot,Foot,Anchor.X,Anchor.Y,Height,Stone.Low,Stone.High,Stone.Moisture);
 #endif
     }
-    if (!Tracks.Active())
+    // On the first dry approach frame submit the real translucent batch once.
+    // No trail entry is created. The next dry tick hides it, and the first
+    // actual step replaces all vertices using the same fixed index buffer.
+    const bool Warm=WalkIn && JinCiGarden::Variant().Puze && !Mesh->GetProcMeshSection(0) &&
+        !Tracks.Active() && !Shoes.Active();
+    if (!Tracks.Active() && !Warm)
     {
         if (Mesh->IsVisible()) Mesh->SetVisibility(false);
         return;
@@ -126,9 +132,11 @@ void ACourtRunner::UpdatePrints()
         {
             const double X=(N==0 || N==3) ? Stone.Low : Stone.High;
             const double Y=N<2 ? -21. : 21.;
-            Points.Add(Mark.Age>=0 ? FVector(Mark.X+X,Mark.Y+Y,Stone.Z) : GetActorLocation());
+            if (Warm && I==0)
+                Points.Add(GetActorLocation()+FVector(N==0 || N==3 ? -7. : 7.,N<2 ? -7. : 7.,-80.));
+            else Points.Add(Mark.Age>=0 ? FVector(Mark.X+X,Mark.Y+Y,Stone.Z) : GetActorLocation());
             UV.Add(FVector2D(C*X+S*Y,C*Y-S*X));
-            Tint.Add(Colour);
+            Tint.Add(Warm ? FColor::Transparent : Colour);
         }
         const int A=4*I;
         if (Initial) Indices.Append({A,A+2,A+1,A,A+3,A+2});
@@ -136,6 +144,9 @@ void ACourtRunner::UpdatePrints()
     if (Initial) Mesh->CreateMeshSection(0,Points,Indices,{},UV,Tint,{},false);
     else Mesh->UpdateMeshSection(0,Points,{},UV,Tint,{});
     if (!Mesh->IsVisible()) Mesh->SetVisibility(true);
+#if !UE_BUILD_SHIPPING
+    if (Warm) UE_LOG(LogTemp,Display,TEXT("JC_PUZE_FILM warm=1 marks=0 collision=%d"),int(Mesh->GetCollisionEnabled()));
+#endif
 }
 
 #if !UE_BUILD_SHIPPING

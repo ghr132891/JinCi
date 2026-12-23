@@ -980,6 +980,8 @@ void ATempleWalk::Build()
         TEXT("/Game/Chiwen/M_ChiwenWater.M_ChiwenWater"),nullptr,LOAD_NoWarn) : nullptr;
     auto* RaftWater=Style.Lianqu && AxisWater ? LoadObject<UMaterialInterface>(nullptr,
         TEXT("/Game/Lianqu/M_LianquWater.M_LianquWater"),nullptr,LOAD_NoWarn) : nullptr;
+    auto* WestShelf=Style.Puze && RaftWater ? LoadObject<UMaterialInterface>(nullptr,
+        TEXT("/Game/Puze/M_PuzeWater.M_PuzeWater"),nullptr,LOAD_NoWarn) : nullptr;
     auto* EastShelf=Style.Hanan && RaftWater ? LoadObject<UMaterialInterface>(nullptr,
         TEXT("/Game/Hanan/M_HananWater.M_HananWater"),nullptr,LOAD_NoWarn) : nullptr;
     if (Style.Tanwen && EastShelf)
@@ -1051,6 +1053,12 @@ void ATempleWalk::Build()
         TEXT("/Game/Yingqu/M_YingquWater.M_YingquWater"),nullptr,LOAD_NoWarn) : nullptr;
     auto* ThirdInk=Style.Mohui && Ripples ? LoadObject<UMaterialInterface>(nullptr,
         TEXT("/Game/Mohui/M_MohuiWater.M_MohuiWater"),nullptr,LOAD_NoWarn) : nullptr;
+    if (Style.Huiguang && ThirdInk)
+    {
+        if (auto* Finished=LoadObject<UMaterialInterface>(nullptr,
+            TEXT("/Game/Huiguang/M_HuiguangWater.M_HuiguangWater"),nullptr,LOAD_NoWarn))
+            ThirdInk=Finished;
+    }
     const auto* ReflectedChannel=ChannelSurface;
     if (!ChannelSurface && Style.Suhen)
         ChannelSurface=LoadObject<UMaterialInterface>(nullptr,
@@ -1123,7 +1131,8 @@ void ATempleWalk::Build()
             const auto* Bed=JinCi::Lianqu::Find(P.X,P.Y,X,Y);
             const bool LongPool=Bed!=nullptr;
             const bool Grouped=LongPool && RaftWater && Planted;
-            auto* LilyWater=EastShelf && P.X==-12650. ? EastShelf : RaftWater;
+            auto* LilyWater=EastShelf && P.X==-12650. ? EastShelf :
+                WestShelf && P.X==-22600. ? WestShelf : RaftWater;
             auto* Finish=Grouped ? LilyWater : (LongPool && AxisWater) ? AxisWater : (NorthPond && NorthFinish) ? NorthFinish :
                 (SouthGauge && GaugeFinish) ? GaugeFinish : PoolSurface;
             if (Finish==Surfaces[Spring]) ++Pools;

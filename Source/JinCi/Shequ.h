@@ -7,27 +7,54 @@ namespace JinCi
     // Transient movement through one of the three shallow channels, in cm.
     struct FShequ
     {
-        // Between the first two fords, two 47 cm lamp plinths at
-        // (-27530, +/-603) interrupt the straight route along the bank.
-        enum class Line { Free, In, Back, Ahead };
-        static Line Causeway(double X,double Y)
+        // The two stretches of stone road have lamp plinths at different
+        // distances from the exit ramps. Their centres sit 603 cm off axis.
+        static bool Between(double X,bool Last)
         {
-            if (X<=-27780. || X>=-26520. || std::abs(Y)<=440.) return Line::Free;
-            const double Gap=X+27530.;
+            return Last ? X>-26280. && X<-25020. : X>-27780. && X<-26520.;
+        }
+        enum class Line { Free, In, Back, Ahead };
+        static Line Causeway(double X,double Y,bool Last=false)
+        {
+            if (!Between(X,Last) || std::abs(Y)<=440.) return Line::Free;
+            const double Gap=X+(Last ? 25920. : 27530.);
             if (std::abs(Y)>650. && std::abs(Gap)<120.)
                 return Gap<0. ? Line::Back : Line::Ahead;
             return Line::In;
         }
         // An oblique view carries lateral velocity even while holding W.
         // Finish the return before releasing the cue at the inner threshold.
-        static Line Align(double X,double Y,int& AlignSign)
+        static Line Align(double X,double Y,int& AlignSign,bool Last=false)
         {
-            const auto Path=Causeway(X,Y);
+            const auto Path=Causeway(X,Y,Last);
             if (Path==Line::In) AlignSign=Y>0. ? 1 : -1;
-            else if (Path==Line::Free && X>-27780. && X<-26520. && AlignSign*Y>115.)
+            else if (Path==Line::Free && Between(X,Last) && AlignSign*Y>115.)
                 return Line::In;
             else AlignSign=0;
             return Path;
+        }
+        // Beyond the last ford, reach the dry end of the pool before
+        // turning across a plinth. The far end opens toward the stage.
+        static bool PoolRoad(double X) { return X>-24780. && X<-20600.; }
+        static Line PoolEntry(double X,double Y,int& AlignSign)
+        {
+            if (PoolRoad(X))
+            {
+                if (X>-24220. && X<-23990. && std::abs(Y)>650.)
+                {
+                    AlignSign=0;
+                    return Line::Back;
+                }
+                if (X>-21160. && X<-20920. && std::abs(Y)>650.)
+                {
+                    AlignSign=0;
+                    return Line::Ahead;
+                }
+                if (std::abs(Y)>440.) AlignSign=Y>0. ? 1 : -1;
+                if (AlignSign*Y>115.) return Line::In;
+            }
+            AlignSign=0;
+            return Line::Free;
         }
         struct Ring { double X=0.,Y=0.,Age=0.,Gain=0.; };
         struct Boot

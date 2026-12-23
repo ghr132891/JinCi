@@ -19,6 +19,11 @@ class InkChannel(unittest.TestCase):
         inspect_mohui('current', clear*2, quchi=True)
         middle = clear.replace('M_ShequWater','M_YingquWater')
         inspect_mohui('both',middle*2,quchi=True,yingqu=True)
+        final = middle.replace('M_MohuiWater','M_HuiguangWater')
+        inspect_mohui('last',final*2,huiguang=True)
+        for bad in (middle,final+middle,'-JinCiOldHuiguang '+final,final.replace('marks=9','marks=8')):
+            with self.assertRaises(ValueError):
+                inspect_mohui('last',bad,huiguang=True)
         for bad in (clear, middle+clear, '-JinCiOldYingqu '+middle, middle.replace('marks=5','marks=9')):
             with self.assertRaises(ValueError):
                 inspect_mohui('second',bad,quchi=True,yingqu=True)

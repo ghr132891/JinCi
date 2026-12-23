@@ -174,7 +174,7 @@ def first_ford(text, quchi=None):
     return 'M_QuchiWater' if quchi else 'M_ShequFanWater'
 
 
-def inspect_mohui(name, text, *, active=True, quchi=None, yingqu=None):
+def inspect_mohui(name, text, *, active=True, quchi=None, yingqu=None, huiguang=None):
     builds = text.count('JC_TEMPLE_WALK pieces=')
     third = 'M_MohuiWater' if active else 'M_ShequWater'
     require(not quchi or (active and '-JinCiOldQuchi' not in text), f'{name} 第一渠版本错误')
@@ -183,6 +183,11 @@ def inspect_mohui(name, text, *, active=True, quchi=None, yingqu=None):
     if yingqu:
         require(active and '-JinCiOldYingqu' not in text and first_ford(text,quchi)=='M_QuchiWater',
                 f'{name} 第二渠版本错误')
+    if huiguang is None:
+        huiguang = 'marks=9 material=M_HuiguangWater' in text
+    if huiguang:
+        require(yingqu and '-JinCiOldHuiguang' not in text, f'{name} 第三渠版本错误')
+        third = 'M_HuiguangWater'
     second = 'M_YingquWater' if yingqu else 'M_ShequWater'
     expected = [f'-27900 marks=2 material={first_ford(text, quchi)}', f'-26400 marks=5 material={second}',
                 f'-24900 marks=9 material={third}']
@@ -268,7 +273,7 @@ def inspect_lianqu(name, text):
                         f'{name} 花距、叶缘或倒影边界异常 {x} {y}')
 
 
-def inspect_chiwen(name, text, active=True, *, grouped=False, shelf=False, tanwen=False):
+def inspect_chiwen(name, text, active=True, *, grouped=False, shelf=False, tanwen=False, puze=False):
     if grouped:
         inspect_lianqu(name, text)
     else:
@@ -277,6 +282,8 @@ def inspect_chiwen(name, text, active=True, *, grouped=False, shelf=False, tanwe
         require(grouped and active and '-JinCiOldHanan' not in text, f'{name} 涵岸缺少莲曲花位或开关冲突')
     if tanwen:
         require(shelf and '-JinCiOldTanwen' not in text, f'{name} 滩纹缺失浅水材质或开关冲突')
+    if puze:
+        require(tanwen and '-JinCiOldPuze' not in text, f'{name} 蒲泽与分池开关冲突')
     east = 'M_TanwenWater' if tanwen else 'M_HananWater'
     prior = 'M_LianquWater' if grouped else 'M_ChiwenWater'
     builds = text.count('JC_TEMPLE_WALK pieces=')
@@ -286,6 +293,8 @@ def inspect_chiwen(name, text, active=True, *, grouped=False, shelf=False, tanwe
     for x, side, size in ((-12650, 1110, '4410x845'), (-22600, 1020, '2780x610')):
         for y in (side, -side):
             material = east if shelf and x == -12650 else prior
+            if puze and x == -22600:
+                material = 'M_PuzeWater'
             line = f'JC_CHIWEN x={x} y={y} size={size} material={material} collision=0'
             require(text.count(line) == count, f'{name} 长池位置、材质或碰撞异常 {x} {y}')
     for line in ('JC_XINGYING pond=1 material=M_YeyingWater',
@@ -1790,14 +1799,14 @@ def main(*, scene_only=False, yinlin=False):
         inspect_yehu(name, log, active=True)
         inspect_xianbian(name, log)
         inspect_jinglang(name, log)
-        inspect_chiwen(name, log, grouped=True, shelf=True, tanwen=True)
+        inspect_chiwen(name, log, grouped=True, shelf=True, tanwen=True, puze=True)
         inspect_shuguang(name, log)
         require(inspect_baiwan(name, log) == 44148, f"{name} 缺少西池柏下植被")
         require(inspect_tinglu(name, log) == 46674, f"{name} 缺少东池树下植被")
         inspect_shilu(name, log, beds=True)
         inspect_baiyi(name, log)
         inspect_shixia(name, log)
-        inspect_mohui(name, log, quchi=True, yingqu=True)
+        inspect_mohui(name, log, quchi=True, yingqu=True, huiguang=True)
         inspect_qupan(name, log, active=True)
         inspect_taimu(name, log)
         inspect_tongxiu(name, log)

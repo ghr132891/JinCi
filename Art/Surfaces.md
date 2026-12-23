@@ -2,6 +2,86 @@
 
 打开 `/Game/Maps/L_JinCi_Surface`。在内容浏览器的 `Courtyard` 下查看 Geometry、Materials、Textures。材质和贴图均已存入 UE 资源包，试玩不需要 Blender、Python 或 Saved 中的缓存。原始白盒、第一版建筑地图和展示用 .blend 与 .glb 保持原样。
 
+## 1.304 蒲泽 · 西池水线与纸偶引导
+
+[水镜台前两座长池](GardenLife.md#1303-蒲汀--水镜台前的西池与石灯)的西端现在有四组蒲草。原来的接触阴影仍按四个池角的椭圆估算，第二排草根像浮在水面上。新材质从[莲曲](../Tools/lianqu_water.py)复制，沿用九处纹理引用、五组荷花的位置和池岸纹理。没有加反射相机和碰撞体。
+
+[生成脚本](../Tools/puze_water.py)使用精细地图实测的 22 组根部坐标和株高。坐标以西端为横向零点，以池心为纵向零点，单位为厘米。水面按根部距离调整散射和波纹，沿反射方向估算下部散叶和上部叶鞘的遮挡。原来的荷花倒影保留。蒲影随水面法线变化，在远处和池心渐隐。它只拟合每丛的外形，无法逐叶反映风动。修改根部布局后须重新核对 `JC_PUZE_ROOT` 的坐标和尺寸。
+
+[前院](../Source/JinCi/TempleWalk.cpp)只给中心在 (−22600, ±1020) 的两座西池加载[蒲泽](../Content/Puze/M_PuzeWater.uasset)。加载失败时回退到原西池水面。东池继续使用滩纹。对照开关 `-JinCiOldPuze` 保留蒲汀的植被和绕灯路径。
+
+从第三渠上岸后沿石道靠近青衣纸偶。进入 7.8 米教学范围前，右上角显示到纸偶的水平距离。按 F 锁定后，主目标提示可以再次按 F 退出，右侧试印面板保留施印与重试提示。学完后如果还没取得第二张拓片，提示寻找台门北侧柱旁的倒字。回访和手柄沿用原来的引导。
+
+从浅渠上岸时，[湿脚印](../Source/JinCi/Shiyin.cpp)原本要在第一脚才创建半透明网格。在这台 Mac 上，用原地停留、延后起步、提前显示树冠、关闭界面和关闭湿印逐项对照后，只有关闭湿印消除了上岸长帧。单独请求管线预缓存仍能重现停顿。现在前院第一次干燥更新时先用原网格提交一次透明的鞋底区域，下一次干燥更新即隐藏。首次真实落脚复用顶点和索引，不写入虚拟脚印或存档。这会增加一部分开场工作。检查时分别记录开场时间、首次落脚与行走阶段的峰值，确认真实脚印数量、落点、水量和干燥后的可见性。
+
+### 蒲泽复测
+
+UE 5.9 Mac Development，精细地图，1400 × 850。先关闭编辑器。画面检查使用 NumPy 和 Pillow。材质已随项目保存，命令默认只读验证。首次生成缺失副本时加 `-JinCiPuzeApply`，不会覆盖已有资产。
+
+```sh
+E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+  -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail \
+  -run=pythonscript -script="$PWD/Tools/puze_water.py" \
+  -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+bash Tools/jinci.sh build
+tag="Puze$(date +%Y%m%d%H%M%S)"
+for mode in keys views timing start hud; do
+    bash Tools/yingqu_study.sh --west "${tag}_$mode" "$mode" || break
+    python3 -B Tools/puze_check.py "Saved/Puze/${tag}_$mode" "$mode" || break
+done
+```
+
+[路线检查](../Tools/puze_check.py)复用蒲汀的 9 路绕灯、连续键鼠和 20 个画面。在四轮计时中关闭截图，对照相同的相机和路线。`start` 对照正常走路、延后 75 帧起步与静止。`hud` 对照显示与隐藏界面。两组诊断记录第 69 帧和第 144 帧的整帧时间、GPU 时间、镜头位置和渲染线程等待。
+
+## 1.302 洄光 · 第三渠水色与灯座绕行
+
+从山门一路走向水镜台，第三渠的水最浑。原先从第二渠上岸时，石道中央只能看见一道暗灰色水带，走近后树影与波纹之间的反差也偏低。沿用[晋祠水系的取景依据](#1166-澄砾--山门浅渠的水下石砾)，保留游戏里的浊水和九道墨痕。
+
+[洄光材质](../Content/Huiguang/M_HuiguangWater.uasset)从墨洄版本派生。[生成脚本](../Tools/huiguang_water.py)只更新三段代码。长波穿过石道中段，短波从岸边反向传回，远处细波随像素覆盖范围淡出。坡脚透光随水下距离和沉积物变化，浑水继续跳过清水渠底的卵石计算。细碎反光随波面倾斜和视角变化。沿用六处贴图采样、九道墨痕、石灯倒影、双脚水线和三次落脚的波源。
+
+[运行时绑定](../Source/JinCi/TempleWalk.cpp)只替换第三渠，资产缺失时沿用墨洄。打包目录已登记，未验证打包版。旧的第一、第二渠材质与草丛不变。
+
+### 第二渠上岸后绕灯
+
+原先从灯外侧向石道横移时，左右两条路线都在灯座处停住。两对灯座距离各自的上岸位置不同。[位置判断](../Source/JinCi/Shequ.h)按当前路段选择对应灯座，外侧先沿石道方向避开灯座，转弯后再向中线移动。[键盘提示](../Source/JinCi/FirstSteps.cpp)按镜头方向换算，回中时保留返回第二渠的按键。玩家自行控制移动，灯座碰撞和存档结构不变。
+
+### 洄光复测
+
+关闭编辑器后，在 UE 5.9 Mac Development 工程根目录执行。复测需要 NumPy 和 Pillow。材质已随工程保存，默认只读核验，首次创建缺失的副本时加 `-JinCiHuiguangApply`。
+
+```sh
+E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+  -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail \
+  -run=pythonscript -script="$PWD/Tools/huiguang_water.py" \
+  -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+bash Tools/jinci.sh build
+tag="Huiguang$(date +%Y%m%d%H%M%S)"
+for mode in keys views timing; do
+    bash Tools/huiguang_study.sh "${tag}_$mode" "$mode" || break
+    python3 -B Tools/yingqu_check.py "Saved/Huiguang/${tag}_$mode" "$mode" --third || break
+done
+```
+
+[复测入口](../Tools/huiguang_study.sh)复用映渠路线。对照进程加 `-JinCiOldHuiguang` 恢复第三渠原有的水面与提示。[检查脚本](../Tools/yingqu_check.py)核对 17 个固定画面、跃过与涉水的轨迹、空拓片状态下九条模拟键盘路线，以及不截图时的四次交替计时。
+
+新版两次从灯外侧起步，过水时离中线最多 29.04 厘米。八条侧向路线各触发一次回中提示，直行路线的 142 条记录与旧版一致。九条路线通过后都保持零拓片。第三渠与第二渠的墨痕分布、树影位置不同，第三渠近景按前景单独一缕墨丝和树影右侧的水面取样，另外核对玩家视角的墨色和脚步波纹。
+
+### 第三渠帧耗与可见性调度
+
+无截图复测采用旧、新、新、旧的顺序。越渠远景的 GPU 帧耗第 95 百分位从两轮旧版的 18.73 和 18.60 毫秒变为新版的 18.81 和 18.68 毫秒。前 45 帧之后仍有第 69、161、401 帧三次停顿。第 401 帧角色尚未下水，渲染线程在可见性等待项上记录了约 32 至 33 毫秒。
+
+可用下列命令检查调度变化是否会改善整帧耗时。每次启动只在该进程设置 `r.Visibility.TaskSchedule`，使用相同的最新材质和路线。先异步，再连续两次主要由渲染线程执行，最后恢复异步做对照。脚本回读控制台取值，检查相机、动作、完整的第 45 至 476 帧和两个 60 帧窗口。
+
+```sh
+tag="Visibility$(date +%Y%m%d%H%M%S)"
+bash Tools/huiguang_study.sh "$tag" visibility &&
+    python3 -B Tools/yingqu_check.py "Saved/Huiguang/$tag" visibility --third
+```
+
+本机四轮对照的慢帧编号完全一致。改用渲染线程调度后，可见性等待计数变为零，同一帧的绘制指令启动延迟仍在 34.58 至 35.38 毫秒之间。第 69 帧仍约 102 至 104 毫秒。调度选项未改善实际停顿，工程保持原有配置。
+
 ## 1.301 映渠 · 第二渠的树影和石灯
 
 沿山门石道走向第二渠，远处先看见水色和墨痕，靠近岸边才看清水下的卵石。沿用[晋祠水系与石砾的参考](#1166-澄砾--山门浅渠的水下石砾)，将第二渠处理成第一渠清水与第三渠浑水之间的过渡。三渠的清浊顺序与五道墨痕属于剧情设计。

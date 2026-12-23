@@ -322,7 +322,11 @@ const TCHAR* ACourtRunner::YardHint(bool Detail) const
         if (PractisingOnReturn()) return TEXT("按 F 解除锁定，可继续前往第三渠");
         if (JinCiGarden::Variant().Shixia && WalkIn->HasChannels() &&
             Shixia::Approach(At.X,FShequ::Centre(2)) && !WalkIn->Visit.Active)
+        {
+            if (JinCiGarden::Variant().Puting && (FMath::Abs(At.Y)>440. || WalkIn->CanalSide))
+                return TEXT("两盏石灯之间是通路，过灯后沿石道靠近青衣纸偶");
             return TEXT("沿石道下缓坡过第三渠，朝相反方向可回水镜台");
+        }
         const auto Back=WalkIn->Visit.Guide(At.X,At.Y,GetControlRotation().Yaw,JinCiGarden::Variant().Baiwan);
         if (Back.Path==Xianbian::Leg::Avenue) return TEXT("沿石道回到两院之间，转身可重入献殿");
         if (Back.Path==Xianbian::Leg::Junction) return TEXT("任选一侧院门，或沿中轴直行回水镜台");
@@ -578,13 +582,26 @@ FString ACourtRunner::ApproachGoal() const
         if (JinCiGarden::Variant().Yingqu && GetCharacterMovement()->IsMovingOnGround())
         {
             using Line=FShequ::Line;
-            const auto Path=FShequ::Align(At.X,At.Y,WalkIn->CanalSide);
+            const bool Last=JinCiGarden::Variant().Huiguang && FShequ::Between(At.X,true);
+            const bool Pool=JinCiGarden::Variant().Puting && FShequ::PoolRoad(At.X);
+            const auto Path=Pool ? FShequ::PoolEntry(At.X,At.Y,WalkIn->CanalSide) :
+                FShequ::Align(At.X,At.Y,WalkIn->CanalSide,Last);
             if (Path!=Line::Free)
             {
                 const bool Inward=Path==Line::In;
                 const double Bias=FMath::Abs(At.Y)<650. ? .4 : 0.;
                 const int K=FInkReading::Bearing(Inward ? Bias : Path==Line::Back ? -1. : 1.,
                     Inward ? (At.Y>0. ? -1. : 1.) : 0.,GetControlRotation().Yaw);
+                if (Pool)
+                    return FString::Printf(TEXT("%s  ·  按 %s"),Inward ? TEXT("回石道去水镜台") :
+                        Path==Line::Back ? TEXT("退到石灯前") : TEXT("绕到石灯后"),Keys[K]);
+                if (Last)
+                {
+                    const int Prev=FInkReading::Bearing(-1.,0.,GetControlRotation().Yaw);
+                    if (!Inward)
+                        return FString::Printf(TEXT("先绕开石灯  ·  按 %s"),Keys[K]);
+                    return FString::Printf(TEXT("%s 回石道  ·  %s 回第二渠"),Keys[K],Keys[Prev]);
+                }
                 return FString::Printf(TEXT("%s  ·  按 %s"),Inward ? TEXT("回石道去第二渠") : TEXT("先绕开石灯"),Keys[K]);
             }
         }
@@ -672,6 +689,20 @@ FString ACourtRunner::ApproachGoal() const
         return FString::Printf(TEXT("%s 去%s  ·  %s 回%s"),Keys[K],Next[Bank],Keys[(K+4)%8],Prior[Bank]);
     }
     if (At.X<-23600) return TEXT("跨过三道浅渠，前往水镜台");
+    if (WalkIn && !Pad.UsingPad && JinCiGarden::Variant().Puze && !WalkIn->Visit.Active &&
+        At.X>=-23600. && At.X<-18400. && FMath::Abs(At.Y)<530. && At.Z>=3660. && At.Z<=3750.)
+    {
+        // Leave the practice panel free to explain lock, seal and retry.
+        // Once learned, point through the gate instead of prescribing more practice.
+        if (Intro.Hint()==4 && !Intro.Has(1) && At.X<River::Pages[1].X)
+            return TEXT("穿过台门，留意北侧柱旁的倒字");
+        const auto To=River::Paper-At;
+        const double Distance=To.Size2D();
+        if (Intro.Hint()<4 && To.X>0. && Distance>=780.)
+            return FString::Printf(TEXT("沿石道靠近青衣纸偶  ·  %.1f 米"),Distance*.01);
+        if (Intro.Hint()<4 && Distance<780. && Locked==23)
+            return TEXT("试印中  ·  按 F 解除锁定");
+    }
     if (At.X<-20600) return TEXT("沿石道靠近青衣纸偶");
     if (At.X<-18400) return Intro.Hint()==4 ? TEXT("穿过台门，前往献殿") : TEXT("随纸偶试印，或从台下穿过");
     if (At.X<-9750) return TEXT("直行至献殿，左右可访两院");

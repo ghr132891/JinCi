@@ -1253,7 +1253,7 @@ namespace JinCiGarden
 
         // Fountain grass near paving, rushes along the wet side of a rim.
         template<bool Close=false>
-        void Tuft(FVector P,double Size,bool Wet=false,bool Fine=false,bool Apron=false,double BankSide=0.)
+        void Tuft(FVector P,double Size,bool Wet=false,bool Fine=false,bool Apron=false,double BankSide=0.,double PoolSide=0.)
         {
             const double Angle=Pick(0,Turn);
             if (Puying && Wet)
@@ -1354,6 +1354,20 @@ namespace JinCiGarden
                             // Older tips can droop onto the slab but shouldn't pass through it.
                             Aim.Z=FMath::Max(Aim.Z,.43);
                             Sedge(Base,Aim,W*.96,Reach*(1.32+.26*Fold),Colour*1.14f,8,true);
+                        }
+                        else if (PoolSide!=0.)
+                        {
+                            // The two margins face the same coping. Young rushes stand
+                            // inside the sheath, older ones spread and sag over water.
+                            const double Outer=FMath::SmoothStep(.34,.92,T);
+                            FVector Aim=Tip-Root+Lean+Drift;
+                            Aim.X+=Size*(.12+.18*Outer)*Fold;
+                            Aim.Y-=PoolSide*Size*(.09+.27*Outer);
+                            if (Aim.Y*PoolSide>0.) Aim.Y*=.44;
+                            Aim.Z=FMath::Max(3.,Aim.Z*(1.19-.63*Outer)+Size*.09);
+                            const auto Hue=Colour*FLinearColor(.83f+.28f*float(Outer),1.02f,.91f);
+                            RushBlade<true>(Root,Aim,W*(.78+.23*Outer),Reach*(1.24+.32*Fold),
+                                Hue,Fold,I<4 ? 6 : I<7 ? 9 : 12,false,Outer*(Dry ? .87 : .26));
                         }
                         else if constexpr (Close)
                         {
@@ -4746,7 +4760,23 @@ namespace JinCiGarden
                     for (int32 I=0;I<Count;++I)
                     {
                         const FVector At=Q-FVector(SX*(I%3)*31.,SY*(I/3)*24.,0);
-                        Tuft(At,Pick(42,87),true);
+                        const double Height=Pick(42,87);
+                        if (Variant().Puting && X==-22600. && SX<0.)
+                        {
+                            // Reuse every west-end tuft and random draw. Keep roots
+                            // off the rim and leave the first lotus at x=-23534 free.
+                            constexpr double Run[]={0.,39.,66.,188.,219.,582.,617.};
+                            constexpr double Bank[]={13.,-12.,22.,-17.,12.,9.,-14.};
+                            constexpr double Scale[]={1.16,1.58,.86,1.43,.97,1.23,.73};
+                            const double Offset=13.*FMath::Sin(Y*.019+I*2.7+SY);
+                            const FVector Root=Q+FVector(Run[I]+Offset,SY*Bank[I],0.);
+#if !UE_BUILD_SHIPPING
+                            UE_LOG(LogTemp,Display,TEXT("JC_PUZE_ROOT y=%.0f bank=%.0f i=%d x=%.3f v=%.3f size=%.3f"),
+                                Y,SY,I,Root.X-X+Length*.5,SY*(Root.Y-Y)+Span*.5,Height*Scale[I]);
+#endif
+                            Tuft(Root,Height*Scale[I],true,false,false,0.,SY);
+                        }
+                        else Tuft(At,Height,true);
                     }
                     if (SX==SY) Pads(Q-FVector(149*SX,71*SY,-3.2));
                 }
@@ -5711,8 +5741,22 @@ namespace JinCiGarden
                 }
                 else
                 {
-                    Tuft(P,S);
-                    if (I%3==1) Tuft(P+N*(S*.27),S*.71);
+                    if (Variant().Puting && A.X==-24030. && Count==14)
+                    {
+                        // Small plants follow stone joints on the dry side, in
+                        // broken groups with a clear strip beside the walk.
+                        constexpr double Joint[]={1.,1.48,2.,5.,6.,6.35,10.,11.,14.,14.64,18.,19.,23.,24.};
+                        const double SideSign=A.Y>0. ? 1. : -1.;
+                        const FVector Base(A.X+Joint[I]*104.+14.*FMath::Sin(P.X),SideSign*688.,0.);
+                        const double Height=S*(I%3==1 ? 1.82 : 1.27);
+                        Tuft(Base,Height);
+                        if (I%3==1) Tuft(Base+FVector(15.,SideSign*1.7,0.),Height*.62);
+                    }
+                    else
+                    {
+                        Tuft(P,S);
+                        if (I%3==1) Tuft(P+N*(S*.27),S*.71);
+                    }
                 }
             }
         }

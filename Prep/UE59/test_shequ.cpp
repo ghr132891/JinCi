@@ -15,6 +15,13 @@ int main()
         assert(FShequ::Align(-27600,y*115,sign)==Line::Free && sign==0);
         assert(FShequ::Align(-27500,y*600,sign)==Line::In);
         assert(FShequ::Align(-26520,y*300,sign)==Line::Free && sign==0);
+        assert(FShequ::Align(-26280,y*620,sign,true)==Line::Free);
+        assert(FShequ::Align(-25930,y*833,sign,true)==Line::Back);
+        assert(FShequ::Align(-25920,y*833,sign,true)==Line::Ahead);
+        assert(FShequ::Align(-25780,y*603,sign,true)==Line::In);
+        assert(FShequ::Align(-25700,y*390,sign,true)==Line::In);
+        assert(FShequ::Align(-25690,y*110,sign,true)==Line::Free);
+        assert(FShequ::Align(-25020,y*603,sign,true)==Line::Free);
         assert(FShequ::Causeway(-27780,y*603)==Line::Free);
         assert(FShequ::Causeway(-27740,y*603)==Line::In);
         assert(FShequ::Causeway(-27540,y*803)==Line::Back);

@@ -1,3 +1,4 @@
+import ast
 from pathlib import Path
 import sys
 import unittest
@@ -7,6 +8,23 @@ from check_playtest import inspect_chiwen, inspect_shixia
 
 
 class LongPools(unittest.TestCase):
+    def test_west_roots_and_cook(self):
+        root = Path(__file__).resolve().parents[2]
+        graph = ast.parse((root/'Tools/puze_water.py').read_text())
+        beds, = [ast.literal_eval(n.value) for n in graph.body if isinstance(n, ast.Assign)
+                 and isinstance(n.targets[0], ast.Name) and n.targets[0].id == 'ROOTS']
+        self.assertEqual(set(beds), {(s,b) for s in (-1,1) for b in (-1,1)})
+        for (side,bank), group in beds.items():
+            self.assertEqual(len(group), 7 if side < 0 else 4)
+            for x,y,height in group:
+                self.assertTrue(21.5 < x < 810 and 68 < bank*y < 305-21.5)
+                self.assertTrue(0 < height < 150)
+        self.assertIn('+DirectoriesToAlwaysCook=(Path="/Game/Puze")',
+                      (root/'Config/DefaultGame.ini').read_text().splitlines())
+        self.assertTrue((root/'Content/Puze/M_PuzeWater.uasset').is_file())
+        self.assertIn('/Game/Puze/M_PuzeWater.M_PuzeWater',
+                      (root/'Source/JinCi/TempleWalk.cpp').read_text())
+
     def fixtures(self):
         baseline = ('JC_TEMPLE_WALK pieces=4291 supports=136 ready=1\n'
                     'JC_XINGYING pond=1 material=M_YeyingWater\n'
@@ -53,6 +71,13 @@ class LongPools(unittest.TestCase):
         inspect_chiwen('both', new*2, grouped=True, shelf=True)
         wet = new.replace('M_HananWater', 'M_TanwenWater')
         inspect_chiwen('waterline', wet*2, grouped=True, shelf=True, tanwen=True)
+        west = wet.replace('M_LianquWater', 'M_PuzeWater')
+        opts = dict(grouped=True, shelf=True, tanwen=True, puze=True)
+        inspect_chiwen('west', west*2, **opts)
+        for bad in (wet, west.replace('M_PuzeWater','M_LianquWater',1),
+                    west.replace('M_TanwenWater','M_PuzeWater'), west+'-JinCiOldPuze'):
+            with self.assertRaises(ValueError):
+                inspect_chiwen('bad west',bad,**opts)
         for bad in (new, wet.replace('M_TanwenWater', 'M_HananWater', 1),
                     wet.replace('M_LianquWater', 'M_TanwenWater'), wet+'-JinCiOldTanwen'):
             with self.assertRaises(ValueError):
