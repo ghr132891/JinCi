@@ -18,6 +18,10 @@
 | 莲摇 浮叶漂移 动态浮叶 叶片晃动 接触阴影 浮叶阴影 | 查南院浮叶运动、波相与接触阴影同步 | `Art/Surfaces.md#1.193 莲摇 · 浮叶与接触阴影` `Tools/lianyao_wave.py` `Tools/lianyao_import.py` | 内部 |
 | 睡莲 花苞 水线 莲隙 | 检查花茎、睡莲与水面的相交 | `Art/Surfaces.md#1.188 莲隙 · 南院睡莲水线` `Tools/lianxi_import.py` `Prep/UE59/test_lianxi.py` | 内部 |
 | 植被 植被层次 草叶 蒲草 花草 量泉池 | 分辨程序植被轮廓、密度和近景细节 | `Art/GardenLife.md#1.189 蒲纹 · 量泉池边的蒲草` `Source/JinCi/GardenLife.cpp` `Prep/UE59/test_garden.py` | 内部 |
+| 献环 门环铜饰 上窗菱格 | 献殿朱门的底盘、环箍、钉座和上窗格扇 | `Art/Prelude.md#1.311 献环 · 门环与上窗菱格` `Source/JinCi/Xianhuan.h` `Source/JinCi/TempleWalk.cpp` | 内部 |
+| 献环复测 内柱背面 沿门横移 | 从窗前走到门扇，复测绕柱、横移、退入金环 | `Art/Prelude.md#献环复测` `Source/JinCi/Guihuan.h` `Tools/xianchu_check.py` | 内部 |
+| 献础 窗下苔蕨 献殿柱座 | 四柱石座的轮廓、窗根苔蕨与墙面间距 | `Art/Prelude.md#1.310 献础 · 窗下苔蕨与柱座` `Source/JinCi/TempleWalk.cpp` `Source/JinCi/GardenLife.cpp` | 内部 |
+| 献础复测 绕柱入殿 侧窗回程 | 测试南北窗返回金环、正反镜头提示与入殿 | `Art/Prelude.md#献础复测` `Tools/xianchu_study.sh` `Tools/xianchu_check.py` | 内部 |
 | 环纹 铜嵌莲纹 金环范围 | 献殿门前石底、铜线和交互半径 | `Art/Prelude.md#1.309 环纹 · 献殿门前的金环` `Source/JinCi/TempleWalk.cpp` `Source/JinCi/RiverNotes.h` | 内部 |
 | 环纹复测 入殿按键 金环误提示 | 侧向接近、倒退入圈与入殿落点 | `Art/Prelude.md#环纹复测` `Tools/tingjing_study.sh` `Tools/huanwen_check.py` | 内部 |
 | 汀径 长池内岸 香蒲根部 近岸倒影 | 东侧两池种植点、浸水范围与反射材质 | `Art/Surfaces.md#1.308 汀径 · 长池内岸与两院岔路` `Source/JinCi/GardenLife.cpp` `Tools/tingjing_water.py` | 内部 |

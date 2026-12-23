@@ -7,6 +7,48 @@ int main()
 {
     using namespace JinCi::Guihuan;
     constexpr double Ring=-7000.;
+    for (double sign:{-1.,1.})
+    {
+        assert(FromWindow(-6740.,sign*740.,0.).Key==4);
+        assert(FromWindow(-6740.,sign*740.,180.).Key==0);
+        assert(FromWindow(-7000.,sign*740.,0.).Key==(sign>0. ? 6 : 2));
+        assert(FromWindow(-7000.,sign*740.,180.).Key==(sign>0. ? 2 : 6));
+        assert(FromWindow(-6950.,sign*740.,0.).Path==Leg::Axis);
+        assert(FromWindow(-6949.,sign*740.,0.).Path==Leg::Lane);
+        assert(FromWindow(-6900.,sign*480.,0.).Path==Leg::None);
+        assert(FromWindow(-7000.,sign*350.,0.).Path==Leg::None);
+        assert(FromWindow(-7000.,sign*951.,0.).Path==Leg::None);
+        assert(FromWindow(-7600.,sign*740.,0.).Path==Leg::None);
+        assert(FromWindow(-6900.,sign*480.,0.,true).Key==4);
+        assert(FromWindow(-6750.,sign*580.,0.,true).Path==Leg::Window);
+        assert(FromWindow(-6750.,sign*580.,0.,true).Key==(sign>0. ? 2 : 6));
+        assert(FromWindow(-6717.,sign*482.,180.,true).Key==(sign>0. ? 2 : 6));
+        assert(FromWindow(-6717.,sign*482.,2.,true).Key<0);
+        // Follow the actual response one 20 cm step at a time. A capsule
+        // beside a post must not be directed back through the 98 cm box.
+        for (int x=-6910;x<=-6660;x+=5)
+            for (int y=355;y<590;y+=5)
+            {
+                double px=x,py=y;
+                auto clear=[&](){
+                    const double dx=std::fmax(0.,std::abs(px+6814.)-49.14);
+                    const double dy=std::fmax(0.,std::abs(py-482.)-49.14);
+                    return dx*dx+dy*dy>=35.*35.;
+                };
+                if (!clear()) continue;
+                for (int step=0;step<40 && py>350.;++step)
+                {
+                    const auto hint=FromWindow(px,sign*py,0.,true);
+                    assert(hint.Key==2 || hint.Key==4 || hint.Key==6);
+                    if (hint.Key==4) px-=20.;
+                    else py+=sign*(hint.Key==2 ? 20. : -20.);
+                    assert(clear());
+                }
+                assert(py<=350.);
+            }
+        const auto turn=FromWindow(-6740.,sign*740.,17.);
+        assert(turn.Key<0 && std::abs(turn.Turn+17.)<.01);
+    }
     assert(Guide(-9166.,-1890.,90.,Ring).Key==0);
     assert(Guide(-9166.,1890.,-90.,Ring).Key==0);
     assert(Guide(-9166.,-201.,90.,Ring).Path==Leg::Axis);

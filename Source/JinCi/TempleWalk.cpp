@@ -1,4 +1,5 @@
 #include "TempleWalk.h"
+#include "Xianhuan.h"
 #include "RiverNotes.h"
 #include "PilgrimVisual.h"
 #include "Sound/SoundWave.h"
@@ -1596,11 +1597,66 @@ void ATempleWalk::Build()
         Beam(P+Q.RotateVector(FVector(-35,0,48)*Scale),P+Q.RotateVector(FVector(166,0,155)*Scale),
              Scale*28,Scale*31,Cedar);
     };
-    auto Pillar=[&](FVector At,double H,double D,FQuat Q)
+    // Four front bases share a single limestone section. Keep the original
+    // foot and bearing as thin, solid courses at either end of the profile.
+    FProcMeshSection Sockets;
+    Sockets.bEnableCollision=false;
+    auto CarveBase=[&](FVector At)
+    {
+        struct FCourse { double R,Z,Relief,Edge; };
+        static constexpr FCourse Profile[]={
+            {59.,4.,0.,.06},{63.,6.,0.,.23},{63.,10.,0.,1.6},{61.,13.,0.,2.2},
+            {57.,14.,0.,.38},{56.,16.,0.,.07},{56.,19.,0.,.38},{60.,20.,0.,1.3},
+            {61.,23.,.24,2.},{60.,28.,.72,2.},{57.,34.,1.13,2.},{53.,39.,.89,2.},
+            {48.,43.,0.,1.4},{46.,44.,0.,.2},{46.,46.,0.,.15},{49.,47.,0.,1.2},
+            {50.,49.,0.,2.},{50.,52.,0.,1.6},{47.,55.,0.,.72},{44.,56.,0.,.1}
+        };
+        constexpr int Segments=72;
+        const int First=Sockets.ProcVertexBuffer.Num();
+        const double Phase=At.Y*.149;
+        const double Seed=.52+.32*FMath::Cos(Phase);
+        for (int Row=0;Row<int(UE_ARRAY_COUNT(Profile));++Row)
+        {
+            const FCourse& C=Profile[Row];
+            const FCourse& A=Profile[FMath::Max(0,Row-1)];
+            const FCourse& B=Profile[FMath::Min(int(UE_ARRAY_COUNT(Profile))-1,Row+1)];
+            for (int I=0;I<Segments;++I)
+            {
+                const double Angle=2.*UE_DOUBLE_PI*I/Segments;
+                const FVector Across(FMath::Cos(Angle),FMath::Sin(Angle),0.);
+                const FVector Along(-Across.Y,Across.X,0.);
+                const double Petal=12.*Angle+Phase;
+                const double Flute=FMath::Cos(Petal);
+                const double Wear=.27*FMath::Sin(7.*Angle+Phase)+.14*FMath::Cos(17.*Angle-Phase+C.Z*.27);
+                const double Radius=C.R+C.Relief*Flute+Wear;
+                const double Rise=(A.R-B.R+(A.Relief-B.Relief)*Flute)/(B.Z-A.Z);
+                auto& V=Sockets.ProcVertexBuffer.AddDefaulted_GetRef();
+                V.Position=At+Across*Radius+Up*(C.Z+Wear*.47);
+                V.Normal=(Across+Up*Rise+Along*(12.*C.Relief*FMath::Sin(Petal)/Radius)).GetSafeNormal();
+                V.Tangent.TangentX=FVector::VectorPlaneProject(Along,V.Normal).GetSafeNormal();
+                V.UV0=FVector2D(C.Edge,Seed);
+                V.Color=FColor::White;
+                Sockets.SectionLocalBox+=V.Position;
+                if (!Row) continue;
+                const int J=First+(Row-1)*Segments+I,K=First+(Row-1)*Segments+(I+1)%Segments;
+                Sockets.ProcIndexBuffer.Append({J,J+Segments,K,K,J+Segments,K+Segments});
+            }
+        }
+    };
+    auto Pillar=[&](FVector At,double H,double D,FQuat Q,bool Front=false)
     {
         Solid(At+Up*(H*.5),{D*1.26,D*1.26,H});
-        Post(At+Up*19,D*1.64,38,SlateTrim);
-        Post(At+Up*48,D*1.4,22,Chalk);
+        if (Front && Style.Xianchu && BankStone)
+        {
+            Post(At+Up*2.5,D*1.61,5.,SlateTrim);
+            CarveBase(At);
+            Post(At+Up*56.,D*1.18,6.,Chalk);
+        }
+        else
+        {
+            Post(At+Up*19,D*1.64,38,SlateTrim);
+            Post(At+Up*48,D*1.4,22,Chalk);
+        }
         Post(At+Up*((H+54)*.5),D,H-54,Cedar);
         for (double Z : {66.,H-46.})
         {
@@ -1694,7 +1750,7 @@ void ATempleWalk::Build()
             for (double T : {-1.,1.})
             {
                 for (double Y : {Inside,Outside})
-                    Pillar({X+Depth*T,Y*S,0},H,Theatre ? 97. : 78.,Turn(T>0 ? 0 : 180));
+                    Pillar({X+Depth*T,Y*S,0},H,Theatre ? 97. : 78.,Turn(T>0 ? 0 : 180),End && T<0.);
                 if (Theatre)
                     Pillar({X+Depth*T,S*(Inside+Outside)*.5,0},H,81,Turn(T>0 ? 0 : 180));
             }
@@ -1830,6 +1886,78 @@ void ATempleWalk::Build()
     Gate(-29300,false,false);
     Gate(-18800,true,false);
     Gate(-6530,false,true);
+    if (Style.Xianhuan)
+    {
+        auto* Bronze=LoadObject<UMaterialInterface>(nullptr,
+            TEXT("/Game/Tongxiu/M_TongxiuBronze.M_TongxiuBronze"),nullptr,LOAD_NoWarn);
+        auto* Lacquer=LoadObject<UMaterialInterface>(nullptr,
+            TEXT("/Game/Tongxiu/M_TongxiuLacquer.M_TongxiuLacquer"),nullptr,LOAD_NoWarn);
+        if (Bronze && Lacquer)
+        {
+            FOfferingTrim Trim;
+            Trim.Make();
+            auto* Hardware=NewObject<UProceduralMeshComponent>(this);
+            Hardware->SetupAttachment(RootComponent);
+            Hardware->SetMobility(EComponentMobility::Movable);
+            Hardware->SetRelativeTransform(FTransform(Base+FVector(-6530.,0.,0.)).GetRelativeTransform(Space));
+            Hardware->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Hardware->SetGenerateOverlapEvents(false);
+            Hardware->SetCanEverAffectNavigation(false);
+            Hardware->SetProcMeshSection(0,Trim.Bronze);
+            Hardware->SetMaterial(0,Bronze);
+            Hardware->SetProcMeshSection(1,Trim.Wood);
+            Hardware->SetMaterial(1,Lacquer);
+            Hardware->RegisterComponent();
+            Parts.Add(Hardware);
+#if !UE_BUILD_SHIPPING
+            int Invalid=0;
+            for (const auto* Section:{&Trim.Bronze,&Trim.Wood})
+            {
+                for (const auto& V:Section->ProcVertexBuffer)
+                {
+                    const FVector P=V.Position;
+                    if (P.ContainsNaN() || !V.Normal.IsNormalized() || !V.Tangent.TangentX.IsNormalized() ||
+                        P.X< -128. || P.X> -20. || FMath::Abs(P.Y)>1001. || P.Z<130. || P.Z>455.) ++Invalid;
+                }
+                for (uint32 Id:Section->ProcIndexBuffer)
+                    if (!Section->ProcVertexBuffer.IsValidIndex(Id)) ++Invalid;
+            }
+            UE_LOG(LogTemp,Display,TEXT("JC_XIANHUAN plates=%d studs=%d diamonds=%d bronze=%d timber=%d invalid=%d materials=%s,%s collision=%d"),
+                Trim.Rosettes,Trim.Studs,Trim.Diamonds,Trim.Bronze.ProcIndexBuffer.Num()/3,Trim.Wood.ProcIndexBuffer.Num()/3,
+                Invalid,*GetNameSafe(Hardware->GetMaterial(0)),*GetNameSafe(Hardware->GetMaterial(1)),
+                int(Hardware->GetCollisionEnabled()));
+#endif
+        }
+    }
+    if (Sockets.ProcVertexBuffer.Num())
+    {
+        auto* Bases=NewObject<UProceduralMeshComponent>(this);
+        Bases->SetupAttachment(RootComponent);
+        Bases->SetMobility(EComponentMobility::Movable);
+        Bases->SetRelativeTransform(FTransform(Base).GetRelativeTransform(Space));
+        Bases->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Bases->SetCanEverAffectNavigation(false);
+        Bases->SetGenerateOverlapEvents(false);
+        Bases->SetProcMeshSection(0,Sockets);
+        Bases->SetMaterial(0,BankStone);
+        Bases->RegisterComponent();
+        Parts.Add(Bases);
+#if !UE_BUILD_SHIPPING
+        int Invalid=0;
+        double Radius=0.;
+        for (const auto& V:Sockets.ProcVertexBuffer)
+        {
+            const FVector P=V.Position;
+            const double Y=FMath::Abs(P.Y);
+            const double R=FVector2D(P.X+6814.,Y-(Y<771. ? 482. : 1060.)).Size();
+            Radius=FMath::Max(Radius,R);
+            if (P.ContainsNaN() || !V.Normal.IsNormalized() || R<43. || R>64. || P.Z<3.5 || P.Z>56.5) ++Invalid;
+        }
+        UE_LOG(LogTemp,Display,TEXT("JC_XIANCHU bases=%d faces=%d radius=%.2f invalid=%d stone=%s collision=%d"),
+            Sockets.ProcVertexBuffer.Num()/1440,Sockets.ProcIndexBuffer.Num()/3,Radius,Invalid,
+            *GetNameSafe(Bases->GetMaterial(0)),int(Bases->GetCollisionEnabled()));
+#endif
+    }
     // The outer brass fillet follows the actual interaction radius. Lay the
     // lotus tips inside it, on a low stone bed just above the uneven pavers.
     if (Style.Huanwen && Inlay && PatinatedStone && Paved)

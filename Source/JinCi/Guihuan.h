@@ -3,7 +3,7 @@
 
 namespace JinCi::Guihuan
 {
-    enum class Leg { None, Axis, Ring, Lane, Lamp, Shore };
+    enum class Leg { None, Axis, Ring, Lane, Lamp, Shore, Window };
     struct Hint { Leg Path=Leg::None; int Key=-1; double Turn=0.,Travel=0.; };
 
     // Direction keys change at each 45-degree sector. While the camera
@@ -33,6 +33,30 @@ namespace JinCi::Guihuan
             return Hold>0. && (Path==Leg::Shore || Path==Leg::Lamp || (Returning && Path==Leg::Ring));
         }
     };
+
+    // Back out of the window recess before cutting across the line of
+    // columns. Outside that gap keep the existing approach from the lamps.
+    inline Hint FromWindow(double X,double Y,double Yaw,bool Rear=false)
+    {
+        const double Side=std::abs(Y);
+        if (X< -7350. || X> -6600. || Side<=350. || Side>950.) return {};
+        bool Out=X> -6950.;
+        bool Widen=false;
+        if (Out && X> -6915. && Side<590.)
+        {
+            if (!Rear) return {};
+            // At the back of a 98.28 cm square post keep the 35 cm capsule
+            // on the door side until its straight path to the ring is clear.
+            Out=X<=-6814.;
+            Widen=!Out && X< -6722. && Side>482.;
+        }
+        const double Aim=Widen ? Y : -Y;
+        const double Target=Out ? 180. : Aim<0. ? -90. : 90.;
+        const int Key=Guosun::Direction(Out ? -1. : 0.,Out ? 0. : Aim,Yaw);
+        const double Turn=std::remainder(Target-Yaw-45.*Key,360.);
+        const double Margin=Rear && X> -6915. && Side<590. ? 1. : 4.;
+        return {Out ? Leg::Lane : Widen ? Leg::Window : Leg::Axis,std::abs(Turn)<=Margin ? Key : -1,Turn};
+    }
 
     // Join the central avenue between the two pairs of stone lamps before
     // turning towards the ring. A diagonal shortcut clips the lamp at -7870.

@@ -6,7 +6,7 @@ import re
 import numpy as np
 from PIL import Image
 
-from check_playtest import inspect_shuyuan, inspect_tingjing, require
+from check_playtest import inspect_shuyuan, inspect_tingjing, inspect_xianchu, require
 from lushi_check import inspect
 from yuyin_check import read_capture_file
 
@@ -24,7 +24,7 @@ def beds(text,new):
         # lamp and fit the bed within the 9.98 m pillar-to-lamp interval.
         require(float(inside)>695 and float(lamp)>150 and 600<float(span)<998 and
                 100<float(height)<180,'road clearance or plants on side '+side)
-    count=2387504+inspect_shuyuan('stage',text)+inspect_tingjing('stage',text)
+    count=2387504+inspect_shuyuan('stage',text)+inspect_tingjing('stage',text)+inspect_xianchu('stage',text)
     require(f'JC_GARDEN_ZONE zone=walk batches=40 triangles={count} ready=1' in text,'walk budget')
 
 

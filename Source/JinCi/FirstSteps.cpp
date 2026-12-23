@@ -338,6 +338,14 @@ const TCHAR* ACourtRunner::YardHint(bool Detail) const
         // The old straight-ahead instruction points into the opposite yard
         // when the camera still faces across the avenue.
         if (PractisingOnReturn()) return TEXT("按 F 解除锁定，可继续前往第三渠");
+        if (JinCiGarden::Variant().Xianchu && !WalkIn->Visit.Active)
+        {
+            const auto Window=Guihuan::FromWindow(At.X,At.Y,GetControlRotation().Yaw,JinCiGarden::Variant().Xianhuan);
+            if (Window.Path==Guihuan::Leg::Window) return TEXT("先向侧窗移开几步，留出绕柱的位置");
+            if (Window.Path==Guihuan::Leg::Lane) return TEXT("从两根朱柱之间退回石道，再转向金环");
+            if (Window.Path==Guihuan::Leg::Axis && At.X> -6814.) return TEXT("沿门扇横移，越过内柱后退到金环");
+            if (Window.Path==Guihuan::Leg::Axis) return TEXT("沿柱前石道走到朱门中央的金环");
+        }
         if (JinCiGarden::Variant().Shixia && WalkIn->HasChannels() &&
             Shixia::Approach(At.X,FShequ::Centre(2)) && !WalkIn->Visit.Active)
         {
@@ -603,6 +611,19 @@ FString ACourtRunner::ApproachGoal() const
     if (WalkIn && JinCiGarden::Variant().Guihuan && !Pad.UsingPad && At.Z>=3660. && At.Z<=3750. &&
         GetCharacterMovement()->IsMovingOnGround())
     {
+        if (JinCiGarden::Variant().Xianchu && !WalkIn->Visit.Active)
+        {
+            const auto Window=Guihuan::FromWindow(At.X,At.Y,GetControlRotation().Yaw,JinCiGarden::Variant().Xianhuan);
+            if (Window.Path!=Guihuan::Leg::None)
+            {
+                const TCHAR* Aim=Window.Path==Guihuan::Leg::Lane ? TEXT("先退到柱前") :
+                    Window.Path==Guihuan::Leg::Window ? TEXT("移向侧窗") :
+                    At.X> -6814. ? TEXT("沿门绕过内柱") : TEXT("绕柱回金环");
+                if (Window.Key>=0) return FString::Printf(TEXT("%s  ·  按 %s"),Aim,Keys[Window.Key]);
+                return FString::Printf(TEXT("%s  ·  向%s转 %d°"),Aim,Window.Turn>0. ? TEXT("右") : TEXT("左"),
+                    FMath::RoundToInt32(FMath::Abs(Window.Turn)));
+            }
+        }
         const auto Route=Guihuan::Guide(At.X,At.Y,GetControlRotation().Yaw,River::Exit.X,
             JinCiGarden::Variant().Xianfang,At.Z-River::Exit.Z-90.,JinCiGarden::Variant().Shicong,
             JinCiGarden::Variant().Chijiao,JinCiGarden::Variant().Liyuan,JinCiGarden::Variant().Yehu,

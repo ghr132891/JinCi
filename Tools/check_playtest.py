@@ -339,6 +339,42 @@ def inspect_xianbian(name, text, active=True):
                 f'{name} 山门或水镜台匾额异常')
 
 
+def inspect_xianhuan(name,text,*,active=None):
+    count=text.count('JC_XIANHUAN ')
+    if active is None and not count:
+        return
+    if active is False:
+        require('-JinCiOldXianhuan' in text and not count,name+' hardware control')
+        return
+    stamp=('JC_XIANHUAN plates=2 studs=64 diamonds=14 bronze=18688 timber=600 invalid=0 '
+           'materials=M_TongxiuBronze,M_TongxiuLacquer collision=0')
+    require('-JinCiOldXianhuan' not in text and count and
+            text.count('JC_TEMPLE_WALK pieces=')==count==text.count(stamp),
+            name+' door fittings and upper lattice')
+
+
+def inspect_xianchu(name,text,*,active=None):
+    inspect_xianhuan(name,text)
+    found='JC_XIANCHU ' in text or 'JC_XIANCHU_FERN ' in text
+    if active is None and not found:
+        return 0
+    walks=text.count('JC_GARDEN_ZONE zone=walk ')
+    if active is False:
+        require(walks and '-JinCiOldXianchu' in text and not found,name+' pillar control')
+        return 0
+    bases=re.findall(r'JC_XIANCHU bases=4 faces=10944 radius=([\d.]+) invalid=0 stone=M_XiliBank collision=0\s*$',text,re.M)
+    # TempleWalk is rebuilt on re-entry. The garden zone stays resident.
+    builds=text.count('JC_TEMPLE_WALK pieces=')
+    require(walks and builds and '-JinCiOldXianchu' not in text and len(bases)==text.count('JC_XIANCHU ')==builds and
+            all(63.<=float(r)<64. for r in bases),name+' front bases or collision')
+    ferns=re.findall(r'JC_XIANCHU_FERN side=(-?1) tufts=3 faces=8310 extent=([\d.]+) high=([\d.]+) wall=([\d.]+) invalid=0\s*$',
+                     text,re.M)
+    require(len(ferns)==text.count('JC_XIANCHU_FERN ') and sorted(s for s,_,_,_ in ferns)==['-1']*walks+['1']*walks and
+            all(6635<float(e)<6700 and 22<float(h)<55 and 1<float(w)<15 for _,e,h,w in ferns),name+' window ferns')
+    # Only the ferns contribute to the walk batch. The limestone is a separate section.
+    return 2*8310
+
+
 def inspect_tingjing(name,text,*,active=None):
     marker='JC_TINGJING bank='
     if active is None and marker not in text:
@@ -661,7 +697,7 @@ def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, ol
         faces += inspect_qupan(name, text) + inspect_tingyu(name, text) + inspect_xingwan(name, text)
         faces += inspect_xinggen(name, text) + inspect_shicong(name, text) + inspect_chijiao(name, text)
         faces += inspect_liyuan(name, text) + inspect_yehu(name, text)
-        faces += inspect_shuyuan(name, text) + inspect_tingjing(name, text)
+        faces += inspect_shuyuan(name, text) + inspect_tingjing(name, text) + inspect_xianchu(name, text)
         geometry = {**geometry, "walk": (40, faces)}
     elif yanjie:
         require(taihen, f"{name} 缺少前置石缝地被")

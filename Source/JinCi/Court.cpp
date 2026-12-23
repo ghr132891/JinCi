@@ -9805,6 +9805,65 @@ void ACourtRunner::TakeProof(float Dt)
         }
         return;
     }
+    if (Stage==430 && FParse::Param(FCommandLine::Get(),TEXT("JinCiXianchuStudy")))
+    {
+        const int I=TestInput++-30;
+        if (I==-30)
+        {
+            ReturnToStart(true);
+            OpenApproach(false);
+        }
+        if (I<0 || I>=320) return;
+        const bool North=I>=160;
+        const int Step=I%160;
+        const bool Reverse=FParse::Param(FCommandLine::Get(),TEXT("JinCiXianchuReverse"));
+        const bool Rear=FParse::Param(FCommandLine::Get(),TEXT("JinCiXianhuanStudy"));
+        auto* PC=CastChecked<APlayerController>(Controller);
+        if (Step==0)
+        {
+            const FVector Start(-7450.,North ? 748. : -748.,3692.15);
+            const double Yaw=Reverse ? 180. : 0.;
+            SetActorLocationAndRotation(Start,FRotator(0,Yaw,0),false,nullptr,ETeleportType::TeleportPhysics);
+            GetCharacterMovement()->StopMovementImmediately();
+            PC->SetControlRotation(FRotator(Rear ? 4. : -19.,Yaw,0.));
+        }
+        Controls(*PC,Dt);
+        auto Tap=[&](FKey Key,int Down,int Release)
+        {
+            if (Step==Down || Step==Release)
+                PC->InputKey(FInputKeyEventArgs::CreateSimulated(Key,Step==Down ? IE_Pressed : IE_Released,Step==Down ? 1.f : 0.f));
+        };
+        Tap(Reverse ? EKeys::S : EKeys::W,6,46);
+        const FKey Inward=North!=Reverse ? EKeys::A : EKeys::D;
+        if (Rear)
+        {
+            Tap(Inward,61,78);
+            Tap(Inward,93,116);
+            Tap(Reverse ? EKeys::W : EKeys::S,118,134);
+        }
+        else
+        {
+            Tap(Reverse ? EKeys::W : EKeys::S,61,80);
+            Tap(Inward,93,128);
+        }
+        if (North) Tap(EKeys::E,140,141);
+        const auto P=GetActorLocation();
+        const FString Goal=WalkIn ? ApproachGoal() : TEXT("献殿");
+        const TCHAR* Tip=WalkIn ? YardHint(true) : nullptr;
+        UE_LOG(LogTemp,Display,TEXT("JC_XIANCHU_RUN i=%d x=%.2f y=%.2f z=%.2f yaw=%.1f walk=%d ready=%d goal=[%s] tip=[%s]"),
+            I,P.X,P.Y,P.Z,PC->GetControlRotation().Yaw,int(WalkIn!=nullptr),int(Nearby()==Action::ToCourt),*Goal,Tip ? Tip : TEXT(""));
+        if (FParse::Param(FCommandLine::Get(),TEXT("JinCiXianchuViews")) &&
+            (Step==4 || Step==19 || Step==32 || Step==52 || Step==76 || Step==88 || Step==108 || Step==131 ||
+             (Rear && (Step==99 || Step==117 || Step==137))))
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Xianchu")/
+                FString::Printf(TEXT("Foot_%03d.png"),I),false,false);
+        if (I==319)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_XIANCHU_END entered=%d"),int(!WalkIn && FVector::Dist2D(P,River::Home)<60.));
+            if (!FParse::Param(FCommandLine::Get(),TEXT("csvGpuStats"))) FPlatformMisc::RequestExit(false);
+        }
+        return;
+    }
     if (Stage==430 && FParse::Param(FCommandLine::Get(),TEXT("JinCiXianfangEdge")))
     {
         const int I=TestInput++-30;

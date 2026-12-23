@@ -3120,6 +3120,57 @@ namespace JinCiGarden
             }
         }
 
+        // Window recesses behind the front colonnade. Leave the line of
+        // sight to the ring and the path between the two pillars open.
+        void WindowFerns(double Sign)
+        {
+            TGuardValue<FRandomStream> Restore(Seed,FRandomStream(Sign>0. ? 31724 : 31781));
+#if !UE_BUILD_SHIPPING
+            const int Start[]={Layer[Ground].Section.ProcVertexBuffer.Num(),Layer[Grove].Section.ProcVertexBuffer.Num()};
+            const int Before=Layer[Ground].Section.ProcIndexBuffer.Num()+Layer[Grove].Section.ProcIndexBuffer.Num();
+#endif
+            const FVector Along(0.,Sign,0.);
+            // Gather two crowns at a wet joint and leave a long stretch
+            // of bare paving before the third. Stagger the two sides.
+            struct FSite { double South,North,Depth,Reach; };
+            constexpr FSite Sites[]={{572.,962.,44.,39.},{634.,890.,25.,23.},{898.,655.,49.,46.}};
+            for (const auto& Site:Sites)
+            {
+                const FVector Root(-6585.5-Site.Depth,Sign*(Sign>0. ? Site.North : Site.South),1.35);
+                MossCushion(Root,Along,Site.Reach*.74,3.1);
+                LampFern(Root+Up*1.3,Site.Reach,Pick(0.,Turn));
+                const FVector Heel(-6598.5,Root.Y+Pick(-11.,11.),1.3);
+                MossCushion((Root+Heel)*.5,FVector::ForwardVector,Site.Depth*.54,2.6);
+                for (double S:{-1.,1.})
+                {
+                    const FVector Edge=Heel+Along*(S*Pick(19.,35.));
+                    MossCushion(Edge,Along,Pick(14.,19.),2.3);
+                    Stone(Edge-FVector(Pick(9.,14.),0.,0.),Pick(4.,9.),.67,Pick(2.4,5.));
+                    if (S*Sign>0.) Tuft(Edge-FVector(7.,0.,0.),Pick(18.,29.),false,true);
+                }
+            }
+#if !UE_BUILD_SHIPPING
+            double Near=0.,High=0.,Wall=-7000.;
+            int Bad=0;
+            for (int Id:{Ground,Grove})
+            {
+                const auto& V=Layer[Id].Section.ProcVertexBuffer;
+                for (int I=Start[Id];I<V.Num();++I)
+                {
+                    const FVector P=V[I].Position;
+                    Near=FMath::Max(Near,-P.X);
+                    Wall=FMath::Max(Wall,P.X);
+                    High=FMath::Max(High,P.Z);
+                    if (P.ContainsNaN() || !V[I].Normal.IsNormalized() || P.X< -6700. || P.X> -6578. ||
+                        P.Y*Sign<495. || P.Y*Sign>1055.) ++Bad;
+                }
+            }
+            const int Tris=(Layer[Ground].Section.ProcIndexBuffer.Num()+Layer[Grove].Section.ProcIndexBuffer.Num()-Before)/3;
+            UE_LOG(LogTemp,Display,TEXT("JC_XIANCHU_FERN side=%d tufts=3 faces=%d extent=%.1f high=%.1f wall=%.2f invalid=%d"),
+                Sign>0. ? 1 : -1,Tris,Near,High,-6578.-Wall,Bad);
+#endif
+        }
+
         // Plant just inside the inner coping. The water shader reads the
         // same paired sites in world centimetres (X, absolute Y, height).
         void LaneRushes(double Sign)
@@ -7101,6 +7152,7 @@ namespace JinCiGarden
             if (Variant().Shicong) Lane.GateIslands(S);
             if (Variant().Chijiao) Lane.PondEnd(S);
             if (Variant().Tingjing) Lane.LaneRushes(S);
+            if (Variant().Xianchu) Lane.WindowFerns(S);
         }
         else if (Slot==6 || Slot==7)
         {

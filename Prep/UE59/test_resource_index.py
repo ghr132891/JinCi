@@ -39,6 +39,8 @@ class IndexTest(unittest.TestCase):
             ("第一渠墨痕", "quchi_water.py"), ("绕开渠尺", "FirstSteps.cpp"),
             ("第二渠墨痕", "M_YingquWater.uasset"), ("两渠间回中", "Shequ.h"),
             ("西池蒲草", "GardenLife.cpp"), ("西池绕灯", "Shequ.h"),
+            ("门环铜饰", "Xianhuan.h"), ("内柱背面", "xianchu_check.py"),
+            ("窗下苔蕨", "GardenLife.cpp"), ("绕柱入殿", "xianchu_check.py"),
             ("铜嵌莲纹", "TempleWalk.cpp"), ("金环误提示", "huanwen_check.py"),
             ("长池内岸", "tingjing_water.py"), ("两院岔路", "tingjing_check.py"),
             ("苔粒接缝", "test_shuyuan.py"), ("石灯后停顿", "taiyin_check.py"),

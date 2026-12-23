@@ -8,6 +8,52 @@
 | `/Game/Prelude/SM_Rubbing` | 54.87 × 91.72 × 86 | 9,926 | 4 |
 | `/Game/Prelude/SM_Cypress` | 987.50 × 881.05 × 1600 | 6,984 | 2 |
 
+## 1.311 献环 · 门环与上窗菱格
+
+从山门沿中轴走近献殿，在两盏灯之间看朱门，或从左右窗边绕到内柱后面。[门扇](../Tools/jinci_art.py)和其他场景共用，献殿沿用原网格、材质和碰撞。[局部铜饰](../Source/JinCi/Xianhuan.h)按门扇的安装位置生成两块八瓣底盘和 64 个门钉底座，避开盘内的门钉。原门环的开口处加上连续圆截面铜圈，顶部用深色环箍收口，下缘稍亮。两侧上窗增加十四个菱格，棱边削角，木条从原有竖棂前凸出。颜色分别复用铜锈和木漆材质，细节为游戏设计，未按晋祠原物实测复原。
+
+[献殿入口](../Source/JinCi/TempleWalk.cpp)将两类装饰放进一个组件的两个网格段。铜件 18,688 个三角形，木格 600 个。不增加碰撞或导航障碍。材质不可用时保留原门扇。原有地面金环仍然控制进殿，门上的铜环只作装饰。
+
+[绕柱指引](../Source/JinCi/Guihuan.h)根据玩家和方柱的相对位置选路。在柱子靠门的一侧，沿门扇横移到朱门中央。贴近柱角而不能直接横移时，先向侧窗让开。已在柱前则先退回石道。目标栏和下方说明采用同一判断，适配键鼠镜头方向。保持回访时的既有引导。
+
+### 献环复测
+
+在 UE 5.9 Mac Development 的精细地图运行。关闭其他编辑器实例，使用未占用的目录标签。回放沿用[献础](#献础复测)的隔离目录和检查器，参数 `--xianhuan` 选择沿门路线。开发开关 `-JinCiOldXianhuan` 可关闭本轮铜饰、格扇和柱背提示。
+
+```sh
+bash Tools/jinci.sh build
+for mode in keys views timing; do
+    label="Latch01-$mode"
+    bash Tools/xianchu_study.sh --xianhuan "$label" "$mode" || break
+    python3 -B Tools/xianchu_check.py "Saved/Xianhuan/$label" "$mode" --xianhuan || break
+done
+```
+
+南北两侧各设置一次起点。走到窗前，移到内柱后停步，继续沿门扇横移，最后后退进入金环。北侧按 E 入殿。keys 核对正反镜头、方向、每步柱距与入殿落点。views 核对两侧各 11 个游玩视角。timing 不截图，按旧、新、新、旧比较相机、帧耗时和 GPU 耗时。另用[离线测试](../Prep/UE59/test_guihuan.cpp)逐点检查绕柱提示。核对通过后每个机位只留新版。
+
+## 1.310 献础 · 窗下苔蕨与柱座
+
+从两院岔路走近献殿，观察朱门前的四根朱柱。原有石座的两段圆柱改作下沿与上承石。[柱座截面](../Source/JinCi/TempleWalk.cpp)按二十层轮廓、每层七十二个采样点连接，在石腹做十二道浅起伏，错开四根柱子的磨损位置。下沿内收、石边变暗，靠近铺地时沿用既有石灰岩投影、苔色和接缝遮蔽。四根柱子合用一段 10,944 个三角形的网格，沿用原碰撞体。缺少石材时仍可使用旧柱础。该造型服务于游戏中的献殿入口，未按实测尺寸复原古建。
+
+[窗下植被](../Source/JinCi/GardenLife.cpp)各有三丛蕨叶，两丛靠近，一丛疏开。石缝里的细草、碎石和薄苔从窗根向铺地延伸。两侧共增加 16,620 个三角形，步行区合计 2,419,932 个，仍为 40 批。种植表使用独立随机种子。验收时分别核对两侧最靠墙的顶点、向外延伸的距离和植被高度。
+
+玩家从两柱之间走到侧窗后，[回程引导](../Source/JinCi/Guihuan.h)先引导玩家退出柱列，再横移到金环。镜头斜向偏差超过 4 度时给出转向角度。上下两处[键鼠提示](../Source/JinCi/FirstSteps.cpp)使用同一段路径判断。回访和出现交互提示时仍按原规则处理。
+
+### 献础复测
+
+UE 5.9 Mac Development，精细地图 `L_JinCi_Detail`。关闭其他编辑器后从工程根目录执行。检查器使用 NumPy 和 Pillow。每次用新的标签，复测输出在 `Saved/Xianchu/标签`。开发开关 `-JinCiOldXianchu` 可恢复原有直筒石座并关闭本轮植被和绕柱提示。
+
+```sh
+bash Tools/jinci.sh build
+for mode in keys views timing; do
+    label="Bay01-$mode"
+    bash Tools/xianchu_study.sh "$label" "$mode" || break
+    python3 -B Tools/xianchu_check.py "Saved/Xianchu/$label" "$mode" || break
+done
+```
+
+[回放](../Source/JinCi/Court.cpp)分别设置南、北窗起点，模拟向窗靠近、停步、退回柱前、横移回到金环。在北窗路线最后按 E 入殿。keys 比较旧版、新版和反向镜头，views 核对 16 个实机画面，timing 在不截图时按旧、新、新、旧采样。另按[环纹](#环纹复测)复核斜走和退回，按[汀径](Surfaces.md#汀径复测)从山门连续行至献殿前。比对通过后保留各路线最后一版画面。
+
 ## 1.309 环纹 · 献殿门前的金环
 
 从长池尽头往朱门走。金色内环保留原来的旋转效果，[外圈](../Source/JinCi/TempleWalk.cpp)用文金的石材、黄铜嵌线铺出二十四瓣莲纹。石圈最外缘与[入殿判定](../Source/JinCi/RiverNotes.h)共用 265 厘米半径，铜线内收以避开石边倒角。高度从地面基准以上 0.7 至 2.52 厘米，避开铺砖面。两段网格共 2,688 个三角形，不参与碰撞、寻路与投影。这是游戏中的路标，未按实物复原门前纹样。
