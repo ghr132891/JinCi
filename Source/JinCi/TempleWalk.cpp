@@ -1255,7 +1255,9 @@ void ATempleWalk::Build()
     if (Style.Shilu && Style.Taigen && CourtMaterial)
     {
         // The copy retains Taigen's ground mask and all three limestone samples.
-        auto* Flags=LoadObject<UMaterialInterface>(nullptr,
+        auto* Flags=Style.Jieyin ? LoadObject<UMaterialInterface>(nullptr,
+            TEXT("/Game/Jieyin/M_JieyinCourt.M_JieyinCourt"),nullptr,LOAD_NoWarn) : nullptr;
+        if (!Flags) Flags=LoadObject<UMaterialInterface>(nullptr,
             TEXT("/Game/Shilu/M_ShiluCourt.M_ShiluCourt"),nullptr,LOAD_NoWarn);
         if (Flags) CourtMaterial=Flags;
     }

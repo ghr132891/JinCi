@@ -363,7 +363,8 @@ private:
     UPROPERTY()
     TObjectPtr<class ARafterGallery> Gallery;
     JinCi::Canopy Crown;
-    float WindSeconds=0;
+    float WindSeconds=0,PaintBudget=0;
+    int PaintCursor=0;
     FVector LastBoard=FVector::ZeroVector;
     float WeightTime=-1, LoftTimer=0;
     int LoftStage=0;

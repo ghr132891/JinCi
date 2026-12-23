@@ -2,7 +2,7 @@
 Regenerate after moving a lamp, pier, pool or tree in TempleWalk / RiverNotes.
 No image inputs or artist assets are overwritten.
 """
-from math import floor, hypot
+from math import floor, hypot, sin, tau
 from pathlib import Path
 from struct import pack
 from zlib import compress, crc32
@@ -12,7 +12,23 @@ X0, Y0, W, H = -32100, -8800, 26400, 17600
 OUT = Path(__file__).resolve().parents[1]/'Saved/Qingjie/T_QingjieGround.png'
 
 
-def generate(*,taigen=False):
+def gate_mounds():
+    """Mirror the first FRandomStream draw of each GateIslands bed in GardenLife.cpp."""
+    for bank in (-1,1):
+        for east in (0,1):
+            seed=(41137 if bank>0 else 74099)+577*east
+            phase=(((196314165*seed+907633515) & 0xffffffff)>>9)*(tau/8388608)
+            span=(433 if bank>0 else 368) if east else (310 if bank>0 else 352)
+            for j in range(5):
+                u=j*.25
+                x=-8610+span*u if east else -9890-span*u
+                bend=(-128 if east else 89)*u+54*sin(phase+4.3*u)
+                y=bank*((1720 if east else 1020)+bend)
+                yield bank,east,j,x,y,1-.38*u*u
+
+
+def generate(*,taigen=False,jieyin=False,dest=None):
+    taigen=taigen or jieyin
     mask = bytearray(b'\0\0\0\xff') * (N*N)
     counts = {}
 
@@ -90,6 +106,13 @@ def generate(*,taigen=False):
         for x in (-17650,-7650):
             footprint('wall',x,5475*s,44,2975,117,gain=.77)
 
+    if jieyin:
+        # R shades the buried edges, G spreads water over neighbouring joints.
+        # Keep the B channel for existing tree and roof shelter.
+        for bank,east,j,x,y,size in gate_mounds():
+            footprint('bed',x,y,82*size,82*size,56*size,0,.88,True)
+            footprint('runoff',x,y,87*size,87*size,112*size,1,.72,True)
+
     def at(x,y,c):
         return mask[4*(int((y-Y0)*N/H)*N+int((x-X0)*N/W))+c]
     assert counts['lamp']==51 and counts['pool']==9 and counts['root']==20 and counts['pier']==44, counts
@@ -102,7 +125,17 @@ def generate(*,taigen=False):
     rows = b''.join(b'\0'+mask[j:j+4*N] for j in range(0,len(mask),4*N))
     out = (bytes.fromhex('89504e470d0a1a0a')+block(b'IHDR',pack('>IIBBBBB',N,N,8,6,0,0,0))+
            block(b'IDAT',compress(rows,8))+block(b'IEND',b''))
-    dest=OUT.parents[1]/'Taigen/T_TaigenGround.png' if taigen else OUT
+    if dest is None:
+        if jieyin:
+            dest=OUT.parents[1]/'Jieyin/Source/T_JieyinGround.png'
+        else:
+            dest=OUT.parents[1]/'Taigen/T_TaigenGround.png' if taigen else OUT
+    if jieyin:
+        assert counts['bed']==counts['runoff']==20
+        for _,_,_,x,y,_ in gate_mounds():
+            assert at(x,y,0)>=220 and at(x,y,1)>=180
+        for y in (-1640,-1080,0,1080,1640):
+            assert at(-9167,y,0)==at(-9167,y,1)==0
     if taigen:
         for old,new,y in [(-26215,-26027,-1855),(-10291,-10080,-6832)]:
             assert at(new,y,0)>210 and at(old,y,0)<180
@@ -113,4 +146,4 @@ def generate(*,taigen=False):
 
 if __name__=='__main__':
     import sys
-    generate(taigen='--taigen' in sys.argv)
+    generate(taigen='--taigen' in sys.argv,jieyin='--jieyin' in sys.argv)

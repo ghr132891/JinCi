@@ -5180,6 +5180,11 @@ namespace JinCiGarden
                     const double Size=1.-.38*U*U;
                     const double Bend=(East ? -128. : 89.)*U+54.*FMath::Sin(Phase+4.3*U);
                     const FVector P=Centre+Along*(Span*U)+Across*Bend;
+#if !UE_BUILD_SHIPPING
+                    if (Variant().Jieyin)
+                        UE_LOG(LogTemp,Display,TEXT("JC_JIEYIN bank=%d east=%d mound=%d x=%.2f y=%.2f"),
+                            North ? 1 : -1,int(East),J,P.X,P.Y);
+#endif
                     Beds[SideId][J]=Layer[Ground].Section.ProcVertexBuffer.Num();
                     const double Extent=Variant().Liyuan ? .88*Size : Size;
                     ApronSoil(Seed,P,124.*Extent,104.*Extent,11.*Size,Dye(J%2 ? 0x49452C : 0x535235));

@@ -23,9 +23,9 @@ namespace JinCi::Guihuan
             Started=true;
         }
 
-        bool Changing(Leg Path) const
+        bool Changing(Leg Path,bool FromGate=false) const
         {
-            return Hold>0. && (Path==Leg::Shore || Path==Leg::Lamp);
+            return Hold>0. && (Path==Leg::Shore || Path==Leg::Lamp || (FromGate && Path==Leg::Ring));
         }
     };
 

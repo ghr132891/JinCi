@@ -197,9 +197,22 @@ def inspect_baiyi(name, text, *, active=True):
             f'{name} 东池四株大柏材质、网格层级或碰撞异常')
 
 
-def inspect_shilu(name, text, *, active=True):
+def inspect_shilu(name, text, *, active=True, beds=False):
     walks = text.count('JC_TEMPLE_WALK pieces=')
     material = 'M_ShiluCourt' if active else 'M_QingjieCourt'
+    if beds:
+        from qingjie_mask import gate_mounds
+        material = 'M_JieyinCourt'
+        runs = text.count('JC_GARDEN_ZONE zone=walk ')
+        markers = re.findall(r'JC_JIEYIN bank=(-?1) east=(\d) mound=(\d) x=([-.\d]+) y=([-.\d]+)',text)
+        require(active and runs and '-JinCiOldJieyin' not in text and
+                len(markers)==text.count('JC_JIEYIN ')==20*runs, f'{name} 阶荫根床数量或开关异常')
+        for bank,east,j,x,y,_ in gate_mounds():
+            require(sum((int(b),int(e),int(i))==(bank,east,j) and
+                        abs(float(px)-x)<.03 and abs(float(py)-y)<.03 for b,e,i,px,py in markers)==runs,
+                    f'{name} 阶荫根床位置偏离遮罩 {bank} {east} {j}')
+    else:
+        require('JC_JIEYIN ' not in text, f'{name} 地坪对照组不一致')
     require(walks and ('-JinCiOldShilu' in text) != active and
             text.count('JC_SHILU court=') == walks == text.count('JC_TAIGEN_ANCHORS materials=3') and
             re.findall(r'JC_SHILU court=(\w+) count=6 bound=1\s*$', text, re.M) == [material]*walks,
@@ -1074,6 +1087,62 @@ def inspect_log(name, *markers, zones=("walk", "court")):
     return text
 
 
+def inspect_dancai(text):
+    """Check the full proof route from the lower chamber to the loft."""
+    samples = list(re.finditer(
+        r'JC_DANCAI materials=(\d+) missing=(\d+) busy=(\d+) requested=(\d+) ms=([\d.]+) frame=(\d+)', text))
+    release = re.search(r'JC_DANCAI_RELEASE pending=(\d+) waited=([\d.]+) delta=([\d.]+) entry=(\d)', text)
+    require(len(samples) >= 2 and release is not None, "缺少入廊前后的材质状态")
+    *batch, door = samples
+    warm = batch[0]
+    require(all(int(row[4]) <= min(1, int(row[2])) for row in batch)
+            and all(int(a[6]) < int(b[6]) for a,b in zip(batch,batch[1:])),
+            "入廊前同一帧请求了多个材质")
+    total = sum(int(row[4]) for row in batch)
+    peak = max(float(row[5]) for row in batch)
+    require(warm.start() < door.start() < text.find("JC_RAFTERS ready=1") < release.start()
+            < text.find("JC_LOFT_VIEW "), "梁廊加载和预警顺序错误")
+    require(int(door[1]) >= 16 and int(door[3]) == 0,
+            "未能检查完整的斗拱、栏板和藻井材质")
+    require(int(release[1]) == 0 and float(release[2]) <= 1.5 and int(release[4]) == 1,
+            "入廊材质仍在等待或机位已离开入口")
+    print(f"梁廊预备 {total}，请求帧峰值 {peak} 毫秒，入场待编译 {door[2]}，预警等待 {release[2]} 秒")
+
+
+def inspect_gate_paint(folder):
+    # The first camera can still have placeholder materials during a cold
+    # shader build. Read the two door leaves below the HUD, not the sunlit roof.
+    from PIL import Image
+    with Image.open(folder / "JinCi_Start.png") as image:
+        require(image.size == (1400, 850), "鱼沼入场机位尺寸不匹配")
+        counts = []
+        for x in (15, 1110):
+            patch = image.crop((x,160,x+260,440)).convert("RGB")
+            counts.append(sum(n for n, rgb in patch.getcolors(260*280) if max(rgb)-min(rgb)>30))
+        require(min(counts)>8000, f"鱼沼门扇仍有占位材质，左右像素数 {counts}")
+        print(f"鱼沼门扇 {counts}")
+
+
+def inspect_loft_paint(folder):
+    """Reject a valid PNG captured while the loft still shows grey fallback materials."""
+    from PIL import Image
+
+    # Fixed 1400 x 850 proof cameras. Sample both sides away from the HUD,
+    # puppet and lantern cores. Keep the standard scene checks Pillow-free.
+    for name, top, left, right, minimum in (
+            ("Rafters", 185, 25, 1020, 2200),
+            ("Rain", 480, 45, 970, 1500)):
+        with Image.open(folder / f"JinCi_{name}.png") as image:
+            require(image.size == (1400, 850), f"{name} 机位尺寸不匹配")
+            counts = []
+            for x in (left, right):
+                patch = image.crop((x, top, x+355, top+145)).convert("RGB")
+                counts.append(sum(n for n, (r, g, b) in patch.getcolors(355*145)
+                                  if g-r > 15 and b-r > 10 and g > 48))
+            require(min(counts) >= minimum, f"{name} 梁廊彩绘不完整，左右像素数 {counts}")
+            print(f"{name} 梁廊彩绘 {counts}")
+
+
 def inspect_frame(name, started, size=(1400, 850)):
     path = PROOF / f"{name}.png"
     require(path.stat().st_mtime_ns > started, f"{name} 为旧截图")
@@ -1694,7 +1763,7 @@ def main(*, scene_only=False, yinlin=False):
         inspect_shuguang(name, log)
         require(inspect_baiwan(name, log) == 44148, f"{name} 缺少西池柏下植被")
         require(inspect_tinglu(name, log) == 46674, f"{name} 缺少东池树下植被")
-        inspect_shilu(name, log)
+        inspect_shilu(name, log, beds=True)
         inspect_baiyi(name, log)
         inspect_shixia(name, log)
         inspect_mohui(name, log)
@@ -1828,9 +1897,15 @@ def main(*, scene_only=False, yinlin=False):
 if __name__ == "__main__":
     if sys.argv[1:] == ["--portraits"]:
         portraits()
-    elif sys.argv[1:] in (["--scene"],["--scene","--yinlin"]):
+    elif sys.argv[1:] in (["--scene"],["--scene","--yinlin"],["--scene","--paint"]):
+        if "--paint" in sys.argv:
+            inspect_gate_paint(PROOF)
+            inspect_loft_paint(PROOF)
+            log = (PROOF/"proof.txt").read_text(errors="replace")
+            if "-JinCiOldDancai" not in log:
+                inspect_dancai(log)
         main(scene_only=True,yinlin="--yinlin" in sys.argv)
     elif not sys.argv[1:]:
         main()
     else:
-        raise SystemExit("Usage: python3 Tools/check_playtest.py [--portraits|--scene [--yinlin]]")
+        raise SystemExit("Usage: python3 Tools/check_playtest.py [--portraits|--scene [--yinlin|--paint]]")

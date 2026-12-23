@@ -49,7 +49,10 @@ def replay(base, name):
                 all('前往金环' in g and f'按 {key} ' in g for g in goals[330:441]) and
                 all('按 E' not in g for g in goals[197:441]) and
                 all('按 E 入献殿' in g for g in goals[441:471]), 'wrong turn or premature E')
-        if not side:
+        if not side and '-JinCiJieyinStudy' in text and '-JinCiOldJieyin' not in text:
+            require(all(g=='前往金环' for g in goals[307:325]) and '按 W ' in goals[330],
+                    'key flicker or missing handoff after gate turn')
+        elif not side:
             require('转' in goals[307] and ('W+D' if north else 'W+A') in goals[314], 'mid-turn guidance')
         for a, b in ((197, 282), (350, 441)):
             dist = [float(g.split()[-2]) for g in goals[a:b]]

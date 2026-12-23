@@ -21,6 +21,7 @@ class ARafterGallery : public AActor
 public:
     ARafterGallery();
     void Build();
+    int PendingPaint(bool Prepare,int* Cursor=nullptr) const;
     void Refresh(const JinCi::Canopy& C,float Time,float FallTime);
     bool Ready() const;
     void ViewThroughWings(FVector Focus);

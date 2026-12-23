@@ -265,6 +265,13 @@
 | 柏翳 东池大柏 鳞叶受光 | 查东段四株大柏的内外受光和远处翼缘 | `Art/GardenLife.md#1.273 柏翳 · 东池大柏与回响练习` `Tools/baiyi_spray.py` `Content/Baiyi/M_BaiyiSpray.uasset` | 内部 |
 | 纸偶漏接 回响暂停 重新锁定 | 核对解除练习、休整与重新合环 | `Source/JinCi/Prologue.h` `Source/JinCi/Court.cpp` `Prep/UE59/test_prologue.cpp` | 内部 |
 | 柏翳复测 东池仰看 | 复测两岸大柏与纸偶重试路线 | `Tools/quanan_study.sh` `Tools/baiyi_check.py` `Art/GardenLife.md#柏翳复测` | 内部 |
+| 阶荫 根床接触阴影 院门铺地 | 核对四处根床分布、土丘中心与遮罩 | `Art/Surfaces.md#1.293 阶荫 · 院门铺地与金环指引` `Tools/qingjie_mask.py` `Source/JinCi/GardenLife.cpp` | 内部 |
+| 阶荫导入 地坪湿痕 | 核对新遮罩、地坪采样和导入 | `Tools/jieyin_import.py` `Content/Jieyin/M_JieyinCourt.uasset` `Content/Jieyin/T_JieyinGround.uasset` | 内部 |
+| 金环转身 侧院回望 | 检查转身时的金环方向提示和按键恢复 | `Source/JinCi/FirstSteps.cpp` `Source/JinCi/Guihuan.h` `Tools/guihuan_check.py` | 内部 |
+| 丹彩 入廊材质 首轮预警 | 复查构件材质的后台请求、检测时机和首次落雨 | `Art/Rafters.md#1.294 丹彩 · 入廊彩绘与首轮预警` `Source/JinCi/RafterGallery.cpp` `Source/JinCi/HighRoute.cpp` | 内部 |
+| 丹彩复测 门扇灰格 | 对照异步启动的首个机位、梁廊彩绘及有界等待 | `Art/Rafters.md#丹彩复测` `Tools/check_playtest.py` `Prep/UE59/test_liangyin.cpp` | 内部 |
+| 梁廊彩绘 灰格占位 | 核对梁廊入场和落雨时两侧彩绘是否已经载入 | `Tools/check_playtest.py` `Art/Surfaces.md#阶荫复测` | 内部 |
+| 阶荫复测 地坪绑定 | 实测院门回程、灯后石板和转向提示 | `Tools/quanan_study.sh` `Tools/chijiao_check.py` `Art/Surfaces.md#阶荫复测` | 内部 |
 | 石露 侧道石面 铺石高光 | 查庭院地坪的粗糙度、石缝破边和树根遮罩 | `Art/Surfaces.md#1.272 石露 · 侧道石面与池边反光` `Tools/shilu_court.py` `Content/Shilu/M_ShiluCourt.uasset` | 内部 |
 | 纸偶施印 试印气力 练习后返程 | 复核锁定距离、超距气力、闪避后侧移返回第三渠 | `Source/JinCi/FirstSteps.cpp` `Source/JinCi/Xianbian.h` `Prep/UE59/test_shilu.cpp` | 内部 |
 | 石露复测 试印复测 | 回放两岸石材、超距施印、回响闪避及第三渠交接 | `Tools/quanan_study.sh` `Tools/shilu_check.py` `Art/Surfaces.md#石露复测` | 内部 |

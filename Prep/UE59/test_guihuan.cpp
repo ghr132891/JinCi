@@ -211,11 +211,12 @@ int main()
             View.Observe(-179.8+180.*N*Dt,Dt);
             assert(View.Changing(Leg::Lamp) && View.Changing(Leg::Shore));
             assert(!View.Changing(Leg::Ring) && !View.Changing(Leg::Axis));
+            assert(View.Changing(Leg::Ring,true) && !View.Changing(Leg::Axis,true));
         }
         for (int N=0;N<Fps/10;++N) View.Observe(.2,Dt);
         assert(!View.Changing(Leg::Lamp));
         View.Observe(174.,.5);
-        assert(!View.Changing(Leg::Lamp));
+        assert(!View.Changing(Leg::Lamp) && !View.Changing(Leg::Ring,true));
     }
     int Shores=0;
     for (int Bank : {-1,1})

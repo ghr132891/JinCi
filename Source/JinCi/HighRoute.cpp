@@ -1,5 +1,7 @@
 #include "Court.h"
 #include "RafterGallery.h"
+#include "Liangyin.h"
+#include "GardenEdition.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Engine/World.h"
@@ -32,6 +34,14 @@ void ACourtRunner::OpenLoft()
     Gallery=GetWorld()->SpawnActor<ARafterGallery>();
     if (!Gallery) return;
     BackFromLoft=false;
+    PaintBudget=0.f;
+#if WITH_EDITOR
+    if (JinCiGarden::Variant().Dancai && FApp::CanEverRender())
+    {
+        Gallery->PendingPaint(true);
+        PaintBudget=1.5f;
+    }
+#endif
     Gallery->Build();
     Crown.Reset();
     WindSeconds=0;
@@ -93,6 +103,17 @@ void ACourtRunner::LoftStep(float Dt)
         else if (I.Y<3290 || I.Y>4610) LastBoard={I.X,I.Y<3290 ? 3100. : 4800.,4600};
     }
     WindSeconds=0;
+    if (PaintBudget>0.f)
+    {
+        const int Pending=Gallery->PendingPaint(false);
+        const bool Entry=I.Grounded && !I.Holding && FMath::Abs(I.X-1800)<180 &&
+            FMath::Abs(I.Y-3950)<300 && FMath::Abs(I.Z-4600)<30;
+        const float Remaining=PaintBudget;
+        Dt=Liangyin::EntryDelta(PaintBudget,Dt,Pending>0,Entry);
+        if (PaintBudget>0.f) return;
+        UE_LOG(LogTemp,Display,TEXT("JC_DANCAI_RELEASE pending=%d waited=%.3f delta=%.3f entry=%d"),
+            Pending,1.5f-Remaining,Dt,int(Entry));
+    }
     const bool Fall=I.Z<4340;
     if (Fall)
     {

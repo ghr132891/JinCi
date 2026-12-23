@@ -157,6 +157,49 @@ ARafterGallery::ARafterGallery()
     }
 }
 
+int ARafterGallery::PendingPaint(bool Prepare,int* Cursor) const
+{
+#if WITH_EDITOR
+    if (!FApp::CanEverRender() || IsRunningCommandlet()) return 0;
+    const double Start=FPlatformTime::Seconds();
+    int Pending=0,Busy=0,Requests=0;
+    TSet<UMaterialInterface*> Seen;
+    // These slots carry the well, shutters, painted brackets and gallery deck.
+    // Reading static material slots on a compiling mesh can block the game thread.
+    for (int I=Rafter::Enclosure; I<Shapes.Num(); ++I)
+    {
+        const auto* Shape=Shapes[I].Get();
+        if (!Shape) continue;
+        if (Shape->IsCompiling()) { ++Busy; continue; }
+        for (const auto& Slot : Shape->GetStaticMaterials())
+        {
+            auto* Mat=Slot.MaterialInterface.Get();
+            if (!Mat || Seen.Contains(Mat)) continue;
+            Seen.Add(Mat);
+            if (Mat->IsComplete()) continue;
+            ++Pending;
+            // Walk the stable slot order once in the approach. Submit at most
+            // one warmup per tick. The door check does not use the cursor,
+            // so it also covers a mesh which was still compiling on approach.
+            if (Cursor && (Requests || Seen.Num()<=*Cursor)) continue;
+            if (Prepare && !Mat->IsCompiling())
+            {
+                Mat->CacheShaders(EMaterialShaderPrecompileMode::Background);
+                if (Cursor) *Cursor=Seen.Num();
+                ++Requests;
+            }
+        }
+    }
+    if (Cursor && !Requests) *Cursor=INDEX_NONE;
+    if (Prepare)
+        UE_LOG(LogTemp,Display,TEXT("JC_DANCAI materials=%d missing=%d busy=%d requested=%d ms=%.3f frame=%llu"),
+            Seen.Num(),Pending,Busy,Requests,(FPlatformTime::Seconds()-Start)*1000.,GFrameCounter);
+    return Pending+Busy;
+#else
+    return 0;
+#endif
+}
+
 void ARafterGallery::Build()
 {
     using namespace Rafter;

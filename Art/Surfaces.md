@@ -2,6 +2,58 @@
 
 打开 `/Game/Maps/L_JinCi_Surface`。在内容浏览器的 `Courtyard` 下查看 Geometry、Materials、Textures。材质和贴图均已存入 UE 资源包，试玩不需要 Blender、Python 或 Saved 中的缓存。原始白盒、第一版建筑地图和展示用 .blend 与 .glb 保持原样。
 
+## 1.293 阶荫 · 院门铺地与金环指引
+
+在精细地图中从南北院穿过灯笼下方，沿石道走回中轴。在东池石灯后向两侧看，检查砾石与石板交接的阴影、湿痕和石缝。沿用[晋祠水系与院落的取景依据](Detail.md#实景依据与关卡取舍)，土丘的数量和位置取自关卡内的种植带。
+
+[石露](#1272-石露--侧道石面与池边反光)沿用了苔根的遮罩。院门石丛和后来的根床并未写进这张遮罩。[地坪脚本](../Tools/qingjie_mask.py)按 [GateIslands](../Source/JinCi/GardenLife.cpp) 的四组种子、朝向和跨度计算 20 个土丘的中心与大小。石肩下的接触阴影向外渐淡，湿痕比阴影向外延伸得更远。两种痕迹分别写入 R、G 通道，保留 B 通道原有的屋檐和树冠遮蔽。2048 × 2048 遮罩中有 7,936 个像素变化。新增痕迹离回程测试线至少 3.66 米。
+
+[材质脚本](../Tools/jieyin_import.py)复制石露，只替换地面遮罩。保留三张石材纹理、材质节点、90 × 52 厘米的石板尺度和原有碰撞。运行时沿用四个纹理采样和六处铺地实例。新材质缺失时回退到石露。开发版加 `-JinCiOldJieyin` 可同时回看上一版铺地和回程提示。
+
+### 阶荫复测
+
+UE 5.9 Mac Development，精细地图，1280 × 800。关闭编辑器后在工程根目录执行。工程包含[地坪材质](../Content/Jieyin/M_JieyinCourt.uasset)和[遮罩](../Content/Jieyin/T_JieyinGround.uasset)。下列导入命令默认只回读资源，需要首次创建缺失的资源时才加 `-JinCiJieyinApply`。画面检查使用 NumPy 和 Pillow。
+
+```sh
+E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
+bash Tools/jinci.sh build
+python3 -B Tools/qingjie_mask.py --jieyin
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+  -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail \
+  -run=pythonscript -script="$PWD/Tools/jieyin_import.py" \
+  -unattended -nullrhi -nosound -stdout -FullStdOutLogOutput -nop4 -NoSplash -NoShaderCompile -NoLiveCoding
+tag="Ground$(date +%Y%m%d%H%M%S)"
+for mode in keys bank views timing; do
+    bash Tools/quanan_study.sh --jieyin "${tag}_$mode" "$mode" || break
+    python3 -B Tools/chijiao_check.py "Saved/Jieyin/${tag}_$mode" "$mode" || break
+done
+```
+
+`keys` 核对两岸和两院的操作、六处地坪绑定及 20 个土丘的实机坐标。`bank` 复拍两岸各 30 对画面。`views` 从两院回到中轴，每侧 44 对画面，包含转向金环的连续取样。`timing` 关闭截图后按旧、新、新、旧顺序采样，每次 570 帧。
+
+### 阶荫实测
+
+从石灯回看第 71 帧，取纵坐标 150–652 内 RGB 均值下降超过 10 的像素。北岸有 35,204 个，均值从 109.36 降至 90.07。南岸有 25,533 个，从 77.46 降至 62.57。两院出门第 176、188 帧，两侧都能看到铺地阴影，角色区域未见遮挡。一次北池复拍的远处倒影变化超限，按原路线和原阈值完整复拍后通过，波动原因待查。
+
+以下为同机位帧耗时中位数与第 95 百分位，单位为毫秒。新版穿门的中位数约 20.2 毫秒。两次新版在表中三个区段都没有超过 33.33 毫秒的帧。旧版第四次回放去金环时有一帧达到 179.22 毫秒，同帧 GPU 用时 16.14 毫秒。仅凭这组数据无法判断偶发停顿是否与材质有关。
+
+#### 阶荫计时第 1 组
+
+|路段|旧 1|新 2|新 3|旧 4|
+|---|---:|---:|---:|---:|
+|穿门 16–199|20.02 / 22.97|20.20 / 23.45|20.23 / 22.40|19.83 / 21.92|
+|回中轴 205–294|18.54 / 20.89|18.58 / 20.57|18.47 / 20.38|18.96 / 21.85|
+|去金环 340–464|17.00 / 19.98|16.83 / 18.53|16.70 / 18.77|17.51 / 22.42|
+
+### 梁廊截图核对
+
+室内场景可能在着色或网格准备完成之前就截到灰色占位材质，PNG 文件仍然完整。使用 Pillow 检查精细地图 1400 × 850 的入场和落雨机位，逐侧核对青绿色彩绘。它只适用于这两个固定机位。重拍时可启用工程已有的同步编译选项，日常试玩仍用默认设置。
+
+```sh
+JINCI_BATCH_GARDEN=1 bash Tools/jinci.sh proof
+python3 -B Tools/check_playtest.py --scene --paint
+```
+
 ## 1.291 滩纹 · 东池水线与沿岸通行
 
 在精细关卡里从水镜台沿中轴走至长池东端，面向水面横移。看香蒲脚下的反光、两丛草之间透出的卵石和远处倒映的屋檐。沿用[晋祠水系与庭廊的取景依据](Detail.md#实景依据与关卡取舍)，草丛位置和石灯旁的可走区域按游戏路线布置。

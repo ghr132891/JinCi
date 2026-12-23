@@ -7,7 +7,7 @@ import numpy as np
 
 from check_playtest import (inspect_guihuan, inspect_mendao, inspect_mencai, inspect_dengsha,
                             inspect_xianfang, inspect_shicong, inspect_chijiao, inspect_liyuan, inspect_yehu,
-                            inspect_chiwen, require)
+                            inspect_chiwen, inspect_shilu, require)
 from chiwen_check import view
 from yuyin_check import read_capture_file
 from guihuan_check import replay, timing
@@ -26,9 +26,13 @@ def inspect(name,log):
     curved='-JinCiYehuStudy' in log
     water='-JinCiTanwenStudy' in log
     cluster='-JinCiTingliStudy' in log
+    beds='-JinCiJieyinStudy' in log
+    if beds:
+        require(cluster and ('-JinCiOldJieyin' in log)!=active,'wrong paving control')
+        inspect_shilu(name,log,beds=active)
     if cluster:
-        require(water and ('-JinCiOldTingli' in log)!=active,'wrong shore rock control')
-    extra=inspect_chijiao(name,log,active=active or margins,clustered=cluster and active)
+        require(water and ('-JinCiOldTingli' in log)!=(active or beds),'wrong shore rock control')
+    extra=inspect_chijiao(name,log,active=active or margins,clustered=cluster and (active or beds))
     if margins:
         extra+=inspect_liyuan(name,log,active=active or curved)
     if curved:
@@ -148,7 +152,7 @@ def lamp_run(name,log):
 
 def shore_views(base,site):
     previous=None
-    cluster=base.parent.name=='Tingli'
+    cluster=base.parent.name in ('Tingli','Jieyin')
     turns=(54,60,66) if cluster else ()
     finish=(70,71) if cluster else (70,)
     for step in (5,17,26,37,47,48,49,50,*turns,*finish):
@@ -157,12 +161,22 @@ def shore_views(base,site):
         require(min(a.std(),b.std())>12,'empty waterline render')
         delta=abs(a-b).mean(axis=2)
         hud=(delta[54:95,910:1248]>16).sum()
+        if base.parent.name=='Jieyin' and step in (60,71):
+            # Exclude the sky, upper HUD and lower hint. Measure the contact
+            # falloff in the affected pixels, separately from the player.
+            region=np.s_[150:653,:]
+            dark=(a[region]-b[region]).mean(axis=2)>10
+            require(dark.sum()>8000 and (delta[445:620,471:525]>10).sum()<150,
+                    'missing bed shadow or obscured route')
+            old,new=a[region][dark],b[region][dark]
+            print('paving',site,step,'pixels',dark.sum(),'means',old.mean(),new.mean())
+            require(new.mean()>old.mean()*.66 and (new<8).mean()<.01,'crushed paving detail')
         if step in finish:
             if step==71:
                 require(hud<100,'keys not restored after turning')
             continue
         if step in turns:
-            require(hud>250,'missing camera sweep change')
+            require(hud<100 if base.parent.name=='Jieyin' else hud>250,'wrong camera sweep prompt')
             continue
         if step<47:
             require(hud<100 if cluster else hud>250,'wrong bank goal')
@@ -177,7 +191,7 @@ def shore_views(base,site):
         print('waterline',site,step,'changed',count,'mean',samples.mean(axis=(1,2)))
         require((delta[145:288,513:770]>8).sum()<500 and (delta[465:616,460:538]>16).sum()<300,
                 'change outside near water')
-        if step in (26,48):
+        if step in (26,48) and base.parent.name!='Jieyin':
             require(count>800 and change.mean()<15,'waterline unchanged or unstable')
         if step in (49,50):
             movement=abs(samples-previous).mean(axis=(1,2))
@@ -188,7 +202,7 @@ def shore_views(base,site):
 
 def bank(base,shots,*,timed=False):
     reference=lead=flank=shore_path=None
-    cluster=base.parent.name=='Tingli'
+    cluster=base.parent.name in ('Tingli','Jieyin')
     water=cluster or base.parent.name=='Tanwen'
     curved=water or base.parent.name=='Yehu'
     margins=curved or base.parent.name=='Liyuan'
@@ -204,6 +218,7 @@ def bank(base,shots,*,timed=False):
         require(('-JinCiYehuStudy' in log)==curved, 'wrong flank study')
         require(('-JinCiTanwenStudy' in log)==water,'wrong long bank study')
         require(('-JinCiTingliStudy' in log)==cluster,'wrong cluster study')
+        require(('-JinCiJieyinStudy' in log)==(base.parent.name=='Jieyin'),'wrong bank paving')
         if water:
             route=shore_run(name,log)
             require(shore_path is None or np.allclose(shore_path,route,atol=.1,rtol=0),'bank path changed')
@@ -288,7 +303,7 @@ def bank(base,shots,*,timed=False):
                 require(min(a.std(),b.std())>12,'empty bank render')
                 delta=abs(a-b).mean(axis=2)>16
                 print('bank',site,step,'waterfront',delta[165:610,:].sum(),'all',delta.sum())
-                if cluster and site==1 and step==30:
+                if base.parent.name=='Tingli' and site==1 and step==30:
                     # Follow the dark patch from open water to the edge of
                     # the right-hand fan, against the same bright reflection.
                     old,new=[(v[458:470,1069:1079].mean(axis=2)<90).sum() for v in (a,b)]
@@ -343,15 +358,17 @@ def shore_time(base):
 
 
 def views(base):
+    beds=base.parent.name=='Jieyin'
     for side in ('north','south'):
         names=(side+'base',side)
         paths=[]
         for name in names:
             data,log=replay(base,name)
             inspect(name,log)
-            cluster=base.parent.name=='Tingli'
+            cluster=base.parent.name in ('Tingli','Jieyin')
             water=cluster or base.parent.name=='Tanwen'
             require(('-JinCiTingliStudy' in log)==cluster,'wrong gate cluster')
+            require(('-JinCiJieyinStudy' in log)==beds,'wrong gate paving')
             require(('-JinCiTanwenStudy' in log)==water, 'wrong gate water')
             curved=water or base.parent.name=='Yehu'
             margins=curved or base.parent.name=='Liyuan'
@@ -360,13 +377,24 @@ def views(base):
             paths.append(data[:,1:])
         require(np.allclose(*paths,atol=.1,rtol=0),'route or camera changed')
         water_pixels=0
-        for i in sorted((32,100,*range(136,213,4),250,325,*range(340,461,10),435,472)):
+        turn=(305,311,314,320,330) if beds else ()
+        for i in sorted((32,100,*range(136,213,4),250,*turn,325,*range(340,461,10),435,472)):
             a,b=[view(base/n/'Saved/Guihuan'/f'Walk_{i:04d}.png') for n in names]
             require(min(a.std(),b.std())>12,'empty render')
             diff=abs(a-b).mean(axis=2)>16
             print(side,i,'left',int(diff[:,:445].sum()),'centre',int(diff[:,445:735].sum()),
                   'right',int(diff[:,735:].sum()))
-            if water and 152<=i<=196:
+            if beds:
+                if i in (176,188):
+                    dark=(a[140:670]-b[140:670]).mean(axis=2)>10
+                    require(dark.sum()>1800 and min(dark[:,:471].sum(),dark[:,525:].sum())>150,
+                            'missing contact on one side of the court')
+                    require(diff[445:620,471:525].sum()<100,'obstructed player at gate')
+                if i in (311,314,320):
+                    require(diff[54:95,910:1248].sum()>250,'missing turn prompt')
+                if i==330:
+                    require(diff[54:95,910:1248].sum()<100,'missing forward key')
+            elif water and 152<=i<=196:
                 bank_side=slice(None,445) if side=='north' else slice(735,None)
                 water_pixels+=int((abs(a[:,bank_side]-b[:,bank_side]).mean(axis=2)>8).sum())
                 require(diff[340:660,440:575].sum()<300,'obstructed player at gate')
@@ -384,7 +412,7 @@ def views(base):
                         'distant bank missing or obstructed player')
             if i in (400,435,472):
                 require(diff.sum()<500,'unrelated change near the hall')
-        if water:
+        if water and not beds:
             print(side,'distant water changes',water_pixels)
             require(water_pixels>30,'missing distant water at gate')
 

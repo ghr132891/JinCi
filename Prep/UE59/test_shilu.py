@@ -6,7 +6,68 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]/'Tools'))
 from check_playtest import inspect_shilu
 
 
+class LoftPaint(unittest.TestCase):
+    def test_gate_placeholder(self):
+        from tempfile import TemporaryDirectory
+        from check_playtest import inspect_gate_paint
+        from PIL import Image
+        with TemporaryDirectory() as directory:
+            folder = Path(directory)
+            frame = Image.new("RGB", (1400, 850), (120, 38, 30))
+            frame.save(folder/"JinCi_Start.png")
+            inspect_gate_paint(folder)
+            frame.paste((55, 55, 55), (1110, 160, 1370, 440))
+            frame.save(folder/"JinCi_Start.png")
+            with self.assertRaisesRegex(ValueError, "鱼沼门扇"):
+                inspect_gate_paint(folder)
+
+    def test_ready_before_first_rain(self):
+        from check_playtest import inspect_dancai
+        log = ("JC_DANCAI materials=16 missing=16 busy=0 requested=1 ms=2.1 frame=20\n"
+               "JC_DANCAI materials=16 missing=0 busy=0 requested=0 ms=0.01 frame=88\n"
+               "JC_RAFTERS ready=1\n"
+               "JC_DANCAI_RELEASE pending=0 waited=0.0 delta=0.016 entry=1\nJC_LOFT_VIEW eye_x=1508")
+        inspect_dancai(log)
+        batch = log.split("\n",1)[0]+"\n"
+        inspect_dancai(batch.replace("frame=20","frame=19")+log)
+        for bad in (batch+log, log.replace("requested=1","requested=2"), log.replace("pending=0", "pending=1"), log.replace("waited=0.0", "waited=1.6"),
+                    log.replace("materials=16", "materials=0"), log.split("\n", 1)[1],
+                    log.replace("JC_LOFT_VIEW", "late"), log.replace("entry=1", "entry=0")):
+            with self.assertRaises(ValueError):
+                inspect_dancai(bad)
+
+    def test_check_both_sides_and_both_views(self):
+        from tempfile import TemporaryDirectory
+        from check_playtest import inspect_loft_paint
+        from PIL import Image
+        with TemporaryDirectory() as directory:
+            folder = Path(directory)
+            for view in ("Rafters", "Rain"):
+                Image.new("RGB", (1400, 850), (20, 70, 80)).save(folder/f"JinCi_{view}.png")
+            inspect_loft_paint(folder)
+            for view, side in (("Rain", 700), ("Rafters", 0)):
+                image = Image.new("RGB", (1400, 850), (20, 70, 80))
+                image.paste((55, 55, 55), (side, 0, side+700, 850))
+                image.save(folder/f"JinCi_{view}.png")
+                with self.assertRaisesRegex(ValueError, view):
+                    inspect_loft_paint(folder)
+
+
 class CourtStone(unittest.TestCase):
+    def test_mound_alignment(self):
+        from qingjie_mask import gate_mounds
+        walk = ('JC_TEMPLE_WALK pieces=4291 supports=136 ready=1\nJC_TAIGEN_ANCHORS materials=3\n'
+                'JC_SHILU court=M_JieyinCourt count=6 bound=1\nJC_GARDEN_ZONE zone=walk batches=40\n')
+        plants = ''.join(f'JC_JIEYIN bank={s} east={e} mound={i} x={x:.2f} y={y:.2f}\n'
+                         for s,e,i,x,y,_ in gate_mounds())
+        self.assertEqual(plants.count('JC_JIEYIN '),20)
+        inspect_shilu('reload',(walk+plants)*2,beds=True)
+        for bad in (walk,walk+plants*2,walk+plants+'-JinCiOldJieyin',
+                    walk+plants.replace('-9890.00','-9891.00',1),
+                    walk.replace('M_JieyinCourt','M_ShiluCourt')+plants):
+            with self.assertRaises(ValueError):
+                inspect_shilu('mismatch',bad,beds=True)
+
     def test_material_binding(self):
         walk = 'JC_TEMPLE_WALK pieces=4291 supports=136 ready=1\nJC_TAIGEN_ANCHORS materials=3\n'
         flags = 'JC_SHILU court=M_ShiluCourt count=6 bound=1\n'

@@ -5309,6 +5309,18 @@ void ACourtRunner::Tick(float Dt)
 {
     Super::Tick(Dt);
     WarmPond();
+#if WITH_EDITOR
+    // The lower chamber precedes the return lift and the upper vent. Only
+    // touch the existing class default, never force a level or an actor load.
+    if (PaintCursor!=INDEX_NONE && JinCiGarden::Variant().Dancai && !Gallery &&
+        FApp::CanEverRender() && (Depth()==3 || Routes(Progress).UpperVent))
+    {
+        if (const auto* Art=Cast<ARafterGallery>(ARafterGallery::StaticClass()->GetDefaultObject(false)))
+        {
+            Art->PendingPaint(true,&PaintCursor);
+        }
+    }
+#endif
 #if WITH_EDITOR && PLATFORM_MAC
     if (GFrameCounter==390 && FixedView && !GIsEditor && FParse::Param(FCommandLine::Get(),TEXT("JinCiBakeGateSky")))
         Daylight.BakeGateSky();
@@ -9436,6 +9448,8 @@ void ACourtRunner::TakeProof(float Dt)
             I,P.X,P.Y,P.Z,PC->GetControlRotation().Yaw,int(WalkIn!=nullptr),int(Nearby()==Action::ToCourt),*Goal,Guide ? Guide : TEXT(""));
         if (Shots && (!FParse::Param(FCommandLine::Get(),TEXT("JinCiMencaiStudy")) ||
             (FParse::Param(FCommandLine::Get(),TEXT("JinCiXianfangStudy")) && I>=340 && I<=460 && I%10==0) ||
+            (FParse::Param(FCommandLine::Get(),TEXT("JinCiJieyinStudy")) &&
+                (I==305 || I==311 || I==314 || I==320 || I==330)) ||
             I==32 || I==100 || (I>=136 && I<=212 && I%4==0) || I==250 || I==325 || I==435 || I==472))
             FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Guihuan")/
                 FString::Printf(TEXT("Walk_%04d.png"),I),false,false);

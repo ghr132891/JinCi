@@ -8,6 +8,24 @@ using namespace JinCi::Liangyin;
 
 int main()
 {
+    // The first visible rain warning must survive delayed material readiness.
+    float Budget=1.5f;
+    Canopy Arrival;
+    CanopyInput AtDoor{1800,3950};
+    for (int Frame=0;Frame<10;++Frame)
+    {
+        Arrival.Step(EntryDelta(Budget,.10f,true,true),AtDoor);
+        assert(Arrival.Active==-1 && Arrival.Warning==0 && Arrival.Birds[0].Dwell==1.5f);
+    }
+    Arrival.Step(EntryDelta(Budget,.40f,false,true),AtDoor);
+    assert(Budget==0 && Arrival.Active==0 && Arrival.Warning>1.46f);
+    assert(EntryDelta(Budget,.2f,true,true)==.2f);
+    Budget=1.5f;
+    assert(EntryDelta(Budget,1.6f,true,true)>0 && Budget==0);
+    Budget=1.5f;
+    assert(EntryDelta(Budget,.2f,true,false)==.2f && Budget==0);
+    Budget=1.5f;
+    assert(EntryDelta(Budget,.12f,false,true)==.12f && Budget==0);
     for (bool Fast : {false,true})
     {
         const auto R=Loft(Fast);

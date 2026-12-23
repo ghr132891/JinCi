@@ -2,6 +2,42 @@
 
 [Blender 源文件](JinCi_Rafters.blend)　·　[UE 资源目录](../Content/Rafters)　·　[造型与导出脚本](../Tools/rafters.py)　·　[导入和回读](../Tools/rafters_import.py)
 
+## 1.294 丹彩 · 入廊彩绘与首轮预警
+
+从地下水宫取得铜楔，乘升降台返回庭院，经风眼进入梁廊。进入时看木伶两侧的斗拱、彩绘栏板和窗格，转向北索，确认落雨倒计时与地面标记一起出现。入口处可以撤回，解索仍按原有规则进行。
+
+此前构件数与碰撞检查全部通过时，墙面仍可能短暂显示灰格。Mac 上以 UE 5.9 编辑器的独立游戏模式运行时，在进入水宫深处或开放上层风眼后，[角色逻辑](../Source/JinCi/Court.cpp)会从已加载的[梁廊构件](../Source/JinCi/RafterGallery.cpp)中找出当前使用的材质。提前准备时每帧最多请求一个材质，跳过正在编译的网格和已经发出请求的材质。入廊时重新扫描全部构件，补齐在接近过程中尚未就绪的网格所用材质。没有新增网格、常驻场景或存档字段。
+
+[首轮预警](../Source/JinCi/HighRoute.cpp)在原有转场结束后复查入口材质。只有人物仍在入口、脚下有支撑且没有开始解索时，才会为未就绪的材质暂缓首次巡逻和预警，最多 1.5 秒。恢复时最多扣除 1/30 秒。正常就绪、离开入口和后续回合沿用原计时。这个保护用于编辑器开发环境。打包游戏沿用原有逻辑。
+
+### 丹彩复测
+
+关闭编辑器，使用安装了 Pillow 的 Python 环境。在工程根目录串行执行，保留现有存档。检查 1400 × 850 的鱼沼开场门扇、梁廊入场斗拱、落雨栏板和初次预警日志。
+
+```sh
+bash Tools/jinci.sh build
+for job in test sneak archive endings proof; do
+    bash Tools/jinci.sh "$job" || break
+done
+python3 -B Tools/check_playtest.py --scene --paint
+```
+
+复查默认异步启动时，可用下列命令在独立目录重跑同一组机位。对照版本加 `-JinCiOldDancai`，使用不同的输出目录。日常的 `proof` 脚本会关闭异步着色器编译，两种启动条件要分别记录。
+
+```sh
+E="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}"
+out="$PWD/Saved/Dancai/Study$(date +%Y%m%d%H%M%S)"
+mkdir -p "$out"
+"$E/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/JinCi.uproject" \
+  /Game/Maps/L_JinCi_Detail -game -DisablePython -nosound -unattended -NoSplash \
+  -NoLiveCoding -NoScreenMessages -stdout -FullStdOutLogOutput -ModelContextProtocolPort=8602 \
+  -windowed -ResX=1400 -ResY=850 "-UserDir=$out" -JinCiProof > "$out/proof.txt" 2>&1
+```
+
+在同一台 Mac 上，集中请求 16 个材质的两次耗时分别为 11.103 和 55.456 毫秒。分帧后的默认异步回放在第 651 至 666 帧各提交一次请求，单帧请求最高耗时 4.642 毫秒，进入梁廊时复查用时 0.110 毫秒，已无待编译材质，未额外等待。这里只统计材质准备函数的用时，机器负载和缓存状态会影响结果。
+
+对照版和分帧版在这次回放中都能看到彩绘。集中请求版曾在首个机位出现灰格，发生在梁廊预备之前。已增加鱼沼左右门扇颜色检查，分帧版复拍通过。尚未排除冷启动或重负载时首帧仍有占位材质的可能。
+
 ## 1.237 翎隙 · 穿过羽翼的视线
 
 从南索按 S 退回转角时，羽人会经过镜头与角色之间。垂绶第 343–348 帧能看到羽人背部挡住角色的头和肩。借用[透林](../Tools/toulin_bark.py)的投影方法，以实时相机和角色胸口为两端，先把竖直躯干投影到与视线垂直的平面，再按深度缩放开口。只对前景羽人的局部像素做筛选，边缘逐渐过渡。镜头绕到正面、角色离开或切到独立机位后恢复。阴影深度通道保留完整轮廓。
