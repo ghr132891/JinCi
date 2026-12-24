@@ -859,16 +859,24 @@ void ACourtRunner::BeginPlay()
                         // No partial shores. Keep the original mesh as a complete fallback.
                         auto LoadBank=[&Sectors](const TCHAR* Name,bool Rush=false)
                         {
+                            auto Valid=[](UStaticMesh* Mesh)
+                            {
+                                return Mesh && Mesh->GetMaterialIndex(TEXT("Stone"))==0 &&
+                                    Mesh->GetMaterialIndex(TEXT("Leaf"))!=INDEX_NONE &&
+                                    Mesh->GetMaterialIndex(TEXT("Wood"))!=INDEX_NONE;
+                            };
+                            // A single fern can span both sectors. Swap them together.
+                            UStaticMesh *NorthFern=nullptr, *WestFern=nullptr;
+                            if (Rush && JinCiGarden::Variant().Xijue)
+                            {
+                                NorthFern=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Chuiman/Xijue/SM_Xijue2.SM_Xijue2"),nullptr,LOAD_NoWarn);
+                                WestFern=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Chuiman/Xijue/SM_Xijue5.SM_Xijue5"),nullptr,LOAD_NoWarn);
+                                if (!Valid(NorthFern) || !Valid(WestFern)) NorthFern=WestFern=nullptr;
+                            }
                             for (int32 I=0;I<8;++I)
                             {
-                                auto Valid=[](UStaticMesh* Mesh)
-                                {
-                                    return Mesh && Mesh->GetMaterialIndex(TEXT("Stone"))==0 &&
-                                        Mesh->GetMaterialIndex(TEXT("Leaf"))!=INDEX_NONE &&
-                                        Mesh->GetMaterialIndex(TEXT("Wood"))!=INDEX_NONE;
-                                };
-                                UStaticMesh* Tile=nullptr;
-                                if (Rush && (I==0 || I==2) && JinCiGarden::Variant().Xidun)
+                                UStaticMesh* Tile=I==2 ? NorthFern : I==5 ? WestFern : nullptr;
+                                if (!Tile && Rush && (I==0 || I==2) && JinCiGarden::Variant().Xidun)
                                 {
                                     const auto Path=FString::Printf(TEXT("/Game/Chuiman/Xidun/SM_Xidun%d.SM_Xidun%d"),I,I);
                                     Tile=LoadObject<UStaticMesh>(nullptr,*Path,nullptr,LOAD_NoWarn);
@@ -4453,7 +4461,7 @@ void ACourtRunner::GuitingRoute(float Dt)
         return;
     }
     if (WestProfile && Raw>=10900 && Raw<10940) return;
-    if (BankStudy && Margin && Sweep && Raw>=10900 && Raw<11700 &&
+    if (!WestProfile && BankStudy && Margin && Sweep && Raw>=10900 && Raw<11700 &&
         FParse::Param(FCommandLine::Get(),TEXT("JinCiXiyiStudy")))
     {
         const int I=Raw-10900,T=I%400;
@@ -5562,6 +5570,13 @@ FString ACourtRunner::Objective() const
         if (Sluice && Watch.Foes[2].Mist && GetActorLocation().X>1940 && GetActorLocation().X<3680)
             return TEXT("可在正门右侧水钮引流");
         if (Won) return TEXT("晋水归清    /    可入殿重演");
+        if (Progress.Phase==PondPhase::Exposed && JinCiGarden::Variant().Xijue && Controller &&
+            !Hall && !Pad.UsingPad && !InGust && !Shoes.Returning && GetCharacterMovement()->IsMovingOnGround())
+        {
+            const auto P=GetActorLocation();
+            const int Back=Xiyin::DryWestEdge(P.X,P.Y,P.Z,Controller->GetControlRotation().Yaw);
+            if (Back>=0) return FString::Printf(TEXT("按 %s 回石道，再过桥入殿"),BankKeys[Back]);
+        }
         if (JinCiGarden::Variant().Zhijin) return TEXT("过桥入殿    /    桥心可选支路");
         return TEXT("过桥入殿   /   左下水宫   /   右乘风");
     }

@@ -9,7 +9,8 @@ import numpy as np
 root=Path(__file__).resolve().parents[1]
 beipu='--beipu' in sys.argv
 north='--beidun' in sys.argv or beipu
-west='--xidun' in sys.argv
+fern='--xijue' in sys.argv
+west='--xidun' in sys.argv or fern
 assert not (west and north)
 corner='--jiaodun' in sys.argv or north or west
 coping='--yanan' in sys.argv or corner
@@ -24,8 +25,8 @@ master=root/f'Art/JinCi_{source}.blend'
 if coping:
     edition='Xidun' if west else 'Beidun' if north else 'Jiaodun' if corner else 'Yanan'
     out=root/'Saved'/edition/'mesh'
-if beipu:
-    edition=source='Beipu'
+if beipu or fern:
+    edition=source='Xijue' if fern else 'Beipu'
     out=root/'Saved'/edition/'mesh'
     master=out.parent/'source/study.blend'
 if rushes:
@@ -91,7 +92,7 @@ assert all(sectors[a]==sectors[b] for a,b in (edge.vertices for edge in src.edge
 manifest={}
 for i,group in enumerate(faces):
     if beipu and i not in (3,7): continue
-    if west and i not in (0,2): continue
+    if west and i not in ((2,5) if fern else (0,2)): continue
     if coping and not (beipu or west) and i!=(3 if north else 1): continue
     if rushes and i!=4: continue
     name='SM_'+edition+('Bank' if high else str(i))
@@ -115,7 +116,7 @@ for i,group in enumerate(faces):
     assert np.allclose(read(m.corner_normals,'vector',3),normal[corners],atol=.0001)
     assert np.array_equal(read(m.uv_layers['Cloth'].data,'uv',2),uv[corners])
     assert np.array_equal(read(m.color_attributes['Col'].data,'color',4),dye[corners])
-    if coping and (not beipu or i==3):
+    if coping and (not beipu or i==3) and (not fern or i==2):
         sys.path.insert(0,str(root/'Tools'))
         from yanan import roll
         m=roll(m,read,corner,north=north or (west and i==2),west=west)
@@ -138,6 +139,11 @@ if beipu:
     for i,original in ((3,23136),(7,29468)):
         part=manifest['SM_Beipu'+str(i)]
         assert part['slots']==['Stone','Leaf','Wood'] and original<part['triangles']<original+18000
+elif fern:
+    assert total==24428+23938+len(src.loop_triangles)-225074
+    for i,original in ((2,24428),(5,23938)):
+        part=manifest['SM_Xijue'+str(i)]
+        assert part['slots']==['Stone','Leaf','Wood'] and original<part['triangles']<original+22000
 elif west:
     for i,original in ((0,44724),(2,23822)):
         part=manifest['SM_Xidun'+str(i)]

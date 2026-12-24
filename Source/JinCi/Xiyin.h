@@ -57,6 +57,15 @@ namespace JinCi::Xiyin
         return {Guosun::Direction(1.,0.,Yaw),VX>=60. || (X>=-3120. && VX>=-.01)};
     }
 
+    // The drained pond has a drop here. Turn away from the wall until
+    // the capsule is clear of the coping. Exclude corners and the west steps.
+    inline int DryWestEdge(double X,double Y,double Z,double Yaw)
+    {
+        if (X< -3080. || std::abs(Y)>2900.) return -1;
+        const auto EdgeCue=WestLip(X,Y,Z,0.,Yaw);
+        return EdgeCue.Side<0 ? -1 : (EdgeCue.Side+4)%8;
+    }
+
     // Match the west lip prompt while the capsule is still supported
     // inside the pool outline. The marked stair has its own guide.
     inline int WestReturn(double X,double Y,double Z,double VX,double Yaw)

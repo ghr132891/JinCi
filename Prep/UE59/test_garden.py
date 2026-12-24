@@ -1851,6 +1851,12 @@ class GardenTest(unittest.TestCase):
         check.inspect_bank(western, beipu=True, xidun=True, **northeast)
         pool = western + line(1, "JC_XIYI pair=1")
         check.inspect_bank(pool, beipu=True, xidun=True, xiyi=True, **northeast)
+        fern=pool.replace("SM_Xidun2","SM_Xijue2").replace("SM_Chuiman5","SM_Xijue5")
+        check.inspect_bank(fern, beipu=True, xidun=True, xiyi=True, xijue=True, **northeast)
+        for bad in (pool, fern+"-JinCiOldXijue", fern.replace("SM_Xijue2","SM_Xidun2"),
+                    fern.replace("SM_Xijue5","SM_Chuiman5")):
+            with self.assertRaisesRegex(ValueError, "西蕨|岸段"):
+                check.inspect_bank(bad, beipu=True, xidun=True, xiyi=True, xijue=True, **northeast)
         for bad in (western, pool.replace("JC_XIYI pair=1","JC_XIYI pair=0"), pool+"-JinCiOldXiyi"):
             with self.assertRaisesRegex(ValueError, "西漪"):
                 check.inspect_bank(bad, beipu=True, xidun=True, xiyi=True, **northeast)

@@ -7,6 +7,18 @@
 - **南院**　草穗和浅色花灌木集中于水岸，三座小池外围用山石收边。两杯、石拱门与三块刻度碑前保留操作空间。
 - **主庭院**　以既有古柏为主，为献殿台脚、廊下与池沿补少量地被，退水后在四处白阶外露出浅滩，保留阶口净空。
 
+## 1.349 西蕨 · 西北临水蕨丛与退水回岸
+
+在 `/Game/Maps/L_JinCi_Detail` 从北岸转向西阶，沿西侧压顶往返。参照[鱼沼实景与关卡取舍](Detail.md#实景依据与关卡取舍)保留跨水看庭廊的视线。蕨丛沿用原关卡植株位置，叶形和分布为场景设计。
+
+[西蕨生成器](../Tools/xijue.py)在[原叶轴](../Tools/yihe_shore.py)每段的 27% 和 82% 处增加环线，84 片羽叶的叶柄直接接到 6 条曲线叶轴上。五列截面形成主脉、卷边与浅齿，尖端向水面下垂。复用[西岸蒲叶](../Tools/puxian.py)的弯曲、叶鞘与穗头，细化 71 片叶身、24 片叶鞘和 4 支穗。叶片保留原材质与风动坐标。静态倒影图和远岸仍沿用原版，无法逐叶反映形变。
+
+西北角两面岸墙分别使用第 2、5 区，新版为 27,578 和 36,730 个三角面，合计增加 15,942 面。每区保留石材、叶片、木色三个材质槽和无碰撞设置。任一区缺失或材质槽不完整时成对回退西墩和垂蔓。用 `-JinCiOldXijue` 对照风座版。
+
+用 Blender 5.2.2 在工程根目录运行 `blender -b --factory-startup --python-exit-code 1 -P Tools/xijue.py` 生成独立的 `Saved/Xijue/source/study.blend`，再运行 `blender -b --factory-startup --python-exit-code 1 -P Tools/fenan.py -- --xijue` 导出两个分区。在 UE 5.9 命令行执行 `-JinCiDetail -run=pythonscript -script="<工程绝对路径>/Tools/beipu_import.py" -JinCiXijueApply`，另起进程用 `-JinCiXijueCheck` 读回已保存的资源。生成前保留已有输出目录，导入只创建缺少的网格。
+
+退水后在西岸南北两段靠近落差，目标栏按视角给出回石道的方向键。走回安全范围即恢复过桥目标。西阶、池角、空中和高水位不启用此提示。运行 `bash Tools/guiting_study.sh --xijue Range01 views`，再用装有 NumPy 和 Pillow 的 Python 运行 `Tools/xijue_check.py Saved/Xijue/Range01 views`。使用新批次名，同步将两条命令的模式换为 `keys`、`profile` 或 `timing`，分别检查完整按键路线、两侧水位与撤离帧耗、北台退水帧耗。
+
 ## 1.345 北蒲 · 鱼沼蒲草与北岸通行
 
 在 `/Game/Maps/L_JinCi_Detail` 从鱼沼东北角沿北岸西行，再回头看两岸的蒲草。按[鱼沼实景与关卡取舍](Detail.md#实景依据与关卡取舍)保留跨水向庭廊的视线，蒲草位置和株形取自关卡。两块岸段分别由北墩第 3 区和垂蔓第 7 区演进，保留原压顶、角石和垂藤。

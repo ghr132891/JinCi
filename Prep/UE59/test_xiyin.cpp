@@ -6,6 +6,23 @@ int main()
 {
     using namespace JinCi::Xiyin;
     for (int yaw=-180;yaw<180;++yaw)
+        for (double y : {-2900.,-910.,910.,2756.55,2900.})
+        {
+            const int key=DryWestEdge(-2992.5,y,241.34,yaw);
+            assert(key>=0 && key<8);
+            const double heading=(yaw+key*45.)*.017453292519943295;
+            assert(std::cos(heading)<-.92);
+        }
+    assert(DryWestEdge(-3072.,2756.,242.,-90.)==6);
+    assert(DryWestEdge(-2992.,2756.,242.,-45.)==5);
+    assert(DryWestEdge(-2992.,-2756.,242.,45.)==3);
+    assert(DryWestEdge(-3080.01,2756.,242.,0.)==-1);
+    assert(DryWestEdge(-2949.,2756.,242.,0.)==-1);
+    assert(DryWestEdge(-3000.,900.,242.,0.)==-1);
+    assert(DryWestEdge(-3000.,2901.,242.,0.)==-1);
+    assert(DryWestEdge(-3000.,2756.,209.,0.)==-1);
+    assert(DryWestEdge(-3000.,2756.,311.,0.)==-1);
+    for (int yaw=-180;yaw<180;++yaw)
         for (double dx : {-460.,-400.,-320.,-240.,-200.})
             for (double dy : {-135.,-70.,0.,70.,135.})
             {

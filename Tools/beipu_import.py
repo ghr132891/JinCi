@@ -1,4 +1,4 @@
-"""Import the north-east rushes or western returns as a pair. Keep earlier banks."""
+"""Import the north-east rushes, western returns or north-west ferns as a pair. Keep earlier banks."""
 from pathlib import Path
 import sys
 import unreal as u
@@ -9,21 +9,24 @@ from mesh_io import sculpture_manifest,check_sculpture
 
 args=u.SystemLibrary.get_command_line().split()
 west=any(a in args for a in ('-JinCiXidunApply','-JinCiXidunCheck'))
-edition='Xidun' if west else 'Beipu'
+fern=any(a in args for a in ('-JinCiXijueApply','-JinCiXijueCheck'))
+assert not (west and fern)
+edition='Xijue' if fern else 'Xidun' if west else 'Beipu'
 tag='JC_'+edition.upper()
 apply=f'-JinCi{edition}Apply' in args
 assert apply != (f'-JinCi{edition}Check' in args)
 folder='/Game/Chuiman/'+edition
 source=root/'Saved'/edition/'mesh'
-names=['Xidun0','Xidun2'] if west else ['Beipu3','Beipu7']
+names=['Xijue2','Xijue5'] if fern else ['Xidun0','Xidun2'] if west else ['Beipu3','Beipu7']
 info=sculpture_manifest(source,folder,names,apply)
-refs=('SM_Chuiman0','SM_Chuiman2') if west else ('Beidun/SM_Beidun3','SM_Chuiman7')
+refs=('Xidun/SM_Xidun2','SM_Chuiman5') if fern else ('SM_Chuiman0','SM_Chuiman2') if west else ('Beidun/SM_Beidun3','SM_Chuiman7')
 old=[u.load_asset('/Game/Chuiman/'+p) for p in refs]
 mats={str(s.material_slot_name):old[0].get_material(i) for i,s in enumerate(old[0].static_materials)}
 assert list(mats)==['Stone','Leaf','Wood'] and mats['Leaf'].get_name()=='M_ChuimanLeaf'
 assert [old[1].get_material(i) for i in range(3)]==list(mats.values())
 check_sculpture(source,folder,names,mats,info,apply,tag)
-for label,previous,count in zip(names,old,(45330,24428) if west else (35832,39340)):
+counts=(27578,36730) if fern else (45330,24428) if west else (35832,39340)
+for label,previous,count in zip(names,old,counts):
     mesh=u.load_asset(folder+'/SM_'+label)
     assert [str(s.material_slot_name) for s in mesh.static_materials]==list(mats)
     assert mesh.get_num_sections(0)==3 and 0<=count-mesh.get_num_triangles(0)<10

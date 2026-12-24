@@ -82,16 +82,16 @@ def views(base):
             require(cue>1500,'no lip cue at '+name)
 
 
-def measure(base):
+def measure(base,*,check_wall=edition,check_route=route):
     reference=None
     for name in ('Base01','New02','New03','Base04'):
         old=name.startswith('Base')
         log=(base/(name+'.log')).read_text(errors='replace')
-        edition(log,old)
+        check_wall(log,old)
         planting(log,False)
         require('-JinCiXidunProfile' in log and 'Tracing Screenshot' not in log and
                 'JC_GUITING_END steps=2340' in log and 'LogExit: Exiting.' in log,'profile completion')
-        path=route(log,old)
+        path=check_route(log,old)
         files=list((base/name/'Saved/Profiling/CSV').glob('Profile*.csv'))
         require(len(files)==1,'west CSV')
         fields,rows=read_capture_file(files[0],720)

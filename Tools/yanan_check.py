@@ -33,6 +33,8 @@ def sectors(log,old):
             names[3],names[7]='Beipu3','Beipu7'
             if '-JinCiXidunStudy' in log and '-JinCiOldXidun' not in log:
                 names[0],names[2]='Xidun0','Xidun2'
+                if 'JC_FENAN mesh=SM_Xijue' in log and '-JinCiOldXijue' not in log:
+                    names[2],names[5]='Xijue2','Xijue5'
     require(re.findall(r'JC_FENAN mesh=SM_(\w+) wet=1 cast=1 collision=0',log)==names,'shore, wet stone or collision')
 
 

@@ -58,20 +58,23 @@ def route(log,old):
     return data[:,[0,1,2,3,4,7,8]]
 
 
-def keys(base):
+def keys(base,*,check_wall=surface,check_bank=None,old_socket=None):
     def full(log,old):
         return np.concatenate((west.walk(log,False),west.corner(log,False)[:,:7],west.retreat(log,False),
                                west.legs(log,False),west.diagonal(log,False),west.north(log,False),
-                               weir.route(log,False),weir.lift(log,False),route(log,old)))
-    west.approach(base,check_wall=surface,extra=full)
+                               check_bank(log,old) if check_bank else weir.route(log,False),
+                               weir.lift(log,False),route(log,old if old_socket is None else old_socket)))
+    west.approach(base,check_wall=check_wall,extra=full)
+
+
+EXTRA=(west.EAST+west.PLANK+west.COVE+west.BAY+west.REED+west.LOAM+west.FOOT+west.ROOT+
+           west.MOSS+west.WALL+west.LAGOON+west.WINCH+west.RETURN+west.SILL+west.ELBOW+
+           west.QUOIN+west.FLARE+west.RIM+west.RUSH+west.JOINT+weir.WEIR+SOCKET)
 
 
 def views(base):
     keys(base)
-    extra=(west.EAST+west.PLANK+west.COVE+west.BAY+west.REED+west.LOAM+west.FOOT+west.ROOT+
-           west.MOSS+west.WALL+west.LAGOON+west.WINCH+west.RETURN+west.SILL+west.ELBOW+
-           west.QUOIN+west.FLARE+west.RIM+west.RUSH+west.JOINT+weir.WEIR+SOCKET)
-    for name,mask in west.pairs(base,extra=extra):
+    for name,mask in west.pairs(base,extra=EXTRA):
         floor=int(mask[185:715,180:1100].sum())
         cue=int(mask[55:120,890:1255].sum())
         print(name,int(mask.sum()),floor,cue)
