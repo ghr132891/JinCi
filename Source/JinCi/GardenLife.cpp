@@ -6116,6 +6116,15 @@ namespace JinCiGarden
     {
         FLayers Layers;
         FBed Bed(Layers,219187);
+        // Both soil profiles use 48 samples. Vary the crown by position
+        // without advancing the stream that places the next fan.
+        const bool Cushions=Variant().Tingdian;
+        auto Cushion=[&](FRandomStream& Seed,const FVector& P,double L,double W,double H)
+        {
+            const double Damp=.5+.5*FMath::Sin(.037*P.X+.18*P.Y);
+            const auto Tone=FMath::Lerp(Dye(0x63623D),Dye(0x879248),float(Damp));
+            Bed.ApronSoil(Seed,P,L*(.76+.28*Damp),W*(1.06-.29*Damp),H,Tone,true,true,Far);
+        };
         auto& Out=Layers[Ground];
         Out.Reserve(22000,73000);
         FRandomStream R(974311);
@@ -6133,7 +6142,8 @@ namespace JinCiGarden
             const FVector Root(B.X+B.Radius*U,Pick(-3002.,-2980.),149.7);
             const double H=B.H*Pick(.77,1.15)*(1.-U*U*.46);
             const double Phase=Pick(.38,6.6);
-            Bed.ApronSoil(R,Root,24.,9.,5.,Dye(0x565937));
+            if (Cushions) Cushion(R,Root,24.,9.,4.65);
+            else Bed.ApronSoil(R,Root,24.,9.,5.,Dye(0x565937));
             for (int J=0;J<12;++J)
             {
                 const double T=J/11.;
@@ -6190,7 +6200,9 @@ namespace JinCiGarden
                         Lip ? Draw(-2989.,-2975.) : Joint ? Draw(-3005.,-2998.) : Draw(-3054.,-3018.),149.6);
                     const double H=B.H*Draw(.74,1.07);
                     if (Joint) Seams.Add(Root);
-                    Bed.ApronSoil(Fringe,Root,Draw(14.,24.),Draw(9.,14.)*(Joint ? .66 : 1.),
+                    const double LengthX=Draw(14.,24.),WidthY=Draw(9.,14.)*(Joint ? .66 : 1.);
+                    if (Cushions) Cushion(Fringe,Root,LengthX,WidthY,2.65);
+                    else Bed.ApronSoil(Fringe,Root,LengthX,WidthY,
                         Joint ? 2.65 : 4.,Dye(Joint ? 0x949453 : 0x686343),true);
                     const double Spin=Phase+Phyllotaxis*J;
                     const bool Seed=B.H>=80. && (!Lip || B.Fans==1);

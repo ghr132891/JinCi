@@ -18,6 +18,14 @@ int main()
     }
     assert(At(.5).Percent==50 && At(.5).Foam);
     assert(At(2.).Drop==1. && At(2.).Level==-830. && !At(2.).Foam);
+    assert(PreviewWind(67,300,3500,992,true));
+    assert(PreviewWind(99,40,3160,992,true));
+    assert(!PreviewWind(66,300,3500,992,true));
+    assert(!PreviewWind(81,300,3500,992,false));
+    assert(!PreviewWind(72,300,3500,880,true));
+    assert(!PreviewWind(92,300,-3500,992,true));
+    assert(!PreviewWind(96,300,3034.9,992,true));
+    assert(!PreviewWind(78,926,3500,992,true));
     assert(TowardDeck(300,2646,-90)==4);
     for (int S:{-1,1})
     for (int K=0;K<8;++K)

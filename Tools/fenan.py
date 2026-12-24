@@ -7,7 +7,8 @@ import bpy
 import numpy as np
 
 root=Path(__file__).resolve().parents[1]
-vines='--chuiman' in sys.argv
+coping='--yanan' in sys.argv
+vines='--chuiman' in sys.argv or coping
 high='--wangchi' in sys.argv
 rushes='--puxian' in sys.argv
 assert sum((vines,high,rushes))<=1
@@ -15,6 +16,9 @@ edition='Wangchi' if high else 'Chuiman' if vines else 'Fenan'
 source='Chengting' if high else 'Chuiman' if vines else 'Taiting'
 out=root/'Saved'/edition/'mesh'
 master=root/f'Art/JinCi_{source}.blend'
+if coping:
+    edition='Yanan'
+    out=root/'Saved'/edition/'mesh'
 if rushes:
     edition=source='Puxian'
     tag=sys.argv[sys.argv.index('--puxian')+1]
@@ -77,6 +81,7 @@ for face in src.polygons:
 assert all(sectors[a]==sectors[b] for a,b in (edge.vertices for edge in src.edges))
 manifest={}
 for i,group in enumerate(faces):
+    if coping and i!=1: continue
     if rushes and i!=4: continue
     name='SM_'+edition+('Bank' if high else str(i))
     used=np.flatnonzero(sectors==i)
@@ -99,6 +104,10 @@ for i,group in enumerate(faces):
     assert np.allclose(read(m.corner_normals,'vector',3),normal[corners],atol=.0001)
     assert np.array_equal(read(m.uv_layers['Cloth'].data,'uv',2),uv[corners])
     assert np.array_equal(read(m.color_attributes['Col'].data,'color',4),dye[corners])
+    if coping:
+        sys.path.insert(0,str(root/'Tools'))
+        from yanan import roll
+        m=roll(m,read)
     obj=bpy.data.objects.new(name,m)
     bpy.context.scene.collection.objects.link(obj)
     obj.select_set(True)
@@ -113,7 +122,9 @@ for i,group in enumerate(faces):
     manifest[name]=dict(bounds=bounds,triangles=len(m.loop_triangles),slots=[mat.name for mat in m.materials])
     print('JC_FENAN',name,manifest[name],flush=True)
 total=sum(v['triangles'] for v in manifest.values())
-if rushes:
+if coping:
+    assert 27830<total<28000 and manifest['SM_Yanan1']['slots']==['Stone','Leaf','Wood']
+elif rushes:
     assert total-23648==len(src.loop_triangles)-225074
     assert 23648<total<38000 and manifest['SM_Puxian4']['slots']==['Stone','Leaf','Wood']
 elif high:

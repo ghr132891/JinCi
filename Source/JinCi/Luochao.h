@@ -22,6 +22,14 @@ namespace JinCi::Luochao
                 std::min(99,int(100.*Drop))};
     }
 
+    // Wait until the final third of the drop. The bridge has its own
+    // escape cue and the lift is still inactive while the water falls.
+    inline bool PreviewWind(int Percent,double X,double Y,double Z,bool Ground)
+    {
+        return Ground && Percent>=67 && Y>=3035. && Y<=4080. &&
+            std::abs(X-300.)<=625. && std::abs(Z-990.)<45.;
+    }
+
     inline int TowardDeck(double X,double Y,double Yaw)
     {
         const double Sign=Y<0 ? -1. : 1.;

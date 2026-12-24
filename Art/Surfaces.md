@@ -2,6 +2,14 @@
 
 打开 `/Game/Maps/L_JinCi_Surface`。在内容浏览器的 `Courtyard` 下查看 Geometry、Materials、Textures。材质和贴图均已存入 UE 资源包，试玩不需要 Blender、Python 或 Saved 中的缓存。原始白盒、第一版建筑地图和展示用 .blend 与 .glb 保持原样。
 
+## 1.338 岩岸 · 压顶石缺口与提前到盘
+
+鱼沼南岸东段的压顶石原先由五个三角面跨接前沿和石背。凹口处的高度差会沿长斜面向后延伸。[岩岸](../Tools/yanan.py)在十二块石头的缺口后方各补五个顶点，将磨损限制在靠水的一侧。新增 120 个三角面，复用原有石材、垂蔓、木料和渗青水位参数。远景沿用原有轮廓。石沿属于装饰层，行走碰撞仍归地图。
+
+使用 Blender 5.2.2 在工程根目录执行 `blender -b --factory-startup --python-exit-code 1 -P Tools/fenan.py -- --yanan`。脚本从 [原始场景](JinCi_Chuiman.blend) 读取第 1 分区，输出到 `Saved/Yanan/mesh`。原位校验边界、顶面朝向、UV 和面数。用 UE 5.9 Python 命令行运行 [导入脚本](../Tools/yanan_import.py)，首次创建添加 `-JinCiYananApply`，另启进程用 `-JinCiYananCheck` 读回。已有资源只复查，不覆盖。资源缺失时回退到 SM_Chuiman1。用 `-JinCiOldYanan` 对照汀垫版。
+
+北台按 E 转动绞盘，沿左前方到归风盘。水未退尽时按 E 给出等待反馈。转身离盘再退回，水退尽后按 E 乘风落到飞梁，早先的按键不会自动触发。运行 `bash Tools/guiting_study.sh --yanan Range01 views` 后，用已安装 NumPy 和 Pillow 的 Python 执行 `Tools/yanan_check.py Saved/Yanan/Range01 views`。复跑时换批次名。两端均可改用 `keys` 或 `timing`，分别复测键鼠路线或关闭截图测量帧耗。
+
 ## 1.336 南澜 · 南岸水光与临水转向
 
 在精细地图的南廊朝鱼沼走，先看对岸屋檐的倒影，再低头看脚下的石岸。沿用[廊漪](#1328-廊漪--东廊水光与锁定反馈)的材质和取景依据。[南澜](../Tools/nanlan.py)减弱南侧水面的细碎扰动，让较长的斜向波在岸边与短回波交错。按水面到石岸的距离压暗接缝，浅滩颜色和碎光随波形变化。退水时淡出，保留睡莲和脚步周围的扰动。浅滩由材质模拟，全景倒影仍有视差局限。水深、碰撞和通行范围保持原样。

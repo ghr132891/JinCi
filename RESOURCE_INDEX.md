@@ -18,6 +18,10 @@
 | 莲摇 浮叶漂移 动态浮叶 叶片晃动 接触阴影 浮叶阴影 | 查南院浮叶运动、波相与接触阴影同步 | `Art/Surfaces.md#1.193 莲摇 · 浮叶与接触阴影` `Tools/lianyao_wave.py` `Tools/lianyao_import.py` | 内部 |
 | 睡莲 花苞 水线 莲隙 | 检查花茎、睡莲与水面的相交 | `Art/Surfaces.md#1.188 莲隙 · 南院睡莲水线` `Tools/lianxi_import.py` `Prep/UE59/test_lianxi.py` | 内部 |
 | 植被 植被层次 草叶 蒲草 花草 量泉池 | 分辨程序植被轮廓、密度和近景细节 | `Art/GardenLife.md#1.189 蒲纹 · 量泉池边的蒲草` `Source/JinCi/GardenLife.cpp` `Prep/UE59/test_garden.py` | 内部 |
+| 岩岸 岸石缺口 压顶石亮斑 | 核对南岸东段压顶石顶面、分区和导入结果 | `Art/Surfaces.md#1.338 岩岸 · 压顶石缺口与提前到盘` `Tools/yanan.py` `Tools/yanan_import.py` | 内部 |
+| 归风盘提前交互 早到盘旁 | 验证退水时按 E、转身离开和退尽后乘风 | `Tools/yanan_check.py` `Tools/guiting_study.sh` `Source/JinCi/Court.cpp` | 内部 |
+| 汀垫 蒲根苔垫 根部硬边 | 对比石沿根垫近景与远景面数，核对蒲叶位置 | `Art/GardenLife.md#1.337 汀垫 · 蒲根苔垫与北台退水指引` `Source/JinCi/GardenLife.cpp` `Tools/shijue_check.py` | 内部 |
+| 北台退水预告 绞盘可见性等待 | 检查收桥前的归风盘方位、横桥撤离与渲染线程等待 | `Tools/tingdian_check.py` `Source/JinCi/Luochao.h` `Tools/guiting_study.sh` | 内部 |
 | 南澜 南岸回波 浅滩水色 | 检查鱼沼南侧的反光、石岸接缝与退水 | `Art/Surfaces.md#1.336 南澜 · 南岸水光与临水转向` `Tools/nanlan.py` `Tools/yingbo_import.py` | 内部 |
 | 临水转向 岸边停步 | 在开桥前后验证鼠标转向、撤离按键与靠岸画面 | `Tools/guiting_study.sh` `Tools/nanlan_check.py` `Source/JinCi/Court.cpp` | 内部 |
 | 墙荫 南墙蕨丛 南墙柏根 | 核对七株柏树下的蕨叶、根床和分区边界 | `Art/GardenLife.md#1.335 墙荫 · 南墙林下与斜行避水` `Tools/qiangyin.py` `Content/Qiangyin/SM_Qiangyin_5.uasset` | 内部 |

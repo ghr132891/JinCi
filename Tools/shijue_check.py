@@ -16,12 +16,17 @@ RAIL=[f'Rail_{side}_{i:03d}' for side in (0,1) for i in (22,45,100,132,146)]
 
 def plants(log,old):
     require(('-JinCiOldShijue' in log)==old and '-JinCiShijueStudy' in log,'edition')
-    require('JC_NANPU far=0 heads=10 tris=43340' in log,'south bank baseline')
+    cushions='-JinCiTingdianStudy' in log and '-JinCiOldTingdian' not in log
+    count=44168 if cushions else 43340
+    require(f'JC_NANPU far=0 heads=10 tris={count}' in log,'south bank baseline')
     sectors=re.findall(r'JC_LINYING patch=(\d+) far=(\d+) anchors=(\d+) invalid=(\d+) collision=(\d+)',log)
     require(len(sectors)==5 and all(s[-2:]==('0','0') for s in sectors),'roots or collision')
     values=tuple(map(int,sectors[0][:3]))
     roots='-JinCiGenxiStudy' in log and '-JinCiOldGenxi' not in log
     bank=(52076,35628,2764) if roots else (48716,33500,2764)
+    if cushions:
+        require(roots,'missing Genxi')
+        bank=(52904,34674,2764)
     require(values==((43340,29804,1924) if old else bank),'mesh budget or anchors')
     expected=[] if old else [('0','5880','0'),('1','4620','0')]
     require(re.findall(r'JC_SHIJUE far=(\d+) verts=(\d+) invalid=(\d+)',log)==expected,'frond bounds')

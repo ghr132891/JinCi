@@ -194,6 +194,7 @@ private:
     void InstallLuochao();
     TWeakObjectPtr<UProceduralMeshComponent> WinchFace,EbbLines,ReturnFoam,SouthSeal;
     TWeakObjectPtr<UPrimitiveComponent> SouthReeds;
+    bool WaitingOnWind() const;
     FString DrainGoal() const;
     FString TowerGoal() const;
     void InstallCrossTimber();

@@ -1809,6 +1809,12 @@ class GardenTest(unittest.TestCase):
         rush = reflected.replace("SM_Chuiman4", "SM_Puxian4") + line(1, "JC_QIBO pair=1")
         self.assertIn("SM_Puxian4", rush)
         check.inspect_bank(rush, shuihen=True, yingbo=True, **opts)
+        coping = rush.replace("SM_Chuiman1", "SM_Yanan1") + line(1, "JC_NANLAN pair=1")
+        check.inspect_bank(coping, shuihen=True, yingbo=True, **opts)
+        for bad in (coping.replace("SM_Yanan1", "SM_Yanan2"), coping + "-JinCiOldYanan",
+                    coping.replace("JC_NANLAN pair=1", "JC_NANLAN pair=0")):
+            with self.assertRaises(ValueError):
+                check.inspect_bank(bad, shuihen=True, yingbo=True, **opts)
         for bad in (rush.replace("pair=1", "pair=0"), rush.replace("SM_Puxian4", "SM_Puxian5"),
                     rush + "-JinCiOldPuxian", wind + finish, reflected.replace("M_YingboWake", "M_QingwuWake"),
                     reflected.replace("M_YingboPool", "M_QingwuPool", 1),

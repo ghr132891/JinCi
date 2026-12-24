@@ -851,6 +851,11 @@ void ACourtRunner::BeginPlay()
                                         Mesh->GetMaterialIndex(TEXT("Wood"))!=INDEX_NONE;
                                 };
                                 UStaticMesh* Tile=nullptr;
+                                if (Rush && I==1 && JinCiGarden::Variant().Yanan)
+                                {
+                                    Tile=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Chuiman/Yanan/SM_Yanan1.SM_Yanan1"),nullptr,LOAD_NoWarn);
+                                    if (!Valid(Tile)) Tile=nullptr;
+                                }
                                 if (Rush && I==4)
                                 {
                                     Tile=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Chuiman/Puxian/SM_Puxian4.SM_Puxian4"),nullptr,LOAD_NoWarn);
@@ -2615,6 +2620,13 @@ void ACourtRunner::Landed(const FHitResult& Hit)
 void ACourtRunner::Use()
 {
     const Action Act = Nearby();
+    if (Act==Action::None && WaitingOnWind())
+    {
+        // Do not carry an early key press through the change of water phase.
+        const float RemainingTime=Court::Duration-Drain;
+        if (RemainingTime>.12f) Flash(TEXT("风尚未起  ·  退尽后再按 E"),FMath::Min(.8f,RemainingTime));
+        return;
+    }
     if (Act==Action::None && WheelMarks.IsValid() && !Pad.UsingPad && Progress.Phase==PondPhase::CrossingOpen &&
         Remaining() && !Hall && !Gallery && !WalkIn && Spirit.Ready() && GetCharacterMovement()->IsMovingOnGround() &&
         FVector::Dist2D(GetActorLocation(),Court::North)<240. && FMath::Abs(GetActorLocation().Z-990.)<120.)
@@ -3949,6 +3961,52 @@ void ACourtRunner::GuitingRoute(float Dt)
                 FString::Printf(TEXT("Guiting/Lagoon_%03d.png"),I),false,false);
         return;
     }
+    if (BankStudy && Margin && Sweep && Raw>=7160 && Raw<7400 &&
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiYananStudy")))
+    {
+        const int I=Raw-7160;
+        auto* View=CastChecked<APlayerController>(Controller);
+        if (!I)
+        {
+            ReturnToStart(true);
+            Apply(Progress,PondAction::SouthMechanism);
+            Bells[0].Clean(100);
+            Bells[1].Clean(100);
+            Sync();
+            SetActorLocationAndRotation({300.,3500.,1000.},FRotator(0.,-90.,0.),false,nullptr,ETeleportType::TeleportPhysics);
+            GetCharacterMovement()->StopMovementImmediately();
+            View->SetViewTarget(this);
+            View->SetControlRotation(FRotator(-24.,-90.,0.));
+            if (auto* HUD=View->GetHUD()) HUD->bShowHUD=true;
+        }
+        if (I==80 && View->PlayerInput)
+        {
+            const float Gain=.17f*LookSpeed*View->PlayerInput->GetMouseSensitivityX();
+            if (Gain>0.f) View->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::MouseX,IE_Axis,90.f/Gain,1));
+        }
+        if (I>=30) Controls(*View,Dt);
+        auto Key=[&](FKey Button,int A,int B)
+        {
+            if (I==A || I==B)
+                View->InputKey(FInputKeyEventArgs::CreateSimulated(Button,I==A ? IE_Pressed : IE_Released,I==A ? 1.f : 0.f));
+        };
+        Key(EKeys::E,35,36);
+        Key(EKeys::W,43,66);
+        Key(EKeys::A,43,66);
+        Key(EKeys::E,73,74);
+        Key(EKeys::W,84,98);
+        Key(EKeys::S,111,125);
+        Key(EKeys::E,152,153);
+        const auto P=GetActorLocation();
+        UE_LOG(LogTemp,Display,TEXT("JC_YANAN_RUN step=%d x=%.2f y=%.2f z=%.2f yaw=%.1f floor=%d phase=%d ride=%d wait=%d tip=%d goal=[%s] hint=[%s]"),
+            I,P.X,P.Y,P.Z,View->GetControlRotation().Yaw,int(GetCharacterMovement()->IsMovingOnGround()),
+            int(Progress.Phase),int(TakingWind),int(WaitingOnWind()),int(Notice.StartsWith(TEXT("风尚未起"))),*Objective(),*Prompt());
+        if ((I==71 || I==79 || I==106 || I==136 || I==149 || I==185 || I==225) &&
+            FParse::Param(FCommandLine::Get(),TEXT("JinCiNanpuViews")))
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                FString::Printf(TEXT("Guiting/Return_%03d.png"),I),false,false);
+        return;
+    }
     if (F>=End)
     {
         UE_LOG(LogTemp,Display,TEXT("JC_GUITING_END steps=%d"),End);
@@ -4120,6 +4178,11 @@ void ACourtRunner::GuitingRoute(float Dt)
         Shot,Step,P.X,P.Y,P.Z,Eye.X,Eye.Y,Eye.Z,PC->GetControlRotation().Yaw,int(GetCharacterMovement()->IsMovingOnGround()),
         int(Progress.Phase),int(HoldCrossing),int(ReturnWind.IsValid() && ReturnWind->IsVisible()),
         int(ReturnMarks.IsValid() && ReturnMarks->IsVisible()),int(TakingWind),int(LotusRest),Wet,*Objective(),*Prompt());
+    if (Shot==0 && (Step==60 || Step==104 || Step==139 || Step==147) &&
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiTingdianStudy")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiNanpuViews")))
+        FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+            FString::Printf(TEXT("Guiting/Winch_%03d.png"),Step),false,false);
     if (ReedStudy && FParse::Param(FCommandLine::Get(),TEXT("JinCiNanpuViews")) &&
         ((Shot==1 && (Step==32 || Step==52 || Step==73 || Step==105 || Step==139 || Step==147)) ||
          ((Shot==4 || Shot==5) && (Step==96 || Step==105 || Step==117)) ||
@@ -4446,12 +4509,34 @@ FString ACourtRunner::CrossingGoal() const
     }
 }
 
+bool ACourtRunner::WaitingOnWind() const
+{
+    if (Progress.Phase!=PondPhase::Draining || !JinCiGarden::Variant().Yanan || Pad.UsingPad ||
+        !ReturnWind.IsValid() || HoldCrossing || WalkIn || Hall || Gallery || Depth() ||
+        !GetCharacterMovement()->IsMovingOnGround()) return false;
+    const FVector P=GetActorLocation();
+    return P.Y>=3035. && FMath::Abs(P.Z-90.-Court::ReturnEye.Z)<45. &&
+        FVector::DistSquared2D(P,Court::ReturnEye)<=155.*155.;
+}
+
 FString ACourtRunner::DrainGoal() const
 {
     if (!WinchFace.IsValid() || Pad.UsingPad || !Controller) return TEXT("飞梁出水");
     const auto Tide=Luochao::At(Drain/Court::Duration);
     const auto P=GetActorLocation();
     if (P.Z<880.) return FString::Printf(TEXT("飞梁出水  ·  退水 %d%%"),Tide.Percent);
+    if (WaitingOnWind())
+        return FString::Printf(TEXT("退水 %d%%  ·  退尽按 E 乘风"),Tide.Percent);
+    if (JinCiGarden::Variant().Tingdian && ReturnWind.IsValid() &&
+        Luochao::PreviewWind(Tide.Percent,P.X,P.Y,P.Z,GetCharacterMovement()->IsMovingOnGround()))
+    {
+        const FVector D=Court::ReturnEye-P;
+        if (D.Size2D()<=155.) return FString::Printf(TEXT("退水 %d%%  ·  等待归风盘开启"),Tide.Percent);
+        static const TCHAR* Bearing[]={TEXT("前方"),TEXT("右前方"),TEXT("右侧"),TEXT("右后方"),
+            TEXT("后方"),TEXT("左后方"),TEXT("左侧"),TEXT("左前方")};
+        const int K=Guosun::Direction(D.X,D.Y,Controller->GetControlRotation().Yaw);
+        return FString::Printf(TEXT("退水 %d%%  ·  归风盘在%s"),Tide.Percent,Bearing[K]);
+    }
     if (FMath::Abs(P.Y)>=3035. || FMath::Abs(P.X-300.)>=290.)
         return FString::Printf(TEXT("退水 %d%%  ·  横桥将收"),Tide.Percent);
     const auto* Target=P.Y<0 ? TEXT("南台") : TEXT("北台");
@@ -5806,7 +5891,26 @@ void ACourtRunner::Controls(APlayerController& PC,float Dt)
     WindHold={};
     if (!PrepareInput(PC) || PauseControls(PC)) return;
     if (Riding || (Hall && BattleControls(PC))) return;
-    auto Tap=[&](FKey K){ return PC.WasInputKeyJustPressed(K); };
+    auto Tap=[&](FKey K)
+    {
+        const bool Pressed=PC.WasInputKeyJustPressed(K);
+#if !UE_BUILD_SHIPPING
+        // These unattended lift replays never inject Shift. A host modifier
+        // arriving between two scripted events must not move the pawn.
+        if (Pressed && (K==EKeys::LeftShift || K==EKeys::RightShift))
+        {
+            static const bool LiftReplay=FParse::Param(FCommandLine::Get(),TEXT("JinCiGuitingStudy")) &&
+                FParse::Param(FCommandLine::Get(),TEXT("JinCiYananStudy")) &&
+                FParse::Param(FCommandLine::Get(),TEXT("unattended"));
+            if (LiftReplay)
+            {
+                UE_LOG(LogTemp,Display,TEXT("JC_YANAN_EXTRA_SHIFT frame=%llu"),GFrameCounter);
+                return false;
+            }
+        }
+#endif
+        return Pressed;
+    };
     if (JourneyControls(PC)) return;
     if (Measuring)
     {

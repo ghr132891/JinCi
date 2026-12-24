@@ -1542,6 +1542,10 @@ def inspect_bank(log, *, huitan=None, split=False, travel=False, xilan=False, ch
         require(chuiman and '-JinCiOldPuxian' not in log and 'JC_QIBO pair=1' in log,
                 "蒲弦岸段与水面版本不符")
         expected[4]="JC_FENAN mesh=SM_Puxian4 wet=1 cast=1 collision=0"
+    if any('SM_Yanan' in row for row in tiles):
+        require('SM_Puxian4' in expected[4] and '-JinCiOldYanan' not in log and 'JC_NANLAN pair=1' in log,
+                "岩岸分区与鱼沼版本不符")
+        expected[1]="JC_FENAN mesh=SM_Yanan1 wet=1 cast=1 collision=0"
     require(tiles==(expected*(len(parts)//4) if split else []),"鱼沼岸段缺件、水位或投影异常")
     states=re.findall(r"\bJC_FENAN_RANGE visible=(\d) far=(\d) shown=(\d+)",log)
     for visible,far,count in states:
