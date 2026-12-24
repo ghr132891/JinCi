@@ -7,7 +7,8 @@ import numpy as np
 
 root=Path(__file__).resolve().parents[1]
 patch='--tairang' in sys.argv
-east=patch or '--genzuo' in sys.argv
+north='--donggen' in sys.argv
+east=north or patch or '--genzuo' in sys.argv
 qiangyin='--qiangyin' in sys.argv
 qinggen=qiangyin or '--qinggen' in sys.argv
 bailuo=qinggen or '--bailuo' in sys.argv
@@ -26,7 +27,7 @@ if east:
     assert not genpan
     sys.path.insert(0,str(root/'Tools'))
     import genzuo
-out=root/('Saved/Tairang/mesh' if patch else 'Saved/Genzuo/mesh' if east else 'Saved/Qiangyin/mesh' if qiangyin else 'Saved/Qinggen/mesh' if qinggen else 'Saved/Bailuo/mesh' if bailuo else 'Saved/Zhiya/mesh' if zhiya else 'Saved/Xiye/mesh' if xiye else 'Saved/Genpan/mesh' if genpan else 'Saved/Fenting')
+out=root/('Saved/Donggen/mesh' if north else 'Saved/Tairang/mesh' if patch else 'Saved/Genzuo/mesh' if east else 'Saved/Qiangyin/mesh' if qiangyin else 'Saved/Qinggen/mesh' if qinggen else 'Saved/Bailuo/mesh' if bailuo else 'Saved/Zhiya/mesh' if zhiya else 'Saved/Xiye/mesh' if xiye else 'Saved/Genpan/mesh' if genpan else 'Saved/Fenting')
 out.mkdir(parents=True,exist_ok=True)
 bpy.ops.object.select_all(action='DESELECT')
 
@@ -80,15 +81,22 @@ def partition(name):
         assert np.all(np.isin(tiles[~keep],sectors))
     if east:
         assert uv[:,0].max()<39
-        if name=='SM_Undergrowth': keep=genzuo.select(tiles)
+        if north:
+            if name=='SM_Garden_Layers':
+                import donggen
+                keep,understory=donggen.replace(src,points,loops,starts,size,materials,colors,tiles)
+        elif name=='SM_Undergrowth': keep=genzuo.select(tiles)
         elif patch:
             import tairang
             keep,understory=tairang.replace(src,points,loops,starts,size,materials,colors,tiles)
     for tile in np.unique(tiles):
         faces=tiles==tile
         if east:
-            if tile!=8: continue
-            if name=='SM_Undergrowth' or patch: faces &= keep
+            if north:
+                if tile!=6: continue
+                if name=='SM_Garden_Layers': faces &= keep
+            elif tile!=8: continue
+            elif name=='SM_Undergrowth' or patch: faces &= keep
         if genpan:
             if tile not in sectors: continue
             if name=='SM_Undergrowth':
@@ -103,7 +111,7 @@ def partition(name):
                          [src.materials[i] for i in slots],mat,colors[corners],uv[corners],normals[corners])
 
 
-    if patch and name=='SM_Garden_Layers': yield 8,understory
+    if (north or patch) and name=='SM_Garden_Layers': yield (6 if north else 8),understory
 
 
 parts={}
@@ -120,10 +128,10 @@ if genpan:
         if zhiya: parts[i].append(wood[i].chunk(wood=True,south=bailuo))
         if xiye: parts[i].append(shrubs[i].chunk(shrub=True,south=bailuo))
 
-if east: parts[8].append(genzuo.build())
+if east and not north: parts[8].append(genzuo.build())
 manifest={}
 for tile,chunks in sorted(parts.items()):
-    name=f'SM_Tairang_{tile}' if patch else f'SM_Genzuo_{tile}' if east else f'SM_Qiangyin_{tile}' if qiangyin else f'SM_Qinggen_{tile}' if qinggen else f'SM_Bailuo_{tile}' if bailuo else f'SM_Zhiya_{tile}' if zhiya else f'SM_Xiye_{tile}' if xiye else f'SM_Genpan_{tile}' if genpan else f'SM_Fenting_{tile}'
+    name=f'SM_Donggen_{tile}' if north else f'SM_Tairang_{tile}' if patch else f'SM_Genzuo_{tile}' if east else f'SM_Qiangyin_{tile}' if qiangyin else f'SM_Qinggen_{tile}' if qinggen else f'SM_Bailuo_{tile}' if bailuo else f'SM_Zhiya_{tile}' if zhiya else f'SM_Xiye_{tile}' if xiye else f'SM_Genpan_{tile}' if genpan else f'SM_Fenting_{tile}'
     mesh=bpy.data.meshes.new(name)
     indices=[]
     materials=[]
@@ -175,9 +183,11 @@ for tile,chunks in sorted(parts.items()):
     ue=xyz*np.array([1,-1,1])
     manifest[name]=dict(triangles=len(mesh.loop_triangles),slots=[m.name for m in mesh.materials],
                         bounds=[ue.min(0).tolist(),ue.max(0).tolist()])
-    print('JC_TAIRANG' if patch else 'JC_GENZUO' if east else 'JC_QIANGYIN' if qiangyin else 'JC_QINGGEN' if qinggen else 'JC_BAILUO' if bailuo else 'JC_ZHIYA' if zhiya else 'JC_XIYE' if xiye else 'JC_GENPAN' if genpan else 'JC_FENTING',name,len(mesh.loop_triangles),len(mesh.materials),flush=True)
+    print('JC_DONGGEN' if north else 'JC_TAIRANG' if patch else 'JC_GENZUO' if east else 'JC_QIANGYIN' if qiangyin else 'JC_QINGGEN' if qinggen else 'JC_BAILUO' if bailuo else 'JC_ZHIYA' if zhiya else 'JC_XIYE' if xiye else 'JC_GENPAN' if genpan else 'JC_FENTING',name,len(mesh.loop_triangles),len(mesh.materials),flush=True)
 total=sum(spec['triangles'] for spec in manifest.values())
-if patch:
+if north:
+    assert set(manifest)=={'SM_Donggen_6'} and total==53646,total
+elif patch:
     assert set(manifest)=={'SM_Tairang_8'} and total==75690,total
 elif east:
     assert set(manifest)=={'SM_Genzuo_8'} and total==59558,total

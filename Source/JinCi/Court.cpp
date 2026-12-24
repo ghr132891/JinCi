@@ -661,7 +661,8 @@ void ACourtRunner::BeginPlay()
         {
             if (Roots && Index<3) continue;
             UStaticMesh* Tile=nullptr;
-            if ((Index==5 && JinCiGarden::Variant().Bailuo) || (Index==8 && JinCiGarden::Variant().Genzuo))
+            if ((Index==5 && JinCiGarden::Variant().Bailuo) || (Index==8 && JinCiGarden::Variant().Genzuo) ||
+                (Index==6 && JinCiGarden::Variant().Donggen && JinCiGarden::Variant().Taibai))
             {
                 auto SouthBed=[](const TCHAR* Path) -> UStaticMesh*
                 {
@@ -673,7 +674,8 @@ void ACourtRunner::BeginPlay()
                         South->GetMaterial(Slot)->GetName()!=TEXT("M_ZhiyaLeaf")) return nullptr;
                     return South;
                 };
-                if (Index==8)
+                if (Index==6) Tile=SouthBed(TEXT("/Game/Donggen/SM_Donggen_6"));
+                else if (Index==8)
                 {
                     if (JinCiGarden::Variant().Tairang) Tile=SouthBed(TEXT("/Game/Tairang/SM_Tairang_8"));
                     if (!Tile) Tile=SouthBed(TEXT("/Game/Genzuo/SM_Genzuo_8"));
@@ -703,6 +705,9 @@ void ACourtRunner::BeginPlay()
                 if (Tiles[I]->GetName()==TEXT("SM_Bailuo_5") || Tiles[I]->GetName()==TEXT("SM_Qinggen_5") ||
                     Tiles[I]->GetName()==TEXT("SM_Qiangyin_5"))
                     UE_LOG(LogTemp,Display,TEXT("JC_BAILUO mesh=%s slots=%d collision=%d cast=%d"),
+                        *Tiles[I]->GetName(),Tiles[I]->GetStaticMaterials().Num(),int(View->GetCollisionEnabled()),int(View->CastShadow));
+                if (Tiles[I]->GetName()==TEXT("SM_Donggen_6") || Tiles[I]->GetName()==TEXT("SM_Fenting_6"))
+                    UE_LOG(LogTemp,Display,TEXT("JC_DONGGEN mesh=%s slots=%d collision=%d cast=%d"),
                         *Tiles[I]->GetName(),Tiles[I]->GetStaticMaterials().Num(),int(View->GetCollisionEnabled()),int(View->CastShadow));
                 if (Tiles[I]->GetName()==TEXT("SM_Genzuo_8") || Tiles[I]->GetName()==TEXT("SM_Fenting_8") ||
                     Tiles[I]->GetName()==TEXT("SM_Tairang_8"))
@@ -869,6 +874,11 @@ void ACourtRunner::BeginPlay()
                                         Tile=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Chuiman/Jiaodun/SM_Jiaodun1.SM_Jiaodun1"),nullptr,LOAD_NoWarn);
                                     if (!Valid(Tile))
                                         Tile=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Chuiman/Yanan/SM_Yanan1.SM_Yanan1"),nullptr,LOAD_NoWarn);
+                                    if (!Valid(Tile)) Tile=nullptr;
+                                }
+                                if (Rush && I==3 && JinCiGarden::Variant().Beidun)
+                                {
+                                    Tile=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Chuiman/Beidun/SM_Beidun3.SM_Beidun3"),nullptr,LOAD_NoWarn);
                                     if (!Valid(Tile)) Tile=nullptr;
                                 }
                                 if (Rush && I==4)
@@ -2860,7 +2870,7 @@ FString ACourtRunner::Prompt(bool* CanUnbind) const
     case Action::Pillar: return TEXT("E    布置盘龙柱");
     case Action::Enter: return Won ? TEXT("E    回望莲座  ·  独立重演") : TEXT("E    进入圣母殿");
     default:
-        if (JinCiGarden::Variant().Yinpu && !Pad.UsingPad && Controller && WaterContact.Warning &&
+        if (JinCiGarden::Variant().Yinpu && !Pad.UsingPad && Controller &&
             !WaterContact.Wading && (Progress.Phase==PondPhase::Flooded ||
                 (JinCiGarden::Variant().Genxi && Progress.Phase==PondPhase::CrossingOpen)))
         {
@@ -2878,16 +2888,19 @@ FString ACourtRunner::Prompt(bool* CanUnbind) const
                 return FString::Printf(TEXT("%s深水  ·  按 %s 远离水边  ·  入水限 3 秒"),
                     Bearing[Toward],Keys[(Toward+4)%8]);
             };
-            if (JinCiGarden::Variant().Tairang && OnFoot)
+            if (JinCiGarden::Variant().Tairang && OnFoot && !WaterContact.Immersed)
             {
-                const auto Cue=Xiyin::PoolCorner(P.X,P.Y,P.Z,V.X,V.Y,Yaw,JinCiGarden::Variant().Jiaodun);
+                const auto Cue=!WaterContact.Warning ?
+                    (JinCiGarden::Variant().Beidun ? Xiyin::InnerRim(P.X,P.Y,P.Z,V.X,V.Y,Yaw) : Xiyin::CornerWarning{}) :
+                    Xiyin::PoolCorner(P.X,P.Y,P.Z,V.X,V.Y,Yaw,JinCiGarden::Variant().Jiaodun,
+                        JinCiGarden::Variant().Donggen);
                 if (Cue.Side>=0)
                     return Cue.Retreat ? RetreatKey(Cue.Side) :
                         FString::Printf(TEXT("%s深水  ·  入水后 3 秒内离开"),Bearing[Cue.Side]);
             }
             // The south-east bend faces west after passing the cypress.
             // Exclude the corner and the submerged stairs in the middle.
-            if (JinCiGarden::Variant().Genzuo && OnFoot && P.X>=3000. && P.X<=3400. &&
+            if (WaterContact.Warning && JinCiGarden::Variant().Genzuo && OnFoot && P.X>=3000. && P.X<=3400. &&
                 P.Y>=-2900. && P.Y<=-900. && P.Z>=210. && P.Z<=310.)
             {
                 const int Toward=Guosun::Direction(-1.,0.,Yaw);
@@ -2899,7 +2912,7 @@ FString ACourtRunner::Prompt(bool* CanUnbind) const
             }
             // Opening the crossing leaves the pond full. Keep the south
             // warning on both high-water phases, clear of stairs and corners.
-            if (JinCiGarden::Variant().Suigan && OnFoot && P.Y<=-3000. && P.Y>=-3400. &&
+            if (WaterContact.Warning && JinCiGarden::Variant().Suigan && OnFoot && P.Y<=-3000. && P.Y>=-3400. &&
                 FMath::Abs(P.X)>600. && FMath::Abs(P.X)<2900. && P.Z>=210. && P.Z<=310.)
             {
                 const int Toward=Guosun::Direction(0.,1.,Yaw);
@@ -2914,11 +2927,11 @@ FString ACourtRunner::Prompt(bool* CanUnbind) const
                 }
                 return FString::Printf(TEXT("%s深水  ·  入水后 3 秒内离开"),Bearing[Toward]);
             }
-            if (Progress.Phase==PondPhase::Flooded && (Yinpu::FollowingBank(P.X,P.Y,V.X,V.Y,Yaw) ||
+            if (WaterContact.Warning && Progress.Phase==PondPhase::Flooded && (Yinpu::FollowingBank(P.X,P.Y,V.X,V.Y,Yaw) ||
                 (JinCiGarden::Variant().Xiyin && Xiyin::BesideWater(P.X,
                     Xiyin::BankStation(P.Y,JinCiGarden::Variant().Qibo),V.X,V.Y,Yaw))))
                 return {};
-            if (Progress.Phase==PondPhase::Flooded && JinCiGarden::Variant().Wanting && OnFoot)
+            if (WaterContact.Warning && Progress.Phase==PondPhase::Flooded && JinCiGarden::Variant().Wanting && OnFoot)
             {
                 const double Station=Xiyin::BankStation(P.Y,JinCiGarden::Variant().Qibo);
                 const int Side=Xiyin::WaterSide(P.X,Station,P.Z,Yaw);
@@ -3354,7 +3367,8 @@ void ACourtRunner::GuitingRoute(float Dt)
         return;
     }
     static const bool EastProfile=FParse::Param(FCommandLine::Get(),TEXT("JinCiTairangProfile"));
-    const int Raw=TestInput+++(EastProfile ? 7400 : 0);
+    static const bool NorthProfile=FParse::Param(FCommandLine::Get(),TEXT("JinCiDonggenProfile"));
+    const int Raw=TestInput+++(NorthProfile ? 8510 : EastProfile ? 7400 : 0);
     // Replay the standard winch approach, then step towards each rail.
     static const bool BankStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiShenqingStudy"));
     const int Side=Margin && Sweep && Raw>=2860 && Raw<(BankStudy ? 3620 : 3240) ? (Raw-2860)/190 : -1;
@@ -4208,7 +4222,83 @@ void ACourtRunner::GuitingRoute(float Dt)
                 FString::Printf(TEXT("Guiting/Quoin_%03d.png"),I),false,false);
         return;
     }
+    const bool Diagonal=!NorthProfile && Raw>=8940 && Raw<9370 &&
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiBeidunStudy"));
+    if (!EastProfile && BankStudy && Margin && Sweep && ((Raw>=8510 && Raw<8940) || Diagonal) &&
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiDonggenStudy")))
+    {
+        const int I=Raw-(Diagonal ? 8940 : 8510);
+        auto* View=CastChecked<APlayerController>(Controller);
+        if (!I)
+        {
+            ReturnToStart(true);
+            Sync();
+            if (auto* HUD=View->GetHUD()) HUD->bShowHUD=false;
+            if (Diagonal) ArtCamera({2775.,2830.,235.},{2968.,2968.,142.},60.);
+            else ArtCamera({3930.,3480.,247.},{4218.,3717.,207.},62.);
+        }
+        if (I==34 && Diagonal)
+        {
+            Apply(Progress,PondAction::SouthMechanism);
+            Apply(Progress,PondAction::NorthWinch);
+            Apply(Progress,PondAction::FinishDrain);
+            Drain=Court::Duration;
+            Sync();
+            ArtCamera({2620.,2560.,-35.},{2968.,2968.,-65.},65.);
+        }
+        else if (I==34) ArtCamera({3520.,4040.,324.},{4090.,3720.,192.},70.);
+        const int T=I<70 ? -1 : (I-70)%120;
+        if (T>=0)
+        {
+            const int Leg=(I-70)/120;
+            const bool East=Leg!=1;
+            if (!T)
+            {
+                ReturnToStart(true);
+                if (Leg) Apply(Progress,PondAction::SouthMechanism);
+                if (Leg==2)
+                {
+                    Apply(Progress,PondAction::NorthWinch);
+                    Apply(Progress,PondAction::FinishDrain);
+                    Drain=Court::Duration;
+                }
+                Sync();
+                const double Yaw=East ? 90. : 0.;
+                const double Across=Diagonal ? 3299. : 3095.,Along=Diagonal ? 2450. : 2520.;
+                SetActorLocationAndRotation({East ? Across : Along,East ? Along : Across,245.},
+                    FRotator(0.,Yaw,0.),false,nullptr,ETeleportType::TeleportPhysics);
+                GetCharacterMovement()->StopMovementImmediately();
+                View->SetViewTarget(this);
+                if (auto* HUD=View->GetHUD()) HUD->bShowHUD=true;
+                View->SetControlRotation(FRotator(-24.,Yaw,0.));
+            }
+            if (T) Controls(*View,Dt);
+            auto Press=[&](FKey Key,int From,int Until)
+            {
+                if (T==From || T==Until)
+                    View->InputKey(FInputKeyEventArgs::CreateSimulated(Key,T==From ? IE_Pressed : IE_Released,T==From ? 1.f : 0.f));
+            };
+            Press(EKeys::W,18,43);
+            if (Diagonal)
+            {
+                Press(East ? EKeys::D : EKeys::A,18,43);
+                if (T==54) View->SetControlRotation(FRotator(-24.,45.,0.));
+                Press(EKeys::W,66,95);
+            }
+            Press(East ? EKeys::A : EKeys::D,66,95);
+            const auto P=GetActorLocation(),V=GetVelocity();
+            UE_LOG(LogTemp,Display,TEXT("JC_%s_RUN step=%d x=%.2f y=%.2f z=%.2f yaw=%.1f vx=%.2f vy=%.2f floor=%d warn=%d wet=%.2f phase=%d hint=[%s]"),
+                Diagonal ? TEXT("BEIDUN") : TEXT("DONGGEN"),I,P.X,P.Y,P.Z,View->GetControlRotation().Yaw,V.X,V.Y,
+                int(GetCharacterMovement()->IsMovingOnGround()),int(WaterContact.Warning),Wet,int(Progress.Phase),*Prompt());
+        }
+        if ((I==27 || I==61 || T==15 || T==36 || T==41 || T==(Diagonal ? 60 : 54) || (Diagonal && T==51) || T==78 || T==103) &&
+            FParse::Param(FCommandLine::Get(),TEXT("JinCiNanpuViews")))
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                FString::Printf(TEXT("Guiting/%s_%03d.png"),Diagonal ? TEXT("Rim") : TEXT("Flare"),I),false,false);
+        return;
+    }
     if (EastProfile && Raw>=7940 && Raw<7980) return;
+    if (NorthProfile && Raw>=8940 && Raw<8980) return;
     if (F>=End)
     {
         UE_LOG(LogTemp,Display,TEXT("JC_GUITING_END steps=%d"),End);

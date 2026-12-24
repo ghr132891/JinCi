@@ -1,17 +1,22 @@
-"""The missing south-east return between the last two courses of the pond."""
+"""The missing eastern returns between the last two courses of the pond."""
 from math import cos, sin
 from collections import Counter
 
 
-def return_stones(pos,faces,slots,rgba,tex):
+def return_stones(pos,faces,slots,rgba,tex,*,north=False):
     start=len(pos)
     first=len(faces)
 
     def face(indices,colour,axis):
+        # Reflect across Y in the source mesh and reverse the face loops
+        # together with their UV and colour samples.
+        if north:
+            indices=indices[::-1]
         faces.append(indices)
         slots.append(0)
         for v in indices:
             x,y,z=pos[v]
+            if north: y=-y
             uv=((x,-y),(x,z),(y,z))[axis]
             tex.append([k/38. for k in uv])
             variation=.96+.04*sin(.24*x+.16*y+.19*z)
@@ -71,6 +76,13 @@ def return_stones(pos,faces,slots,rgba,tex):
     assert all(n==1 and edges[v,u]==1 for (u,v),n in edges.items())
     assert all(2946.<x<3007. and 2946.<y<3007. and -708.<z<151.
                for x,y,z in pos[start:])
+    if north:
+        for p in pos[start:]:
+            p[1]=-p[1]
+        for f in faces[first:]:
+            if len(f)!=3: continue
+            a,b,c=(pos[v] for v in f)
+            assert (b[0]-a[0])*(c[1]-a[1])>(b[1]-a[1])*(c[0]-a[0])
     count=sum(len(f)-2 for f in faces[first:])
     print('JC_JIAODUN courses=9 added=',count,flush=True)
     return count

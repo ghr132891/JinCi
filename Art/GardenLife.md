@@ -7,6 +7,16 @@
 - **南院**　草穗和浅色花灌木集中于水岸，三座小池外围用山石收边。两杯、石拱门与三块刻度碑前保留操作空间。
 - **主庭院**　以既有古柏为主，为献殿台脚、廊下与池沿补少量地被，退水后在四处白阶外露出浅滩，保留阶口净空。
 
+## 1.343 东根 · 东北斜柏与直岸撤离
+
+从鱼沼东北角倒退靠水，看向斜柏树脚。台柏为给飞行路线留出空间，曾把第 47 株柏树从 (3737.8,2177.1,148) 移到 (4217.8,3717.1,148) 厘米。地被仍按原来位置生成，倾斜底圈最高处比砖面高约 16 厘米。沿用[晋祠古柏与院落参考](Detail.md#实景依据与关卡取舍)，树位和根床尺寸依照关卡路线。
+
+[东根](../Tools/donggen.py)和[台柏](../Tools/baixi.py)共用 [terrace_offset](../Tools/grove_source.py)，按前两圈顶点插值树干的倾斜方向。根颈绕树一周分为 45 段，沿高度布置八圈，顶端收进树干，下沿埋入砖面。沿用根座的根脊和卷叶，向花坛伸出两组蕨丛。花坛保留原有花和六块石头，重建地面和石顶苔色。原树、周柏、阴影树、旧址草丛和移动碰撞均保留。
+
+在工程根目录用 Blender 5.2.2 执行 `blender -b --factory-startup Art/JinCi_Detail.blend --python-exit-code 1 -P Tools/fenting.py -- --donggen`，确认 Saved/Donggen/mesh 下出现第 6 分区的 FBX 和分区清单。UE 5.9 使用 `-JinCiDetail -run=pythonscript -script="<工程绝对路径>/Tools/fenting_import.py" -JinCiDonggenApply` 导入，另启进程换用 `-JinCiDonggenCheck` 验证。第 6 区由 40,397 增至 53,646 个三角面，沿用五个材质槽，不增加地被碰撞和动态投影。网格缺失或材质不匹配时回退到 SM_Fenting_6。`-JinCiOldDonggen` 可回到角墩版。
+
+角色沿东岸北行或沿北岸东行，接近东北池角时警示沿用水域的最近点与镜头朝向，直岸检查止于距中心线 900 厘米处，避开阶口。运行 `bash Tools/guiting_study.sh --donggen Range01 views` 后用带 NumPy 和 Pillow 的 Python 执行 `Tools/donggen_check.py Saved/Donggen/Range01 views`。每批更换目录名。两端同步改为 `keys` 可回放键鼠，`profile` 记录斜柏近景、两段直岸和退水后的帧耗，`timing` 记录北台退水。使用 `JINCI_REVERSE_TIMING=1` 启动计时脚本，以新、旧、旧、新的顺序复测，场次名沿用原来的版本标记。核对实际顺序请读 CSV 名中的采集时间。
+
 ## 1.341 苔壤 · 东岸苔土与池角转向
 
 从鱼沼东岸转身看向北侧，角色左手边有一块深色扇面。按原始 [detail_garden](../Tools/detail_garden.py) 的种植位置定位到第 8 区，Blender 中心为 (3350,2760,161) 厘米。沿用[晋祠院落与古柏的空间参考](Detail.md#实景依据与关卡取舍)，按游戏通道安排种植范围。

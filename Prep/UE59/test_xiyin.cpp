@@ -46,6 +46,36 @@ int main()
             assert(PoolCorner(2990*sx,2990*sy,242,0,0,yaw,true).Side==-1);
         }
     }
+    for (int yaw=-180;yaw<180;++yaw)
+    {
+        for (int p=2950;p<3000;++p)
+        {
+            const auto east=InnerRim(p,2756,242,0,0,yaw),north=InnerRim(2756,p,242,0,0,yaw);
+            assert(east.Retreat && east.Side==JinCi::Guosun::Direction(-1,0,yaw));
+            assert(north.Retreat && north.Side==JinCi::Guosun::Direction(0,-1,yaw));
+            assert(!InnerRim(p,2756,242,100,0,yaw).Retreat);
+            assert(!InnerRim(2756,p,242,0,100,yaw).Retreat);
+            assert(InnerRim(p,p,242,0,0,yaw).Side==JinCi::Guosun::Direction(-1,-1,yaw));
+        }
+    }
+    assert(InnerRim(2999,899,242,0,0,0).Side==-1);
+    assert(InnerRim(2999,2756,92,0,0,0).Side==-1);
+    assert(InnerRim(2949,2756,242,0,0,0).Side==-1);
+    assert(InnerRim(3000,2756,242,0,0,0).Side==-1);
+    assert(InnerRim(-2999,2756,242,0,0,0).Side==-1);
+    assert(PoolCorner(3095,899,242,0,0,90,true,true).Side==-1);
+    assert(PoolCorner(899,3095,242,0,0,0,true,true).Side==-1);
+    assert(PoolCorner(3095,2520,242,0,600,90,true).Side==-1);
+    for (int t=900;t<=3000;++t)
+    {
+        const auto east=PoolCorner(3095,t,242,0,600,90,true,true);
+        const auto north=PoolCorner(t,3095,242,600,0,0,true,true);
+        assert(east.Side==2 && east.Retreat && north.Side==6 && north.Retreat);
+        assert(!PoolCorner(3095,t,242,600,0,90,true,true).Retreat);
+        assert(!PoolCorner(t,3095,242,0,600,0,true,true).Retreat);
+        assert(PoolCorner(3300,t,242,-600,0,90,true,true).Retreat);
+        assert(!PoolCorner(3300,t,242,0,600,90,true,true).Retreat);
+    }
     for (int Y : {-1850,1850})
     {
         assert(BankBrake(-3357,Y,242,273,0,90)==2);

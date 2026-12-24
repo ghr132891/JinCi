@@ -10,14 +10,15 @@ from mesh_io import import_mesh
 
 flags=u.SystemLibrary.get_command_line().lower().split()
 patch='-jincitairangapply' in flags or '-jincitairangcheck' in flags
-east=patch or '-jincigenzuoapply' in flags or '-jincigenzuocheck' in flags
+north='-jincidonggenapply' in flags or '-jincidonggencheck' in flags
+east=north or patch or '-jincigenzuoapply' in flags or '-jincigenzuocheck' in flags
 qiangyin='-jinciqiangyinapply' in flags or '-jinciqiangyincheck' in flags
 qinggen=qiangyin or '-jinciqinggenapply' in flags or '-jinciqinggencheck' in flags
 bailuo=qinggen or '-jincibailuoapply' in flags or '-jincibailuocheck' in flags
 zhiya=east or bailuo or '-jincizhiya' in flags or '-jincizhiyaapply' in flags
 xiye=zhiya or '-jincixiye' in flags or '-jincixiyeapply' in flags
 genpan=xiye or '-jincigenpan' in flags or '-jincigenpanapply' in flags
-series='Tairang' if patch else 'Genzuo' if east else 'Qiangyin' if qiangyin else 'Qinggen' if qinggen else 'Bailuo' if bailuo else 'Zhiya' if zhiya else 'Xiye' if xiye else 'Genpan' if genpan else 'Fenting'
+series='Donggen' if north else 'Tairang' if patch else 'Genzuo' if east else 'Qiangyin' if qiangyin else 'Qinggen' if qinggen else 'Bailuo' if bailuo else 'Zhiya' if zhiya else 'Xiye' if xiye else 'Genpan' if genpan else 'Fenting'
 apply=('-jinci'+series.lower()+'apply') in flags
 src=root/'Saved'/series
 if genpan: src=src/'mesh'
@@ -33,7 +34,10 @@ for name in ['SM_Undergrowth','SM_Garden_Layers']:
         mat=obj.get_material(i)
         assert mat and materials.setdefault(str(slot.material_slot_name),mat)==mat
 manifest=json.loads((src/('parts.json' if genpan else 'tiles.json')).read_text())
-if patch:
+if north:
+    total=53646
+    assert set(manifest)=={'SM_Donggen_6'} and manifest['SM_Donggen_6']['triangles']==total
+elif patch:
     total=75690
     assert set(manifest)=={'SM_Tairang_8'} and manifest['SM_Tairang_8']['triangles']==total
 elif east:

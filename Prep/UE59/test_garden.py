@@ -1165,6 +1165,13 @@ class GardenTest(unittest.TestCase):
         check.inspect_fenting("east",east,zhiya=True,genzuo=True)
         soil=east.replace("SM_Genzuo_8","SM_Tairang_8")
         check.inspect_fenting("soil",soil,zhiya=True,genzuo=True,tairang=True)
+        moved=soil+line(1,"JC_LINGLAN_GROVE visible=SM_Taibai shade=SM_LinglanShade")
+        rooted=moved+line(1,"JC_DONGGEN mesh=SM_Donggen_6 slots=5 collision=0 cast=0")
+        check.inspect_fenting("north",rooted,zhiya=True,genzuo=True,tairang=True,donggen=True)
+        for bad in (moved,rooted+"-JinCiOldDonggen",rooted.replace("Taibai","Linglan"),
+                    rooted.replace("SM_Donggen_6","SM_Fenting_6"),rooted.replace("cast=0","cast=1")):
+            with self.assertRaisesRegex(ValueError,"东北柏根"):
+                check.inspect_fenting("north",bad,zhiya=True,genzuo=True,tairang=True,donggen=True)
         for bad in (east,soil+"-JinCiOldTairang",soil.replace("slots=5","slots=4")):
             with self.assertRaises(ValueError):
                 check.inspect_fenting("soil",bad,zhiya=True,genzuo=True,tairang=True)
@@ -1827,6 +1834,14 @@ class GardenTest(unittest.TestCase):
         check.inspect_bank(rush, shuihen=True, yingbo=True, **opts)
         coping = rush.replace("SM_Chuiman1", "SM_Yanan1") + line(1, "JC_NANLAN pair=1")
         check.inspect_bank(coping, shuihen=True, yingbo=True, **opts)
+        both = (coping.replace("SM_Yanan1", "SM_Jiaodun1").replace("SM_Chuiman3", "SM_Beidun3")
+                .replace("M_ShuihenStone", "M_PingshiStone"))
+        northeast = dict(opts, shuihen=True, yingbo=True, shenqing=True, pingshi=True, jiaodun=True, beidun=True)
+        check.inspect_bank(both, **northeast)
+        for bad in (both.replace("SM_Beidun3", "SM_Chuiman3"), both + "-JinCiOldBeidun",
+                    both.replace("SM_Jiaodun1", "SM_Yanan1"), both + "-JinCiOldDonggen"):
+            with self.assertRaises(ValueError):
+                check.inspect_bank(bad, **northeast)
         for bad in (coping.replace("SM_Yanan1", "SM_Yanan2"), coping + "-JinCiOldYanan",
                     coping.replace("JC_NANLAN pair=1", "JC_NANLAN pair=0")):
             with self.assertRaises(ValueError):

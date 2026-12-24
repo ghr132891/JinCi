@@ -12,13 +12,17 @@ namespace JinCi::Xiyin
 
     // Nearest point of the square pool. Use one normal along each straight
     // edge and the radial direction through the corner when both axes clear it.
-    inline CornerWarning PoolCorner(double X,double Y,double Z,double VX,double VY,double Yaw,bool AllCorners=false)
+    inline CornerWarning PoolCorner(double X,double Y,double Z,double VX,double VY,double Yaw,
+                                    bool AllCorners=false,bool NorthEast=false)
     {
         if (!AllCorners && (X<0. || Y>0.)) return {};
+        // Continue the same bearing along both straight approaches, stopping
+        // short of the stair openings and the bridge abutments.
+        const double Start=NorthEast && X>0. && Y>0. ? 900. : 2900.;
         const double SX=X<0. ? -1. : 1.,SY=Y>0. ? -1. : 1.;
         X*=SX;
         Y*=SY;
-        if (X<2900. || X>3400. || Y> -2900. || Y< -3400. || Z<210. || Z>310. ||
+        if (X<Start || X>3400. || Y> -Start || Y< -3400. || Z<210. || Z>310. ||
             (X<3000. && Y> -3000.)) return {};
         double DX=std::min(3000.-X,0.),DY=std::max(-3000.-Y,0.);
         const double Dist=std::hypot(DX,DY);
@@ -28,6 +32,15 @@ namespace JinCi::Xiyin
         DY*=SY;
         const double Approach=(DX*VX+DY*VY)/(Dist>0. ? Dist : std::hypot(DX,DY));
         return {Guosun::Direction(DX,DY,Yaw),Approach>=60. || (Dist<=120. && Approach>=-.01)};
+    }
+
+    // The pawn capsule can still be supported when its centre has moved
+    // just inside the rim. Point back to the closest dry edge until liftoff.
+    inline CornerWarning InnerRim(double X,double Y,double Z,double VX,double VY,double Yaw)
+    {
+        if (X<900. || Y<900. || X>=3000. || Y>=3000. || std::max(X,Y)<2950. ||
+            Z<210. || Z>310.) return {};
+        return PoolCorner(X>=Y ? 3000. : X,Y>=X ? 3000. : Y,Z,VX,VY,Yaw,true,true);
     }
 
     // Mirror only the bank eligibility, never the actual position or heading.

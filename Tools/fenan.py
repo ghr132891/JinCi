@@ -7,7 +7,8 @@ import bpy
 import numpy as np
 
 root=Path(__file__).resolve().parents[1]
-corner='--jiaodun' in sys.argv
+north='--beidun' in sys.argv
+corner='--jiaodun' in sys.argv or north
 coping='--yanan' in sys.argv or corner
 vines='--chuiman' in sys.argv or coping
 high='--wangchi' in sys.argv
@@ -18,7 +19,7 @@ source='Chengting' if high else 'Chuiman' if vines else 'Taiting'
 out=root/'Saved'/edition/'mesh'
 master=root/f'Art/JinCi_{source}.blend'
 if coping:
-    edition='Jiaodun' if corner else 'Yanan'
+    edition='Beidun' if north else 'Jiaodun' if corner else 'Yanan'
     out=root/'Saved'/edition/'mesh'
 if rushes:
     edition=source='Puxian'
@@ -82,7 +83,7 @@ for face in src.polygons:
 assert all(sectors[a]==sectors[b] for a,b in (edge.vertices for edge in src.edges))
 manifest={}
 for i,group in enumerate(faces):
-    if coping and i!=1: continue
+    if coping and i!=(3 if north else 1): continue
     if rushes and i!=4: continue
     name='SM_'+edition+('Bank' if high else str(i))
     used=np.flatnonzero(sectors==i)
@@ -108,7 +109,7 @@ for i,group in enumerate(faces):
     if coping:
         sys.path.insert(0,str(root/'Tools'))
         from yanan import roll
-        m=roll(m,read,corner)
+        m=roll(m,read,corner,north=north)
     obj=bpy.data.objects.new(name,m)
     bpy.context.scene.collection.objects.link(obj)
     obj.select_set(True)
@@ -123,7 +124,9 @@ for i,group in enumerate(faces):
     manifest[name]=dict(bounds=bounds,triangles=len(m.loop_triangles),slots=[mat.name for mat in m.materials])
     print('JC_FENAN',name,manifest[name],flush=True)
 total=sum(v['triangles'] for v in manifest.values())
-if corner:
+if north:
+    assert total==22530+606 and manifest['SM_Beidun3']['slots']==['Stone','Leaf','Wood']
+elif corner:
     assert total==27950+9*62+32+16 and manifest['SM_Jiaodun1']['slots']==['Stone','Leaf','Wood']
 elif coping:
     assert 27830<total<28000 and manifest['SM_Yanan1']['slots']==['Stone','Leaf','Wood']

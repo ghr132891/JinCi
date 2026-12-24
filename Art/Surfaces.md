@@ -2,6 +2,18 @@
 
 打开 `/Game/Maps/L_JinCi_Surface`。在内容浏览器的 `Courtyard` 下查看 Geometry、Materials、Textures。材质和贴图均已存入 UE 资源包，试玩不需要 Blender、Python 或 Saved 中的缓存。原始白盒、第一版建筑地图和展示用 .blend 与 .glb 保持原样。
 
+## 1.344 北墩 · 东北池角与临水转向
+
+在 `/Game/Maps/L_JinCi_Detail` 沿东岸北行，开机关后沿北岸东行，退水后再走一次东岸。两条岸线的压顶都在 2,950.96 厘米处结束，下面八层的端头在 2,950.76 厘米。以工程中的 3,000 厘米池角为基准，在第 3 区拼入九层转角石和内退灰缝。坐标和层高取自游戏模型。新增 606 个三角面，共 23,136 个，沿用原有三个材质槽、动态水线和投影。源分区已有顶点、法线、石纹与垂叶不变，碰撞仍归关卡。
+
+从工程根目录用 Blender 5.2.2 执行 `blender -b --factory-startup --python-exit-code 1 -P Tools/fenan.py -- --beidun`。从 [垂蔓源文件](JinCi_Chuiman.blend) 读取第 3 区，沿用[角墩](../Tools/jiaodun.py)的石层与倒角，沿 Y 轴反向、翻转面绕序，并按目标朝向投影。脚本检查边闭合、顶面朝向及原网格属性，输出到 `Saved/Beidun/mesh`。
+
+在 UE 5.9 命令行运行 `-JinCiDetail -run=pythonscript -script="<工程绝对路径>/Tools/yanan_import.py" -JinCiBeidunApply`，另起进程换用 `-JinCiBeidunCheck` 读回。保留原来的第 3 区，缺件或材质槽异常时回退。用 `-JinCiOldBeidun` 对照东根版。
+
+角色在石沿停住时，身体中心有时会越过水域边界，脚下仍有支撑。东北角高水位下，在边界内侧 50 厘米范围按最近干岸显示撤离键，停下转身时随视角更新。腾空、浸水、退水、已经离岸时不显示这组按键。机关交互优先，水面接触和存档格式不变。
+
+执行 `bash Tools/guiting_study.sh --beidun Range01 views`，再用带 NumPy 与 Pillow 的 Python 运行 `Tools/beidun_check.py Saved/Beidun/Range01 views`。每次换新批次名。两个命令的模式均可改为 `keys` 跑键鼠回放，`profile` 测东北岸直行，`timing` 测北台退水。设置 `JINCI_REVERSE_TIMING=1` 可交换新旧版本的采集顺序。
+
 ## 1.342 角墩 · 东南转角石与四角撤离
 
 东岸和南岸的最后一块压顶石各止于沿岸坐标 2,950.96 厘米，墙体转角在 3,000 厘米处。复用[岩岸](#1338-岩岸--压顶石缺口与提前到盘)分区，在鱼沼东南角补九层倒角砌石与内收的灰缝。压顶、浅色水位痕迹和下层石面分别对齐邻墙的标高。近景第 1 区新增 606 个三角面，共 28,556 个，沿用平石材质、水位参数和原有投影设置。远岸轮廓和通行碰撞保持原样。尺寸取自关卡模型，属于游戏场景补缝。

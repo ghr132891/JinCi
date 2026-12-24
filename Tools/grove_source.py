@@ -45,3 +45,10 @@ while v < len(points):
     v += nv
     f += nf
 assert (v,f) == (len(points),len(materials))
+
+
+def terrace_offset(base):
+    # The east terrace needs room for the wind-flight lane. Blender Y is reversed.
+    if np.linalg.norm(base-(3738.,-2177.,148.))<3.:
+        return np.array((480.,-1540.,0.))
+    return None

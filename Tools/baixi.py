@@ -306,9 +306,8 @@ for key,pieces in sorted(g.groups.items()):
         ranked=[]
         stems=[]
         for p,q,_ in pieces:
-            base=g.points[p.start:p.start+9].mean(axis=0)*(1,-1,1)
-            moved=np.linalg.norm(base-(3738.,2177.,148.))<3.
-            delta=V((480.,-1540.,0.)) if moved else V((0.,0.,0.))
+            shift=g.terrace_offset(g.points[p.start:p.start+9].mean(axis=0))
+            delta=V(shift) if shift is not None else V((0.,0.,0.))
             leaves=np.flatnonzero(g.materials[q])+q.start
             assert len(leaves)==768 and np.all(leaves[1::2]==leaves[::2]+1)
             stems.append((p,q,delta,leaves[::2]))
@@ -401,12 +400,13 @@ for key,pieces in sorted(g.groups.items()):
             shoots+=1
         if linglan and key=='Court_2_1':
             # Match the trunk base, not an ordinal in the source mesh.
-            root_ue=g.points[p.start:p.start+9].mean(axis=0)*(1,-1,1)
-            if np.linalg.norm(root_ue-(3738.,2177.,148.))<3.:
+            base=g.points[p.start:p.start+9].mean(axis=0)
+            shift=g.terrace_offset(base)
+            if shift is not None:
                 for batch,first in ((live,start_live),(shade,start_shade)):
-                    delta=V((480.,-1540.,0.))
+                    delta=V(shift)
                     batch.verts[first:]=[V(v)+delta for v in batch.verts[first:]]
-                print('JC_LINGLAN_ROOT',root_ue,flush=True)
+                print('JC_LINGLAN_ROOT',base*(1,-1,1),flush=True)
     suffix=key[6:]
     if linglan:
         # Generate all preceding sprays to preserve their random sequence.
