@@ -1277,14 +1277,28 @@ def inspect_loft_paint(folder):
     # puppet and lantern cores. Keep the standard scene checks Pillow-free.
     for name, top, left, right, minimum in (
             ("Rafters", 185, 25, 1020, 2200),
-            ("Rain", 480, 45, 970, 1500)):
+            ("Rain", 480, 45, 1210, 1500)):
         with Image.open(folder / f"JinCi_{name}.png") as image:
             require(image.size == (1400, 850), f"{name} 机位尺寸不匹配")
-            counts = []
-            for x in (left, right):
-                patch = image.crop((x, top, x+355, top+145)).convert("RGB")
-                counts.append(sum(n for n, (r, g, b) in patch.getcolors(355*145)
-                                  if g-r > 15 and b-r > 10 and g > 48))
+            def pigment(box, shaded=False):
+                patch = image.crop(box).convert("RGB")
+                # The fixed right-hand rails sit in shadow. Ignore neutral
+                # fallback grey and require cyan in both painted bands.
+                dr, db, green = (10, 5, 26) if shaded else (15, 10, 48)
+                return sum(n for n, (r, g, b) in patch.getcolors(patch.width*patch.height)
+                           if g-r > dr and b-r > db and g > green)
+
+            counts = [pigment((left, top, left+355, top+145))]
+            if name == "Rain":
+                # The patrolling wing enters the old sample at x=970. It
+                # changes with simulation time and is not part of the rail.
+                upper = pigment((right, 450, 1395, 510), True)
+                lower = pigment((right, 530, 1395, 650), True)
+                require(upper >= 320 and lower >= 970,
+                        f"Rain 右侧彩绘分带不完整，上下像素数 {[upper, lower]}")
+                counts.append(upper+lower)
+            else:
+                counts.append(pigment((right, top, right+355, top+145)))
             require(min(counts) >= minimum, f"{name} 梁廊彩绘不完整，左右像素数 {counts}")
             print(f"{name} 梁廊彩绘 {counts}")
 

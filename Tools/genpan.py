@@ -13,7 +13,7 @@ def radial(angle):
     return V((cos(angle),sin(angle),0))
 
 
-def sites(*, south=False):
+def sites(*, south=False, wall=False):
     # Both source generators traverse the original dense trees in order.
     # Cross-check each association against the four existing stone centres.
     stems=sorted((part.start for key,items in grove.groups.items() if key.startswith('Court_')
@@ -30,13 +30,19 @@ def sites(*, south=False):
         assert np.linalg.norm(center[:2]-stones)<115,(i,center,stones)
         x,y,z=center
         if south:
-            if abs(x)<2300 and 4000<y<4800:
+            # Index 41 shares a ring with tile 8. Keep it intact.
+            if wall and 34<=i<=40:
+                assert abs(x)<2100 and 5500<y<5810 and abs(z-145)<1 and 45<radius<84
+                found[i]=(V((x,y,150)),radius)
+            elif abs(x)<2300 and 4000<y<4800:
                 assert 149<z<151 and 38<radius<52
                 found[i]=(V((x,y,150)),radius)
         elif x < -3700 and 2000<abs(y)<4900:
             assert 147<=z<=151 and 18<radius<90
             found[i]=(V((x,y,150)),radius)  # Bank and OuterCourt gameplay surfaces
-    assert (set(found)=={11,12,13} if south else len(found)==16)
+    expected={11,12,13}
+    if wall: expected.update(range(34,41))
+    assert (set(found)==expected if south else len(found)==16)
     return found
 
 
@@ -102,12 +108,12 @@ class Bed:
                 self.colors.append((*[min(1,c*gain) for c in dye],ao))
                 self.uv.append(uv[i])
 
-    def chunk(self,shrub=False,wood=False,*,south=False):
+    def chunk(self,shrub=False,wood=False,*,south=False,wall=False):
         a=lambda x:np.array(x,np.float32)
         xyz=a(self.xyz)
         if south:
             assert np.all(np.isfinite(xyz)) and abs(xyz[:,0]).max()<2370
-            assert 3840<xyz[:,1].min() and xyz[:,1].max()<4970
+            assert 3840<xyz[:,1].min() and xyz[:,1].max()<(6100 if wall else 4970)
             assert 110<xyz[:,2].min() and xyz[:,2].max()<365
             assert set(self.slots)==({1} if wood else {2} if shrub else {0,1,2})
         elif wood:
@@ -125,7 +131,7 @@ class Bed:
         return (xyz,indices,sizes,self.materials,np.array(self.slots,np.int32),
                 a(self.colors),a(self.uv),None)
 
-    def grow(self,index,base,radius,*,fine=False):
+    def grow(self,index,base,radius,*,fine=False,wall=False):
         if fine:
             from qinggen import blade,edge as ground
             tips=[]
@@ -178,7 +184,7 @@ class Bed:
             run=max(56,limit(a)*r(.94,1.27)-radius*.58)
             root(start,a,run,radius*r(.35,.61),radius*r(1.16,1.79))
 
-        if fine: ground(self,base,index,tips)
+        if fine: ground(self,base,index,tips,distant=wall)
 
         # Group low stones into one or two broken arcs. Tilted top surfaces,
         # smaller chips and tufts spread past the main pocket on one side.
@@ -200,13 +206,17 @@ class Bed:
                 faces.extend([(q,u,u+1,q+1),(q+1,u+1,0)])
             self.add(0,pts,faces,rng.choice([(.30,.31,.29),(.19,.21,.16),(.21,.185,.17)]),shades)
 
+        if wall:
+            from qiangyin import colony
+            colony(self,index,base,radius)
+
         # Bend taller leaves through a third section. Vary pitch and width
         # within a tussock; sunward tips are lighter than the lower sheath.
-        for i in range(rng.randint(15,19)):
+        for i in range(rng.randint(6,9) if wall else rng.randint(15,19)):
             a=bias+(1.8 if i%3 else -.8)+r(-1.26,1.26)
             distance=limit(a)*r(.58,1.16)
             site=base+radial(a)*distance
-            height=r(18,42) if i%3 else r(42,71)
+            height=r(26,48) if wall else r(18,42) if i%3 else r(42,71)
             dye=rng.choice([(.118,.196,.052),(.092,.137,.035),(.19,.224,.068),(.086,.16,.058)])
             for k in range(rng.randint(10,14)):
                 angle=a+2.4*k+r(-.32,.32)

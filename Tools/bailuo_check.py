@@ -19,7 +19,8 @@ def surface(log,old):
     plinth(log,False)
     require('-JinCiBailuoStudy' in log and ('-JinCiOldBailuo' in log)==old,'wrong edition')
     fine='-JinCiQinggenStudy' in log and '-JinCiOldQinggen' not in log
-    mesh='SM_Qinggen_5' if fine else 'SM_Bailuo_5'
+    wall='-JinCiQiangyinStudy' in log and '-JinCiOldQiangyin' not in log
+    mesh='SM_Qiangyin_5' if wall else 'SM_Qinggen_5' if fine else 'SM_Bailuo_5'
     require(re.findall(r'JC_BAILUO mesh=(\w+) slots=(\d+) collision=(\d+) cast=(\d+)',log)==
             ([] if old else [(mesh,'5','0','0')]),'wrong south bed, material slots or collision')
 

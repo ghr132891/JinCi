@@ -18,6 +18,10 @@
 | 莲摇 浮叶漂移 动态浮叶 叶片晃动 接触阴影 浮叶阴影 | 查南院浮叶运动、波相与接触阴影同步 | `Art/Surfaces.md#1.193 莲摇 · 浮叶与接触阴影` `Tools/lianyao_wave.py` `Tools/lianyao_import.py` | 内部 |
 | 睡莲 花苞 水线 莲隙 | 检查花茎、睡莲与水面的相交 | `Art/Surfaces.md#1.188 莲隙 · 南院睡莲水线` `Tools/lianxi_import.py` `Prep/UE59/test_lianxi.py` | 内部 |
 | 植被 植被层次 草叶 蒲草 花草 量泉池 | 分辨程序植被轮廓、密度和近景细节 | `Art/GardenLife.md#1.189 蒲纹 · 量泉池边的蒲草` `Source/JinCi/GardenLife.cpp` `Prep/UE59/test_garden.py` | 内部 |
+| 南澜 南岸回波 浅滩水色 | 检查鱼沼南侧的反光、石岸接缝与退水 | `Art/Surfaces.md#1.336 南澜 · 南岸水光与临水转向` `Tools/nanlan.py` `Tools/yingbo_import.py` | 内部 |
+| 临水转向 岸边停步 | 在开桥前后验证鼠标转向、撤离按键与靠岸画面 | `Tools/guiting_study.sh` `Tools/nanlan_check.py` `Source/JinCi/Court.cpp` | 内部 |
+| 墙荫 南墙蕨丛 南墙柏根 | 核对七株柏树下的蕨叶、根床和分区边界 | `Art/GardenLife.md#1.335 墙荫 · 南墙林下与斜行避水` `Tools/qiangyin.py` `Content/Qiangyin/SM_Qiangyin_5.uasset` | 内部 |
+| 墙荫复测 斜行避水 斜向靠岸 | 复测高水位开桥前后横向速度较大时的按键提示和实际退回位置 | `Tools/qiangyin_check.py` `Tools/guiting_study.sh` `Source/JinCi/Court.cpp` | 内部 |
 | 青根 南廊草叶 根缘碎石 | 复查窄叶中脊、根梢与湿土、石缝新芽 | `Art/GardenLife.md#1.334 青根 · 南廊草叶与绕柱折返` `Tools/qinggen.py` `Content/Qinggen/SM_Qinggen_5.uasset` | 内部 |
 | 青根复测 绕柱折返 高水位渲染图 | 复测双侧横移入柱、折返与急转，分离庭院天光对等待长帧的影响 | `Tools/qinggen_check.py` `Tools/guiting_study.sh` `Source/JinCi/Court.cpp` | 内部 |
 | 柏络 南廊柏根 南廊地被 | 复核三株柏树根床、灌丛、枝叶和地面衔接 | `Art/GardenLife.md#1.333 柏络 · 南廊柏根与横移视野` `Tools/fenting.py` `Content/Bailuo/SM_Bailuo_5.uasset` | 内部 |
@@ -360,7 +364,7 @@
 | 启明复测 开场倒影 门洞按键 | 两个开场机位和四条下阶路线，含按键、镜头和水面检查 | `Tools/qiming_study.sh` `Tools/qiming_check.py` `Prep/UE59/test_yinpu.cpp` | 内部 |
 | 丹彩 入廊材质 首轮预警 | 复查构件材质的后台请求、检测时机和首次落雨 | `Art/Rafters.md#1.294 丹彩 · 入廊彩绘与首轮预警` `Source/JinCi/RafterGallery.cpp` `Source/JinCi/HighRoute.cpp` | 内部 |
 | 丹彩复测 门扇灰格 | 对照异步启动的首个机位、梁廊彩绘及有界等待 | `Art/Rafters.md#丹彩复测` `Tools/check_playtest.py` `Prep/UE59/test_liangyin.cpp` | 内部 |
-| 梁廊彩绘 灰格占位 | 核对梁廊入场和落雨时两侧彩绘是否已经载入 | `Tools/check_playtest.py` `Art/Surfaces.md#阶荫复测` | 内部 |
+| 梁廊彩绘 灰格占位 落雨栏板 | 核对梁廊入场和落雨时两侧彩绘是否已经载入 | `Tools/check_playtest.py` `Art/Surfaces.md#梁廊落雨机位的右侧彩绘` `Prep/UE59/test_shilu.py` | 内部 |
 | 阶荫复测 地坪绑定 | 实测院门回程、灯后石板和转向提示 | `Tools/quanan_study.sh` `Tools/chijiao_check.py` `Art/Surfaces.md#阶荫复测` | 内部 |
 | 石露 侧道石面 铺石高光 | 查庭院地坪的粗糙度、石缝破边和树根遮罩 | `Art/Surfaces.md#1.272 石露 · 侧道石面与池边反光` `Tools/shilu_court.py` `Content/Shilu/M_ShiluCourt.uasset` | 内部 |
 | 纸偶施印 试印气力 练习后返程 | 复核锁定距离、超距气力、闪避后侧移返回第三渠 | `Source/JinCi/FirstSteps.cpp` `Source/JinCi/Xianbian.h` `Prep/UE59/test_shilu.cpp` | 内部 |

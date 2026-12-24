@@ -72,30 +72,34 @@ def framing(log,old):
     return np.concatenate((prior,state[:,[0,1,2,3,4,5,8]]))
 
 
-def profile(base):
+def profile(base,*,verify=surface,route=framing,frames=6500,wall=False):
     reference=None
     for name in ('Base01','New02','New03','Base04'):
         old=name.startswith('Base')
         text=(base/(name+'.log')).read_text(errors='replace')
         require('JC_GUITING_END steps=2340' in text and 'LogExit: Exiting.' in text and
-                'Tracing Screenshot' not in text and '-csvCaptureFrames=6500' in text and
+                'Tracing Screenshot' not in text and f'-csvCaptureFrames={frames}' in text and
                 not any((base/name).rglob('*.png')),'interrupted profile or screenshot overhead')
-        surface(text,old)
-        run=framing(text,old)
+        verify(text,old)
+        run=route(text,old)
         if reference is None:
             reference=run
         else:
             require(np.allclose(reference,run,rtol=0,atol=.05),'profile route drift')
         files=list((base/name/'Saved/Profiling/CSV').glob('Profile*.csv'))
         require(len(files)==1,'profile count')
-        columns,rows=read_capture_file(files[0],6500)
+        columns,rows=read_capture_file(files[0],frames)
         ids=[columns.index(k) for k in ('FrameTime','GPUTime','RenderThreadTime')]
         # Align with the logged game frames. Skip the first ten frames after
         # each camera cut and stop before teleporting to the next view.
         tick=re.search(r'\[\s*(\d+)\]LogTemp: Display: JC_BAILUO_RUN step=0 ',text)
         start=6000+int(tick[1])
         require(6200<=start<=6205,'unexpected south route offset')
-        for label,a,b in (('east',10,36),('stone',46,72),('water',82,168),('walk',178,240)):
+        windows=[('east',10,36),('stone',46,72),('water',82,168),('walk',178,240)]
+        if wall:
+            # The wall route begins 480 ticks after the first cypress view.
+            windows.extend([('fern',490,516),('row',526,552)])
+        for label,a,b in windows:
             data=np.asarray([[float(row[i]) for i in ids] for row in rows[start+a:start+b]])
             require(data.shape==(b-a,3) and np.isfinite(data).all() and data.min()>0,'bad timing')
             print('profile',name,label,len(data),*np.percentile(data,[50,95],axis=0).round(3).ravel(),

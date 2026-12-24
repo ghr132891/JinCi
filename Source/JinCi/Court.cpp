@@ -673,7 +673,8 @@ void ACourtRunner::BeginPlay()
                         South->GetMaterial(Slot)->GetName()!=TEXT("M_ZhiyaLeaf")) return nullptr;
                     return South;
                 };
-                if (JinCiGarden::Variant().Qinggen) Tile=SouthBed(TEXT("/Game/Qinggen/SM_Qinggen_5"));
+                if (JinCiGarden::Variant().Qiangyin) Tile=SouthBed(TEXT("/Game/Qiangyin/SM_Qiangyin_5"));
+                if (!Tile && JinCiGarden::Variant().Qinggen) Tile=SouthBed(TEXT("/Game/Qinggen/SM_Qinggen_5"));
                 if (!Tile) Tile=SouthBed(TEXT("/Game/Bailuo/SM_Bailuo_5"));
             }
             if (!Tile) Tile=LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Fenting/SM_Fenting_%d"),Index));
@@ -691,7 +692,8 @@ void ACourtRunner::BeginPlay()
                 CourtDecor.Add(View);
                 if (View->GetCollisionEnabled()!=ECollisionEnabled::NoCollision) ++Collisions;
 #if !UE_BUILD_SHIPPING
-                if (Tiles[I]->GetName()==TEXT("SM_Bailuo_5") || Tiles[I]->GetName()==TEXT("SM_Qinggen_5"))
+                if (Tiles[I]->GetName()==TEXT("SM_Bailuo_5") || Tiles[I]->GetName()==TEXT("SM_Qinggen_5") ||
+                    Tiles[I]->GetName()==TEXT("SM_Qiangyin_5"))
                     UE_LOG(LogTemp,Display,TEXT("JC_BAILUO mesh=%s slots=%d collision=%d cast=%d"),
                         *Tiles[I]->GetName(),Tiles[I]->GetStaticMaterials().Num(),int(View->GetCollisionEnabled()),int(View->CastShadow));
                 if (Roots && I<3)
@@ -1208,8 +1210,17 @@ void ACourtRunner::BeginPlay()
                             {
                                 if (JinCiGarden::Variant().Langyi)
                                 {
-                                    Calm=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Langyi/M_YingboPool.M_YingboPool"),nullptr,LOAD_NoWarn);
-                                    Wake=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Langyi/M_YingboWake.M_YingboWake"),nullptr,LOAD_NoWarn);
+                                    if (JinCiGarden::Variant().Nanlan)
+                                    {
+                                        Calm=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Nanlan/M_YingboPool.M_YingboPool"),nullptr,LOAD_NoWarn);
+                                        Wake=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Nanlan/M_YingboWake.M_YingboWake"),nullptr,LOAD_NoWarn);
+                                        UE_LOG(LogTemp,Display,TEXT("JC_NANLAN pair=%d"),int(Calm && Wake));
+                                    }
+                                    if (!Calm || !Wake)
+                                    {
+                                        Calm=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Langyi/M_YingboPool.M_YingboPool"),nullptr,LOAD_NoWarn);
+                                        Wake=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Langyi/M_YingboWake.M_YingboWake"),nullptr,LOAD_NoWarn);
+                                    }
                                     UE_LOG(LogTemp,Display,TEXT("JC_LANGYI pair=%d"),int(Calm && Wake));
                                 }
                                 if (!Calm || !Wake)
@@ -2837,7 +2848,12 @@ FString ACourtRunner::Prompt(bool* CanUnbind) const
                 FMath::Abs(P.X)>600. && FMath::Abs(P.X)<2900. && P.Z>=210. && P.Z<=310.)
             {
                 const int Toward=Guosun::Direction(0.,1.,Yaw);
-                if (V.Y>=60. && V.Y>=FMath::Abs(V.X))
+                // This stretch has a straight east-west edge. Lateral speed
+                // does not make an oblique approach to deep water safer.
+                // Keep the key visible when the player stops and rotates at
+                // the lip. Let the ordinary warning take over on retreat.
+                const bool AtEdge=JinCiGarden::Variant().Nanlan && P.Y>=-3120. && V.Y>=0.;
+                if (AtEdge || (V.Y>=60. && (JinCiGarden::Variant().Qiangyin || V.Y>=FMath::Abs(V.X))))
                 {
                     static const TCHAR* Keys[]={TEXT("W"),TEXT("W+D"),TEXT("D"),TEXT("S+D"),
                         TEXT("S"),TEXT("S+A"),TEXT("A"),TEXT("W+A")};
@@ -3826,6 +3842,111 @@ void ACourtRunner::GuitingRoute(float Dt)
             FParse::Param(FCommandLine::Get(),TEXT("JinCiNanpuViews")))
             FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
                 FString::Printf(TEXT("Guiting/Moss_%03d.png"),I),false,false);
+        return;
+    }
+    if (BankStudy && Margin && Sweep && Raw>=6680 && Raw<6920 &&
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiQiangyinStudy")))
+    {
+        const int I=Raw-6680;
+        auto* View=CastChecked<APlayerController>(Controller);
+        if (!I)
+        {
+            ReturnToStart(true);
+            Sync();
+            if (auto* HUD=View->GetHUD()) HUD->bShowHUD=false;
+            ArtCamera({-1030.,-5290.,247.},{-780.,-5590.,205.},69.);
+        }
+        if (I==36) ArtCamera({-140.,-4830.,313.},{-215.,-5575.,241.},82.);
+        const bool East=I<156;
+        const int T=I-(East ? 72 : 156);
+        if (T==0)
+        {
+            if (!East)
+            {
+                Apply(Progress,PondAction::SouthMechanism);
+                Sync();
+            }
+            const double Yaw=East ? 30. : 150.;
+            SetActorLocationAndRotation({East ? 960. : -960.,-3310.,245.},FRotator(0.,Yaw,0.),
+                false,nullptr,ETeleportType::TeleportPhysics);
+            GetCharacterMovement()->StopMovementImmediately();
+            View->SetViewTarget(this);
+            if (auto* HUD=View->GetHUD()) HUD->bShowHUD=true;
+            View->SetControlRotation(FRotator(-23.,Yaw,0.));
+        }
+        if (T==58) View->SetControlRotation(FRotator(-23.,East ? -60. : -120.,0.));
+        if (T>0) Controls(*View,Dt);
+        auto Walk=[&](FKey Button,int Start,int Stop)
+        {
+            if (T==Start || T==Stop)
+                View->InputKey(FInputKeyEventArgs::CreateSimulated(Button,T==Start ? IE_Pressed : IE_Released,
+                    T==Start ? 1.f : 0.f));
+        };
+        Walk(EKeys::W,22,35);
+        Walk(EKeys::S,35,44);
+        Walk(East ? EKeys::A : EKeys::D,35,44);
+        const auto P=GetActorLocation(),V=GetVelocity();
+        UE_LOG(LogTemp,Display,TEXT("JC_QIANGYIN_RUN step=%d x=%.2f y=%.2f z=%.2f yaw=%.1f vx=%.2f vy=%.2f floor=%d warning=%d wet=%.2f phase=%d hint=[%s]"),
+            I,P.X,P.Y,P.Z,View->GetControlRotation().Yaw,V.X,V.Y,int(GetCharacterMovement()->IsMovingOnGround()),
+            int(WaterContact.Warning),Wet,int(Progress.Phase),*Prompt());
+        if ((I==30 || I==66 || I==106 || I==115 || I==142 || I==190 || I==199 || I==226) &&
+            FParse::Param(FCommandLine::Get(),TEXT("JinCiNanpuViews")))
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                FString::Printf(TEXT("Guiting/Wall_%03d.png"),I),false,false);
+        return;
+    }
+    if (BankStudy && Margin && Sweep && Raw>=6920 && Raw<7160 &&
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiNanlanStudy")))
+    {
+        const int I=Raw-6920;
+        auto* View=CastChecked<APlayerController>(Controller);
+        if (!I)
+        {
+            ReturnToStart(true);
+            Sync();
+            if (auto* HUD=View->GetHUD()) HUD->bShowHUD=false;
+            ArtCamera({1770.,-3170.,260.},{1990.,-2745.,126.},67.);
+        }
+        if (I==36) ArtCamera({1040.,-3180.,346.},{2180.,-2010.,126.},73.);
+        const bool East=I<156;
+        const int T=I-(East ? 72 : 156);
+        if (T==0)
+        {
+            if (!East)
+            {
+                Apply(Progress,PondAction::SouthMechanism);
+                Sync();
+            }
+            const double Yaw=90.;
+            SetActorLocationAndRotation({East ? 1820. : -1820.,-3180.,245.},FRotator(0.,Yaw,0.),
+                false,nullptr,ETeleportType::TeleportPhysics);
+            GetCharacterMovement()->StopMovementImmediately();
+            View->SetViewTarget(this);
+            if (auto* HUD=View->GetHUD()) HUD->bShowHUD=true;
+            View->SetControlRotation(FRotator(-23.,Yaw,0.));
+        }
+        if (T==41 && View->PlayerInput)
+        {
+            const float Gain=.17f*LookSpeed*View->PlayerInput->GetMouseSensitivityX();
+            if (Gain>0.f) View->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::MouseX,IE_Axis,(East ? -90.f : 90.f)/Gain,1));
+        }
+        if (T>0) Controls(*View,Dt);
+        auto Walk=[&](FKey Button,int Start,int Stop)
+        {
+            if (T==Start || T==Stop)
+                View->InputKey(FInputKeyEventArgs::CreateSimulated(Button,T==Start ? IE_Pressed : IE_Released,
+                    T==Start ? 1.f : 0.f));
+        };
+        Walk(EKeys::W,22,30);
+        Walk(East ? EKeys::A : EKeys::D,58,68);
+        const auto P=GetActorLocation(),V=GetVelocity();
+        UE_LOG(LogTemp,Display,TEXT("JC_NANLAN_RUN step=%d x=%.2f y=%.2f z=%.2f yaw=%.1f vx=%.2f vy=%.2f floor=%d warning=%d wet=%.2f phase=%d hint=[%s]"),
+            I,P.X,P.Y,P.Z,View->GetControlRotation().Yaw,V.X,V.Y,int(GetCharacterMovement()->IsMovingOnGround()),
+            int(WaterContact.Warning),Wet,int(Progress.Phase),*Prompt());
+        if ((I==30 || I==66 || I==91 || I==111 || I==125 || I==148 || I==175 || I==195 || I==209 || I==232) &&
+            FParse::Param(FCommandLine::Get(),TEXT("JinCiNanpuViews")))
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                FString::Printf(TEXT("Guiting/Lagoon_%03d.png"),I),false,false);
         return;
     }
     if (F>=End)

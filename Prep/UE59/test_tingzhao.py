@@ -44,6 +44,25 @@ class Tingzhao(unittest.TestCase):
         with self.assertRaises(ValueError):
             tingzhao.triangles(bytes(11700*72), south=True)
 
+    def test_nanlan_assets(self):
+        import langyi, nanlan
+        config = (ROOT/'Config/DefaultGame.ini').read_text().splitlines()
+        bind = (ROOT/'Source/JinCi/Court.cpp').read_text()
+        folder = "Nanlan"
+        self.assertEqual(config.count(f'+DirectoriesToAlwaysCook=(Path="/Game/{folder}")'), 1)
+        for kind in ('Pool', 'Wake'):
+            name = 'M_Yingbo'+kind
+            path = f'/Game/Nanlan/{name}.{name}'
+            self.assertIn(path, bind)
+            self.assertLess(bind.index(path), bind.index(f'/Game/Langyi/{name}.{name}'))
+            mat = (ROOT/'Content/Nanlan'/(name+'.uasset')).read_bytes()
+            for ref in (b'/Game/Puzhao/T_PuzhaoShore', b'T_XilanAshlar', b'T_Spring_N',
+                        b'T_YiheContact', b'T_Court', b'float coverRush', b'float westGain',
+                        langyi.slope.encode(), langyi.rim.encode(),
+                        nanlan.slope.encode(), nanlan.rim.encode()):
+                self.assertTrue(ref in mat, (kind, ref[:32]))
+            self.assertEqual(b'StrideC' in mat, kind == 'Wake')
+
     def test_langyi_assets(self):
         import langyi
         config = (ROOT/'Config/DefaultGame.ini').read_text().splitlines()

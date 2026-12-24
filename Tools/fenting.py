@@ -6,7 +6,8 @@ import bpy
 import numpy as np
 
 root=Path(__file__).resolve().parents[1]
-qinggen='--qinggen' in sys.argv
+qiangyin='--qiangyin' in sys.argv
+qinggen=qiangyin or '--qinggen' in sys.argv
 bailuo=qinggen or '--bailuo' in sys.argv
 zhiya=bailuo or '--zhiya' in sys.argv
 xiye=zhiya or '--xiye' in sys.argv
@@ -14,12 +15,12 @@ genpan=xiye or '--genpan' in sys.argv
 if genpan:
     sys.path.insert(0,str(root/'Tools'))
     from genpan import Bed,sites,finish_layers
-    roots=sites(south=bailuo)
+    roots=sites(south=bailuo,wall=qiangyin)
     sectors=(5,) if bailuo else range(3)
     beds={i:Bed(wind=xiye) for i in sectors}
     if zhiya: wood={i:Bed() for i in sectors}
     if xiye: shrubs={i:Bed() for i in sectors}
-out=root/('Saved/Qinggen/mesh' if qinggen else 'Saved/Bailuo/mesh' if bailuo else 'Saved/Zhiya/mesh' if zhiya else 'Saved/Xiye/mesh' if xiye else 'Saved/Genpan/mesh' if genpan else 'Saved/Fenting')
+out=root/('Saved/Qiangyin/mesh' if qiangyin else 'Saved/Qinggen/mesh' if qinggen else 'Saved/Bailuo/mesh' if bailuo else 'Saved/Zhiya/mesh' if zhiya else 'Saved/Xiye/mesh' if xiye else 'Saved/Genpan/mesh' if genpan else 'Saved/Fenting')
 out.mkdir(parents=True,exist_ok=True)
 bpy.ops.object.select_all(action='DESELECT')
 
@@ -95,15 +96,15 @@ for source in ('SM_Undergrowth','SM_Garden_Layers'):
 if genpan:
     for i,(center,radius) in roots.items():
         tile=5 if bailuo else int(np.searchsorted([-2400.,2400.],center.y))
-        beds[tile].grow(i,center,radius,fine=qinggen)
+        beds[tile].grow(i,center,radius,fine=qinggen,wall=qiangyin and i>=34)
     for i,bed in beds.items():
-        parts[i].append(bed.chunk(south=bailuo))
+        parts[i].append(bed.chunk(south=bailuo,wall=qiangyin))
         if zhiya: parts[i].append(wood[i].chunk(wood=True,south=bailuo))
         if xiye: parts[i].append(shrubs[i].chunk(shrub=True,south=bailuo))
 
 manifest={}
 for tile,chunks in sorted(parts.items()):
-    name=f'SM_Qinggen_{tile}' if qinggen else f'SM_Bailuo_{tile}' if bailuo else f'SM_Zhiya_{tile}' if zhiya else f'SM_Xiye_{tile}' if xiye else f'SM_Genpan_{tile}' if genpan else f'SM_Fenting_{tile}'
+    name=f'SM_Qiangyin_{tile}' if qiangyin else f'SM_Qinggen_{tile}' if qinggen else f'SM_Bailuo_{tile}' if bailuo else f'SM_Zhiya_{tile}' if zhiya else f'SM_Xiye_{tile}' if xiye else f'SM_Genpan_{tile}' if genpan else f'SM_Fenting_{tile}'
     mesh=bpy.data.meshes.new(name)
     indices=[]
     materials=[]
@@ -155,9 +156,11 @@ for tile,chunks in sorted(parts.items()):
     ue=xyz*np.array([1,-1,1])
     manifest[name]=dict(triangles=len(mesh.loop_triangles),slots=[m.name for m in mesh.materials],
                         bounds=[ue.min(0).tolist(),ue.max(0).tolist()])
-    print('JC_QINGGEN' if qinggen else 'JC_BAILUO' if bailuo else 'JC_ZHIYA' if zhiya else 'JC_XIYE' if xiye else 'JC_GENPAN' if genpan else 'JC_FENTING',name,len(mesh.loop_triangles),len(mesh.materials),flush=True)
+    print('JC_QIANGYIN' if qiangyin else 'JC_QINGGEN' if qinggen else 'JC_BAILUO' if bailuo else 'JC_ZHIYA' if zhiya else 'JC_XIYE' if xiye else 'JC_GENPAN' if genpan else 'JC_FENTING',name,len(mesh.loop_triangles),len(mesh.materials),flush=True)
 total=sum(spec['triangles'] for spec in manifest.values())
-if qinggen:
+if qiangyin:
+    assert set(manifest)=={'SM_Qiangyin_5'} and total==106699,total
+elif qinggen:
     assert set(manifest)=={'SM_Qinggen_5'} and total==77448,total
 elif bailuo:
     assert set(manifest)=={'SM_Bailuo_5'} and total==56183,total

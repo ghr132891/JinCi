@@ -73,6 +73,29 @@ class LoftPaint(unittest.TestCase):
                     inspect_loft_paint(folder)
 
 
+    def test_rain_right_rails_independent_of_patrol(self):
+        from tempfile import TemporaryDirectory
+        from check_playtest import inspect_loft_paint
+        from PIL import Image
+        with TemporaryDirectory() as directory:
+            folder = Path(directory)
+            image = Image.new("RGB", (1400, 850), (20, 70, 80))
+            image.save(folder/"JinCi_Rafters.png")
+            rails = [(1210, 450, 1395, 510), (1210, 530, 1395, 650)]
+            image.paste((55, 55, 55), (700, 0, 1400, 850))
+            for box in rails:
+                image.paste((15, 31, 32), box)
+            image.save(folder/"JinCi_Rain.png")
+            inspect_loft_paint(folder)
+            for box in rails:
+                missing = image.copy()
+                missing.paste((20, 70, 80), (970, 480, 1200, 625))
+                missing.paste((55, 55, 55), box)
+                missing.save(folder/"JinCi_Rain.png")
+                with self.assertRaisesRegex(ValueError, "Rain"):
+                    inspect_loft_paint(folder)
+
+
 class CourtStone(unittest.TestCase):
     def test_mound_alignment(self):
         from qingjie_mask import gate_mounds

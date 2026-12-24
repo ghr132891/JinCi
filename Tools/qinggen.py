@@ -30,7 +30,7 @@ def blade(bed,p,f,w,h,arch,end,half,rim,dye,tip):
     bed.add(2,verts+[end],faces+[(n-3,n-2,n),(n-2,n-1,n)],dye,light+[(tip,1.)],uv+[(44.5,1.)])
 
 
-def edge(bed,base,index,roots):
+def edge(bed,base,index,roots,*,distant=False):
     # Break each root's contact with the paving into a bank and scattered scree.
     rng=Random(919*index+331)
     r=rng.uniform
@@ -50,12 +50,12 @@ def edge(bed,base,index,roots):
     for tip,axis,side,reach in roots:
         centre=base.lerp(tip,.82)
         mound(centre,axis,side,reach*.32,r(15,25),r(2.6,4.8),(.162,.121,.068))
-        for i in range(8):
+        for i in range(3 if distant else 8):
             pos=centre+axis*r(-13,22)+side*r(-19,19)
             length=r(5,14)
             mound(pos,axis,side,length,r(3,8),r(1.65,3.5),
                   rng.choice(((.135,.152,.052),(.079,.108,.042),(.18,.168,.075))))
-        for i in range(19):
+        for i in range(5 if distant else 19):
             pos=centre+axis*r(-16,33)+side*r(-28,28)
             chip=r(.73,3.6)
             f,w=axis*chip,side*(chip*r(.4,.86))
@@ -65,7 +65,7 @@ def edge(bed,base,index,roots):
                     rng.choice(((.35,.31,.225),(.149,.16,.113),(.212,.19,.155))),
                     [(.59,.61)]*4+[(1.12,.98),(.89,.84)])
         # Small rosettes in crevices, pinned to the soil with no wind weight.
-        for i in range(6):
+        for i in range(1 if distant else 6):
             p=centre+side*r(-22,22)+axis*r(-14,16)+Z*.36
             for j in range(5):
                 a=j*2.4+r(-.25,.25)
