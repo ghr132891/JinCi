@@ -166,6 +166,8 @@ private:
     TWeakObjectPtr<UPrimitiveComponent> JumpTrim;
     bool MissedGap=false;
     void InstallJumpTrim();
+    double SouthLookDown=0., SouthReach=0.;
+    uint64 SouthLookFrame=0;
     TWeakObjectPtr<UProceduralMeshComponent> CrossTimber,SideTimber,SouthBearing;
     TWeakObjectPtr<UProceduralMeshComponent> TowerBell,WheelMarks;
     void InstallTowerBell();

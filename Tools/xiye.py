@@ -56,10 +56,13 @@ def grow_blade(bed,vertices,pigment,index):
     bed.add(2,pts,faces,pigment,colors,uv)
 
 
-def reshape(beds,src,points,loops,starts,size,materials,colors,tiles,keep):
+def reshape(beds,src,points,loops,starts,size,materials,colors,tiles,keep,*,south=False):
     leaf=src.materials.find('Leaf')
-    counts=[0,0,0]
-    for i in np.flatnonzero((tiles<3)&(materials==leaf)&(size==3)):
+    counts={5:0} if south else [0,0,0]
+    # Blender +Y is the south walk in UE. Preserve the outer trees
+    # in the same tile, including their original wind and twig roots.
+    selected=((tiles==5)&(points[loops[starts],1]<5000)) if south else tiles<3
+    for i in np.flatnonzero(selected&(materials==leaf)&(size==3)):
         if not keep[i]: continue
         a=starts[i]
         ids=loops[a:a+12]
@@ -71,5 +74,5 @@ def reshape(beds,src,points,loops,starts,size,materials,colors,tiles,keep):
         grow_blade(beds[tile],points[first:first+5],colors[a:a+12,:3].mean(axis=0),i)
         keep[i:i+4]=False
         counts[tile]+=1
-    assert counts==[2880,1440,1800],counts
+    assert counts==({5:1080} if south else [2880,1440,1800]),counts
     print('JC_XIYE_BLADES',counts,flush=True)

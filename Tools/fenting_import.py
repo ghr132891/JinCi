@@ -9,10 +9,12 @@ sys.path.insert(0,str(root/'Tools'))
 from mesh_io import import_mesh
 
 flags=u.SystemLibrary.get_command_line().lower().split()
-zhiya='-jincizhiya' in flags or '-jincizhiyaapply' in flags
+qinggen='-jinciqinggenapply' in flags or '-jinciqinggencheck' in flags
+bailuo=qinggen or '-jincibailuoapply' in flags or '-jincibailuocheck' in flags
+zhiya=bailuo or '-jincizhiya' in flags or '-jincizhiyaapply' in flags
 xiye=zhiya or '-jincixiye' in flags or '-jincixiyeapply' in flags
 genpan=xiye or '-jincigenpan' in flags or '-jincigenpanapply' in flags
-series='Zhiya' if zhiya else 'Xiye' if xiye else 'Genpan' if genpan else 'Fenting'
+series='Qinggen' if qinggen else 'Bailuo' if bailuo else 'Zhiya' if zhiya else 'Xiye' if xiye else 'Genpan' if genpan else 'Fenting'
 apply=('-jinci'+series.lower()+'apply') in flags
 src=root/'Saved'/series
 if genpan: src=src/'mesh'
@@ -28,7 +30,11 @@ for name in ['SM_Undergrowth','SM_Garden_Layers']:
         mat=obj.get_material(i)
         assert mat and materials.setdefault(str(slot.material_slot_name),mat)==mat
 manifest=json.loads((src/('parts.json' if genpan else 'tiles.json')).read_text())
-if genpan:
+if bailuo:
+    assert set(manifest)=={f'SM_{series}_5'}
+    total=77448 if qinggen else 56183
+    assert manifest[f'SM_{series}_5']['triangles']==total
+elif genpan:
     assert set(manifest)=={f'SM_{series}_{i}' for i in range(3)}
     total=209091 if zhiya else 143403 if xiye else 104819
     assert sum(s['triangles'] for s in manifest.values())==total
@@ -36,7 +42,7 @@ else:
     assert set(manifest)=={f'SM_Fenting_{i}' for i in range(9) if i!=4}
 if xiye:
     from xiye_material import leaf
-    materials['Leaf']=leaf(apply,zhiya)
+    materials['Leaf']=leaf(apply and not bailuo,zhiya)
 pending=[]
 for name,spec in manifest.items():
     path=folder+'/'+name
@@ -53,7 +59,7 @@ for name,spec in manifest.items():
     assert 0<=spec['triangles']-count<20 and mesh.get_num_sections(0)==len(slots)
     assert set(slots)==set(spec['slots'])
     if genpan:
-        prior='Xiye' if zhiya else 'Genpan' if xiye else 'Fenting'
+        prior='Bailuo' if qinggen else 'Fenting' if bailuo else 'Xiye' if zhiya else 'Genpan' if xiye else 'Fenting'
         old=u.load_asset('/Game/'+prior+'/'+name.replace(series,prior))
         assert old.get_num_sections(0)==len(slots)==5
         assert set(slots)=={str(s.material_slot_name) for s in old.static_materials}

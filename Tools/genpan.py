@@ -13,7 +13,7 @@ def radial(angle):
     return V((cos(angle),sin(angle),0))
 
 
-def sites():
+def sites(*, south=False):
     # Both source generators traverse the original dense trees in order.
     # Cross-check each association against the four existing stone centres.
     stems=sorted((part.start for key,items in grove.groups.items() if key.startswith('Court_')
@@ -29,10 +29,14 @@ def sites():
         stones=rings[i,:,0,:2].mean(axis=0)
         assert np.linalg.norm(center[:2]-stones)<115,(i,center,stones)
         x,y,z=center
-        if x < -3700 and 2000<abs(y)<4900:
+        if south:
+            if abs(x)<2300 and 4000<y<4800:
+                assert 149<z<151 and 38<radius<52
+                found[i]=(V((x,y,150)),radius)
+        elif x < -3700 and 2000<abs(y)<4900:
             assert 147<=z<=151 and 18<radius<90
             found[i]=(V((x,y,150)),radius)  # Bank and OuterCourt gameplay surfaces
-    assert len(found)==16
+    assert (set(found)=={11,12,13} if south else len(found)==16)
     return found
 
 
@@ -98,10 +102,15 @@ class Bed:
                 self.colors.append((*[min(1,c*gain) for c in dye],ao))
                 self.uv.append(uv[i])
 
-    def chunk(self,shrub=False,wood=False):
+    def chunk(self,shrub=False,wood=False,*,south=False):
         a=lambda x:np.array(x,np.float32)
         xyz=a(self.xyz)
-        if wood:
+        if south:
+            assert np.all(np.isfinite(xyz)) and abs(xyz[:,0]).max()<2370
+            assert 3840<xyz[:,1].min() and xyz[:,1].max()<4970
+            assert 110<xyz[:,2].min() and xyz[:,2].max()<365
+            assert set(self.slots)==({1} if wood else {2} if shrub else {0,1,2})
+        elif wood:
             assert set(self.slots)=={1} and xyz[:,0].max()<-2350
             assert 141<xyz[:,2].min()<150 and xyz[:,2].max()<365
         elif shrub:
@@ -116,7 +125,10 @@ class Bed:
         return (xyz,indices,sizes,self.materials,np.array(self.slots,np.int32),
                 a(self.colors),a(self.uv),None)
 
-    def grow(self,index,base,radius):
+    def grow(self,index,base,radius,*,fine=False):
+        if fine:
+            from qinggen import blade,edge as ground
+            tips=[]
         rng=Random(117081+index*181)
         r=rng.uniform
         bias=r(0,tau)
@@ -146,6 +158,10 @@ class Bed:
             for j,(t,scale,h) in enumerate(((0,1.,1.),(.20,1.07,.58),(.45,.80,.34),
                                               (.72,.54,.21),(.9,.34,.13),(1.,.18,0.))):
                 p=anchor+f*(run*t)+w*(run*bend*sin(t*4.8)*t)
+                if fine and t>=.72:
+                    scale*=1.-.52*(t-.72)/.28
+                    h*=1.-.5*(t-.72)/.28
+                    if t==1.: tips.append((p,f,w,run))
                 for k,(side,crown) in enumerate(((-1,0),(-.62,.72),(-.11,1),(.53,.75),(1,0))):
                     v=p+w*(width*scale*side)+Z*(-3+high*h*crown*r(.88,1.13))
                     pts.append(v)
@@ -161,6 +177,8 @@ class Bed:
             start=base+radial(a)*radius*.58
             run=max(56,limit(a)*r(.94,1.27)-radius*.58)
             root(start,a,run,radius*r(.35,.61),radius*r(1.16,1.79))
+
+        if fine: ground(self,base,index,tips)
 
         # Group low stones into one or two broken arcs. Tilted top surfaces,
         # smaller chips and tufts spread past the main pocket on one side.
@@ -200,6 +218,9 @@ class Bed:
                 end=p+Z*h*(1.31-.55*arch)+f*h*arch+w*r(-8,8)
                 half=r(.64,1.85)
                 rim=(w+Z*r(-.58,.58))*half
+                if fine:
+                    blade(self,p,f,w,h,arch,end,half,rim,dye,r(1.34,1.97))
+                    continue
                 points=[p-w*half*.48,p+w*half*.48,mid-rim,mid+rim]
                 light=[(.35,1),(.39,1),(.94,1),(1.10,1)]
                 uv=[(0,0),(1,0),(0,.55),(1,.55)]

@@ -59,18 +59,21 @@ def flush(bed,base,tip,scale,seed,pigment):
         grow_blade(bed,(root,mid-width,mid,mid+width,end),dye,1000000+seed*3+k)
 
 
-def bend(beds,leaves,src,points,loops,starts,size,materials,colors,tiles,keep):
+def bend(beds,leaves,src,points,loops,starts,size,materials,colors,tiles,keep,*,south=False):
     """Match full groups of five twigs, each carrying six attached blades."""
     bark,leaf=[src.materials.find(k) for k in ('Bark','Leaf')]
     twigs=[]
-    for i in np.flatnonzero((tiles<3)&(materials==bark)&(size==3)):
+    # Blender +Y is the south walk in UE. Preserve the outer trees
+    # in the same tile, including their original wind and twig roots.
+    selected=((tiles==5)&(points[loops[starts],1]<5000)) if south else tiles<3
+    for i in np.flatnonzero(selected&(materials==bark)&(size==3)):
         if tuple(size[i:i+5])!=(3,3,4,4,4): continue
         a=starts[i+5]
         ids=loops[a:a+12]
         if materials[i+5]==leaf and tuple(ids-ids.min())==PATTERN:
             twigs.append(i)
-    assert len(twigs)==1020
-    count=[0]*3
+    assert len(twigs)==(180 if south else 1020)
+    count={5:0} if south else [0]*3
     def tube(i,n,rings):
         assert tuple(size[i:i+2])==(n,n) and np.all(size[i+2:i+2+(rings-1)*n]==4)
         faces=slice(i,i+2+(rings-1)*n)
@@ -128,5 +131,5 @@ def bend(beds,leaves,src,points,loops,starts,size,materials,colors,tiles,keep):
                 points[a:a+5]+=np.array(node-old,dtype=np.float32)
                 assert (V(points[a])-node).length<.001
             sweep(beds[tile],twig,radii,4,dye,rng)
-    assert count==[96,48,60],count
+    assert count==({5:36} if south else [96,48,60]),count
     print('JC_ZHIYA stems',count,'twigs',len(twigs),'nodes',len(twigs)*6,flush=True)

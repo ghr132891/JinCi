@@ -18,6 +18,10 @@
 | 莲摇 浮叶漂移 动态浮叶 叶片晃动 接触阴影 浮叶阴影 | 查南院浮叶运动、波相与接触阴影同步 | `Art/Surfaces.md#1.193 莲摇 · 浮叶与接触阴影` `Tools/lianyao_wave.py` `Tools/lianyao_import.py` | 内部 |
 | 睡莲 花苞 水线 莲隙 | 检查花茎、睡莲与水面的相交 | `Art/Surfaces.md#1.188 莲隙 · 南院睡莲水线` `Tools/lianxi_import.py` `Prep/UE59/test_lianxi.py` | 内部 |
 | 植被 植被层次 草叶 蒲草 花草 量泉池 | 分辨程序植被轮廓、密度和近景细节 | `Art/GardenLife.md#1.189 蒲纹 · 量泉池边的蒲草` `Source/JinCi/GardenLife.cpp` `Prep/UE59/test_garden.py` | 内部 |
+| 青根 南廊草叶 根缘碎石 | 复查窄叶中脊、根梢与湿土、石缝新芽 | `Art/GardenLife.md#1.334 青根 · 南廊草叶与绕柱折返` `Tools/qinggen.py` `Content/Qinggen/SM_Qinggen_5.uasset` | 内部 |
+| 青根复测 绕柱折返 高水位渲染图 | 复测双侧横移入柱、折返与急转，分离庭院天光对等待长帧的影响 | `Tools/qinggen_check.py` `Tools/guiting_study.sh` `Source/JinCi/Court.cpp` | 内部 |
+| 柏络 南廊柏根 南廊地被 | 复核三株柏树根床、灌丛、枝叶和地面衔接 | `Art/GardenLife.md#1.333 柏络 · 南廊柏根与横移视野` `Tools/fenting.py` `Content/Bailuo/SM_Bailuo_5.uasset` | 内部 |
+| 柏络复测 绕柱横移 横移视野 | 对比东西柱后的水平移动、俯角回正、镜头距离与水位 | `Tools/bailuo_check.py` `Tools/guiting_study.sh` `Source/JinCi/Court.cpp` | 内部 |
 | 石鼓 南廊柱础 石鼓柱脚 | 核对七根朱柱方座、灰岩收边和浅棱 | `Art/Detail.md#1.332 石鼓 · 南廊柱础与贴柱视野` `Source/JinCi/Fengsui.cpp` `Tools/build_court.py` | 内部 |
 | 石鼓复测 贴柱镜头 廊下视野 | 检查肩后镜头俯角、离柱恢复、行走方向与退水计时 | `Tools/shigu_check.py` `Tools/guiting_study.sh` `Source/JinCi/Court.cpp` | 内部 |
 | 根隙 南岸根土 蒲草根部 石缝卷叶 | 核对压顶石后沿、苔土、碎石、落叶标高和远近网格 | `Art/GardenLife.md#1.331 根隙 · 南岸根土与开桥折返` `Source/JinCi/GardenLife.cpp` `Tools/tingying_shore.py` | 内部 |

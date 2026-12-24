@@ -144,13 +144,40 @@ void ACourtRunner::CalcCamera(float DeltaTime,FMinimalViewInfo& OutResult)
             const auto Pivot=Here+FVector(0.,0.,102.);
             const double Length=(OutResult.Location-Pivot).Size();
             const double Pitch=OutResult.Rotation.Pitch;
+            double Correction=0.;
             if (Length<245. && Pitch> -55. && Pitch<6.)
             {
                 const double Blend=JinCi::Rangzhu::Ease(Length,245.,110.)*
                     JinCi::Rangzhu::Ease(Pitch,-55.,-33.)*JinCi::Rangzhu::Ease(Pitch,6.,-9.);
                 const double Aim=(Here+FVector(0.,0.,26.)-OutResult.Location).Rotation().Pitch;
-                OutResult.Rotation.Pitch+=Blend*FMath::Clamp(Aim-Pitch+5.,-25.,0.);
+                Correction=Blend*FMath::Clamp(Pitch-Aim-5.,0.,25.);
             }
+            // Only ease the release. A lateral step can clear a post in one
+            // frame. Stay on the current swept segment and never defer a hit.
+            if (JinCiGarden::Variant().Bailuo && Pitch> -55. && Pitch<6.)
+            {
+                if (SouthLookFrame+1==GFrameCounter)
+                {
+                    const double Dt=FMath::Clamp(DeltaTime,0.f,.05f);
+                    // On re-entry the arm still contracts immediately. Spread
+                    // the automatic pitch change over the next few frames.
+                    if (JinCiGarden::Variant().Qinggen && Length>=85. && Length<245.)
+                        Correction=FMath::Clamp(SouthLookDown+270.*Dt,FMath::Max(0.,Correction-9.),Correction);
+                    SouthLookDown=FMath::Max(Correction,SouthLookDown-165.*Dt);
+                    SouthReach=FMath::Min(Length,SouthReach+1440.*Dt);
+                }
+                else if (SouthLookFrame!=GFrameCounter)
+                {
+                    SouthLookDown=Correction;
+                    SouthReach=Length;
+                }
+                SouthLookFrame=GFrameCounter;
+                if (SouthReach<Length)
+                    OutResult.Location=Pivot+(OutResult.Location-Pivot)*(SouthReach/Length);
+                Correction=FMath::Min(SouthLookDown,55.+Pitch);
+            }
+            else SouthLookFrame=0;
+            OutResult.Rotation.Pitch-=Correction;
         }
         const FRotator Heading(0.,OutResult.Rotation.Yaw,0.);
         const FVector Forward=Heading.Vector();
@@ -633,7 +660,23 @@ void ACourtRunner::BeginPlay()
         for (int32 Index : {0,1,2,3,5,6,7,8})
         {
             if (Roots && Index<3) continue;
-            auto* Tile=LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Fenting/SM_Fenting_%d"),Index));
+            UStaticMesh* Tile=nullptr;
+            if (Index==5 && JinCiGarden::Variant().Bailuo)
+            {
+                auto SouthBed=[](const TCHAR* Path) -> UStaticMesh*
+                {
+                    auto* South=LoadObject<UStaticMesh>(nullptr,Path);
+                    if (!South || South->GetStaticMaterials().Num()!=5 ||
+                        South->GetMaterialIndex(TEXT("Bark"))==INDEX_NONE) return nullptr;
+                    const int32 Slot=South->GetMaterialIndex(TEXT("Leaf"));
+                    if (Slot==INDEX_NONE || !South->GetMaterial(Slot) ||
+                        South->GetMaterial(Slot)->GetName()!=TEXT("M_ZhiyaLeaf")) return nullptr;
+                    return South;
+                };
+                if (JinCiGarden::Variant().Qinggen) Tile=SouthBed(TEXT("/Game/Qinggen/SM_Qinggen_5"));
+                if (!Tile) Tile=SouthBed(TEXT("/Game/Bailuo/SM_Bailuo_5"));
+            }
+            if (!Tile) Tile=LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Fenting/SM_Fenting_%d"),Index));
             if (!Tile) break;
             Tiles.Add(Tile);
         }
@@ -648,6 +691,9 @@ void ACourtRunner::BeginPlay()
                 CourtDecor.Add(View);
                 if (View->GetCollisionEnabled()!=ECollisionEnabled::NoCollision) ++Collisions;
 #if !UE_BUILD_SHIPPING
+                if (Tiles[I]->GetName()==TEXT("SM_Bailuo_5") || Tiles[I]->GetName()==TEXT("SM_Qinggen_5"))
+                    UE_LOG(LogTemp,Display,TEXT("JC_BAILUO mesh=%s slots=%d collision=%d cast=%d"),
+                        *Tiles[I]->GetName(),Tiles[I]->GetStaticMaterials().Num(),int(View->GetCollisionEnabled()),int(View->CastShadow));
                 if (Roots && I<3)
                 {
                     UE_LOG(LogTemp,Display,TEXT("JC_GENPAN mesh=%s cast=%d collision=%d"),
@@ -3689,6 +3735,97 @@ void ACourtRunner::GuitingRoute(float Dt)
             FParse::Param(FCommandLine::Get(),TEXT("JinCiNanpuViews")))
             FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
                 FString::Printf(TEXT("Guiting/Foot_%03d.png"),I),false,false);
+        return;
+    }
+    if (BankStudy && Margin && Sweep && Raw>=6200 && Raw<6440 &&
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiBailuoStudy")))
+    {
+        const int I=Raw-6200;
+        auto* View=CastChecked<APlayerController>(Controller);
+        if (!I)
+        {
+            ReturnToStart(true);
+            Sync();
+            if (auto* HUD=View->GetHUD()) HUD->bShowHUD=false;
+            ArtCamera({1450.,-3930.,239.},{1270.,-4230.,200.},68.);
+        }
+        if (I==36) ArtCamera({1650.,-3930.,208.},{1825.,-4166.,200.},72.);
+        if (I==72 || I==168)
+        {
+            const bool East=I==72;
+            const double Yaw=East ? 90. : -90.;
+            SetActorLocationAndRotation(East ? FVector(1380.,-3360.,245.) : FVector(-1610.,-3640.,245.),
+                FRotator(0.,Yaw,0.),false,nullptr,ETeleportType::TeleportPhysics);
+            GetCharacterMovement()->StopMovementImmediately();
+            View->SetViewTarget(this);
+            if (auto* HUD=View->GetHUD()) HUD->bShowHUD=true;
+            View->SetControlRotation(FRotator(-18.,Yaw,0.));
+        }
+        if (I==142 || I==220) View->SetControlRotation(FRotator(-18.,0.,0.));
+        if (I>=73) Controls(*View,Dt);
+        if (I==106 || I==122 || I==193 || I==209)
+        {
+            const bool Down=I==106 || I==193;
+            View->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::A,
+                Down ? IE_Pressed : IE_Released,Down ? 1.f : 0.f));
+        }
+        const auto P=GetActorLocation();
+        FMinimalViewInfo RootView;
+        CalcCamera(Dt,RootView);
+        const auto Torso=RootView.Rotation.UnrotateVector(P+FVector(0.,0.,26.)-RootView.Location);
+        UE_LOG(LogTemp,Display,TEXT("JC_BAILUO_RUN step=%d x=%.2f y=%.2f z=%.2f yaw=%.1f floor=%d wet=%.2f pitch=%.2f arm=%.2f body=%.2f side=%.2f height=%.2f"),
+            I,P.X,P.Y,P.Z,View->GetControlRotation().Yaw,int(GetCharacterMovement()->IsMovingOnGround()),Wet,
+            RootView.Rotation.Pitch,(RootView.Location-P-FVector(0.,0.,102.)).Size(),Torso.X,Torso.Y,Torso.Z);
+        if ((I==30 || I==66 || I==100 || I==116 || I==135 || I==188 || I==203 || I==216) &&
+            FParse::Param(FCommandLine::Get(),TEXT("JinCiNanpuViews")))
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                FString::Printf(TEXT("Guiting/Root_%03d.png"),I),false,false);
+        return;
+    }
+    if (BankStudy && Margin && Sweep && Raw>=6440 && Raw<6680 &&
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiQinggenStudy")))
+    {
+        const int I=Raw-6440;
+        auto* View=CastChecked<APlayerController>(Controller);
+        if (!I)
+        {
+            ReturnToStart(true);
+            Sync();
+            if (auto* HUD=View->GetHUD()) HUD->bShowHUD=false;
+            ArtCamera({1410.,-4020.,197.},{1270.,-4180.,172.},73.);
+        }
+        if (I==36) ArtCamera({-1310.,-4030.,300.},{-1690.,-4565.,201.},70.);
+        if (I==72 || I==168)
+        {
+            const bool East=I==72;
+            const double Yaw=East ? 90. : -90.;
+            SetActorLocationAndRotation(East ? FVector(1633.,-3360.,245.) : FVector(-1863.,-3640.,245.),
+                FRotator(0.,Yaw,0.),false,nullptr,ETeleportType::TeleportPhysics);
+            GetCharacterMovement()->StopMovementImmediately();
+            View->SetViewTarget(this);
+            if (auto* HUD=View->GetHUD()) HUD->bShowHUD=true;
+            View->SetControlRotation(FRotator(-18.,Yaw,0.));
+        }
+        if (I==142 || I==238) View->SetControlRotation(FRotator(-18.,0.,0.));
+        if (I>=73) Controls(*View,Dt);
+        const int Strafe=I<168 ? I-72 : I-168;
+        if (Strafe==18 || Strafe==34 || Strafe==43 || Strafe==59)
+        {
+            const bool Down=Strafe==18 || Strafe==43;
+            View->InputKey(FInputKeyEventArgs::CreateSimulated(Strafe<43 ? EKeys::D : EKeys::A,
+                Down ? IE_Pressed : IE_Released,Down ? 1.f : 0.f));
+        }
+        const auto P=GetActorLocation();
+        FMinimalViewInfo MossView;
+        CalcCamera(Dt,MossView);
+        const auto Torso=MossView.Rotation.UnrotateVector(P+FVector(0.,0.,26.)-MossView.Location);
+        UE_LOG(LogTemp,Display,TEXT("JC_QINGGEN_RUN step=%d x=%.2f y=%.2f z=%.2f yaw=%.1f floor=%d wet=%.2f pitch=%.2f arm=%.2f body=%.2f side=%.2f height=%.2f"),
+            I,P.X,P.Y,P.Z,View->GetControlRotation().Yaw,int(GetCharacterMovement()->IsMovingOnGround()),Wet,
+            MossView.Rotation.Pitch,(MossView.Location-P-FVector(0.,0.,102.)).Size(),Torso.X,Torso.Y,Torso.Z);
+        if ((I==30 || I==66 || I==87 || I==106 || I==112 || I==125 || I==202 || I==221) &&
+            FParse::Param(FCommandLine::Get(),TEXT("JinCiNanpuViews")))
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                FString::Printf(TEXT("Guiting/Moss_%03d.png"),I),false,false);
         return;
     }
     if (F>=End)
