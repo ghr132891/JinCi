@@ -3,7 +3,7 @@ import bpy
 import numpy as np
 
 
-def roll(mesh,read,corner=False,*,north=False):
+def roll(mesh,read,corner=False,*,north=False,west=False):
     # Each original cap has five triangles between the two rear corners
     # and the five stations of its worn lip. Keep all seven boundary points.
     pos=read(mesh.vertices,'co',3).tolist()
@@ -15,7 +15,7 @@ def roll(mesh,read,corner=False,*,north=False):
     uv=read(mesh.uv_layers['Cloth'].data,'uv',2)
     tops={}
     surface=set()
-    for a,(x,y,z) in enumerate([] if north else pos[:-6]):
+    for a,(x,y,z) in enumerate([] if north or west else pos[:-6]):
         if y!=3005. or abs(z-150.39)>.001 or pos[a+1][1]!=3005.: continue
         if not 90.<pos[a+1][0]-x<400.: continue
         assert all(2940.<pos[k][1]<2980. for k in range(a+2,a+7))
@@ -34,7 +34,7 @@ def roll(mesh,read,corner=False,*,north=False):
         slots.append(f.material_index)
         rgba.extend(colour[loops])
         tex.extend(uv[loops])
-    assert (north or len(tops)>0) and len(tops)%7==0 and len(surface)*7==len(tops)*5,(len(tops),len(surface))
+    assert (north or west or len(tops)>0) and len(tops)%7==0 and len(surface)*7==len(tops)*5,(len(tops),len(surface))
     blocks=len(tops)//7
     assert len(mesh.polygons)-len(faces)==blocks*5
     first=len(faces)
@@ -79,7 +79,7 @@ def roll(mesh,read,corner=False,*,north=False):
     extra=0
     if corner:
         from jiaodun import return_stones
-        extra=return_stones(pos,faces,slots,rgba,tex,north=north)
+        extra=return_stones(pos,faces,slots,rgba,tex,north=north,west=west)
     result=bpy.data.meshes.new('YananCoping')
     result.from_pydata(pos,[],faces)
     result.update()
@@ -95,7 +95,7 @@ def roll(mesh,read,corner=False,*,north=False):
     result.update()
     assert np.array_equal(read(result.vertices,'co',3)[:len(mesh.vertices)],read(mesh.vertices,'co',3))
     assert all(f.normal.z>.85 for f in list(result.polygons)[first:end])
-    if north:
+    if north or west:
         assert blocks==0 and extra==606
         assert np.array_equal(read(result.uv_layers['Cloth'].data,'uv',2)[:len(uv)],uv)
         assert np.array_equal(read(result.color_attributes['Col'].data,'color',4)[:len(uv)],colour)

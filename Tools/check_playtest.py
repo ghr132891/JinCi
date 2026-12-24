@@ -1250,7 +1250,38 @@ def inspect_gate_paint(folder):
             patch = image.crop((x,160,x+260,440)).convert("RGB")
             counts.append(sum(n for n, rgb in patch.getcolors(260*280) if max(rgb)-min(rgb)>30))
         require(min(counts)>8000, f"鱼沼门扇仍有占位材质，左右像素数 {counts}")
-        print(f"鱼沼门扇 {counts}")
+        # The door textures may finish before the water shader. The red
+        # facade should reflect below the far shore, clear of the player.
+        water = image.crop((577,365,825,445)).convert("RGB")
+        warm = sum(n for n,(r,g,b) in water.getcolors(20000) if r-b>15 and r>g)
+        require(warm>700, f"鱼沼入场倒影缺失，暖色像素数 {warm}")
+        print(f"鱼沼门扇 {counts}，倒影 {warm}")
+
+
+def inspect_cistern_paint(folder):
+    # The high water surface hides the floor and carries the lamp reflections.
+    from PIL import Image
+    with Image.open(folder / "JinCi_Cistern.png") as image:
+        require(image.size == (1400, 850), "听水潭机位尺寸不匹配")
+        surface = image.crop((815,441,963,570)).convert("RGB")
+        lights = image.crop((525,334,991,372)).convert("RGB")
+        blue = sum(n for n,(r,g,b) in surface.getcolors(20000) if b-r>15 and b>25)
+        warm = sum(n for n,(r,g,b) in lights.getcolors(20000) if r-b>15 and r>g)
+        require(blue>4000 and warm>650, f"听水潭高水位或灯影缺失，水面 {blue}，灯影 {warm}")
+        print(f"听水潭水面 {blue}，灯影 {warm}")
+
+
+def inspect_hall_paint(folder):
+    # Check both red lattice panels and the gold figure, above the prompt.
+    from PIL import Image
+    with Image.open(folder / "JinCi_Hall.png") as image:
+        require(image.size == (1400, 850), "圣母殿机位尺寸不匹配")
+        counts = []
+        for box in ((404,290,545,390), (850,290,991,390), (636,227,696,338)):
+            patch = image.crop(box).convert("RGB")
+            counts.append(sum(n for n,(r,g,b) in patch.getcolors(20000) if r-b>30 and r>g))
+        require(min(counts)>1000, f"圣母殿门扇或神像仍有占位材质，着色像素数 {counts}")
+        print(f"圣母殿门扇与神像 {counts}")
 
 
 def inspect_mountain_paint(folder):
@@ -1497,7 +1528,7 @@ YINGBO_POND=QINGWU_POND.replace('M_QingwuPool','M_YingboPool')
 YINGBO=QINGWU.replace('M_Qingwu','M_Yingbo')
 
 
-def inspect_bank(log, *, huitan=None, split=False, travel=False, xilan=False, chuiman=False, wangchi=False, qingwu=False, shuihen=None, yingbo=False, shenqing=False, pingshi=False, jiaodun=False, beidun=False):
+def inspect_bank(log, *, huitan=None, split=False, travel=False, xilan=False, chuiman=False, wangchi=False, qingwu=False, shuihen=None, yingbo=False, shenqing=False, pingshi=False, jiaodun=False, beidun=False, beipu=False, xidun=False):
     parts = re.findall(r"\bJC_(?:TINGYING|DILU|CHENGTING|YUZHAO) [^\r\n]*", log)
     shoreline=re.findall(r"\bJC_HUITAN [^\r\n]*",log)
     require(not shenqing or shuihen, "渗青需要岸墙水位材质")
@@ -1551,10 +1582,20 @@ def inspect_bank(log, *, huitan=None, split=False, travel=False, xilan=False, ch
         require('SM_Puxian4' in expected[4] and '-JinCiOldYanan' not in log and 'JC_NANLAN pair=1' in log,
                 "岩岸分区与鱼沼版本不符")
         expected[1]="JC_FENAN mesh=SM_Yanan1 wet=1 cast=1 collision=0"
-    if beidun or any('SM_Beidun' in row for row in tiles):
+    rush=beipu or any('SM_Beipu' in row for row in tiles)
+    if rush or beidun or any('SM_Beidun' in row for row in tiles):
         require('SM_Jiaodun1' in expected[1] and '-JinCiOldBeidun' not in log and
                 '-JinCiOldDonggen' not in log, "东北岸砌石与角墩版本不符")
         expected[3]="JC_FENAN mesh=SM_Beidun3 wet=1 cast=1 collision=0"
+    if rush:
+        require('-JinCiOldBeipu' not in log,"北蒲版本不符")
+        for i in (3,7):
+            expected[i]=f"JC_FENAN mesh=SM_Beipu{i} wet=1 cast=1 collision=0"
+    if xidun or any('SM_Xidun' in row for row in tiles):
+        require(rush and '-JinCiOldXidun' not in log,"西墩版本不符")
+        bank=bank.replace("SM_Chuiman0","SM_Xidun0")
+        for i in (0,2):
+            expected[i]=f"JC_FENAN mesh=SM_Xidun{i} wet=1 cast=1 collision=0"
     require(tiles==(expected*(len(parts)//4) if split else []),"鱼沼岸段缺件、水位或投影异常")
     states=re.findall(r"\bJC_FENAN_RANGE visible=(\d) far=(\d) shown=(\d+)",log)
     for visible,far,count in states:
@@ -1981,7 +2022,7 @@ def main(*, scene_only=False, yinlin=False):
         inspect_canopies(name, log, jiebai=True, xingye=True)
         inspect_fan_range(name, log, travel=True, distant_only=name=="sneak")
         inspect_west(name,log,cezhi=True)
-        inspect_bank(log,huitan=True,split=True,travel=True,xilan=True,chuiman=True,wangchi=True,qingwu=True,shuihen=True,yingbo=True,shenqing=True,pingshi=True,jiaodun=True,beidun=True)
+        inspect_bank(log,huitan=True,split=True,travel=True,xilan=True,chuiman=True,wangchi=True,qingwu=True,shuihen=True,yingbo=True,shenqing=True,pingshi=True,jiaodun=True,beidun=True,beipu=True,xidun=True)
         inspect_court_shadows(name,log,travel=True)
         inspect_grove(name,log,travel=True)
         inspect_outer_crowns(name,log,True,east=True,yinlin=yinlin,travel=True,cengbai=not yinlin)
@@ -2049,7 +2090,7 @@ def main(*, scene_only=False, yinlin=False):
     inspect_zhijin("proof",proof,hud=[0])
     inspect_yurun("proof",proof)
     inspect_west("proof",proof,cezhi=True)
-    inspect_bank(proof,huitan=True,split=True,travel=True,xilan=True,chuiman=True,wangchi=True,qingwu=True,shuihen=True,yingbo=True,shenqing=True,pingshi=True,jiaodun=True,beidun=True)
+    inspect_bank(proof,huitan=True,split=True,travel=True,xilan=True,chuiman=True,wangchi=True,qingwu=True,shuihen=True,yingbo=True,shenqing=True,pingshi=True,jiaodun=True,beidun=True,beipu=True,xidun=True)
     inspect_zemai("proof",proof,arch=True,tracks=True)
     inspect_baijie("proof",proof)
     inspect_gongji("proof",proof)
@@ -2089,6 +2130,8 @@ if __name__ == "__main__":
     elif sys.argv[1:] in (["--scene"],["--scene","--yinlin"],["--scene","--paint"]):
         if "--paint" in sys.argv:
             inspect_gate_paint(PROOF)
+            inspect_cistern_paint(PROOF)
+            inspect_hall_paint(PROOF)
             inspect_mountain_paint(PROOF)
             inspect_loft_paint(PROOF)
             log = (PROOF/"proof.txt").read_text(errors="replace")

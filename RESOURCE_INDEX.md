@@ -18,6 +18,12 @@
 | 莲摇 浮叶漂移 动态浮叶 叶片晃动 接触阴影 浮叶阴影 | 查南院浮叶运动、波相与接触阴影同步 | `Art/Surfaces.md#1.193 莲摇 · 浮叶与接触阴影` `Tools/lianyao_wave.py` `Tools/lianyao_import.py` | 内部 |
 | 睡莲 花苞 水线 莲隙 | 检查花茎、睡莲与水面的相交 | `Art/Surfaces.md#1.188 莲隙 · 南院睡莲水线` `Tools/lianxi_import.py` `Prep/UE59/test_lianxi.py` | 内部 |
 | 植被 植被层次 草叶 蒲草 花草 量泉池 | 分辨程序植被轮廓、密度和近景细节 | `Art/GardenLife.md#1.189 蒲纹 · 量泉池边的蒲草` `Source/JinCi/GardenLife.cpp` `Prep/UE59/test_garden.py` | 内部 |
+| 西墩 西北转角石 西北池角 | 西北第 2 区压顶与退水砌石 | `Art/Surfaces.md#1.346 西墩 · 西岸转角石与临水撤离` `Tools/jiaodun.py` `Content/Chuiman/Xidun/SM_Xidun2.uasset` | 内部 |
+| 西南转角石 西南池角 西墩导入 | 西南第 0 区与西北角配对导出、读回 | `Tools/fenan.py` `Tools/beipu_import.py` `Content/Chuiman/Xidun/SM_Xidun0.uasset` | 内部 |
+| 西岸转角撤离 西岸石沿 | 沿西岸往石阶行走，核对临水撤离按键、转向与退水 | `Source/JinCi/Xiyin.h` `Tools/xidun_check.py` `Tools/guiting_study.sh` | 内部 |
+| 北蒲 东北岸蒲草 北岸香蒲 | 复用五列曲面与旧叶鞘，核对第 3 和第 7 区的穗轴与石缝 | `Art/GardenLife.md#1.345 北蒲 · 鱼沼蒲草与北岸通行` `Tools/beipu.py` `Tools/beipu_import.py` | 内部 |
+| 北蒲网格 东北蒲草导出 | 分区导出和 UE 近岸替换，保留北墩转角石 | `Tools/fenan.py` `Content/Chuiman/Beipu/SM_Beipu3.uasset` `Content/Chuiman/Beipu/SM_Beipu7.uasset` | 内部 |
+| 北岸往返 西北石沿撤离 | 在北台下方连续往返，复查西北角按键、方向、退水与帧耗 | `Tools/beipu_check.py` `Tools/guiting_study.sh` `Source/JinCi/Xiyin.h` | 内部 |
 | 北墩 东北转角石 东北池角 | 测量第 3 区压顶缺口并补齐东北池角的九层砌石 | `Art/Surfaces.md#1.344 北墩 · 东北池角与临水转向` `Tools/jiaodun.py` `Content/Chuiman/Beidun/SM_Beidun3.uasset` | 内部 |
 | 东北临水转向 石沿斜走 | 复测临水停步、镜头转向、按键撤离和退水后的同一路线 | `Tools/beidun_check.py` `Source/JinCi/Xiyin.h` `Tools/guiting_study.sh` | 内部 |
 | 东根 东北斜柏 斜柏根颈 | 按移位后的台柏底圈重建第 6 分区根床与花坛 | `Art/GardenLife.md#1.343 东根 · 东北斜柏与直岸撤离` `Tools/donggen.py` `Content/Donggen/SM_Donggen_6.uasset` | 内部 |
@@ -382,6 +388,7 @@
 | 启明复测 开场倒影 门洞按键 | 两个开场机位和四条下阶路线，含按键、镜头和水面检查 | `Tools/qiming_study.sh` `Tools/qiming_check.py` `Prep/UE59/test_yinpu.cpp` | 内部 |
 | 丹彩 入廊材质 首轮预警 | 复查构件材质的后台请求、检测时机和首次落雨 | `Art/Rafters.md#1.294 丹彩 · 入廊彩绘与首轮预警` `Source/JinCi/RafterGallery.cpp` `Source/JinCi/HighRoute.cpp` | 内部 |
 | 丹彩复测 门扇灰格 | 对照异步启动的首个机位、梁廊彩绘及有界等待 | `Art/Rafters.md#丹彩复测` `Tools/check_playtest.py` `Prep/UE59/test_liangyin.cpp` | 内部 |
+| 圣母殿神像验收 殿门占位 鱼沼门扇 | 复查鱼沼入场门扇和水面倒影、听水潭灯影、殿内左右窗格和金身的材质加载 | `Tools/check_playtest.py` `Prep/UE59/test_shilu.py` `Source/JinCi/Court.cpp` | 内部 |
 | 梁廊彩绘 灰格占位 落雨栏板 | 核对梁廊入场和落雨时两侧彩绘是否已经载入 | `Tools/check_playtest.py` `Art/Surfaces.md#梁廊落雨机位的右侧彩绘` `Prep/UE59/test_shilu.py` | 内部 |
 | 阶荫复测 地坪绑定 | 实测院门回程、灯后石板和转向提示 | `Tools/quanan_study.sh` `Tools/chijiao_check.py` `Art/Surfaces.md#阶荫复测` | 内部 |
 | 石露 侧道石面 铺石高光 | 查庭院地坪的粗糙度、石缝破边和树根遮罩 | `Art/Surfaces.md#1.272 石露 · 侧道石面与池边反光` `Tools/shilu_court.py` `Content/Shilu/M_ShiluCourt.uasset` | 内部 |

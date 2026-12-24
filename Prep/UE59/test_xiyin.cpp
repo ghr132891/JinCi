@@ -58,6 +58,43 @@ int main()
             assert(InnerRim(p,p,242,0,0,yaw).Side==JinCi::Guosun::Direction(-1,-1,yaw));
         }
     }
+    for (int yaw=-180;yaw<180;++yaw)
+    {
+        for (int x=-2940;x<=-900;x+=17)
+        {
+            const auto side=JinCi::Guosun::Direction(0,-1,yaw);
+            const auto near=PoolCorner(x,3095,242,-420,-420,yaw,true,true,true);
+            assert(near.Side==side && near.Retreat);
+            const auto lip=InnerRim(x,2992,242,0,0,yaw,true);
+            assert(lip.Side==side && lip.Retreat);
+            assert(!InnerRim(x,2992,242,0,130,yaw,true).Retreat);
+            assert(!PoolCorner(x,3095,242,0,130,yaw,true,true,true).Retreat);
+        }
+    }
+    assert(InnerRim(-2990,2990,242,0,0,0,true).Side==7);
+    assert(InnerRim(-2995,2980,242,0,0,0,true).Side==-1);
+    assert(InnerRim(-899,2995,242,0,0,0,true).Side==-1);
+    assert(PoolCorner(-899,3060,242,0,0,0,true,true,true).Side==-1);
+    assert(PoolCorner(-3050,2500,242,0,0,0,true,true,true).Side==-1);
+    assert(PoolCorner(-2940,3100,990,0,0,0,true,true,true).Side==-1);
+    for (int sign=-1;sign<=1;sign+=2)
+    {
+        for (int yaw=-180;yaw<180;++yaw)
+        {
+            const auto side=JinCi::Guosun::Direction(1,0,yaw);
+            const auto lip=WestLip(-2992.5,sign*2756,241,0,yaw);
+            assert(lip.Side==side && lip.Retreat);
+            assert(!WestLip(-2992.5,sign*2756,241,-120,yaw).Retreat);
+            assert(!WestLip(-3210,sign*910,242,0,yaw).Retreat);
+            assert(WestLip(-3210,sign*910,242,80,yaw).Retreat);
+        }
+        assert(WestLip(-3250,sign*2310,242,90,0).Side==-1);
+        assert(WestLip(-3040,sign*909,242,90,0).Side==-1);
+        assert(WestLip(-2992,sign*2995,242,90,0).Side==-1);
+        assert(WestLip(-2992,sign*2960,242,90,0).Side>=0);
+        assert(WestLip(-2949,sign*2300,242,90,0).Side==-1);
+        assert(WestLip(-3040,sign*1500,311,90,0).Side==-1);
+    }
     assert(InnerRim(2999,899,242,0,0,0).Side==-1);
     assert(InnerRim(2999,2756,92,0,0,0).Side==-1);
     assert(InnerRim(2949,2756,242,0,0,0).Side==-1);

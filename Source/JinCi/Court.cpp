@@ -868,6 +868,12 @@ void ACourtRunner::BeginPlay()
                                         Mesh->GetMaterialIndex(TEXT("Wood"))!=INDEX_NONE;
                                 };
                                 UStaticMesh* Tile=nullptr;
+                                if (Rush && (I==0 || I==2) && JinCiGarden::Variant().Xidun)
+                                {
+                                    const auto Path=FString::Printf(TEXT("/Game/Chuiman/Xidun/SM_Xidun%d.SM_Xidun%d"),I,I);
+                                    Tile=LoadObject<UStaticMesh>(nullptr,*Path,nullptr,LOAD_NoWarn);
+                                    if (!Valid(Tile)) Tile=nullptr;
+                                }
                                 if (Rush && I==1 && JinCiGarden::Variant().Yanan)
                                 {
                                     if (JinCiGarden::Variant().Jiaodun)
@@ -876,7 +882,13 @@ void ACourtRunner::BeginPlay()
                                         Tile=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Chuiman/Yanan/SM_Yanan1.SM_Yanan1"),nullptr,LOAD_NoWarn);
                                     if (!Valid(Tile)) Tile=nullptr;
                                 }
-                                if (Rush && I==3 && JinCiGarden::Variant().Beidun)
+                                if (Rush && (I==3 || I==7) && JinCiGarden::Variant().Beipu)
+                                {
+                                    const auto Path=FString::Printf(TEXT("/Game/Chuiman/Beipu/SM_Beipu%d.SM_Beipu%d"),I,I);
+                                    Tile=LoadObject<UStaticMesh>(nullptr,*Path,nullptr,LOAD_NoWarn);
+                                    if (!Valid(Tile)) Tile=nullptr;
+                                }
+                                if (!Tile && Rush && I==3 && JinCiGarden::Variant().Beidun)
                                 {
                                     Tile=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Chuiman/Beidun/SM_Beidun3.SM_Beidun3"),nullptr,LOAD_NoWarn);
                                     if (!Valid(Tile)) Tile=nullptr;
@@ -2890,10 +2902,12 @@ FString ACourtRunner::Prompt(bool* CanUnbind) const
             };
             if (JinCiGarden::Variant().Tairang && OnFoot && !WaterContact.Immersed)
             {
-                const auto Cue=!WaterContact.Warning ?
-                    (JinCiGarden::Variant().Beidun ? Xiyin::InnerRim(P.X,P.Y,P.Z,V.X,V.Y,Yaw) : Xiyin::CornerWarning{}) :
+                auto Cue=!WaterContact.Warning ?
+                    (JinCiGarden::Variant().Beidun ? Xiyin::InnerRim(P.X,P.Y,P.Z,V.X,V.Y,Yaw,JinCiGarden::Variant().Beipu) : Xiyin::CornerWarning{}) :
                     Xiyin::PoolCorner(P.X,P.Y,P.Z,V.X,V.Y,Yaw,JinCiGarden::Variant().Jiaodun,
-                        JinCiGarden::Variant().Donggen);
+                        JinCiGarden::Variant().Donggen,JinCiGarden::Variant().Beipu);
+                if (Cue.Side<0 && JinCiGarden::Variant().Xidun)
+                    Cue=Xiyin::WestLip(P.X,P.Y,P.Z,V.X,Yaw);
                 if (Cue.Side>=0)
                     return Cue.Retreat ? RetreatKey(Cue.Side) :
                         FString::Printf(TEXT("%s深水  ·  入水后 3 秒内离开"),Bearing[Cue.Side]);
@@ -3368,7 +3382,9 @@ void ACourtRunner::GuitingRoute(float Dt)
     }
     static const bool EastProfile=FParse::Param(FCommandLine::Get(),TEXT("JinCiTairangProfile"));
     static const bool NorthProfile=FParse::Param(FCommandLine::Get(),TEXT("JinCiDonggenProfile"));
-    const int Raw=TestInput+++(NorthProfile ? 8510 : EastProfile ? 7400 : 0);
+    static const bool ReedProfile=FParse::Param(FCommandLine::Get(),TEXT("JinCiBeipuProfile"));
+    static const bool WestProfile=FParse::Param(FCommandLine::Get(),TEXT("JinCiXidunProfile"));
+    const int Raw=TestInput+++(WestProfile ? 10180 : ReedProfile ? 9370 : NorthProfile ? 8510 : EastProfile ? 7400 : 0);
     // Replay the standard winch approach, then step towards each rail.
     static const bool BankStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiShenqingStudy"));
     const int Side=Margin && Sweep && Raw>=2860 && Raw<(BankStudy ? 3620 : 3240) ? (Raw-2860)/190 : -1;
@@ -4297,6 +4313,134 @@ void ACourtRunner::GuitingRoute(float Dt)
                 FString::Printf(TEXT("Guiting/%s_%03d.png"),Diagonal ? TEXT("Rim") : TEXT("Flare"),I),false,false);
         return;
     }
+    if (BankStudy && Margin && Sweep && Raw>=9370 && Raw<10180 &&
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiBeipuStudy")))
+    {
+        const int I=Raw-9370;
+        auto* View=CastChecked<APlayerController>(Controller);
+        if (!I)
+        {
+            ReturnToStart(true);
+            Sync();
+            if (auto* HUD=View->GetHUD()) HUD->bShowHUD=false;
+            ArtCamera({2670.,2830.,215.},{2784.,3021.,206.},54.);
+        }
+        if (I==30) ArtCamera({2810.,2645.,209.},{3012.,2564.,200.},58.);
+        if (I==60) ArtCamera({2970.,3150.,216.},{2772.,3010.,197.},61.);
+        const bool Walk=I>=450;
+        const int T=I<90 ? -1 : Walk ? (I-450)%180 : (I-90)%120;
+        if (T>=0)
+        {
+            if ((!Walk && !T) || I==450)
+            {
+                ReturnToStart(true);
+                if (I>=210) Apply(Progress,PondAction::SouthMechanism);
+                if (I>=330 && !Walk)
+                {
+                    Apply(Progress,PondAction::NorthWinch);
+                    Apply(Progress,PondAction::FinishDrain);
+                    Drain=Court::Duration;
+                }
+                Sync();
+                SetActorLocationAndRotation(Walk ? FVector(2740.,3170.,245.) : FVector(-2450.,3299.,245.),
+                    FRotator(0.,180.,0.),false,nullptr,ETeleportType::TeleportPhysics);
+                GetCharacterMovement()->StopMovementImmediately();
+                View->SetViewTarget(this);
+                if (auto* HUD=View->GetHUD()) HUD->bShowHUD=true;
+                View->SetControlRotation(FRotator(-24.,180.,0.));
+            }
+            else Controls(*View,Dt);
+            auto Press=[&](FKey Key,int From,int Until)
+            {
+                if (T==From || T==Until)
+                    View->InputKey(FInputKeyEventArgs::CreateSimulated(Key,T==From ? IE_Pressed : IE_Released,T==From ? 1.f : 0.f));
+            };
+            if (Walk)
+            {
+                if (T==0 || T==90) View->SetControlRotation(FRotator(-24.,T==0 ? 180. : 0.,0.));
+                Press(EKeys::W,9,81);
+                Press(EKeys::W,99,171);
+            }
+            else
+            {
+                Press(EKeys::W,18,43);
+                Press(EKeys::D,18,43);
+                if (T==54) View->SetControlRotation(FRotator(-24.,135.,0.));
+                Press(EKeys::W,66,95);
+                Press(EKeys::A,66,95);
+            }
+            const auto P=GetActorLocation(),V=GetVelocity();
+            UE_LOG(LogTemp,Display,TEXT("JC_BEIPU_RUN step=%d x=%.2f y=%.2f z=%.2f yaw=%.1f vx=%.2f vy=%.2f floor=%d warn=%d wet=%.2f phase=%d hint=[%s]"),
+                I,P.X,P.Y,P.Z,View->GetControlRotation().Yaw,V.X,V.Y,int(GetCharacterMovement()->IsMovingOnGround()),
+                int(WaterContact.Warning),Wet,int(Progress.Phase),*Prompt());
+        }
+        const bool Capture=I==24 || I==54 || I==84 ||
+            (Walk ? (T==26 || T==80 || T==121 || T==169) : (T==36 || T==51 || T==60 || T==78 || T==103));
+        if (Capture && FParse::Param(FCommandLine::Get(),TEXT("JinCiNanpuViews")))
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                FString::Printf(TEXT("Guiting/Rush_%03d.png"),I),false,false);
+        return;
+    }
+    if (ReedProfile && Raw>=10180 && Raw<10220) return;
+    if (BankStudy && Margin && Sweep && Raw>=10180 && Raw<10900 &&
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiXidunStudy")))
+    {
+        const int I=Raw-10180;
+        auto* View=CastChecked<APlayerController>(Controller);
+        const int T=I<120 ? -1 : (I-120)%150;
+        const int Leg=I<120 ? I/30 : (I-120)/150;
+        const double Sign=(Leg%2) ? -1. : 1.;
+        if ((I<120 && I%30==0) || !T)
+        {
+            ReturnToStart(true);
+            if (Leg) Apply(Progress,PondAction::SouthMechanism);
+            if (Leg>=2)
+            {
+                Apply(Progress,PondAction::NorthWinch);
+                Apply(Progress,PondAction::FinishDrain);
+                Drain=Court::Duration;
+            }
+            Sync();
+            if (auto* HUD=View->GetHUD()) HUD->bShowHUD=T>=0;
+            if (I<120)
+            {
+                if (Leg<2) ArtCamera({-2775.,Sign*2830.,235.},{-2968.,Sign*2968.,142.},60.);
+                else ArtCamera({-2620.,Sign*2560.,-35.},{-2968.,Sign*2968.,-65.},65.);
+            }
+            else
+            {
+                SetActorLocationAndRotation({-3105.95,Sign*3150.,245.},FRotator(0.,-90.*Sign,0.),
+                    false,nullptr,ETeleportType::TeleportPhysics);
+                GetCharacterMovement()->StopMovementImmediately();
+                View->SetViewTarget(this);
+                View->SetControlRotation(FRotator(-24.,-90.*Sign,0.));
+            }
+        }
+        if (T>=0)
+        {
+            if (T) Controls(*View,Dt);
+            auto Press=[&](FKey Key,int From,int Until)
+            {
+                if (T==From || T==Until)
+                    View->InputKey(FInputKeyEventArgs::CreateSimulated(Key,T==From ? IE_Pressed : IE_Released,T==From ? 1.f : 0.f));
+            };
+            Press(EKeys::W,18,41);
+            Press(Sign>0. ? EKeys::D : EKeys::A,55,64);
+            if (T==81) View->SetControlRotation(FRotator(-24.,-45.*Sign,0.));
+            Press(EKeys::S,94,123);
+            Press(Sign>0. ? EKeys::A : EKeys::D,94,123);
+            const auto P=GetActorLocation(),V=GetVelocity();
+            UE_LOG(LogTemp,Display,TEXT("JC_XIDUN_RUN step=%d x=%.2f y=%.2f z=%.2f yaw=%.1f vx=%.2f vy=%.2f floor=%d warn=%d wet=%.2f phase=%d hint=[%s]"),
+                I,P.X,P.Y,P.Z,View->GetControlRotation().Yaw,V.X,V.Y,int(GetCharacterMovement()->IsMovingOnGround()),
+                int(WaterContact.Warning),Wet,int(Progress.Phase),*Prompt());
+        }
+        if (((I<120 && I%30==24) || T==15 || T==35 || T==48 || T==61 || T==76 || T==90 || T==108 || T==137) &&
+            FParse::Param(FCommandLine::Get(),TEXT("JinCiNanpuViews")))
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                FString::Printf(TEXT("Guiting/Joint_%03d.png"),I),false,false);
+        return;
+    }
+    if (WestProfile && Raw>=10900 && Raw<10940) return;
     if (EastProfile && Raw>=7940 && Raw<7980) return;
     if (NorthProfile && Raw>=8940 && Raw<8980) return;
     if (F>=End)
@@ -12725,6 +12869,20 @@ void ACourtRunner::TakeProof(float Dt)
     // elapse before the original eye-level portraits.
     const float Wait=Stage==219 ? .10f : Stage==134 ? .45f : Stage==94 ? 1.32f : Stage==95 ? .19f : Stage==128 ? .68f : Stage==120 ? .9f : Stage==0 ? 6.f : Stage==5 ? 2.6f : Stage==31 ? .33f : Stage==32 ? 1.f : Stage==9 ? .93f : (Stage==10 || Stage==26) ? .19f : 1.5f;
     if (StageTime<Wait) return;
+#if WITH_EDITOR && PLATFORM_MAC
+    // Uncooked proof runs can reach the first view of a new area
+    // before the reveal materials are ready. Keep the camera still while
+    // UE processes queued work. The image checks also run on timeout.
+    if ((Stage==0 || Stage==20 || Stage==36) && FParse::Param(FCommandLine::Get(),TEXT("JinCiProof")))
+    {
+        if (StageTime<8.f) return;
+        const int32 Pending=FAssetCompilingManager::Get().GetNumRemainingAssets();
+        const bool Shaders=GShaderCompilingManager && GShaderCompilingManager->IsCompiling();
+        if ((Pending>0 || Shaders) && StageTime<120.f) return;
+        UE_LOG(LogTemp,Display,TEXT("JC_PROOF_VIEW stage=%d wait=%.2f pending=%d shaders=%d"),
+            int(Stage),StageTime,Pending,int(Shaders));
+    }
+#endif
     StageTime=0;
     auto Shot=[](FString Name) {
         FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/Name+TEXT(".png"),false,false);

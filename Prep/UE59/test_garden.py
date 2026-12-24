@@ -1838,6 +1838,19 @@ class GardenTest(unittest.TestCase):
                 .replace("M_ShuihenStone", "M_PingshiStone"))
         northeast = dict(opts, shuihen=True, yingbo=True, shenqing=True, pingshi=True, jiaodun=True, beidun=True)
         check.inspect_bank(both, **northeast)
+        reeds = both.replace("SM_Beidun3","SM_Beipu3").replace("SM_Chuiman7","SM_Beipu7")
+        check.inspect_bank(reeds, beipu=True, **northeast)
+        western = reeds.replace("SM_Chuiman0","SM_Xidun0").replace("SM_Chuiman2","SM_Xidun2")
+        check.inspect_bank(western, beipu=True, xidun=True, **northeast)
+        for bad in (reeds, western.replace("SM_Xidun0","SM_Chuiman0"), western.replace("SM_Xidun2","SM_Chuiman2"),
+                    western.replace("bank=SM_Xidun0","bank=SM_Chuiman0"),
+                    western+"-JinCiOldXidun"):
+            with self.assertRaises(ValueError):
+                check.inspect_bank(bad, beipu=True, xidun=True, **northeast)
+        for bad in (both, reeds.replace("SM_Beipu7","SM_Chuiman7"), reeds.replace("SM_Beipu3","SM_Beidun3"),
+                    reeds+"-JinCiOldBeipu", reeds+"-JinCiOldBeidun"):
+            with self.assertRaises(ValueError):
+                check.inspect_bank(bad, beipu=True, **northeast)
         for bad in (both.replace("SM_Beidun3", "SM_Chuiman3"), both + "-JinCiOldBeidun",
                     both.replace("SM_Jiaodun1", "SM_Yanan1"), both + "-JinCiOldDonggen"):
             with self.assertRaises(ValueError):

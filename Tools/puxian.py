@@ -35,8 +35,10 @@ class WestRush(Vine):
         self.blades = self.heads = self.sheaths = 0
         self.westmost = 0.
 
+    selected = staticmethod(west)
+
     def stalk(self, points, radii, c, m, n=7):
-        if m == 'Wood' and n == 7 and len(points) == 6 and west(points[0]):
+        if m == 'Wood' and n == 7 and len(points) == 6 and self.selected(points[0]):
             # A pale collar and slightly irregular velvet spike, still joined
             # to the original stalk and awn. Keep its silhouette in the atlas.
             self.heads += 1
@@ -77,7 +79,7 @@ class WestRush(Vine):
         self.target.tube(points, radii, c, m, n)
 
     def leaf_uv(self, v, faces, dye, uv):
-        if len(v) != 16 or uv[3][1] != .2 or not west(v[1]):
+        if len(v) != 16 or uv[3][1] != .2 or not self.selected(v[1]):
             return super().leaf_uv(v, faces, dye, uv)
         self.blades += 1
         self.count[0] += 1

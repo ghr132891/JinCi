@@ -16,10 +16,50 @@ class LoftPaint(unittest.TestCase):
             frame = Image.new("RGB", (1400, 850), (120, 38, 30))
             frame.save(folder/"JinCi_Start.png")
             inspect_gate_paint(folder)
+            blank = frame.copy()
+            blank.paste((80, 91, 94), (577,365,825,445))
+            blank.save(folder/"JinCi_Start.png")
+            with self.assertRaisesRegex(ValueError, "鱼沼入场倒影"):
+                inspect_gate_paint(folder)
             frame.paste((55, 55, 55), (1110, 160, 1370, 440))
             frame.save(folder/"JinCi_Start.png")
             with self.assertRaisesRegex(ValueError, "鱼沼门扇"):
                 inspect_gate_paint(folder)
+
+    def test_cistern_missing_water_or_reflections(self):
+        from tempfile import TemporaryDirectory
+        from check_playtest import inspect_cistern_paint
+        from PIL import Image
+        with TemporaryDirectory() as directory:
+            folder = Path(directory)
+            frame = Image.new("RGB", (1400,850), (8,25,38))
+            image = folder / "JinCi_Cistern.png"
+            frame.paste((88,60,45), (520,330,1000,375))
+            frame.save(image)
+            inspect_cistern_paint(folder)
+            for box in ((805,430,970,580), (520,330,1000,375)):
+                missing = frame.copy()
+                missing.paste((15,18,20), box)
+                missing.save(image)
+                with self.assertRaisesRegex(ValueError, "听水潭"):
+                    inspect_cistern_paint(folder)
+
+    def test_hall_placeholder(self):
+        from tempfile import TemporaryDirectory
+        from check_playtest import inspect_hall_paint
+        from PIL import Image
+        with TemporaryDirectory() as directory:
+            folder = Path(directory)
+            frame = Image.new("RGB", (1400,850), (77,41,22))
+            target = folder / "JinCi_Hall.png"
+            frame.save(target)
+            inspect_hall_paint(folder)
+            for box in ((395,280,550,400), (840,280,1000,400), (620,210,710,350)):
+                missing = frame.copy()
+                missing.paste((33,33,33), box)
+                missing.save(target)
+                with self.assertRaisesRegex(ValueError, "圣母殿"):
+                    inspect_hall_paint(folder)
 
     def test_mountain_placeholder(self):
         from tempfile import TemporaryDirectory

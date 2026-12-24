@@ -1,22 +1,22 @@
-"""The missing eastern returns between the last two courses of the pond."""
+"""The missing corner returns between the last two courses of the pond."""
 from math import cos, sin
 from collections import Counter
 
 
-def return_stones(pos,faces,slots,rgba,tex,*,north=False):
+def return_stones(pos,faces,slots,rgba,tex,*,north=False,west=False):
     start=len(pos)
     first=len(faces)
 
     def face(indices,colour,axis):
-        # Reflect across Y in the source mesh and reverse the face loops
-        # together with their UV and colour samples.
-        if north:
+        # One reflection reverses the face winding. Two preserve it.
+        if north!=west:
             indices=indices[::-1]
         faces.append(indices)
         slots.append(0)
         for v in indices:
             x,y,z=pos[v]
             if north: y=-y
+            if west: x=-x
             uv=((x,-y),(x,z),(y,z))[axis]
             tex.append([k/38. for k in uv])
             variation=.96+.04*sin(.24*x+.16*y+.19*z)
@@ -26,7 +26,7 @@ def return_stones(pos,faces,slots,rgba,tex,*,north=False):
     # cavity without covering the broken noses on either adjoining run.
     levels=(151.,96.,27.,-56.,-142.,-248.,-358.,-466.,-579.,-708.)
     slate=(.182,.190,.162)
-    dark=(.061,.071,.062)
+    dark=(.078,.088,.073) if west else (.061,.071,.062)
     pale=(.307,.302,.252)
     for layer,(top,base) in enumerate(zip(levels,levels[1:])):
         cap=layer==0
@@ -41,6 +41,9 @@ def return_stones(pos,faces,slots,rgba,tex,*,north=False):
             a=lip+inset
             b=3006.-inset
             k=6.4+2.8*cos(.8*layer)+.34*inset
+            if west:
+                # Vary the exposed edge without shifting either end joint.
+                k+=1.95*sin(2.23*layer+(1.4 if north else -.8))
             # Clip the pool-facing arris. One extra station at the water
             # line breaks the regularity of both joints on the worn cap.
             row=[(a+k,a),(b-3.,a),(b,a+3.),(b,b-3.),
@@ -49,6 +52,8 @@ def return_stones(pos,faces,slots,rgba,tex,*,north=False):
             for j,(x,y) in enumerate(row):
                 dz=.29*sin(j*2.11+layer)+.1*cos(x+y)
                 if cap and i in (2,3): dz+=.91*sin(1.2*j)
+                if west and cap and i==len(rings)-1 and j in (0,7):
+                    dz-=1.24 if (j==0)==north else .32
                 pos.append([x,y,height+dz])
             if i:
                 for j in range(8):
@@ -76,9 +81,10 @@ def return_stones(pos,faces,slots,rgba,tex,*,north=False):
     assert all(n==1 and edges[v,u]==1 for (u,v),n in edges.items())
     assert all(2946.<x<3007. and 2946.<y<3007. and -708.<z<151.
                for x,y,z in pos[start:])
-    if north:
+    if north or west:
         for p in pos[start:]:
-            p[1]=-p[1]
+            if west: p[0]=-p[0]
+            if north: p[1]=-p[1]
         for f in faces[first:]:
             if len(f)!=3: continue
             a,b,c=(pos[v] for v in f)

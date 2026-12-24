@@ -7,8 +7,11 @@ import bpy
 import numpy as np
 
 root=Path(__file__).resolve().parents[1]
-north='--beidun' in sys.argv
-corner='--jiaodun' in sys.argv or north
+beipu='--beipu' in sys.argv
+north='--beidun' in sys.argv or beipu
+west='--xidun' in sys.argv
+assert not (west and north)
+corner='--jiaodun' in sys.argv or north or west
 coping='--yanan' in sys.argv or corner
 vines='--chuiman' in sys.argv or coping
 high='--wangchi' in sys.argv
@@ -19,8 +22,12 @@ source='Chengting' if high else 'Chuiman' if vines else 'Taiting'
 out=root/'Saved'/edition/'mesh'
 master=root/f'Art/JinCi_{source}.blend'
 if coping:
-    edition='Beidun' if north else 'Jiaodun' if corner else 'Yanan'
+    edition='Xidun' if west else 'Beidun' if north else 'Jiaodun' if corner else 'Yanan'
     out=root/'Saved'/edition/'mesh'
+if beipu:
+    edition=source='Beipu'
+    out=root/'Saved'/edition/'mesh'
+    master=out.parent/'source/study.blend'
 if rushes:
     edition=source='Puxian'
     tag=sys.argv[sys.argv.index('--puxian')+1]
@@ -83,7 +90,9 @@ for face in src.polygons:
 assert all(sectors[a]==sectors[b] for a,b in (edge.vertices for edge in src.edges))
 manifest={}
 for i,group in enumerate(faces):
-    if coping and i!=(3 if north else 1): continue
+    if beipu and i not in (3,7): continue
+    if west and i not in (0,2): continue
+    if coping and not (beipu or west) and i!=(3 if north else 1): continue
     if rushes and i!=4: continue
     name='SM_'+edition+('Bank' if high else str(i))
     used=np.flatnonzero(sectors==i)
@@ -106,10 +115,10 @@ for i,group in enumerate(faces):
     assert np.allclose(read(m.corner_normals,'vector',3),normal[corners],atol=.0001)
     assert np.array_equal(read(m.uv_layers['Cloth'].data,'uv',2),uv[corners])
     assert np.array_equal(read(m.color_attributes['Col'].data,'color',4),dye[corners])
-    if coping:
+    if coping and (not beipu or i==3):
         sys.path.insert(0,str(root/'Tools'))
         from yanan import roll
-        m=roll(m,read,corner,north=north)
+        m=roll(m,read,corner,north=north or (west and i==2),west=west)
     obj=bpy.data.objects.new(name,m)
     bpy.context.scene.collection.objects.link(obj)
     obj.select_set(True)
@@ -124,7 +133,16 @@ for i,group in enumerate(faces):
     manifest[name]=dict(bounds=bounds,triangles=len(m.loop_triangles),slots=[mat.name for mat in m.materials])
     print('JC_FENAN',name,manifest[name],flush=True)
 total=sum(v['triangles'] for v in manifest.values())
-if north:
+if beipu:
+    assert total==22530+606+29468+len(src.loop_triangles)-225074
+    for i,original in ((3,23136),(7,29468)):
+        part=manifest['SM_Beipu'+str(i)]
+        assert part['slots']==['Stone','Leaf','Wood'] and original<part['triangles']<original+18000
+elif west:
+    for i,original in ((0,44724),(2,23822)):
+        part=manifest['SM_Xidun'+str(i)]
+        assert part['slots']==['Stone','Leaf','Wood'] and part['triangles']==original+606
+elif north:
     assert total==22530+606 and manifest['SM_Beidun3']['slots']==['Stone','Leaf','Wood']
 elif corner:
     assert total==27950+9*62+32+16 and manifest['SM_Jiaodun1']['slots']==['Stone','Leaf','Wood']

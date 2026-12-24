@@ -2,6 +2,16 @@
 
 打开 `/Game/Maps/L_JinCi_Surface`。在内容浏览器的 `Courtyard` 下查看 Geometry、Materials、Textures。材质和贴图均已存入 UE 资源包，试玩不需要 Blender、Python 或 Saved 中的缓存。原始白盒、第一版建筑地图和展示用 .blend 与 .glb 保持原样。
 
+## 1.346 西墩 · 西岸转角石与临水撤离
+
+在 `/Game/Maps/L_JinCi_Detail` 从西北角向南走，再从西南角向北走。两面墙的压顶末端在 2,950.96 厘米，下面八层的末端在 2,950.76 厘米，离池角都还差约半米。按游戏模型的层高补齐两个转角，沿用灰缝、湿痕、石纹比例和动态水线。每角增加 606 个三角面。西南第 0 区共 45,330 面，西北第 2 区共 24,428 面。原有通行碰撞和远景不变。
+
+用 Blender 5.2.2 执行 `blender -b --factory-startup --python-exit-code 1 -P Tools/fenan.py -- --xidun`。脚本从[垂蔓源文件](JinCi_Chuiman.blend)读取两个分区，在[转角石生成器](../Tools/jiaodun.py)内按朝向调整绕序和石纹投影，检查闭合、法线与原网格属性，输出到 `Saved/Xidun/mesh`。在 UE 5.9 命令行运行 `-JinCiDetail -run=pythonscript -script="<工程绝对路径>/Tools/beipu_import.py" -JinCiXidunApply`，用另一个进程改为 `-JinCiXidunCheck` 读回。运行时可用 `-JinCiOldXidun` 对照北蒲版。
+
+在高水位沿西岸靠水横移，停在角色中心越过水域边界、脚下仍有支撑的位置。向南看按 A，向北看按 D。向水面转 45 度后分别改按 S+A、S+D。撤离时收起按键。西阶范围、腾空、入水和退水后不启用这组补充提示。入水计时与玩家存档格式不变。
+
+运行 `bash Tools/guiting_study.sh --xidun Range01 views`，再用带 NumPy 和 Pillow 的 Python 执行 `Tools/xidun_check.py Saved/Xidun/Range01 views`。每批使用不同目录名。两条命令可同时切换为 `keys` 检查键鼠路线、`profile` 测西岸或 `timing` 测北台退水。
+
 ## 1.344 北墩 · 东北池角与临水转向
 
 在 `/Game/Maps/L_JinCi_Detail` 沿东岸北行，开机关后沿北岸东行，退水后再走一次东岸。两条岸线的压顶都在 2,950.96 厘米处结束，下面八层的端头在 2,950.76 厘米。以工程中的 3,000 厘米池角为基准，在第 3 区拼入九层转角石和内退灰缝。坐标和层高取自游戏模型。新增 606 个三角面，共 23,136 个，沿用原有三个材质槽、动态水线和投影。源分区已有顶点、法线、石纹与垂叶不变，碰撞仍归关卡。
