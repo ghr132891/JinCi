@@ -32,6 +32,8 @@ case ${1:-} in
     --yanan) edition=Yanan; shift ;;
     --pingshi) edition=Pingshi; shift ;;
     --genzuo) edition=Genzuo; shift ;;
+    --jiaodun) edition=Jiaodun; shift ;;
+    --tairang) edition=Tairang; shift ;;
     --pingshi-still) edition=Pingshi; still=true; shift ;;
     --chengbo) edition=Chengbo; shift ;;
 esac
@@ -43,13 +45,13 @@ if [[ $# == 2 && ( ( $edition == Chengfang && ( $2 == sky || $2 == first ) ) ||
     court="$2"
     set -- "$1" timing
 fi
-[[ $# == 2 && ( $edition != Liying || $2 == keys || $2 == views ) && ( $edition != Lisheng || $2 == keys ) && ( $edition != Diaojie || $2 == timing ) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ && ($2 == views || $2 == timing || $2 == keys || ( $edition == Chengbo && $2 == opening ) || ( $edition == Nanpu && $2 == paint ) || ( ( $edition == Qinggen || $edition == Qiangyin ) && $2 == profile )) ]] ||
-    { echo 'Usage: bash Tools/guiting_study.sh [--luochao|--linying|--lisheng (keys only)|--liying (keys or views)|--nanpu|--shijue|--suimo|--shenqing|--taixi|--nanjian|--shushao|--tuoliang|--lvmu|--langyi|--chengfang|--suigan|--genxi|--shigu|--bailuo|--qinggen|--qiangyin|--nanlan|--tingdian|--yanan|--pingshi|--genzuo|--pingshi-still (views only)|--chengbo|--diaojie (timing only)] NEW_LABEL views|timing|keys|sky|first (profile for Qinggen or Qiangyin, sky for Chengfang or Qinggen, first for Chengfang)|paint (Nanpu only)|opening (Chengbo only)'; exit 2; }
+[[ $# == 2 && ( $edition != Liying || $2 == keys || $2 == views ) && ( $edition != Lisheng || $2 == keys ) && ( $edition != Diaojie || $2 == timing ) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ && ($2 == views || $2 == timing || $2 == keys || ( $edition == Chengbo && $2 == opening ) || ( $edition == Nanpu && $2 == paint ) || ( ( $edition == Qinggen || $edition == Qiangyin || $edition == Tairang || $edition == Jiaodun ) && $2 == profile )) ]] ||
+    { echo 'Usage: bash Tools/guiting_study.sh [--luochao|--linying|--lisheng (keys only)|--liying (keys or views)|--nanpu|--shijue|--suimo|--shenqing|--taixi|--nanjian|--shushao|--tuoliang|--lvmu|--langyi|--chengfang|--suigan|--genxi|--shigu|--bailuo|--qinggen|--qiangyin|--nanlan|--tingdian|--yanan|--pingshi|--genzuo|--tairang|--jiaodun|--pingshi-still (views only)|--chengbo|--diaojie (timing only)] NEW_LABEL views|timing|keys|sky|first (profile for Qinggen, Qiangyin or Tairang, sky for Chengfang or Qinggen, first for Chengfang)|paint (Nanpu only)|opening (Chengbo only)'; exit 2; }
 # Pingshi reuses all Yanan cameras and key events, including the return visit.
 if [[ $still == true && $2 != views ]]; then echo "Use views with --pingshi-still"; exit 2; fi
 variant=$edition
 base="Saved/$variant/$1"
-if [[ $variant == Pingshi || $variant == Genzuo ]]; then edition=Yanan; fi
+if [[ $variant == Pingshi || $variant == Genzuo || $variant == Tairang || $variant == Jiaodun ]]; then edition=Yanan; fi
 bank=false
 if [[ $edition == Nanpu || $edition == Shijue || $edition == Suimo || $edition == Shenqing || $edition == Taixi || $edition == Nanjian || $edition == Shushao || $edition == Tuoliang || $edition == Lvmu || $edition == Langyi || $edition == Chengfang || $edition == Suigan || $edition == Genxi || $edition == Shigu || $edition == Bailuo || $edition == Qinggen || $edition == Qiangyin || $edition == Nanlan || $edition == Tingdian || $edition == Yanan ]]; then bank=true; fi
 if [[ $edition == Liying || $bank == true ]]; then base="$PWD/$base"; fi
@@ -73,6 +75,7 @@ if [[ $edition == Qinggen ]]; then seconds=236; fi
 if [[ $edition == Qiangyin ]]; then seconds=244; fi
 if [[ $edition == Nanlan || $edition == Tingdian || $edition == Yanan ]]; then seconds=252; fi
 if [[ $edition == Yanan ]]; then seconds=260; fi
+if [[ $variant == Tairang || $variant == Jiaodun ]]; then seconds=291; fi
 case "$2" in
     opening) runs=(before after repeat); seconds=3 ;;
     timing|profile) runs=(Base01 New02 New03 Base04) ;;
@@ -100,9 +103,13 @@ for run in "${runs[@]}"; do
     if [[ $edition == Nanlan ]]; then args+=(-JinCiOldTingdian); fi
     if [[ $edition == Tingdian ]]; then args+=(-JinCiOldYanan); fi
     if [[ $variant == Yanan ]]; then args+=(-JinCiOldPingshi); fi
-    if [[ $variant == Pingshi || $variant == Genzuo ]]; then args+=(-JinCiPingshiStudy); fi
+    if [[ $variant == Pingshi || $variant == Genzuo || $variant == Tairang || $variant == Jiaodun ]]; then args+=(-JinCiPingshiStudy); fi
     if [[ $variant == Pingshi ]]; then args+=(-JinCiOldGenzuo); fi
-    if [[ $variant == Genzuo ]]; then args+=(-JinCiGenzuoStudy); fi
+    if [[ $variant == Genzuo || $variant == Tairang || $variant == Jiaodun ]]; then args+=(-JinCiGenzuoStudy); fi
+    if [[ $variant == Genzuo ]]; then args+=(-JinCiOldTairang); fi
+    if [[ $variant == Tairang ]]; then args+=(-JinCiOldJiaodun); fi
+    if [[ $variant == Jiaodun ]]; then args+=(-JinCiJiaodunStudy); fi
+    if [[ $variant == Tairang || $variant == Jiaodun ]]; then args+=(-JinCiTairangStudy); fi
     if [[ $edition == Diaojie ]]; then
         args+=(-JinCiLuochaoStudy -JinCiDiaojieReview)
     elif [[ $edition == Chengbo ]]; then
@@ -158,6 +165,7 @@ for run in "${runs[@]}"; do
         # Leave enough frames after the south cypress walk for the CSV to flush.
         # Omit both screenshot flags to avoid readbacks and PNG encoding.
         frames=6500
+        if [[ $variant == Tairang || $variant == Jiaodun ]]; then frames=540; args+=(-JinCiTairangProfile); fi
         if [[ $edition == Qiangyin ]]; then frames=6760; fi
         args+=(-JinCiGuitingTiming -JinCiGuitingSweep -RenderOffscreen -windowed -ResX=1280 -ResY=800
                -novsync "-ExecCmds=t.MaxFPS 0" "-csvCaptureFrames=$frames" -csvCompression=0)

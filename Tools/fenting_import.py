@@ -9,14 +9,15 @@ sys.path.insert(0,str(root/'Tools'))
 from mesh_io import import_mesh
 
 flags=u.SystemLibrary.get_command_line().lower().split()
-east='-jincigenzuoapply' in flags or '-jincigenzuocheck' in flags
+patch='-jincitairangapply' in flags or '-jincitairangcheck' in flags
+east=patch or '-jincigenzuoapply' in flags or '-jincigenzuocheck' in flags
 qiangyin='-jinciqiangyinapply' in flags or '-jinciqiangyincheck' in flags
 qinggen=qiangyin or '-jinciqinggenapply' in flags or '-jinciqinggencheck' in flags
 bailuo=qinggen or '-jincibailuoapply' in flags or '-jincibailuocheck' in flags
 zhiya=east or bailuo or '-jincizhiya' in flags or '-jincizhiyaapply' in flags
 xiye=zhiya or '-jincixiye' in flags or '-jincixiyeapply' in flags
 genpan=xiye or '-jincigenpan' in flags or '-jincigenpanapply' in flags
-series='Genzuo' if east else 'Qiangyin' if qiangyin else 'Qinggen' if qinggen else 'Bailuo' if bailuo else 'Zhiya' if zhiya else 'Xiye' if xiye else 'Genpan' if genpan else 'Fenting'
+series='Tairang' if patch else 'Genzuo' if east else 'Qiangyin' if qiangyin else 'Qinggen' if qinggen else 'Bailuo' if bailuo else 'Zhiya' if zhiya else 'Xiye' if xiye else 'Genpan' if genpan else 'Fenting'
 apply=('-jinci'+series.lower()+'apply') in flags
 src=root/'Saved'/series
 if genpan: src=src/'mesh'
@@ -32,7 +33,10 @@ for name in ['SM_Undergrowth','SM_Garden_Layers']:
         mat=obj.get_material(i)
         assert mat and materials.setdefault(str(slot.material_slot_name),mat)==mat
 manifest=json.loads((src/('parts.json' if genpan else 'tiles.json')).read_text())
-if east:
+if patch:
+    total=75690
+    assert set(manifest)=={'SM_Tairang_8'} and manifest['SM_Tairang_8']['triangles']==total
+elif east:
     total=59558
     assert set(manifest)=={'SM_Genzuo_8'} and manifest['SM_Genzuo_8']['triangles']==total
 elif bailuo:
@@ -64,7 +68,7 @@ for name,spec in manifest.items():
     assert 0<=spec['triangles']-count<20 and mesh.get_num_sections(0)==len(slots)
     assert set(slots)==set(spec['slots'])
     if genpan:
-        prior='Fenting' if east else 'Qinggen' if qiangyin else 'Bailuo' if qinggen else 'Fenting' if bailuo else 'Xiye' if zhiya else 'Genpan' if xiye else 'Fenting'
+        prior='Genzuo' if patch else 'Fenting' if east else 'Qinggen' if qiangyin else 'Bailuo' if qinggen else 'Fenting' if bailuo else 'Xiye' if zhiya else 'Genpan' if xiye else 'Fenting'
         old=u.load_asset('/Game/'+prior+'/'+name.replace(series,prior))
         assert old.get_num_sections(0)==len(slots)==5
         assert set(slots)=={str(s.material_slot_name) for s in old.static_materials}

@@ -8,6 +8,28 @@ namespace JinCi::Xiyin
     enum class Leg { None, Centre, Follow, Align, Clear };
     struct Hint { Leg State; int Key=-1; };
 
+    struct CornerWarning { int Side=-1; bool Retreat=false; };
+
+    // Nearest point of the square pool. Use one normal along each straight
+    // edge and the radial direction through the corner when both axes clear it.
+    inline CornerWarning PoolCorner(double X,double Y,double Z,double VX,double VY,double Yaw,bool AllCorners=false)
+    {
+        if (!AllCorners && (X<0. || Y>0.)) return {};
+        const double SX=X<0. ? -1. : 1.,SY=Y>0. ? -1. : 1.;
+        X*=SX;
+        Y*=SY;
+        if (X<2900. || X>3400. || Y> -2900. || Y< -3400. || Z<210. || Z>310. ||
+            (X<3000. && Y> -3000.)) return {};
+        double DX=std::min(3000.-X,0.),DY=std::max(-3000.-Y,0.);
+        const double Dist=std::hypot(DX,DY);
+        // At the waterline only the touching edges contribute a normal.
+        if (Dist==0.) { DX=X==3000. ? -1. : 0.; DY=Y==-3000. ? 1. : 0.; }
+        DX*=SX;
+        DY*=SY;
+        const double Approach=(DX*VX+DY*VY)/(Dist>0. ? Dist : std::hypot(DX,DY));
+        return {Guosun::Direction(DX,DY,Yaw),Approach>=60. || (Dist<=120. && Approach>=-.01)};
+    }
+
     // Mirror only the bank eligibility, never the actual position or heading.
     inline double BankStation(double Y,bool South)
     {

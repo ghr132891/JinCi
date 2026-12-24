@@ -20,6 +20,9 @@ def surface(log,old):
     bank(log,False)
     require('-JinCiGenzuoStudy' in log and ('-JinCiOldGenzuo' in log)==old,'edition')
     name='Fenting' if old else 'Genzuo'
+    if '-JinCiTairangStudy' in log and '-JinCiOldTairang' not in log:
+        require(not old,'tairang requires east bed')
+        name='Tairang'
     require(re.findall(r'JC_GENZUO mesh=(\w+) slots=(\d+) collision=(\d) cast=(\d)',log)==
             [(f'SM_{name}_8','5','0','0')],'east floor')
 

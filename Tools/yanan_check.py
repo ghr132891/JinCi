@@ -19,10 +19,14 @@ RETURN=[f'Return_{i:03d}' for i in (71,79,106,136,149,185,225)]
 def surface(log,old):
     coping(log,False)
     require('-JinCiYananStudy' in log and ('-JinCiOldYanan' in log)==old,'edition')
+    sectors(log,old)
+
+
+def sectors(log,old):
     names=['Chuiman'+str(i) for i in range(8)]
     names[4]='Puxian4'
     if not old:
-        names[1]='Yanan1'
+        names[1]='Jiaodun1' if '-JinCiJiaodunStudy' in log and '-JinCiOldJiaodun' not in log else 'Yanan1'
     require(re.findall(r'JC_FENAN mesh=SM_(\w+) wet=1 cast=1 collision=0',log)==names,'shore, wet stone or collision')
 
 

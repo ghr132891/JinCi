@@ -5,6 +5,47 @@
 int main()
 {
     using namespace JinCi::Xiyin;
+    assert(PoolCorner(2900,-2900,242,0,0,0).Side==-1);
+    assert(PoolCorner(3200,-400,242,0,0,0).Side==-1);
+    assert(PoolCorner(3200,-3200,990,0,0,0).Side==-1);
+    assert(PoolCorner(3000,-3000,242,0,0,135).Side==0);
+    assert(PoolCorner(3000,-2960,242,0,0,90).Side==2);
+    assert(PoolCorner(2960,-3000,242,0,0,90).Side==0);
+    assert(PoolCorner(3000.0001,-2960,242,0,0,90).Side==2);
+    assert(PoolCorner(2960,-3000.0001,242,0,0,90).Side==0);
+    assert(!PoolCorner(3000,-2960,242,100,0,90).Retreat);
+    assert(!PoolCorner(2960,-3000,242,0,-100,90).Retreat);
+    assert(PoolCorner(3070,-3070,242,0,0,225).Side==6);
+    assert(PoolCorner(3070,-2960,242,0,0,90).Side==2);
+    assert(PoolCorner(2960,-3070,242,0,0,90).Side==0);
+    for (int X=2900;X<=3400;X+=25)
+        for (int Y=-3400;Y<=-2900;Y+=25)
+        {
+            const double DX=std::max(0,X-3000), DY=std::min(0,Y+3000);
+            const double D=std::hypot(DX,DY);
+            if (!D) continue;
+            for (int A=-180;A<180;A+=5)
+            {
+                const auto Cue=PoolCorner(X,Y,242,-DX*100/D,-DY*100/D,A);
+                assert(Cue.Side>=0 && Cue.Side<8 && Cue.Retreat);
+                const double U=(A+45*((Cue.Side+4)%8))*.017453292519943295;
+                assert((DX*std::cos(U)+DY*std::sin(U))/D>.92);
+                assert(!PoolCorner(X,Y,242,DX*100/D,DY*100/D,A).Retreat);
+                assert(PoolCorner(X,Y,242,0,0,A).Retreat==(D<=120.));
+            }
+        }
+    for (int sx : {-1,1}) for (int sy : {-1,1})
+    {
+        for (int yaw=-180;yaw<180;yaw+=5)
+        {
+            const auto diagonal=PoolCorner(3070*sx,3070*sy,242,-80*sx,-80*sy,yaw,true);
+            assert(diagonal.Retreat && diagonal.Side==JinCi::Guosun::Direction(-sx,-sy,yaw));
+            assert(!PoolCorner(3070*sx,3070*sy,242,90*sx,90*sy,yaw,true).Retreat);
+            assert(PoolCorner(3000*sx,2960*sy,242,0,0,yaw,true).Side==JinCi::Guosun::Direction(-sx,0,yaw));
+            assert(PoolCorner(2960*sx,3000*sy,242,0,0,yaw,true).Side==JinCi::Guosun::Direction(0,-sy,yaw));
+            assert(PoolCorner(2990*sx,2990*sy,242,0,0,yaw,true).Side==-1);
+        }
+    }
     for (int Y : {-1850,1850})
     {
         assert(BankBrake(-3357,Y,242,273,0,90)==2);

@@ -7,7 +7,8 @@ import bpy
 import numpy as np
 
 root=Path(__file__).resolve().parents[1]
-coping='--yanan' in sys.argv
+corner='--jiaodun' in sys.argv
+coping='--yanan' in sys.argv or corner
 vines='--chuiman' in sys.argv or coping
 high='--wangchi' in sys.argv
 rushes='--puxian' in sys.argv
@@ -17,7 +18,7 @@ source='Chengting' if high else 'Chuiman' if vines else 'Taiting'
 out=root/'Saved'/edition/'mesh'
 master=root/f'Art/JinCi_{source}.blend'
 if coping:
-    edition='Yanan'
+    edition='Jiaodun' if corner else 'Yanan'
     out=root/'Saved'/edition/'mesh'
 if rushes:
     edition=source='Puxian'
@@ -107,7 +108,7 @@ for i,group in enumerate(faces):
     if coping:
         sys.path.insert(0,str(root/'Tools'))
         from yanan import roll
-        m=roll(m,read)
+        m=roll(m,read,corner)
     obj=bpy.data.objects.new(name,m)
     bpy.context.scene.collection.objects.link(obj)
     obj.select_set(True)
@@ -116,13 +117,15 @@ for i,group in enumerate(faces):
         object_types={'MESH'},axis_forward='-Y',axis_up='Z',colors_type='LINEAR',
         mesh_smooth_type='FACE',use_triangles=True)=={'FINISHED'}
     obj.select_set(False)
-    points=xyz[used]*[1,-1,1]
+    points=read(m.vertices,'co',3)*[1,-1,1]
     bounds=[points.min(axis=0).tolist(),points.max(axis=0).tolist()]
     assert max(np.ptp(points,axis=0))<(6300 if high else 3600),bounds
     manifest[name]=dict(bounds=bounds,triangles=len(m.loop_triangles),slots=[mat.name for mat in m.materials])
     print('JC_FENAN',name,manifest[name],flush=True)
 total=sum(v['triangles'] for v in manifest.values())
-if coping:
+if corner:
+    assert total==27950+9*62+32+16 and manifest['SM_Jiaodun1']['slots']==['Stone','Leaf','Wood']
+elif coping:
     assert 27830<total<28000 and manifest['SM_Yanan1']['slots']==['Stone','Leaf','Wood']
 elif rushes:
     assert total-23648==len(src.loop_triangles)-225074

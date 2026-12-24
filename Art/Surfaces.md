@@ -2,6 +2,16 @@
 
 打开 `/Game/Maps/L_JinCi_Surface`。在内容浏览器的 `Courtyard` 下查看 Geometry、Materials、Textures。材质和贴图均已存入 UE 资源包，试玩不需要 Blender、Python 或 Saved 中的缓存。原始白盒、第一版建筑地图和展示用 .blend 与 .glb 保持原样。
 
+## 1.342 角墩 · 东南转角石与四角撤离
+
+东岸和南岸的最后一块压顶石各止于沿岸坐标 2,950.96 厘米，墙体转角在 3,000 厘米处。复用[岩岸](#1338-岩岸--压顶石缺口与提前到盘)分区，在鱼沼东南角补九层倒角砌石与内收的灰缝。压顶、浅色水位痕迹和下层石面分别对齐邻墙的标高。近景第 1 区新增 606 个三角面，共 28,556 个，沿用平石材质、水位参数和原有投影设置。远岸轮廓和通行碰撞保持原样。尺寸取自关卡模型，属于游戏场景补缝。
+
+从根目录用 Blender 5.2.2 运行 `blender -b --factory-startup --python-exit-code 1 -P Tools/fenan.py -- --jiaodun`。[生成脚本](../Tools/jiaodun.py)检查新增石块的边是否成对闭合。保留 [Chuiman 源文件](JinCi_Chuiman.blend) 和岩岸资源。在 UE 5.9 命令行用 `-JinCiDetail -run=pythonscript -script="<工程绝对路径>/Tools/yanan_import.py" -JinCiJiaodunApply` 创建独立分区。另起进程换为 `-JinCiJiaodunCheck` 读回。资源缺失或槽位异常时沿用岩岸。用 `-JinCiOldJiaodun` 切回苔壤版。
+
+高水位下，四个池角共用最近岸点与镜头朝向计算。东北角倒退靠水后向前撤离，西北与西南角向左横移后向右撤离，东南角向右横移后向左撤离。离岸后取消按键，机关交互仍优先。原有直岸、阶口与退水状态继续沿用各自规则。
+
+运行 `bash Tools/guiting_study.sh --jiaodun Range01 views` 后，用带 NumPy 和 Pillow 的 Python 运行 `Tools/jiaodun_check.py Saved/Jiaodun/Range01 views`。复拍换批次名。两端同时换用 `keys` 复测键鼠，`profile` 复测东岸行走帧耗，`timing` 复测北台退水帧耗。
+
 ## 1.339 平石 · 石顶纹理与归风盘铜环
 
 鱼沼岸墙的两层大尺度纹理原来沿岸线和高度展开。压顶石的顶面起伏很小，朝水面的方向只能取到一条很窄的纹理。平石材质用插值后的顶点法线 Z 分量选择投影。高度超过 141 厘米且法线 Z 大于 0.68 时，沿世界 XY 平面以两个角度分别铺开岩层与细斑。立面的渗水、原有石孔 UV、法线、退水后的水痕和动态水位沿用渗青。共用三次颜色和一次法线采样。

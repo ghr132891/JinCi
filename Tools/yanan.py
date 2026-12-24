@@ -3,7 +3,7 @@ import bpy
 import numpy as np
 
 
-def roll(mesh,read):
+def roll(mesh,read,corner=False):
     # Each original cap has five triangles between the two rear corners
     # and the five stations of its worn lip. Keep all seven boundary points.
     pos=read(mesh.vertices,'co',3).tolist()
@@ -75,10 +75,15 @@ def roll(mesh,read):
         for i,j,k in ((0,1,4),(1,2,3),(1,3,4),(0,4,5),(0,5,6)):
             v=[a,b]+inner
             tri(v[k],v[j],v[i])
+    end=len(faces)
+    extra=0
+    if corner:
+        from jiaodun import return_stones
+        extra=return_stones(pos,faces,slots,rgba,tex)
     result=bpy.data.meshes.new('YananCoping')
     result.from_pydata(pos,[],faces)
     result.update()
-    assert not result.validate() and len(result.loop_triangles)==len(mesh.loop_triangles)+10*blocks
+    assert not result.validate() and len(result.loop_triangles)==len(mesh.loop_triangles)+10*blocks+extra
     for mat in mesh.materials:
         result.materials.append(mat)
     result.polygons.foreach_set('use_smooth',[True]*len(faces))
@@ -89,6 +94,6 @@ def roll(mesh,read):
     result.uv_layers.new(name='Cloth').data.foreach_set('uv',np.asarray(tex,dtype=np.float32).ravel())
     result.update()
     assert np.array_equal(read(result.vertices,'co',3)[:len(mesh.vertices)],read(mesh.vertices,'co',3))
-    assert all(f.normal.z>.85 for f in list(result.polygons)[first:])
+    assert all(f.normal.z>.85 for f in list(result.polygons)[first:end])
     print('JC_YANAN blocks',blocks,'extra',blocks*10,'boundary unchanged',flush=True)
     return result

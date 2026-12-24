@@ -8,24 +8,30 @@ sys.path.insert(0, str(root/'Tools'))
 from mesh_io import sculpture_manifest, check_sculpture
 
 args = u.SystemLibrary.get_command_line().split()
-apply = '-JinCiYananApply' in args
-source = root/'Saved/Yanan/mesh'
-folder = '/Game/Chuiman/Yanan'
-names = ['Yanan1']
+edition = 'Jiaodun' if any(a in args for a in ('-JinCiJiaodunApply','-JinCiJiaodunCheck')) else 'Yanan'
+apply = f'-JinCi{edition}Apply' in args
+source = root/'Saved'/edition/'mesh'
+folder = '/Game/Chuiman/'+edition
+names = [edition+'1']
 original = u.load_asset('/Game/Chuiman/SM_Chuiman1')
 materials = {str(slot.material_slot_name): original.get_material(i) for i,slot in enumerate(original.static_materials)}
 assert list(materials) == ['Stone','Leaf','Wood'] and materials['Leaf'].get_name() == 'M_ChuimanLeaf'
 info = sculpture_manifest(source, folder, names, apply)
 check_sculpture(source, folder, names, materials, info, apply, 'JC_YANAN')
-mesh = u.load_asset(folder+'/SM_Yanan1')
+mesh = u.load_asset(folder+'/SM_'+names[0])
 assert [str(s.material_slot_name) for s in mesh.static_materials] == list(materials)
 assert mesh.get_num_sections(0) == 3
 box = mesh.get_bounding_box()
 old = original.get_bounding_box()
-assert (box.min-old.min).length() < .2 and (box.max-old.max).length() < .2
+if edition=='Jiaodun':
+    assert abs(box.max.x-3006.)<.2 and old.max.x<2971.
+    assert abs(box.max.y-old.max.y)<.2 and abs(box.max.z-old.max.z)<.2
+else:
+    assert (box.max-old.max).length()<.2
+assert (box.min-old.min).length()<.2
 delta = mesh.get_num_triangles(0)-original.get_num_triangles(0)
-assert delta == 120,delta
+assert delta == (726 if edition=='Jiaodun' else 120),delta
 agg = mesh.get_editor_property('body_setup').get_editor_property('agg_geom')
 for key in ('sphere_elems','box_elems','sphyl_elems','convex_elems'):
     assert not agg.get_editor_property(key)
-u.log(f'JC_YANAN_OK apply={int(apply)} tris={mesh.get_num_triangles(0)} delta={delta} collision=0')
+u.log(f'JC_{edition.upper()}_OK apply={int(apply)} tris={mesh.get_num_triangles(0)} delta={delta} collision=0')

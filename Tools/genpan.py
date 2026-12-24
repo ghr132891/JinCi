@@ -108,10 +108,12 @@ class Bed:
                 self.colors.append((*[min(1,c*gain) for c in dye],ao))
                 self.uv.append(uv[i])
 
-    def chunk(self,shrub=False,wood=False,*,south=False,wall=False,east=False):
+    def chunk(self,shrub=False,wood=False,*,south=False,wall=False,east=False,pocket=False):
         a=lambda x:np.array(x,np.float32)
         xyz=a(self.xyz)
-        if east:
+        if pocket:
+            assert xyz[:,0].min()>3100 and set(self.slots)=={0,1,2}
+        elif east:
             assert xyz[:,0].min()>3400 and xyz[:,1].min()>2250 and set(self.slots)=={0,1,2}
         elif south:
             assert np.all(np.isfinite(xyz)) and abs(xyz[:,0]).max()<2370

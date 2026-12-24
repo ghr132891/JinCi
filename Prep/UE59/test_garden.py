@@ -1163,6 +1163,11 @@ class GardenTest(unittest.TestCase):
         check.inspect_fenting("west",log,zhiya=True)
         east=log+line(1,"JC_GENZUO mesh=SM_Genzuo_8 slots=5 collision=0 cast=0")
         check.inspect_fenting("east",east,zhiya=True,genzuo=True)
+        soil=east.replace("SM_Genzuo_8","SM_Tairang_8")
+        check.inspect_fenting("soil",soil,zhiya=True,genzuo=True,tairang=True)
+        for bad in (east,soil+"-JinCiOldTairang",soil.replace("slots=5","slots=4")):
+            with self.assertRaises(ValueError):
+                check.inspect_fenting("soil",bad,zhiya=True,genzuo=True,tairang=True)
         for bad in (log,east+"-JinCiOldGenzuo",east.replace("SM_Genzuo_8","SM_Fenting_8"),
                     east.replace("slots=5","slots=3"),east.replace("slots=5 collision=0","slots=5 collision=1")):
             with self.assertRaisesRegex(ValueError,"东南根床"):

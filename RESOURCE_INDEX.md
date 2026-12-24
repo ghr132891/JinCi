@@ -18,6 +18,11 @@
 | 莲摇 浮叶漂移 动态浮叶 叶片晃动 接触阴影 浮叶阴影 | 查南院浮叶运动、波相与接触阴影同步 | `Art/Surfaces.md#1.193 莲摇 · 浮叶与接触阴影` `Tools/lianyao_wave.py` `Tools/lianyao_import.py` | 内部 |
 | 睡莲 花苞 水线 莲隙 | 检查花茎、睡莲与水面的相交 | `Art/Surfaces.md#1.188 莲隙 · 南院睡莲水线` `Tools/lianxi_import.py` `Prep/UE59/test_lianxi.py` | 内部 |
 | 植被 植被层次 草叶 蒲草 花草 量泉池 | 分辨程序植被轮廓、密度和近景细节 | `Art/GardenLife.md#1.189 蒲纹 · 量泉池边的蒲草` `Source/JinCi/GardenLife.cpp` `Prep/UE59/test_garden.py` | 内部 |
+| 角墩 东南转角石 池角砌石 | 对照东南接缝、水线和退水后的九层转角石 | `Art/Surfaces.md#1.342 角墩 · 东南转角石与四角撤离` `Tools/jiaodun.py` `Content/Chuiman/Jiaodun/SM_Jiaodun1.uasset` | 内部 |
+| 四角撤离 倒退靠水 池角横移 | 回放高水位下的四条撤离路线，核对朝向和提示 | `Tools/jiaodun_check.py` `Tools/guiting_study.sh` `Source/JinCi/Xiyin.h` | 内部 |
+| 角墩导入 角墩导出 | 从垂蔓源文件重建第 1 区并在 UE 检查独立分区 | `Tools/fenan.py` `Tools/yanan_import.py` `Tools/yanan.py` | 内部 |
+| 苔壤 东岸扇形地被 东岸柏枝 | 核对第 8 区苔土、五块石顶与折叠枝片替换 | `Art/GardenLife.md#1.341 苔壤 · 东岸苔土与池角转向` `Tools/tairang.py` `Content/Tairang/SM_Tairang_8.uasset` | 内部 |
+| 池角转向 东岸近景帧耗 | 复查鱼沼东南角斜向撤离与树下专项计时 | `Tools/tairang_check.py` `Tools/guiting_study.sh` `Source/JinCi/Xiyin.h` | 内部 |
 | 根座 东南柏根 东岸根床 | 从柏树底圈定位第 8 分区的五株柏树与共生根床 | `Art/GardenLife.md#1.340 根座 · 东南柏根与东岸撤离` `Tools/genzuo.py` `Content/Genzuo/SM_Genzuo_8.uasset` | 内部 |
 | 东岸撤离 东岸深水方位 | 检查临水转身、按键撤离与两种高水位状态 | `Tools/genzuo_check.py` `Tools/guiting_study.sh` `Source/JinCi/Court.cpp` | 内部 |
 | 平石 石顶条纹 压顶石投影 | 区分水平石顶与池壁渗水纹理，复核四次采样 | `Art/Surfaces.md#1.339 平石 · 石顶纹理与归风盘铜环` `Tools/shuihen_import.py` `Content/Shuihen/M_PingshiStone.uasset` | 内部 |

@@ -6,7 +6,8 @@ import bpy
 import numpy as np
 
 root=Path(__file__).resolve().parents[1]
-east='--genzuo' in sys.argv
+patch='--tairang' in sys.argv
+east=patch or '--genzuo' in sys.argv
 qiangyin='--qiangyin' in sys.argv
 qinggen=qiangyin or '--qinggen' in sys.argv
 bailuo=qinggen or '--bailuo' in sys.argv
@@ -25,7 +26,7 @@ if east:
     assert not genpan
     sys.path.insert(0,str(root/'Tools'))
     import genzuo
-out=root/('Saved/Genzuo/mesh' if east else 'Saved/Qiangyin/mesh' if qiangyin else 'Saved/Qinggen/mesh' if qinggen else 'Saved/Bailuo/mesh' if bailuo else 'Saved/Zhiya/mesh' if zhiya else 'Saved/Xiye/mesh' if xiye else 'Saved/Genpan/mesh' if genpan else 'Saved/Fenting')
+out=root/('Saved/Tairang/mesh' if patch else 'Saved/Genzuo/mesh' if east else 'Saved/Qiangyin/mesh' if qiangyin else 'Saved/Qinggen/mesh' if qinggen else 'Saved/Bailuo/mesh' if bailuo else 'Saved/Zhiya/mesh' if zhiya else 'Saved/Xiye/mesh' if xiye else 'Saved/Genpan/mesh' if genpan else 'Saved/Fenting')
 out.mkdir(parents=True,exist_ok=True)
 bpy.ops.object.select_all(action='DESELECT')
 
@@ -80,11 +81,14 @@ def partition(name):
     if east:
         assert uv[:,0].max()<39
         if name=='SM_Undergrowth': keep=genzuo.select(tiles)
+        elif patch:
+            import tairang
+            keep,understory=tairang.replace(src,points,loops,starts,size,materials,colors,tiles)
     for tile in np.unique(tiles):
         faces=tiles==tile
         if east:
             if tile!=8: continue
-            if name=='SM_Undergrowth': faces &= keep
+            if name=='SM_Undergrowth' or patch: faces &= keep
         if genpan:
             if tile not in sectors: continue
             if name=='SM_Undergrowth':
@@ -97,6 +101,9 @@ def partition(name):
         slots,mat=np.unique(materials[faces],return_inverse=True)
         yield int(tile),(points[vertices],indices.astype(np.int32),size[faces],
                          [src.materials[i] for i in slots],mat,colors[corners],uv[corners],normals[corners])
+
+
+    if patch and name=='SM_Garden_Layers': yield 8,understory
 
 
 parts={}
@@ -116,7 +123,7 @@ if genpan:
 if east: parts[8].append(genzuo.build())
 manifest={}
 for tile,chunks in sorted(parts.items()):
-    name=f'SM_Genzuo_{tile}' if east else f'SM_Qiangyin_{tile}' if qiangyin else f'SM_Qinggen_{tile}' if qinggen else f'SM_Bailuo_{tile}' if bailuo else f'SM_Zhiya_{tile}' if zhiya else f'SM_Xiye_{tile}' if xiye else f'SM_Genpan_{tile}' if genpan else f'SM_Fenting_{tile}'
+    name=f'SM_Tairang_{tile}' if patch else f'SM_Genzuo_{tile}' if east else f'SM_Qiangyin_{tile}' if qiangyin else f'SM_Qinggen_{tile}' if qinggen else f'SM_Bailuo_{tile}' if bailuo else f'SM_Zhiya_{tile}' if zhiya else f'SM_Xiye_{tile}' if xiye else f'SM_Genpan_{tile}' if genpan else f'SM_Fenting_{tile}'
     mesh=bpy.data.meshes.new(name)
     indices=[]
     materials=[]
@@ -168,9 +175,11 @@ for tile,chunks in sorted(parts.items()):
     ue=xyz*np.array([1,-1,1])
     manifest[name]=dict(triangles=len(mesh.loop_triangles),slots=[m.name for m in mesh.materials],
                         bounds=[ue.min(0).tolist(),ue.max(0).tolist()])
-    print('JC_GENZUO' if east else 'JC_QIANGYIN' if qiangyin else 'JC_QINGGEN' if qinggen else 'JC_BAILUO' if bailuo else 'JC_ZHIYA' if zhiya else 'JC_XIYE' if xiye else 'JC_GENPAN' if genpan else 'JC_FENTING',name,len(mesh.loop_triangles),len(mesh.materials),flush=True)
+    print('JC_TAIRANG' if patch else 'JC_GENZUO' if east else 'JC_QIANGYIN' if qiangyin else 'JC_QINGGEN' if qinggen else 'JC_BAILUO' if bailuo else 'JC_ZHIYA' if zhiya else 'JC_XIYE' if xiye else 'JC_GENPAN' if genpan else 'JC_FENTING',name,len(mesh.loop_triangles),len(mesh.materials),flush=True)
 total=sum(spec['triangles'] for spec in manifest.values())
-if east:
+if patch:
+    assert set(manifest)=={'SM_Tairang_8'} and total==75690,total
+elif east:
     assert set(manifest)=={'SM_Genzuo_8'} and total==59558,total
 elif qiangyin:
     assert set(manifest)=={'SM_Qiangyin_5'} and total==106699,total

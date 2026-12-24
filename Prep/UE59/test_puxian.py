@@ -22,7 +22,10 @@ class WestRush(unittest.TestCase):
         new = (ROOT/'Content/Chuiman/Yanan/SM_Yanan1.uasset').read_bytes()
         self.assertIn(b'/Game/Chuiman/Yanan/SM_Yanan1', new)
         self.assertNotIn(b'SM_Yanan1', old)
-        for data in (old, new):
+        corner = (ROOT/'Content/Chuiman/Jiaodun/SM_Jiaodun1.uasset').read_bytes()
+        self.assertIn(b'/Game/Chuiman/Jiaodun/SM_Jiaodun1', corner)
+        self.assertNotIn(b'SM_Jiaodun1', new)
+        for data in (old, new, corner):
             materials = set(re.findall(rb'/Game/[A-Za-z0-9_/]+/M_[A-Za-z0-9_]+', data))
             self.assertEqual(materials, {b'/Game/Chuiman/M_ChuimanLeaf', b'/Game/Yuzhao/M_YuZhaoWood',
                                          b'/Game/Taiting/M_TaitingStone'})
@@ -33,6 +36,7 @@ class WestRush(unittest.TestCase):
         source = (ROOT/'Source/JinCi/Court.cpp').read_text()
         self.assertIn('/Game/Chuiman/Puxian/SM_Puxian4.SM_Puxian4', source)
         self.assertIn('if (Rush && I==4)', source)
+        self.assertIn('/Game/Chuiman/Jiaodun/SM_Jiaodun1.SM_Jiaodun1', source)
         self.assertIn('/Game/Chuiman/Yanan/SM_Yanan1.SM_Yanan1', source)
         self.assertIn('if (Rush && I==1 && JinCiGarden::Variant().Yanan)', source)
         self.assertTrue((ROOT/'Art/JinCi_Chuiman.blend').is_file())
