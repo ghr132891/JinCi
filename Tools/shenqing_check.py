@@ -18,6 +18,9 @@ def wall(log,old):
     surface(log,False)
     require('-JinCiShenqingStudy' in log and ('-JinCiOldShenqing' in log)==old,'variant')
     stone='M_ShuihenStone' if old else 'M_ShenqingStone'
+    if '-JinCiPingshiStudy' in log and '-JinCiOldPingshi' not in log:
+        require(not old,'planar top requires wall runoff')
+        stone='M_PingshiStone'
     require(re.findall(r'JC_SHUIHEN stone=(\w+) dynamic=1',log)==[stone],'wall material')
 
 

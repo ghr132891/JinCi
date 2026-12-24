@@ -18,6 +18,10 @@
 | 莲摇 浮叶漂移 动态浮叶 叶片晃动 接触阴影 浮叶阴影 | 查南院浮叶运动、波相与接触阴影同步 | `Art/Surfaces.md#1.193 莲摇 · 浮叶与接触阴影` `Tools/lianyao_wave.py` `Tools/lianyao_import.py` | 内部 |
 | 睡莲 花苞 水线 莲隙 | 检查花茎、睡莲与水面的相交 | `Art/Surfaces.md#1.188 莲隙 · 南院睡莲水线` `Tools/lianxi_import.py` `Prep/UE59/test_lianxi.py` | 内部 |
 | 植被 植被层次 草叶 蒲草 花草 量泉池 | 分辨程序植被轮廓、密度和近景细节 | `Art/GardenLife.md#1.189 蒲纹 · 量泉池边的蒲草` `Source/JinCi/GardenLife.cpp` `Prep/UE59/test_garden.py` | 内部 |
+| 根座 东南柏根 东岸根床 | 从柏树底圈定位第 8 分区的五株柏树与共生根床 | `Art/GardenLife.md#1.340 根座 · 东南柏根与东岸撤离` `Tools/genzuo.py` `Content/Genzuo/SM_Genzuo_8.uasset` | 内部 |
+| 东岸撤离 东岸深水方位 | 检查临水转身、按键撤离与两种高水位状态 | `Tools/genzuo_check.py` `Tools/guiting_study.sh` `Source/JinCi/Court.cpp` | 内部 |
+| 平石 石顶条纹 压顶石投影 | 区分水平石顶与池壁渗水纹理，复核四次采样 | `Art/Surfaces.md#1.339 平石 · 石顶纹理与归风盘铜环` `Tools/shuihen_import.py` `Content/Shuihen/M_PingshiStone.uasset` | 内部 |
+| 归风盘待机 铜环切换 | 复测北台退水期间的落脚范围、启用和离开 | `Tools/pingshi_check.py` `Tools/guiting_study.sh` `Source/JinCi/Fengsui.cpp` | 内部 |
 | 岩岸 岸石缺口 压顶石亮斑 | 核对南岸东段压顶石顶面、分区和导入结果 | `Art/Surfaces.md#1.338 岩岸 · 压顶石缺口与提前到盘` `Tools/yanan.py` `Tools/yanan_import.py` | 内部 |
 | 归风盘提前交互 早到盘旁 | 验证退水时按 E、转身离开和退尽后乘风 | `Tools/yanan_check.py` `Tools/guiting_study.sh` `Source/JinCi/Court.cpp` | 内部 |
 | 汀垫 蒲根苔垫 根部硬边 | 对比石沿根垫近景与远景面数，核对蒲叶位置 | `Art/GardenLife.md#1.337 汀垫 · 蒲根苔垫与北台退水指引` `Source/JinCi/GardenLife.cpp` `Tools/shijue_check.py` | 内部 |

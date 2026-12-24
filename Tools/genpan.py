@@ -108,10 +108,12 @@ class Bed:
                 self.colors.append((*[min(1,c*gain) for c in dye],ao))
                 self.uv.append(uv[i])
 
-    def chunk(self,shrub=False,wood=False,*,south=False,wall=False):
+    def chunk(self,shrub=False,wood=False,*,south=False,wall=False,east=False):
         a=lambda x:np.array(x,np.float32)
         xyz=a(self.xyz)
-        if south:
+        if east:
+            assert xyz[:,0].min()>3400 and xyz[:,1].min()>2250 and set(self.slots)=={0,1,2}
+        elif south:
             assert np.all(np.isfinite(xyz)) and abs(xyz[:,0]).max()<2370
             assert 3840<xyz[:,1].min() and xyz[:,1].max()<(6100 if wall else 4970)
             assert 110<xyz[:,2].min() and xyz[:,2].max()<365
@@ -131,7 +133,7 @@ class Bed:
         return (xyz,indices,sizes,self.materials,np.array(self.slots,np.int32),
                 a(self.colors),a(self.uv),None)
 
-    def grow(self,index,base,radius,*,fine=False,wall=False):
+    def grow(self,index,base,radius,*,fine=False,wall=False,sparse=False):
         if fine:
             from qinggen import blade,edge as ground
             tips=[]
@@ -184,7 +186,7 @@ class Bed:
             run=max(56,limit(a)*r(.94,1.27)-radius*.58)
             root(start,a,run,radius*r(.35,.61),radius*r(1.16,1.79))
 
-        if fine: ground(self,base,index,tips,distant=wall)
+        if fine: ground(self,base,index,tips,distant=wall or sparse)
 
         # Group low stones into one or two broken arcs. Tilted top surfaces,
         # smaller chips and tufts spread past the main pocket on one side.
@@ -212,11 +214,11 @@ class Bed:
 
         # Bend taller leaves through a third section. Vary pitch and width
         # within a tussock; sunward tips are lighter than the lower sheath.
-        for i in range(rng.randint(6,9) if wall else rng.randint(15,19)):
+        for i in range(rng.randint(6,9) if wall or sparse else rng.randint(15,19)):
             a=bias+(1.8 if i%3 else -.8)+r(-1.26,1.26)
             distance=limit(a)*r(.58,1.16)
             site=base+radial(a)*distance
-            height=r(26,48) if wall else r(18,42) if i%3 else r(42,71)
+            height=r(26,48) if wall or sparse else r(18,42) if i%3 else r(42,71)
             dye=rng.choice([(.118,.196,.052),(.092,.137,.035),(.19,.224,.068),(.086,.16,.058)])
             for k in range(rng.randint(10,14)):
                 angle=a+2.4*k+r(-.32,.32)

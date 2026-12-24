@@ -3,6 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 edition=Guiting
+still=false
 case ${1:-} in
     --diaojie) edition=Diaojie; shift ;;
     --luochao) edition=Luochao; shift ;;
@@ -29,6 +30,9 @@ case ${1:-} in
     --nanlan) edition=Nanlan; shift ;;
     --tingdian) edition=Tingdian; shift ;;
     --yanan) edition=Yanan; shift ;;
+    --pingshi) edition=Pingshi; shift ;;
+    --genzuo) edition=Genzuo; shift ;;
+    --pingshi-still) edition=Pingshi; still=true; shift ;;
     --chengbo) edition=Chengbo; shift ;;
 esac
 # Keep the original timing route intact. Compare the same current geometry
@@ -40,12 +44,16 @@ if [[ $# == 2 && ( ( $edition == Chengfang && ( $2 == sky || $2 == first ) ) ||
     set -- "$1" timing
 fi
 [[ $# == 2 && ( $edition != Liying || $2 == keys || $2 == views ) && ( $edition != Lisheng || $2 == keys ) && ( $edition != Diaojie || $2 == timing ) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ && ($2 == views || $2 == timing || $2 == keys || ( $edition == Chengbo && $2 == opening ) || ( $edition == Nanpu && $2 == paint ) || ( ( $edition == Qinggen || $edition == Qiangyin ) && $2 == profile )) ]] ||
-    { echo 'Usage: bash Tools/guiting_study.sh [--luochao|--linying|--lisheng (keys only)|--liying (keys or views)|--nanpu|--shijue|--suimo|--shenqing|--taixi|--nanjian|--shushao|--tuoliang|--lvmu|--langyi|--chengfang|--suigan|--genxi|--shigu|--bailuo|--qinggen|--qiangyin|--nanlan|--tingdian|--yanan|--chengbo|--diaojie (timing only)] NEW_LABEL views|timing|keys|sky|first (profile for Qinggen or Qiangyin, sky for Chengfang or Qinggen, first for Chengfang)|paint (Nanpu only)|opening (Chengbo only)'; exit 2; }
-base="Saved/$edition/$1"
+    { echo 'Usage: bash Tools/guiting_study.sh [--luochao|--linying|--lisheng (keys only)|--liying (keys or views)|--nanpu|--shijue|--suimo|--shenqing|--taixi|--nanjian|--shushao|--tuoliang|--lvmu|--langyi|--chengfang|--suigan|--genxi|--shigu|--bailuo|--qinggen|--qiangyin|--nanlan|--tingdian|--yanan|--pingshi|--genzuo|--pingshi-still (views only)|--chengbo|--diaojie (timing only)] NEW_LABEL views|timing|keys|sky|first (profile for Qinggen or Qiangyin, sky for Chengfang or Qinggen, first for Chengfang)|paint (Nanpu only)|opening (Chengbo only)'; exit 2; }
+# Pingshi reuses all Yanan cameras and key events, including the return visit.
+if [[ $still == true && $2 != views ]]; then echo "Use views with --pingshi-still"; exit 2; fi
+variant=$edition
+base="Saved/$variant/$1"
+if [[ $variant == Pingshi || $variant == Genzuo ]]; then edition=Yanan; fi
 bank=false
 if [[ $edition == Nanpu || $edition == Shijue || $edition == Suimo || $edition == Shenqing || $edition == Taixi || $edition == Nanjian || $edition == Shushao || $edition == Tuoliang || $edition == Lvmu || $edition == Langyi || $edition == Chengfang || $edition == Suigan || $edition == Genxi || $edition == Shigu || $edition == Bailuo || $edition == Qinggen || $edition == Qiangyin || $edition == Nanlan || $edition == Tingdian || $edition == Yanan ]]; then bank=true; fi
 if [[ $edition == Liying || $bank == true ]]; then base="$PWD/$base"; fi
-mkdir -p "Saved/$edition"
+mkdir -p "Saved/$variant"
 mkdir "$base"
 ed="${UE_ENGINE:-/Users/Shared/Epic Games/UE_5.9/Engine}/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 seconds=95
@@ -91,6 +99,10 @@ for run in "${runs[@]}"; do
     if [[ $edition == Qiangyin ]]; then args+=(-JinCiOldNanlan); fi
     if [[ $edition == Nanlan ]]; then args+=(-JinCiOldTingdian); fi
     if [[ $edition == Tingdian ]]; then args+=(-JinCiOldYanan); fi
+    if [[ $variant == Yanan ]]; then args+=(-JinCiOldPingshi); fi
+    if [[ $variant == Pingshi || $variant == Genzuo ]]; then args+=(-JinCiPingshiStudy); fi
+    if [[ $variant == Pingshi ]]; then args+=(-JinCiOldGenzuo); fi
+    if [[ $variant == Genzuo ]]; then args+=(-JinCiGenzuoStudy); fi
     if [[ $edition == Diaojie ]]; then
         args+=(-JinCiLuochaoStudy -JinCiDiaojieReview)
     elif [[ $edition == Chengbo ]]; then
@@ -121,7 +133,7 @@ for run in "${runs[@]}"; do
         elif [[ $edition == Nanpu ]]; then args+=(-JinCiNanpuStudy -JinCiOldShijue)
         else args+=(-JinCiOldNanpu); fi
         if [[ $edition == Lisheng ]]; then args+=(-JinCiOldLiying); fi
-        if [[ $run == before/keys ]]; then args+=("-JinCiOld$edition"); fi
+        if [[ $run == before/keys ]]; then args+=("-JinCiOld$variant"); fi
     elif [[ $edition == Linying ]]; then
         args+=(-JinCiLuochaoStudy -JinCiLinyingStudy -JinCiOldChengbo)
     elif [[ $edition == Luochao ]]; then
@@ -135,9 +147,10 @@ for run in "${runs[@]}"; do
     elif [[ $court == sky ]]; then
         args+=(-JinCiCourt)
         if [[ $run == Base* ]]; then args+=(-JinCiOldGateSky); fi
-    elif [[ $run == Base* || $run == before ]]; then args+=("-JinCiOld$edition"); fi
+    elif [[ $run == Base* || $run == before ]]; then args+=("-JinCiOld$variant"); fi
     if [[ ( $edition == Liying || $bank == true ) && $2 == views ]]; then
         if [[ $bank == true ]]; then args+=(-JinCiNanpuViews); fi
+        if [[ $still == true ]]; then args+=("-ExecCmds=r.AntiAliasingMethod 0"); fi
         mkdir -p "$base/$run/Saved/Guiting"
         args+=(-JinCiGuitingTiming -JinCiGuitingSweep -JinCiLiyingStudy -RenderOffscreen -windowed
                -ResX=1280 -ResY=800 '-ini:Engine:[DevOptions.Shaders]:bAllowAsynchronousShaderCompiling=False')

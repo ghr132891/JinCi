@@ -2,6 +2,18 @@
 
 打开 `/Game/Maps/L_JinCi_Surface`。在内容浏览器的 `Courtyard` 下查看 Geometry、Materials、Textures。材质和贴图均已存入 UE 资源包，试玩不需要 Blender、Python 或 Saved 中的缓存。原始白盒、第一版建筑地图和展示用 .blend 与 .glb 保持原样。
 
+## 1.339 平石 · 石顶纹理与归风盘铜环
+
+鱼沼岸墙的两层大尺度纹理原来沿岸线和高度展开。压顶石的顶面起伏很小，朝水面的方向只能取到一条很窄的纹理。平石材质用插值后的顶点法线 Z 分量选择投影。高度超过 141 厘米且法线 Z 大于 0.68 时，沿世界 XY 平面以两个角度分别铺开岩层与细斑。立面的渗水、原有石孔 UV、法线、退水后的水痕和动态水位沿用渗青。共用三次颜色和一次法线采样。
+
+在 UE 5.9 Python 命令行用 `-JinCiDetail -run=pythonscript -script="<项目绝对路径>/Tools/shuihen_import.py" -JinCiPingshiApply` 创建 [M_PingshiStone](../Content/Shuihen/M_PingshiStone.uasset)，另起进程改用 `-JinCiPingshiCheck` 核对已保存的节点。沿用已列入打包范围的 /Game/Shuihen，保留原资源。材质缺失时回退到渗青。用 `-JinCiOldPingshi` 对照岩岸版的场景和交互。
+
+北台绞盘启动后，原地面露出一圈青铜嵌纹。铜环半径 155 厘米，标出归风盘的交互半径。退水时仅作指引，盘面升起后按 E 乘风。环面和 24 片铜饰共 1,440 个三角面，复用风绶材质，关闭碰撞和投影。横桥留桥、进入其他区域和乘风后不显示待机环。
+
+在根目录运行 `bash Tools/guiting_study.sh --pingshi Range01 views`，随后用带 NumPy、Pillow 的 Python 运行 `Tools/pingshi_check.py Saved/Pingshi/Range01 views`。两端均可改用 `keys` 跑键鼠回放，或 `timing` 关闭截图测量退水和回台。每次使用新批次名。
+
+如果归风盘升起后盘沿仍有差异，保留原图，另跑 `bash Tools/guiting_study.sh --pingshi-still Static01 views` 关闭该批次的抗锯齿。在原来的 views 检查命令后加 `--still Saved/Pingshi/Static01`。检查会逐项核对正常画面与独立对照组。无历史的对照组要求盘面在开启时一致。正常画面还要检查变化是否集中在原铜环位置，乘风后是否消退。
+
 ## 1.338 岩岸 · 压顶石缺口与提前到盘
 
 鱼沼南岸东段的压顶石原先由五个三角面跨接前沿和石背。凹口处的高度差会沿长斜面向后延伸。[岩岸](../Tools/yanan.py)在十二块石头的缺口后方各补五个顶点，将磨损限制在靠水的一侧。新增 120 个三角面，复用原有石材、垂蔓、木料和渗青水位参数。远景沿用原有轮廓。石沿属于装饰层，行走碰撞仍归地图。

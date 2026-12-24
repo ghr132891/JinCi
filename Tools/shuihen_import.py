@@ -8,20 +8,43 @@ import surface_materials as g
 from taiting_import import finish
 
 
-def stone(*, runoff=False):
+def stone(*, runoff=False, coping=False):
     p = g.node("WorldPosition", -2600, -410)
     t = g.node("VertexColor", -1280, -970)
     level = g.node("ScalarParameter", -1510, -620, parameter_name="Waterline", default_value=125.)
     st = g.node("TextureCoordinate", -2550, 640)
     # World coordinates keep wet tracks in place when the bank switches mesh.
-    macro_uv = g.code("Bedding planes", """
+    # Project upward faces onto XY. Use the geometric vertex normal, so
+    # the sampled normal cannot feed back into the texture coordinates.
+    axis = {}
+    if coping:
+        assert runoff
+        normal_ws = g.node("VertexNormalWS", -3100, 35)
+        z = g.node("ComponentMask", -2900, 35, r=False, g=False, b=True, a=False)
+        g.wire(normal_ws, z, "")
+        up = g.node("VertexInterpolator", -2670, 35)
+        g.wire(z, up, "")
+        axis["UpZ"] = up
+    top = """
+if (UpZ > .68 && P.z > 141.) {
+    float2 q=float2(.89*P.x+.46*P.y,.89*P.y-.46*P.x);
+    return (q+36.*sin(q.yx*.009))/465.;
+}
+""" if coping else ""
+    macro_uv = g.code("Bedding planes", top + """
 float a=abs(P.x)>abs(P.y) ? P.y : P.x;
 float2 q=float2(a+.21*P.z, .97*P.z-.14*a);
 q+=float2(71.,96.)*sin(float2(.0061*a+.0027*P.z,.0052*a-.004*P.z));
 return q/769.;
-""", -2220, -480, 2, P=p)
+""", -2220, -480, 2, P=p, **axis)
     macro = g.sample("Limestone_C", -1930, -480, macro_uv)
-    seep_uv = g.code("Interrupted seepage", """
+    top_seep = """
+if (UpZ > .68 && P.z > 141.) {
+    float2 q=float2(.78*P.x-.63*P.y,.63*P.x+.78*P.y);
+    return (q+19.*(Rock.gr-.5))/float2(103.,127.);
+}
+""" if coping else ""
+    seep_uv = g.code("Interrupted seepage", top_seep + """
 float a=abs(P.x)>abs(P.y) ? P.y : P.x;
 float bend=4.*sin(.017*a+.012*P.z)+13.*(Rock.r-.5);
 return float2((a+bend)/113.,(P.z-.05*a)/641.);
@@ -29,7 +52,7 @@ return float2((a+bend)/113.,(P.z-.05*a)/641.);
 float a=abs(P.x)>abs(P.y) ? P.y : P.x;
 float curve=13.*sin(.013*a+.012*P.z)+33.*(Rock.r-.5);
 return float2((a+curve)/247.,(P.z-.07*a+.23*curve)/457.);
-""", -1580, -125, 2, P=p, Rock=macro)
+""", -1580, -125, 2, P=p, Rock=macro, **axis)
     seep = g.sample("Limestone_C", -1230, -129, seep_uv)
     # Use the same distorted coordinates for pores and their tangent normals.
     uv = g.code("Irregular face grain", """
@@ -100,9 +123,9 @@ return clamp(.76+.13*(R-.5)+.054*Wet.z-.31*Wet.y-.13*Wet.x,.27,.91);
     g.scalar(.32, "SPECULAR", 628)
 
 
-def install(apply, *, runoff=False):
-    name = "M_ShenqingStone" if runoff else "M_ShuihenStone"
-    mat = finish(name, lambda: stone(runoff=runoff), apply, destination="/Game/Shuihen")
+def install(apply, *, runoff=False, coping=False):
+    name = "M_PingshiStone" if coping else "M_ShenqingStone" if runoff else "M_ShuihenStone"
+    mat = finish(name, lambda: stone(runoff=runoff, coping=coping), apply, destination="/Game/Shuihen")
     nodes = g.mel.get_material_expressions(mat)
     params = [m for m in nodes if isinstance(m, u.MaterialExpressionScalarParameter)]
     assert len(params) == 1 and str(params[0].get_editor_property("parameter_name")) == "Waterline"
@@ -111,12 +134,19 @@ def install(apply, *, runoff=False):
                 if isinstance(m, u.MaterialExpressionTextureSample)]
     assert sorted(textures) == ["T_Limestone_C"] * 3 + ["T_Limestone_N"]
     assert sum(isinstance(m, u.MaterialExpressionCustom) for m in nodes) == 8
+    if coping:
+        assert sum(isinstance(m, u.MaterialExpressionVertexInterpolator) for m in nodes) == 1
+        assert sum("UpZ > .68" in m.get_editor_property("code") for m in nodes
+                   if isinstance(m, u.MaterialExpressionCustom)) == 2
+        u.log(f"JC_PINGSHI apply={int(apply)} stone={name} textures=4 top=2 waterline=125")
     u.log(f"JC_SHUIHEN_ASSET apply={int(apply)} textures=4 waterline=125")
 
 
 if __name__ == "__main__":
     args = u.SystemLibrary.get_command_line().lower().split()
-    if "-jincishenqingapply" in args or "-jincishenqingcheck" in args:
+    if "-jincipingshiapply" in args or "-jincipingshicheck" in args:
+        install("-jincipingshiapply" in args, runoff=True, coping=True)
+    elif "-jincishenqingapply" in args or "-jincishenqingcheck" in args:
         install("-jincishenqingapply" in args, runoff=True)
         u.log("JC_SHENQING_ASSET stone=M_ShenqingStone")
     else:

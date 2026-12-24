@@ -661,11 +661,11 @@ void ACourtRunner::BeginPlay()
         {
             if (Roots && Index<3) continue;
             UStaticMesh* Tile=nullptr;
-            if (Index==5 && JinCiGarden::Variant().Bailuo)
+            if ((Index==5 && JinCiGarden::Variant().Bailuo) || (Index==8 && JinCiGarden::Variant().Genzuo))
             {
                 auto SouthBed=[](const TCHAR* Path) -> UStaticMesh*
                 {
-                    auto* South=LoadObject<UStaticMesh>(nullptr,Path);
+                    auto* South=LoadObject<UStaticMesh>(nullptr,Path,nullptr,LOAD_NoWarn);
                     if (!South || South->GetStaticMaterials().Num()!=5 ||
                         South->GetMaterialIndex(TEXT("Bark"))==INDEX_NONE) return nullptr;
                     const int32 Slot=South->GetMaterialIndex(TEXT("Leaf"));
@@ -673,9 +673,13 @@ void ACourtRunner::BeginPlay()
                         South->GetMaterial(Slot)->GetName()!=TEXT("M_ZhiyaLeaf")) return nullptr;
                     return South;
                 };
-                if (JinCiGarden::Variant().Qiangyin) Tile=SouthBed(TEXT("/Game/Qiangyin/SM_Qiangyin_5"));
-                if (!Tile && JinCiGarden::Variant().Qinggen) Tile=SouthBed(TEXT("/Game/Qinggen/SM_Qinggen_5"));
-                if (!Tile) Tile=SouthBed(TEXT("/Game/Bailuo/SM_Bailuo_5"));
+                if (Index==8) Tile=SouthBed(TEXT("/Game/Genzuo/SM_Genzuo_8"));
+                else
+                {
+                    if (JinCiGarden::Variant().Qiangyin) Tile=SouthBed(TEXT("/Game/Qiangyin/SM_Qiangyin_5"));
+                    if (!Tile && JinCiGarden::Variant().Qinggen) Tile=SouthBed(TEXT("/Game/Qinggen/SM_Qinggen_5"));
+                    if (!Tile) Tile=SouthBed(TEXT("/Game/Bailuo/SM_Bailuo_5"));
+                }
             }
             if (!Tile) Tile=LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Fenting/SM_Fenting_%d"),Index));
             if (!Tile) break;
@@ -695,6 +699,9 @@ void ACourtRunner::BeginPlay()
                 if (Tiles[I]->GetName()==TEXT("SM_Bailuo_5") || Tiles[I]->GetName()==TEXT("SM_Qinggen_5") ||
                     Tiles[I]->GetName()==TEXT("SM_Qiangyin_5"))
                     UE_LOG(LogTemp,Display,TEXT("JC_BAILUO mesh=%s slots=%d collision=%d cast=%d"),
+                        *Tiles[I]->GetName(),Tiles[I]->GetStaticMaterials().Num(),int(View->GetCollisionEnabled()),int(View->CastShadow));
+                if (Tiles[I]->GetName()==TEXT("SM_Genzuo_8") || Tiles[I]->GetName()==TEXT("SM_Fenting_8"))
+                    UE_LOG(LogTemp,Display,TEXT("JC_GENZUO mesh=%s slots=%d collision=%d cast=%d"),
                         *Tiles[I]->GetName(),Tiles[I]->GetStaticMaterials().Num(),int(View->GetCollisionEnabled()),int(View->CastShadow));
                 if (Roots && I<3)
                 {
@@ -1079,7 +1086,9 @@ void ACourtRunner::BeginPlay()
                 {
                     // A single tide parameter drives all eight sectors and both distant meshes.
                     UMaterialInterface* Finish=nullptr;
-                    if (Taiting && JinCiGarden::Variant().Shuihen && JinCiGarden::Variant().Shenqing)
+                    if (Taiting && JinCiGarden::Variant().Pingshi)
+                        Finish=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Shuihen/M_PingshiStone.M_PingshiStone"),nullptr,LOAD_NoWarn);
+                    if (!Finish && Taiting && JinCiGarden::Variant().Shuihen && JinCiGarden::Variant().Shenqing)
                         Finish=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Shuihen/M_ShenqingStone.M_ShenqingStone"),nullptr,LOAD_NoWarn);
                     if (!Finish && Taiting && JinCiGarden::Variant().Shuihen)
                         Finish=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Shuihen/M_ShuihenStone.M_ShuihenStone"));
@@ -2854,6 +2863,25 @@ FString ACourtRunner::Prompt(bool* CanUnbind) const
             const bool OnFoot=!Shoes.Returning && GetCharacterMovement()->IsMovingOnGround();
             static const TCHAR* Bearing[]={TEXT("前方"),TEXT("右前方"),TEXT("右侧"),TEXT("右后方"),
                 TEXT("后方"),TEXT("左后方"),TEXT("左侧"),TEXT("左前方")};
+            auto RetreatKey=[](int Toward)
+            {
+                static const TCHAR* Keys[]={TEXT("W"),TEXT("W+D"),TEXT("D"),TEXT("S+D"),
+                    TEXT("S"),TEXT("S+A"),TEXT("A"),TEXT("W+A")};
+                return FString::Printf(TEXT("%s深水  ·  按 %s 远离水边  ·  入水限 3 秒"),
+                    Bearing[Toward],Keys[(Toward+4)%8]);
+            };
+            // The south-east bend faces west after passing the cypress.
+            // Exclude the corner and the submerged stairs in the middle.
+            if (JinCiGarden::Variant().Genzuo && OnFoot && P.X>=3000. && P.X<=3400. &&
+                P.Y>=-2900. && P.Y<=-900. && P.Z>=210. && P.Z<=310.)
+            {
+                const int Toward=Guosun::Direction(-1.,0.,Yaw);
+                if (V.X<=-60. || (P.X<=3120. && V.X<=0.))
+                {
+                    return RetreatKey(Toward);
+                }
+                return FString::Printf(TEXT("%s深水  ·  入水后 3 秒内离开"),Bearing[Toward]);
+            }
             // Opening the crossing leaves the pond full. Keep the south
             // warning on both high-water phases, clear of stairs and corners.
             if (JinCiGarden::Variant().Suigan && OnFoot && P.Y<=-3000. && P.Y>=-3400. &&
@@ -2867,10 +2895,7 @@ FString ACourtRunner::Prompt(bool* CanUnbind) const
                 const bool AtEdge=JinCiGarden::Variant().Nanlan && P.Y>=-3120. && V.Y>=0.;
                 if (AtEdge || (V.Y>=60. && (JinCiGarden::Variant().Qiangyin || V.Y>=FMath::Abs(V.X))))
                 {
-                    static const TCHAR* Keys[]={TEXT("W"),TEXT("W+D"),TEXT("D"),TEXT("S+D"),
-                        TEXT("S"),TEXT("S+A"),TEXT("A"),TEXT("W+A")};
-                    return FString::Printf(TEXT("%s深水  ·  按 %s 远离水边  ·  入水限 3 秒"),
-                        Bearing[Toward],Keys[(Toward+4)%8]);
+                    return RetreatKey(Toward);
                 }
                 return FString::Printf(TEXT("%s深水  ·  入水后 3 秒内离开"),Bearing[Toward]);
             }
@@ -4001,10 +4026,69 @@ void ACourtRunner::GuitingRoute(float Dt)
         UE_LOG(LogTemp,Display,TEXT("JC_YANAN_RUN step=%d x=%.2f y=%.2f z=%.2f yaw=%.1f floor=%d phase=%d ride=%d wait=%d tip=%d goal=[%s] hint=[%s]"),
             I,P.X,P.Y,P.Z,View->GetControlRotation().Yaw,int(GetCharacterMovement()->IsMovingOnGround()),
             int(Progress.Phase),int(TakingWind),int(WaitingOnWind()),int(Notice.StartsWith(TEXT("风尚未起"))),*Objective(),*Prompt());
+        if (FParse::Param(FCommandLine::Get(),TEXT("JinCiPingshiStudy")))
+            UE_LOG(LogTemp,Display,TEXT("JC_PINGSHI_RUN step=%d ring=%d active=%d landing=%d"),
+                I,int(ReturnInlay.IsValid() && ReturnInlay->IsVisible()),int(ReturnWind.IsValid() && ReturnWind->IsVisible()),
+                int(ReturnMarks.IsValid() && ReturnMarks->IsVisible()));
         if ((I==71 || I==79 || I==106 || I==136 || I==149 || I==185 || I==225) &&
             FParse::Param(FCommandLine::Get(),TEXT("JinCiNanpuViews")))
             FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
                 FString::Printf(TEXT("Guiting/Return_%03d.png"),I),false,false);
+        return;
+    }
+    if (BankStudy && Margin && Sweep && Raw>=7400 && Raw<7700 &&
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiGenzuoStudy")))
+    {
+        const int I=Raw-7400;
+        auto* View=CastChecked<APlayerController>(Controller);
+        if (!I)
+        {
+            ReturnToStart(true);
+            Sync();
+            if (auto* HUD=View->GetHUD()) HUD->bShowHUD=false;
+            ArtCamera({3220.,-2885.,276.},{3670.,-2550.,190.},63.);
+        }
+        if (I==29) ArtCamera({3360.,-3510.,303.},{4160.,-4120.,214.},69.);
+        if (I>=60)
+        {
+            const bool Open=I>=180;
+            const int T=I-(Open ? 180 : 60);
+            if (!T)
+            {
+                if (Open)
+                {
+                    Apply(Progress,PondAction::SouthMechanism);
+                    Sync();
+                }
+                SetActorLocationAndRotation({3450.,-2840.,245.},FRotator(0.,180.,0.),false,nullptr,
+                    ETeleportType::TeleportPhysics);
+                GetCharacterMovement()->StopMovementImmediately();
+                View->SetViewTarget(this);
+                if (auto* HUD=View->GetHUD()) HUD->bShowHUD=true;
+                View->SetControlRotation(FRotator(-22.,180.,0.));
+            }
+            if (T==54 && View->PlayerInput)
+            {
+                const float Gain=.17f*LookSpeed*View->PlayerInput->GetMouseSensitivityX();
+                if (Gain>0.f) View->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::MouseX,IE_Axis,(Open ? 90.f : -90.f)/Gain,1));
+            }
+            if (T) Controls(*View,Dt);
+            auto Walk=[&](FKey Key,int Start,int Stop)
+            {
+                if (T==Start || T==Stop)
+                    View->InputKey(FInputKeyEventArgs::CreateSimulated(Key,T==Start ? IE_Pressed : IE_Released,T==Start ? 1.f : 0.f));
+            };
+            Walk(EKeys::W,18,39);
+            Walk(Open ? EKeys::D : EKeys::A,66,91);
+            const auto P=GetActorLocation(),V=GetVelocity();
+            UE_LOG(LogTemp,Display,TEXT("JC_GENZUO_RUN step=%d x=%.2f y=%.2f z=%.2f yaw=%.1f vx=%.2f floor=%d warn=%d wet=%.2f phase=%d hint=[%s]"),
+                I,P.X,P.Y,P.Z,View->GetControlRotation().Yaw,V.X,int(GetCharacterMovement()->IsMovingOnGround()),
+                int(WaterContact.Warning),Wet,int(Progress.Phase),*Prompt());
+        }
+        if ((I==24 || I==54 || I==76 || I==98 || I==122 || I==158 || I==218 || I==242 || I==278) &&
+            FParse::Param(FCommandLine::Get(),TEXT("JinCiNanpuViews")))
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                FString::Printf(TEXT("Guiting/Sill_%03d.png"),I),false,false);
         return;
     }
     if (F>=End)
@@ -5114,7 +5198,13 @@ void ACourtRunner::UpdatePieces()
     const bool Low=Routes(Progress).MainGate;
     if (auto* Eye=ReturnWind.Get())
     {
-        const bool Show=Low && !HoldCrossing && !WalkIn && !Hall && !Gallery && !Depth() && !Pad.UsingPad;
+        const bool Available=!HoldCrossing && !WalkIn && !Hall && !Gallery && !Depth() && !Pad.UsingPad;
+        const bool Show=Low && Available;
+        if (auto* Ring=ReturnInlay.Get())
+        {
+            const bool Waiting=Available && !Low && Progress.Phase==PondPhase::Draining;
+            if (Ring->IsVisible()!=Waiting) Ring->SetVisibility(Waiting);
+        }
         if (Eye->IsVisible()!=Show) Eye->SetVisibility(Show);
         if (auto* Marks=ReturnMarks.Get(); Marks && Marks->IsVisible()!=Show) Marks->SetVisibility(Show);
     }

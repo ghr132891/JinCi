@@ -2294,6 +2294,36 @@ void ACourtRunner::InstallReturnWind(FVector Start,FVector End)
     }
     ReturnWind=Dial;
     ReturnMarks=Marks;
+    if (JinCiGarden::Variant().Pingshi)
+    {
+        // A flush, aged bronze rim identifies the footprint during drawdown.
+        // The raised dial, animated silk and landing feathers remain exclusive
+        // to the active lift. Keep the centre open to the original paving.
+        FWeave Inlay;
+        Inlay.Band(124.,.40,129.,.56,Ink,0);
+        Inlay.Band(129.,.56,132.,.88,Bronze,0);
+        Inlay.Band(132.,.88,147.,.88,Oxide,0);
+        Inlay.Band(147.,.88,150.,.99,Rim,0);
+        Inlay.Band(150.,.99,155.,.35,Ink,0);
+        for (int I=0;I<24;++I)
+        {
+            const double A=Circle*I/24.;
+            const FVector D=Rad(A),T=Rad(A+Circle*.25);
+            Inlay.Grid(5,2,[&](double U,double V){
+                const double Rise=FMath::Sin(UE_DOUBLE_PI*U);
+                const FVector P=D*(136.+7.*U+(.5-V)*(1.+7.*Rise))+T*(24.*U-12.)+Up*(1.20+.32*Rise);
+                Inlay.Put(P,V==.5 ? Rim : Bronze,0,{U,V});
+            });
+        }
+        auto* Ring=Make(Inlay,Start+Up*2.1,false);
+        if (Ring->IsRegistered())
+        {
+            ReturnInlay=Ring;
+            UE_LOG(LogTemp,Display,TEXT("JC_PINGSHI ring=%d collision=%d cast=0"),
+                Inlay.S.ProcIndexBuffer.Num()/3,int(Ring->GetCollisionEnabled()));
+        }
+        else Ring->DestroyComponent();
+    }
     UE_LOG(LogTemp,Display,TEXT("JC_GUITING cast=%d marks=%d collision=%d/%d"),
         ReturnDial.S.ProcIndexBuffer.Num()/3,LandingTrim.S.ProcIndexBuffer.Num()/3,
         int(Dial->GetCollisionEnabled()),int(Marks->GetCollisionEnabled()));

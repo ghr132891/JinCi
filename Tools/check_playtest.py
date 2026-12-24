@@ -1497,12 +1497,13 @@ YINGBO_POND=QINGWU_POND.replace('M_QingwuPool','M_YingboPool')
 YINGBO=QINGWU.replace('M_Qingwu','M_Yingbo')
 
 
-def inspect_bank(log, *, huitan=None, split=False, travel=False, xilan=False, chuiman=False, wangchi=False, qingwu=False, shuihen=None, yingbo=False, shenqing=False):
+def inspect_bank(log, *, huitan=None, split=False, travel=False, xilan=False, chuiman=False, wangchi=False, qingwu=False, shuihen=None, yingbo=False, shenqing=False, pingshi=False):
     parts = re.findall(r"\bJC_(?:TINGYING|DILU|CHENGTING|YUZHAO) [^\r\n]*", log)
     shoreline=re.findall(r"\bJC_HUITAN [^\r\n]*",log)
     require(not shenqing or shuihen, "渗青需要岸墙水位材质")
+    require(not pingshi or (shenqing and '-JinCiOldPingshi' not in log), "平石需要渗青和新版岸墙")
     if shuihen is not None:
-        stone = "M_ShenqingStone" if shenqing else "M_ShuihenStone" if shuihen else "M_TaitingStone"
+        stone = "M_PingshiStone" if pingshi else "M_ShenqingStone" if shenqing else "M_ShuihenStone" if shuihen else "M_TaitingStone"
         loads = re.findall(r"\bJC_SHUIHEN stone=[^\r\n]+", log)
         require(loads == [f"JC_SHUIHEN stone={stone} dynamic=1"] * (len(parts)//4), "鱼沼岸墙水位材质异常")
     if huitan is None:
@@ -1712,7 +1713,11 @@ def inspect_zhijin(name, log, *, enabled=True, travel=False, hud=None):
                         f"{name} 任务栏提前显示")
 
 
-def inspect_fenting(name, log, *, enabled=True,genpan=False,xiye=False,zhiya=False):
+def inspect_fenting(name, log, *, enabled=True,genpan=False,xiye=False,zhiya=False,genzuo=False):
+    if genzuo:
+        east=re.findall(r"\bJC_GENZUO [^\r\n]+",log)
+        require(enabled and zhiya and '-JinCiOldGenzuo' not in log and
+                east==['JC_GENZUO mesh=SM_Genzuo_8 slots=5 collision=0 cast=0'],f"{name} 东南根床分区异常")
     beds=re.findall(r"\bJC_GENPAN [^\r\n]+",log)
     series='Zhiya' if zhiya else 'Xiye' if xiye else 'Genpan'
     tiles=[f"JC_GENPAN mesh=SM_{series}_{i} cast=0 collision=0" for i in range(3)]
@@ -1847,7 +1852,7 @@ def inspect_portico(log, views):
 def portraits():
     log = inspect_log("portraits", YINGBO_POND, PORTICO, MIRE, "JC_PORTRAIT_STEP", "landed=1",
                       "JC_RAFTERS ready=1", WELL, XIANYIN, LINGGUANG, REGALIA, zones=("court",))
-    inspect_bank(log,split=True,xilan=True,chuiman=True,wangchi=True,qingwu=True,shuihen=True,yingbo=True,shenqing=True)
+    inspect_bank(log,split=True,xilan=True,chuiman=True,wangchi=True,qingwu=True,shuihen=True,yingbo=True,shenqing=True,pingshi=True)
     inspect_pond(log)
     require("JC_LIGHT region=cistern" in log, "听水潭光照未切换")
     require("JC_LIGHT region=sanctuary" in log, "正殿光照未切换")
@@ -1961,7 +1966,7 @@ def main(*, scene_only=False, yinlin=False):
         inspect_canopies(name, log, jiebai=True, xingye=True)
         inspect_fan_range(name, log, travel=True, distant_only=name=="sneak")
         inspect_west(name,log,cezhi=True)
-        inspect_bank(log,huitan=True,split=True,travel=True,xilan=True,chuiman=True,wangchi=True,qingwu=True,shuihen=True,yingbo=True,shenqing=True)
+        inspect_bank(log,huitan=True,split=True,travel=True,xilan=True,chuiman=True,wangchi=True,qingwu=True,shuihen=True,yingbo=True,shenqing=True,pingshi=True)
         inspect_court_shadows(name,log,travel=True)
         inspect_grove(name,log,travel=True)
         inspect_outer_crowns(name,log,True,east=True,yinlin=yinlin,travel=True,cengbai=not yinlin)
@@ -1971,7 +1976,7 @@ def main(*, scene_only=False, yinlin=False):
         inspect_qingdai(name,log,travel=True)
         inspect_cenglu(name,log)
         inspect_yindeng(name,log)
-        inspect_fenting(name,log,zhiya=True)
+        inspect_fenting(name,log,zhiya=True,genzuo=True)
         inspect_zhijin(name,log,travel=True)
         inspect_yurun(name,log)
         inspect_zemai(name,log,arch=True,tracks=True)
@@ -2025,11 +2030,11 @@ def main(*, scene_only=False, yinlin=False):
     proof = inspect_log("proof", "JC_CHENGJIE ", gallery_water, bowls, WELL, XIANYIN, LINGGUANG, REGALIA, "JC_LOCK_LOTUS id=13 pitch=2.", "JC_LIGHT region=approach", "JC_LIGHT region=court",
                         "JC_LIGHT region=original", "JC_LIGHT region=loft", "JC_LIGHT region=cistern", MIRE, zones=("court", "walk"))
     inspect_yindeng("proof",proof)
-    inspect_fenting("proof",proof,zhiya=True)
+    inspect_fenting("proof",proof,zhiya=True,genzuo=True)
     inspect_zhijin("proof",proof,hud=[0])
     inspect_yurun("proof",proof)
     inspect_west("proof",proof,cezhi=True)
-    inspect_bank(proof,huitan=True,split=True,travel=True,xilan=True,chuiman=True,wangchi=True,qingwu=True,shuihen=True,yingbo=True,shenqing=True)
+    inspect_bank(proof,huitan=True,split=True,travel=True,xilan=True,chuiman=True,wangchi=True,qingwu=True,shuihen=True,yingbo=True,shenqing=True,pingshi=True)
     inspect_zemai("proof",proof,arch=True,tracks=True)
     inspect_baijie("proof",proof)
     inspect_gongji("proof",proof)

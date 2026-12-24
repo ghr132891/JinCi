@@ -17,10 +17,10 @@ POCKETS={
 }
 
 
-def colony(bed,index,base,radius):
+def colony(bed,index,base,radius,*,pockets=POCKETS):
     rng=Random(37319+index*109)
     r=rng.uniform
-    for bearing,spread,length in POCKETS[index]:
+    for bearing,spread,length in pockets[index]:
         for i in range(3):
             o=base+radial(bearing+spread*(i-1))*max(108.,radius*1.72)*r(.91,1.22)-Z*1.4
             for j in range(6):

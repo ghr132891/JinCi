@@ -1161,6 +1161,12 @@ class GardenTest(unittest.TestCase):
         beds=[line(1,f"JC_GENPAN mesh=SM_Zhiya_{i} cast=0 collision=0") for i in range(3)]
         log=ready+''.join(beds)
         check.inspect_fenting("west",log,zhiya=True)
+        east=log+line(1,"JC_GENZUO mesh=SM_Genzuo_8 slots=5 collision=0 cast=0")
+        check.inspect_fenting("east",east,zhiya=True,genzuo=True)
+        for bad in (log,east+"-JinCiOldGenzuo",east.replace("SM_Genzuo_8","SM_Fenting_8"),
+                    east.replace("slots=5","slots=3"),east.replace("slots=5 collision=0","slots=5 collision=1")):
+            with self.assertRaisesRegex(ValueError,"东南根床"):
+                check.inspect_fenting("east",bad,zhiya=True,genzuo=True)
         for bad in (log.replace("Zhiya","Xiye",1),log.replace("collision=0","collision=1"),
                     log.replace(beds[1],''),log+beds[0]):
             with self.assertRaises(ValueError):
@@ -1804,6 +1810,11 @@ class GardenTest(unittest.TestCase):
         check.inspect_bank(reflected, shuihen=True, yingbo=True, **opts)
         runoff = reflected.replace("M_ShuihenStone", "M_ShenqingStone")
         check.inspect_bank(runoff, shuihen=True, yingbo=True, shenqing=True, **opts)
+        planar = runoff.replace("M_ShenqingStone", "M_PingshiStone")
+        check.inspect_bank(planar, shuihen=True, yingbo=True, shenqing=True, pingshi=True, **opts)
+        for bad in [runoff, planar + "-JinCiOldPingshi", planar.replace("dynamic=1", "dynamic=0")]:
+            with self.assertRaises(ValueError):
+                check.inspect_bank(bad, shuihen=True, yingbo=True, shenqing=True, pingshi=True, **opts)
         with self.assertRaises(ValueError):
             check.inspect_bank(reflected, shuihen=True, yingbo=True, shenqing=True, **opts)
         rush = reflected.replace("SM_Chuiman4", "SM_Puxian4") + line(1, "JC_QIBO pair=1")

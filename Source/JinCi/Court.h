@@ -178,7 +178,7 @@ private:
     FString EastLockAdvice() const;
     int EastLockTarget=-1;
     void InstallReturnWind(FVector Start,FVector End);
-    TWeakObjectPtr<UProceduralMeshComponent> ReturnWind,ReturnMarks;
+    TWeakObjectPtr<UProceduralMeshComponent> ReturnWind,ReturnMarks,ReturnInlay;
     TArray<TWeakObjectPtr<UPrimitiveComponent>> SiltFans;
     UPrimitiveComponent* MakeReeds(const struct FProcMeshSection& Mesh,UMaterialInterface* Leaf,float Distance,
         struct FProcMeshSection* Reduced=nullptr);

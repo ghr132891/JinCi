@@ -6,6 +6,7 @@ import bpy
 import numpy as np
 
 root=Path(__file__).resolve().parents[1]
+east='--genzuo' in sys.argv
 qiangyin='--qiangyin' in sys.argv
 qinggen=qiangyin or '--qinggen' in sys.argv
 bailuo=qinggen or '--bailuo' in sys.argv
@@ -20,7 +21,11 @@ if genpan:
     beds={i:Bed(wind=xiye) for i in sectors}
     if zhiya: wood={i:Bed() for i in sectors}
     if xiye: shrubs={i:Bed() for i in sectors}
-out=root/('Saved/Qiangyin/mesh' if qiangyin else 'Saved/Qinggen/mesh' if qinggen else 'Saved/Bailuo/mesh' if bailuo else 'Saved/Zhiya/mesh' if zhiya else 'Saved/Xiye/mesh' if xiye else 'Saved/Genpan/mesh' if genpan else 'Saved/Fenting')
+if east:
+    assert not genpan
+    sys.path.insert(0,str(root/'Tools'))
+    import genzuo
+out=root/('Saved/Genzuo/mesh' if east else 'Saved/Qiangyin/mesh' if qiangyin else 'Saved/Qinggen/mesh' if qinggen else 'Saved/Bailuo/mesh' if bailuo else 'Saved/Zhiya/mesh' if zhiya else 'Saved/Xiye/mesh' if xiye else 'Saved/Genpan/mesh' if genpan else 'Saved/Fenting')
 out.mkdir(parents=True,exist_ok=True)
 bpy.ops.object.select_all(action='DESELECT')
 
@@ -72,8 +77,14 @@ def partition(name):
             from xiye import reshape
             reshape(shrubs,src,points,loops,starts,size,materials,colors,tiles,keep,south=bailuo)
         assert np.all(np.isin(tiles[~keep],sectors))
+    if east:
+        assert uv[:,0].max()<39
+        if name=='SM_Undergrowth': keep=genzuo.select(tiles)
     for tile in np.unique(tiles):
         faces=tiles==tile
+        if east:
+            if tile!=8: continue
+            if name=='SM_Undergrowth': faces &= keep
         if genpan:
             if tile not in sectors: continue
             if name=='SM_Undergrowth':
@@ -102,9 +113,10 @@ if genpan:
         if zhiya: parts[i].append(wood[i].chunk(wood=True,south=bailuo))
         if xiye: parts[i].append(shrubs[i].chunk(shrub=True,south=bailuo))
 
+if east: parts[8].append(genzuo.build())
 manifest={}
 for tile,chunks in sorted(parts.items()):
-    name=f'SM_Qiangyin_{tile}' if qiangyin else f'SM_Qinggen_{tile}' if qinggen else f'SM_Bailuo_{tile}' if bailuo else f'SM_Zhiya_{tile}' if zhiya else f'SM_Xiye_{tile}' if xiye else f'SM_Genpan_{tile}' if genpan else f'SM_Fenting_{tile}'
+    name=f'SM_Genzuo_{tile}' if east else f'SM_Qiangyin_{tile}' if qiangyin else f'SM_Qinggen_{tile}' if qinggen else f'SM_Bailuo_{tile}' if bailuo else f'SM_Zhiya_{tile}' if zhiya else f'SM_Xiye_{tile}' if xiye else f'SM_Genpan_{tile}' if genpan else f'SM_Fenting_{tile}'
     mesh=bpy.data.meshes.new(name)
     indices=[]
     materials=[]
@@ -142,7 +154,7 @@ for tile,chunks in sorted(parts.items()):
     assert np.array_equal(read(mesh.uv_layers['Surface'].data,'uv',2,np.float32),uv)
     stored=read(mesh.color_attributes['Col'].data,'color',4,np.float32)
     assert np.array_equal(stored[:len(normals)],colors[:len(normals)])
-    if genpan:
+    if genpan or east:
         # Only new corners undergo their first linear -> 8-bit sRGB conversion.
         assert np.allclose(stored[len(normals):],colors[len(normals):],atol=.0045)
     assert np.allclose(read(mesh.corner_normals,'vector',3,np.float32)[:len(normals)],normals,atol=1e-5)
@@ -156,9 +168,11 @@ for tile,chunks in sorted(parts.items()):
     ue=xyz*np.array([1,-1,1])
     manifest[name]=dict(triangles=len(mesh.loop_triangles),slots=[m.name for m in mesh.materials],
                         bounds=[ue.min(0).tolist(),ue.max(0).tolist()])
-    print('JC_QIANGYIN' if qiangyin else 'JC_QINGGEN' if qinggen else 'JC_BAILUO' if bailuo else 'JC_ZHIYA' if zhiya else 'JC_XIYE' if xiye else 'JC_GENPAN' if genpan else 'JC_FENTING',name,len(mesh.loop_triangles),len(mesh.materials),flush=True)
+    print('JC_GENZUO' if east else 'JC_QIANGYIN' if qiangyin else 'JC_QINGGEN' if qinggen else 'JC_BAILUO' if bailuo else 'JC_ZHIYA' if zhiya else 'JC_XIYE' if xiye else 'JC_GENPAN' if genpan else 'JC_FENTING',name,len(mesh.loop_triangles),len(mesh.materials),flush=True)
 total=sum(spec['triangles'] for spec in manifest.values())
-if qiangyin:
+if east:
+    assert set(manifest)=={'SM_Genzuo_8'} and total==59558,total
+elif qiangyin:
     assert set(manifest)=={'SM_Qiangyin_5'} and total==106699,total
 elif qinggen:
     assert set(manifest)=={'SM_Qinggen_5'} and total==77448,total
@@ -172,4 +186,4 @@ elif genpan:
     assert len(manifest)==3 and total<=105897,total
 else:
     assert total==277691
-(out/('parts.json' if genpan else 'tiles.json')).write_text(json.dumps(manifest,indent=2)+'\n')
+(out/('parts.json' if genpan or east else 'tiles.json')).write_text(json.dumps(manifest,indent=2)+'\n')

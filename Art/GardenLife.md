@@ -7,6 +7,16 @@
 - **南院**　草穗和浅色花灌木集中于水岸，三座小池外围用山石收边。两杯、石拱门与三块刻度碑前保留操作空间。
 - **主庭院**　以既有古柏为主，为献殿台脚、廊下与池沿补少量地被，退水后在四处白阶外露出浅滩，保留阶口净空。
 
+## 1.340 根座 · 东南柏根与东岸撤离
+
+从南岸向东看，靠池的柏树在地被第 8 区。沿用[古柏实景参考](Detail.md#实景依据与关卡取舍)，树位和根床尺寸按游戏动线安排。按源场景树干底圈定位第 14、19、20、22 和 24 株。20 和 24 的底圈相交，二者共用一处根床。22 有 30 个面属于相邻的第 7 区，按完整连通块保留。树干、树冠、铺地和行走碰撞未动。
+
+[根座脚本](../Tools/genzuo.py)沿用根盘的弯折根脊、青根的折叶与墙荫的蕨丛。在根缘堆叠 64 块不规则苔垫，90 根蕨叶轴分成五组。远侧两处减少草束，整区从原先 33,227 个三角面变为 59,558 个。复用五个材质槽与 M_ZhiyaLeaf，未增加分区、碰撞和动态投影。已有叶片保留原有的 UV 和颜色，新增片叶沿叶轴分配风动权重。
+
+在工程根目录用 Blender 5.2.2 运行 `blender -b Art/JinCi_Detail.blend --factory-startup --python-exit-code 1 -P Tools/fenting.py -- --genzuo`，检查 Saved/Genzuo/mesh/parts.json 和 FBX。UE 5.9 Python 命令行运行 `-JinCiDetail -run=pythonscript -script="<项目绝对路径>/Tools/fenting_import.py" -JinCiGenzuoApply`。另起进程改用 `-JinCiGenzuoCheck`，复核材质、面数、碰撞和包围盒。已有资产只读核对。资源缺失或叶材质不匹配时沿用 SM_Fenting_8。用 `-JinCiOldGenzuo` 对照平石版。
+
+从东岸柏树旁朝西走近鱼沼，转向北时深水在右，按 A 后退到干地。开桥后沿同一路线转向南，按 D 撤离。新提示限于东岸南段，避开阶口与池角。用 `bash Tools/guiting_study.sh --genzuo Range01 views`，再用安装 NumPy、Pillow 的 Python 执行 `Tools/genzuo_check.py Saved/Genzuo/Range01 views`。两端均可换成 `keys` 或 `timing` 来复测键鼠或测量退水帧耗，每次换新批次名。
+
 ## 1.337 汀垫 · 蒲根苔垫与北台退水指引
 
 在精细地图的鱼沼南岸，沿用南蒲和根隙的种植点。旧版根垫在石沿形成了重复的暗色折线。[MakeLuochaoBank](../Source/JinCi/GardenLife.cpp) 用已有的圆顶轮廓生成苔垫，按位置改变宽度、长度和色泽。近景增加一圈过渡面，远景简化到六边。两档消耗相同数量的随机样本，保证后续叶尖和穗头不随细节档位跳动。网格随场景创建，无需重新导入。保留原有石岸碰撞。
