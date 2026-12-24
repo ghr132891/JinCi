@@ -1256,8 +1256,17 @@ void ACourtRunner::BeginPlay()
                                 {
                                     if (JinCiGarden::Variant().Nanlan)
                                     {
-                                        Calm=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Nanlan/M_YingboPool.M_YingboPool"),nullptr,LOAD_NoWarn);
-                                        Wake=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Nanlan/M_YingboWake.M_YingboWake"),nullptr,LOAD_NoWarn);
+                                        if (JinCiGarden::Variant().Xiyi)
+                                        {
+                                            Calm=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Xiyi/M_YingboPool.M_YingboPool"),nullptr,LOAD_NoWarn);
+                                            Wake=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Xiyi/M_YingboWake.M_YingboWake"),nullptr,LOAD_NoWarn);
+                                            UE_LOG(LogTemp,Display,TEXT("JC_XIYI pair=%d"),int(Calm && Wake));
+                                        }
+                                        if (!Calm || !Wake)
+                                        {
+                                            Calm=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Nanlan/M_YingboPool.M_YingboPool"),nullptr,LOAD_NoWarn);
+                                            Wake=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Nanlan/M_YingboWake.M_YingboWake"),nullptr,LOAD_NoWarn);
+                                        }
                                         UE_LOG(LogTemp,Display,TEXT("JC_NANLAN pair=%d"),int(Calm && Wake));
                                     }
                                     if (!Calm || !Wake)
@@ -4433,6 +4442,8 @@ void ACourtRunner::GuitingRoute(float Dt)
             UE_LOG(LogTemp,Display,TEXT("JC_XIDUN_RUN step=%d x=%.2f y=%.2f z=%.2f yaw=%.1f vx=%.2f vy=%.2f floor=%d warn=%d wet=%.2f phase=%d hint=[%s]"),
                 I,P.X,P.Y,P.Z,View->GetControlRotation().Yaw,V.X,V.Y,int(GetCharacterMovement()->IsMovingOnGround()),
                 int(WaterContact.Warning),Wet,int(Progress.Phase),*Prompt());
+            if (FParse::Param(FCommandLine::Get(),TEXT("JinCiXiyiStudy")))
+                UE_LOG(LogTemp,Display,TEXT("JC_XIYI_GOAL step=%d goal=[%s]"),I,*Objective());
         }
         if (((I<120 && I%30==24) || T==15 || T==35 || T==48 || T==61 || T==76 || T==90 || T==108 || T==137) &&
             FParse::Param(FCommandLine::Get(),TEXT("JinCiNanpuViews")))
@@ -4441,6 +4452,41 @@ void ACourtRunner::GuitingRoute(float Dt)
         return;
     }
     if (WestProfile && Raw>=10900 && Raw<10940) return;
+    if (BankStudy && Margin && Sweep && Raw>=10900 && Raw<11700 &&
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiXiyiStudy")))
+    {
+        const int I=Raw-10900,T=I%400;
+        const bool North=I<400;
+        auto* View=CastChecked<APlayerController>(Controller);
+        if (!T)
+        {
+            ReturnToStart(true);
+            Sync();
+            SetActorLocationAndRotation({-3505.95,North ? 2756.55 : -2756.55,245.},FRotator(0.,North ? -90. : 90.,0.),
+                false,nullptr,ETeleportType::TeleportPhysics);
+            GetCharacterMovement()->StopMovementImmediately();
+            View->SetViewTarget(this);
+            View->SetControlRotation(FRotator(-24.,North ? -90. : 90.,0.));
+        }
+        if (T && !InGust) Controls(*View,Dt);
+        auto Key=[&](FKey K,int From,int Until)
+        {
+            if (T==From || T==Until)
+                View->InputKey(FInputKeyEventArgs::CreateSimulated(K,T==From ? IE_Pressed : IE_Released,T==From ? 1.f : 0.f));
+        };
+        const int Stop=North ? 240 : 150;
+        Key(North ? EKeys::D : EKeys::A,18,30);
+        Key(EKeys::W,54,Stop);
+        Key(EKeys::E,Stop+18,Stop+19);
+        const auto P=GetActorLocation();
+        UE_LOG(LogTemp,Display,TEXT("JC_XIYI_RUN step=%d x=%.2f y=%.2f z=%.2f wet=%.2f floor=%d lift=%d gust=%d goal=[%s] hint=[%s]"),
+            I,P.X,P.Y,P.Z,Wet,int(GetCharacterMovement()->IsMovingOnGround()),int(Nearby()==Action::Lift),int(InGust),*Objective(),*Prompt());
+        if ((T==15 || T==48 || T==84 || T==139 || T==Stop+12 || T==Stop+55 || T==Stop+124 ||
+            (North && (T==168 || T==212 || T==224))) && FParse::Param(FCommandLine::Get(),TEXT("JinCiNanpuViews")))
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                FString::Printf(TEXT("Guiting/Weir_%03d.png"),I),false,false);
+        return;
+    }
     if (EastProfile && Raw>=7940 && Raw<7980) return;
     if (NorthProfile && Raw>=8940 && Raw<8980) return;
     if (F>=End)
@@ -5343,6 +5389,15 @@ FString ACourtRunner::Objective() const
             if (JinCiGarden::Variant().Xiyin && GetCharacterMovement()->IsMovingOnGround())
             {
                 const double Yaw=Controller->GetControlRotation().Yaw;
+                if (JinCiGarden::Variant().Xiyi && !WaterContact.Immersed &&
+                    !WaterContact.Wading && !Shoes.Returning && Wet<=0)
+                {
+                    const auto V=GetVelocity();
+                    if (SilkGuide.IsValid() && Xiyin::ApproachingLift(P.X-Court::Wind.X,P.Y-Court::Wind.Y,P.Z,V.X,V.Y))
+                        return TEXT("风眼将近  ·  看到 E 时停步乘风");
+                    const int Back=Xiyin::WestReturn(P.X,P.Y,P.Z,V.X,Yaw);
+                    if (!WaterContact.Warning && Back>=0) return FString::Printf(TEXT("先按 %s 退回西岸，再去风眼"),BankKeys[Back]);
+                }
                 if (JinCiGarden::Variant().Puzhao && WaterContact.Warning && !Shoes.Returning)
                 {
                     const auto V=GetVelocity();

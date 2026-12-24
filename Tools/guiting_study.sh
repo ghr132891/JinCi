@@ -32,6 +32,7 @@ case ${1:-} in
     --yanan) edition=Yanan; shift ;;
     --pingshi) edition=Pingshi; shift ;;
     --genzuo) edition=Genzuo; shift ;;
+    --xiyi) edition=Xiyi; shift ;;
     --xidun) edition=Xidun; shift ;;
     --beipu) edition=Beipu; shift ;;
     --beidun) edition=Beidun; shift ;;
@@ -49,13 +50,13 @@ if [[ $# == 2 && ( ( $edition == Chengfang && ( $2 == sky || $2 == first ) ) ||
     court="$2"
     set -- "$1" timing
 fi
-[[ $# == 2 && ( $edition != Liying || $2 == keys || $2 == views ) && ( $edition != Lisheng || $2 == keys ) && ( $edition != Diaojie || $2 == timing ) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ && ($2 == views || $2 == timing || $2 == keys || ( $edition == Chengbo && $2 == opening ) || ( $edition == Nanpu && $2 == paint ) || ( ( $edition == Qinggen || $edition == Qiangyin || $edition == Tairang || $edition == Jiaodun || $edition == Donggen || $edition == Beidun || $edition == Beipu || $edition == Xidun ) && $2 == profile )) ]] ||
-    { echo 'Usage: bash Tools/guiting_study.sh [--luochao|--linying|--lisheng (keys only)|--liying (keys or views)|--nanpu|--shijue|--suimo|--shenqing|--taixi|--nanjian|--shushao|--tuoliang|--lvmu|--langyi|--chengfang|--suigan|--genxi|--shigu|--bailuo|--qinggen|--qiangyin|--nanlan|--tingdian|--yanan|--pingshi|--genzuo|--tairang|--jiaodun|--donggen|--beidun|--beipu|--xidun|--pingshi-still (views only)|--chengbo|--diaojie (timing only)] NEW_LABEL views|timing|keys|sky|first (profile for Qinggen, Qiangyin or Tairang, sky for Chengfang or Qinggen, first for Chengfang)|paint (Nanpu only)|opening (Chengbo only)'; exit 2; }
+[[ $# == 2 && ( $edition != Liying || $2 == keys || $2 == views ) && ( $edition != Lisheng || $2 == keys ) && ( $edition != Diaojie || $2 == timing ) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ && ($2 == views || $2 == timing || $2 == keys || ( $edition == Chengbo && $2 == opening ) || ( $edition == Nanpu && $2 == paint ) || ( ( $edition == Qinggen || $edition == Qiangyin || $edition == Tairang || $edition == Jiaodun || $edition == Donggen || $edition == Beidun || $edition == Beipu || $edition == Xidun || $edition == Xiyi ) && $2 == profile )) ]] ||
+    { echo 'Usage: bash Tools/guiting_study.sh [--luochao|--linying|--lisheng (keys only)|--liying (keys or views)|--nanpu|--shijue|--suimo|--shenqing|--taixi|--nanjian|--shushao|--tuoliang|--lvmu|--langyi|--chengfang|--suigan|--genxi|--shigu|--bailuo|--qinggen|--qiangyin|--nanlan|--tingdian|--yanan|--pingshi|--genzuo|--tairang|--jiaodun|--donggen|--beidun|--beipu|--xidun|--xiyi|--pingshi-still (views only)|--chengbo|--diaojie (timing only)] NEW_LABEL views|timing|keys|sky|first (profile for Qinggen, Qiangyin or Tairang, sky for Chengfang or Qinggen, first for Chengfang)|paint (Nanpu only)|opening (Chengbo only)'; exit 2; }
 # Pingshi reuses all Yanan cameras and key events, including the return visit.
 if [[ $still == true && $2 != views ]]; then echo "Use views with --pingshi-still"; exit 2; fi
 variant=$edition
 base="Saved/$variant/$1"
-if [[ $variant == Pingshi || $variant == Genzuo || $variant == Tairang || $variant == Jiaodun || $variant == Donggen || $variant == Beidun || $variant == Beipu || $variant == Xidun ]]; then edition=Yanan; fi
+if [[ $variant == Pingshi || $variant == Genzuo || $variant == Tairang || $variant == Jiaodun || $variant == Donggen || $variant == Beidun || $variant == Beipu || $variant == Xidun || $variant == Xiyi ]]; then edition=Yanan; fi
 bank=false
 if [[ $edition == Nanpu || $edition == Shijue || $edition == Suimo || $edition == Shenqing || $edition == Taixi || $edition == Nanjian || $edition == Shushao || $edition == Tuoliang || $edition == Lvmu || $edition == Langyi || $edition == Chengfang || $edition == Suigan || $edition == Genxi || $edition == Shigu || $edition == Bailuo || $edition == Qinggen || $edition == Qiangyin || $edition == Nanlan || $edition == Tingdian || $edition == Yanan ]]; then bank=true; fi
 if [[ $edition == Liying || $bank == true ]]; then base="$PWD/$base"; fi
@@ -79,10 +80,11 @@ if [[ $edition == Qinggen ]]; then seconds=236; fi
 if [[ $edition == Qiangyin ]]; then seconds=244; fi
 if [[ $edition == Nanlan || $edition == Tingdian || $edition == Yanan ]]; then seconds=252; fi
 if [[ $edition == Yanan ]]; then seconds=260; fi
-if [[ $variant == Tairang || $variant == Jiaodun || $variant == Donggen || $variant == Beidun || $variant == Beipu || $variant == Xidun ]]; then seconds=309; fi
+if [[ $variant == Tairang || $variant == Jiaodun || $variant == Donggen || $variant == Beidun || $variant == Beipu || $variant == Xidun || $variant == Xiyi ]]; then seconds=309; fi
 if [[ $variant == Beidun ]]; then seconds=326; fi
 if [[ $variant == Beipu ]]; then seconds=355; fi
 if [[ $variant == Xidun ]]; then seconds=380; fi
+if [[ $variant == Xiyi ]]; then seconds=405; fi
 case "$2" in
     opening) runs=(before after repeat); seconds=3 ;;
     timing|profile)
@@ -113,21 +115,23 @@ for run in "${runs[@]}"; do
     if [[ $edition == Nanlan ]]; then args+=(-JinCiOldTingdian); fi
     if [[ $edition == Tingdian ]]; then args+=(-JinCiOldYanan); fi
     if [[ $variant == Yanan ]]; then args+=(-JinCiOldPingshi); fi
-    if [[ $variant == Pingshi || $variant == Genzuo || $variant == Tairang || $variant == Jiaodun || $variant == Donggen || $variant == Beidun || $variant == Beipu || $variant == Xidun ]]; then args+=(-JinCiPingshiStudy); fi
+    if [[ $variant == Pingshi || $variant == Genzuo || $variant == Tairang || $variant == Jiaodun || $variant == Donggen || $variant == Beidun || $variant == Beipu || $variant == Xidun || $variant == Xiyi ]]; then args+=(-JinCiPingshiStudy); fi
     if [[ $variant == Pingshi ]]; then args+=(-JinCiOldGenzuo); fi
-    if [[ $variant == Genzuo || $variant == Tairang || $variant == Jiaodun || $variant == Donggen || $variant == Beidun || $variant == Beipu || $variant == Xidun ]]; then args+=(-JinCiGenzuoStudy); fi
+    if [[ $variant == Genzuo || $variant == Tairang || $variant == Jiaodun || $variant == Donggen || $variant == Beidun || $variant == Beipu || $variant == Xidun || $variant == Xiyi ]]; then args+=(-JinCiGenzuoStudy); fi
     if [[ $variant == Genzuo ]]; then args+=(-JinCiOldTairang); fi
     if [[ $variant == Tairang ]]; then args+=(-JinCiOldJiaodun); fi
     if [[ $variant == Jiaodun ]]; then args+=(-JinCiOldDonggen); fi
     if [[ $variant == Donggen ]]; then args+=(-JinCiOldBeidun); fi
     if [[ $variant == Beidun ]]; then args+=(-JinCiOldBeipu); fi
     if [[ $variant == Beipu ]]; then args+=(-JinCiOldXidun); fi
-    if [[ $variant == Xidun ]]; then args+=(-JinCiXidunStudy); fi
-    if [[ $variant == Beipu || $variant == Xidun ]]; then args+=(-JinCiBeipuStudy); fi
-    if [[ $variant == Beidun || $variant == Beipu || $variant == Xidun ]]; then args+=(-JinCiBeidunStudy); fi
-    if [[ $variant == Donggen || $variant == Beidun || $variant == Beipu || $variant == Xidun ]]; then args+=(-JinCiDonggenStudy); fi
-    if [[ $variant == Jiaodun || $variant == Donggen || $variant == Beidun || $variant == Beipu || $variant == Xidun ]]; then args+=(-JinCiJiaodunStudy); fi
-    if [[ $variant == Tairang || $variant == Jiaodun || $variant == Donggen || $variant == Beidun || $variant == Beipu || $variant == Xidun ]]; then args+=(-JinCiTairangStudy); fi
+    if [[ $variant == Xidun ]]; then args+=(-JinCiOldXiyi); fi
+    if [[ $variant == Xiyi ]]; then args+=(-JinCiXiyiStudy); fi
+    if [[ $variant == Xidun || $variant == Xiyi ]]; then args+=(-JinCiXidunStudy); fi
+    if [[ $variant == Beipu || $variant == Xidun || $variant == Xiyi ]]; then args+=(-JinCiBeipuStudy); fi
+    if [[ $variant == Beidun || $variant == Beipu || $variant == Xidun || $variant == Xiyi ]]; then args+=(-JinCiBeidunStudy); fi
+    if [[ $variant == Donggen || $variant == Beidun || $variant == Beipu || $variant == Xidun || $variant == Xiyi ]]; then args+=(-JinCiDonggenStudy); fi
+    if [[ $variant == Jiaodun || $variant == Donggen || $variant == Beidun || $variant == Beipu || $variant == Xidun || $variant == Xiyi ]]; then args+=(-JinCiJiaodunStudy); fi
+    if [[ $variant == Tairang || $variant == Jiaodun || $variant == Donggen || $variant == Beidun || $variant == Beipu || $variant == Xidun || $variant == Xiyi ]]; then args+=(-JinCiTairangStudy); fi
     if [[ $edition == Diaojie ]]; then
         args+=(-JinCiLuochaoStudy -JinCiDiaojieReview)
     elif [[ $edition == Chengbo ]]; then
@@ -186,7 +190,7 @@ for run in "${runs[@]}"; do
         if [[ $variant == Tairang || $variant == Jiaodun ]]; then frames=540; args+=(-JinCiTairangProfile); fi
         if [[ $variant == Donggen || $variant == Beidun ]]; then frames=430; args+=(-JinCiDonggenProfile); fi
         if [[ $variant == Beipu ]]; then frames=810; args+=(-JinCiBeipuProfile); fi
-        if [[ $variant == Xidun ]]; then frames=720; args+=(-JinCiXidunProfile); fi
+        if [[ $variant == Xidun || $variant == Xiyi ]]; then frames=720; args+=(-JinCiXidunProfile); fi
         if [[ $edition == Qiangyin ]]; then frames=6760; fi
         args+=(-JinCiGuitingTiming -JinCiGuitingSweep -RenderOffscreen -windowed -ResX=1280 -ResY=800
                -novsync "-ExecCmds=t.MaxFPS 0" "-csvCaptureFrames=$frames" -csvCompression=0)

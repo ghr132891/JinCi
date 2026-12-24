@@ -57,6 +57,23 @@ namespace JinCi::Xiyin
         return {Guosun::Direction(1.,0.,Yaw),VX>=60. || (X>=-3120. && VX>=-.01)};
     }
 
+    // Match the west lip prompt while the capsule is still supported
+    // inside the pool outline. The marked stair has its own guide.
+    inline int WestReturn(double X,double Y,double Z,double VX,double Yaw)
+    {
+        if (X< -3000. || VX<-.01) return -1;
+        const auto Cue=WestLip(X,Y,Z,VX,Yaw);
+        return Cue.Side<0 ? -1 : (Cue.Side+4)%8;
+    }
+
+    // Alert a fast runner before entering the short lift interaction span.
+    // The actual E prompt still comes exclusively from Nearby().
+    inline bool ApproachingLift(double DX,double DY,double Z,double VX,double VY)
+    {
+        return Z>=210. && Z<=310. && DX>=-165. && DX<=-40. && std::abs(DY)<580. &&
+            std::abs(DY)>160. && VY*DY<0. && std::abs(VY)>=360. && std::abs(VX)<60.;
+    }
+
     // Mirror only the bank eligibility, never the actual position or heading.
     inline double BankStation(double Y,bool South)
     {

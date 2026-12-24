@@ -84,10 +84,22 @@ int main()
             const auto side=JinCi::Guosun::Direction(1,0,yaw);
             const auto lip=WestLip(-2992.5,sign*2756,241,0,yaw);
             assert(lip.Side==side && lip.Retreat);
+            assert(WestReturn(-2992.5,sign*2756,241,0,yaw)==(side+4)%8);
+            assert(WestReturn(-2992.5,sign*2756,241,-120,yaw)==-1);
+            assert(WestReturn(-3001,sign*2756,241,90,yaw)==-1);
+            assert(WestReturn(-2992.5,sign*750,241,0,yaw)==-1);
+            assert(WestReturn(-2992.5,sign*2995,241,0,yaw)==-1);
             assert(!WestLip(-2992.5,sign*2756,241,-120,yaw).Retreat);
             assert(!WestLip(-3210,sign*910,242,0,yaw).Retreat);
             assert(WestLip(-3210,sign*910,242,80,yaw).Retreat);
         }
+        assert(ApproachingLift(-122,sign*400,242,0,-600*sign));
+        assert(!ApproachingLift(-122,sign*400,242,0,600*sign));
+        assert(!ApproachingLift(80,sign*400,242,0,-600*sign));
+        assert(!ApproachingLift(-180,sign*400,242,0,-600*sign));
+        assert(!ApproachingLift(-122,sign*400,242,0,-150*sign));
+        assert(!ApproachingLift(-122,sign*400,242,100,-600*sign));
+        assert(!ApproachingLift(-122,sign*580,242,0,-600*sign));
         assert(WestLip(-3250,sign*2310,242,90,0).Side==-1);
         assert(WestLip(-3040,sign*909,242,90,0).Side==-1);
         assert(WestLip(-2992,sign*2995,242,90,0).Side==-1);

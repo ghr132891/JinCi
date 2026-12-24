@@ -1528,7 +1528,7 @@ YINGBO_POND=QINGWU_POND.replace('M_QingwuPool','M_YingboPool')
 YINGBO=QINGWU.replace('M_Qingwu','M_Yingbo')
 
 
-def inspect_bank(log, *, huitan=None, split=False, travel=False, xilan=False, chuiman=False, wangchi=False, qingwu=False, shuihen=None, yingbo=False, shenqing=False, pingshi=False, jiaodun=False, beidun=False, beipu=False, xidun=False):
+def inspect_bank(log, *, huitan=None, split=False, travel=False, xilan=False, chuiman=False, wangchi=False, qingwu=False, shuihen=None, yingbo=False, shenqing=False, pingshi=False, jiaodun=False, beidun=False, beipu=False, xidun=False, xiyi=False):
     parts = re.findall(r"\bJC_(?:TINGYING|DILU|CHENGTING|YUZHAO) [^\r\n]*", log)
     shoreline=re.findall(r"\bJC_HUITAN [^\r\n]*",log)
     require(not shenqing or shuihen, "渗青需要岸墙水位材质")
@@ -1591,6 +1591,10 @@ def inspect_bank(log, *, huitan=None, split=False, travel=False, xilan=False, ch
         require('-JinCiOldBeipu' not in log,"北蒲版本不符")
         for i in (3,7):
             expected[i]=f"JC_FENAN mesh=SM_Beipu{i} wet=1 cast=1 collision=0"
+    if xiyi or "JC_XIYI pair=" in log:
+        require("-JinCiOldXiyi" not in log and "SM_Xidun0" in log and
+                re.findall(r"\bJC_XIYI pair=(\d+)", log)==["1"]*(len(parts)//4),
+                "西漪静水或脚步水材质缺失")
     if xidun or any('SM_Xidun' in row for row in tiles):
         require(rush and '-JinCiOldXidun' not in log,"西墩版本不符")
         bank=bank.replace("SM_Chuiman0","SM_Xidun0")
@@ -2022,7 +2026,7 @@ def main(*, scene_only=False, yinlin=False):
         inspect_canopies(name, log, jiebai=True, xingye=True)
         inspect_fan_range(name, log, travel=True, distant_only=name=="sneak")
         inspect_west(name,log,cezhi=True)
-        inspect_bank(log,huitan=True,split=True,travel=True,xilan=True,chuiman=True,wangchi=True,qingwu=True,shuihen=True,yingbo=True,shenqing=True,pingshi=True,jiaodun=True,beidun=True,beipu=True,xidun=True)
+        inspect_bank(log,huitan=True,split=True,travel=True,xilan=True,chuiman=True,wangchi=True,qingwu=True,shuihen=True,yingbo=True,shenqing=True,pingshi=True,jiaodun=True,beidun=True,beipu=True,xidun=True,xiyi=True)
         inspect_court_shadows(name,log,travel=True)
         inspect_grove(name,log,travel=True)
         inspect_outer_crowns(name,log,True,east=True,yinlin=yinlin,travel=True,cengbai=not yinlin)
@@ -2090,7 +2094,7 @@ def main(*, scene_only=False, yinlin=False):
     inspect_zhijin("proof",proof,hud=[0])
     inspect_yurun("proof",proof)
     inspect_west("proof",proof,cezhi=True)
-    inspect_bank(proof,huitan=True,split=True,travel=True,xilan=True,chuiman=True,wangchi=True,qingwu=True,shuihen=True,yingbo=True,shenqing=True,pingshi=True,jiaodun=True,beidun=True,beipu=True,xidun=True)
+    inspect_bank(proof,huitan=True,split=True,travel=True,xilan=True,chuiman=True,wangchi=True,qingwu=True,shuihen=True,yingbo=True,shenqing=True,pingshi=True,jiaodun=True,beidun=True,beipu=True,xidun=True,xiyi=True)
     inspect_zemai("proof",proof,arch=True,tracks=True)
     inspect_baijie("proof",proof)
     inspect_gongji("proof",proof)
