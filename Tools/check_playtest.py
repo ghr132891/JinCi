@@ -1813,7 +1813,7 @@ def inspect_qingdai(name,log, *, enabled=True, travel=False):
                 f"{name} 首次乘风前青带未显示")
 
 
-def inspect_fengsui(name,log, *, enabled=True, travel=False):
+def inspect_fengsui(name,log, *, enabled=True, travel=False, socket=False):
     expect=["JC_FENGSUI site=0 triangles=15816 collision=0 material=M_Fengsui",
             "JC_FENGSUI site=1 triangles=14976 collision=0 material=M_Fengsui",
             "JC_FENGSUI_REPLACED discs=6 arrows=10 path=3"]
@@ -1824,6 +1824,12 @@ def inspect_fengsui(name,log, *, enabled=True, travel=False):
                 f"{name} 风眼卷边或材质绑定异常")
         expect[:2]=["JC_FENGSUI site=0 triangles=21640 collision=0 material=M_Fengjin",
                     "JC_FENGSUI site=1 triangles=20800 collision=0 material=M_Fengjin"]
+    if socket or "JC_FENGZUO " in log:
+        require(enabled and "JC_FENGJIN site=" in log and "-JinCiOldFengzuo" not in log and
+                re.findall(r"\bJC_FENGZUO [^\r\n]+",log)==
+                ["JC_FENGZUO stones=16 keys=8 leaves=14 tris=5880 invalid=0"],
+                f"{name} 风眼石座、铜扣或叶脉异常")
+        expect[0]="JC_FENGSUI site=0 triangles=26680 collision=0 material=M_Fengjin"
     parts=re.findall(r"\bJC_FENGSUI(?:_REPLACED|_SKIP)? [^\r\n]+",log)
     require(parts==(expect if enabled else []),f"{name} 风眼装配、碰撞或白盒替换异常")
     if travel:
@@ -2032,7 +2038,7 @@ def main(*, scene_only=False, yinlin=False):
         inspect_outer_crowns(name,log,True,east=True,yinlin=yinlin,travel=True,cengbai=not yinlin)
         inspect_wake(name,log)
         inspect_yuanjie(name,log)
-        inspect_fengsui(name,log,travel=True)
+        inspect_fengsui(name,log,travel=True,socket=True)
         inspect_qingdai(name,log,travel=True)
         inspect_cenglu(name,log)
         inspect_yindeng(name,log)

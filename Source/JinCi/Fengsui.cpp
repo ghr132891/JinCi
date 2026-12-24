@@ -70,7 +70,96 @@ namespace WindEye
                 Put(P,Color,Kind,{P.X/150.,P.Y/150.});
             });
         }
-        void Dial(bool North,bool Hem=false)
+        // All heights are centimetres above the west landing. Stop short
+        // of the coping and keep the existing floor as the collision surface.
+        void WestSocket()
+        {
+            const FLinearColor Brass(.51f,.285f,.09f),Dark(.044f,.061f,.056f);
+            Band(150.8,4.,158.,4.25,Dark,0);
+            Band(158.,4.25,159.4,5.15,Brass,76);
+            Band(159.4,5.15,160.8,3.95,Dark,0);
+            Band(160.8,3.7,186.,3.7,Dark,0);
+            for (int I=0;I<16;++I)
+            {
+                const double A=Circle*(I+.5)/16.;
+                const double H=5.4+.21*FMath::Cos(3.57*I);
+                const float Value=.93f+.075f*FMath::Sin(7.97f*I);
+                const FLinearColor Stone=FLinearColor(.178f,.185f,.157f)*Value;
+                // Radial bevels, recessed joints and darker corners. Use one
+                // continuous world scale for the grain across the joint.
+                auto Course=[&](double R0,double Z0,double R1,double Z1,float Light)
+                {
+                    Grid(1,10,[&](double U,double V){
+                        const double R=FMath::Lerp(R0,R1,U);
+                        const double End=FMath::Min(V,1.-V);
+                        const double T=V<.1 ? V*.29 : V>.9 ? 1.-(1.-V)*.29 : .029+(V-.1)*.942/.8;
+                        const double Angle=A+(2.*T-1.)*(Circle/32.-.0026);
+                        const double Chamfer=End<.05 ? .87 : 0.;
+                        const auto P=Rad(Angle)*R+Up*(FMath::Lerp(Z0,Z1,U)-Chamfer);
+                        const float Tone=Light*float(1.-.26*Chamfer+.038*FMath::Sin(Angle*37.+I));
+                        Put(P,Stone*Tone,0,{P.X/94.,P.Y/94.});
+                    });
+                };
+                Course(160.6,3.22,162.,H,.71f);
+                Course(162.,H,182.,H-.23,1.f);
+                Course(182.,H-.23,186.,3.76,.79f);
+                Course(186.,3.76,186.4,-1.,.42f);
+                // Eight bronze keys with raised pins and small jade insets.
+                if ((I&1)==0)
+                {
+                    const FVector Along=Rad(A),Across=Rad(A+Circle*.25);
+                    Grid(6,4,[&](double U,double V){
+                        const double Side=2.*V-1.,Arch=FMath::Sin(UE_DOUBLE_PI*U);
+                        const auto P=Along*(159.7+22.*U)+Across*(Side*(2.6+2.3*Arch))
+                                    +Up*(H+.16+Arch*(1.24-.95*Side*Side));
+                        Put(P,Brass*float(.68+.38*(1.-Side*Side)),76,{P.X/65.,P.Y/65.});
+                    });
+                    Grid(3,10,[&](double U,double V){
+                        const double Rise=U*1.51;
+                        const auto P=Along*171.+Rad(Circle*V)*(2.85*FMath::Cos(Rise))
+                                    +Up*(H+1.08+1.52*FMath::Sin(Rise));
+                        Put(P,{.054f,.21f,.162f},126,{P.X/67.,P.Y/67.});
+                    });
+                }
+            }
+
+            // Keep the cast leaves inside the raised paving. The first
+            // pair clears the bevel before the path bends to the stair.
+            for (int I=0;I<7;++I)
+            {
+                const FVector Stem(-15.+16.*FMath::Sin(1.2*I),209.+33.*I,3.05);
+                const double Heading=-UE_DOUBLE_PI*.5+.14*FMath::Sin(I*1.86);
+                Grid(3,4,[&](double U,double V){
+                    const auto P=Stem+Rad(Heading)*(5.*U-4.)+
+                        Rad(Heading+Circle*.25)*((V-.5)*2.1)+Up*(.26+.58*FMath::Sin(UE_DOUBLE_PI*V));
+                    Put(P,Brass,76,{P.X/42.,P.Y/42.});
+                });
+                for (int Side:{-1,1})
+                {
+                    auto Fan=[&](double U,double V)
+                    {
+                        const double A=Heading+Side*(.38+.93*V+.045*FMath::Sin(3.*U+I));
+                        const double Reach=19.4+1.8*FMath::Sin(9.*V+I)+1.5*Side;
+                        const double Fold=FMath::Sin(UE_DOUBLE_PI*V);
+                        return Stem+Rad(A)*(1.25+U*Reach)+Up*(.58+.82*U+
+                            (2.1*Fold+.43*FMath::Cos(6.*UE_DOUBLE_PI*V))*FMath::Sin(2.72*U));
+                    };
+                    Grid(8,8,[&](double U,double V){
+                        const auto P=Fan(U,Side>0 ? V : 1.-V);
+                        const auto Dye=I%2 ? Brass : FLinearColor(.038f,.218f,.157f);
+                        Put(P,Dye*float(.57+.43*U),I%2 ? 76 : 112,{U,V});
+                    });
+                    for (double Mid:{.16,.5,.84})
+                        Grid(6,2,[&](double U,double V){
+                            const auto P=Fan(.14+.82*U,Mid+Side*.041*(2.*V-1.))+
+                                Up*(.11+.23*FMath::Sin(UE_DOUBLE_PI*V));
+                            Put(P,Brass,76,{U,V});
+                        });
+                }
+            }
+        }
+
+        void Dial(bool North,bool Hem=false,bool Socket=false)
         {
             const FLinearColor Ink(.032f,.046f,.045f),Patina(.066f,.151f,.127f),Gold(.58f,.304f,.077f);
             Band(154,1,151,4,Ink,0);
@@ -128,7 +217,7 @@ namespace WindEye
                 });
             }
             // A broken line of paired brass ginkgo leaves leads off the last stair.
-            if (!North) for(int32 I=0;I<7;++I)
+            if (!North && !Socket) for(int32 I=0;I<7;++I)
             {
                 const FVector Stem(-59.+18.*FMath::Sin(1.2*I),153.+42.*I,3.1);
                 for(int32 Side:{-1,1}) Grid(6,5,[&](double U,double V){
@@ -398,7 +487,26 @@ void ACourtRunner::InstallWindSigns(FVector SouthEye,FVector UpperEye)
     for(int32 I=0;I<2;++I)
     {
         WindEye::FWeave Geometry;
-        Geometry.Dial(I!=0,Hem);
+        const bool Socket=I==0 && Hem && JinCiGarden::Variant().Fengzuo;
+        Geometry.Dial(I!=0,Hem,Socket);
+        if (Socket)
+        {
+#if !UE_BUILD_SHIPPING
+            const int First=Geometry.S.ProcVertexBuffer.Num(),Start=Geometry.S.ProcIndexBuffer.Num();
+#endif
+            Geometry.WestSocket();
+#if !UE_BUILD_SHIPPING
+            int Bad=0;
+            for (int J=First;J<Geometry.S.ProcVertexBuffer.Num();++J)
+            {
+                const auto& V=Geometry.S.ProcVertexBuffer[J];
+                if (V.Position.ContainsNaN() || V.Normal.ContainsNaN() || V.Normal.IsNearlyZero() ||
+                    V.Tangent.TangentX.IsNearlyZero() || FMath::Abs(V.Position.X)>187. || V.Position.Z>8.3) ++Bad;
+            }
+            UE_LOG(LogTemp,Display,TEXT("JC_FENGZUO stones=16 keys=8 leaves=14 tris=%d invalid=%d"),
+                (Geometry.S.ProcIndexBuffer.Num()-Start)/3,Bad);
+#endif
+        }
         Geometry.Streamers(I!=0,Hem);
         auto* Sign=NewObject<UProceduralMeshComponent>(this);
         Sign->SetupAttachment(RootComponent);

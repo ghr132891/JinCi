@@ -40,6 +40,8 @@ class IndexTest(unittest.TestCase):
             ("第二渠墨痕", "M_YingquWater.uasset"), ("两渠间回中", "Shequ.h"),
             ("西池蒲草", "GardenLife.cpp"), ("西池绕灯", "Shequ.h"),
             ("圣母殿神像验收", "test_shilu.py"),
+            ("风盘铜扣", "Fengsui.cpp"),
+            ("侧向乘风", "fengzuo_check.py"),
             ("西岸转角水色", "xiyi.py"),
             ("西漪材质", "M_YingboPool.uasset"),
             ("风眼停步", "xiyi_check.py"),

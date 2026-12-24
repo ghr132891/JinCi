@@ -5,6 +5,28 @@
 int main()
 {
     using namespace JinCi::Xiyin;
+    for (int yaw=-180;yaw<180;++yaw)
+        for (double dx : {-460.,-400.,-320.,-240.,-200.})
+            for (double dy : {-135.,-70.,0.,70.,135.})
+            {
+                const auto side=SideLift(dx,dy,242,yaw);
+                if (std::hypot(dx,dy)<240.) assert(side==-1);
+                else
+                {
+                    assert(side>=0 && side<8);
+                    const auto a=(yaw+side*45.)*.017453292519943295;
+                    // One key can reach the lift. Check the closest point
+                    // on its forward ray, including diagonal camera yaws.
+                    const double t=-dx*std::cos(a)-dy*std::sin(a);
+                    assert(t>0 && std::hypot(dx+t*std::cos(a),dy+t*std::sin(a))<240.);
+                }
+            }
+    assert(SideLift(-400,135.1,242,0)==-1);
+    assert(SideLift(-461,0,242,0)==-1);
+    assert(SideLift(-239,0,242,0)==-1);
+    assert(SideLift(-400,0,311,0)==-1);
+    assert(SideLift(-400,0,209,0)==-1);
+    assert(SideLift(-400,0,242,-90)==2 && SideLift(-400,0,242,90)==6);
     assert(PoolCorner(2900,-2900,242,0,0,0).Side==-1);
     assert(PoolCorner(3200,-400,242,0,0,0).Side==-1);
     assert(PoolCorner(3200,-3200,990,0,0,0).Side==-1);

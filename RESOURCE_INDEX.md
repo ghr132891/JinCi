@@ -18,6 +18,8 @@
 | 莲摇 浮叶漂移 动态浮叶 叶片晃动 接触阴影 浮叶阴影 | 查南院浮叶运动、波相与接触阴影同步 | `Art/Surfaces.md#1.193 莲摇 · 浮叶与接触阴影` `Tools/lianyao_wave.py` `Tools/lianyao_import.py` | 内部 |
 | 睡莲 花苞 水线 莲隙 | 检查花茎、睡莲与水面的相交 | `Art/Surfaces.md#1.188 莲隙 · 南院睡莲水线` `Tools/lianxi_import.py` `Prep/UE59/test_lianxi.py` | 内部 |
 | 植被 植被层次 草叶 蒲草 花草 量泉池 | 分辨程序植被轮廓、密度和近景细节 | `Art/GardenLife.md#1.189 蒲纹 · 量泉池边的蒲草` `Source/JinCi/GardenLife.cpp` `Prep/UE59/test_garden.py` | 内部 |
+| 风座 西阶石座 风盘铜扣 银杏引路 | 检查西阶风眼的座石、铜扣、叶片、材质与碰撞 | `Art/Detail.md#1.348 风座 · 西阶石座与侧向乘风` `Source/JinCi/Fengsui.cpp` `Tools/check_playtest.py` | 内部 |
+| 侧向乘风 风座复测 | 复测普通右移与缓行左移、提前点按、乘风落地及帧耗 | `Tools/fengzuo_check.py` `Tools/guiting_study.sh` `Source/JinCi/Xiyin.h` | 内部 |
 | 西漪 西岸浅滩 西岸转角水色 | 区分浅水底色与倒影，检查转角亮块、接触阴影和退水 | `Art/Surfaces.md#1.347 西漪 · 西岸浅水与乘风路线` `Tools/xiyi.py` `Tools/yingbo_import.py` | 内部 |
 | 西漪材质 西岸浅水材质 | 复查静水和脚步波纹配对切换 | `Content/Xiyi/M_YingboPool.uasset` `Content/Xiyi/M_YingboWake.uasset` `Tools/check_playtest.py` | 内部 |
 | 风眼停步 西岸乘风路线 | 从西北与西南角沿岸跑到风眼，按 E 上南廊 | `Source/JinCi/Xiyin.h` `Tools/guiting_study.sh` `Tools/xiyi_check.py` | 内部 |

@@ -3393,7 +3393,8 @@ void ACourtRunner::GuitingRoute(float Dt)
     static const bool NorthProfile=FParse::Param(FCommandLine::Get(),TEXT("JinCiDonggenProfile"));
     static const bool ReedProfile=FParse::Param(FCommandLine::Get(),TEXT("JinCiBeipuProfile"));
     static const bool WestProfile=FParse::Param(FCommandLine::Get(),TEXT("JinCiXidunProfile"));
-    const int Raw=TestInput+++(WestProfile ? 10180 : ReedProfile ? 9370 : NorthProfile ? 8510 : EastProfile ? 7400 : 0);
+    static const bool SocketProfile=FParse::Param(FCommandLine::Get(),TEXT("JinCiFengzuoProfile"));
+    const int Raw=TestInput+++(SocketProfile ? 11700 : WestProfile ? 10180 : ReedProfile ? 9370 : NorthProfile ? 8510 : EastProfile ? 7400 : 0);
     // Replay the standard winch approach, then step towards each rail.
     static const bool BankStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiShenqingStudy"));
     const int Side=Margin && Sweep && Raw>=2860 && Raw<(BankStudy ? 3620 : 3240) ? (Raw-2860)/190 : -1;
@@ -4487,6 +4488,53 @@ void ACourtRunner::GuitingRoute(float Dt)
                 FString::Printf(TEXT("Guiting/Weir_%03d.png"),I),false,false);
         return;
     }
+    if (BankStudy && Margin && Sweep && Raw>=11700 && Raw<12180 &&
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiFengzuoStudy")))
+    {
+        const int I=Raw-11700,T=I<60 ? -1 : (I-60)%210;
+        const bool Slow=I>=270;
+        auto* View=CastChecked<APlayerController>(Controller);
+        if (I==0 || I==30 || !T)
+        {
+            ReturnToStart(true);
+            Sync();
+            if (auto* HUD=View->GetHUD()) HUD->bShowHUD=T>=0;
+            if (I==0) ArtCamera({-3545.,-1070.,311.},{-3340.,-942.,151.},56.);
+            else if (I==30) ArtCamera({-3405.,-408.,329.},{-3267.,-616.,152.},51.);
+            else
+            {
+                SetActorLocationAndRotation({-3610.,Slow ? -840. : -980.,245.},FRotator::ZeroRotator,
+                    false,nullptr,ETeleportType::TeleportPhysics);
+                GetCharacterMovement()->StopMovementImmediately();
+                View->SetViewTarget(this);
+                View->SetControlRotation(FRotator(-26.,0.,0.));
+            }
+        }
+        if (T>=0)
+        {
+            if (T && !InGust) Controls(*View,Dt);
+            if (T==15) View->SetControlRotation(FRotator(-26.,Slow ? 90. : -90.,0.));
+            auto Key=[&](FKey K,int From,int Until)
+            {
+                if (T==From || T==Until)
+                    View->InputKey(FInputKeyEventArgs::CreateSimulated(K,T==From ? IE_Pressed : IE_Released,T==From ? 1.f : 0.f));
+            };
+            Key(EKeys::E,10,11);
+            if (Slow) Key(EKeys::LeftControl,18,61);
+            Key(Slow ? EKeys::A : EKeys::D,22,Slow ? 52 : 36);
+            Key(EKeys::E,68,69);
+            const auto P=GetActorLocation();
+            UE_LOG(LogTemp,Display,TEXT("JC_FENGZUO_RUN step=%d x=%.2f y=%.2f z=%.2f yaw=%.1f wet=%.2f floor=%d lift=%d gust=%d quiet=%d goal=[%s] hint=[%s]"),
+                I,P.X,P.Y,P.Z,View->GetControlRotation().Yaw,Wet,int(GetCharacterMovement()->IsMovingOnGround()),
+                int(Nearby()==Action::Lift),int(InGust),int(Quiet),*Objective(),*Prompt());
+        }
+        if ((I==24 || I==54 || T==9 || T==19 || T==30 || T==45 || T==64 || T==92 || T==130 || T==188) &&
+            FParse::Param(FCommandLine::Get(),TEXT("JinCiNanpuViews")))
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                FString::Printf(TEXT("Guiting/Socket_%03d.png"),I),false,false);
+        return;
+    }
+    if (SocketProfile && Raw>=12180 && Raw<12220) return;
     if (EastProfile && Raw>=7940 && Raw<7980) return;
     if (NorthProfile && Raw>=8940 && Raw<8980) return;
     if (F>=End)
@@ -5393,6 +5441,11 @@ FString ACourtRunner::Objective() const
                     !WaterContact.Wading && !Shoes.Returning && Wet<=0)
                 {
                     const auto V=GetVelocity();
+                    if (JinCiGarden::Variant().Fengzuo && SilkGuide.IsValid())
+                    {
+                        const int Side=Xiyin::SideLift(P.X-Court::Wind.X,P.Y-Court::Wind.Y,P.Z,Yaw);
+                        if (Side>=0) return FString::Printf(TEXT("按 %s 靠近风盘，停步后乘风"),BankKeys[Side]);
+                    }
                     if (SilkGuide.IsValid() && Xiyin::ApproachingLift(P.X-Court::Wind.X,P.Y-Court::Wind.Y,P.Z,V.X,V.Y))
                         return TEXT("风眼将近  ·  看到 E 时停步乘风");
                     const int Back=Xiyin::WestReturn(P.X,P.Y,P.Z,V.X,Yaw);

@@ -74,6 +74,15 @@ namespace JinCi::Xiyin
             std::abs(DY)>160. && VY*DY<0. && std::abs(VY)>=360. && std::abs(VX)<60.;
     }
 
+    // West of the lower lift, the last approach is across the paving.
+    // Pick the nearest camera-relative key and leave readiness to Nearby().
+    inline int SideLift(double DX,double DY,double Z,double Yaw)
+    {
+        if (DX< -460. || DX> -200. || std::abs(DY)>135. ||
+            Z<210. || Z>310. || std::hypot(DX,DY)<240.) return -1;
+        return Guosun::Direction(-DX,-DY,Yaw);
+    }
+
     // Mirror only the bank eligibility, never the actual position or heading.
     inline double BankStation(double Y,bool South)
     {

@@ -1634,6 +1634,13 @@ class GardenTest(unittest.TestCase):
         hems=line(1,"JC_FENGJIN site=0 bound=1 invalid=0")+line(1,"JC_FENGJIN site=1 bound=1 invalid=0")
         modern=hems+route.replace('15816','21640').replace('14976','20800').replace('M_Fengsui','M_Fengjin')
         check.inspect_fengsui("modern",modern,travel=True)
+        socket=line(1,"JC_FENGZUO stones=16 keys=8 leaves=14 tris=5880 invalid=0")+modern.replace("21640","26680")
+        check.inspect_fengsui("socket",socket,travel=True,socket=True)
+        for bad in (modern, socket.replace("leaves=14","leaves=13"), socket.replace("keys=8","keys=7"),
+                    socket.replace("26680","21640"), socket.replace("invalid=0","invalid=1"),
+                    socket.replace("20800","26680"), socket+"-JinCiOldFengzuo"):
+            with self.assertRaisesRegex(ValueError,"风眼"):
+                check.inspect_fengsui("invalid",bad,travel=True,socket=True)
         for bad in (hems+route,modern.replace('bound=1','bound=0'),modern.replace('invalid=0','invalid=3'),
                     '-JinCiOldFengjin\n'+modern,modern.replace('21640','15816'),modern+hems):
             with self.assertRaisesRegex(ValueError,"风眼"):
