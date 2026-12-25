@@ -60,6 +60,15 @@ class Xiyin(unittest.TestCase):
         self.assertEqual(inspect_beiyin('shore',shore),220378)
         moss = 'JC_TAIXI beds=16 tris=4752 invalid=0\n'
         self.assertEqual(inspect_beiyin('south',shore+moss),225130)
+        leaves = 'JC_JIYE sites=12 fans=24 tips=72 tris=3504 gap=69.57 height=1.843 invalid=0\n'
+        self.assertEqual(inspect_beiyin('leaves',shore+moss+leaves),228634)
+        for fault in (leaves*2, leaves.replace('invalid=0','invalid=1'), leaves.replace('3504','3503'),
+                      leaves.replace('69.57','2.4'), leaves.replace('1.843','18.43'),
+                      leaves.replace('tips=72','tips=71'), leaves+'-JinCiOldJiye'):
+            with self.assertRaises(ValueError):
+                inspect_beiyin('leaves',shore+moss+fault)
+        with self.assertRaises(ValueError):
+            inspect_beiyin('leaves',shore+leaves)
         for fault in (moss*2, moss.replace('invalid=0','invalid=1'), moss.replace('4752','2700'),
                       moss.replace('16','15'), moss+'-JinCiOldTaixi'):
             with self.assertRaises(ValueError):

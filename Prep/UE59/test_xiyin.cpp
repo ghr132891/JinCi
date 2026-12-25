@@ -76,6 +76,22 @@ int main()
                 }
             }
     assert(SideLift(-400,135.1,242,0)==-1);
+    for (int yaw=-180;yaw<180;++yaw)
+        for (double dx : {-460.,-380.,-300.,-200.,-180.})
+            for (double dy : {-160.,-146.,-135.1,135.1,146.,160.})
+            {
+                const int key=SideLift(dx,dy,242,yaw,true);
+                if (std::hypot(dx,dy)<240.) { assert(key==-1); continue; }
+                assert(key>=0 && key<8);
+                const double angle=(yaw+key*45.)*.017453292519943295;
+                assert(dx*std::cos(angle)+dy*std::sin(angle)<0.);
+                assert(std::abs(dx*std::sin(angle)-dy*std::cos(angle))<190.);
+                if (yaw==0) assert(key==0);
+            }
+    assert(SideLift(-380,-160.1,242,0,true)==-1);
+    assert(SideLift(-380,-146,242,-90,true)==2);
+    assert(SideLift(-380,-146,242,90,true)==6);
+    assert(SideLift(-380,-146,180,0,true)==-1);
     assert(SideLift(-461,0,242,0)==-1);
     assert(SideLift(-239,0,242,0)==-1);
     assert(SideLift(-400,0,311,0)==-1);

@@ -159,6 +159,11 @@ private:
     TArray<TWeakObjectPtr<UPrimitiveComponent>> WindSigns;
     TWeakObjectPtr<class UMaterialInstanceDynamic> WindMetal[2];
     bool WindReady[2]={};
+    UPROPERTY(Transient)
+    TObjectPtr<UMaterialInstanceDynamic> WindNearSilk;
+    UPROPERTY(Transient)
+    TObjectPtr<UMaterialInstanceDynamic> WindFarSilk;
+    FVector WindFocus=FVector::ZeroVector;
     JinCi::Fengjin::Hold WindHold;
     TWeakObjectPtr<UPrimitiveComponent> SilkGuide;
     TWeakObjectPtr<UPrimitiveComponent> WindGrass;

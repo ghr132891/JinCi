@@ -17,6 +17,19 @@ class WindFinish(unittest.TestCase):
             self.assertIn(b'wave=sin(phase)', graph)
             self.assertIn(b'float cycle=frac(Data.x', graph)
 
+    def test_west_silk(self):
+        folder = ROOT / 'Content/Fengsui'
+        source = (folder / 'M_Fengjin.uasset').read_bytes()
+        sibling = (folder / 'M_Rangfeng.uasset').read_bytes()
+        for key in (b'WindTarget',b'Kind<.53 || Kind>.69',b'SHADOW_DEPTH_SHADER',b'float shoulder='):
+            self.assertTrue(key in sibling and key not in source,key)
+        for key in (b'LiftReady',b'(UV.y*2.-1.)*Delta.x',b'Ready*signal',b'trim*knot*coverage',
+                    b'wave=sin(phase)',b'float cycle=frac(Data.x'):
+            self.assertTrue(key in sibling and key in source,key)
+        bindings = (ROOT / 'Source/JinCi/Fengsui.cpp').read_text()
+        self.assertIn('/Game/Fengsui/M_Rangfeng.M_Rangfeng',bindings)
+        self.assertIn('Socket && JinCiGarden::Variant().Rangfeng',bindings)
+
     def test_binding(self):
         self.assertIn('+DirectoriesToAlwaysCook=(Path="/Game/Fengsui")',
                       (ROOT / 'Config/DefaultGame.ini').read_text().splitlines())

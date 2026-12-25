@@ -1054,7 +1054,11 @@ void ACourtRunner::BeginPlay()
                                     TEXT("/Game/Xiguang/SM_XiguangWalkways.SM_XiguangWalkways"),nullptr,LOAD_NoWarn) : nullptr;
                                 if (!Pavers)
                                     Pavers=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Jiaopu/SM_JiaopuWalkways.SM_JiaopuWalkways"),nullptr,LOAD_NoWarn);
-                                auto* BaseStone=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Jiaopu/SM_JiaopuStone.SM_JiaopuStone"),nullptr,LOAD_NoWarn);
+                                auto* BaseStone=JinCiGarden::Variant().Shouyan ?
+                                    LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Shouyan/SM_ShouyanStone.SM_ShouyanStone"),nullptr,LOAD_NoWarn) : nullptr;
+                                if (!BaseStone || BaseStone->GetStaticMaterials().Num()!=1 ||
+                                    BaseStone->GetMaterialIndex(TEXT("Limestone"))!=0)
+                                    BaseStone=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Jiaopu/SM_JiaopuStone.SM_JiaopuStone"),nullptr,LOAD_NoWarn);
                                 if (Pavers && BaseStone && BaseStone->GetStaticMaterials().Num()==1 &&
                                     BaseStone->GetMaterialIndex(TEXT("Limestone"))==0 &&
                                     Pavers->GetStaticMaterials().Num()==Trim->GetStaticMaterials().Num() &&
@@ -4736,6 +4740,133 @@ void ACourtRunner::GuitingRoute(float Dt)
                 FString::Printf(TEXT("Guiting/Bizhu_%03d.png"),T),false,false);
         return;
     }
+    // Cross the leaf drift with the real forward key, then launch at
+    // the first wind dial. The two close views follow the playable run.
+    if (AnboStudy && Raw>=12865 && Raw<13155 &&
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiJiyeStudy")))
+    {
+        const int T=Raw-12865;
+        auto* View=CastChecked<APlayerController>(Controller);
+        if (!T)
+        {
+            ReturnToStart(true);
+            Sync();
+            SetActorLocationAndRotation({-3650.,-1056.,245.},FRotator::ZeroRotator,
+                false,nullptr,ETeleportType::TeleportPhysics);
+            GetCharacterMovement()->StopMovementImmediately();
+            View->SetViewTarget(this);
+            View->SetControlRotation(FRotator(-32.,0.,0.));
+            if (auto* HUD=View->GetHUD()) HUD->bShowHUD=true;
+        }
+        if (T<220)
+        {
+            if (T && !InGust) Controls(*View,Dt);
+            auto Key=[&](FKey K,int From,int Until)
+            {
+                if (T==From || T==Until)
+                    View->InputKey(FInputKeyEventArgs::CreateSimulated(K,T==From ? IE_Pressed : IE_Released,T==From ? 1.f : 0.f));
+            };
+            Key(EKeys::W,18,51);
+            Key(EKeys::E,30,31);
+            Key(EKeys::E,79,80);
+            const auto P=GetActorLocation();
+            UE_LOG(LogTemp,Display,TEXT("JC_JIYE_WALK step=%d x=%.2f y=%.2f z=%.2f wet=%.2f floor=%d lift=%d gust=%d hint=[%s]"),
+                T,P.X,P.Y,P.Z,Wet,int(GetCharacterMovement()->IsMovingOnGround()),
+                int(Nearby()==Action::Lift),int(InGust),*Prompt());
+        }
+        if (T==220)
+        {
+            ReturnToStart(true);
+            Sync();
+            if (auto* HUD=View->GetHUD()) HUD->bShowHUD=false;
+            ArtCamera({-3595.,-1154.,212.},{-3446.,-1056.,151.},47.);
+        }
+        if (T==255) ArtCamera({-3130.,-1506.,218.},{-3250.,-1330.,153.},49.);
+        if (T==14 || T==37 || T==72 || T==205 || T==251 || T==285)
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                FString::Printf(TEXT("Guiting/Jiye_%03d.png"),T),false,false);
+        return;
+    }
+    // Turn in place at the waterline and back away from the same
+    // wind socket. Check that leaving the dial clears the action.
+    if (AnboStudy && Raw>=13155 && Raw<13345 &&
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiRangfengStudy")))
+    {
+        const int T=Raw-13155;
+        auto* View=CastChecked<APlayerController>(Controller);
+        if (!T)
+        {
+            ReturnToStart(true);
+            Sync();
+            SetActorLocationAndRotation({-3056.55,-1056.,245.},FRotator::ZeroRotator,
+                false,nullptr,ETeleportType::TeleportPhysics);
+            GetCharacterMovement()->StopMovementImmediately();
+            View->SetViewTarget(this);
+            if (auto* HUD=View->GetHUD()) HUD->bShowHUD=true;
+        }
+        else if (!InGust) Controls(*View,Dt);
+        const double Angle=T<90 ? FMath::Clamp(T-55,-35,35) : FMath::Max(0,125-T);
+        View->SetControlRotation(FRotator(-32.,Angle,0.));
+        auto Key=[&](FKey K,int From,int Until)
+        {
+            if (T==From || T==Until)
+                View->InputKey(FInputKeyEventArgs::CreateSimulated(K,T==From ? IE_Pressed : IE_Released,T==From ? 1.f : 0.f));
+        };
+        Key(EKeys::S,128,158);
+        Key(EKeys::E,170,171);
+        const auto P=GetActorLocation();
+        UE_LOG(LogTemp,Display,TEXT("JC_RANGFENG step=%d x=%.2f y=%.2f z=%.2f yaw=%.2f floor=%d lift=%d gust=%d light=%d focus=%.2f wet=%.2f hint=[%s]"),
+            T,P.X,P.Y,P.Z,Angle,int(GetCharacterMovement()->IsMovingOnGround()),int(Nearby()==Action::Lift),
+            int(InGust),int(WindReady[0]),WindFocus.Z,Wet,*Prompt());
+        if (T==17 || T==33 || T==45 || T==55 || T==65 || T==80 || T==105 || T==126 || T==144 || T==183)
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                FString::Printf(TEXT("Guiting/Rangfeng_%03d.png"),T),false,false);
+        return;
+    }
+    // Walk back from the end of the retreat without resetting the pawn.
+    // Hold the same shoreline framing while the winch exposes the return courses.
+    if (AnboStudy && Raw>=13345 && Raw<13695 &&
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiShouyanStudy")))
+    {
+        const int T=Raw-13345;
+        auto* View=CastChecked<APlayerController>(Controller);
+        if (T<190)
+        {
+            if (!InGust) Controls(*View,Dt);
+            auto Key=[&](FKey K,int From,int Until)
+            {
+                if (T==From || T==Until)
+                    View->InputKey(FInputKeyEventArgs::CreateSimulated(K,T==From ? IE_Pressed : IE_Released,T==From ? 1.f : 0.f));
+            };
+            Key(EKeys::W,5,27);
+            Key(EKeys::E,51,52);
+            const auto P=GetActorLocation();
+            UE_LOG(LogTemp,Display,TEXT("JC_SHOUYAN_WALK step=%d x=%.2f y=%.2f z=%.2f wet=%.2f floor=%d lift=%d gust=%d light=%d hint=[%s] goal=[%s]"),
+                T,P.X,P.Y,P.Z,Wet,int(GetCharacterMovement()->IsMovingOnGround()),
+                int(Nearby()==Action::Lift),int(InGust),int(WindReady[0]),*Prompt(),*Objective());
+        }
+        if (T==190)
+        {
+            ReturnToStart(true);
+            Apply(Progress,PondAction::SouthMechanism);
+            Sync();
+            if (auto* HUD=View->GetHUD()) HUD->bShowHUD=false;
+            ArtCamera({-2710.,-213.,206.},{-3008.,-465.,111.},56.);
+        }
+        if (T==230)
+        {
+            Apply(Progress,PondAction::NorthWinch);
+            Sync();
+        }
+        if (T==305) ArtCamera({-2710.,213.,206.},{-3008.,465.,111.},56.);
+        if (T>=190)
+            UE_LOG(LogTemp,Display,TEXT("JC_SHOUYAN_TIDE step=%d tide=%.3f phase=%d"),
+                T,FPondWake::Surface(Drain/Court::Duration),int(Progress.Phase));
+        if (T==9 || T==21 || T==44 || T==68 || T==177 || T==226 || T==244 || T==297 || T==341)
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                FString::Printf(TEXT("Guiting/Shouyan_%03d.png"),T),false,false);
+        return;
+    }
     if (EastProfile && Raw>=7940 && Raw<7980) return;
     if (NorthProfile && Raw>=8940 && Raw<8980) return;
     if (F>=End)
@@ -5653,7 +5784,8 @@ FString ACourtRunner::Objective() const
                     const auto V=GetVelocity();
                     if (JinCiGarden::Variant().Fengzuo && SilkGuide.IsValid())
                     {
-                        const int Side=Xiyin::SideLift(P.X-Court::Wind.X,P.Y-Court::Wind.Y,P.Z,Yaw);
+                        const int Side=Xiyin::SideLift(P.X-Court::Wind.X,P.Y-Court::Wind.Y,P.Z,Yaw,
+                            JinCiGarden::Variant().Shouyan);
                         if (Side>=0) return FString::Printf(TEXT("按 %s 靠近风盘，停步后乘风"),BankKeys[Side]);
                     }
                     if (SilkGuide.IsValid() && Xiyin::ApproachingLift(P.X-Court::Wind.X,P.Y-Court::Wind.Y,P.Z,V.X,V.Y))
@@ -5926,6 +6058,35 @@ void ACourtRunner::UpdatePieces()
             if (Sign->IsVisible()!=Show) Sign->SetVisibility(Show);
             if (auto* Metal=WindMetal[I].Get())
             {
+                // Keep the original opaque draw outside the west dial. Hysteresis
+                // prevents mesh state changes when walking along the boundary.
+                if (!I && WindNearSilk && WindFarSilk)
+                {
+                    const auto Footing=GetActorLocation();
+                    const bool WasNear=Metal==WindNearSilk.Get();
+                    const double Range=WasNear ? 675. : 575.;
+                    const bool Near=Show && FVector::DistSquared2D(Footing,Court::Wind)<Range*Range &&
+                        Footing.Z>100. && Footing.Z<840.;
+                    if (Near!=WasNear)
+                    {
+                        Metal=Near ? WindNearSilk.Get() : WindFarSilk.Get();
+                        WindMetal[I]=Metal;
+                        Metal->SetScalarParameterValue(TEXT("LiftReady"),WindReady[I] ? 1.f : 0.f);
+                        Sign->SetMaterial(0,Metal);
+#if !UE_BUILD_SHIPPING
+                        if (Capturing || FParse::Param(FCommandLine::Get(),TEXT("JinCiRangfengStudy")))
+                            UE_LOG(LogTemp,Display,TEXT("JC_RANGFENG_SWITCH near=%d bound=%d"),
+                                int(Near),int(Sign->GetMaterial(0)==Metal));
+#endif
+                    }
+                    if (!Near) WindFocus=FVector::ZeroVector;
+                    else if (!WindFocus.Equals(Footing,.05))
+                    {
+                        WindFocus=Footing;
+                        Metal->SetVectorParameterValue(TEXT("WindTarget"),
+                            FLinearColor(Footing.X,Footing.Y,Footing.Z,0.f));
+                    }
+                }
                 const bool Eligible=Show && FVector::DistSquared2D(GetActorLocation(),I ? Court::Vent : Court::Wind)<240.*240. &&
                     Nearby()==(I ? Action::Up : Action::Lift);
                 if (Eligible!=WindReady[I])

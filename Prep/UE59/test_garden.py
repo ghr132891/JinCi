@@ -1059,6 +1059,11 @@ class GardenTest(unittest.TestCase):
         check.inspect_baijie("paired",pair,jiaopu=True)
         apron=pair.replace("SM_JiaopuWalkways","SM_XiguangWalkways")
         check.inspect_baijie("landing",apron,xiguang=True)
+        end=apron.replace("SM_JiaopuStone","SM_ShouyanStone")
+        check.inspect_baijie("return stones",end,xiguang=True)
+        for bad in (end+"-JinCiOldShouyan",end.replace("SM_XiguangWalkways","SM_JiaopuWalkways")):
+            with self.assertRaisesRegex(ValueError,"收沿"):
+                check.inspect_baijie("wrong stone",bad)
         for bad in (pair,apron+"-JinCiOldXiguang",apron+walk,apron.replace("aligned=100","aligned=99")):
             with self.assertRaises(ValueError):
                 check.inspect_baijie("wrong landing",bad,xiguang=True)

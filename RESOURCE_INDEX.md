@@ -18,6 +18,12 @@
 | 莲摇 浮叶漂移 动态浮叶 叶片晃动 接触阴影 浮叶阴影 | 查南院浮叶运动、波相与接触阴影同步 | `Art/Surfaces.md#1.193 莲摇 · 浮叶与接触阴影` `Tools/lianyao_wave.py` `Tools/lianyao_import.py` | 内部 |
 | 睡莲 花苞 水线 莲隙 | 检查花茎、睡莲与水面的相交 | `Art/Surfaces.md#1.188 莲隙 · 南院睡莲水线` `Tools/lianxi_import.py` `Prep/UE59/test_lianxi.py` | 内部 |
 | 植被 植被层次 草叶 蒲草 花草 量泉池 | 分辨程序植被轮廓、密度和近景细节 | `Art/GardenLife.md#1.189 蒲纹 · 量泉池边的蒲草` `Source/JinCi/GardenLife.cpp` `Prep/UE59/test_garden.py` | 内部 |
+| 收沿 西阶岸石 西阶支撑 | 核对西阶两侧的压顶石、内衬和靠近风盘的引导 | `Art/Surfaces.md#1.358 收沿 · 西阶岸石与再次乘风` `Tools/shouyan.py` `Content/Shouyan/SM_ShouyanStone.uasset` | 内部 |
+| 收沿复测 风盘再次乘风 | 按 S 离开后按 W 返回，再次乘风和绞盘退水对照 | `Tools/shouyan_check.py` `Source/JinCi/Xiyin.h` `Prep/UE59/test_xiyin.cpp` | 内部 |
+| 让风 风盘飘带遮挡 | 对照临水转身时角色头肩与飘带的位置、原材质和近景遮罩 | `Art/Detail.md#1.357 让风 · 风盘飘带与临水视线` `Tools/rangfeng_import.py` `Source/JinCi/Fengsui.cpp` | 内部 |
+| 让风复测 风盘后退交互 | 检查转身、退离盘沿、提示熄灭与范围外按键 | `Tools/guiting_study.sh` `Tools/rangfeng_check.py` `Source/JinCi/Court.cpp` | 内部 |
+| 积叶 风盘落叶 银杏叶柄 | 对照献殿前石道、临水铺石的接地高度与铜叶净空 | `Art/Detail.md#1.356 积叶 · 石道和风盘边的落叶` `Source/JinCi/GardenLife.cpp` `Tools/check_playtest.py` | 内部 |
+| 积叶复测 风盘正向乘风 | 实测直行穿过落叶、提前交互、临水停步、乘风落地及横移对照 | `Tools/guiting_study.sh` `Tools/jiye_check.py` `Source/JinCi/Court.cpp` | 内部 |
 | 避柱 献殿南柱 风盘视线 | 核对西阶风盘前转身、柱脚遮挡和弹簧臂长度 | `Art/Detail.md#1.355 避柱 · 献殿南柱与风盘视线` `Source/JinCi/Rangzhu.h` `Source/JinCi/Court.cpp` | 内部 |
 | 避柱复测 风盘转身联测 | 核对转身连续性、乘风和过桥输入及风盘两侧帧耗 | `Tools/guiting_study.sh` `Tools/bizhu_check.py` `Prep/UE59/test_rangzhu.cpp` | 内部 |
 | 岸波 风盘回波 石沿退水 水面反射 | 生成两段西岸临水石沿的回波和反光，检查静水和脚步涟漪材质 | `Art/Surfaces.md#1.354 岸波 · 西阶两段水线` `Tools/anbo.py` `Tools/yingbo_import.py` | 内部 |

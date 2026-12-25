@@ -588,8 +588,21 @@ def inspect_chengjie(name, text, *, court=True):
     return base + int(tris)
 
 
+def wind_litter(text):
+    if 'JC_JIYE ' not in text:
+        return 0
+    rows=re.findall(r'JC_JIYE sites=12 fans=24 tips=72 tris=3504 gap=([\d.]+) height=([\d.]+) invalid=0\s*$',
+                    text,re.M)
+    require(len(rows)==text.count('JC_JIYE ')==1 and '-JinCiOldJiye' not in text and
+            'JC_TAIXI beds=16 tris=4752 invalid=0' in text and
+            69.4<float(rows[0][0])<69.8 and 1.80<float(rows[0][1])<1.90,'风盘落叶高度、间距或网格异常')
+    return 3504
+
+
 def inspect_beiyin(name, text, *, court=True):
     base = inspect_chengjie(name, text, court=court)
+    leaves = wind_litter(text)
+    require(not leaves or (court and 'JC_BEIYIN ' in text),'风盘落叶缺少庭院地表')
     ferns = text.count('JC_JIEJUE ')
     if ferns:
         require(court and ferns == 1 and 'JC_BEIYIN ' in text and 'JC_QITAI ' in text and
@@ -616,7 +629,7 @@ def inspect_beiyin(name, text, *, court=True):
     if moss:
         require(seams == 1 and moss == 1 and '-JinCiOldTaixi' not in text and
                 'JC_TAIXI beds=16 tris=4752 invalid=0' in text, f'{name} 南岸石缝苔垫异常')
-    return base + int(tris) + 8638 * ferns + 11700 * seams + 4752 * moss
+    return base + int(tris) + 8638 * ferns + 11700 * seams + 4752 * moss + leaves
 
 
 def inspect_garden(name, text, expected, *, old_tree=False, old_garden=False, old_shrubs=False,
@@ -1782,9 +1795,12 @@ def inspect_baijie(name, log, *, enabled=True, jiaopu=False, xiguang=None):
         xiguang='JC_JIAOPU walk=SM_XiguangWalkways ' in log
     if jiaopu or pair or xiguang:
         walk='Xiguang' if xiguang else 'Jiaopu'
+        stone='Shouyan' if 'JC_JIAOPU stone=SM_ShouyanStone ' in log else 'Jiaopu'
+        require(stone!='Shouyan' or (xiguang and '-JinCiOldShouyan' not in log),
+                f"{name} 收沿石台与西阶不配套")
         require(not xiguang or '-JinCiOldXiguang' not in log,f"{name} 西阶对照组混用")
         require(enabled and '-JinCiOldJiaopu' not in log and pair==[
-            "JC_JIAOPU stone=SM_JiaopuStone collision=0",
+            f"JC_JIAOPU stone=SM_{stone}Stone collision=0",
             f"JC_JIAOPU walk=SM_{walk}Walkways collision=0 aligned=100"],
             f"{name} 角铺石台与步道不成对或碰撞异常")
 

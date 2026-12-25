@@ -6,7 +6,7 @@ import re
 from PIL import Image
 import numpy as np
 
-from check_playtest import require
+from check_playtest import require,wind_litter
 from shenqing_check import BANK, DECK, FLIGHT, FROTH, RAIL, TURN, keys as approach, wall
 from suimo_check import timing
 
@@ -19,7 +19,7 @@ def plants(log,old):
     require('-JinCiTaixiStudy' in log and ('-JinCiOldTaixi' in log)==old,'edition')
     require(re.findall(r'JC_TAIXI beds=(\d+) tris=(\d+) invalid=(\d+)',log)==
             ([] if old else [('16','4752','0')]),'coping geometry')
-    count=220378 if old else 225130
+    count=220378 if old else 225130+wind_litter(log)
     require(log.count(f'JC_GARDEN_ZONE zone=court batches=8 triangles={count} ready=1')==1,
             'court geometry')
 

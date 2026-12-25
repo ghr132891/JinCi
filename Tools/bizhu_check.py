@@ -70,11 +70,11 @@ def passage(base):
             require(scene<300,'camera outside the corner '+name)
 
 
-def profile(base):
+def profile(base,*,check=edition,compare_turn=True):
     reference=None
     for name in ('Base01','New02','New03','Base04'):
         log=(base/(name+'.log')).read_text(errors='replace')
-        edition(log,name.startswith('Base'))
+        check(log,name.startswith('Base'))
         water.check_pair(log,False)
         water.landing.socket.edition(log,False)
         require('-JinCiFengzuoProfile' in log and 'Tracing Screenshot' not in log and
@@ -93,7 +93,7 @@ def profile(base):
         print(name,'view',offset[70:74].round(2))
         require(offset[16:60].max()<.25 and offset[80:477].max()<.25,
                 'unexpected framing on the other approach or flight')
-        if name.startswith('New'):
+        if compare_turn and name.startswith('New'):
             require((offset[69:75]>100.).all() and (offset[69:75]<150.).all(),
                     'post not cleared in play')
         else:

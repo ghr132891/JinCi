@@ -2,6 +2,16 @@
 
 打开 `/Game/Maps/L_JinCi_Surface`。在内容浏览器的 `Courtyard` 下查看 Geometry、Materials、Textures。材质和贴图均已存入 UE 资源包，试玩不需要 Blender、Python 或 Saved 中的缓存。原始白盒、第一版建筑地图和展示用 .blend 与 .glb 保持原样。
 
+## 1.358 收沿 · 西阶岸石与再次乘风
+
+在精细地图 `L_JinCi_Detail` 的西阶面向鱼沼，沿岸走到风盘附近再退回石道。原来两边的压顶石宽 81 厘米，下面的石块宽 50 厘米，靠岸一侧悬出 34.5 厘米。新模型在原位置分三层砌石，下面两层向岸内延伸到距压顶后缘 2.5 厘米。每层两块，横缝错开。两块内衬挡住退水后石缝里的透光。新石角有斜切面，靠近水线的立面压暗。保留朝水的 3.5 厘米石沿以支撑蒲草。尺寸依据场内踏步、铺石和草根位置确定，属于游戏场景调整。
+
+`Tools/chengfang_stone.py` 使用原始庭院副本，先执行角铺的筛选，再由 `Tools/shouyan.py` 仅替换两侧的六个旧石块。核对其余面的顶点、法线、颜色和 UV。石台从 17,880 增至 18,552 个三角面，仍用原来的石灰岩材质和场内碰撞。使用 Blender 5.2.2 执行 `blender -b --factory-startup Art/JinCi_Detail.blend --python-exit-code 1 -P Tools/chengfang_stone.py -- --shouyan`。输出到未占用的 `Saved/Shouyan/mesh`。用 UE 5.9 的 Python 命令行运行 `Tools/jiaopu_import.py`，首次加 `-JinCiShouyanApply`，重启加 `-JinCiShouyanCheck` 核对。资产缺失时保留角铺石台，开发构建使用 `-JinCiOldShouyan` 同时对照石台和引导。
+
+在风盘西侧沿石道按 S 退离，松开后按 W 走回。原方向提示只覆盖距风盘横向 135 厘米内的区域，临水停步路线偏离 146 厘米。新增引导延伸到 160 厘米，在同一个方向键能安全进入圆内时保持该按键，镜头转向后根据朝向调整。E 提示和乘风仍由实际交互判定控制。
+
+运行 `bash Tools/guiting_study.sh --shouyan Bank01 landing` 后，用装有 NumPy 和 Pillow 的 Python 执行 `python3 -B Tools/shouyan_check.py Saved/Shouyan/Bank01 landing`。72 个机位含退离后不重置角色的往返路线和两侧岸石退水对照。两条命令一起改用新批次名和 `keys` 或 `profile`，分别复测键鼠路线和两侧接近、飞行帧耗。
+
 ## 1.354 岸波 · 西阶两段水线
 
 在精细地图 `L_JinCi_Detail` 从西阶风盘面向鱼沼，看蒲叶下方的倒影和临水石沿。南侧下阶与外层岸石前后相差约 20.6 厘米。回波按两段岸线计算，入射波和反射波沿石岸同向移动，垂直岸线的速度相反。贴石处保留暗部，向池心逐渐恢复原有波面。水面世界高度从 122 降到 60 厘米之间时，新增反光和波纹逐渐淡出。浮叶和远景降低细波强度。

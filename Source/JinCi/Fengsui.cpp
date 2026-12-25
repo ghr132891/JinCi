@@ -521,6 +521,18 @@ void ACourtRunner::InstallWindSigns(FVector SouthEye,FVector UpperEye)
         Sign->SetAffectDistanceFieldLighting(false);
         Sign->SetCastShadow(!PerformanceMode);
         if (Hem) WindMetal[I]=UMaterialInstanceDynamic::Create(Finish,this);
+        if (Socket && JinCiGarden::Variant().Rangfeng && WindMetal[I].IsValid())
+        {
+            if (auto* Silk=LoadObject<UMaterialInterface>(nullptr,
+                TEXT("/Game/Fengsui/M_Rangfeng.M_Rangfeng"),nullptr,LOAD_NoWarn))
+            {
+                WindNearSilk=UMaterialInstanceDynamic::Create(Silk,this);
+                WindFarSilk=WindMetal[I].Get();
+                if (WindNearSilk)
+                    UE_LOG(LogTemp,Display,TEXT("JC_RANGFENG_FINISH near=%s far=%s"),
+                        *Silk->GetName(),*Finish->GetName());
+            }
+        }
         Sign->SetMaterial(0,WindMetal[I].IsValid() ? WindMetal[I].Get() : Finish);
         Sign->SetProcMeshSection(0,Geometry.S);
 #if !UE_BUILD_SHIPPING

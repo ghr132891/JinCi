@@ -103,10 +103,19 @@ namespace JinCi::Xiyin
 
     // West of the lower lift, the last approach is across the paving.
     // Pick the nearest camera-relative key and leave readiness to Nearby().
-    inline int SideLift(double DX,double DY,double Z,double Yaw)
+    inline int SideLift(double DX,double DY,double Z,double Yaw,bool ReturnLane=false)
     {
-        if (DX< -460. || DX> -200. || std::abs(DY)>135. ||
+        if (DX< -460. || DX>(ReturnLane ? -170. : -200.) ||
+            std::abs(DY)>(ReturnLane ? 160. : 135.) ||
             Z<210. || Z>310. || std::hypot(DX,DY)<240.) return -1;
+        // At the edge of the lane, keep the across-paving key until E
+        // takes over if this ray passes well inside the interaction disk.
+        if (ReturnLane && std::abs(DY)>135.)
+        {
+            const int Key=Guosun::Direction(1.,0.,Yaw);
+            const double Angle=(Yaw+45.*Key)*.017453292519943295;
+            if (std::abs(DX*std::sin(Angle)-DY*std::cos(Angle))<180.) return Key;
+        }
         return Guosun::Direction(-DX,-DY,Yaw);
     }
 

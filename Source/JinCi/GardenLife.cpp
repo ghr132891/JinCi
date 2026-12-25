@@ -2023,7 +2023,7 @@ namespace JinCiGarden
 
         // Dry leaves lie below the moving foliage. Build the stem and blade
         // from their original anchor, without advancing the planting stream.
-        void Fallen(FVector P,FVector D,double Width,FLinearColor C,double SurfaceZ=0.)
+        void Fallen(FVector P,FVector D,double Width,FLinearColor C,double SurfaceZ=0.,double Fold=1.)
         {
             auto& Out=Layer[Ground];
             ++Out.Litter;
@@ -2048,14 +2048,14 @@ namespace JinCiGarden
             {
                 const double T=I/6.;
                 const double Sweep=4.*T*(1.-T);
-                const double Arch=W*(.13+.049*Roll);
+                const double Arch=W*(.13+.049*Roll)*Fold;
                 const FVector Mid=Base+D*T+S*(W*.27*Twist*Sweep)+Up*(Arch*Sweep);
                 const FVector Axis=D+(S*(W*.27*Twist)+Up*Arch)*(4.-8.*T);
                 const double Breadth=W*Sweep*(1.31-.82*T);
                 for (int32 J=-1;J<=1;++J)
                 {
                     const double Veer=J*.116*FMath::Sin(I*1.59+Phase);
-                    const double Curl=J ? .035+.18*FMath::Square(.63*J+Twist*(T-.22))+.066*Roll : .04;
+                    const double Curl=J ? Fold*(.035+.18*FMath::Square(.63*J+Twist*(T-.22))+.066*Roll) : .04;
                     const FVector Q=Mid+S*(J*Breadth*(1.+Veer))+Up*(Breadth*Curl);
                     const FVector Normal=FVector::CrossProduct(Axis,S+Up*(J*Curl*1.54)).GetSafeNormal();
                     const auto Tint=J ? Dry*float(.77+Veer+J*.089) : Dry*FLinearColor(1.31f,1.39f,1.1f);
@@ -2073,7 +2073,7 @@ namespace JinCiGarden
         }
 
         // Share the same fan profile, veins, petiole and notch on stone and water.
-        static void GinkgoFan(FBatch& Out,FRandomStream& Scatter,const FVector& P,bool Bank,int32 WetSlot=INDEX_NONE)
+        static void GinkgoFan(FBatch& Out,FRandomStream& Scatter,const FVector& P,bool Bank,int32 WetSlot=INDEX_NONE,double SurfaceZ=0.)
         {
             auto Sample=[&](double Lo,double Hi){ return Lo+(Hi-Lo)*Scatter.FRand(); };
             constexpr uint32 Colours[]={0xFFCE49,0xEEAA2E,0xE18A20,0xFFD958,0xCB8C30,0xA76922,0xC6B142};
@@ -2088,7 +2088,7 @@ namespace JinCiGarden
             const double Lift=Sample(.033,.156)*(Wet ? .46 : 1.),Cleft=Sample(.50,.86);
             const auto Base=Dye(Colours[Scatter.RandHelper(UE_ARRAY_COUNT(Colours))])*
                 float(Sample(.73,1.27)*(Bank ? .78 : 1.));
-            const FVector Stem=P-D*Sample(2.8,5.6)+S*(Tilt*.66)+Up*(.032-P.Z);
+            const FVector Stem=P-D*Sample(2.8,5.6)+S*(Tilt*.66)+Up*(SurfaceZ+.032-P.Z);
             const int32 K=Out.Vertex(Stem-S*.063,Up,Base*.41f);
             Out.Vertex(Stem+S*.063,Up,Base*.47f);
             Out.Vertex(P+D*.18+S*.108,Up,Base*.77f);
@@ -2105,7 +2105,8 @@ namespace JinCiGarden
                     (1.-.23*U*U+.07*U*Tilt)*Sample(.943,1.039);
                 // One rib rests on the stone. The opposite side rolls up.
                 const double Bend=U+.75*Tilt;
-                const double Curl=Lift*FMath::Square(Bend)*(J%2 ? 1.14 : .91);
+                const double Curl=Lift*FMath::Square(Bend)*(J%2 ? 1.14 : .91)*
+                        (SurfaceZ>0. ? 1.62 : 1.);
                 for (int32 Ring=0;Ring<2;++Ring)
                 {
                     const double T=Ring ? Radius : .38;
@@ -2880,6 +2881,147 @@ namespace JinCiGarden
 
         // Joints of course zero in tingying_shore._wall(side=3). The fixed
         // coping is 43-46 cm deep, with a bevel under the top at Z=150.
+        // Five raised ribs follow the two actual arcs of the fan.
+        static void DryVeins(FBatch& Batch,int32 First)
+        {
+            const auto& V=Batch.Section.ProcVertexBuffer;
+            const auto Gold=Dye(0xE8BF69);
+            for (int J:{2,5,7,11,14})
+            {
+                const int32 Inner=First+5+2*J;
+                const FVector Root=V[First+4].Position;
+                const FVector Mid=V[Inner].Position,Tip=V[Inner+1].Position;
+                const FVector Across=Side(Tip-Root).GetSafeNormal();
+                const int32 Start=V.Num();
+                for (int I=0;I<3;++I)
+                {
+                    const FVector Centre=I==0 ? FMath::Lerp(Root,Mid,.34) :
+                        I==1 ? Mid : FMath::Lerp(Mid,Tip,.85);
+                    const FVector N=V[I ? Inner+I-1 : First+4].Normal;
+                    const FVector Span=Across*(I==1 ? .075 : .038);
+                    const auto Tint=Gold*(I==2 ? .64f : .91f);
+                    Batch.Vertex(Centre-Span+N*.036,N,Tint);
+                    Batch.Vertex(Centre+Span+N*.036,N,Tint);
+                }
+                Batch.Quad(Start,Start+2,Start+3,Start+1);
+                Batch.Quad(Start+2,Start+4,Start+5,Start+3);
+            }
+        }
+
+        // Loose leaves gather against the terrace foot and the lip of the
+        // raised shore paving. Leave the bronze route and the dial exposed.
+        void WindLitter()
+        {
+            auto& Batch=Layer[Ground];
+            FRandomStream Stream(93516);
+            auto Sample=[&](double Lo,double Hi){ return Lo+(Hi-Lo)*Stream.FRand(); };
+            struct FDrift { double X,Y,Heading,Span; };
+            constexpr FDrift Sites[]={
+                {-3705.,-907.,-.24,1.18},{-3688.,-1071.,-.76,1.56},
+                {-3532.,-625.,.49,.84},{-3460.,-697.,-1.24,1.12},
+                {-3446.,-1056.,-.97,.91},{-3525.,-1264.,-1.42,1.77},
+                {-3636.,-1373.,-.37,1.31},{-3638.,-1695.,-.62,1.72},
+                {-3108.,-592.,-1.48,1.21},{-3108.,-1189.,-1.38,.95},
+                {-3234.,-1318.,-1.58,1.15},{-3228.,-1555.,-1.46,1.82}};
+            constexpr double Trail[][6]={{-32.,-6.,-11.,7.,25.,32.},{-31.,-21.,-13.,2.,9.,43.},{-32.,-9.,0.,6.,17.,28.}};
+            constexpr double SideStep[][6]={{-7.,7.,-15.,13.,-8.,-3.},{2.,-14.,9.,-8.,4.,15.},{3.,-10.,-18.,0.,17.,-7.}};
+            constexpr uint32 Dyes[]={0x92602D,0xAC793D,0x937747,0x805630,0x917C3A};
+#if !UE_BUILD_SHIPPING
+            int32 Bad=0,Fans=0,Tips=0;
+            double MinGap=1.e6,Height=0.;
+            const int32 Index=Batch.Section.ProcIndexBuffer.Num();
+#endif
+            for (int32 SiteId=0;SiteId<UE_ARRAY_COUNT(Sites);++SiteId)
+            {
+                const auto& Site=Sites[SiteId];
+                const int Pattern=SiteId%3;
+                const bool Raised=Site.X> -3300.;
+                const double Surface=Raised ? 153. : 150.;
+                const FVector Centre(Site.X,Site.Y,Surface+.12);
+                const FVector D=Rad(Site.Heading);
+                for (int32 I=0;I<6;++I)
+                {
+                    const double T=Trail[Pattern][I]*Site.Span+Sample(-3.,3.);
+                    const double Lateral=SideStep[Pattern][I]+Sample(-5.,5.);
+                    const FVector Root=Centre+D*T+Side(D)*Lateral;
+                    const int32 Start=Batch.Section.ProcVertexBuffer.Num();
+                    if (I==1 || I==4)
+                    {
+                        GinkgoFan(Batch,Stream,Root,false,INDEX_NONE,Surface);
+                        DryVeins(Batch,Start);
+                    }
+                    else
+                    {
+                        const FVector Axis=Rad(Site.Heading+Sample(-1.42,1.42));
+                        const double Length=Sample(7.,14.);
+                        const double Width=Sample(1.1,3.2);
+                        Fallen(Root,Axis*Length,Width,Dye(Dyes[Stream.RandHelper(UE_ARRAY_COUNT(Dyes))]),Surface,1.82);
+                    }
+#if !UE_BUILD_SHIPPING
+                    const auto& Points=Batch.Section.ProcVertexBuffer;
+                    const bool Fan=I==1 || I==4;
+                    if (Fan) ++Fans;
+                    if (Points.Num()-Start!=(Fan ? DriftVerticesPerLeaf+30 : 21)) ++Bad;
+                    double Low=1.e6,High=0.;
+                    for (int32 J=Start;J<Points.Num();++J)
+                    {
+                        const FVector& P=Points[J].Position;
+                        const double Gap=FVector::Dist2D(P,FVector(-3210.,-910.,0.))-186.4;
+                        MinGap=FMath::Min(MinGap,Gap);
+                        Low=FMath::Min(Low,P.Z-Surface);
+                        High=FMath::Max(High,P.Z-Surface);
+                        if (P.ContainsNaN() || Points[J].Normal.ContainsNaN() || Gap<8. ||
+                            (P.Y> -734. && FMath::Abs(P.X+3210.)<47.) ||
+                            (Raised ? P.X< -3276.5 || P.X> -3003.5 || P.Y> -480. ||
+                               FMath::Fmod(-480.-P.Y,307.)>304. : P.X> -3300. || P.Y> -420.))
+                            ++Bad;
+                    }
+                    if (Low<.015 || Low>.15 || High<=Low || High>4.) ++Bad;
+                    if (High>.2) ++Tips;
+                    Height=FMath::Max(Height,High);
+#endif
+                }
+                if (Pattern!=0)
+                {
+                    // A snapped shoot and three small curled fragments break
+                    // the long axis of the drift. Keep them below the hero's sole.
+#if !UE_BUILD_SHIPPING
+                    const int32 TwigStart=Batch.Section.ProcVertexBuffer.Num();
+#endif
+                    const FVector Axis=Rad(Site.Heading+(Pattern==1 ? .95 : -.73));
+                    const FVector A=Centre-Axis*11.+Up*.21;
+                    const FVector B=Centre+Up*.39;
+                    const FVector C=Centre+Axis*7.5+Side(Axis)*1.9+Up*.035;
+                    const FVector E=Centre+Axis*3.5-Side(Axis)*3.7+Up*.02;
+                    const auto Umber=Dye(0x714624);
+                    Stem(A,B,.28,.19,Umber,Ground);
+                    Stem(B,C,.19,.09,Umber,Ground);
+                    Stem(B,E,.17,.085,Umber,Ground);
+                    for (int J=0;J<3;++J)
+                    {
+                        const FVector Head=Rad(Site.Heading+J*Phyllotaxis);
+                        const FVector Start=Centre+Head*(6.+3.*J);
+                        Fallen(Start,Head*(4.6+J),1.18,Dye(Dyes[J]),Surface,1.65);
+                    }
+#if !UE_BUILD_SHIPPING
+                    const auto& Pieces=Batch.Section.ProcVertexBuffer;
+                    for (int32 J=TwigStart;J<Pieces.Num();++J)
+                    {
+                        const FVector& P=Pieces[J].Position;
+                        const double Gap=FVector::Dist2D(P,FVector(-3210.,-910.,0.))-186.4;
+                        MinGap=FMath::Min(MinGap,Gap);
+                        if (P.ContainsNaN() || Pieces[J].Normal.ContainsNaN() ||
+                            FVector::Dist2D(P,Centre)>22. || P.Z<Surface || P.Z>Surface+2.) ++Bad;
+                    }
+#endif
+                }
+            }
+#if !UE_BUILD_SHIPPING
+            UE_LOG(LogTemp,Display,TEXT("JC_JIYE sites=%d fans=%d tips=%d tris=%d gap=%.2f height=%.3f invalid=%d"),
+                int(UE_ARRAY_COUNT(Sites)),Fans,Tips,(Batch.Section.ProcIndexBuffer.Num()-Index)/3,MinGap,Height,Bad);
+#endif
+        }
+
         void SouthCoping()
         {
             TGuardValue<FRandomStream> Restore(Seed,FRandomStream(65021));
@@ -8116,6 +8258,7 @@ void JinCiGarden::PlantCourt(FFinish Finish)
             {
                 Apron.CourtPocket({-4160,-1650,150},186.,8331);
                 if (Variant().Taixi) Apron.SouthCoping();
+                if (Variant().Jiye) Apron.WindLitter();
             }
             else
             {
