@@ -19,6 +19,14 @@
 | 莲摇 浮叶漂移 动态浮叶 叶片晃动 接触阴影 浮叶阴影 | 查南院浮叶运动、波相与接触阴影同步 | `Art/Surfaces.md#1.193 莲摇 · 浮叶与接触阴影` `Tools/lianyao_wave.py` `Tools/lianyao_import.py` | 内部 |
 | 睡莲 花苞 水线 莲隙 | 检查花茎、睡莲与水面的相交 | `Art/Surfaces.md#1.188 莲隙 · 南院睡莲水线` `Tools/lianxi_import.py` `Prep/UE59/test_lianxi.py` | 内部 |
 | 植被 植被层次 草叶 蒲草 花草 量泉池 | 分辨程序植被轮廓、密度和近景细节 | `Art/GardenLife.md#1.189 蒲纹 · 量泉池边的蒲草` `Source/JinCi/GardenLife.cpp` `Prep/UE59/test_garden.py` | 内部 |
+| 三索顺序 西索内廊 补布主柱 | 核对六种解扣路径、环廊转角、未布柱入殿与返回设柱台 | `Source/JinCi/Sansuo.h` `Source/JinCi/HighRoute.cpp` `Prep/UE59/test_sansuo.cpp` | 内部 |
+| 六序复测 木伶回访 未布柱试战 | 从山门走六次，核对外配重、G 提示、退场回读、补柱和净泉回访 | `Tools/sansuo_study.sh` `Tools/sansuo_check.py` `Source/JinCi/Finale.cpp` | 内部 |
+| 干台重试 机座落脚 浅台失足 | 核对听水潭的入口横台、东西机座、安全高度和跌落恢复 | `Source/JinCi/Gantai.h` `Prep/UE59/test_gantai.cpp` `Source/JinCi/DepthGameplay.cpp` | 内部 |
+| 巨鲵重试 排水中断 听水潭撤离 | 检查 L08 中途松键、撤离重入、扣血与恢复后净泉 | `Tools/gantai_study.sh` `Tools/gantai_check.py` `Source/JinCi/DepthRoute.cpp` | 内部 |
+| 四首复位 三柱折返 祭坛确认 | 核对中央祭坛二次确认、取消、重新转柱和完成后锁定 | `Source/JinCi/DepthGameplay.cpp` `Source/JinCi/Resonance.h` `Prep/UE59/test_resonance.cpp` | 内部 |
+| 地宫双入口 侧洞南阶 双杯中途读档 | 从山门走到净泉，检查 L06 三柱折返和 L07 双杯载入、反向互倒与复位 | `Tools/guiliu_study.sh` `Tools/guiliu_check.py` `Source/JinCi/ShrineRoute.cpp` | 内部 |
+| 殿后回泉口 南侧步道 格窗碰撞 山脚回泉 | 检查越墙净空、低坡、终幕前后格窗开合与失足退回 | `Source/JinCi/Houquan.h` `Source/JinCi/GateProcession.cpp` `Prep/UE59/test_houquan.cpp` | 内部 |
+| 回泉口复测 殿后往返 | 复测净泉前屏障、读档与重演后 W 出发和 S 返回正殿 | `Tools/houquan_study.sh` `Tools/houquan_check.py` `Source/JinCi/Court.cpp` | 内部 |
 | 空台召回 乘台互锁 | 检查回程台两端召回、行程和连按保护 | `Source/JinCi/Huitai.h` `Prep/UE59/test_huitai.cpp` `Source/JinCi/WaterPalace.cpp` | 内部 |
 | 回程台 升降台停靠 听水潭补领 铜楔返程 | 核对地宫与殿前的交互、乘梯中断及原停靠点存档 | `Source/JinCi/DepthGameplay.cpp` `Source/JinCi/Expedition.cpp` `Source/JinCi/DepthRoute.cpp` | 内部 |
 | 高梁先行 支线顺序 回程台复测 | 验证先布柱开闸再下地宫、往返补领奖励、回读和引流 | `Tools/huitai_study.sh` `Tools/huitai_check.py` `Source/JinCi/Court.cpp` | 内部 |

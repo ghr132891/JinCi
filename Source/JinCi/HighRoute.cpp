@@ -1,5 +1,6 @@
 #include "Court.h"
 #include "Xisuo.h"
+#include "Sansuo.h"
 #include "Beilang.h"
 #include "GateProcession.h"
 #include "InputKeyEventArgs.h"
@@ -147,6 +148,7 @@ void ACourtRunner::LoftStep(float Dt)
         {
             Sound(Cue::Wheel,{2900,3950,4600});
             WeightTime=0;
+            UE_LOG(LogTemp,Display,TEXT("JC_WEIGHT_DROP mask=%d armed=%d"),Crown.Mask,int(Progress.PillarReady));
             Flash(TEXT("三索尽解  ·  配重落下"));
         }
         if (H.Damage)
@@ -211,6 +213,150 @@ void ACourtRunner::LoftTest(float Dt)
         if (Crown.Mask&(1<<Id)) { Next(); return; }
         LeverHeld=Reach(X,Y) && Nearby()==Action::Unknot;
     };
+    static const int Trial=[]()
+    {
+        int N=0;
+        FParse::Value(FCommandLine::Get(),TEXT("JinCiSansuo="),N);
+        return N;
+    }();
+    if (Trial && LoftStage!=0 && LoftStage!=11)
+    {
+        if (Trial<1 || Trial>6 || !SneakTest || !Progress.HasWedge || !Below.Won()) { Fail(); return; }
+        const auto& Order=Sansuo::Orders[Trial-1];
+        auto* PC=CastChecked<APlayerController>(Controller);
+        auto Tap=[&](FKey Key)
+        {
+            if (!PC->WasInputKeyJustPressed(Key))
+            {
+                PC->InputKey(FInputKeyEventArgs::CreateSimulated(Key,IE_Pressed,1.f));
+                return false;
+            }
+            Controls(*PC,Dt);
+            PC->InputKey(FInputKeyEventArgs::CreateSimulated(Key,IE_Released,0.f));
+            return true;
+        };
+        if (LoftStage<=4)
+        {
+            if (!Gallery || Progress.PillarReady || Crown.Mask!=Sansuo::Mask(Order,Crown.Count()))
+                { Fail(); return; }
+            if (Crown.Count()==LoftStage)
+            {
+                // A released knot must stop being an interaction immediately.
+                if (Nearby()==Action::Unknot || Crown.Hold) { Fail(); return; }
+                PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::E,IE_Released,0.f));
+                Next();
+                return;
+            }
+            if (Crown.Count()!=LoftStage-1) { Fail(); return; }
+            const int Goal=Sansuo::Goal(Order,Crown.Count());
+            const auto& Turn=Sansuo::Ring[WestTrial];
+            if (WestTrial!=Goal)
+            {
+                if (Reach(Turn.X,Turn.Y)) WestTrial=Sansuo::Toward(WestTrial,Goal);
+                return;
+            }
+            if (!Reach(Goal==4 ? 3840. : Turn.X,Turn.Y)) return;
+            if (!Goal)
+            {
+                if (WeightTime<1.2f) return;
+                if (!Crown.Won() || Nearby()!=Action::LeaveGallery) { Fail(); return; }
+                UE_LOG(LogTemp,Display,TEXT("JC_SANSUO order=%d%d%d mask=7 pillar=0"),Order[0],Order[1],Order[2]);
+                LoftStage=11;
+                LoftTimer=0;
+                return;
+            }
+            if (Crown.NearKnot(LoftInput())!=Order[Crown.Count()]) { Fail(); return; }
+            if (!PC->IsInputKeyDown(EKeys::E))
+                PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::E,IE_Pressed,1.f));
+            Controls(*PC,Dt);
+            return;
+        }
+        if (Gallery || !Crown.Won() || Progress.PillarReady!=(LoftStage>=28)) { Fail(); return; }
+        switch (LoftStage)
+        {
+        case 12:
+            if (Nearby()!=Action::Pillar || Sluice) { Fail(); return; }
+            Next();
+            break;
+        case 13:
+            if (!Reach(3090,2350) || Nearby()!=Action::Latch || !Tap(EKeys::E)) return;
+            if (!Sluice || Progress.PillarReady) { Fail(); return; }
+            Next();
+            break;
+        case 14: case 28: Walk(1000,2330); break;
+        case 15: case 29: Walk(1000,570); break;
+        case 16: case 30: Walk(1450,570); break;
+        case 17:
+            if (!Surface->BypassOpen()) { Fail(); return; }
+            if (!Reach(3130,625)) return;
+            if (!Watch.Foes[2].Mist) { Next(); break; }
+            if (Watch.OnTile() && Nearby()==Action::FlushTile) Use();
+            break;
+        case 18:
+            if (!Reach(4550,0) || Nearby()!=Action::Enter) return;
+            if (!Prompt().Contains(TEXT("未布柱"))) { Fail(); return; }
+            if (Tap(EKeys::E)) Next();
+            break;
+        case 19:
+            if (!Hall || Boss.Available!=Sanctum::Wedge || Boss.State!=SanctumState::Confirm)
+                { Fail(); return; }
+            if (Tap(EKeys::E)) Next();
+            break;
+        case 20:
+            if (!Hall || !Boss.Fighting()) { Fail(); return; }
+            if (Tap(EKeys::G)) Next();
+            break;
+        case 21:
+            if (!Hall || Boss.Broken || Boss.UsedMask() || !Notice.Contains(TEXT("未布柱"))) { Fail(); return; }
+            if (!Tap(EKeys::R)) return;
+            if (!AskExit) { Fail(); return; }
+            UE_LOG(LogTemp,Display,TEXT("JC_SANSUO missing=G available=1 used=0"));
+            Next();
+            break;
+        case 22:
+            if (Tap(EKeys::E)) Next();
+            break;
+        case 23:
+        {
+            if (Hall || Won || !Sluice || Watch.Foes[2].Mist) { Fail(); return; }
+            const int Birds=Crown.BirdMask();
+            const FString Old=Journal;
+            Journal=FString(TEXT("JinCi_Sansuo_"))+FGuid::NewGuid().ToString();
+            const bool Saved=Remember(true) && Recover();
+            Journal=Old;
+            if (!Saved || !Crown.Won() || Crown.BirdMask()!=Birds || Progress.PillarReady ||
+                !Sluice || Watch.Foes[2].Mist || !Progress.HasWedge) { Fail(); return; }
+            UE_LOG(LogTemp,Display,TEXT("JC_SANSUO load=1 latch=1 pillar=0 mask=7 at=%s"),*GetActorLocation().ToString());
+            StageTime=0;
+            Next();
+            break;
+        }
+        case 24: Walk(0,0); break;
+        case 25:
+            if (!Reach(0,2180) || Nearby()!=Action::Up) return;
+            if (!Prompt().Contains(TEXT("补布主柱"))) { Fail(); return; }
+            if (Tap(EKeys::E)) Next();
+            break;
+        case 26:
+            if (!InGust && P.Z>1450.) Next();
+            break;
+        case 27:
+            if (!Reach(3510,2330) || Nearby()!=Action::Pillar || !Tap(EKeys::E)) return;
+            if (!Progress.PillarReady || Gallery || !Sluice) { Fail(); return; }
+            UE_LOG(LogTemp,Display,TEXT("JC_SANSUO armed=1 mask=7 latch=1"));
+            Next();
+            break;
+        case 31:
+            if (!Reach(3130,625)) return;
+            if (Watch.Foes[2].Mist || !Progress.PillarReady) { Fail(); return; }
+            UE_LOG(LogTemp,Display,TEXT("JC_RAFTERS_COMPLETE order=%d%d%d"),Order[0],Order[1],Order[2]);
+            Stage=24;
+            StageTime=0;
+            break;
+        default: Fail(); break;
+        }
+        return;
+    }
     const int First=SneakTest ? 2 : 0;
     const float Row=Canopy::KnotY(First), Back=Canopy::KnotY(2-First);
     const int Sign=SneakTest ? 1 : -1;

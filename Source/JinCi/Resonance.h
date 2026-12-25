@@ -122,6 +122,16 @@ struct Shrine
     int Large = 0, Small = 0;
     bool Aligned() const { return Faces[0]==0 && Faces[1]==2 && Faces[2]==3 && Faces[3]==1; }
     bool Solved() const { return Aligned() && Large==4 && Small==3; }
+    bool CanResetHeads() const
+    {
+        return !Aligned() && !Large && !Small && Faces!=Shrine{}.Faces;
+    }
+    bool ResetHeads()
+    {
+        if (!CanResetHeads()) return false;
+        Faces=Shrine{}.Faces;
+        return true;
+    }
     bool Turn(int Index)
     {
         if (Aligned() || Index<0 || Index>=4) return false;

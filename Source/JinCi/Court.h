@@ -80,7 +80,7 @@ private:
     friend class ACourtHUD;
     enum class Action { None, Lift, Switch, Lower, Up, Wedge, Pillar, Enter, Unbind, Rotate, Cups,
         FirstDown, FirstUp, SecondDown, SecondUp, Pump, Raise, Descend, SideDoor, LeaveSide, Plunge,
-        Gallery, LeaveGallery, Unknot, QuietBird, Unseal, Latch, FlushTile, WaitFlow, ToCourt, ToWalk, Rubbing, Measure, ReturnFlight, BridgeLeap, Wood };
+        Gallery, LeaveGallery, Unknot, QuietBird, Unseal, Latch, FlushTile, WaitFlow, ToCourt, ToWalk, Rubbing, Measure, ReturnFlight, BridgeLeap, Wood, ResetHeads };
     Action Nearby() const;
     FString Prompt(bool* CanUnbind=nullptr) const;
     FString Objective() const;
@@ -297,6 +297,9 @@ private:
     void DeepStep(float Dt);
     void DeepHit(int Id, int Amount);
     void DeepTest(float Dt);
+    void ShrineTest(float Dt);
+    int GuiliuStep=0;
+    float HeadReset=0;
     void SafeStone(bool Fall);
     void Snapshot(TArray<uint8>& Data) const;
     void InitPractice();

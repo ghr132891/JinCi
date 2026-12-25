@@ -2,6 +2,7 @@
 #include "GateWatch.h"
 #include "Zhadao.h"
 #include "Beilang.h"
+#include "Houquan.h"
 #include "Xiumu.h"
 #include "GardenEdition.h"
 #include "Longchu.h"
@@ -113,6 +114,78 @@ UStaticMeshComponent* AGateProcession::Make(int Model,int Paint,bool Instanced)
     return Mesh;
 }
 
+void AGateProcession::BuildSpring()
+{
+    using namespace JinCi::Houquan;
+    using namespace Procession;
+    auto Group=[&](int Paint)
+    {
+        auto* G=CastChecked<UInstancedStaticMeshComponent>(Make(Strip,Paint,true));
+        G->SetCollisionResponseToAllChannels(ECR_Block);
+        return G;
+    };
+    SpringWalk=Group(Ink);
+    SpringRail=Group(Amber);
+    SpringGate=Group(Vermilion);
+    SpringPool=Group(Azure);
+    auto Box=[](UInstancedStaticMeshComponent* G,FVector P,FVector Size)
+    {
+        G->AddInstance(FTransform(FQuat::Identity,P,Size*.01),true);
+    };
+    // Place the local top edge on Level(), including the two sloped pieces.
+    auto Run=[&](double A,double B)
+    {
+        const double D=Level(B)-Level(A), L=FMath::Sqrt((B-A)*(B-A)+D*D);
+        const FQuat Q=FRotator(FMath::RadiansToDegrees(FMath::Atan2(D,B-A)),0,0).Quaternion();
+        const FVector P((A+B)*.5,Y,(Level(A)+Level(B))*.5);
+        SpringWalk->AddInstance(FTransform(Q,P-Q.GetUpVector()*22.,{(L+2.)*.01,Half*.02,.44}),true);
+        for (double S : {-1.,1.})
+        {
+            const FVector Edge=P+FVector(0,S*(Half-8.),0);
+            for (double Z : {26.,106.,166.})
+                SpringRail->AddInstance(FTransform(Q,Edge+FVector(0,0,Z),{(L+8.)*.01,.16,.16}),true);
+            const int N=FMath::CeilToInt(L/144.);
+            for (int I=0;I<N;++I)
+            {
+                const double X=A+(B-A)*I/N;
+                Box(SpringRail,{X,Edge.Y,Level(X)+83.},{16,20,178});
+            }
+        }
+    };
+    Run(Start,Crest);
+    Run(Crest,Bend);
+    Run(Bend,End);
+    Run(End,Lip);
+    // A low channel is visible through the closed screen from the wall walk.
+    Box(SpringPool,{Door+110.,Y,Top+1.},{170,290,2});
+    for (int J=-5;J<=5;++J)
+        Box(SpringGate,{Door,Y+J*40.,Top+212.},{28,13,426});
+    for (double H : {35.,235.,410.})
+        Box(SpringGate,{Door,Y,Top+H},{30,Half*2.,25});
+    // Enclose the spring lip. The pool and the back wall are outside the walk.
+    Box(SpringRail,{Lip,Y,Foot+88.},{28,Half*2.,176});
+    Box(SpringPool,{(Back+Lip)*.5,Y,Foot+12.},{Back-Lip,Half*2.,28});
+    for (double S : {-1.,1.})
+        Box(SpringWalk,{(Back+Lip)*.5,Y+S*Half,Foot+55.},{Back-Lip,38,140});
+    Box(SpringWalk,{Back,Y,Foot+215.},{90,Half*2.+40,520});
+    Box(SpringPool,{Back-55.,Y,Foot+132.},{28,130,244});
+}
+
+void AGateProcession::ShowSpring(bool Shown,bool Cleared)
+{
+    const int State=Shown ? (Cleared ? 2 : 1) : 0;
+    if (State==SpringState) return;
+    SpringState=State;
+    for (auto* G : {SpringWalk,SpringRail,SpringGate,SpringPool})
+    {
+        const bool On=Shown && (G!=SpringGate || !Cleared);
+        G->SetVisibility(On);
+        G->SetCollisionEnabled(On && G!=SpringPool ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
+    }
+    UE_LOG(LogTemp,Display,TEXT("JC_HOUQUAN_STATE state=%d screen=%d floor=%d"),State,
+        int(SpringGate->IsQueryCollisionEnabled()),int(SpringWalk->IsQueryCollisionEnabled()));
+}
+
 void AGateProcession::BuildNorth()
 {
     using namespace JinCi::Beilang;
@@ -208,6 +281,7 @@ void AGateProcession::Build()
                 {L*.01,.055,.008}),true);
     }
     BuildNorth();
+    BuildSpring();
     Lantern=NewObject<UPointLightComponent>(this);
     Lantern->SetupAttachment(RootComponent);
     Lantern->SetMobility(EComponentMobility::Movable);
@@ -276,7 +350,10 @@ bool AGateProcession::Ready() const
         Shapes.Num()!=Procession::ShapeCount || Paints.Num()!=Procession::FinishCount ||
         Shapes.Contains(nullptr) || Paints.Contains(nullptr) || Lines.Num()!=Procession::FinishCount ||
         Bypass.Num()!=int32(JinCi::Zhadao::Boards.size()) || !IsValid(BypassEdges) ||
-        BypassEdges->GetInstanceCount()!=2*Bypass.Num() || Parts.Num()!=54+Lines.Num()+Bypass.Num() ||
+        BypassEdges->GetInstanceCount()!=2*Bypass.Num() || Parts.Num()!=58+Lines.Num()+Bypass.Num() ||
+        !IsValid(SpringWalk) || !IsValid(SpringRail) || !IsValid(SpringGate) || !IsValid(SpringPool) ||
+        SpringWalk->GetInstanceCount()!=7 || SpringRail->GetInstanceCount()<24 ||
+        SpringGate->GetInstanceCount()!=14 || SpringPool->GetInstanceCount()!=3 ||
         !IsValid(NorthSteps) || !IsValid(NorthRails) || NorthSteps->GetInstanceCount()!=
             JinCi::Beilang::Count+int32(JinCi::Beilang::Landings.size())) return false;
     for (const auto* Part:Parts)
@@ -284,7 +361,7 @@ bool AGateProcession::Ready() const
     return true;
 }
 
-void AGateProcession::Refresh(const JinCi::GateWatch& Watch,float Time,bool Shown,bool Sluice,bool Solved,FVector Focus)
+void AGateProcession::Refresh(const JinCi::GateWatch& Watch,float Time,bool Shown,bool Sluice,bool Solved,bool Cleared,FVector Focus)
 {
     using namespace Procession;
     if (!Built) return;
@@ -292,6 +369,7 @@ void AGateProcession::Refresh(const JinCi::GateWatch& Watch,float Time,bool Show
     {
         if (Part->IsVisible()!=On) Part->SetVisibility(On);
     };
+    ShowSpring(Shown,Cleared);
     if (NorthActive!=Shown)
     {
         for (auto* Group:{NorthSteps,NorthRails})

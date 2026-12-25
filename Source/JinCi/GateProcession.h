@@ -21,9 +21,10 @@ public:
     void Build();
     bool Ready() const;
     void TowerFloor(int Id,FVector Base,const JinCi::WoodSeal& Seal,float Warning,float Time,bool Visible);
+    bool SpringOpen() const { return SpringState==2; }
     bool NorthOpen() const { return NorthActive; }
     bool BypassOpen() const { return PathOpen; }
-    void Refresh(const JinCi::GateWatch& Watch,float Time,bool Shown,bool Sluice,bool Solved,FVector Focus);
+    void Refresh(const JinCi::GateWatch& Watch,float Time,bool Shown,bool Sluice,bool Solved,bool Cleared,FVector Focus);
 private:
     UPROPERTY()
     TArray<TObjectPtr<UStaticMesh>> Shapes;
@@ -33,6 +34,10 @@ private:
     using Piece=UStaticMeshComponent;
     Piece* Make(int Model,int Paint=-1,bool Instanced=false);
     void PrepareCommander();
+    void BuildSpring();
+    void ShowSpring(bool Shown,bool Cleared);
+    int SpringState=0;
+    UInstancedStaticMeshComponent *SpringWalk=nullptr,*SpringRail=nullptr,*SpringGate=nullptr,*SpringPool=nullptr;
     void BuildNorth();
     UInstancedStaticMeshComponent *NorthSteps=nullptr, *NorthRails=nullptr;
     bool NorthActive=false;

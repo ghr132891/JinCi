@@ -13,6 +13,7 @@
 #include "Xisuo.h"
 #include "Zhadao.h"
 #include "Beilang.h"
+#include "Houquan.h"
 #include "GateProcession.h"
 #include "RiverNotes.h"
 #include "CypressSites.h"
@@ -1629,6 +1630,7 @@ void ACourtRunner::BeginPlay()
 #if !UE_BUILD_SHIPPING
     Testing = FParse::Param(FCommandLine::Get(), TEXT("JinCiTest"));
     SneakTest = Testing && FParse::Param(FCommandLine::Get(), TEXT("JinCiSneak"));
+    GuiliuStep=SneakTest && FParse::Param(FCommandLine::Get(),TEXT("JinCiGuiliu")) ? 1 : 0;
     NorthTrial=Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiBeilang"));
     LoftFirst=SneakTest && !NorthTrial && FParse::Param(FCommandLine::Get(),TEXT("JinCiLoftFirst"));
     WoodTest=SneakTest && FParse::Param(FCommandLine::Get(),TEXT("JinCiXiumuTest"));
@@ -2634,6 +2636,7 @@ void ACourtRunner::ReturnToStart(bool Reset)
         Won = false;
         Sync();
     }
+    HeadReset=0;
     Riding=0; RideTime=0;
     Hoist.Calling=0;
     if (Reset) Hoist.Upper=false;
@@ -2955,7 +2958,11 @@ FString ACourtRunner::Prompt(bool* CanUnbind) const
     case Action::FirstUp: return TEXT("E    返回 B1 镇水前殿");
     case Action::SecondDown: return TEXT("E    下至 B3 听水潭");
     case Action::SecondUp: return Below.Won() ? TEXT("E    回到引泉回廊") : TEXT("E    撤回 B2 · 重置本潭");
-    case Action::Pump: return Below.Level==0 ? TEXT("长按 E    启动西轮") : TEXT("长按 E    启动东轮");
+    case Action::Pump:
+        if (Below.Hold>0)
+            return FString::Printf(TEXT("按住 E    %s    %d%%"),Below.Level==0 ? TEXT("西轮") : TEXT("东轮"),
+                FMath::Clamp(FMath::FloorToInt(Below.Hold*100.f),0,99));
+        return Below.Level==0 ? TEXT("长按 E 1 秒    启动西轮") : TEXT("长按 E 1 秒    启动东轮");
     case Action::Raise:
         if (!Hoist.CanBoard(false)) return TEXT("E    召回回程台到潭底");
         return Progress.HasWedge ? TEXT("E    升至殿前桥面") : TEXT("E    先上桥  ·  铜楔可回来取");
@@ -2965,6 +2972,8 @@ FString ACourtRunner::Prompt(bool* CanUnbind) const
     case Action::SideDoor: return TEXT("E    侧洞进入镇水前殿");
     case Action::LeaveSide: return TEXT("E    返回桥下侧洞");
     case Action::Plunge: return TEXT("E    空中落印");
+    case Action::ResetHeads:
+        return HeadReset>0 ? TEXT("E    确认复位四首    /    Esc    取消") : TEXT("E    复位四首");
     case Action::Rotate:
     {
         const int I=NearHead();
@@ -3002,7 +3011,9 @@ FString ACourtRunner::Prompt(bool* CanUnbind) const
     case Action::Lower: return TEXT("E    转动绞盘");
     case Action::BridgeLeap: return TEXT("E    借风跃回木桥");
     case Action::ReturnFlight: return TEXT("E    顺风落至飞梁");
-    case Action::Up: return TEXT("E    乘风登上三层");
+    case Action::Up:
+        if (Crown.Won() && !Progress.PillarReady && !Won) return TEXT("E    乘风回设柱台  ·  补布主柱");
+        return TEXT("E    乘风登上三层");
     case Action::Wedge: return TEXT("E    取镇水铜楔");
     case Action::Latch: return TEXT("E    开启正门侧闸");
     case Action::WaitFlow: return FString::Printf(TEXT("余水回流    %.1f 秒"),Watch.Cooldown);
@@ -3013,7 +3024,10 @@ FString ACourtRunner::Prompt(bool* CanUnbind) const
     case Action::QuietBird: return TEXT("E    解开羽人背结");
     case Action::Unknot: return TEXT("站定长按 E    解开悬索");
     case Action::Pillar: return TEXT("E    布置盘龙柱");
-    case Action::Enter: return Won ? TEXT("E    回望莲座  ·  独立重演") : TEXT("E    进入圣母殿");
+    case Action::Enter:
+        if (Won) return TEXT("E    回望莲座  ·  独立重演");
+        if (Crown.Won() && !Progress.PillarReady) return TEXT("E    入殿  ·  未布柱，可从北风眼返回");
+        return TEXT("E    进入圣母殿");
     default:
         if (JinCiGarden::Variant().Yinpu && !Pad.UsingPad && Controller &&
             !WaterContact.Wading && (Progress.Phase==PondPhase::Flooded ||
@@ -5927,6 +5941,20 @@ FString ACourtRunner::ReturnGoal() const
 FString ACourtRunner::Objective() const
 {
     if (WalkIn) return ApproachGoal();
+    if (Surface && Surface->NorthOpen() && !Hall && !Gallery && !Depth())
+    {
+        const auto Feet=GetActorLocation()-FVector(0,0,90);
+        if (Houquan::OnWalk(Feet.X,Feet.Y,Feet.Z))
+        {
+            if (!Surface->SpringOpen()) return TEXT("殿后格窗  ·  净泉后开放，沿坡返回殿前");
+            if (Feet.X>Houquan::Lip-235.) return TEXT("山脚回泉口  ·  循原路上坡回到殿前");
+            if (Controller && Controller->GetControlRotation().Vector().X<-.35)
+                return TEXT("南侧步道  ·  越过围墙回到殿前");
+            return TEXT("殿后回泉口  ·  越过南侧步道，沿缓坡下行");
+        }
+        if (Won && Feet.Z<360. && Feet.X>2980. && Feet.X<3770. && Feet.Y>-2650. && Feet.Y<350.)
+            return TEXT("殿后回泉口  ·  从南侧廊柱外绕至上坡处");
+    }
     if (Gallery)
     {
         if (Gallery->HasWestGap() && Controller && GetCharacterMovement()->IsMovingOnGround())
@@ -6849,6 +6877,12 @@ void ACourtRunner::Advance(float Dt)
     }
     else MissedGap=false;
     UpdateWaterContact(Dt,!WalkIn && !Hall && !Gallery && !Routes(Progress).MainGate);
+    if (!WalkIn && !Hall && !Gallery && Surface && Surface->NorthOpen() &&
+        Houquan::Missed(Pos.X,Pos.Y,Pos.Z,Surface->SpringOpen()))
+    {
+        Pass({Houquan::Crest+140.,Houquan::Y,Houquan::Top},180,TEXT("返回殿后格窗  ·  沿坡回到殿前"));
+        return;
+    }
     if (IsDeepWaterFatal(Progress,int32(Wet*1000)) || Pos.Z<Palace::Third.Z-400)
     {
         ReturnToStart(false);
@@ -7132,7 +7166,14 @@ void ACourtRunner::Controls(APlayerController& PC,float Dt)
     // A menu, combat action or other early return cancels a pending approach.
     const auto PreviousWind=WindHold;
     WindHold={};
-    if (!PrepareInput(PC) || PauseControls(PC)) return;
+    if (!PrepareInput(PC)) return;
+    if (HeadReset>0 && !Intermission && PC.WasInputKeyJustPressed(EKeys::Escape))
+    {
+        HeadReset=0;
+        Flash(TEXT("已取消复位  ·  保留四首朝向"),.8f);
+        return;
+    }
+    if (PauseControls(PC)) return;
     if (Riding || (Hall && BattleControls(PC))) return;
     auto Tap=[&](FKey K)
     {
@@ -7719,7 +7760,7 @@ void ACourtRunner::Pose(float Dt)
     }
     const auto* GateViewer=Cast<APlayerController>(Controller);
     const bool OnFoot=GateViewer && GateViewer->GetViewTarget()==this && !IsHidden() && !Pad.UsingPad && !ContinueMenu;
-    Surface->Refresh(Watch,Time,Routes(Progress).MainGate && !Gallery && !Hall && !WalkIn,Sluice,Crown.Won(),
+    Surface->Refresh(Watch,Time,Routes(Progress).MainGate && !Gallery && !Hall && !WalkIn,Sluice,Crown.Won(),Won && Record.Won(),
         OnFoot ? GetActorLocation()+FVector(0,0,18) : FVector::ZeroVector);
     if (WalkIn)
     {
@@ -8046,10 +8087,12 @@ void ACourtRunner::Drive(float Dt)
                Stage,TestInput,*Loc.ToString(),Spirit.Life,Remaining(),int(Nearby()));
         FPlatformMisc::RequestExit(false);
     };
+    static const bool SpringTrial=FParse::Param(FCommandLine::Get(),TEXT("JinCiHouquan"));
     const bool LongWalk=NorthTrial && (Stage==17 || Stage==21);
     // R may legitimately place this trial at the offering hall before
     // the lotus checkpoint was activated. Only allow that return leg.
-    const bool ReturningFromRest=NorthTrial && Stage==17 && NorthRetried && NorthStop==-2;
+    const bool ReturningFromRest=(NorthTrial && Stage==17 && NorthRetried && NorthStop==-2) ||
+        (Stage==20 && LoftStage==24 && Crown.Won() && !Progress.PillarReady && Sluice);
     if ((Stage>13 && Stage<26 && Loc.X<-4000 && !ReturningFromRest) ||
         StageTime>(Stage>=26 ? 500 : (Stage==16 || Stage==20) ? 90 : LongWalk ? 45 : 18)) { Fail(); return; }
     switch (Stage)
@@ -8226,6 +8269,7 @@ void ACourtRunner::Drive(float Dt)
         break;
     case 13: Walk(0,0); break;
     case 14:
+        if (GuiliuStep) { ShrineTest(Dt); break; }
         if (LoftFirst && !Progress.PillarReady)
         {
             if (Approach(0,2180) && Nearby()==Action::Up)
@@ -8344,6 +8388,11 @@ void ACourtRunner::Drive(float Dt)
         else Walk(4610,0);
         break;
     case 25:
+        if (SpringTrial && TestInput!=-1)
+        {
+            Stage=33; StageTime=0; TestInput=0;
+            break;
+        }
         if (Votive.IsValid())
         {
             if (!OfferingShown || Loc.X>=4572 || !Knockers->GetOwner()->IsHidden() || Nearby()!=Action::Enter) { Fail(); return; }
@@ -8373,11 +8422,87 @@ void ACourtRunner::Drive(float Dt)
             if (Hall || Boss.Outcome!=Used || !Won || Boss.ReplayOnly || IsHidden()) { Fail(); return; }
             UE_LOG(LogTemp,Display,TEXT("JC_REPLAY_RETURN retained=%d"),Used);
             if (!VerifyPriorJournals()) { Fail(); return; }
+            if (SpringTrial && SneakTest && !FinalOnly)
+            {
+                Stage=34; StageTime=0; TestInput=0;
+                break;
+            }
             if (!FinalOnly && !SneakTest) { TestInput=0; Next(); break; }
             if (FinalOnly) { UE_LOG(LogTemp,Display,TEXT("JC_PASS sanctum traversal mask=%d"),FinalMask); }
             else { UE_LOG(LogTemp,Display,TEXT("JC_PASS full court traversal")); }
             FPlatformMisc::RequestExit(false);
         }
+        break;
+    case 33: case 34:
+    {
+        // Follow the same south aisle before and after the ending, without
+        // placing the player at the screen or the far side of the wall.
+        const bool Open=Stage==34;
+        if (Passage>0) break;
+        auto* PC=CastChecked<APlayerController>(Controller);
+        auto* Motion=GetCharacterMovement();
+        if (StageTime>30.f || Won!=Open || !Surface->NorthOpen() || Surface->SpringOpen()!=Open ||
+            !Progress.HasWedge || !Progress.PillarReady || !Sluice) { Fail(); break; }
+        const bool Out=TestInput==2, Back=TestInput==3;
+        if (Out || Back)
+        {
+            PC->SetControlRotation(FRotator(-12,0,0));
+            const FKey Key=Out ? EKeys::W : EKeys::S;
+            if (Loc.X>Houquan::Start+30. && !Houquan::OnWalk(Loc.X,Loc.Y,Loc.Z-90.)) { Fail(); break; }
+            const bool Push=Back ? Loc.X>3415. : Open ? Loc.X<Houquan::Lip-120. : StageTime<9.f;
+            if (Push)
+            {
+                if (!PC->IsInputKeyDown(Key))
+                    PC->InputKey(FInputKeyEventArgs::CreateSimulated(Key,IE_Pressed,1.f));
+                Controls(*PC,Dt);
+                break;
+            }
+            if (PC->IsInputKeyDown(Key))
+                PC->InputKey(FInputKeyEventArgs::CreateSimulated(Key,IE_Released,0.f));
+            if (Out && (!Motion->IsMovingOnGround() ||
+                (!Open && FMath::Abs(Loc.X-(Houquan::Door-49.))>8.) ||
+                !Objective().Contains(Open ? TEXT("山脚回泉口") : TEXT("殿后格窗")))) { Fail(); break; }
+        }
+        else
+        {
+            const FVector Target=TestInput==1 ? FVector(3400,Houquan::Y,0) :
+                TestInput==5 ? FVector(4550,0,0) : FVector(3400,0,0);
+            const FVector D=Target-Loc;
+            if (D.Size2D()>16.)
+            {
+                AddMovementInput(D.GetSafeNormal2D(),FMath::Min(1.,D.Size2D()/60.));
+                break;
+            }
+        }
+        Motion->StopMovementImmediately();
+        if (!Motion->IsMovingOnGround()) break;
+        UE_LOG(LogTemp,Display,TEXT("JC_HOUQUAN open=%d stop=%d pos=%s time=%.2f goal=%s"),
+            int(Open),TestInput,*Loc.ToString(),StageTime,*Objective());
+        StageTime=0;
+        if (++TestInput==6)
+        {
+            if (Nearby()!=Action::Enter) { Fail(); break; }
+            if (!Open) { Stage=25; TestInput=-1; break; }
+            if (!Record.Won() || Record.Outcome!=Boss.Outcome || Record.Available!=Boss.Available) { Fail(); break; }
+            // Only after both uninterrupted walks, simulate falling past the
+            // south railing. The normal recovery code must find the crest.
+            Stage=35;
+            TestInput=Spirit.Life;
+            SetActorLocation({8200.,Houquan::Y-Houquan::Half-130.,Houquan::Level(8200.)+170.});
+            Motion->SetMovementMode(MOVE_Falling);
+        }
+        break;
+    }
+    case 35:
+        if (StageTime>4.f || !Won || !Surface->SpringOpen() || !Record.Won() ||
+            !Progress.PillarReady || !Progress.HasWedge || !Sluice || Spirit.Life!=TestInput)
+            { Fail(); break; }
+        if (Passage>0 || !GetCharacterMovement()->IsMovingOnGround()) break;
+        if (FVector::Dist(Loc,FVector(Houquan::Crest+140.,Houquan::Y,Houquan::Top+92.))>6.)
+            { Fail(); break; }
+        UE_LOG(LogTemp,Display,TEXT("JC_HOUQUAN_RESCUE stable=1 retained=1 pos=%s"),*Loc.ToString());
+        UE_LOG(LogTemp,Display,TEXT("JC_PASS full court traversal"));
+        FPlatformMisc::RequestExit(false);
         break;
     case 28: case 29: case 30:
     {

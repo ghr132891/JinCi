@@ -42,6 +42,7 @@ void ACourtRunner::DeepTest(float Dt)
         --LiftVisits;
         return;
     }
+    if (GuiliuStep && DiveStep==3 && GuiliuStep<50) { ShrineTest(Dt); return; }
     if (DiveTime>29) { Fail(); return; }
     if (Riding && LoftFirst && Nearby()!=Action::None) { Fail(); return; }
     if (LoftFirst && DiveStep==14 && Riding && RideTime>.55f && LiftVisits>LiftRetries)
@@ -88,6 +89,171 @@ void ACourtRunner::DeepTest(float Dt)
             else AddMovementInput(FVector(0,-1,0));
         }
     };
+    // Optional full route. Use real held/released E input at both pumps.
+    static const bool Trial=FParse::Param(FCommandLine::Get(),TEXT("JinCiGantai"));
+    if (Trial && DiveStep==5) DiveStep=30;
+    if (Trial && (DiveStep>=30 || DiveStep==6 || DiveStep==9))
+    {
+        auto* PC=CastChecked<APlayerController>(Controller);
+        auto* Move=GetCharacterMovement();
+        auto Key=[&](bool Down)
+        {
+            if (PC->IsInputKeyDown(EKeys::E)!=Down)
+                PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::E,Down ? IE_Pressed : IE_Released,Down ? 1.f : 0.f));
+            Controls(*PC,Dt);
+        };
+        auto Station=[&](double X,double Y)
+        {
+            if (!Reach(X,Y,29)) return false;
+            Move->StopMovementImmediately();
+            return I.Grounded && !I.Moving;
+        };
+        auto Check=[&](const TCHAR* Name)
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_GANTAI %s room=%d level=%d life=%d hold=%.2f pos=%s"),
+                Name,Depth(),Below.Level,Spirit.Life,Below.Hold,*GetActorLocation().ToString());
+        };
+        if (!Puzzle.Solved() || GalleryFlow<1 || Progress.HasWedge || Remaining() || Below.Won())
+            { Fail(); return; }
+        switch (DiveStep)
+        {
+        case 30: case 40: Walk(1240,1150); break;
+        case 31: case 41: case 46:
+        {
+            const bool East=DiveStep==46;
+            if (!Station(East ? -1240 : 1240,675)) break;
+            if (Nearby()!=Action::Pump || !Prompt().Contains(East ? TEXT("东轮") : TEXT("西轮")) ||
+                !Prompt().Contains(TEXT("1 秒"))) { Fail(); return; }
+            Next();
+            break;
+        }
+        case 32: case 47:
+            if (Below.Hold<.45f) { Key(true); break; }
+            if (!Prompt().Contains(TEXT("%")) || Below.Drain>0) { Fail(); return; }
+            Check(DiveStep==32 ? TEXT("west-release") : TEXT("east-release"));
+            Key(false);
+            Next();
+            break;
+        case 33: case 48:
+            if (Below.Hold || Below.Drain || Below.Level!=(DiveStep==33 ? 0 : 1) ||
+                !Notice.Contains(DiveStep==33 ? TEXT("西轮中断") : TEXT("东轮中断")))
+                { Fail(); return; }
+            Check(DiveStep==33 ? TEXT("west-clear") : TEXT("east-clear"));
+            Next();
+            break;
+        case 34: case 42: case 57: case 6: case 9:
+        {
+            const bool East=DiveStep==9;
+            if (!Below.Drain && Below.Level==(East ? 1 : 0))
+            {
+                if (Station(East ? -1240 : 1240,675)) Key(true);
+                break;
+            }
+            if (PC->IsInputKeyDown(EKeys::E)) Key(false);
+            if (DiveStep==42)
+            {
+                if (Below.Drain>2.f) break;
+                if (Below.Drain<1.9f || Below.Level || Below.Height()>=240 || Below.Height()<=110)
+                    { Fail(); return; }
+                Check(TEXT("mid-drain"));
+                const FString OldJournal=Journal;
+                Journal=FString(TEXT("JinCi_Gantai_"))+FGuid::NewGuid().ToString();
+                const bool Saved=Remember(true) && Recover();
+                Journal=OldJournal;
+                if (!Saved || Depth()!=3 || Below.Level || Below.Drain || Below.Hold ||
+                    Below.Foes[5].Mist!=300 || Below.Height()!=240 || !Puzzle.Solved() || GalleryFlow<1)
+                    { Fail(); return; }
+                Check(TEXT("reload"));
+                DiveStep=56;
+                StageTime=DiveTime=0;
+                break;
+            }
+            if (Below.Drain>0) break;
+            if (Below.Level!=(East ? 2 : 1)) { Fail(); return; }
+            Check(East ? TEXT("low") : TEXT("middle"));
+            if (DiveStep==57) DiveStep=42;
+            Next();
+            break;
+        }
+        case 35: Walk(1240,1160); break;
+        case 36: Walk(0,1160); break;
+        case 37: case 38:
+        {
+            const bool Return=DiveStep==38;
+            if (!Station(Return ? 820 : 0,Return ? -1180 : 1400)) break;
+            if (Nearby()!=(Return ? Action::SecondDown : Action::SecondUp)) { Fail(); return; }
+            if (!PC->WasInputKeyJustPressed(EKeys::E))
+            {
+                PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::E,IE_Pressed,1.f));
+                break;
+            }
+            Controls(*PC,Dt);
+            PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::E,IE_Released,0.f));
+            if (Depth()!=(Return ? 3 : 2) || Below.Level || Below.Hold || Below.Drain ||
+                Below.Foes[5].Mist!=300) { Fail(); return; }
+            Check(Return ? TEXT("reenter") : TEXT("withdraw"));
+            Next();
+            break;
+        }
+        case 39: case 52:
+            if (Room!=3 || Below.Level || Below.Hold || Below.Drain || Below.Height()!=240 ||
+                Below.Foes[5].Mist!=300 || !I.Grounded || FMath::Abs(I.Y-1140)>8 ||
+                FMath::Abs(I.X)>8 || (DiveStep==52 && Spirit.Life!=100)) { Fail(); return; }
+            Check(DiveStep==39 ? TEXT("entrance") : TEXT("retry"));
+            StageTime=0;
+            Next();
+            break;
+        case 43: Walk(1240,1160); break;
+        case 44: Walk(0,1160); break;
+        case 45: Walk(-1240,1160); break;
+        case 49:
+            // Walk off the real edge, keeping E depressed across the rescue.
+            if (Spirit.Life==100)
+            {
+                Key(true);
+                AddMovementInput(FVector(-1,0,0));
+                break;
+            }
+            if (Spirit.Life!=90 || Below.Level!=1 || Below.Hold || Below.Drain ||
+                !I.Grounded || FMath::Abs(I.X+1240)>8 || FMath::Abs(I.Y-660)>8 ||
+                FMath::Abs(I.Z-150)>8 || Nearby()!=Action::Pump) { Fail(); return; }
+            Check(TEXT("east-rescue"));
+            Next();
+            break;
+        case 50:
+            Key(true);
+            if (Below.Hold || Below.Drain || Below.Level!=1) { Fail(); return; }
+            if (DiveTime<1.2f) break;
+            Check(TEXT("held-locked"));
+            Key(false);
+            // Only the remaining health is staged. The second fall uses the
+            // same collision, depth threshold and retry code as the first.
+            Spirit.Life=10;
+            Next();
+            break;
+        case 51:
+            if (Spirit.Life==10) AddMovementInput(FVector(-1,0,0));
+            else if (Spirit.Life==100) Next();
+            else Fail();
+            break;
+        case 53: case 56: Walk(1240,1150); break;
+        case 54:
+            if (Station(1240,675)) Next();
+            break;
+        case 55:
+            if (Spirit.Life==100) { AddMovementInput(FVector(1,0,0)); break; }
+            if (Spirit.Life!=90 || Below.Level || Below.Hold || Below.Drain ||
+                !I.Grounded || FMath::Abs(I.X-1240)>8 || FMath::Abs(I.Y-680)>8 ||
+                FMath::Abs(I.Z-270)>8 || Nearby()!=Action::Pump) { Fail(); return; }
+            Check(TEXT("west-rescue"));
+            Key(false);
+            DiveStep=6;
+            DiveTime=0;
+            break;
+        default: Fail(); break;
+        }
+        return;
+    }
     switch (DiveStep)
     {
     case 0:

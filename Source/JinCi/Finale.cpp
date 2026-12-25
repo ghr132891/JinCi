@@ -171,7 +171,10 @@ void ACourtRunner::BattleStep(float Dt,bool Hit)
         Flash(TEXT("盘龙柱落  ·  莲座永久破甲"));
     }
     if (Event.MissingQ) Flash(TEXT("需在听水潭取得镇水铜楔"));
-    if (Event.MissingG) Flash(TEXT("需在梁廊解开三索并在平台布柱"));
+    if (Event.MissingG)
+        Flash(Boss.ReplayOnly ? TEXT("首次净泉未布置主柱  ·  重演沿用当时准备") :
+            Crown.Won() ? TEXT("三索已解，未布柱  ·  可撤回，从北风眼上设柱台") :
+            TEXT("需在梁廊解开三索并在平台布柱"));
     if (Boss.Fighting())
     {
         if (Warn && Boss.Time>=6) Sound(Cue::Surge,Lotus::Core);

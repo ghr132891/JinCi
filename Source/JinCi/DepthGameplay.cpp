@@ -1,4 +1,5 @@
 #include "Court.h"
+#include "Gantai.h"
 #include "WaterPalace.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -83,7 +84,11 @@ ACourtRunner::Action ACourtRunner::DeepAction() const
         break;
     case 1:
         if (Close(Palace::Branch,128)) return Action::LeaveSide;
-        if (Close(Palace::Altar) && Puzzle.Aligned() && Turning<=0) return Action::FirstDown;
+        if (Close(Palace::Altar) && Turning<=0)
+        {
+            if (Puzzle.Aligned()) return Action::FirstDown;
+            if (Puzzle.CanResetHeads()) return Action::ResetHeads;
+        }
         break;
     case 2:
         if (Close(Palace::Upstairs)) return Action::FirstUp;
@@ -133,6 +138,20 @@ bool ACourtRunner::DeepUse(Action Act)
         Pass(DrySpot,-90,TEXT("听水潭  ·  先启西轮，再启东轮")); break;
     case Action::SecondUp:
         Pass(Palace::Second+FVector(895,-930,20),90,TEXT("返回引泉回廊")); break;
+    case Action::ResetHeads:
+        if (HeadReset<=0)
+        {
+            HeadReset=3.f;
+            Flash(TEXT("四首将回到起始朝向  ·  再按 E 确认，Esc 取消"),3.f);
+        }
+        else if (Puzzle.ResetHeads())
+        {
+            HeadReset=0;
+            TurningIndex=-1;
+            Sound(Cue::Chime,GetActorLocation(),.44f);
+            Flash(TEXT("四首已复位  ·  东首望北钟"));
+        }
+        break;
     case Action::SideDoor:
         Pass(Palace::First+FVector(318,203,0),-145,TEXT("侧洞  ·  镇水前殿")); break;
     case Action::LeaveSide:
@@ -189,6 +208,8 @@ void ACourtRunner::DeepHit(int Id,int Amount)
 void ACourtRunner::SafeStone(bool Fall)
 {
     const int Room=Depth();
+    // The E key held before a fall cannot start the pump on landing.
+    ConsumeConfirm=true;
     if (Fall && Spirit.Life>10)
     {
         Spirit.Life-=10;
@@ -210,6 +231,15 @@ void ACourtRunner::SafeStone(bool Fall)
 void ACourtRunner::DeepStep(float Dt)
 {
     Passage=FMath::Max(0.f,Passage-Dt);
+    if (HeadReset>0)
+    {
+        HeadReset=FMath::Max(0.f,HeadReset-Dt);
+        if (Nearby()!=Action::ResetHeads)
+        {
+            HeadReset=0;
+            Flash(TEXT("已取消复位  ·  保留四首朝向"),.8f);
+        }
+    }
     if (Puzzle.Solved()) GalleryFlow=FMath::Min(1.f,GalleryFlow+Dt/1.8f);
     if (Hoist.Tick(Dt))
     {
@@ -264,10 +294,11 @@ void ACourtRunner::DeepStep(float Dt)
     if (I.Floor==3 && Below.Level<2)
     {
         if (I.Z<Below.Height()-58) { SafeStone(true); return; }
-        if (I.Grounded && I.Y>975 && FMath::Abs(I.X)<1350 && I.Z>250)
-            DrySpot=Palace::Third+FVector(I.X,1130,270);
+        const auto PadAt=Gantai::Checkpoint(I.X,I.Y,I.Z,I.Grounded,Below.Level,Below.Height());
+        if (PadAt.Valid) DrySpot=Palace::Third+FVector(PadAt.X,PadAt.Y,PadAt.Z);
     }
     const int OldLevel=Below.Level;
+    const float PreviousHold=Below.Hold;
     bool Warning[6];
     for (int K=0;K<6;K++) Warning[K]=Below.Foes[K].Warning>0;
     const auto Hit=Below.Step(Dt,I);
@@ -298,6 +329,9 @@ void ACourtRunner::DeepStep(float Dt)
         Flash(TEXT("警钟响起  ·  盲影正在调查声源"));
         UE_LOG(LogTemp,Display,TEXT("JC_ALARM"));
     }
+    if (I.Floor==3 && PreviousHold>0 && !Below.Hold && !Hit.Pump && !Hit.Damage && Below.Level<2)
+        Flash(Below.Level==0 ? TEXT("西轮中断  ·  站稳后重新按住 E") :
+            TEXT("东轮中断  ·  西轮已开启，重新按住 E"),1.2f);
     if (Hit.Pump)
     {
         Sound(Cue::Wheel,GetActorLocation());

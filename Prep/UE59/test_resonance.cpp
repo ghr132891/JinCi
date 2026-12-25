@@ -184,8 +184,12 @@ int main()
     assert(Fixed.Wave(Block,true,20,false)==R::Hurt);
     Shrine S;
     assert(!S.Pour(1) && !S.Turn(4));
+    assert(!S.CanResetHeads() && !S.ResetHeads());
+    for (int i : {0,1,1,2,2}) assert(S.Turn(i));
+    assert(S.CanResetHeads() && S.ResetHeads() && S.Faces==Shrine{}.Faces);
+    assert(!S.ResetHeads());
     for (int i : {0,1,1,2,2,3,3,3}) assert(S.Turn(i));
-    assert(S.Aligned() && !S.Turn(0));
+    assert(S.Aligned() && !S.Turn(0) && !S.ResetHeads());
     for (int i : {1,5,4,5,1,5}) assert(S.Pour(i));
     assert(S.Solved() && !S.Pour(0));
     std::puts("PASS standard and extended resonance windows, stamina, drink interruption, recovery, four heads, dual cups");
