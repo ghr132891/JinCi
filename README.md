@@ -1,5 +1,7 @@
 # JinCi · 晋水崇影
 
+**首次加入项目？** 从[协同开发指南](CONTRIBUTING.md)开始，查看仓库拉取、UE 5.9 编译、首次试玩、分支协作与提交验收步骤。
+
 UE 5.9.0 C++ 第三人称动作解谜原型。新旅程从山门开始，经水镜台与献殿进入 120 × 120 米的鱼沼祭宫。退水后可探索三层地下水宫与梁上环廊，也可直接去圣母殿净泉。入口是 [JinCi.uproject](JinCi.uproject)，默认打开 [圣母殿精细版](Content/Maps/L_JinCi_Detail.umap)。可切回 [庭院材质版](Content/Maps/L_JinCi_Surface.umap)、[建筑版](Content/Maps/L_JinCi.umap) 和 [白盒地图](Content/Maps/L_FishPond.umap)。
 
 [建筑源文件](Art/JinCi.blend) 和 [建筑说明与三个单体模型](Art/README.md) 记录了现实参考、空间调整与维护方式。[写实材质与环境说明](Art/Surfaces.md) 记录了用色参考、着色器和重建方法。

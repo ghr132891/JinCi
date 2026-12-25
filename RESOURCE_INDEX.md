@@ -6,6 +6,7 @@
 
 | 关键词 | 用途与适用场景 | 本地入口 | 权属 |
 | --- | --- | --- | --- |
+| 协同开发 首次拉取 GitHub Desktop 分支协作 | 克隆工程、编译试玩、分工、提交与复测 | `CONTRIBUTING.md` `JinCi.uproject` `Tools/jinci.sh` | 内部 |
 | 实景 晋祠 建筑 测绘 比例 | 区分现实依据和关卡调整，再核对源模型尺度 | `Art/Detail.md#实景依据与关卡取舍` `Art/JinCi_Detail.blend` | 内部，外部参考另核 |
 | 斗拱 斗拱建模 屋檐 瓦顶 檐口 | 查斗拱、屋面截面和檐端生成，先判断缺口是否来自附加梁架 | `Art/Detail.md#模型与光照` `Tools/detail_joinery.py` | 内部 |
 | 承檐 回廊 漏光 梁架 | 南院檐下亮缝和梁架遮挡，核对局部生成和导入 | `Art/Detail.md#1.126 承檐 · 南院池边与回廊` `Tools/chengyan.py` `Tools/chengyan_import.py` | 内部 |
