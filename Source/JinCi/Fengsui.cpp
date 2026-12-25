@@ -301,6 +301,124 @@ namespace WindEye
         }
     };
 
+    // East face of LaunchLanding. The crossing boards meet the landing at
+    // Y=-3160. Stop short of their rim and of the existing north fascia.
+    void BuildLandingEdge(FWeave& Metal,FWeave& Wood)
+    {
+        const FLinearColor Ink(.039,.020,.012),Oak(.245,.092,.035),Red(.22,.045,.017);
+        const FLinearColor Bronze(.34,.157,.042),Green(.048,.121,.099),Worn(.54,.29,.11);
+        FRandomStream Wear(3643050);
+        // The main timber is 98 cm deep, with an eased nosing rolling over
+        // the last plank. Run V with the grain and darken the butt joints.
+        const double Station[]={-3138.,-2804.,-2326.,-1944.};
+        const double X[]={-2815.,-2811.,-2811.,-2813.,-2813.,-2810.,-2810.,-2812.,-2812.,-2809.,-2809.,-2814.,-2824.,-2844.,-2847.};
+        const double Z[]={806.,810.,818.,820.,828.,830.,838.,841.,882.,885.,898.,903.6,904.9,904.7,904.45};
+        for (int J=0;J<3;++J)
+        {
+            const float Age=.82f+.17f*Wear.FRand();
+            const double Start=Station[J]+.32,End=Station[J+1]-.32;
+            Wood.Grid(18,14,[&](double U,double V){
+                const int K=FMath::RoundToInt(V*14.);
+                const double Y=FMath::Lerp(Start,End,U);
+                const double Depth=(K>=8 && K<=11 ? .44 : .16)*FMath::Sin(.094*Y+V);
+                const auto Dye=K==3 || K==7 || K==13 ? Ink : K<7 ? Red : Oak;
+                const float Tone=Age*(U==0. || U==1. ? .35f : .86f+.14f*Wear.FRand());
+                Wood.Put({X[K]+Depth,Y,Z[K]},Dye*Tone,255,{V*1.18+J*.21,Y/292.+J*.59});
+            });
+        }
+        // Seat the lower moulding against the recessed red rail. The
+        // underside wraps into the existing joist rather than ending flat.
+        // A level underside caught a white grazing highlight along the
+        // entire rail. Continue the bevel down to the recessed stringer.
+        const double SeatX[]={-2841.,-2822.,-2814.,-2810.,-2810.,-2815.};
+        const double SeatZ[]={775.,790.,800.,805.,809.,813.};
+        Wood.Grid(24,5,[&](double U,double V){
+            const int K=FMath::RoundToInt(V*5.);
+            const double Y=-3137.+1192.*U;
+            Wood.Put({SeatX[K],Y,SeatZ[K]},K==3 ? Red*.57f : Ink,255,{V*.28,Y/265.});
+        });
+        // Three short, bevelled beam extensions meet the transverse beams
+        // of BuildSouthLanding at X=-2870. The last ring closes the end grain.
+        for (double Y : {-3050.,-2500.,-2090.})
+        {
+            const float Age=.74f+.24f*Wear.FRand();
+            const FVector2D Section[]={{-25.,-27.},{25.,-27.},{29.5,-22.},{29.5,22.},
+                {25.,27.},{-25.,27.},{-29.5,22.},{-29.5,-22.},{-25.,-27.}};
+            const double Tip[]={-2872.,-2814.,-2799.,-2794.};
+            for (int J=0;J<3;++J)
+            {
+                Wood.Grid(8,1,[&](double U,double V){
+                    const auto P=Section[FMath::RoundToInt(U*8.)]*(J==2 ? 1.-.16*V : 1.);
+                    const double Face=FMath::Lerp(Tip[J],Tip[J+1],V);
+                    Wood.Put({Face,Y+P.X,765.+P.Y},(J==2 ? Oak : Red)*Age,255,{U*2.,Face/260.});
+                });
+            }
+            auto EndGrain=[&](const FVector2D (&Ring)[9],double Face,double Centre,double Scale)
+            {
+                for (int I=0;I<8;++I)
+                {
+                    const int32 K=Wood.Put({Face,Y,Centre},Ink,255,{.5,.5});
+                    for (int N:{I,I+1})
+                    {
+                        const auto P=Ring[N]*Scale;
+                        Wood.Put({Face,Y+P.X,Centre+P.Y},Oak*Age,255,{.5+P.X/88.,.5+P.Y/88.});
+                    }
+                    for (int32 N=K;N<K+3;++N)
+                    {
+                        Wood.S.ProcVertexBuffer[N].Normal=FVector::ForwardVector;
+                        Wood.S.ProcVertexBuffer[N].Tangent.TangentX=FVector::RightVector;
+                    }
+                    for (int32 N:{K,K+2,K+1}) Wood.S.ProcIndexBuffer.Add(N);
+                }
+            };
+            EndGrain(Section,-2794.,765.,.84);
+            // Seat the tenon against the overhanging stringer.
+            const FVector2D Block[]={{-34.,-10.},{34.,-10.},{34.,-1.},{40.,3.},
+                {40.,10.},{-40.,10.},{-40.,3.},{-34.,-1.},{-34.,-10.}};
+            Wood.Grid(8,1,[&](double U,double V){
+                const auto P=Block[FMath::RoundToInt(U*8.)];
+                Wood.Put({-2895.+90.*V,Y+P.X,800.+P.Y},Red*(.45f+.25f*Age),255,{U,V*.32});
+            });
+            EndGrain(Block,-2805.,800.,1.);
+            // Riveted straps wrap round the upper edge and down to the tenon.
+            const double StrapX[]={-2792.,-2791.,-2791.,-2801.,-2808.,-2807.,-2807.,-2813.,-2824.,-2851.};
+            const double StrapZ[]={741.,747.,786.,802.,818.,861.,897.,904.7,905.6,905.2};
+            const double Half[]={25.,31.,31.,39.,26.,16.,23.,23.,21.,17.};
+            for (int J=0;J<9;++J)
+                Metal.Grid(8,1,[&](double U,double V){
+                    const double T=2.*U-1.,D=FMath::Abs(T);
+                    const double W=FMath::Lerp(Half[J],Half[J+1],V);
+                    const double Face=FMath::Lerp(StrapX[J],StrapX[J+1],V);
+                    const double H=FMath::Lerp(StrapZ[J],StrapZ[J+1],V);
+                    const double Curl=FMath::Max(0.,D-.76)*13.;
+                    const auto Dye=D>.99 ? Ink : D>.7 ? Worn : J<2 ? Bronze : Green;
+                    Metal.Put({Face-(J<7 ? Curl : 0.),Y+T*W,H-(J>=7 ? Curl*.28 : 0.)},
+                        Dye*Age,38,{Y/90.+U,H/90.});
+                });
+            // Hammered leaf sprig between the two upper bosses. Follow the
+            // changing depth of the metal so the roots sit in the binding.
+            for (int Leaf=-1;Leaf<=1;++Leaf)
+                Metal.Grid(4,10,[&](double U,double V){
+                    const double T=2.*U-1.,Arch=FMath::Sin(V*UE_DOUBLE_PI);
+                    const double H=833.+V*(Leaf==0 ? 36. : 23.)+T*Leaf*1.4;
+                    const double Across=Leaf*(2.+9.*V)+T*(.24+(Leaf==0 ? 3.5 : 2.8)*Arch);
+                    const double Face=-2808.+FMath::Min(1.,(H-818.)/43.);
+                    const auto Dye=U==.5 ? Worn : U==0. || U==1. ? Green*.42f : Bronze;
+                    Metal.Put({Face+.19+1.37*Arch*(1.-T*T),Y+Across,H},Dye*Age,38,{U,V});
+                });
+            for (int J=0;J<3;++J)
+            {
+                const double H=J==0 ? 765. : J==1 ? 824. : 878.;
+                const double Face=J==0 ? -2790.7 : J==1 ? -2807.6 : -2806.5;
+                Metal.Grid(3,10,[&](double U,double V){
+                    const double A=Circle*V,R=.09+U*(J==0 ? 9. : 6.);
+                    Metal.Put({Face+3.2*(1.-U*U),Y+R*FMath::Cos(A),H+R*FMath::Sin(A)},
+                        (U>.91 ? Ink : U>.55 ? Bronze : Worn)*Age,76,{U,V});
+                });
+            }
+        }
+    }
+
     // LaunchLanding, see timber_ways() in Tools/jinci_art.py. The six
     // joists end 32 cm beyond the deck. +Y faces the incoming gust.
     void BuildSouthLanding(FWeave& G,FWeave& Wood)
@@ -1231,6 +1349,12 @@ void ACourtRunner::InstallJumpTrim()
     // Keep the jump markers' original bounds and cull distance unchanged.
     FWeave Metal,Wood;
     BuildSouthLanding(Metal,Wood);
+    const bool EdgeOn=JinCiGarden::Variant().Liangkou;
+#if !UE_BUILD_SHIPPING
+    const int32 LandingWood=Wood.S.ProcIndexBuffer.Num()/3,LandingMetal=Metal.S.ProcIndexBuffer.Num()/3;
+    const int32 WoodStart=Wood.S.ProcVertexBuffer.Num(),MetalStart=Metal.S.ProcVertexBuffer.Num();
+#endif
+    if (EdgeOn) BuildLandingEdge(Metal,Wood);
     auto* Deck=NewObject<UProceduralMeshComponent>(this);
     Deck->SetupAttachment(RootComponent);
     Deck->SetAbsolute(true,true,true);
@@ -1246,7 +1370,7 @@ void ACourtRunner::InstallJumpTrim()
     Deck->SetProcMeshSection(1,Metal.S);
     Deck->RegisterComponent();
 #if !UE_BUILD_SHIPPING
-    int32 Invalid=0;
+    int32 Invalid=0,OutsideEdge=0;
     for (const auto* Section : {&Wood.S,&Metal.S})
     {
         const auto& V=Section->ProcVertexBuffer;
@@ -1255,7 +1379,10 @@ void ACourtRunner::InstallJumpTrim()
         {
             const FVector P=Vertex.Position;
             Invalid+=P.ContainsNaN() || !Vertex.Normal.IsNormalized() || Vertex.UV0.ContainsNaN() ||
-                P.Z<500. || P.Z>906. || P.X< -3790. || P.X> -2810. || P.Y< -3750. || P.Y> -1880.;
+                P.Z<500. || P.Z>906. || P.X< -3790. || P.X> (EdgeOn ? -2787. : -2810.) || P.Y< -3750. || P.Y> -1880.;
+            if (&Vertex-V.GetData()>=(Section==&Wood.S ? WoodStart : MetalStart))
+                OutsideEdge+=P.X< -2896. || P.X> -2787. || P.Y< -3139. || P.Y> -1943. ||
+                    P.Z<737. || P.Z>906. || !Vertex.Tangent.TangentX.IsNormalized();
         }
         for (int32 I=0;I<Indices.Num();I+=3)
         {
@@ -1264,7 +1391,11 @@ void ACourtRunner::InstallJumpTrim()
         }
     }
     UE_LOG(LogTemp,Display,TEXT("JC_WANGSHUI beams=6 boards=80 wood=%d metal=%d sections=%d invalid=%d collision=%d"),
-        Wood.S.ProcIndexBuffer.Num()/3,Metal.S.ProcIndexBuffer.Num()/3,Deck->GetNumSections(),Invalid,int(Deck->GetCollisionEnabled()));
+        LandingWood,LandingMetal,Deck->GetNumSections(),Invalid,int(Deck->GetCollisionEnabled()));
+    if (EdgeOn)
+        UE_LOG(LogTemp,Display,TEXT("JC_LIANGKOU tenons=3 wood=%d metal=%d outside=%d invalid=%d sections=%d collision=%d cast=%d"),
+            Wood.S.ProcIndexBuffer.Num()/3-LandingWood,Metal.S.ProcIndexBuffer.Num()/3-LandingMetal,
+            OutsideEdge,Invalid,Deck->GetNumSections(),int(Deck->GetCollisionEnabled()),int(Deck->CastShadow));
 #endif
 }
 

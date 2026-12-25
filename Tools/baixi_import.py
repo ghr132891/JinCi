@@ -39,7 +39,7 @@ return amp*float3(3.3*gust+.71*curl,1.42*gust-.73*curl,.85*curl-.47*gust);
 """
 
 
-def needles():
+def needles(coverage=mask,colour=green):
     g.mat.set_editor_property('shading_model',foliage)
     g.mat.set_editor_property('blend_mode',u.BlendMode.BLEND_MASKED)
     g.mat.set_editor_property('opacity_mask_clip_value',.337)
@@ -52,8 +52,8 @@ def needles():
     scales=g.node('TextureSample',-1680,-730,texture=tex,
                   sampler_type=u.MaterialSamplerType.SAMPLERTYPE_MASKS)
     g.wire(uv,scales,'UVs')
-    g.output(g.code('Feathering at distance',mask,-844,-723,1,UV=uv,Cover=(scales,'A')),'OPACITY_MASK')
-    col=g.code('Cool shade and new growth',green,-1081,-345,
+    g.output(g.code('Feathering at distance',coverage,-844,-723,1,UV=uv,Cover=(scales,'A')),'OPACITY_MASK')
+    col=g.code('Cool shade and new growth',colour,-1081,-345,
                UV=uv,P=pos,Dye=tint,Scale=scales)
     g.output(col,'BASE_COLOR')
     g.output(g.code('Light through scales',"""
@@ -126,11 +126,12 @@ def tile(key,n,shadow):
     u.log(f'JC_BAIXI_ASSET {name} trees={n} triangles={count} bounds_delta={delta:.1f} fresh={int(fresh)}')
 
 
-tips=material('BaixiTips')
-shade=material('BaixiShade')
-bark=u.load_asset('/Game/Detail/Materials/M_Bark')
-assert bark
-for key,n in tiles.items():
-    tile(key,n,False)
-    tile(key,n,True)
-u.log(f'JC_BAIXI_READY apply={int(apply)} trees={sum(tiles.values())}')
+if __name__=='__main__':
+    tips=material('BaixiTips')
+    shade=material('BaixiShade')
+    bark=u.load_asset('/Game/Detail/Materials/M_Bark')
+    assert bark
+    for key,n in tiles.items():
+        tile(key,n,False)
+        tile(key,n,True)
+    u.log(f'JC_BAIXI_READY apply={int(apply)} trees={sum(tiles.values())}')

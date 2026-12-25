@@ -30,6 +30,27 @@ int main()
     assert(Guide(-2600,Centre,992.,0.,0,true,false,true).State==Cue::Run);
     assert(Guide(-2520,Centre,992.,600.,0,true,false,true).State==Cue::Run);
     assert(Guide(-2400,Centre,992.,565.,0,true,false,true).State==Cue::Jump);
+    for (int angle=-720;angle<=720;++angle)
+    {
+        const int key=Direction(1,0,angle);
+        const double delta=RunCorrection(angle,key);
+        assert(std::abs(delta)<=22.5);
+        assert(Direction(1,0,angle+delta)==key);
+        assert(RunCorrection(angle+delta,key)==0.);
+    }
+    assert(RunCorrection(18,0)==-18 && RunCorrection(-18,0)==18);
+    assert(RunCorrection(90,6)==0 && RunCorrection(109,6)==-19);
+    assert(RunCorrection(-162,4)==-18 && RunCorrection(162,4)==18);
+    for (int speed=-600;speed<=0;++speed)
+    {
+        assert(Guide(-2595,Centre,992.,speed,0,true,false,true,true).State==Cue::Back);
+        assert(Guide(-2614,Centre,992.,speed,0,true,false,true,true).State==(speed< -40 ? Cue::Stop : Cue::Run));
+        assert(Guide(-2614,Centre,992.,speed,0,true,false,true,false).State==Cue::Run);
+        assert(Guide(-2614,Centre+160,992.,speed,0,true,false,true,true).State==Cue::Align);
+        assert(Guide(-2614,Centre,992.,speed,0,false,false,true,true).State!=Cue::Stop);
+    }
+    assert(Guide(-2705,Centre,992.,600,0,true,false,true,true).State==Cue::Run);
+    assert(Guide(-2370,Centre,992.,600,0,true,false,true,true).State==Cue::Jump);
     int N=0;
     for (int X=-2700;X<=-2210;X+=5)
         for (int V=0;V<=600;V+=5)

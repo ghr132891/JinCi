@@ -37,6 +37,7 @@ case ${1:-} in
     --xiguang) edition=Xiguang; shift ;;
     --lanxi) edition=Lanxi; shift ;;
     --shupu) edition=Shupu; shift ;;
+    --lianying) edition=Shupu; grove=ripple; shift ;;
     --xizhen) edition=Shupu; grove=true; shift ;;
     --biwen) edition=Biwen; shift ;;
     --shouyan) edition=Shouyan; shift ;;
@@ -61,6 +62,7 @@ esac
 # with and without the existing prefiltered sky on a direct courtyard start.
 court=false
 landing=false
+if [[ $grove == ripple && ${2:-} != landing ]]; then echo "Use --lianying with landing"; exit 2; fi
 if [[ $grove == true && ${2:-} != landing ]]; then echo 'Use --xizhen with landing'; exit 2; fi
 # Hold the west stair and all planting fixed while comparing the two
 # courtyard skylight paths on the same 480-frame lift profile.
@@ -78,15 +80,16 @@ if [[ $# == 2 && ( ( $edition == Chengfang && ( $2 == sky || $2 == first ) ) ||
     set -- "$1" timing
 fi
 [[ $# == 2 && ( $edition != Liying || $2 == keys || $2 == views ) && ( $edition != Lisheng || $2 == keys ) && ( $edition != Diaojie || $2 == timing ) && $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ && ($2 == views || $2 == timing || $2 == keys || ( $edition == Chengbo && $2 == opening ) || ( $edition == Nanpu && $2 == paint ) || ( ( $edition == Qinggen || $edition == Qiangyin || $edition == Tairang || $edition == Jiaodun || $edition == Donggen || $edition == Beidun || $edition == Beipu || $edition == Xidun || $edition == Xiyi || $edition == Fengzuo || $edition == Xijue || $edition == Jiaopu || $edition == Xiguang || $edition == Lanxi || $edition == Nanxi || $edition == Anbo || $edition == Bizhu || $edition == Jiye || $edition == Rangfeng || $edition == Shouyan || $edition == Biwen || $edition == Shupu ) && $2 == profile )) ]] ||
-    { echo 'Usage: bash Tools/guiting_study.sh [--luochao|--linying|--lisheng (keys only)|--liying (keys or views)|--nanpu|--shijue|--suimo|--shenqing|--taixi|--nanjian|--shushao|--tuoliang|--lvmu|--langyi|--chengfang|--suigan|--genxi|--shigu|--bailuo|--qinggen|--qiangyin|--nanlan|--tingdian|--yanan|--pingshi|--genzuo|--tairang|--jiaodun|--donggen|--beidun|--beipu|--xidun|--xiyi|--fengzuo|--xijue|--jiaopu|--xiguang|--lanxi|--nanxi|--anbo|--bizhu|--jiye|--rangfeng|--xizhen (landing only)|--shupu|--biwen|--shouyan|--pingshi-still (views only)|--chengbo|--diaojie (timing only)] NEW_LABEL views|timing|keys|sky|first|landing (Lanxi, Nanxi, Anbo, Bizhu, Jiye, Rangfeng, Shouyan, Biwen or Shupu) (profile for Qinggen, Qiangyin or Tairang, sky for Chengfang, Qinggen, Jiaopu, Xiguang or Shupu, first for Chengfang)|paint (Nanpu only)|opening (Chengbo only)'; exit 2; }
+    { echo 'Usage: bash Tools/guiting_study.sh [--luochao|--linying|--lisheng (keys only)|--liying (keys or views)|--nanpu|--shijue|--suimo|--shenqing|--taixi|--nanjian|--shushao|--tuoliang|--lvmu|--langyi|--chengfang|--suigan|--genxi|--shigu|--bailuo|--qinggen|--qiangyin|--nanlan|--tingdian|--yanan|--pingshi|--genzuo|--tairang|--jiaodun|--donggen|--beidun|--beipu|--xidun|--xiyi|--fengzuo|--xijue|--jiaopu|--xiguang|--lanxi|--nanxi|--anbo|--bizhu|--jiye|--rangfeng|--lianying|--xizhen (landing only)|--shupu|--biwen|--shouyan|--pingshi-still (views only)|--chengbo|--diaojie (timing only)] NEW_LABEL views|timing|keys|sky|first|landing (Lanxi, Nanxi, Anbo, Bizhu, Jiye, Rangfeng, Shouyan, Biwen or Shupu) (profile for Qinggen, Qiangyin or Tairang, sky for Chengfang, Qinggen, Jiaopu, Xiguang or Shupu, first for Chengfang)|paint (Nanpu only)|opening (Chengbo only)'; exit 2; }
 # Pingshi reuses all Yanan cameras and key events, including the return visit.
 if [[ $still == true && $2 != views ]]; then echo "Use views with --pingshi-still"; exit 2; fi
 variant=$edition
 if [[ $grove == true ]]; then variant=Xizhen; fi
+if [[ $grove == ripple ]]; then variant=Lianying; fi
 base="Saved/$variant/$1"
 # The socket comparison follows all west bank cameras before the new turn.
 comparison=$variant
-if [[ $variant == Fengzuo || $variant == Xijue || $variant == Jiaopu || $variant == Xiguang || $variant == Lanxi || $variant == Nanxi || $variant == Anbo || $variant == Bizhu || $variant == Jiye || $variant == Rangfeng || $variant == Shouyan || $variant == Biwen || $variant == Shupu || $variant == Xizhen ]]; then variant=Xiyi; fi
+if [[ $variant == Fengzuo || $variant == Xijue || $variant == Jiaopu || $variant == Xiguang || $variant == Lanxi || $variant == Nanxi || $variant == Anbo || $variant == Bizhu || $variant == Jiye || $variant == Rangfeng || $variant == Shouyan || $variant == Biwen || $variant == Shupu || $variant == Xizhen || $variant == Lianying ]]; then variant=Xiyi; fi
 if [[ $variant == Pingshi || $variant == Genzuo || $variant == Tairang || $variant == Jiaodun || $variant == Donggen || $variant == Beidun || $variant == Beipu || $variant == Xidun || $variant == Xiyi ]]; then edition=Yanan; fi
 bank=false
 if [[ $edition == Nanpu || $edition == Shijue || $edition == Suimo || $edition == Shenqing || $edition == Taixi || $edition == Nanjian || $edition == Shushao || $edition == Tuoliang || $edition == Lvmu || $edition == Langyi || $edition == Chengfang || $edition == Suigan || $edition == Genxi || $edition == Shigu || $edition == Bailuo || $edition == Qinggen || $edition == Qiangyin || $edition == Nanlan || $edition == Tingdian || $edition == Yanan ]]; then bank=true; fi
@@ -117,7 +120,7 @@ if [[ $variant == Beipu ]]; then seconds=355; fi
 if [[ $variant == Xidun ]]; then seconds=380; fi
 if [[ $variant == Xiyi ]]; then seconds=405; fi
 if [[ $comparison == Fengzuo || $comparison == Xijue || $comparison == Jiaopu ]]; then seconds=420; fi
-if [[ $comparison == Xiguang || $comparison == Lanxi || $comparison == Nanxi || $comparison == Anbo || $comparison == Bizhu || $comparison == Jiye || $comparison == Rangfeng || $comparison == Shouyan || $comparison == Biwen || $comparison == Shupu || $comparison == Xizhen ]]; then seconds=470; fi
+if [[ $comparison == Xiguang || $comparison == Lanxi || $comparison == Nanxi || $comparison == Anbo || $comparison == Bizhu || $comparison == Jiye || $comparison == Rangfeng || $comparison == Shouyan || $comparison == Biwen || $comparison == Shupu || $comparison == Xizhen || $comparison == Lianying ]]; then seconds=470; fi
 case "$2" in
     opening) runs=(before after repeat); seconds=3 ;;
     timing|profile)
@@ -159,7 +162,9 @@ for run in "${runs[@]}"; do
     if [[ $variant == Beipu ]]; then args+=(-JinCiOldXidun); fi
     if [[ $variant == Xidun ]]; then args+=(-JinCiOldXiyi); fi
     if [[ $comparison == Shupu ]]; then args+=(-JinCiOldXizhen); fi
-    if [[ $comparison == Shupu || $comparison == Xizhen ]]; then args+=(-JinCiFengzuoStudy -JinCiJiaopuStudy -JinCiXiguangStudy -JinCiLanxiStudy -JinCiNanxiStudy -JinCiAnboStudy -JinCiBizhuStudy -JinCiJiyeStudy -JinCiRangfengStudy -JinCiShouyanStudy -JinCiBiwenStudy -JinCiShupuStudy)
+    if [[ $comparison == Xizhen ]]; then args+=(-JinCiOldZhenye); fi
+    if [[ $comparison == Lianying ]]; then args+=(-JinCiOldLiangkou); fi
+    if [[ $comparison == Shupu || $comparison == Xizhen || $comparison == Lianying ]]; then args+=(-JinCiFengzuoStudy -JinCiJiaopuStudy -JinCiXiguangStudy -JinCiLanxiStudy -JinCiNanxiStudy -JinCiAnboStudy -JinCiBizhuStudy -JinCiJiyeStudy -JinCiRangfengStudy -JinCiShouyanStudy -JinCiBiwenStudy -JinCiShupuStudy)
     elif [[ $comparison == Biwen ]]; then args+=(-JinCiFengzuoStudy -JinCiJiaopuStudy -JinCiXiguangStudy -JinCiLanxiStudy -JinCiNanxiStudy -JinCiAnboStudy -JinCiBizhuStudy -JinCiJiyeStudy -JinCiRangfengStudy -JinCiShouyanStudy -JinCiBiwenStudy -JinCiOldShupu)
     elif [[ $comparison == Shouyan ]]; then args+=(-JinCiFengzuoStudy -JinCiJiaopuStudy -JinCiXiguangStudy -JinCiLanxiStudy -JinCiNanxiStudy -JinCiAnboStudy -JinCiBizhuStudy -JinCiJiyeStudy -JinCiRangfengStudy -JinCiShouyanStudy -JinCiOldBiwen)
     elif [[ $comparison == Rangfeng ]]; then args+=(-JinCiFengzuoStudy -JinCiJiaopuStudy -JinCiXiguangStudy -JinCiLanxiStudy -JinCiNanxiStudy -JinCiAnboStudy -JinCiBizhuStudy -JinCiJiyeStudy -JinCiRangfengStudy -JinCiOldShouyan)

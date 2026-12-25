@@ -2,6 +2,41 @@
 
 打开 `/Game/Maps/L_JinCi_Surface`。在内容浏览器的 `Courtyard` 下查看 Geometry、Materials、Textures。材质和贴图均已存入 UE 资源包，试玩不需要 Blender、Python 或 Saved 中的缓存。原始白盒、第一版建筑地图和展示用 .blend 与 .glb 保持原样。
 
+## 1.363 涟影 · 鱼沼中景倒影与南廊停步
+
+使用精细地图 `/Game/Maps/L_JinCi_Detail`。从西阶风盘乘风上南廊，向前和侧向观察水中的圣母殿、对岸廊柱和树冠。参照[晋祠实景与场景取舍](Detail.md#实景依据与关卡取舍)，让玩家还能看清倒影中的屋檐和柱列。南廊断口与铜羽是游戏设计。
+
+开发版单次关闭动态阴影后，池中横向暗部依然可见。原图先过滤反射法线，又将远处建筑的采样方向向平面倒影收拢。涟影保留第一次过滤，对每像素覆盖约 3 至 78 厘米的区域逐渐减轻第二次过滤，让原水波带动檐口倒影起伏。朝向视线的波面在暗部补少量青色散射光。保留近岸、荷叶、柱脚和极远处的处理。水面从 94 厘米降到 −110 厘米时逐渐恢复原效果。没有新增纹理采样或场景捕获。
+
+两个材质沿用壁纹的五张纹理。交互版本保留一次入水和三次步波的参数。任一资源缺失时成对回退到壁纹。开发构建加 `-JinCiOldLianying` 同时回退倒影和南廊停步提示。
+
+角色后退离开铜羽的预留助跑区后，如果仍在快速倒退，先提示松开对应按键。原有助跑距离、空格起跳时机、失足救援、风盘和退水时序保持不变。正向回退和面朝池面的侧移分别验证 S 与 D。
+
+### 涟影复测
+
+在项目根目录先运行 `bash Tools/jinci.sh build`。材质随项目提供。重建时关闭编辑器，使用 UE 5.9 命令行依次创建和读回。已有材质只检查，保留旧版资产。
+
+```sh
+ed="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+for mode in Apply Check
+do
+  "$ed" "$PWD/JinCi.uproject" -JinCiDetail -run=pythonscript "-script=$PWD/Tools/yingbo_import.py" "-JinCiLianying$mode" -unattended -nullrhi -nosound -nop4 -NoShaderCompile -NoLiveCoding "-UserDir=Saved/Lianying/$mode" -stdout -FullStdOutLogOutput || exit 1
+done
+```
+
+使用带 NumPy 与 Pillow 的 Python。每次换用新标签，独立测试目录位于 `Saved/Lianying`。南廊 32 对画面包含起跳前后、停步、越过断口和开桥。西阶 94 对画面覆盖走近水边、转身、撤离、风盘、退水和回程。帧耗测试关掉截图，按旧、新、新、旧各采 550 帧。
+
+```sh
+for mode in views keys timing
+do
+  label="Study01_$mode"
+  bash Tools/guosun_study.sh "$label" "$mode" Lianying || exit 1
+  python3 -B Tools/lianying_check.py "Saved/Lianying/$label" "$mode" || exit 1
+done
+bash Tools/guiting_study.sh --lianying Return01 landing
+python3 -B Tools/lianying_check.py Saved/Lianying/Return01 landing
+```
+
 ## 1.360 疏蒲 · 西阶蒲叶与北侧乘风
 
 在精细地图 `L_JinCi_Detail`，从风盘向鱼沼西阶走，跟随蒲叶的轮廓看石沿和水面。原来各处最外侧的五片垂叶使用同一组长度和落差。现在 `MakeYinpu` 沿用 14 处草丛的原根位，按叶丛相位分别控制疏密、高度和倾斜。蒲叶中脊随叶段起伏，向叶尖逐渐展开和扭转，外层有少量枯黄叶。沿用原有叶片材质、根部权重和石缝支撑。没有新增三角面、材质槽或碰撞体。水面仍使用壁纹版的静水和交互材质。

@@ -517,6 +517,13 @@ void ACourtRunner::BeginPlay()
                             }
                         }
                         auto* Tree=AddTree(Mesh);
+                        if (Mesh==SouthGrove[0] && JinCiGarden::Variant().Zhenye &&
+                            Mesh->GetName()==TEXT("SM_Xizhen_0_0"))
+                        {
+                            auto* Tips=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Zhenye/M_Zhenye"),nullptr,LOAD_NoWarn);
+                            if (Tips && Tips->GetBlendMode()==BLEND_Masked && Tips->IsTwoSided())
+                                Tree->SetMaterial(1,Tips);
+                        }
                         if (North)
                             UE_LOG(LogTemp,Display,TEXT("JC_ZHONGBAI mesh=%s tips=%s cast=%d collision=%d"),
                                 *Mesh->GetName(),*GetNameSafe(Tree->GetMaterial(1)),int(Tree->CastShadow),int(Tree->GetCollisionEnabled()));
@@ -1320,8 +1327,17 @@ void ACourtRunner::BeginPlay()
                                             {
                                                 if (JinCiGarden::Variant().Biwen)
                                                 {
-                                                    Calm=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Biwen/M_YingboPool.M_YingboPool"),nullptr,LOAD_NoWarn);
-                                                    Wake=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Biwen/M_YingboWake.M_YingboWake"),nullptr,LOAD_NoWarn);
+                                                    if (JinCiGarden::Variant().Lianying)
+                                                    {
+                                                        Calm=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Lianying/M_YingboPool.M_YingboPool"),nullptr,LOAD_NoWarn);
+                                                        Wake=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Lianying/M_YingboWake.M_YingboWake"),nullptr,LOAD_NoWarn);
+                                                        UE_LOG(LogTemp,Display,TEXT("JC_LIANYING pair=%d"),int(Calm && Wake));
+                                                    }
+                                                    if (!Calm || !Wake)
+                                                    {
+                                                        Calm=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Biwen/M_YingboPool.M_YingboPool"),nullptr,LOAD_NoWarn);
+                                                        Wake=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Biwen/M_YingboWake.M_YingboWake"),nullptr,LOAD_NoWarn);
+                                                    }
                                                     UE_LOG(LogTemp,Display,TEXT("JC_BIWEN pair=%d"),int(Calm && Wake));
                                                 }
                                                 if (!Calm || !Wake)
@@ -3357,13 +3373,15 @@ void ACourtRunner::GuosunRoute(float Dt)
     // deliberately walks off the lip and recovers with the normal R binding.
     const int Frame=TestInput++;
     static const bool Repeat=FParse::Param(FCommandLine::Get(),TEXT("JinCiXizhenStudy"));
-    const int Shot=Frame<390 ? 0 : Frame<540 ? 1 : Frame<780 ? 2 : 3;
-    const int Step=Frame-(Shot==0 ? 0 : Shot==1 ? 390 : Shot==2 ? 540 : 780);
+    static const bool Side=Repeat && FParse::Param(FCommandLine::Get(),TEXT("JinCiZhenyeStudy"));
+    static const bool LandingEdge=Side && FParse::Param(FCommandLine::Get(),TEXT("JinCiLiangkouStudy"));
+    const int Shot=Frame<390 ? 0 : Frame<540 ? 1 : Frame<780 ? 2 : Frame<1110 ? 3 : Frame<1470 ? 4 : 5;
+    const int Step=Frame-(Shot==0 ? 0 : Shot==1 ? 390 : Shot==2 ? 540 : Shot==3 ? 780 : Shot==4 ? 1110 : 1470);
     static const bool Timing=FParse::Param(FCommandLine::Get(),TEXT("JinCiGuosunTiming"));
     static const bool Straight=FParse::Param(FCommandLine::Get(),TEXT("JinCiLangbaiStudy"));
     static const bool Drift=FParse::Param(FCommandLine::Get(),TEXT("JinCiLangbaiDrift"));
     auto* PC=CastChecked<APlayerController>(Controller);
-    if (Frame>=(Repeat ? 1110 : 780))
+    if (Frame>=(LandingEdge ? 1560 : Side ? 1470 : Repeat ? 1110 : 780))
     {
         UE_LOG(LogTemp,Display,TEXT("JC_GUOSUN_END steps=%d"),Frame);
         FPlatformMisc::RequestExit(false);
@@ -3376,7 +3394,16 @@ void ACourtRunner::GuosunRoute(float Dt)
         SetActorLocationAndRotation(Shot==0 ? FVector(-3210,-910,260) : FVector(-3300,-3500,1000),
             FRotator::ZeroRotator,false,nullptr,ETeleportType::TeleportPhysics);
         PC->SetControlRotation(FRotator(-17.,0,0));
-        if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=Shot!=1;
+        if (auto* HUD=PC->GetHUD()) HUD->bShowHUD=Shot!=1 && Shot!=5;
+    }
+    if (Shot==5)
+    {
+        const double T=FMath::SmoothStep(10.,89.,double(Step));
+        const FVector Lens(-2360.-T*192.,-2850.+350.*T,736.+228.*T);
+        const FVector Point(-2810.,-2670.+563.*T,811.+30.*T);
+        if (!Step) ArtCamera(Lens,Point,62);
+        else if (auto* Cam=Cast<ACameraActor>(PC->GetViewTarget()))
+            Cam->SetActorLocationAndRotation(Lens,(Point-Lens).Rotation());
     }
     if (Shot==1)
     {
@@ -3389,7 +3416,15 @@ void ACourtRunner::GuosunRoute(float Dt)
         else if (auto* Cam=Cast<ACameraActor>(PC->GetViewTarget()))
             Cam->SetActorLocationAndRotation(Lens,(Point-Lens).Rotation());
     }
-    if (Step>=30 && Shot!=1 && !InGust) Controls(*PC,Dt);
+    // Turn during the braking interval, after D is up, and resume side-on.
+    const bool ReleaseTurn=LandingEdge && (Step==218 || Step==224);
+    if (Shot==4 && PC->PlayerInput && (Step==32 || Step==43 || Step==54 || ReleaseTurn))
+    {
+        const float Gain=.17f*LookSpeed*PC->PlayerInput->GetMouseSensitivityX();
+        const float Delta=ReleaseTurn ? (Step==218 ? -90.f : 90.f) : Step==32 ? 18.f : Step==43 ? -36.f : 108.f;
+        if (Gain>0.f) PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::MouseX,IE_Axis,Delta/Gain,1));
+    }
+    if (Step>=30 && Shot!=1 && Shot!=5 && !InGust) Controls(*PC,Dt);
     auto TapKey=[&](FKey K,int Start,int End)
     {
         if (Step==Start || Step==End)
@@ -3410,14 +3445,16 @@ void ACourtRunner::GuosunRoute(float Dt)
         TapKey(EKeys::W,36,188);
         TapKey(EKeys::R,217,218);
     }
-    if (Shot==3)
+    if (Shot==3 || Shot==4)
     {
-        // Approach too slowly, back up for a run and jump without a reset.
-        TapKey(EKeys::LeftControl,31,161);
-        TapKey(EKeys::W,36,153);
-        TapKey(EKeys::S,167,187);
-        TapKey(EKeys::W,210,294);
-        TapKey(EKeys::SpaceBar,233,239);
+        // Repeat the same approach, retreat and takeoff with a side-on camera.
+        const int Delay=Shot==4 ? 30 : 0;
+        const FKey Forward=Shot==4 ? EKeys::A : EKeys::W;
+        TapKey(EKeys::LeftControl,31+Delay,161+Delay);
+        TapKey(Forward,36+Delay,153+Delay);
+        TapKey(Shot==4 ? EKeys::D : EKeys::S,167+Delay,187+Delay);
+        TapKey(Forward,210+Delay,294+Delay);
+        TapKey(EKeys::SpaceBar,233+Delay,239+Delay);
     }
     if (Step<30) return;
     const auto P=GetActorLocation(),Eye=PC->PlayerCameraManager->GetCameraLocation();
@@ -3427,11 +3464,15 @@ void ACourtRunner::GuosunRoute(float Dt)
         int(InGust),int(Quiet),int(Progress.Phase),int(JumpTrim.IsValid() && JumpTrim->IsVisible()),*Objective(),*Prompt());
     if (Repeat)
     {
+        static const bool WaterPass=FParse::Param(FCommandLine::Get(),TEXT("JinCiLianyingStudy"));
         const bool Save=Shot==0 ? Step==72 || Step==108 || Step==148 || Step==178 ||
             Step==200 || Step==215 || Step==238 || Step==340 || Step==360 :
             Shot==1 ? Step==32 || Step==76 || Step==120 || Step==148 :
             Shot==2 ? Step==178 || Step==188 || Step==220 :
-            Step==155 || Step==181 || Step==201 || Step==231 || Step==248 || Step==281;
+            Shot==4 ? Step==39 || Step==50 || Step==60 || Step==211 || Step==261 || Step==311 ||
+                (WaterPass && (Step==216 || Step==255 || Step==267)) || (LandingEdge && Step==219) :
+            Shot==5 ? Step==30 || Step==58 || Step==86 :
+            (LandingEdge && Step==189) || Step==155 || Step==181 || (WaterPass && Step==186) || Step==201 || Step==231 || Step==248 || Step==281;
         if (Save && !Timing)
             FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
                 FString::Printf(TEXT("Guosun/Xizhen_%d_%03d.png"),Shot,Step),false,false);
@@ -3451,7 +3492,7 @@ FString ACourtRunner::RoofGoal() const
     if (MissedGap) return TEXT("失足  ·  按 R 回献殿再乘风");
     const auto P=GetActorLocation(),V=GetVelocity();
     const auto G=Guide(P.X,P.Y,P.Z,V.X,V.Y,GetCharacterMovement()->IsMovingOnGround(),Quiet,
-        JinCiGarden::Variant().Xizhen);
+        JinCiGarden::Variant().Xizhen,JinCiGarden::Variant().Lianying);
     if (G.State==Guosun::Cue::None) return {};
     const double Yaw=Controller->GetControlRotation().Yaw;
     static const TCHAR* Keys[]={TEXT("W"),TEXT("W+D"),TEXT("D"),TEXT("S+D"),
@@ -3462,6 +3503,19 @@ FString ACourtRunner::RoofGoal() const
         case Guosun::Cue::Align: return FString::Printf(TEXT("南机关  ·  按 %s 移到廊心"),Keys[I]);
         case Guosun::Cue::Jump: return TEXT("现在按空格跳  ·  保持助跑");
         case Guosun::Cue::Back: return FString::Printf(TEXT("按 %s 退回铜羽前再助跑"),Keys[I]);
+        case Guosun::Cue::Stop:
+            if (JinCiGarden::Variant().Liangkou)
+            {
+                if (const auto* PC=Cast<APlayerController>(Controller))
+                {
+                    const int X=int(PC->IsInputKeyDown(EKeys::W))-int(PC->IsInputKeyDown(EKeys::S));
+                    const int Y=int(PC->IsInputKeyDown(EKeys::D))-int(PC->IsInputKeyDown(EKeys::A));
+                    if ((X || Y) && Direction(X,Y,0.)==I)
+                        return FString::Printf(TEXT("松开 %s  ·  停稳再助跑"),Keys[I]);
+                }
+                return TEXT("正在减速  ·  停稳再助跑");
+            }
+            return FString::Printf(TEXT("松开 %s  ·  停稳再助跑"),Keys[I]);
         case Guosun::Cue::Slow: return TEXT("松开 Ctrl  ·  沿铜羽助跑");
         case Guosun::Cue::Air: return TEXT("保持方向  ·  越过断口");
         case Guosun::Cue::Recover: return TEXT("失足  ·  按 R 回献殿再乘风");
@@ -3469,7 +3523,12 @@ FString ACourtRunner::RoofGoal() const
             if (Nearby()==Action::Switch) return TEXT("按 E 开启南机关");
             return FString::Printf(TEXT("南机关 %.1f m  ·  按 %s"),FVector::Dist2D(P,Court::South)*.01,Keys[I]);
         case Guosun::Cue::Run:
-            if (FMath::Abs(FRotator::NormalizeAxis(Yaw+45.*I))>10.) return TEXT("对准南机关  ·  沿铜羽助跑");
+            if (FMath::Abs(RunCorrection(Yaw,I))>10.)
+            {
+                if (!JinCiGarden::Variant().Zhenye) return TEXT("对准南机关  ·  沿铜羽助跑");
+                return FString::Printf(TEXT("鼠标向%s转  ·  再按住 %s 助跑"),
+                    RunCorrection(Yaw,I)<0. ? TEXT("左") : TEXT("右"),Keys[I]);
+            }
             return FString::Printf(TEXT("按住 %s 助跑  ·  铜羽处按空格"),Keys[I]);
         default: return {};
     }

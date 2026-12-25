@@ -13,7 +13,8 @@ import yihe_water
 import yingbo
 
 args = u.SystemLibrary.get_command_line().lower().split()
-returns = '-jincibiwenapply' in args or '-jincibiwencheck' in args
+ripple = '-jincilianyingapply' in args or '-jincilianyingcheck' in args
+returns = ripple or '-jincibiwenapply' in args or '-jincibiwencheck' in args
 edge = returns or '-jincianboapply' in args or '-jincianbocheck' in args
 western = edge or '-jincixiyiapply' in args or '-jincixiyicheck' in args
 south = western or '-jincinanlanapply' in args or '-jincinanlancheck' in args
@@ -52,6 +53,10 @@ if returns:
     import biwen
     folder = '/Game/Biwen'
     apply = '-jincibiwenapply' in args
+if ripple:
+    import lianying
+    folder = '/Game/Lianying'
+    apply = '-jincilianyingapply' in args
 for label,base in [('YingboPool',prior.idle),('YingboWake',prior.wake)]:
     tide=yingbo.water(xilan.finish(base))
     if stone:
@@ -68,6 +73,8 @@ for label,base in [('YingboPool',prior.idle),('YingboWake',prior.wake)]:
         tide=anbo.finish(tide)
     if returns:
         tide=biwen.finish(tide)
+    if ripple:
+        tide=lianying.finish(tide)
     tide.wash_inputs=inputs
     water=yihe_water.make_water(apply,folder=folder,name=label,tide=tide,shore=shore)
     assert water.get_path_name()==f'{folder}/M_{label}.M_{label}'
@@ -81,7 +88,9 @@ for label,base in [('YingboPool',prior.idle),('YingboWake',prior.wake)]:
     for pin in ('NORMAL','ROUGHNESS','EMISSIVE_COLOR','BASE_COLOR'):
         assert g.mel.get_material_property_input_node(water,getattr(u.MaterialProperty,'MP_'+pin)),pin
     u.log(f'JC_YINGBO_ASSET mat={label} events={len(events)} textures=5')
-if returns:
+if ripple:
+    u.log(f'JC_LIANYING_OK shore={shore} apply={int(apply)} ready=2')
+elif returns:
     u.log(f'JC_BIWEN_OK shore={shore} apply={int(apply)} ready=2')
 elif edge:
     u.log(f'JC_ANBO_OK shore={shore} apply={int(apply)} ready=2')

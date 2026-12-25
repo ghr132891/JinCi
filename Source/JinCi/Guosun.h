@@ -6,10 +6,10 @@ namespace JinCi::Guosun
     // Surface edges from build_court.py. Leave ~60 cm of travel in reserve
     // when running at 600 cm/s with the courtyard's 500 cm/s jump.
     constexpr double Lip=-2210., Far=-1915., Mark=-2460., Centre=-3500.;
-    enum class Cue { None, Align, Run, Slow, Jump, Back, Air, Crossed, Recover };
+    enum class Cue { None, Align, Run, Slow, Jump, Back, Air, Crossed, Recover, Stop };
     struct Advice { Cue State; double X=0,Y=0; };
 
-    inline Advice Guide(double X,double Y,double Z,double VX,double VY,bool Ground,bool Slow,bool RunUp=false)
+    inline Advice Guide(double X,double Y,double Z,double VX,double VY,bool Ground,bool Slow,bool RunUp=false,bool Settle=false)
     {
         const double DY=Centre-Y;
         if (X< -3775 || X>925 || Y< -4080 || Y> -2850 || Z>1200) return {Cue::None};
@@ -29,10 +29,20 @@ namespace JinCi::Guosun
         // Keep backing up past the marker to leave room for acceleration
         // and a short reaction window before attempting a second jump.
         if (RunUp && X>=Mark-135. && X<Mark && VX<=0.) return {Cue::Back,-1.,0.};
+        // The player can still be holding the opposite key when the
+        // acceleration distance has been recovered. Wait for braking.
+        if (Settle && RunUp && X>=Mark-650. && X<Mark-135. && VX< -40.) return {Cue::Stop,-1.,0.};
         if (X>=Mark && VX>=565. && std::abs(DY-VY*1.02)<296. && !Slow) return {Cue::Jump};
         if (X>=Mark && (VX<(RunUp ? 565. : 485.) || Slow || std::abs(DY-VY*1.02)>=296.)) return {Cue::Back,-1.,0.};
         if (Slow) return {Cue::Slow,1.,0.};
         return {Cue::Run,1.,0.};
+    }
+
+    // Positive yaw is clockwise. Correct the residual after snapping to the
+    // nearest WASD chord, including the seam between S and S+A.
+    inline double RunCorrection(double Yaw, int Key)
+    {
+        return std::remainder(-Yaw-45.*Key,360.);
     }
 
     inline int Direction(double DX,double DY,double Yaw)

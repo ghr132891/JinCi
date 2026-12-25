@@ -81,6 +81,29 @@ class Tingzhao(unittest.TestCase):
             for event in (b'Landing',b'StrideA',b'StrideB',b'StrideC'):
                 self.assertEqual(b'float4 strike='+event+b';' in mat,kind=='Wake')
 
+    def test_lianying_assets(self):
+        import biwen, lianying, yingbo
+        from types import SimpleNamespace
+        base=SimpleNamespace(arcade=yingbo.arcade,rim=biwen.rim)
+        updated=lianying.finish(base)
+        self.assertEqual(base.arcade,yingbo.arcade)
+        self.assertEqual(base.rim,biwen.rim)
+        self.assertEqual(updated.arcade.count('Texture2DSampleLevel('),1)
+        self.assertIn('+DirectoriesToAlwaysCook=(Path="/Game/Lianying")',
+                      (ROOT/'Config/DefaultGame.ini').read_text().splitlines())
+        bind=(ROOT/'Source/JinCi/Court.cpp').read_text()
+        for kind in ('Pool','Wake'):
+            name='M_Yingbo'+kind
+            self.assertLess(bind.index(f'/Game/Lianying/{name}.{name}'),
+                            bind.index(f'/Game/Biwen/{name}.{name}'))
+            mat=(ROOT/'Content/Lianying'/(name+'.uasset')).read_bytes()
+            for source in (updated.arcade,updated.rim,biwen.extent,biwen.ashlar,biwen.slope):
+                self.assertEqual(mat.count(source.encode()),1)
+            for event in (b'Landing',b'StrideA',b'StrideB',b'StrideC'):
+                self.assertEqual(b'float4 strike='+event+b';' in mat,kind=='Wake')
+            for ref in (b'T_PuzhaoShore',b'T_XilanAshlar',b'T_Spring_N',b'T_YiheContact',b'T_Court'):
+                self.assertIn(ref,mat)
+
     def test_nanlan_assets(self):
         import langyi, nanlan
         config = (ROOT/'Config/DefaultGame.ini').read_text().splitlines()

@@ -1827,7 +1827,10 @@ class GardenTest(unittest.TestCase):
         check.inspect_west("court",planted,cezhi=True)
         fine=planted.replace("SM_Langbai_0_0","SM_Xizhen_0_0")
         check.inspect_west("court",fine,cezhi=True)
+        needle=fine.replace("M_BaixiTips","M_Zhenye",1)
+        check.inspect_west("court",needle,cezhi=True)
         for bad in (near,near+south[1],updated+''.join(south),planted+south[0],
+                    needle.replace("M_BaixiTips","M_Zhenye"),planted.replace("M_BaixiTips","M_Zhenye",1),
                     fine.replace("SM_Xizhen_0_0","SM_Langbai_0_0",1),fine.replace("Langbai_1_0","Xizhen_1_0"),
                     planted.replace('M_BaixiTips','M_Bark'),planted.replace('cast=0','cast=1')):
             with self.assertRaises(ValueError):

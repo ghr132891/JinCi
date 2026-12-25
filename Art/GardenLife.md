@@ -7,6 +7,35 @@
 - **南院**　草穗和浅色花灌木集中于水岸，三座小池外围用山石收边。两杯、石拱门与三块刻度碑前保留操作空间。
 - **主庭院**　以既有古柏为主，为献殿台脚、廊下与池沿补少量地被，退水后在四处白阶外露出浅滩，保留阶口净空。
 
+## 1.362 针叶 · 西段柏叶透光与侧向助跑
+
+在精细版鱼沼乘风落上南廊。参照[晋祠实景与取舍](Detail.md#实景依据与关卡取舍)，保持从柏枝下望向池面和圣母殿的开口。西段四株柏树共用细针模型，通过第二个材质槽覆盖近枝效果。沿用柏影的单次鳞叶纹理采样、双面透光、枝梢风动和投影代理。根据纹理坐标每像素变化量在近景逐渐收窄枝梢遮罩，压低嫩叶黄调，提高鳞片中脊和木芯颜色的区分度。远处继续补偿遮罩覆盖率。没有改原模型、碰撞和其余树木的材质。缺件时西段保留原材质。开发构建加 `-JinCiOldZhenye` 同时恢复细针的材质和方向提示。
+
+助跑时取最接近廊心方向的键位。偏差超过 10° 时给出鼠标转向和下一步要按的键，偏差回到范围内继续显示铜羽起跳提示。按键和角色运动参数保持原样。复测使用正反 18° 和侧向 90°，对比 A、D 和正向 W、S 的退回、再起跳与落地。
+
+### 针叶复测
+
+工程根目录执行 `bash Tools/jinci.sh build`。材质随工程提供。需要从头重建时，关闭编辑器，用下列两个独立进程创建和读回。脚本只创建缺失的材质，找不到原鳞叶贴图或原模型时停止。
+
+```sh
+ed="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+for mode in Apply Check
+do
+  "$ed" "$PWD/JinCi.uproject" -JinCiImportPilgrim -JinCiImportGrotto -JinCiImportSanctum -JinCiDetail "-JinCiZhenye$mode" "-UserDir=$PWD/Saved/Zhenye/$mode" -run=pythonscript "-script=$PWD/Tools/zhenye_import.py" -unattended -nullrhi -nosound -nop4 -NoSplash -NoShaderCompile -NoLiveCoding -stdout -FullStdOutLogOutput || exit 1
+done
+```
+
+用带 NumPy 和 Pillow 的 Python 复核。每次替换标签，输出放在 `Saved/Zhenye`。依次拍 28 对同机位画面，跑直线和 3° 偏航，再按旧、新、新、旧顺序采集四组无截图帧耗。
+
+```sh
+for mode in views keys timing
+do
+  label="Study01_$mode"
+  bash Tools/guosun_study.sh "$label" "$mode" Zhenye || exit 1
+  python3 -B Tools/zhenye_check.py "Saved/Zhenye/$label" "$mode" || exit 1
+done
+```
+
 ## 1.361 细针 · 南廊西段柏枝与断口再起跳
 
 从鱼沼风盘乘风到南廊，先看木廊左侧的树冠，再沿铜羽助跑。沿用[廊柏](#1219-廊柏--南廊树冠与乘风落点)的四株西段柏树，保留已有木枝、材质、投影和 1,536 个叶束固定点。239 束朝向木廊的枝梢缩窄主叶扇，在两道折脊处各伸出左右侧梢。四条侧梢分别改变俯仰和卷转，叉口与主脉共享风动权重。另 1,297 束沿用远景网格。西段从 26,586 增至 30,410 个三角面，继续使用原来的两个材质槽和无碰撞设置。缺件或材质不符时保留廊柏版。中段八株未换模。

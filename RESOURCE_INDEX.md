@@ -18,6 +18,13 @@
 | 莲摇 浮叶漂移 动态浮叶 叶片晃动 接触阴影 浮叶阴影 | 查南院浮叶运动、波相与接触阴影同步 | `Art/Surfaces.md#1.193 莲摇 · 浮叶与接触阴影` `Tools/lianyao_wave.py` `Tools/lianyao_import.py` | 内部 |
 | 睡莲 花苞 水线 莲隙 | 检查花茎、睡莲与水面的相交 | `Art/Surfaces.md#1.188 莲隙 · 南院睡莲水线` `Tools/lianxi_import.py` `Prep/UE59/test_lianxi.py` | 内部 |
 | 植被 植被层次 草叶 蒲草 花草 量泉池 | 分辨程序植被轮廓、密度和近景细节 | `Art/GardenLife.md#1.189 蒲纹 · 量泉池边的蒲草` `Source/JinCi/GardenLife.cpp` `Prep/UE59/test_garden.py` | 内部 |
+| 梁口 南廊木台东沿 木台铜包 梁端木垫 | 检查木台侧向三处梁端、铜包、木纹走向和底部收口 | `Art/Detail.md#1.364 梁口 · 南廊木台东沿与转身松键` `Source/JinCi/Fengsui.cpp` `Tools/jinci_art.py` | 内部 |
+| 梁口复测 转身松键 后退按键误报 | 同路线核对梁底近景、侧向后退转身、松键与开桥 | `Tools/liangkou_check.py` `Tools/guosun_study.sh` `Source/JinCi/Court.cpp` | 内部 |
+| 涟影 鱼沼中景倒影 屋檐暗带 | 从南廊观察殿顶反射，核对波纹过滤与退水权重 | `Art/Surfaces.md#1.363 涟影 · 鱼沼中景倒影与南廊停步` `Tools/lianying.py` `Tools/yingbo_import.py` | 内部 |
+| 涟影资源 涟影材质 | 核对静水与步波的五张纹理和交互参数 | `Content/Lianying/M_YingboPool.uasset` `Content/Lianying/M_YingboWake.uasset` `Prep/UE59/test_tingzhao.py` | 内部 |
+| 涟影复测 南廊停步 铜羽松键 | 侧向停步与起跳、风盘往返、退水同路线对照 | `Tools/lianying_check.py` `Source/JinCi/Guosun.h` `Prep/UE59/test_guosun.cpp` | 内部 |
+| 针叶 南廊柏叶透光 鳞叶遮罩 | 西段四株的叶缘裁切、枝梢背光与材质覆盖 | `Art/GardenLife.md#1.362 针叶 · 西段柏叶透光与侧向助跑` `Tools/zhenye_import.py` `Content/Zhenye/M_Zhenye.uasset` | 内部 |
+| 针叶复测 侧向助跑 鼠标转向 铜羽侧跳 | 对照左右转向、侧移退回与跳跃落点 | `Tools/zhenye_check.py` `Tools/guosun_study.sh` `Source/JinCi/Guosun.h` | 内部 |
 | 细针 南廊西段柏枝 近廊侧梢 | 核对西段四株近枝分叉、叶束固定点与材质槽 | `Art/GardenLife.md#1.361 细针 · 南廊西段柏枝与断口再起跳` `Tools/baixi.py` `Tools/langbai_fbx.py` | 内部 |
 | 细针导入 细针资产 | 导入并核对 30,410 个三角面的柏枝模型和装配 | `Tools/langbai_import.py` `Content/Xizhen/SM_Xizhen_0_0.uasset` `Source/JinCi/Court.cpp` | 内部 |
 | 细针复测 断口再起跳 铜羽后退 | 乘风和跳跃实机对照，核对慢走退回后重新助跑 | `Tools/xizhen_check.py` `Tools/guosun_study.sh` `Source/JinCi/Guosun.h` | 内部 |

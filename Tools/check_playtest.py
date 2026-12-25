@@ -1475,8 +1475,10 @@ def inspect_west(name,log,*,enabled=True,cezhi=False):
     south=re.findall(r"\bJC_LANGBAI [^\r\n]+",log)
     if south:
         first="Xizhen_0_0" if any('mesh=SM_Xizhen_0_0 ' in row for row in south) else "Langbai_0_0"
+        tips="M_Zhenye" if first=="Xizhen_0_0" and any("tips=M_Zhenye " in row for row in south) else "M_BaixiTips"
         require(enabled and cezhi and sorted(south)==sorted(
-            f"JC_LANGBAI mesh=SM_{key} tips=M_BaixiTips cast=0 collision=0" for key in (first,"Langbai_1_0")),
+            f"JC_LANGBAI mesh=SM_{key} tips={mat} cast=0 collision=0"
+            for key,mat in ((first,tips),("Langbai_1_0","M_BaixiTips"))),
             f"{name} 南廊柏林组合异常")
         keys[keys.index("Xibai_0_0_2")]=first
     expected=sorted(f"JC_XIBAI mesh=SM_{key} cast=0 collision=0" for key in keys)

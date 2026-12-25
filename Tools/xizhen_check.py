@@ -40,7 +40,7 @@ def landing(base):
 def paths(base,name):
     runs,text=roof.route(base,name,langbai=True)
     require('-JinCiXizhenStudy' in text and '-JinCiOldMingliang' not in text,'wrong garden edition')
-    old=name=='before'
+    old='-JinCiOldXizhen' in text
     rows=roof.RUN.findall(text)
     brink,=[r for r in rows if r[1:3]==('2','178')]
     require(brink[6]=='1' and ('按 S 退回' in brink[-2])!=old,'rim still grounded')

@@ -23,7 +23,27 @@ def route(base,name,timing=False,*,langbai=False,record_drift=False):
             ('-JinCiGuosunTiming' in text)==(timing or (not record_drift and name in ('keys','legacy','drift'))),'variant')
     require(('-JinCiLangbaiStudy' in text)==langbai,'wrong study')
     fine='-JinCiXizhenStudy' in text
-    if fine:
+    side='-JinCiZhenyeStudy' in text
+    edge='-JinCiLiangkouStudy' in text
+    if edge:
+        require(side and '-JinCiLianyingStudy' in text and ('-JinCiOldLiangkou' in text)!=changed,
+                'landing comparison')
+        require(text.count('JC_WANGSHUI beams=6 boards=80 wood=6012 metal=15312 sections=2 invalid=0 collision=0')==1,
+                'base landing geometry')
+        trim=re.findall(r'JC_LIANGKOU tenons=3 wood=(\d+) metal=(\d+) outside=0 invalid=0 sections=2 collision=0 cast=1',text)
+        require(text.count('JC_LIANGKOU ')==int(changed) and trim==([('1992','1692')] if changed else []),
+                'landing fascia or clearance')
+    if side:
+        ripple='-JinCiLianyingStudy' in text
+        if ripple:
+            require(('-JinCiOldLianying' in text)!=(changed or edge) and
+                    re.findall(r'JC_LIANYING pair=(\d)',text)==(['1'] if changed or edge else []) and
+                    text.count('JC_BIWEN pair=1')==1,'wrong reflection pair')
+        require(fine and langbai and '-JinCiOldXizhen' not in text and
+                ('-JinCiOldZhenye' in text)!=(changed or ripple),'wrong spray variant')
+        mat='M_Zhenye' if changed or ripple else 'M_BaixiTips'
+        require(text.count(f'JC_LANGBAI mesh=SM_Xizhen_0_0 tips={mat} ')==1,'missing spray material')
+    elif fine:
         require(langbai and ('-JinCiOldXizhen' in text)==(not changed),'wrong near grove control')
         first='Xizhen' if changed else 'Langbai'
         require(text.count(f'JC_LANGBAI mesh=SM_{first}_0_0 ')==1,'near crown fallback')
@@ -89,7 +109,7 @@ def route(base,name,timing=False,*,langbai=False,record_drift=False):
                         and all('按 R' in goal(i) for i in range(179,218))
                         and '按 R' not in goal(220),'missed jump recovery')
     if not timing:
-        require(f'JC_GUOSUN_END steps={1110 if fine else 780}' in text,'incomplete')
+        require(f'JC_GUOSUN_END steps={1560 if edge else 1470 if side else 1110 if fine else 780}' in text,'incomplete')
     return runs,text
 
 
