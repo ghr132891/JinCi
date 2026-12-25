@@ -1041,7 +1041,10 @@ void ACourtRunner::BeginPlay()
                             // the old cap exposed or a hole behind the coping.
                             if (JinCiGarden::Variant().Jiaopu && Slot>=0 && TerraceStone->GetMaterial(Slot))
                             {
-                                auto* Pavers=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Jiaopu/SM_JiaopuWalkways.SM_JiaopuWalkways"),nullptr,LOAD_NoWarn);
+                                auto* Pavers=JinCiGarden::Variant().Xiguang ? LoadObject<UStaticMesh>(nullptr,
+                                    TEXT("/Game/Xiguang/SM_XiguangWalkways.SM_XiguangWalkways"),nullptr,LOAD_NoWarn) : nullptr;
+                                if (!Pavers)
+                                    Pavers=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Jiaopu/SM_JiaopuWalkways.SM_JiaopuWalkways"),nullptr,LOAD_NoWarn);
                                 auto* BaseStone=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Jiaopu/SM_JiaopuStone.SM_JiaopuStone"),nullptr,LOAD_NoWarn);
                                 if (Pavers && BaseStone && BaseStone->GetStaticMaterials().Num()==1 &&
                                     BaseStone->GetMaterialIndex(TEXT("Limestone"))==0 &&
@@ -4572,7 +4575,8 @@ void ACourtRunner::GuitingRoute(float Dt)
         return;
     }
     if (SocketProfile && Raw>=12180 && Raw<12220) return;
-    if (BankStudy && Margin && Sweep && !SocketProfile && Raw>=12180 && Raw<12390 &&
+    static const bool LandingStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiXiguangStudy"));
+    if (BankStudy && Margin && Sweep && !SocketProfile && Raw>=12180 && Raw<(LandingStudy ? 12575 : 12390) &&
         FParse::Param(FCommandLine::Get(),TEXT("JinCiJiaopuStudy")))
     {
         // One continuous keyboard run across both seams, then south to
@@ -4605,6 +4609,21 @@ void ACourtRunner::GuitingRoute(float Dt)
         Key(EKeys::W,56,70);
         Key(EKeys::A,92,105);
         Key(EKeys::W,115,191);
+        if (LandingStudy && T>=210)
+        {
+            Key(EKeys::W,217,288);
+            if (T==303) View->SetControlRotation(FRotator(-22.,0.,0.));
+            Key(EKeys::W,310,373);
+            const auto P=GetActorLocation();
+            UE_LOG(LogTemp,Display,TEXT("JC_XIGUANG step=%d x=%.2f y=%.2f z=%.2f yaw=%.1f floor=%d warn=%d wet=%.2f phase=%d goal=[%s]"),
+                T,P.X,P.Y,P.Z,View->GetControlRotation().Yaw,int(GetCharacterMovement()->IsMovingOnGround()),
+                int(WaterContact.Warning),Wet,int(Progress.Phase),*Objective());
+            if ((T==228 || T==243 || T==257 || T==273 || T==299 || T==309 || T==332 || T==365 || T==390) &&
+                FParse::Param(FCommandLine::Get(),TEXT("JinCiNanpuViews")))
+                FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                    FString::Printf(TEXT("Guiting/Apron_%03d.png"),T),false,false);
+            return;
+        }
         const auto P=GetActorLocation();
         UE_LOG(LogTemp,Display,TEXT("JC_JIAOPU_BEND step=%d x=%.2f y=%.2f z=%.2f yaw=%.1f floor=%d warn=%d wet=%.2f phase=%d goal=[%s]"),
             T,P.X,P.Y,P.Z,View->GetControlRotation().Yaw,int(GetCharacterMovement()->IsMovingOnGround()),
@@ -5183,6 +5202,15 @@ FString ACourtRunner::BedGoal() const
         TEXT("S"),TEXT("S+A"),TEXT("A"),TEXT("W+A")};
     if (JinCiGarden::Variant().Jilu && !Gallery && !Won && !TakingWind && Progress.Phase==PondPhase::Exposed)
     {
+        if (JinCiGarden::Variant().Xiguang && !Shoes.Returning)
+        {
+            const double Facing=Controller->GetControlRotation().Yaw;
+            const auto V=GetVelocity();
+            if (Zhuji::FinishingApproach(P.X,P.Y,P.Z,V.X,V.Y))
+                return FString::Printf(TEXT("对准桥面  ·  按 %s 回中"),Keys[Guosun::Direction(0.,-1.,Facing)]);
+            const int Step=Zhuji::WestApproach(P.X,P.Y,P.Z,Facing);
+            if (Step>=0) return FString::Printf(TEXT("沿石道到西阶  ·  按 %s"),Keys[Step]);
+        }
         const auto West=Zhuji::West(P.X,P.Y,P.Z,Controller->GetControlRotation().Yaw);
         if (West.Step==Zhuji::Leg::Centre)
             return FString::Printf(TEXT("先对准桥面  ·  按 %s 横移"),Keys[West.Key]);

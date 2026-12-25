@@ -18,6 +18,10 @@
 | 莲摇 浮叶漂移 动态浮叶 叶片晃动 接触阴影 浮叶阴影 | 查南院浮叶运动、波相与接触阴影同步 | `Art/Surfaces.md#1.193 莲摇 · 浮叶与接触阴影` `Tools/lianyao_wave.py` `Tools/lianyao_import.py` | 内部 |
 | 睡莲 花苞 水线 莲隙 | 检查花茎、睡莲与水面的相交 | `Art/Surfaces.md#1.188 莲隙 · 南院睡莲水线` `Tools/lianxi_import.py` `Prep/UE59/test_lianxi.py` | 内部 |
 | 植被 植被层次 草叶 蒲草 花草 量泉池 | 分辨程序植被轮廓、密度和近景细节 | `Art/GardenLife.md#1.189 蒲纹 · 量泉池边的蒲草` `Source/JinCi/GardenLife.cpp` `Prep/UE59/test_garden.py` | 内部 |
+| 西阶缝草 草叶穿石 草根定位 | 复核西阶北侧两段石缝的根位、叶片高度和通行视线 | `Source/JinCi/GardenLife.cpp` `Tools/check_playtest.py` `Tools/xiguang_check.py` | 内部 |
+| 西阶收口 西阶入口铺石 压顶与踏步 | 核对阶口压顶石的让位、错缝铺石与旧网格回退 | `Art/Surfaces.md#1.351 西阶 · 铺石收口与退水后过桥` `Tools/jiaopu.py` `Content/Xiguang/SM_XiguangWalkways.uasset` | 内部 |
+| 西阶接近 连续过桥 快速回中 | 从北岸经临水转角到西阶，核对回中和桥心方向的按键交接 | `Source/JinCi/Zhuji.h` `Prep/UE59/test_zhuji.cpp` `Tools/xiguang_check.py` | 内部 |
+| 北台天空光计时 退水长帧 渲染图峰值 | 固定石道版本，对照庭院直入的天空光和绞盘逐帧开销 | `Tools/guiting_study.sh` `Tools/jiaopu_check.py` `Tools/xiguang_check.py` | 内部 |
 | 角铺 西北转角铺石 西阶步道 薄板重叠 | 核对西北步道、压顶与台面标高，生成倒角铺石 | `Art/Surfaces.md#1.350 角铺 · 西北转角铺石与北岸回退` `Tools/jiaopu.py` `Tools/baijie_walkways.py` | 内部 |
 | 角铺网格 西北步道导入 | 导入并读回白阶和承枋的转角副本，校验面数与碰撞 | `Tools/jiaopu_import.py` `Content/Jiaopu/SM_JiaopuWalkways.uasset` `Content/Jiaopu/SM_JiaopuStone.uasset` | 内部 |
 | 北岸回退 北岸落差 西北转身 转角回岸 | 验证低水位连续走过北岸、转角和西岸的方向键及高水位警告 | `Tools/jiaopu_check.py` `Tools/guiting_study.sh` `Source/JinCi/Xiyin.h` | 内部 |

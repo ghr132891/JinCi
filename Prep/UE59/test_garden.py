@@ -998,6 +998,22 @@ class GardenTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             check.inspect_tingpu("old", plants, enabled=False)
 
+    def test_west_joint_stems(self):
+        sites=(623,758,795,929,1118,1164,1307,1483,1524,1646)
+        rows=[line(1,f"JC_XIWEI i={i} x={-3061.25 if i<4 else -3074.7} y={y} size=17.1 "
+                     f"vertices={264 if i%3==1 else 132} dx=0.41 low=153.75 high=167.2 invalid=0")
+              for i,y in enumerate(sites)]
+        good="".join(rows)
+        check.inspect_west_grass(good,False)
+        check.inspect_west_grass("",True)
+        for bad in (good+rows[0],good[len(rows[0]):],good.replace("-3061.25","-3077.0",1),
+                    good.replace("dx=0.41","dx=0.92",1),good.replace("low=153.75","low=152.3",1),
+                    good.replace("invalid=0","invalid=1",1),good.replace("vertices=264","vertices=132",1)):
+            with self.assertRaises(ValueError):
+                check.inspect_west_grass(bad,False)
+        with self.assertRaises(ValueError):
+            check.inspect_west_grass(good,True)
+
     def test_return_stairs(self):
         stairs = line(0, "JC_BAIJIE flights=4 aligned=100")
         check.inspect_baijie("new", stairs)
@@ -1005,6 +1021,11 @@ class GardenTest(unittest.TestCase):
         walk=line(2,"JC_JIAOPU walk=SM_JiaopuWalkways collision=0 aligned=100")
         pair=stairs+stone+walk
         check.inspect_baijie("paired",pair,jiaopu=True)
+        apron=pair.replace("SM_JiaopuWalkways","SM_XiguangWalkways")
+        check.inspect_baijie("landing",apron,xiguang=True)
+        for bad in (pair,apron+"-JinCiOldXiguang",apron+walk,apron.replace("aligned=100","aligned=99")):
+            with self.assertRaises(ValueError):
+                check.inspect_baijie("wrong landing",bad,xiguang=True)
         for bad in (stairs,stairs+walk,stairs+stone,pair+"-JinCiOldJiaopu",
                     pair.replace("collision=0","collision=1"),pair.replace("SM_JiaopuStone","SM_ChengfangStone")):
             with self.assertRaisesRegex(ValueError,"角铺"):

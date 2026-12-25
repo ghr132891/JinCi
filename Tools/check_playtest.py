@@ -1716,15 +1716,36 @@ def inspect_gongji(name, log, *, enabled=True, revisit=False):
                 f"{name} 白阶拓印落点偏离池底或超出交互范围")
 
 
-def inspect_baijie(name, log, *, enabled=True, jiaopu=False):
+def inspect_west_grass(log,old):
+    rows=re.findall(r'JC_XIWEI i=(\d+) x=(\S+) y=(\S+) size=(\S+) vertices=(\d+) '
+                    r'dx=(\S+) low=(\S+) high=(\S+) invalid=(\d+)',log)
+    if old:
+        require(not rows,'new roots on old course')
+        return
+    sites=(623.,758.,795.,929.,1118.,1164.,1307.,1483.,1524.,1646.)
+    require(len(rows)==len(sites),'west seam count')
+    for j,row in enumerate(rows):
+        index,x,y,size,count,dx,low,high,bad=map(float,row)
+        require(index==j and y==sites[j] and x==(-3061.25 if j<4 else -3074.70),
+                'off joint '+str(j))
+        require(count==(264 if j%3==1 else 132) and 10<size<27 and 0<dx<.55 and
+                153.4<low<154 and 157<high<185 and bad==0,'invalid stems '+str(j))
+    print('west seam',len(rows),sum(int(r[4]) for r in rows),'vertices')
+
+
+def inspect_baijie(name, log, *, enabled=True, jiaopu=False, xiguang=None):
     installed = re.findall(r"\bJC_BAIJIE [^\r\n]+",log)
     expected = ["JC_BAIJIE flights=4 aligned=100"] if enabled else []
     require(installed==expected, f"{name} 四处白阶装配或原碰撞对齐异常")
     pair=re.findall(r"\bJC_JIAOPU [^\r\n]+",log)
-    if jiaopu or pair:
+    if xiguang is None:
+        xiguang='JC_JIAOPU walk=SM_XiguangWalkways ' in log
+    if jiaopu or pair or xiguang:
+        walk='Xiguang' if xiguang else 'Jiaopu'
+        require(not xiguang or '-JinCiOldXiguang' not in log,f"{name} 西阶对照组混用")
         require(enabled and '-JinCiOldJiaopu' not in log and pair==[
             "JC_JIAOPU stone=SM_JiaopuStone collision=0",
-            "JC_JIAOPU walk=SM_JiaopuWalkways collision=0 aligned=100"],
+            f"JC_JIAOPU walk=SM_{walk}Walkways collision=0 aligned=100"],
             f"{name} 角铺石台与步道不成对或碰撞异常")
 
 
@@ -2057,7 +2078,7 @@ def main(*, scene_only=False, yinlin=False):
         inspect_zhijin(name,log,travel=True)
         inspect_yurun(name,log)
         inspect_zemai(name,log,arch=True,tracks=True)
-        inspect_baijie(name,log,jiaopu=True)
+        inspect_baijie(name,log,jiaopu=True,xiguang=True)
         inspect_gongji(name,log,revisit=name=="run")
         inspect_liumo(name,log,collect=name=="run")
         inspect_tingpu(name,log,shuye=True)
@@ -2113,7 +2134,7 @@ def main(*, scene_only=False, yinlin=False):
     inspect_west("proof",proof,cezhi=True)
     inspect_bank(proof,huitan=True,split=True,travel=True,xilan=True,chuiman=True,wangchi=True,qingwu=True,shuihen=True,yingbo=True,shenqing=True,pingshi=True,jiaodun=True,beidun=True,beipu=True,xidun=True,xiyi=True,xijue=True)
     inspect_zemai("proof",proof,arch=True,tracks=True)
-    inspect_baijie("proof",proof,jiaopu=True)
+    inspect_baijie("proof",proof,jiaopu=True,xiguang=True)
     inspect_gongji("proof",proof)
     inspect_liumo("proof",proof)
     inspect_tingpu("proof",proof,shuye=True)

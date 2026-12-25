@@ -22,6 +22,22 @@ namespace JinCi::Zhuji
         return {Leg::Foot,Safe ? K : -1};
     }
 
+    // Lead south through the dry approach to the west stair. Bias the
+    // bearing toward the centre of the walk before reaching the open risers.
+    inline int WestApproach(double X,double Y,double Z,double Yaw)
+    {
+        if (X< -3480. || X>= -3080. || Y<=370. || Y>1300. || Z<210. || Z>310.) return -1;
+        return Guosun::Direction(-3280.-X,-220.,Yaw);
+    }
+
+    // Keep a fast north-side approach on its current line until the
+    // bridge is directly to the left or right of the travel direction.
+    inline bool FinishingApproach(double X,double Y,double Z,double VX,double VY)
+    {
+        return X>=-3480. && X< -3080. && Y>100. && Y<=370. && Z>=150. && Z<=310. &&
+               std::abs(VX)<60. && VY<=-360.;
+    }
+
     // The 840 cm western stair narrows to a six-metre deck. Centre on
     // the apron first, then steer between the rail bases toward the lotus.
     inline Cue West(double X,double Y,double Z,double Yaw)

@@ -266,19 +266,23 @@ namespace JinCiGarden
         // Allocate the triangles along the bend on longer leaves. Across the
         // width the paired normals roll in opposite directions. The material
         // reads the midrib between them rather than at a hard centre seam.
+        template<bool Joint=false>
         void Arc(FVector P,FVector D,double W,double Arch,FLinearColor C,ELayer Id,int32 Rows)
         {
             FBatch& Out=Layer[Id];
             const FVector Sideways=Side(D).GetSafeNormal();
             const double Twist=FMath::Sin(P.X*.123+P.Y*.16+D.X*.61+D.Y*.41);
             const bool Broad=Id==Grove;
-            const bool Narrow=Qinglu && Id==Ground;
+            const bool Narrow=Joint || (Qinglu && Id==Ground);
             const FVector Bend=Up*Arch+Sideways*(W*Twist*(Narrow ? 1.22 : .82));
             const FVector RootN=FVector::CrossProduct(D+Bend*(Narrow ? 2.8 : 4.),Sideways).GetSafeNormal();
-            int32 Prev=Out.Vertex(P,RootN,Sideways,C*.37f,.5,1.);
+            // On dressed stone keep the first segment inside the joint.
+            // P is the collar above the bevel. The root reaches the bed below.
+            const FVector Foot=Joint ? P-Up*6.3 : P;
+            int32 Prev=Out.Vertex(Foot,RootN,Sideways,C*.37f,.5,1.);
             for (int32 I=1;I<=Rows;++I)
             {
-                const double T=double(I)/(Rows+1);
+                const double T=Joint ? double(I-1)/Rows : double(I)/(Rows+1);
                 const double Sweep=T*(1.-T);
                 const FVector A=D+Bend*(Narrow ? 2.8-.8*T-7.2*T*T : 4.-8.*T);
                 const FVector N=FVector::CrossProduct(A,Sideways).GetSafeNormal();
@@ -292,7 +296,8 @@ namespace JinCiGarden
                 {
                     const FVector Normal=(Face+X*(J*.32)+Up*.23).GetSafeNormal();
                     const FVector Tangent=(X-Normal*FVector::DotProduct(Normal,X)).GetSafeNormal();
-                    return Out.Vertex(Mid+X*(Width*J),Normal,Tangent,C*Light*float(1.+J*.067),(J+1)*.5,1.-T);
+                    const double Half=Joint && I==1 ? FMath::Min(Width,.35) : Width;
+                    return Out.Vertex(Mid+X*(Half*J),Normal,Tangent,C*Light*float(1.+J*.067),(J+1)*.5,1.-T);
                 };
                 const int32 K=Edge(-1);
                 Edge(1);
@@ -1270,7 +1275,7 @@ namespace JinCiGarden
 
         // Fountain grass near paving, rushes along the wet side of a rim.
         template<bool Close=false>
-        void Tuft(FVector P,double Size,bool Wet=false,bool Fine=false,bool Apron=false,double BankSide=0.,double PoolSide=0.)
+        void Tuft(FVector P,double Size,bool Wet=false,bool Fine=false,bool Apron=false,double BankSide=0.,double PoolSide=0.,bool Joint=false)
         {
             const double Angle=Pick(0,Turn);
             if (Puying && Wet)
@@ -1385,6 +1390,17 @@ namespace JinCiGarden
                             const auto Hue=Colour*FLinearColor(.83f+.28f*float(Outer),1.02f,.91f);
                             RushBlade<true>(Root,Aim,W*(.78+.23*Outer),Reach*(1.24+.32*Fold),
                                 Hue,Fold,I<4 ? 6 : I<7 ? 9 : 12,false,Outer*(Dry ? .87 : .26));
+                        }
+                        else if (Joint)
+                        {
+                            // Fan the fine inner blades upward. Older leaves arch
+                            // across the paving only after clearing the stone lid.
+                            const FVector Stem=P+FVector(.12*Fold,D.Y*Size*(.07+.14*T),0.);
+                            FVector Aim=Tip-Root+Lean+Drift;
+                            Aim.X*=.84;
+                            Aim.Y+=Size*.11*Fold;
+                            Aim.Z=FMath::Max(1.4,Aim.Z*(1.-.55*T));
+                            Arc<true>(Stem,Aim,W*.74,Reach*(1.27+.34*Fold),Colour,Ground,5);
                         }
                         else if constexpr (Close)
                         {
@@ -6036,6 +6052,41 @@ namespace JinCiGarden
             Out.ChannelFaces+=(Out.Section.ProcIndexBuffer.Num()-First)/3;
         }
 
+        // The two seams either side of the west apron change alignment at
+        // Y=1093. Use the existing ten seed draws and all three offset tufts.
+        void WestJoint(int32 I,double Size)
+        {
+            constexpr double Stations[]={623.,758.,795.,929.,1118.,1164.,1307.,1483.,1524.,1646.};
+            const double X=Stations[I]<1093. ? -3061.25 : -3074.7;
+            const FVector P(X,Stations[I],153.85);
+            const double H=Size*((I==0 || I==3 || I==6 || I==9) ? .58 : .87);
+#if !UE_BUILD_SHIPPING
+            const auto& V=Layer[Ground].Section.ProcVertexBuffer;
+            const int32 Start=V.Num();
+#endif
+            Tuft(P,H,false,false,false,0.,0.,true);
+            if (I%3==1) Tuft(P+FVector(0.,8.5,0.),H*.64,false,false,false,0.,0.,true);
+#if !UE_BUILD_SHIPPING
+            if (FParse::Param(FCommandLine::Get(),TEXT("JinCiXiguangStudy")))
+            {
+                int32 Bad=0;
+                double MaxDx=0.,Lowest=1.e6,Highest=0.;
+                for (int32 K=Start;K<V.Num();++K)
+                {
+                    const auto& Q=V[K].Position;
+                    const int Slot=(K-Start)%12;
+                    if (Q.ContainsNaN() || !FMath::IsFinite(Q.Z)) ++Bad;
+                    if (Slot<3) MaxDx=FMath::Max(MaxDx,FMath::Abs(Q.X-X));
+                    if (!Slot && (Q.Z>148. || Q.Z<147.)) ++Bad;
+                    if (Slot) Lowest=FMath::Min(Lowest,Q.Z);
+                    Highest=FMath::Max(Highest,Q.Z);
+                }
+                UE_LOG(LogTemp,Display,TEXT("JC_XIWEI i=%d x=%.2f y=%.2f size=%.3f vertices=%d dx=%.3f low=%.3f high=%.3f invalid=%d"),
+                    I,P.X,P.Y,Size,V.Num()-Start,MaxDx,Lowest,Highest,Bad);
+            }
+#endif
+        }
+
         // Broken, low ribbons just outside masonry joints. Gaps preserve the dressed edge.
         void Seam(FVector A,FVector B,int32 Count,double Size,bool Apron=false,double BankSide=0.)
         {
@@ -6098,6 +6149,8 @@ namespace JinCiGarden
                         Tuft(Base,Height);
                         if (I%3==1) Tuft(Base+FVector(15.,SideSign*1.7,0.),Height*.62);
                     }
+                    else if (Variant().Xiguang && A.X==-3077. && A.Y==614. && Count==10)
+                        WestJoint(I,S);
                     else
                     {
                         Tuft(P,S);

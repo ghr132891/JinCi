@@ -2,6 +2,20 @@
 
 打开 `/Game/Maps/L_JinCi_Surface`。在内容浏览器的 `Courtyard` 下查看 Geometry、Materials、Textures。材质和贴图均已存入 UE 资源包，试玩不需要 Blender、Python 或 Saved 中的缓存。原始白盒、第一版建筑地图和展示用 .blend 与 .glb 保持原样。
 
+## 1.351 西阶 · 铺石收口与退水后过桥
+
+从北岸转向西岸，最后两块大板分别占据北向 480 至 784 厘米、787 至 1091 厘米。西阶最外侧踏步延伸到北向 420 厘米。桥口的两块压顶石比上段宽，保留它们和石阶开口。复用[角铺](../Tools/jiaopu.py)的石材、投影和随机种子，前 44 块保持原样。入口按压顶石轮廓另铺 11 块，交错排列，包含一块收口短石。
+
+[庭院草叶](../Source/JinCi/GardenLife.cpp)在此段沿缝生长。原始草根沿 X = −3077 厘米一线排列，十个种植点均与新石板顶面重叠。按步道和压顶石的几何边界，把北向 1093 厘米以内的四组放在 X = −3061.25 厘米，其余六组放在 X = −3074.7 厘米。根茎在窄缝内直立，至倒角上方再弯曲。三丛伴生草沿缝错开，主丛与伴生草共 143 片草叶，保留原有的随机序列、顶点数和材质批次。重新铺石后应先复核根茎与缝宽，再检查朝向西阶和桥心的画面。西阶步道比角铺增加 482 个三角面，仍用原有的六个材质槽及碰撞层。尺寸按关卡丈量，分块是游戏美术设计。
+
+在 Blender 5.2.2 中从工程根目录运行 `blender -b --factory-startup Art/JinCi_Detail.blend --python-exit-code 1 -P Tools/baijie_walkways.py -- --xiguang`，输出到未占用的 `Saved/Xiguang/mesh`。在 UE 5.9 的 JinCi 工程使用 `-JinCiDetail -run=pythonscript -script="<工程绝对路径>/Tools/jiaopu_import.py" -JinCiXiguangApply -unattended -nullrhi` 导入，另起进程把最后的 Apply 改为 Check 读回。导入器只创建缺少的资产。新网格缺失时复用角铺步道，启动参数 `-JinCiOldXiguang` 可以同时回退铺石和西阶接近提示。
+
+退水后沿北侧石道向南行进，落差提示结束后跟随按键到西阶。快速接近中线时先回中，再按镜头方向过桥。停止、倒走或斜向横穿不会强制保留快速回中提示。已沿用战斗、交互、手柄和存档分支的原有优先级。连续回放从西北角走到西阶，经中线转向东侧，进入桥面。
+
+用 `bash Tools/guiting_study.sh --xiguang West01 views` 和 `python3 -B Tools/xiguang_check.py Saved/Xiguang/West01 views` 对照 361 个机位。检查脚本需要 NumPy、Pillow。每次使用新批次名，两条命令同步替换模式。可选 `keys` 核对按键，`profile` 测两种水位的西岸路线，`timing` 测北台绞盘，`sky` 则固定新版模型并在庭院直入路径对比天空光。单独复测角铺版可以配对使用 `--jiaopu` 和 `Tools/jiaopu_check.py`。
+
+北台计时保留原始验收入口。天空光对照额外启用 `-JinCiCourt`，仅基线组设置 `-JinCiOldGateSky`，核对[庭院预过滤光照](Daylight.md#1316-庭光--庭院天空光与石墩通行)是否启用。两组各运行两次，可用 `JINCI_REVERSE_TIMING=1` 反转顺序。分别统计高水停留、退水、回台的帧耗、渲染图步骤和等待。记录超过 80 毫秒的帧及渲染通道超过 1000 的帧，两个计数分开报告。不同入口的数据不得混为同一基线。
+
 ## 1.350 角铺 · 西北转角铺石与北岸回退
 
 沿鱼沼北岸向西转弯。从西北池角往回看，旧步道顶面高 153 厘米，下面还露出顶面高 150 和 151.5 厘米的旧盖板。[砌石和蕨丛](GardenLife.md#1.349 西蕨 · 西北临水蕨丛与退水回岸)已经提供临水边界。按[庭院实景与关卡取舍](Detail.md#实景依据与关卡取舍)保留跨水视线，分块与尺寸按游戏里的既有地坪布置。

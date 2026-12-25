@@ -8,12 +8,17 @@ sys.path.insert(0,str(root/'Tools'))
 from mesh_io import import_mesh
 
 args=u.SystemLibrary.get_command_line().split()
-apply='-JinCiJiaopuApply' in args
-assert apply != ('-JinCiJiaopuCheck' in args)
-folder='/Game/Jiaopu'
-src=root/'Saved/Jiaopu/mesh'
+modes=[(edition,action) for edition in ('Jiaopu','Xiguang') for action in ('Apply','Check')
+       if f'-JinCi{edition}{action}' in args]
+assert len(modes)==1
+edition,action=modes[0]
+apply=action=='Apply'
+folder='/Game/'+edition
+src=root/'Saved'/edition/'mesh'
 pair={'JiaopuWalkways':('Baijie/SM_BaijieWalkways',1940),
       'JiaopuStone':('Chengfang/SM_ChengfangStone',-84)}
+if edition=='Xiguang':
+    pair={'XiguangWalkways':('Jiaopu/SM_JiaopuWalkways',482)}
 for name in pair:
     if not u.EditorAssetLibrary.does_asset_exist(folder+'/SM_'+name):
         assert apply and (src/('SM_'+name+'.fbx')).is_file(),name

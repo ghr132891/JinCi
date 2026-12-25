@@ -43,15 +43,18 @@ bm.free()
 mesh.update()
 assert before==face_keys(mesh,set()),'non-stair faces changed'
 name='SM_BaijieWalkways'
-if '--jiaopu' in sys.argv:
+if '--jiaopu' in sys.argv or '--xiguang' in sys.argv:
+    landing='--xiguang' in sys.argv
+    assert not (landing and '--jiaopu' in sys.argv)
     sys.dont_write_bytecode=True
     sys.path.insert(0,str(Path(__file__).resolve().parent))
     from jiaopu import dress
-    out=out.parents[1]/'Jiaopu/mesh'
+    version='Xiguang' if landing else 'Jiaopu'
+    out=out.parents[1]/version/'mesh'
     out.mkdir(parents=True,exist_ok=True)
-    name='SM_JiaopuWalkways'
+    name=f'SM_{version}Walkways'
     assert not (out/(name+'.fbx')).exists()
-    dress(mesh,True,face_keys)
+    dress(mesh,True,face_keys,landing=landing)
 obj=bpy.data.objects.new(name,mesh)
 bpy.context.scene.collection.objects.link(obj)
 bpy.ops.object.select_all(action='DESELECT')

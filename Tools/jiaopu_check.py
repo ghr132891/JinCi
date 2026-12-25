@@ -5,6 +5,8 @@ import re
 
 import numpy as np
 
+from chengfang_check import sky as check_sky
+from yuyin_check import read_capture_file
 import xijue_check as fern
 from xijue_check import socket,west
 from check_playtest import inspect_baijie,require
@@ -12,12 +14,38 @@ from check_playtest import inspect_baijie,require
 
 def edition(log,old):
     require('-JinCiJiaopuStudy' in log and ('-JinCiOldJiaopu' in log)==old,'paving variant')
-    inspect_baijie('corner',log,jiaopu=not old)
+    inspect_baijie('corner',log,jiaopu=not old,xiguang=False)
 
 
 def surface(log,old):
     edition(log,old)
     fern.surface(log,False)
+
+
+def sky(log,old):
+    # Keep both the courtyard entry path and the paving constant.
+    surface(log,False)
+    check_sky(log,old)
+    require('-JinCiOldChuguang' not in log and '-JinCiBakeGateSky' not in log,'startup override')
+
+
+def passes(base):
+    for name in ('Base01','New02','New03','Base04'):
+        path,=(base/name/'Saved/Profiling/CSV').glob('Profile*.csv')
+        fields,rows=read_capture_file(path,530)
+        cols=('FrameTime','GPUTime','RDGCount/Passes','RDGCount/Textures',
+              'Exclusive/RenderThread/RDG_Execute','Exclusive/GameThread/EventWait')
+        indices=[fields.index(c) for c in cols]
+        frames=np.asarray([[float(row[j]) for j in indices] for row in rows])
+        require(np.isfinite(frames).all(),'non-finite capture')
+        for phase,a,b in (('wait',21,261),('drain',271,385),('return',385,521)):
+            run=frames[a:b]
+            long=run[:,0]>80.
+            large=run[:,2]>1000.
+            print('graph',name,phase,'peak',a+int(run[:,0].argmax()),'passes',int(run[:,2].max()),
+                  'over80',int(long.sum()),'large',int(large.sum()),'both',int((long&large).sum()))
+            for i in np.flatnonzero(long|large):
+                print('outlier',name,phase,a+i,*run[i])
 
 
 def profile(log,old):
@@ -100,10 +128,11 @@ def views(base):
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('base',type=Path)
-    parser.add_argument('mode',choices=('keys','views','timing','profile'))
+    parser.add_argument('mode',choices=('keys','views','timing','profile','sky'))
     args=parser.parse_args()
-    if args.mode=='timing':
-        west.timing(args.base,settled=True,check_surface=surface)
+    if args.mode in ('timing','sky'):
+        west.timing(args.base,settled=True,check_surface=sky if args.mode=='sky' else surface)
+        passes(args.base)
         west.high_water(args.base)
         west.waits(args.base)
     elif args.mode=='profile':

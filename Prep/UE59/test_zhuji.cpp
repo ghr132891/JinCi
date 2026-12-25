@@ -5,6 +5,37 @@
 int main()
 {
     using namespace JinCi::Zhuji;
+    assert(FinishingApproach(-3207.,111.,212.,0.,-600.));
+    assert(!FinishingApproach(-3207.,111.,212.,0.,0.));
+    assert(!FinishingApproach(-3207.,111.,212.,0.,600.));
+    assert(!FinishingApproach(-3207.,111.,212.,60.,-600.));
+    assert(!FinishingApproach(-3207.,100.,212.,0.,-600.));
+    assert(!FinishingApproach(-3207.,111.,92.,0.,-600.));
+    assert(!FinishingApproach(-3080.,111.,212.,0.,-600.));
+    assert(WestApproach(-3207.,1050.,242.,-90.)==0);
+    assert(WestApproach(-3207.,370.,242.,-90.)==-1);
+    assert(WestApproach(-3207.,1300.1,242.,-90.)==-1);
+    assert(WestApproach(-3080.,1050.,242.,0.)==-1);
+    assert(WestApproach(-3480.1,1050.,242.,0.)==-1);
+    assert(WestApproach(-3207.,1050.,209.,0.)==-1);
+    assert(WestApproach(-3207.,1050.,311.,0.)==-1);
+    for (int yaw=-180;yaw<180;++yaw)
+        for (int start=-3480;start< -3080;start+=7)
+        {
+            double x=start,y=1300.;
+            for (int step=0;y>370.;++step)
+            {
+                const int key=WestApproach(x,y,242.,yaw);
+                assert(key>=0 && key<8 && step<120);
+                const double angle=(yaw+key*45.)*.017453292519943295;
+                const double dy=std::sin(angle)*20.;
+                assert(dy<0.);
+                x+=std::cos(angle)*20.;
+                y+=dy;
+                assert(x>=-3480. && x< -3080.);
+            }
+            assert(West(x,y,242.,yaw).Step==Leg::Centre);
+        }
     assert(Deck(1450.,-383.,75.,600.,90.).Step==Leg::None);
     assert(Deck(1450.,-383.,89.,600.,90.).Key==0);
     assert(Deck(1450.,-181.,92.,-21.,90.).Step==Leg::None);

@@ -6,7 +6,7 @@ from random import Random
 import bmesh
 
 
-def dress(mesh,walk,face_keys):
+def dress(mesh,walk,face_keys,*,landing=False):
     # Absolute west / north distances in court cm. Both axes reverse
     # in Blender, so the top winding is preserved.
     boxes=([(2654.5,2945.5,3000.5,3259.5,145.,153.),
@@ -18,12 +18,16 @@ def dress(mesh,walk,face_keys):
     for j in range(1,6):
         boxes.append((3003.5,3276.5,2629.-307*j,2933.-307*j,145.,153.) if walk else
                      (2979.5,3060.5,2649.-331*j,2978.-331*j,134.5,151.5))
+    if landing:
+        assert walk
+        boxes.extend((3003.5,3276.5,y,y+304.,145.,153.) for y in (480.,787.))
+    assert len(boxes)==(9 if landing else 7)
     corners={(-x,-y,z) for a,b,c,d,e,f in boxes for x,y,z in product((a,b),(c,d),(e,f))}
     ids={v.index for v in mesh.vertices if tuple(v.co) in corners}
-    assert len(ids)==len(corners)==56
+    assert len(ids)==len(corners)==8*len(boxes)
     slot=mesh.materials.find('Limestone')
     faces={p.index for p in mesh.polygons if set(p.vertices)<=ids}
-    assert len(faces)==42 and all(mesh.polygons[k].material_index==slot for k in faces)
+    assert len(faces)==6*len(boxes) and all(mesh.polygons[k].material_index==slot for k in faces)
     assert all(not ids.intersection(p.vertices) for p in mesh.polygons if p.index not in faces)
     retained=face_keys(mesh,faces)
     start=len(mesh.loop_triangles)
@@ -114,10 +118,19 @@ def dress(mesh,walk,face_keys):
         seams.append(2628.)
         for c,d in zip(seams,seams[1:]):
             flag(lo,hi,c+.65,d-.65)
+    if landing:
+        # The two cap stones next to the stair are still part of the
+        # terrace. Stop 1.5 cm behind them and 60 cm clear of the risers.
+        # Keep the old RNG sequence for all 44 existing blocks.
+        for a,b,seams in ((3062.,3145.,(480.,573.,694.,795.,910.,995.,1092.5)),
+                          (3146.5,3276.5,(480.,635.,780.,938.,1092.5))):
+            for c,d in zip(seams,seams[1:]):
+                flag(a,b,c+.65,d-.65)
+        flag(3008.,3060.5,994.,1091.85)
     bm.to_mesh(mesh)
     bm.free()
     mesh.update()
-    assert len(blocks)==44 and not mesh.validate()
+    assert len(blocks)==(55 if landing else 44) and not mesh.validate()
     count=len(blocks)*25
     new={p.index for p in mesh.polygons if p.index>=len(mesh.polygons)-count}
     colors=mesh.color_attributes['Col'].data
@@ -126,5 +139,6 @@ def dress(mesh,walk,face_keys):
     print('JC_JIAOPU_LINEAR',sum(tops)/len(tops))
     kept=face_keys(mesh,new)
     assert kept==retained, ((kept-retained).total(),(retained-kept).total())
-    assert len(mesh.loop_triangles)==start-84+len(blocks)*46
-    print('JC_JIAOPU_WALK removed=7 blocks=44 delta=1940 total=',len(mesh.loop_triangles))
+    delta=len(blocks)*46-len(boxes)*12
+    assert len(mesh.loop_triangles)==start+delta
+    print(f'JC_JIAOPU_WALK removed={len(boxes)} blocks={len(blocks)} delta={delta} total=',len(mesh.loop_triangles))
