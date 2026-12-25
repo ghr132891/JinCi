@@ -59,6 +59,10 @@ def keys(base):
 
 def pairs(base,extra=()):
     names=BANK+DECK+FLIGHT+FROTH+RAIL+TURN+SOUTH+SEAL+list(extra)
+    yield from named_pairs(base,names)
+
+
+def named_pairs(base,names):
     folders=[base/n/'keys/Saved/Guiting' for n in ('before','after')]
     for folder in folders:
         require({p.stem for p in folder.glob('*.png')}==set(names),'shot list')

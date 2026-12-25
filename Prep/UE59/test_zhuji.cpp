@@ -12,6 +12,27 @@ int main()
     assert(!FinishingApproach(-3207.,100.,212.,0.,-600.));
     assert(!FinishingApproach(-3207.,111.,92.,0.,-600.));
     assert(!FinishingApproach(-3080.,111.,212.,0.,-600.));
+    // Replay the handoff at the measured north landing height. A slow
+    // approach, a reversal or a diagonal turn must release the fast cue.
+    for (double y : {370.,331.17,131.17,111.17,100.01})
+    {
+        for (double vx : {-59.,0.,59.})
+            assert(FinishingApproach(-3206.91,y,212.15,vx,-360.));
+        for (double vy : {-359.,-180.,0.,180.,600.})
+            assert(!FinishingApproach(-3206.91,y,212.15,0.,vy));
+        for (double vx : {-425.,-60.,60.,425.})
+            assert(!FinishingApproach(-3206.91,y,212.15,vx,-425.));
+    }
+    for (int yaw=-180;yaw<180;++yaw)
+    {
+        const auto moving=West(-3206.91,131.17,212.15,yaw);
+        const auto centre=West(-3206.91,-.36,212.15,yaw);
+        const auto deck=West(-2884.99,-.36,92.15,yaw);
+        assert(moving.Step==Leg::Centre);
+        assert(centre.Step==Leg::Hall && deck.Step==Leg::Hall && centre.Key==deck.Key);
+        assert(std::sin((yaw+45.*moving.Key)*.017453292519943295)<-.92);
+        assert(std::cos((yaw+45.*deck.Key)*.017453292519943295)>.92);
+    }
     assert(WestApproach(-3207.,1050.,242.,-90.)==0);
     assert(WestApproach(-3207.,370.,242.,-90.)==-1);
     assert(WestApproach(-3207.,1300.1,242.,-90.)==-1);

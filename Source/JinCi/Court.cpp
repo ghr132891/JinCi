@@ -3432,7 +3432,21 @@ void ACourtRunner::GuitingRoute(float Dt)
     static const bool ReedProfile=FParse::Param(FCommandLine::Get(),TEXT("JinCiBeipuProfile"));
     static const bool WestProfile=FParse::Param(FCommandLine::Get(),TEXT("JinCiXidunProfile"));
     static const bool SocketProfile=FParse::Param(FCommandLine::Get(),TEXT("JinCiFengzuoProfile"));
-    const int Raw=TestInput+++(SocketProfile ? 11700 : WestProfile ? 10180 : ReedProfile ? 9370 : NorthProfile ? 8510 : EastProfile ? 7400 : 0);
+    // Reuse the exact continuous landing inputs and cameras without the
+    // unrelated 12,180-frame garden sweep in paired close inspections.
+    static const bool LandingOnly=FParse::Param(FCommandLine::Get(),TEXT("JinCiLanxiLanding"));
+    // Hold at the first settled viewpoint while the cold court streams in.
+    // The full sweep already reaches this camera with its materials resident.
+    constexpr int WarmFrames=150;
+    if (LandingOnly && TestInput>0 && TestInput<=WarmFrames)
+    {
+        if (TestInput==WarmFrames) UE_LOG(LogTemp,Display,TEXT("JC_LANXI_WARM held=%d"),WarmFrames);
+        ++TestInput;
+        return;
+    }
+    const int Input=LandingOnly && TestInput>0 ? TestInput-WarmFrames : TestInput;
+    ++TestInput;
+    const int Raw=Input+(LandingOnly ? 12180 : SocketProfile ? 11700 : WestProfile ? 10180 : ReedProfile ? 9370 : NorthProfile ? 8510 : EastProfile ? 7400 : 0);
     // Replay the standard winch approach, then step towards each rail.
     static const bool BankStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiShenqingStudy"));
     const int Side=Margin && Sweep && Raw>=2860 && Raw<(BankStudy ? 3620 : 3240) ? (Raw-2860)/190 : -1;

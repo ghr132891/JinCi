@@ -18,6 +18,8 @@
 | 莲摇 浮叶漂移 动态浮叶 叶片晃动 接触阴影 浮叶阴影 | 查南院浮叶运动、波相与接触阴影同步 | `Art/Surfaces.md#1.193 莲摇 · 浮叶与接触阴影` `Tools/lianyao_wave.py` `Tools/lianyao_import.py` | 内部 |
 | 睡莲 花苞 水线 莲隙 | 检查花茎、睡莲与水面的相交 | `Art/Surfaces.md#1.188 莲隙 · 南院睡莲水线` `Tools/lianxi_import.py` `Prep/UE59/test_lianxi.py` | 内部 |
 | 植被 植被层次 草叶 蒲草 花草 量泉池 | 分辨程序植被轮廓、密度和近景细节 | `Art/GardenLife.md#1.189 蒲纹 · 量泉池边的蒲草` `Source/JinCi/GardenLife.cpp` `Prep/UE59/test_garden.py` | 内部 |
+| 栏隙 栏脚草 压顶穿草 水岸根位 | 检查西阶北侧三簇水岸草与两道压顶石缝、土垫及风动根部 | `Art/Surfaces.md#1.352 栏隙 · 西阶临水草和压顶接缝` `Source/JinCi/GardenLife.cpp` `Tools/check_playtest.py` | 内部 |
+| 西阶短回放 栏隙复测 西岸镜头切换 | 复核连续 395 步、17 个机位和西岸镜头切换前后的耗时 | `Tools/guiting_study.sh` `Tools/lanxi_check.py` `Source/JinCi/Court.cpp` | 内部 |
 | 西阶缝草 草叶穿石 草根定位 | 复核西阶北侧两段石缝的根位、叶片高度和通行视线 | `Source/JinCi/GardenLife.cpp` `Tools/check_playtest.py` `Tools/xiguang_check.py` | 内部 |
 | 西阶收口 西阶入口铺石 压顶与踏步 | 核对阶口压顶石的让位、错缝铺石与旧网格回退 | `Art/Surfaces.md#1.351 西阶 · 铺石收口与退水后过桥` `Tools/jiaopu.py` `Content/Xiguang/SM_XiguangWalkways.uasset` | 内部 |
 | 西阶接近 连续过桥 快速回中 | 从北岸经临水转角到西阶，核对回中和桥心方向的按键交接 | `Source/JinCi/Zhuji.h` `Prep/UE59/test_zhuji.cpp` `Tools/xiguang_check.py` | 内部 |

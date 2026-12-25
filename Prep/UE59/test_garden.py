@@ -1014,6 +1014,23 @@ class GardenTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             check.inspect_west_grass(good,True)
 
+    def test_cap_grass_clearance(self):
+        base='-JinCiLanxiStudy\n'+line(0,'JC_YINPU material=M_YejuLeaf tris=27424 roots=375 tips=360 invalid=0 collision=0')
+        old=base+'-JinCiOldLanxi\n'
+        rows=[line(0,f'JC_LANXI x={x} y={y} roots={n} tips={n} rim={r} stem=0.27 spread={z} half=21.2')
+              for x,y,n,r,z in ((-2998,662,30,.88,152.25),(-3037,662,20,.84,152.25),(-3061.25,526,20,.66,153.75))]
+        good=base+''.join(rows)
+        check.inspect_cap_grass(good,False)
+        check.inspect_cap_grass(old,True)
+        for bad in (base,good+rows[0],good.replace('0.66','0.75'),good.replace('0.88','1.0'),
+                    good.replace('0.27','nan'),good.replace('153.75','152.85'),good.replace('526','525'),
+                    good.replace('tips=20','tips=19'),good.replace('collision=0','collision=1'),
+                    good.replace('0.27','0.9'),good.replace('21.2','inf'),good+'-JinCiOldLanxi'):
+            with self.assertRaises(ValueError):
+                check.inspect_cap_grass(bad,False)
+        with self.assertRaises(ValueError):
+            check.inspect_cap_grass(old+rows[0],True)
+
     def test_return_stairs(self):
         stairs = line(0, "JC_BAIJIE flights=4 aligned=100")
         check.inspect_baijie("new", stairs)

@@ -6,7 +6,7 @@ import re
 import numpy as np
 
 from check_playtest import inspect_baijie,inspect_west_grass,require
-from jiaopu_check import BEND,check_sky,fern,passes,route as corner,socket,west
+from jiaopu_check import BEND,bend,check_sky,fern,passes,route as corner,socket,west
 
 APRON=[f'Apron_{i:03d}' for i in (228,243,257,273,299,309,332,365,390)]
 
@@ -35,8 +35,8 @@ def profile(log,old):
     require('JC_XIGUANG step=' not in log,'profile ran beyond west shore')
 
 
-def route(log,old):
-    north=corner(log,False)
+def route(log,old,*,landing_only=False):
+    north=bend(log,False) if landing_only else corner(log,False)
     rows=re.findall(r'JC_XIGUANG step=(\d+) x=([-\d.]+) y=([-\d.]+) z=([-\d.]+) yaw=([-\d.]+) '
                     r'floor=(\d) warn=(\d) wet=([\d.]+) phase=(\d) goal=\[(.*?)\]',log)
     require([int(r[0]) for r in rows]==list(range(210,395)),'missing steps')

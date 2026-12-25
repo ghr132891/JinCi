@@ -1716,6 +1716,25 @@ def inspect_gongji(name, log, *, enabled=True, revisit=False):
                 f"{name} 白阶拓印落点偏离池底或超出交互范围")
 
 
+def inspect_cap_grass(log,old):
+    require('-JinCiLanxiStudy' in log and ('-JinCiOldLanxi' in log)==old,'cap variant')
+    require(log.count('JC_YINPU material=')==1 and
+            'JC_YINPU material=M_YejuLeaf tris=27424 roots=375 tips=360 invalid=0 collision=0' in log,
+            'west reed mesh or collision')
+    rows=re.findall(r'JC_LANXI x=(\S+) y=(\S+) roots=(\d+) tips=(\d+) rim=(\S+) '
+                    r'stem=(\S+) spread=(\S+) half=(\S+)',log)
+    require(log.count('JC_LANXI ')==len(rows)==(0 if old else 3),'cap pocket count')
+    # Each strip lies between opposite vertical faces. The final strip
+    # runs beside beveled pavers that reach 153 cm at the highest point.
+    sites=((-2998,662,30,1.,151.5),(-3037,662,20,1.,151.5),(-3061.25,526,20,.75,153.))
+    for row,(cx,cy,n,width,top) in zip(rows,sites):
+        x,y,roots,tips,rim,stem,spread,half=map(float,row)
+        require((x,y)==(cx,cy) and roots==tips==n,'cap site or blade count')
+        require(0<stem<rim<width and top+.3<spread<top+1.1 and 10<half<32,'cap clearance')
+    if rows:
+        print('cap reed pockets',len(rows),'blades',sum(int(row[2]) for row in rows))
+
+
 def inspect_west_grass(log,old):
     rows=re.findall(r'JC_XIWEI i=(\d+) x=(\S+) y=(\S+) size=(\S+) vertices=(\d+) '
                     r'dx=(\S+) low=(\S+) high=(\S+) invalid=(\d+)',log)
