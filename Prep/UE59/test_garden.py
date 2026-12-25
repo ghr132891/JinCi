@@ -1031,6 +1031,25 @@ class GardenTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             check.inspect_cap_grass(old+rows[0],True)
 
+    def test_south_grass_clearance(self):
+        base='-JinCiLanxiStudy -JinCiNanxiStudy\n'+line(0,'JC_YINPU material=M_YejuLeaf tris=27424 roots=375 tips=360 invalid=0 collision=0')
+        for x,y,n,r,z in ((-2998,662,30,.88,152.25),(-3037,662,20,.84,152.25),(-3061.25,526,20,.66,153.75)):
+            base+=line(0,f'JC_LANXI x={x} y={y} roots={n} tips={n} rim={r} stem=0.27 spread={z} half=21.2')
+        sites=((-2977.75,-452,40),(-2991.5,-662,30),(-3046,-478.6,20),(-3017,-478.6,20),
+               (-2977.75,-578,30),(-3046,-785.5,20),(-3017,-785.5,20),(-2969.25,-1019.5,30),
+               (-2991.5,-993,20),(-2969.25,-1211.26,30),(-3032,-1092.5,20))
+        rows=[line(0,f'JC_NANXI i={i} x={x} y={y} roots={n} tips={n} low=131.72 high=175 gap=192 rim=0.81 bad=0')
+              for i,(x,y,n) in enumerate(sites)]
+        good=base+''.join(rows)
+        check.inspect_south_grass(base+'-JinCiOldNanxi',True)
+        check.inspect_south_grass(good,False)
+        for bad in (base,good+rows[3],good.replace('-2977.75','-3010'),good.replace('low=131.72','low=129'),
+                    good.replace('gap=192','gap=129'),good.replace('tips=40','tips=39'),
+                    good.replace('rim=0.81','rim=1.01'),good.replace('high=175','high=nan'),
+                    good.replace('bad=0','bad=1',1),good+'JC_NANXI_BLOCK',good+'-JinCiOldNanxi'):
+            with self.assertRaises(ValueError):
+                check.inspect_south_grass(bad,False)
+
     def test_return_stairs(self):
         stairs = line(0, "JC_BAIJIE flights=4 aligned=100")
         check.inspect_baijie("new", stairs)

@@ -181,6 +181,15 @@ void ACourtRunner::CalcCamera(float DeltaTime,FMinimalViewInfo& OutResult)
         }
         const FRotator Heading(0.,OutResult.Rotation.Yaw,0.);
         const FVector Forward=Heading.Vector();
+        if (JinCiGarden::Variant().Bizhu && Here.X< -3370. && !InGust)
+        {
+            const FVector Pivot=Here+FVector(0.,0.,102.);
+            const FVector Ray=OutResult.Location-Pivot;
+            const double Length=Ray.Size();
+            const double Reach=JinCi::Rangzhu::OfferingReach(Here.X,Here.Y,Here.Z,Forward.X,
+                OutResult.Rotation.Pitch,OutResult.Location.X,OutResult.Location.Y,Length);
+            if (Reach<Length) OutResult.Location=Pivot+Ray*(Reach/Length);
+        }
         const double Blend=JinCi::Rangzhu::Weight(Here.X,Here.Y,Here.Z,Forward.Y,OutResult.Rotation.Pitch);
         if (Blend>0.)
         {
@@ -1296,8 +1305,17 @@ void ACourtRunner::BeginPlay()
                                     {
                                         if (JinCiGarden::Variant().Xiyi)
                                         {
-                                            Calm=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Xiyi/M_YingboPool.M_YingboPool"),nullptr,LOAD_NoWarn);
-                                            Wake=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Xiyi/M_YingboWake.M_YingboWake"),nullptr,LOAD_NoWarn);
+                                            if (JinCiGarden::Variant().Anbo)
+                                            {
+                                                Calm=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Anbo/M_YingboPool.M_YingboPool"),nullptr,LOAD_NoWarn);
+                                                Wake=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Anbo/M_YingboWake.M_YingboWake"),nullptr,LOAD_NoWarn);
+                                                UE_LOG(LogTemp,Display,TEXT("JC_ANBO pair=%d"),int(Calm && Wake));
+                                            }
+                                            if (!Calm || !Wake)
+                                            {
+                                                Calm=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Xiyi/M_YingboPool.M_YingboPool"),nullptr,LOAD_NoWarn);
+                                                Wake=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Xiyi/M_YingboWake.M_YingboWake"),nullptr,LOAD_NoWarn);
+                                            }
                                             UE_LOG(LogTemp,Display,TEXT("JC_XIYI pair=%d"),int(Calm && Wake));
                                         }
                                         if (!Calm || !Wake)
@@ -3143,7 +3161,7 @@ void ACourtRunner::InstallYinpu()
     for (const auto& V:S.ProcVertexBuffer)
     {
         const auto Q=V.Position;
-        if (V.UV0.X==2.5 && V.UV0.Y==1. && V.UV1.Y==0. && Q.Z<=150.1) ++Roots;
+        if (V.UV0.X==2.5 && V.UV0.Y==1. && V.UV1.Y==0. && Q.Z<=154.) ++Roots;
         if (V.UV0.X==2.5 && V.UV0.Y==0. && V.UV1.Y>0.) ++Tips;
         if (Q.ContainsNaN() || V.Normal.ContainsNaN() || FMath::Abs(Q.Y)<359. ||
             Q.Z<130. || FVector::Dist2D(Q,Court::Wind)<130.) ++Bad;
@@ -3437,16 +3455,30 @@ void ACourtRunner::GuitingRoute(float Dt)
     static const bool LandingOnly=FParse::Param(FCommandLine::Get(),TEXT("JinCiLanxiLanding"));
     // Hold at the first settled viewpoint while the cold court streams in.
     // The full sweep already reaches this camera with its materials resident.
+    static const bool SouthStudy=LandingOnly && FParse::Param(FCommandLine::Get(),TEXT("JinCiNanxiStudy"));
+    static const bool AnboStudy=SouthStudy && FParse::Param(FCommandLine::Get(),TEXT("JinCiAnboStudy"));
     constexpr int WarmFrames=150;
     if (LandingOnly && TestInput>0 && TestInput<=WarmFrames)
     {
+        if (SouthStudy)
+        {
+            if (TestInput==25) ArtCamera({-2800.,-334.,244.},{-2995.,-594.,155.},53.);
+            if (TestInput==105) ArtCamera({-2780.,-1070.,209.},{-3000.,-924.,150.},55.);
+            if (TestInput==140) ArtCamera({-3545.,-1070.,311.},{-3340.,-942.,151.},56.);
+            if (AnboStudy && (TestInput==64 || TestInput==117))
+                FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                    FString::Printf(TEXT("Guiting/Anbo_%03d.png"),TestInput),false,false);
+            if (TestInput==100 || TestInput==135)
+                FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                    FString::Printf(TEXT("Guiting/Nanxi_%03d.png"),TestInput),false,false);
+        }
         if (TestInput==WarmFrames) UE_LOG(LogTemp,Display,TEXT("JC_LANXI_WARM held=%d"),WarmFrames);
         ++TestInput;
         return;
     }
     const int Input=LandingOnly && TestInput>0 ? TestInput-WarmFrames : TestInput;
     ++TestInput;
-    const int Raw=Input+(LandingOnly ? 12180 : SocketProfile ? 11700 : WestProfile ? 10180 : ReedProfile ? 9370 : NorthProfile ? 8510 : EastProfile ? 7400 : 0);
+    const int Raw=Input+((SouthStudy || SocketProfile) ? 11700 : LandingOnly ? 12180 : WestProfile ? 10180 : ReedProfile ? 9370 : NorthProfile ? 8510 : EastProfile ? 7400 : 0);
     // Replay the standard winch approach, then step towards each rail.
     static const bool BankStudy=FParse::Param(FCommandLine::Get(),TEXT("JinCiShenqingStudy"));
     const int Side=Margin && Sweep && Raw>=2860 && Raw<(BankStudy ? 3620 : 3240) ? (Raw-2860)/190 : -1;
@@ -4646,6 +4678,62 @@ void ACourtRunner::GuitingRoute(float Dt)
             FParse::Param(FCommandLine::Get(),TEXT("JinCiNanpuViews")))
             FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
                 FString::Printf(TEXT("Guiting/Bend_%03d.png"),T),false,false);
+        return;
+    }
+    // Revisit the upper shelf after the keyboard run. Let Advance drive
+    // the whole drain, including the switch to the exposed bridge.
+    if (AnboStudy && Raw>=12575 && Raw<12725)
+    {
+        const int T=Raw-12575;
+        if (!T)
+        {
+            ReturnToStart(true);
+            Apply(Progress,PondAction::SouthMechanism);
+            Sync();
+            ArtCamera({-2780.,-1070.,209.},{-3000.,-924.,150.},55.);
+        }
+        if (T==30)
+        {
+            Apply(Progress,PondAction::NorthWinch);
+            Sync();
+        }
+        UE_LOG(LogTemp,Display,TEXT("JC_ANBO_DRAIN step=%d tide=%.3f phase=%d"),
+            T,FPondWake::Surface(Drain/Court::Duration),int(Progress.Phase));
+        if (T==29 || T==40 || T==51 || T==145)
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                FString::Printf(TEXT("Guiting/EbbStone_%03d.png"),T),false,false);
+        return;
+    }
+    // Rotate past the south corner from the same approach used by the
+    // side-step lesson. No steering or camera overrides after placement.
+    if (AnboStudy && Raw>=12725 && Raw<12865 &&
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiBizhuStudy")))
+    {
+        const int T=Raw-12725;
+        auto* View=CastChecked<APlayerController>(Controller);
+        if (!T)
+        {
+            ReturnToStart(true);
+            Sync();
+            SetActorLocationAndRotation({-3610.,-980.,245.},FRotator::ZeroRotator,
+                false,nullptr,ETeleportType::TeleportPhysics);
+            GetCharacterMovement()->StopMovementImmediately();
+            View->SetViewTarget(this);
+            FHitResult Contact;
+            GetWorld()->LineTraceSingleByChannel(Contact,{-3969.,-896.,519.},{-3890.,-815.,519.},
+                ECC_Camera,FCollisionQueryParams(NAME_None,true,this));
+            const auto* Part=Cast<UStaticMeshComponent>(Contact.GetComponent());
+            UE_LOG(LogTemp,Display,TEXT("JC_BIZHU_POST mesh=%s hit=%s"),
+                Part ? *GetNameSafe(Part->GetStaticMesh()) : TEXT("-"),*Contact.ImpactPoint.ToString());
+        }
+        View->SetControlRotation(FRotator(-26.,FMath::Clamp(T-70,-55,55),0.));
+        const auto Eye=View->PlayerCameraManager->GetCameraLocation();
+        const auto Facing=View->PlayerCameraManager->GetCameraRotation();
+        UE_LOG(LogTemp,Display,TEXT("JC_BIZHU step=%d enabled=%d x=%.2f y=%.2f z=%.2f yaw=%.2f pitch=%.2f"),
+            T,int(JinCiGarden::Variant().Bizhu),Eye.X,Eye.Y,Eye.Z,Facing.Yaw,Facing.Pitch);
+        if (T==60 || T==70 || T==80 || T==112)
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                FString::Printf(TEXT("Guiting/Bizhu_%03d.png"),T),false,false);
         return;
     }
     if (EastProfile && Raw>=7940 && Raw<7980) return;

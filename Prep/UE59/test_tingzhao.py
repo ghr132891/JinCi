@@ -44,6 +44,26 @@ class Tingzhao(unittest.TestCase):
         with self.assertRaises(ValueError):
             tingzhao.triangles(bytes(11700*72), south=True)
 
+    def test_anbo_and_fallback_assets(self):
+        import anbo, xiyi
+        config = (ROOT/'Config/DefaultGame.ini').read_text().splitlines()
+        bind = (ROOT/'Source/JinCi/Court.cpp').read_text()
+        for folder in ('Anbo', 'Xiyi'):
+            self.assertEqual(config.count(f'+DirectoriesToAlwaysCook=(Path="/Game/{folder}")'), 1)
+            for kind in ('Pool', 'Wake'):
+                name = 'M_Yingbo'+kind
+                fallback = 'Xiyi' if folder == 'Anbo' else 'Nanlan'
+                self.assertLess(bind.index(f'/Game/{folder}/{name}.{name}'),
+                                bind.index(f'/Game/{fallback}/{name}.{name}'))
+                mat = (ROOT/'Content'/folder/(name+'.uasset')).read_bytes()
+                for ref in (b'T_PuzhaoShore', b'T_XilanAshlar', b'T_Spring_N', b'T_YiheContact',
+                            b'T_Court', xiyi.diffuse.encode(), xiyi.rim.encode()):
+                    self.assertTrue(ref in mat, (folder, kind, ref[:32]))
+                for node in (anbo.slope, anbo.rim):
+                    self.assertEqual(mat.count(node.encode()), int(folder == 'Anbo'))
+                for event in (b'Landing', b'StrideA', b'StrideB', b'StrideC'):
+                    self.assertEqual(b'float4 strike='+event+b';' in mat, kind == 'Wake')
+
     def test_nanlan_assets(self):
         import langyi, nanlan
         config = (ROOT/'Config/DefaultGame.ini').read_text().splitlines()

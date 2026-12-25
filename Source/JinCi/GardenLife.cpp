@@ -6648,24 +6648,60 @@ namespace JinCiGarden
         // caps (661..663) and the paving return (-3062..-3060.5).
         // Keep the original sites as seeds for the independent rosettes.
         const bool Lanxi=Variant().Lanxi;
-        for (const FSite& B:Sites)
+        // The south flags overlap the coping. Only the last 3.5 cm of
+        // the lower shelf are exposed. Bed tall sedges there and leave
+        // the shorter fans in the joints of the two different courses.
+        enum class ESeat { Shelf, Cap, Paving, OuterJoint, RaisedCap };
+        struct FSeat { double X,Y,Span; ESeat Type; };
+        constexpr FSeat Seats[]={
+            {-2977.75,-452,23,ESeat::Shelf},{-2991.5,-662,9,ESeat::Cap},
+            {-3046,-478.6,10,ESeat::Paving},{-3017,-478.6,10,ESeat::Paving},
+            {-2977.75,-578,20,ESeat::Shelf},{-3046,-785.5,9,ESeat::Paving},
+            {-3017,-785.5,10,ESeat::Paving},{-2969.25,-1019.5,7,ESeat::OuterJoint},
+            {-2991.5,-993,9,ESeat::RaisedCap},{-2969.25,-1211.26,7,ESeat::OuterJoint},
+            {-3032,-1092.5,15,ESeat::Paving}};
+        static_assert(UE_ARRAY_COUNT(Seats)+3==UE_ARRAY_COUNT(Sites));
+        for (int32 Index=0;Index<UE_ARRAY_COUNT(Sites);++Index)
         {
-            const bool Joint=Lanxi && B.Y>0.;
-            const bool Across=Joint && B.Y<500.;
-            const FVector P=Across ? FVector(B.X< -3030. ? -3037. : -2998.,662.,152.25) :
+            const FSite& B=Sites[Index];
+            const auto* Seat=Variant().Nanxi && Index<UE_ARRAY_COUNT(Seats) ? &Seats[Index] : nullptr;
+            const bool Shelf=Seat && Seat->Type==ESeat::Shelf;
+            const bool Paving=Seat && Seat->Type==ESeat::Paving;
+            // SM_Puxian4 covers the outer shelf south of Y=-843.
+            // Two 2.88 cm cuts in that course clear the hanging blades.
+            const bool Outer=Seat && Seat->Type==ESeat::OuterJoint;
+            const bool Joint=Seat || (Lanxi && B.Y>0.);
+            const bool Across=Seat ? !Shelf : Joint && B.Y<500.;
+            const FVector P=Seat ? FVector(Seat->X,Seat->Y,Shelf ? 136.5 : Paving ? 153.85 : 152.35) :
+                Across ? FVector(B.X< -3030. ? -3037. : -2998.,662.,152.25) :
                 Joint ? FVector(-3061.25,B.Y,153.75) : FVector(B.X,B.Y,149.75);
+            // The second cap joint sits above a stone crest at 150.95.
+            const bool Raised=Seat && Seat->Type==ESeat::RaisedCap;
+            const double BaseZ=Shelf ? 134.5 : Paving ? 151.5 : Outer ? 146. : Raised ? 151.15 : 149.75;
+            const double Span=Seat ? Seat->Span : B.Span;
             const bool Return=Joint ? Across : B.X< -3030.;
-            const FVector Along=Return ? FVector(1,0,0) : FVector(0,1,0);
+            const FVector Along=Return ? FVector(Seat ? -1. : 1.,0,0) : FVector(0,1,0);
             const FVector Outward=Return ? FVector(0,B.Y<0. ? 1. : -1.,0) : FVector(1,0,0);
+            auto FanDirection=[Shelf](FVector D)
+            {
+                // A lower-shelf blade leans away from the wall. Keep
+                // variation in azimuth instead of clipping the leaf tips.
+                return Shelf ? FVector(.65+.45*FMath::Abs(D.X),D.Y,0.).GetSafeNormal() : D;
+            };
             const auto Soil=Dye(B.Y<0. ? 0x596339 : 0x454C32);
             auto SoilPatch=[&](FRandomStream& Stream,FVector Centre,double X,double Y,double Z,FLinearColor Tint)
             {
                 if (Joint)
                 {
                     // Fit even the widest jittered rim (1.2x) inside the slit.
-                    if (Across) Y=.74;
-                    else X=.56;
-                    Centre.Z=149.75;
+                    if (Across) Y=Paving || Outer ? 1.04 : .74;
+                    else X=Shelf ? 1.32 : .56;
+                    if (Seat && Across)
+                    {
+                        const double Limit=Paving ? 13.5 : Outer ? 9.6 : 11.8;
+                        X=FMath::Min(X,(Limit-FMath::Abs(Centre.X-P.X))/1.21);
+                    }
+                    Centre.Z=BaseZ;
                     Z=P.Z-Centre.Z+.26*Z;
                 }
                 Bed.ApronSoil(Stream,Centre,X,Y,Z,Tint);
@@ -6673,10 +6709,10 @@ namespace JinCiGarden
 #if !UE_BUILD_SHIPPING
             const int32 Start=Out.Section.ProcVertexBuffer.Num();
 #endif
-            SoilPatch(R,P,Return ? B.Span : 6.,Return ? 5. : B.Span,3.1,Soil);
+            SoilPatch(R,P,Return ? Span : 6.,Return ? 5. : Span,3.1,Soil);
             for (int K=0;K<B.Count;++K)
             {
-                const double Offset=B.Span*(1.45*(K+.5)/B.Count-.725);
+                const double Offset=Span*(1.45*(K+.5)/B.Count-.725);
                 const FVector Foot=P+Along*Offset+(Joint ? Along*.52 : Outward)*Pick(-1.6,2.3);
                 const double H=B.H*Pick(.73,1.08);
                 SoilPatch(R,Foot,Pick(3.,6.),Pick(3.,6.),Pick(2.,4.6),Soil*1.18f);
@@ -6684,7 +6720,7 @@ namespace JinCiGarden
                 for (int J=0;J<10;++J)
                 {
                     const double T=J/9.;
-                    const FVector Dir=(Rad(Phase+Phyllotaxis*J)+Outward*(.14+.55*T)).GetSafeNormal();
+                    const FVector Dir=FanDirection((Rad(Phase+Phyllotaxis*J)+Outward*(.14+.55*T)).GetSafeNormal());
                     const double Height=H*(1.-T*T*.89)*Pick(.71,1.08);
                     const auto Aim=Dir*(H*Pick(.38,.88)*(.34+T))+Up*Height;
                     const FVector Axis=Joint ? Along*FVector::DotProduct(Dir,Along)+Outward*(.08*FVector::DotProduct(Dir,Outward)) : Dir;
@@ -6692,7 +6728,7 @@ namespace JinCiGarden
                     const auto Tone=Dye(J>7 ? 0x88823E : J%3 ? 0x648638 : 0x94A74C);
                     auto& V=Out.Section.ProcVertexBuffer;
                     const int First=V.Num();
-                    Bed.Sedge(Root,Aim,Pick(.95,1.75),H*(.059+.225*T),Tone,8,true,Joint ? P.Z-149.75 : 0.);
+                    Bed.Sedge(Root,Aim,Pick(.95,1.75),H*(.059+.225*T),Tone,8,true,Joint ? P.Z-BaseZ : 0.);
                     // Shared phase per fan, independent flex per blade. Weight
                     // is zero at the socket, squared towards the pointed tip.
                     for (int I=First;I<V.Num();++I)
@@ -6702,8 +6738,12 @@ namespace JinCiGarden
                     }
                 }
                 for (int J=0;J<4;++J)
-                    Bed.AsterLeaf(Foot,Rad(Phase+Phyllotaxis*J),Pick(20.,39.),Phase+J);
-                if (!K && B.H>=40.) Bed.ApronSpike(Foot,H*1.22,Phase,true);
+                    Bed.AsterLeaf(Foot,FanDirection(Rad(Phase+Phyllotaxis*J)),Pick(20.,39.),Phase+J);
+                if (!K && B.H>=40.)
+                {
+                    const auto Head=FanDirection(Rad(Phase));
+                    Bed.ApronSpike(Foot,H*1.22,Shelf ? FMath::Atan2(Head.Y,Head.X) : Phase,true);
+                }
                 if (K!=0 || B.H<28.) continue;
                 // Broken basal rosettes over a moss seam. Use an independent
                 // stream so the first fan distribution stays reproducible.
@@ -6711,12 +6751,13 @@ namespace JinCiGarden
                 for (int J=0;J<8;++J)
                 {
                     const double T=(J-2.8)*.19;
-                    const FVector Base=Foot+Along*(T*B.Span)+(Joint ? Along*.33 : Outward)*(1.6+2.8*FMath::Sin(2.1*J));
+                    const double Row=Seat && Across ? .6*T : T;
+                    const FVector Base=Foot+Along*(Row*Span)+(Joint ? Along*.33 : Outward)*(1.6+2.8*FMath::Sin(2.1*J));
                     const float F=Under.FRand();
                     SoilPatch(Under,Base,3.8+3.6*F,3.3+3.2*F,2.2+F*3.7,
                         Dye(J%2 ? 0x53642F : 0x434C28));
                     const FVector D=Rad(Phase+J*Phyllotaxis);
-                    Bed.AsterLeaf(Joint ? Base : Base+Up*2.3,D,28.+26.*F,Phase+J);
+                    Bed.AsterLeaf(Joint ? Base : Base+Up*2.3,FanDirection(D),28.+26.*F,Phase+J);
                 }
                 if (B.H<38.) continue;
                 // Outer blades fold down past the lip, while the base
@@ -6724,14 +6765,51 @@ namespace JinCiGarden
                 for (int J=0;J<5;++J)
                 {
                     const auto Root=Foot+Along*((J-2.)*1.34);
-                    const FVector Aim=Outward*(Return ? 26.+J*3. : 42.+J*4.)+Along*(9.*(J-2.))
-                        -Up*(4.5+J*3.2);
+                    const FVector Aim=Seat ? FVector(40.+J*4.,9.*(J-2.),Shelf ? -1.5-.82*J : -4.5-3.2*J) :
+                        Outward*(Return ? 26.+J*3. : 42.+J*4.)+Along*(9.*(J-2.))-Up*(4.5+J*3.2);
                     Bed.Sedge(Root,Aim,1.23+.53*Under.FRand(),14.+5.*Under.FRand(),
                         Dye(J==3 ? 0x998447 : 0x57733A),10,true);
                 }
             }
 #if !UE_BUILD_SHIPPING
-            if (Joint && FParse::Param(FCommandLine::Get(),TEXT("JinCiLanxiStudy")))
+            if (Seat && FParse::Param(FCommandLine::Get(),TEXT("JinCiNanxiStudy")))
+            {
+                const auto& Vertices=Out.Section.ProcVertexBuffer;
+                int32 Fans=0,Tips=0,Bad=0;
+                double Low=999.,High=0.,Gap=999.,Rim=0.;
+                for (int32 I=Start;I<Vertices.Num();++I)
+                {
+                    const auto& V=Vertices[I];
+                    const auto Q=V.Position;
+                    Low=FMath::Min(Low,Q.Z);
+                    High=FMath::Max(High,Q.Z);
+                    Gap=FMath::Min(Gap,FVector::Dist2D(Q,FVector(-3210.,-910.,150.)));
+                    if (V.UV0.X==-3.) Rim=FMath::Max(Rim,FMath::Abs(FVector::DotProduct(Q-P,Outward)));
+                    if (V.UV0.X==2.5 && V.UV1.X>=10. && V.UV1.X<20.)
+                    {
+                        if (V.UV0.Y==1. && V.UV1.Y==0.) ++Fans;
+                        if (V.UV0.Y==0. && V.UV1.Y>0.) ++Tips;
+                    }
+                    // Include the bank-facing lower leaves, the hanging
+                    // blades that cross the lip and the soil skirt.
+                    const bool InCap=Q.X>=-3060.5 && Q.X<=-2979.5 && FMath::Abs(Q.Y+662.)>=1. &&
+                        FMath::Abs(Q.Y+993.)>=1.;
+                    const bool InWalk=Q.X<=-3003.5 && Q.Y<=-480. && FMath::Abs(Q.Y+785.5)>=1.5 &&
+                        FMath::Abs(Q.Y+1092.5)>=1.5;
+                    const bool InOuter=Q.Y<=-843. && Q.X>=-3007. && Q.X<=-2954. &&
+                        FMath::Abs(Q.Y+1019.5)>=1.44 && FMath::Abs(Q.Y+1211.26)>=1.44;
+                    if ((InCap && Q.Z<151.5 && V.UV0.X!=-3.) || (InWalk && Q.Z<153.) ||
+                        (InOuter && Q.Z<150.95 && V.UV0.X!=-3.))
+                    {
+                        ++Bad;
+                        UE_LOG(LogTemp,Display,TEXT("JC_NANXI_BLOCK i=%d v=%d p=%.3f,%.3f,%.3f uv=%.2f,%.2f phase=%.2f"),
+                            Index,I-Start,Q.X,Q.Y,Q.Z,V.UV0.X,V.UV0.Y,V.UV1.X);
+                    }
+                }
+                UE_LOG(LogTemp,Display,TEXT("JC_NANXI i=%d x=%.2f y=%.2f roots=%d tips=%d low=%.3f high=%.3f gap=%.2f rim=%.3f bad=%d"),
+                    Index,P.X,P.Y,Fans,Tips,Low,High,Gap,Rim,Bad);
+            }
+            if (!Seat && Joint && FParse::Param(FCommandLine::Get(),TEXT("JinCiLanxiStudy")))
             {
                 const auto& Vertices=Out.Section.ProcVertexBuffer;
                 int32 Roots=0,Tips=0;

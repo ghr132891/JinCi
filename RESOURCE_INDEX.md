@@ -18,6 +18,13 @@
 | 莲摇 浮叶漂移 动态浮叶 叶片晃动 接触阴影 浮叶阴影 | 查南院浮叶运动、波相与接触阴影同步 | `Art/Surfaces.md#1.193 莲摇 · 浮叶与接触阴影` `Tools/lianyao_wave.py` `Tools/lianyao_import.py` | 内部 |
 | 睡莲 花苞 水线 莲隙 | 检查花茎、睡莲与水面的相交 | `Art/Surfaces.md#1.188 莲隙 · 南院睡莲水线` `Tools/lianxi_import.py` `Prep/UE59/test_lianxi.py` | 内部 |
 | 植被 植被层次 草叶 蒲草 花草 量泉池 | 分辨程序植被轮廓、密度和近景细节 | `Art/GardenLife.md#1.189 蒲纹 · 量泉池边的蒲草` `Source/JinCi/GardenLife.cpp` `Prep/UE59/test_garden.py` | 内部 |
+| 避柱 献殿南柱 风盘视线 | 核对西阶风盘前转身、柱脚遮挡和弹簧臂长度 | `Art/Detail.md#1.355 避柱 · 献殿南柱与风盘视线` `Source/JinCi/Rangzhu.h` `Source/JinCi/Court.cpp` | 内部 |
+| 避柱复测 风盘转身联测 | 核对转身连续性、乘风和过桥输入及风盘两侧帧耗 | `Tools/guiting_study.sh` `Tools/bizhu_check.py` `Prep/UE59/test_rangzhu.cpp` | 内部 |
+| 岸波 风盘回波 石沿退水 水面反射 | 生成两段西岸临水石沿的回波和反光，检查静水和脚步涟漪材质 | `Art/Surfaces.md#1.354 岸波 · 西阶两段水线` `Tools/anbo.py` `Tools/yingbo_import.py` | 内部 |
+| 岸波材质 西阶静水和涟漪 | 核对风盘附近水面加载的两份资源包 | `Content/Anbo/M_YingboPool.uasset` `Content/Anbo/M_YingboWake.uasset` | 内部 |
+| 岸波复测 风盘退水对照 | 核对西阶水位曲线、乘风、过桥和键鼠路线 | `Tools/guiting_study.sh` `Tools/anbo_check.py` `Source/JinCi/Court.cpp` | 内部 |
+| 南隙 西阶垂叶 风盘水岸草 | 核对西阶南侧下层石沿、压顶横缝、交叠铺石与风盘周围的植被 | `Art/Surfaces.md#1.353 南隙 · 风盘水岸与西阶南侧` `Source/JinCi/GardenLife.cpp` `Tools/check_playtest.py` | 内部 |
+| 南隙复测 高水位乘风 退水过桥联测 | 对照临水近景、两次乘风、低水位过桥和交互半径 | `Tools/guiting_study.sh` `Tools/nanxi_check.py` `Source/JinCi/Court.cpp` | 内部 |
 | 栏隙 栏脚草 压顶穿草 水岸根位 | 检查西阶北侧三簇水岸草与两道压顶石缝、土垫及风动根部 | `Art/Surfaces.md#1.352 栏隙 · 西阶临水草和压顶接缝` `Source/JinCi/GardenLife.cpp` `Tools/check_playtest.py` | 内部 |
 | 西阶短回放 栏隙复测 西岸镜头切换 | 复核连续 395 步、17 个机位和西岸镜头切换前后的耗时 | `Tools/guiting_study.sh` `Tools/lanxi_check.py` `Source/JinCi/Court.cpp` | 内部 |
 | 西阶缝草 草叶穿石 草根定位 | 复核西阶北侧两段石缝的根位、叶片高度和通行视线 | `Source/JinCi/GardenLife.cpp` `Tools/check_playtest.py` `Tools/xiguang_check.py` | 内部 |

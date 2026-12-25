@@ -1716,6 +1716,27 @@ def inspect_gongji(name, log, *, enabled=True, revisit=False):
                 f"{name} 白阶拓印落点偏离池底或超出交互范围")
 
 
+def inspect_south_grass(log,old):
+    inspect_cap_grass(log,False)
+    require('-JinCiNanxiStudy' in log and ('-JinCiOldNanxi' in log)==old,'south grass variant')
+    rows=re.findall(r'JC_NANXI i=(\d+) x=(\S+) y=(\S+) roots=(\d+) tips=(\d+) low=(\S+) '
+                    r'high=(\S+) gap=(\S+) rim=(\S+) bad=(\d+)',log)
+    require('JC_NANXI_BLOCK' not in log and log.count('JC_NANXI ')==len(rows)==(0 if old else 11),
+            'south grass count or stone penetration')
+    sites=((-2977.75,-452,40),(-2991.5,-662,30),(-3046,-478.6,20),(-3017,-478.6,20),
+           (-2977.75,-578,30),(-3046,-785.5,20),(-3017,-785.5,20),(-2969.25,-1019.5,30),
+           (-2991.5,-993,20),(-2969.25,-1211.26,30),(-3032,-1092.5,20))
+    for i,(row,site) in enumerate(zip(rows,sites)):
+        j,x,y,roots,tips,low,high,gap,rim,bad=map(float,row)
+        require(i==j and (x,y,roots)==site and roots==tips and bad==0,'south reeds at '+str(i))
+        width=1.75 if x==-2977.75 else 1. if x==-2991.5 else 1.44 if x==-2969.25 else 1.4
+        require(130<low<152 and 158<high<225 and 130<gap<560 and 0<rim<width,
+                'socket or stone clearance at '+str(i))
+    if rows:
+        print('south pockets',len(rows),'blades',sum(int(r[3]) for r in rows),
+              'wind clearance',min(float(r[7]) for r in rows))
+
+
 def inspect_cap_grass(log,old):
     require('-JinCiLanxiStudy' in log and ('-JinCiOldLanxi' in log)==old,'cap variant')
     require(log.count('JC_YINPU material=')==1 and

@@ -5,6 +5,19 @@
 int main()
 {
     using namespace JinCi::Rangzhu;
+    const double Reach=OfferingReach(-3610.,-980.,242.,1.,-26.,-3969.,-896.,408.);
+    assert(Reach>270. && Reach<292.);
+    for (int Y=-1480;Y<=-380;++Y)
+    {
+        for (int Length:{110,205,280,408})
+        {
+            const double L=OfferingReach(-3610.,Y,242.,1.,-26.,-3610.-.88*Length,Y+.2*Length,Length);
+            assert(L<=Length && L>=std::min(205,Length));
+            if (Y<=-1390 || Y>=-440 || Length<=205) assert(L==Length);
+        }
+    }
+    for (double Along:{-1.,-.3,0.,.48})
+        assert(OfferingReach(-3610.,-980.,242.,Along,-26.,-3969.,-896.,408.)==408.);
     for (int X=2800; X<=3800; ++X)
     {
         assert(Offset(X)>=0. && Offset(X)<=118.);
