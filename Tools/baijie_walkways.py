@@ -1,5 +1,6 @@
 """Export a copy of the court walkways without the old 100 stair caps."""
 import bpy
+import sys
 import bmesh
 from collections import Counter
 from itertools import product
@@ -42,6 +43,15 @@ bm.free()
 mesh.update()
 assert before==face_keys(mesh,set()),'non-stair faces changed'
 name='SM_BaijieWalkways'
+if '--jiaopu' in sys.argv:
+    sys.dont_write_bytecode=True
+    sys.path.insert(0,str(Path(__file__).resolve().parent))
+    from jiaopu import dress
+    out=out.parents[1]/'Jiaopu/mesh'
+    out.mkdir(parents=True,exist_ok=True)
+    name='SM_JiaopuWalkways'
+    assert not (out/(name+'.fbx')).exists()
+    dress(mesh,True,face_keys)
 obj=bpy.data.objects.new(name,mesh)
 bpy.context.scene.collection.objects.link(obj)
 bpy.ops.object.select_all(action='DESELECT')

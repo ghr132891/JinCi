@@ -1,5 +1,6 @@
 """Keep the court stonework, excluding six duplicate timber placeholders."""
 import bpy
+import sys
 import bmesh
 from collections import Counter
 from pathlib import Path
@@ -45,6 +46,15 @@ bm.free()
 mesh.update()
 assert before==face_keys(mesh,set()),'retained terrace faces changed'
 name='SM_ChengfangStone'
+if '--jiaopu' in sys.argv:
+    sys.dont_write_bytecode=True
+    sys.path.insert(0,str(Path(__file__).resolve().parent))
+    from jiaopu import dress
+    out=out.parents[1]/'Jiaopu/mesh'
+    out.mkdir(parents=True,exist_ok=True)
+    name='SM_JiaopuStone'
+    assert not (out/(name+'.fbx')).exists()
+    dress(mesh,False,face_keys)
 assert not (out/(name+'.fbx')).exists()
 obj=bpy.data.objects.new(name,mesh)
 bpy.context.scene.collection.objects.link(obj)

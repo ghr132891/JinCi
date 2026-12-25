@@ -1716,10 +1716,16 @@ def inspect_gongji(name, log, *, enabled=True, revisit=False):
                 f"{name} 白阶拓印落点偏离池底或超出交互范围")
 
 
-def inspect_baijie(name, log, *, enabled=True):
+def inspect_baijie(name, log, *, enabled=True, jiaopu=False):
     installed = re.findall(r"\bJC_BAIJIE [^\r\n]+",log)
     expected = ["JC_BAIJIE flights=4 aligned=100"] if enabled else []
     require(installed==expected, f"{name} 四处白阶装配或原碰撞对齐异常")
+    pair=re.findall(r"\bJC_JIAOPU [^\r\n]+",log)
+    if jiaopu or pair:
+        require(enabled and '-JinCiOldJiaopu' not in log and pair==[
+            "JC_JIAOPU stone=SM_JiaopuStone collision=0",
+            "JC_JIAOPU walk=SM_JiaopuWalkways collision=0 aligned=100"],
+            f"{name} 角铺石台与步道不成对或碰撞异常")
 
 
 def inspect_zemai(name, log, *, enabled=True, contact=False, arch=False, tracks=False):
@@ -2051,7 +2057,7 @@ def main(*, scene_only=False, yinlin=False):
         inspect_zhijin(name,log,travel=True)
         inspect_yurun(name,log)
         inspect_zemai(name,log,arch=True,tracks=True)
-        inspect_baijie(name,log)
+        inspect_baijie(name,log,jiaopu=True)
         inspect_gongji(name,log,revisit=name=="run")
         inspect_liumo(name,log,collect=name=="run")
         inspect_tingpu(name,log,shuye=True)
@@ -2107,7 +2113,7 @@ def main(*, scene_only=False, yinlin=False):
     inspect_west("proof",proof,cezhi=True)
     inspect_bank(proof,huitan=True,split=True,travel=True,xilan=True,chuiman=True,wangchi=True,qingwu=True,shuihen=True,yingbo=True,shenqing=True,pingshi=True,jiaodun=True,beidun=True,beipu=True,xidun=True,xiyi=True,xijue=True)
     inspect_zemai("proof",proof,arch=True,tracks=True)
-    inspect_baijie("proof",proof)
+    inspect_baijie("proof",proof,jiaopu=True)
     inspect_gongji("proof",proof)
     inspect_liumo("proof",proof)
     inspect_tingpu("proof",proof,shuye=True)

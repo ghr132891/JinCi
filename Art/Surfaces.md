@@ -2,6 +2,23 @@
 
 打开 `/Game/Maps/L_JinCi_Surface`。在内容浏览器的 `Courtyard` 下查看 Geometry、Materials、Textures。材质和贴图均已存入 UE 资源包，试玩不需要 Blender、Python 或 Saved 中的缓存。原始白盒、第一版建筑地图和展示用 .blend 与 .glb 保持原样。
 
+## 1.350 角铺 · 西北转角铺石与北岸回退
+
+沿鱼沼北岸向西转弯。从西北池角往回看，旧步道顶面高 153 厘米，下面还露出顶面高 150 和 151.5 厘米的旧盖板。[砌石和蕨丛](GardenLife.md#1.349 西蕨 · 西北临水蕨丛与退水回岸)已经提供临水边界。按[庭院实景与关卡取舍](Detail.md#实景依据与关卡取舍)保留跨水视线，分块与尺寸按游戏里的既有地坪布置。
+
+[角铺生成器](../Tools/jiaopu.py)在白阶步道与承枋石台的副本上各移除七块板。转角铺 12 块石，沿西岸向石阶方向延伸约 15.3 米，分三排错缝铺 32 块，止于平台前的完整石板。共 44 块铺石有折角、磨边和向水侧的缓坡，石纹保持 187 × 238 厘米的投影尺度。其余表面逐面比对顶点、颜色、UV 和法线。步道增加 1,940 个三角面，石台减少 84 个，沿用原材质槽、远岸、台阶和通行碰撞。任一新网格缺失时退回白阶与承枋组合。用 `-JinCiOldJiaopu` 复查西蕨版。
+
+在工程根目录使用 Blender 5.2.2 依次执行以下命令，每次使用未占用的输出路径。两份 FBX 位于 `Saved/Jiaopu/mesh`，生成脚本不会覆盖已有文件。
+
+```sh
+blender -b --factory-startup Art/JinCi_Detail.blend --python-exit-code 1 -P Tools/baijie_walkways.py -- --jiaopu
+blender -b --factory-startup Art/JinCi_Detail.blend --python-exit-code 1 -P Tools/chengfang_stone.py -- --jiaopu
+```
+
+用 UE 5.9 命令行参数 `-JinCiDetail -run=pythonscript -script="<工程绝对路径>/Tools/jiaopu_import.py" -JinCiJiaopuApply` 导入，另启进程替换为 `-JinCiJiaopuCheck` 读回。对照原网格检查材质顺序、面数差、包围盒与碰撞。
+
+退水后沿北岸西段斜向接近落差，朝西提示 A，向池外转 45 度后提示 W+A。从北岸转向西岸时，以池角外侧为回退方向。连续走过转角的 210 步键盘回放中，先朝西走，提示从 A 切到 W+A。转身朝南后提示 S+A，沿西岸恢复 A。按提示退回石道，目标恢复为过桥入殿。检查 Bend 的 8 个机位和既有 344 个机位。保留西岸提示和高水位的三秒深水警告。运行 `bash Tools/guiting_study.sh --jiaopu Range01 views` 和 `python3 -B Tools/jiaopu_check.py Saved/Jiaopu/Range01 views`。检查脚本需要 NumPy 与 Pillow。换一个未占用的批次名，同时将两条命令的模式改为 `keys`、`profile` 或 `timing` 可检查按键、两种水位的西岸帧耗或北台退水帧耗。
+
 ## 1.347 西漪 · 西岸浅水与乘风路线
 
 从鱼沼西北、西南两侧沿石道看向水面。原先砌波的浅滩逐渐淡出，西岸转角水面容易出现成片的亮绿色。西漪在西岸近水减弱直射光对池底颜色的影响，用同一片区域里的倒影、起伏波面与离岸距离补回散射光。压顶石脚下加深一小段接触暗部。西阶中央、睡莲、脚步波心、低水位和远景逐渐退出这层调整。庭院倒影仍来自原全景贴图。沿用南澜和蒲照的五张纹理、四个脚步事件及水位逻辑。

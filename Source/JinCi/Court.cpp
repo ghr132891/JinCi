@@ -1029,17 +1029,31 @@ void ACourtRunner::BeginPlay()
                             UE_LOG(LogTemp,Display,TEXT("JC_GONGJI mesh=%s flights=%d aligned=%d collision=0"),
                                 *Flight->GetName(),ReturnFlights.Num(),Aligned);
                         // The art map also covers each cube with a cap 3.5 cm above the tread.
-                        auto* Platforms=PondDisplay(Walkways,Trim);
-                        Platforms->SetCastShadow(Walkways->CastShadow);
-                        CourtDecor.Add(Platforms);
                         if (JinCiGarden::Variant().Tuoliang) InstallTuoliang();
                         if (SouthBearing.IsValid() && TerraceStone)
                         {
                             // Both sides of the detail map already have dressed posts.
                             // Keep the original floor and collision while displaying
                             // the copy that excludes six redundant wooden cylinders.
-                            auto* Stone=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Chengfang/SM_ChengfangStone.SM_ChengfangStone"),nullptr,LOAD_NoWarn);
                             const int Slot=TerraceStone->GetMaterialIndex(TEXT("Limestone"));
+                            UStaticMesh* Stone=nullptr;
+                            // The two end courses share a joint. A partial swap leaves
+                            // the old cap exposed or a hole behind the coping.
+                            if (JinCiGarden::Variant().Jiaopu && Slot>=0 && TerraceStone->GetMaterial(Slot))
+                            {
+                                auto* Pavers=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Jiaopu/SM_JiaopuWalkways.SM_JiaopuWalkways"),nullptr,LOAD_NoWarn);
+                                auto* BaseStone=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Jiaopu/SM_JiaopuStone.SM_JiaopuStone"),nullptr,LOAD_NoWarn);
+                                if (Pavers && BaseStone && BaseStone->GetStaticMaterials().Num()==1 &&
+                                    BaseStone->GetMaterialIndex(TEXT("Limestone"))==0 &&
+                                    Pavers->GetStaticMaterials().Num()==Trim->GetStaticMaterials().Num() &&
+                                    Pavers->GetMaterialIndex(TEXT("Limestone"))==Trim->GetMaterialIndex(TEXT("Limestone")))
+                                {
+                                    Trim=Pavers;
+                                    Stone=BaseStone;
+                                }
+                            }
+                            if (!Stone)
+                                Stone=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Chengfang/SM_ChengfangStone.SM_ChengfangStone"),nullptr,LOAD_NoWarn);
                             if (Stone && Slot>=0 && Stone->GetMaterialIndex(TEXT("Limestone"))==0 &&
                                 Stone->GetStaticMaterials().Num()==1 && TerraceStone->GetMaterial(Slot))
                             {
@@ -1047,12 +1061,25 @@ void ACourtRunner::BeginPlay()
                                 Plinths->SetMaterial(0,TerraceStone->GetMaterial(Slot));
                                 Plinths->SetCastShadow(TerraceStone->CastShadow);
                                 CourtDecor.Add(Plinths);
+#if !UE_BUILD_SHIPPING
+                                if (JinCiGarden::Variant().Jiaopu)
+                                    UE_LOG(LogTemp,Display,TEXT("JC_JIAOPU stone=%s collision=%d"),
+                                        *Plinths->GetStaticMesh()->GetName(),int(Plinths->GetCollisionEnabled()));
+#endif
                                 CourtDecor.Remove(TerraceStone);
                                 TerraceStone->SetVisibility(false);
                                 UE_LOG(LogTemp,Display,TEXT("JC_CHENGFANG_STONE removed=6 hidden=%d visible=%d collision=%d"),
                                     int(!TerraceStone->IsVisible()),int(Plinths->IsVisible()),int(Plinths->GetCollisionEnabled()));
                             }
                         }
+                        auto* Platforms=PondDisplay(Walkways,Trim);
+                        Platforms->SetCastShadow(Walkways->CastShadow);
+                        CourtDecor.Add(Platforms);
+#if !UE_BUILD_SHIPPING
+                        if (JinCiGarden::Variant().Jiaopu)
+                            UE_LOG(LogTemp,Display,TEXT("JC_JIAOPU walk=%s collision=%d aligned=%d"),
+                                *Platforms->GetStaticMesh()->GetName(),int(Platforms->GetCollisionEnabled()),Aligned);
+#endif
                         CourtDecor.Remove(Walkways);
                         Walkways->SetVisibility(false);
                         for (auto& Pair:ReturnSteps) Pair.Value->SetVisibility(false);
@@ -4391,6 +4418,8 @@ void ACourtRunner::GuitingRoute(float Dt)
             UE_LOG(LogTemp,Display,TEXT("JC_BEIPU_RUN step=%d x=%.2f y=%.2f z=%.2f yaw=%.1f vx=%.2f vy=%.2f floor=%d warn=%d wet=%.2f phase=%d hint=[%s]"),
                 I,P.X,P.Y,P.Z,View->GetControlRotation().Yaw,V.X,V.Y,int(GetCharacterMovement()->IsMovingOnGround()),
                 int(WaterContact.Warning),Wet,int(Progress.Phase),*Prompt());
+            if (I>=330 && !Walk && FParse::Param(FCommandLine::Get(),TEXT("JinCiJiaopuStudy")))
+                UE_LOG(LogTemp,Display,TEXT("JC_JIAOPU_GOAL step=%d goal=[%s]"),I,*Objective());
         }
         const bool Capture=I==24 || I==54 || I==84 ||
             (Walk ? (T==26 || T==80 || T==121 || T==169) : (T==36 || T==51 || T==60 || T==78 || T==103));
@@ -4543,6 +4572,49 @@ void ACourtRunner::GuitingRoute(float Dt)
         return;
     }
     if (SocketProfile && Raw>=12180 && Raw<12220) return;
+    if (BankStudy && Margin && Sweep && !SocketProfile && Raw>=12180 && Raw<12390 &&
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiJiaopuStudy")))
+    {
+        // One continuous keyboard run across both seams, then south to
+        // the west landing. Only the initial placement uses teleport.
+        const int T=Raw-12180;
+        auto* View=CastChecked<APlayerController>(Controller);
+        if (!T)
+        {
+            ReturnToStart(true);
+            Apply(Progress,PondAction::SouthMechanism);
+            Apply(Progress,PondAction::NorthWinch);
+            Apply(Progress,PondAction::FinishDrain);
+            Drain=Court::Duration;
+            Sync();
+            if (auto* HUD=View->GetHUD()) HUD->bShowHUD=true;
+            SetActorLocationAndRotation({-2800.,3020.,245.},FRotator(0.,180.,0.),
+                false,nullptr,ETeleportType::TeleportPhysics);
+            GetCharacterMovement()->StopMovementImmediately();
+            View->SetViewTarget(this);
+            View->SetControlRotation(FRotator(-26.,180.,0.));
+        }
+        else Controls(*View,Dt);
+        if (T==41) View->SetControlRotation(FRotator(-26.,-90.,0.));
+        auto Key=[&](FKey K,int From,int Until)
+        {
+            if (T==From || T==Until)
+                View->InputKey(FInputKeyEventArgs::CreateSimulated(K,T==From ? IE_Pressed : IE_Released,T==From ? 1.f : 0.f));
+        };
+        Key(EKeys::W,14,28);
+        Key(EKeys::W,56,70);
+        Key(EKeys::A,92,105);
+        Key(EKeys::W,115,191);
+        const auto P=GetActorLocation();
+        UE_LOG(LogTemp,Display,TEXT("JC_JIAOPU_BEND step=%d x=%.2f y=%.2f z=%.2f yaw=%.1f floor=%d warn=%d wet=%.2f phase=%d goal=[%s]"),
+            T,P.X,P.Y,P.Z,View->GetControlRotation().Yaw,int(GetCharacterMovement()->IsMovingOnGround()),
+            int(WaterContact.Warning),Wet,int(Progress.Phase),*Objective());
+        if ((T==12 || T==36 || T==53 || T==84 || T==111 || T==141 || T==173 || T==204) &&
+            FParse::Param(FCommandLine::Get(),TEXT("JinCiNanpuViews")))
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                FString::Printf(TEXT("Guiting/Bend_%03d.png"),T),false,false);
+        return;
+    }
     if (EastProfile && Raw>=7940 && Raw<7980) return;
     if (NorthProfile && Raw>=8940 && Raw<8980) return;
     if (F>=End)
@@ -5574,7 +5646,13 @@ FString ACourtRunner::Objective() const
             !Hall && !Pad.UsingPad && !InGust && !Shoes.Returning && GetCharacterMovement()->IsMovingOnGround())
         {
             const auto P=GetActorLocation();
-            const int Back=Xiyin::DryWestEdge(P.X,P.Y,P.Z,Controller->GetControlRotation().Yaw);
+            const double Yaw=Controller->GetControlRotation().Yaw;
+            int Back=Xiyin::DryWestEdge(P.X,P.Y,P.Z,Yaw);
+            if (Back<0 && JinCiGarden::Variant().Jiaopu)
+            {
+                Back=Xiyin::DryNorthEdge(P.X,P.Y,P.Z,Yaw);
+                if (Back<0) Back=Xiyin::DryNorthWestTurn(P.X,P.Y,P.Z,Yaw);
+            }
             if (Back>=0) return FString::Printf(TEXT("按 %s 回石道，再过桥入殿"),BankKeys[Back]);
         }
         if (JinCiGarden::Variant().Zhijin) return TEXT("过桥入殿    /    桥心可选支路");

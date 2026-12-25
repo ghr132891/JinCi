@@ -18,6 +18,9 @@
 | 莲摇 浮叶漂移 动态浮叶 叶片晃动 接触阴影 浮叶阴影 | 查南院浮叶运动、波相与接触阴影同步 | `Art/Surfaces.md#1.193 莲摇 · 浮叶与接触阴影` `Tools/lianyao_wave.py` `Tools/lianyao_import.py` | 内部 |
 | 睡莲 花苞 水线 莲隙 | 检查花茎、睡莲与水面的相交 | `Art/Surfaces.md#1.188 莲隙 · 南院睡莲水线` `Tools/lianxi_import.py` `Prep/UE59/test_lianxi.py` | 内部 |
 | 植被 植被层次 草叶 蒲草 花草 量泉池 | 分辨程序植被轮廓、密度和近景细节 | `Art/GardenLife.md#1.189 蒲纹 · 量泉池边的蒲草` `Source/JinCi/GardenLife.cpp` `Prep/UE59/test_garden.py` | 内部 |
+| 角铺 西北转角铺石 西阶步道 薄板重叠 | 核对西北步道、压顶与台面标高，生成倒角铺石 | `Art/Surfaces.md#1.350 角铺 · 西北转角铺石与北岸回退` `Tools/jiaopu.py` `Tools/baijie_walkways.py` | 内部 |
+| 角铺网格 西北步道导入 | 导入并读回白阶和承枋的转角副本，校验面数与碰撞 | `Tools/jiaopu_import.py` `Content/Jiaopu/SM_JiaopuWalkways.uasset` `Content/Jiaopu/SM_JiaopuStone.uasset` | 内部 |
+| 北岸回退 北岸落差 西北转身 转角回岸 | 验证低水位连续走过北岸、转角和西岸的方向键及高水位警告 | `Tools/jiaopu_check.py` `Tools/guiting_study.sh` `Source/JinCi/Xiyin.h` | 内部 |
 | 西蕨 西北临水蕨丛 羽叶叶柄 | 细化西北蕨丛、蒲叶与下垂叶尖，保留转角石 | `Art/GardenLife.md#1.349 西蕨 · 西北临水蕨丛与退水回岸` `Tools/xijue.py` `Tools/fenan.py` | 内部 |
 | 西蕨网格 西北蒲叶导入 | 成对导入和读回第 2、5 区，检查材质槽与碰撞 | `Tools/beipu_import.py` `Content/Chuiman/Xijue/SM_Xijue2.uasset` `Content/Chuiman/Xijue/SM_Xijue5.uasset` | 内部 |
 | 退水回岸 西岸落差 回石道 | 验证高水位深水警告和退水后南北岸沿的方向键 | `Tools/xijue_check.py` `Tools/guiting_study.sh` `Source/JinCi/Xiyin.h` | 内部 |

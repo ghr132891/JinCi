@@ -1001,6 +1001,14 @@ class GardenTest(unittest.TestCase):
     def test_return_stairs(self):
         stairs = line(0, "JC_BAIJIE flights=4 aligned=100")
         check.inspect_baijie("new", stairs)
+        stone=line(1,"JC_JIAOPU stone=SM_JiaopuStone collision=0")
+        walk=line(2,"JC_JIAOPU walk=SM_JiaopuWalkways collision=0 aligned=100")
+        pair=stairs+stone+walk
+        check.inspect_baijie("paired",pair,jiaopu=True)
+        for bad in (stairs,stairs+walk,stairs+stone,pair+"-JinCiOldJiaopu",
+                    pair.replace("collision=0","collision=1"),pair.replace("SM_JiaopuStone","SM_ChengfangStone")):
+            with self.assertRaisesRegex(ValueError,"角铺"):
+                check.inspect_baijie("mixed",bad,jiaopu=True)
         check.inspect_baijie("old", "", enabled=False)
         for broken in ("", stairs.replace("=4", "=3"), stairs + stairs, stairs.replace("100", "99")):
             with self.assertRaises(ValueError):

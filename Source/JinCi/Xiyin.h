@@ -66,6 +66,24 @@ namespace JinCi::Xiyin
         return EdgeCue.Side<0 ? -1 : (EdgeCue.Side+4)%8;
     }
 
+    // Interpolate the two safe directions across the outside bend.
+    // Both components point away from the exposed bed. At the ends
+    // the bearing meets the straight banks without a 90 degree turn.
+    inline int DryNorthWestTurn(double X,double Y,double Z,double Yaw)
+    {
+        if (X>=-2900. || X< -3080. || Y<=2900. || Y>3080. ||
+            std::max(-X,Y)<2950. || Z<210. || Z>310.) return -1;
+        return Guosun::Direction(X+2900.,Y-2900.,Yaw);
+    }
+
+    // The other side of the NW turn has a different outward normal.
+    // Stop before the north staircase, the corner and the lower basin.
+    inline int DryNorthEdge(double X,double Y,double Z,double Yaw)
+    {
+        if (X< -2900. || X> -900. || Y<2950. || Y>3080. || Z<210. || Z>310.) return -1;
+        return Guosun::Direction(0.,1.,Yaw);
+    }
+
     // Match the west lip prompt while the capsule is still supported
     // inside the pool outline. The marked stair has its own guide.
     inline int WestReturn(double X,double Y,double Z,double VX,double Yaw)

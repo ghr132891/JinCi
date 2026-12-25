@@ -5,6 +5,43 @@
 int main()
 {
     using namespace JinCi::Xiyin;
+    for(int yaw=-180;yaw<180;++yaw)
+        for(double x : {-2900.,-2756.5,-900.})
+            for(double y : {2950.,2992.5,3080.})
+            {
+                const int key=DryNorthEdge(x,y,241.34,yaw);
+                assert(key>=0 && key<8);
+                assert(std::sin((yaw+key*45.)*.017453292519943295)>.92);
+                assert(DryWestEdge(x,y,241.34,yaw)==-1);
+            }
+    for (int yaw=-180;yaw<180;++yaw)
+        for (double x : {-3079.,-3010.,-2950.,-2900.1})
+            for (double y : {2900.1,2950.,3010.,3079.})
+            {
+                const int key=DryNorthWestTurn(x,y,242.,yaw);
+                if (std::max(-x,y)<2950.) { assert(key==-1); continue; }
+                assert(key>=0 && key<8);
+                const double a=(yaw+key*45.)*.017453292519943295;
+                const double u=x+2900.,v=y-2900.;
+                assert(u*std::cos(a)+v*std::sin(a)>.92*std::hypot(u,v));
+                assert(DryWestEdge(x,y,242.,yaw)==-1 && DryNorthEdge(x,y,242.,yaw)==-1);
+            }
+    assert(DryNorthWestTurn(-3000.,3000.,242.,180.)==7);
+    assert(DryNorthWestTurn(-3000.,3000.,242.,-90.)==5);
+    assert(DryNorthWestTurn(-2900.,3000.,242.,0.)==-1);
+    assert(DryNorthWestTurn(-3000.,2900.,242.,0.)==-1);
+    assert(DryNorthWestTurn(-3080.1,3000.,242.,0.)==-1);
+    assert(DryNorthWestTurn(-3000.,3080.1,242.,0.)==-1);
+    assert(DryNorthWestTurn(-3000.,3000.,209.,0.)==-1);
+    assert(DryNorthWestTurn(-3000.,3000.,311.,0.)==-1);
+    assert(DryNorthEdge(-2756.5,2992.5,241.34,180.)==6);
+    assert(DryNorthEdge(-2756.5,2992.5,241.34,135.)==7);
+    assert(DryNorthEdge(-2900.1,3000.,242.,0.)==-1);
+    assert(DryNorthEdge(-899.9,3000.,242.,0.)==-1);
+    assert(DryNorthEdge(-2700.,3080.1,242.,0.)==-1);
+    assert(DryNorthEdge(-2700.,2949.9,242.,0.)==-1);
+    assert(DryNorthEdge(-2700.,3000.,209.,0.)==-1);
+    assert(DryNorthEdge(-2700.,3000.,311.,0.)==-1);
     for (int yaw=-180;yaw<180;++yaw)
         for (double y : {-2900.,-910.,910.,2756.55,2900.})
         {
