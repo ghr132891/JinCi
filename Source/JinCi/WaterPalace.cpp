@@ -870,18 +870,19 @@ void AWaterPalace::Refresh(int Floor,bool Exposed,bool Collected,const JinCi::Sh
     Marker(6,Floor==3 && Sounds.Level==0 && Sounds.Drain<=0,Palace::Third+Palace::West);
     Marker(7,Floor==3 && Sounds.Level==1 && Sounds.Drain<=0,Palace::Third+Palace::East);
     const FVector Landing=Palace::Third+Palace::Lift+FVector(0,0,CarHeight);
-    Marker(8,Floor==3 && Sounds.Won(),Landing,1.35);
+    Marker(8,Floor==3 && Sounds.Won(),Palace::Third+Palace::Lift,CarHeight>0 ? .8 : 1.35);
     if (Chamber==3)
     {
-        Car->SetVisibility(Sounds.Won());
-        Trim->SetVisibility(Sounds.Won());
+        const bool Visible=Sounds.Won() && CarHeight<285.f;
+        Car->SetVisibility(Visible);
+        Trim->SetVisibility(Visible);
         if (Sounds.Won())
         {
             Car->SetWorldTransform(FTransform(FRotator::ZeroRotator,Landing-FVector(0,0,20),FVector(3.98,3.98,.44)));
             Trim->SetWorldTransform(FTransform(FRotator::ZeroRotator,Landing-FVector(0,0,9),FVector(4.04,4.04,.048)));
         }
     }
-    Marker(9,Exposed && Sounds.Won(),Palace::Landing);
+    Marker(9,Exposed && Sounds.Won(),Palace::Landing,CarHeight>=285.f ? 1.25 : .8);
     Marker(10,Floor==3 && !Collected && Sounds.Won(),Palace::Third+Palace::Reward,.77);
     Draw(Reward,Floor==3 && Sounds.Won() && !Collected,Palace::Third+Palace::Reward+FVector(0,0,36+6*FMath::Sin(3*Now)),Now*50,1.05);
     Draw(LightColumn,Floor==3 && Sounds.Open(),Palace::Third+FVector(0,0,OldCistern() ? 186 : 225),Now*40,1.08);

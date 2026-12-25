@@ -38,14 +38,22 @@ namespace Expedition
     {
         return Size(Data)==Entries && Data[2]==6 && Data[24]==4;
     }
+    // Transit is staged in B3 in both directions. Remember the departure
+    // landing, never the in-flight coordinates. Keep the existing trailer.
+    // Codes 5/6 are below/above, 7/8 preserve the same stops with lotus rest.
+    static bool LiftRecord(const TArray<uint8>& Data)
+    {
+        return Size(Data)==Entries && Data[2]==7 && Data[24]>=5 && Data[24]<=8 &&
+            Data[3]==3 && Data[7]==0 && (Data[14]&32);
+    }
     static bool Valid(const TArray<uint8>& Data)
     {
         const int N=Size(Data);
         if ((N!=LegacySize && N!=GateSize && N!=IntroSize && N!=Entries) || Data[0]!='J' || Data[1]!='C' ||
-            Data[2]!=(N==LegacySize ? 1 : N==GateSize ? 2 : N==IntroSize ? 3 : BridgeRecord(Data) ? 5 : GatewardRecord(Data) ? 6 : 4) ||
+            Data[2]!=(N==LegacySize ? 1 : N==GateSize ? 2 : N==IntroSize ? 3 : BridgeRecord(Data) ? 5 : GatewardRecord(Data) ? 6 : LiftRecord(Data) ? 7 : 4) ||
             Read(Data,N+4)!=FCrc::MemCrc32(Data.GetData(),N+4)) return false;
         if (N>=IntroSize && (Data[21]>63 || Data[22]>3 || Data[23]>15 ||
-            (Data[24]>2 && !GatewardRecord(Data) && (!BridgeRecord(Data) || Data[3]!=3)) ||
+            (Data[24]>2 && !LiftRecord(Data) && !GatewardRecord(Data) && (!BridgeRecord(Data) || Data[3]!=3)) ||
             (Data[24] && Data[7]) || (Data[3]!=3 && (Data[21]&56)))) return false;
         if (N>=GateSize)
         {
@@ -82,7 +90,7 @@ namespace Expedition
             TArray<uint8> D;
             if (UGameplayStatics::DoesSaveGameExist(Prefix+Suffix,0) &&
                 UGameplayStatics::LoadDataFromSlot(D,Prefix+Suffix,0) && D.Num()>=3 &&
-                D[0]=='J' && D[1]=='C' && D[2]>4 && !BridgeRecord(D) && !GatewardRecord(D)) return true;
+                D[0]=='J' && D[1]=='C' && D[2]>4 && !BridgeRecord(D) && !GatewardRecord(D) && !LiftRecord(D)) return true;
         }
         return false;
     }
@@ -154,7 +162,8 @@ namespace Expedition
         Card.Place=Data[7]==0 && Data[3]==1 ? TEXT("南廊机关") : Floor[Data[7]];
         if (Data[2]>=3)
         {
-            if (BridgeRecord(Data)) Card.Place=TEXT("飞梁莲心");
+            if (LiftRecord(Data)) Card.Place=(Data[24]&1) ? TEXT("听水潭 · 回程台") : TEXT("殿前桥面 · 回程台");
+            else if (BridgeRecord(Data)) Card.Place=TEXT("飞梁莲心");
             else if (GatewardRecord(Data)) Card.Place=TEXT("水镜台 · 回第三渠");
             else if (Data[24]) Card.Place=Data[24]==1 ? TEXT("山门听水") : TEXT("水镜台");
             Prologue Pages;
@@ -198,7 +207,19 @@ void ACourtRunner::Snapshot(TArray<uint8>& Data) const
     const bool Gateward=WalkIn && WalkIn->Visit.Active && WalkIn->Visit.Gateward &&
         GetActorLocation().X>=-21200. && JinCiGarden::Variant().Hanan;
     if (Gateward) Data[2]=6;
-    const int Entrance=WalkIn ? (Gateward ? 4 : GetActorLocation().X<-21200 ? 1 : 2) : Lotus ? 3 : 0;
+    int Entrance=WalkIn ? (Gateward ? 4 : GetActorLocation().X<-21200 ? 1 : 2) : Lotus ? 3 : 0;
+    if (Stable.Phase==PondPhase::Exposed && Below.Won() && !WalkIn && !Hall && !Gallery)
+    {
+        const FVector Foot=GetActorLocation()-FVector(0,0,90);
+        const bool AtTop=Riding ? Riding<0 : FVector::Dist(Foot,Palace::Landing)<183.;
+        const bool AtBottom=Riding ? Riding>0 : FVector::Dist(Foot,Palace::Third+Palace::Lift)<178.;
+        if (Riding || ((AtTop || AtBottom) && Hoist.CanBoard(AtTop)))
+        {
+            Data[2]=7;
+            Data[7]=0;
+            Entrance=(AtTop ? 6 : 5)+(LotusRest ? 2 : 0);
+        }
+    }
     Data.Append({uint8(Intro.Rubbings),uint8(Intro.Clues),uint8(Intro.Lessons),uint8(Entrance)});
 }
 
@@ -293,9 +314,20 @@ bool ACourtRunner::Recover(bool Manual)
         // Merely reading a manual record must not replace the autosave.
         LastMark=FCrc::MemCrc32(D.GetData(),Expedition::IntroSize);
     }
-    LotusRest=Expedition::BridgeRecord(D);
+    const bool AtLift=Expedition::LiftRecord(D);
+    LotusRest=Expedition::BridgeRecord(D) || (AtLift && D[24]>=7);
     ReturnToStart(false);
-    if (D[2]>=3 && D[24] && !LotusRest)
+    Hoist.Upper=AtLift && !(D[24]&1);
+    if (AtLift)
+    {
+        if (D[24]&1)
+        {
+            DrySpot=Palace::Third+Palace::Lift;
+            Pass(DrySpot,90,TEXT("返回听水潭回程台"));
+        }
+        else Pass(Palace::Landing,0,TEXT("返回殿前回程台"));
+    }
+    else if (D[2]>=3 && D[24] && !LotusRest)
     {
         OpenApproach(false);
         if (WalkIn && Expedition::GatewardRecord(D))
@@ -380,6 +412,26 @@ bool ACourtRunner::VerifyPriorJournals() const
             if (Valid(Bad)) return false;
         }
     }
+    for (int Stop : {5,6,7,8})
+    {
+        TArray<uint8> D;
+        D.SetNumZeroed(Entries);
+        D[0]='J'; D[1]='C'; D[2]=7; D[3]=3; D[4]=3; D[24]=Stop;
+        D[9]=2; D[10]=3; D[11]=1; D[12]=4; D[13]=3; D[14]=32;
+        Write(D,100);
+        Write(D,FCrc::MemCrc32(D.GetData(),D.Num()));
+        const TCHAR* Place=(Stop&1) ? TEXT("听水潭 · 回程台") : TEXT("殿前桥面 · 回程台");
+        if (!Valid(D) || !LiftRecord(D) || Describe(D).Place!=Place) return false;
+        for (int Field : {2,3,7,14,24})
+        {
+            auto Bad=D;
+            Bad[Field]=Field==2 ? 4 : Field==7 ? 3 : Field==24 ? 9 : 0;
+            Bad.SetNum(Entries+4);
+            Write(Bad,FCrc::MemCrc32(Bad.GetData(),Bad.Num()));
+            if (Valid(Bad)) return false;
+        }
+    }
+    UE_LOG(LogTemp,Display,TEXT("JC_HUITAI_RECORD docks=4 invalid=20"));
     UE_LOG(LogTemp,Display,TEXT("JC_HANAN_RECORD stations=2 invalid=8"));
     UE_LOG(LogTemp,Display,TEXT("JC_GUILIAN_RECORD compatible=4,5 invalid=8"));
     UE_LOG(LogTemp,Display,TEXT("JC_PRIOR_JOURNAL versions=1,2,3"));

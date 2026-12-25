@@ -160,8 +160,10 @@ class LoftTest(unittest.TestCase):
                             (check.XIANYIN, check.LANGYING)):
             with self.subTest(puppet=model, floor=deck):
                 args=dict(puppet=model,old_deck=deck==check.OLD_DECK)
+                extra=() if args['old_deck'] else (check.JIETAI,check.XISUO)
+                loft=check.LINGGUANG.replace('solid=65 ','solid=40 ') if args['old_deck'] else check.LINGGUANG
                 good="".join(line(1,msg) for msg in
-                             (model, deck, check.LINGGUANG, check.WELL, "JC_RAFTERS ready=1"))
+                             (*extra, model, deck, loft, check.WELL, "JC_RAFTERS ready=1"))
                 check.inspect_loft("resume", good*2, **args)
                 wrong=old if model==check.XIANYIN else check.XIANYIN
                 for bad in (good.replace(model, wrong), good.replace(model, ""), good.replace(deck,""),
@@ -171,8 +173,11 @@ class LoftTest(unittest.TestCase):
 
     def test_each_visit_checks_the_walkway(self):
         good="".join(line(1,msg) for msg in
-                     (check.XIANYIN,check.LANGYING,check.LINGGUANG,check.WELL,"JC_RAFTERS ready=1"))
-        for bad in (good.replace("edges=28","edges=27"), good.replace("short=2","short=1"),
+                     (check.JIETAI,check.XISUO,check.XIANYIN,check.LANGYING,check.LINGGUANG,check.WELL,"JC_RAFTERS ready=1"))
+        check.inspect_loft("resume",good,puppet=check.XIANYIN)
+        for bad in (good.replace(check.XISUO,""),good.replace("shelves=2","shelves=1"),
+                    good.replace("solid=65","solid=40"),good.replace("gap=320","gap=32"),
+                    good.replace("edges=28","edges=27"), good.replace("short=2","short=1"),
                     good.replace("long=2","long=3"),good.replace("posts=22","posts=21"),
                     good.replace(check.LANGYING,check.OLD_DECK)):
             with self.assertRaises(ValueError):
@@ -1852,7 +1857,7 @@ class GardenTest(unittest.TestCase):
         off = line(2,'JC_COURT_SHADE visible=0 active=0')
         on = line(3,'JC_COURT_SHADE visible=1 active=5')
         log = ''.join(reversed(rows))
-        loft = ''.join(line(2,msg) for msg in (check.XIANYIN,check.LANGYING,check.LINGGUANG,
+        loft = ''.join(line(2,msg) for msg in (check.JIETAI,check.XISUO,check.XIANYIN,check.LANGYING,check.LINGGUANG,
                                                 check.WELL,"JC_RAFTERS ready=1"))
         check.inspect_loft('mixed',log+loft,puppet=check.XIANYIN)
         with self.assertRaises(ValueError):

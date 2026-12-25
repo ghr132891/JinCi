@@ -1,5 +1,8 @@
 #include "GateProcession.h"
 #include "GateWatch.h"
+#include "Zhadao.h"
+#include "Beilang.h"
+#include "Xiumu.h"
 #include "GardenEdition.h"
 #include "Longchu.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -110,6 +113,51 @@ UStaticMeshComponent* AGateProcession::Make(int Model,int Paint,bool Instanced)
     return Mesh;
 }
 
+void AGateProcession::BuildNorth()
+{
+    using namespace JinCi::Beilang;
+    using namespace Procession;
+    NorthSteps=CastChecked<UInstancedStaticMeshComponent>(Make(Strip,Ink,true));
+    NorthRails=CastChecked<UInstancedStaticMeshComponent>(Make(Strip,Amber,true));
+    for (auto* Group:{NorthSteps,NorthRails})
+        Group->SetCollisionResponseToAllChannels(ECR_Block);
+    auto Box=[](UInstancedStaticMeshComponent* Group,FVector Centre,FVector Size)
+    {
+        Group->AddInstance(FTransform(FQuat::Identity,Centre,Size*.01),true);
+    };
+    auto Floor=[&](Slab S)
+    {
+        const double Bottom=S.Y0>=RunY-Half ? Base-4. : S.Z-54.;
+        Box(NorthSteps,{(S.X0+S.X1)*.5,(S.Y0+S.Y1)*.5,(S.Z+Bottom)*.5},
+            {S.X1-S.X0,S.Y1-S.Y0,S.Z-Bottom});
+    };
+    for (int I=0;I<Count;++I) Floor(Tread(I));
+    for (const auto& L:Landings) Floor(L);
+    // Protect the long edges but leave both ends and every turn open.
+    for (double Sign:{-1.,1.})
+    {
+        const double Y=RunY+Sign*(Half-6.);
+        for (int I=0;I<Count;++I)
+            Box(NorthRails,{Edge(I)+Depth*.5,Y,Height(I)+47.},{Depth,12,94});
+        Box(NorthRails,{1320,Y,822},{Rest,12,94});
+        Box(NorthRails,{1935,BendY+Sign*(Half-6.),1447},{810,12,94});
+        const double X=HallX+Sign*(Half-6.);
+        Box(NorthRails,{X,3380,1447},{12,1360,94});
+        for (double PostY:{2990.,3880.})
+            Box(NorthRails,{X,PostY,1610},{28,28,420});
+    }
+    for (double Y:{2990.,3880.})
+        Box(NorthRails,{HallX,Y,1810},{280,36,34});
+    Box(NorthRails,{2574,4390,1447},{12,660,94});
+    Box(NorthRails,{2460,4714,1447},{240,12,94});
+    Box(NorthRails,{2460,4066,1447},{240,12,94});
+    Box(NorthRails,{2346,4390,1447},{12,180,94});
+    Box(NorthRails,{1410,4294,1447},{240,12,94});
+    Box(NorthRails,{1296,4180,1447},{12,240,94});
+    Box(NorthRails,{1296,2590,1447},{12,220,94});
+    Box(NorthRails,{1438,2486,1447},{295,12,94});
+}
+
 void AGateProcession::Build()
 {
     using namespace Procession;
@@ -122,6 +170,9 @@ void AGateProcession::Build()
     }
     for (int I=0;I<2;++I)
     {
+        Well[I]=Make(Strip,Ink);
+        for (auto& Board:TowerBoards[I]) Board=Make(Strip,Vermilion);
+        for (auto& Pin:Pins[I]) Pin=Make(Strip,Amber);
         Knot[I]=Make(Current);
         Masks[I]=Make(Lion);
         Closed[I]=Make(Aureole);
@@ -141,6 +192,22 @@ void AGateProcession::Build()
         Lines.Add(CastChecked<UInstancedStaticMeshComponent>(Make(Strip,I,true)));
         Strokes.AddDefaulted_GetRef().Reserve(240);
     }
+    // Split the floor at every riser so the collision and the visible
+    // surface share their limits even when reconnecting a saved journey.
+    using namespace JinCi::Zhadao;
+    BypassEdges=CastChecked<UInstancedStaticMeshComponent>(Make(Strip,Amber,true));
+    for (const auto& B : Boards)
+    {
+        const double X=(B.Start+B.End)*.5,L=B.End-B.Start;
+        auto* Plank=Make(Strip,Ink);
+        Plank->SetWorldTransform(FTransform(FQuat::Identity,{X,Mid,B.Top-20.},{L*.01,Width*.01,.4}));
+        Plank->SetCollisionResponseToAllChannels(ECR_Block);
+        Bypass.Add(Plank);
+        for (double Sign : {-1.,1.})
+            BypassEdges->AddInstance(FTransform(FQuat::Identity,{X,Mid+Sign*(Width*.5-6.),B.Top+.4},
+                {L*.01,.055,.008}),true);
+    }
+    BuildNorth();
     Lantern=NewObject<UPointLightComponent>(this);
     Lantern->SetupAttachment(RootComponent);
     Lantern->SetMobility(EComponentMobility::Movable);
@@ -179,12 +246,39 @@ void AGateProcession::PrepareCommander()
     UE_LOG(LogTemp,Display,TEXT("JC_RANGZHU slots=%d pieces=7"),CommanderView.Num());
 }
 
+// Break only the projection layer. The existing pavilion collision stays
+// continuous through both side aisles and beneath the player's feet.
+void AGateProcession::TowerFloor(int Id,FVector Base,const JinCi::WoodSeal& Seal,float Warning,float Time,bool Visible)
+{
+    if (!Built) return;
+    const FVector Centre=Base-FVector(0,JinCi::WoodSeal::Reach,0);
+    auto Put=[&](Piece* Part,bool Present,FVector Offset,FVector Size,double Pitch=0)
+    {
+        const bool Show=Visible && Present;
+        if (Part->IsVisible()!=Show) Part->SetVisibility(Show);
+        if (Show) Part->SetWorldTransform(FTransform(FRotator(Pitch,0,0),Centre+Offset,Size*.01));
+    };
+    Put(Well[Id],true,{0,0,2},{2*Seal.HalfWidth,2*Seal.HalfLength,3});
+    const double Drop=Seal.Drop();
+    for (int I=0;I<3;++I)
+        Put(TowerBoards[Id][I],Drop<1,{0,(I-1)*46.,5-104*Drop*Drop},{154,43,4},(I==1 ? -62 : 50)*Drop);
+    const bool Shake=Warning>0 && Seal.OnPlank();
+    for (int I=0;I<4;++I)
+    {
+        const double Lift=Shake ? 4+3*FMath::Sin(42*Time+I) : 0;
+        Put(Pins[Id][I],!Seal.Broken && !Seal.Armed,{I&1 ? 63. : -63.,I&2 ? 48. : -48.,9+Lift},{10,10,6});
+    }
+}
+
 bool AGateProcession::Ready() const
 {
     if (!Built || !IsValid(Lantern) || !Lantern->IsRegistered() ||
         Shapes.Num()!=Procession::ShapeCount || Paints.Num()!=Procession::FinishCount ||
         Shapes.Contains(nullptr) || Paints.Contains(nullptr) || Lines.Num()!=Procession::FinishCount ||
-        Parts.Num()!=35+Lines.Num()) return false;
+        Bypass.Num()!=int32(JinCi::Zhadao::Boards.size()) || !IsValid(BypassEdges) ||
+        BypassEdges->GetInstanceCount()!=2*Bypass.Num() || Parts.Num()!=54+Lines.Num()+Bypass.Num() ||
+        !IsValid(NorthSteps) || !IsValid(NorthRails) || NorthSteps->GetInstanceCount()!=
+            JinCi::Beilang::Count+int32(JinCi::Beilang::Landings.size())) return false;
     for (const auto* Part:Parts)
         if (!IsValid(Part) || !Part->IsRegistered() || !Part->GetStaticMesh()) return false;
     return true;
@@ -198,6 +292,30 @@ void AGateProcession::Refresh(const JinCi::GateWatch& Watch,float Time,bool Show
     {
         if (Part->IsVisible()!=On) Part->SetVisibility(On);
     };
+    if (NorthActive!=Shown)
+    {
+        for (auto* Group:{NorthSteps,NorthRails})
+        {
+            Show(Group,Shown);
+            Group->SetCollisionEnabled(Shown ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
+        }
+        NorthActive=Shown;
+        UE_LOG(LogTemp,Display,TEXT("JC_BEILANG_OPEN active=%d slabs=%d rails=%d collision=%d"),
+            int(Shown),NorthSteps->GetInstanceCount(),NorthRails->GetInstanceCount(),int(NorthSteps->GetCollisionEnabled()));
+    }
+    const bool Open=JinCi::Zhadao::Open(Shown,Sluice);
+    if (Open!=PathOpen)
+    {
+        for (auto* Plank:Bypass)
+        {
+            Show(Plank,Open);
+            Plank->SetCollisionEnabled(Open ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
+        }
+        Show(BypassEdges,Open);
+        PathOpen=Open;
+        UE_LOG(LogTemp,Display,TEXT("JC_ZHADAO open=%d boards=%d edges=%d collision=%d"),int(Open),
+            Bypass.Num(),BypassEdges->GetInstanceCount(),int(Bypass[0]->GetCollisionEnabled()));
+    }
     if (!Shown)
     {
         if (Showing)

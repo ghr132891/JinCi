@@ -1,5 +1,9 @@
 #include "Court.h"
+#include "Components/BoxComponent.h"
 #include "WaterPalace.h"
+#include "GateProcession.h"
+#include "GameFramework/PlayerController.h"
+#include "InputKeyEventArgs.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 
@@ -26,7 +30,37 @@ void ACourtRunner::DeepTest(float Dt)
             DiveStep,Room,*At.ToString(),Spirit.Life,PlungeArmed,int(Nearby()),Below.Level,Below.Foes[5].Mist);
         FPlatformMisc::RequestExit(false);
     };
+    constexpr int ObstructionPending=4, ObstructionPassed=8;
+    const FName ObstacleTag(TEXT("JC_ReturnLiftObstruction"));
+    if (LoftFirst && DiveStep==14 && !Riding && (LiftCalls & ObstructionPending))
+    {
+        auto* Block=PalaceActor->FindComponentByTag<UBoxComponent>(ObstacleTag);
+        if (!Block || Room!=3 || Passage<.95f || !Hoist.CanBoard(false) || Nearby()!=Action::None ||
+            FVector::Dist(At,Palace::Third+Palace::Lift+FVector(0,0,95))>6.) { Fail(); return; }
+        Block->DestroyComponent();
+        LiftCalls=(LiftCalls & ~ObstructionPending) | ObstructionPassed;
+        --LiftVisits;
+        return;
+    }
     if (DiveTime>29) { Fail(); return; }
+    if (Riding && LoftFirst && Nearby()!=Action::None) { Fail(); return; }
+    if (LoftFirst && DiveStep==14 && Riding && RideTime>.55f && LiftVisits>LiftRetries)
+    {
+        const bool Top=Riding<0;
+        const bool HadLotus=LotusRest;
+        const FString OldJournal=Journal;
+        Journal=FString(TEXT("JinCi_Lift_"))+FGuid::NewGuid().ToString();
+        const bool Saved=Remember(true) && Recover();
+        Journal=OldJournal;
+        const FVector Dock=Top ? Palace::Landing : Palace::Third+Palace::Lift;
+        if (!Saved || Riding || !Hoist.CanBoard(Top) || Depth()!=(Top ? 0 : 3) || !Below.Won() || Progress.HasWedge ||
+            !Progress.PillarReady || !Sluice || HadLotus!=LotusRest ||
+            FVector::Dist(GetActorLocation(),Dock+FVector(0,0,95))>6.) { Fail(); return; }
+        ++LiftRetries;
+        --LiftVisits;
+        UE_LOG(LogTemp,Display,TEXT("JC_HUITAI_RESTORE dock=%d wedge=0 lift=0 pos=%s"),Depth(),*GetActorLocation().ToString());
+        return;
+    }
     if (Passage>0 || Riding) return;
     auto Reach=[&](double X,double Y,float Range=49)
     {
@@ -122,7 +156,76 @@ void ACourtRunner::DeepTest(float Dt)
                 BeginMotion(MoveKind::Echo,FVector::ZeroVector);
         }
         break;
-    case 14: UseAt(0,-490,Action::Wedge); break;
+    case 14:
+        // Deliberately leave the reward, take the lift and come back on E.
+        if (LoftFirst && LiftVisits<2)
+        {
+            if (!Below.Won() || !Sluice || !Progress.PillarReady || Progress.HasWedge ||
+                Cloak || Room!=(LiftVisits ? 0 : 3)) { Fail(); return; }
+            if (!LiftVisits && !Reach(0,-1260)) return;
+            // Test fixture: the empty car was left at the opposite dock.
+            if (!(LiftCalls & (1<<LiftVisits)))
+            {
+                Hoist.Upper=LiftVisits==0;
+                LiftCalls|=1<<LiftVisits;
+            }
+            if (Hoist.Calling>0)
+            {
+                if (Nearby()!=Action::None || Riding) { Fail(); return; }
+                const int Retap=16<<LiftVisits;
+                if (!(LiftCalls & Retap) && Hoist.Calling<1.f)
+                {
+                    auto* PC=CastChecked<APlayerController>(Controller);
+                    if (!PC->WasInputKeyJustPressed(EKeys::E))
+                    {
+                        PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::E,IE_Pressed,1.f));
+                        return;
+                    }
+                    const float Left=Hoist.Calling;
+                    Controls(*PC,Dt);
+                    PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::E,IE_Released,0.f));
+                    if (Riding || Hoist.Calling!=Left) { Fail(); return; }
+                    LiftCalls|=Retap;
+                    UE_LOG(LogTemp,Display,TEXT("JC_HUITAI_RETAP dock=%d ignored=1"),Room);
+                }
+                return;
+            }
+            const bool Recall=!Hoist.CanBoard(LiftVisits!=0);
+            if (Nearby()!=(LiftVisits ? Action::Descend : Action::Raise)) return;
+            if (!Prompt().Contains(Recall ? TEXT("召回") : TEXT("铜楔"))) { Fail(); return; }
+            auto* PC=CastChecked<APlayerController>(Controller);
+            if (!PC->WasInputKeyJustPressed(EKeys::E))
+            {
+                PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::E,IE_Pressed,1.f));
+                return;
+            }
+            Controls(*PC,Dt);
+            PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::E,IE_Released,0.f));
+            if (Recall)
+            {
+                if (Riding || Hoist.Calling<=0 || Nearby()!=Action::None) Fail();
+                return;
+            }
+            if (Riding!=(LiftVisits ? -1 : 1) || Nearby()!=Action::None) { Fail(); return; }
+            UE_LOG(LogTemp,Display,TEXT("JC_HUITAI_E from=%d dir=%d wedge=0 locked=1 pos=%s"),Room,Riding,*At.ToString());
+            if (!LiftVisits && LiftRetries==1 && !(LiftCalls & ObstructionPassed))
+            {
+                // Temporarily obstruct the actual pawn capsule at the bridge.
+                auto* Block=NewObject<UBoxComponent>(PalaceActor.Get());
+                Block->ComponentTags.Add(ObstacleTag);
+                Block->InitBoxExtent(FVector(60));
+                Block->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+                Block->SetCollisionResponseToAllChannels(ECR_Ignore);
+                Block->SetCollisionResponseToChannel(ECC_Pawn,ECR_Block);
+                Block->SetWorldLocation(Palace::Landing+FVector(0,0,95));
+                Block->RegisterComponent();
+                LiftCalls|=ObstructionPending;
+            }
+            ++LiftVisits;
+            return;
+        }
+        UseAt(0,-490,Action::Wedge);
+        break;
     case 15:
         if (!Cloak || !Progress.HasWedge || !Below.Won()) { Fail(); return; }
         Journal=FString(TEXT("JinCi_Temporary_"))+FGuid::NewGuid().ToString();
@@ -134,6 +237,12 @@ void ACourtRunner::DeepTest(float Dt)
         Recover();
         for (const auto* Suffix : {TEXT("_A"),TEXT("_B")}) UGameplayStatics::DeleteGameInSlot(Journal+Suffix,0);
         if (!Below.Won() || !Cloak || !Progress.HasWedge || !Puzzle.Solved() || Depth()!=3) { Fail(); return; }
+        if (LoftFirst)
+        {
+            if (!Sluice || !Crown.Won() || !Progress.PillarReady || !Equipped ||
+                !Routes(Progress).MainGate || Remaining() || LiftVisits!=2 || LiftRetries!=2) { Fail(); return; }
+            UE_LOG(LogTemp,Display,TEXT("JC_HUITAI_LOAD pillar=1 latch=1 wedge=1 cloak=1 drained=1 bells=0"));
+        }
         UE_LOG(LogTemp,Display,TEXT("JC_JOURNAL verified damaged-save fallback"));
         Next();
         break;
@@ -145,10 +254,21 @@ void ACourtRunner::DeepTest(float Dt)
         Walk(0,0);
         break;
     case 20:
+        if (LoftFirst) { Walk(1450,0); break; }
         if (Reach(0,2180))
         {
             UE_LOG(LogTemp,Display,TEXT("JC_PALACE_COMPLETE plunge=%d"),SneakTest);
             ++Stage; StageTime=0;
+        }
+        break;
+    case 21:
+        if (!LoftFirst || !Surface->BypassOpen() || !Cloak || !Visual.WearingCloak()) { Fail(); return; }
+        if (Reach(1450,570))
+        {
+            UE_LOG(LogTemp,Display,TEXT("JC_PALACE_COMPLETE plunge=1 loftfirst=1"));
+            GateStage=1;
+            Stage=23;
+            StageTime=0;
         }
         break;
     }

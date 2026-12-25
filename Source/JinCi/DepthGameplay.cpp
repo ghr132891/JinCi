@@ -3,6 +3,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Engine/World.h"
+#include "Components/CapsuleComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundWave.h"
 
@@ -78,7 +79,7 @@ ACourtRunner::Action ACourtRunner::DeepAction() const
     case 0:
         if (FVector::Dist(GetActorLocation(),PalaceActor->CanalEntry()+FVector(0,0,90))<PalaceActor->CanalRange())
             return Action::SideDoor;
-        if (Below.Won() && FVector::Dist(GetActorLocation(),Palace::Landing+FVector(0,0,90))<183) return Action::Descend;
+        if (Below.Won() && Hoist.Calling<=0 && FVector::Dist(GetActorLocation(),Palace::Landing+FVector(0,0,90))<183) return Action::Descend;
         break;
     case 1:
         if (Close(Palace::Branch,128)) return Action::LeaveSide;
@@ -95,7 +96,7 @@ ACourtRunner::Action ACourtRunner::DeepAction() const
         if (Below.Won())
         {
             if (!Progress.HasWedge && Close(Palace::Reward)) return Action::Wedge;
-            if (Close(Palace::Lift)) return Action::Raise;
+            if (Hoist.Calling<=0 && Close(Palace::Lift)) return Action::Raise;
         }
         break;
     }
@@ -138,6 +139,14 @@ bool ACourtRunner::DeepUse(Action Act)
         Pass(PalaceActor->CanalExit(),-90,TEXT("桥墩侧洞  ·  沿前方石阶回桥")); break;
     case Action::Raise:
     case Action::Descend:
+        if (Riding || Hoist.Calling>0) break;
+        if (Hoist.Call(Act==Action::Descend))
+        {
+            Sound(Cue::Wheel,GetActorLocation(),.72f);
+            Flash(TEXT("回程台  ·  正在靠站"));
+            UE_LOG(LogTemp,Display,TEXT("JC_HUITAI_CALL dock=%d"),Depth());
+            break;
+        }
         Riding=Act==Action::Raise ? 1 : -1;
         RideTime=0;
         GetCharacterMovement()->StopMovementImmediately();
@@ -202,16 +211,45 @@ void ACourtRunner::DeepStep(float Dt)
 {
     Passage=FMath::Max(0.f,Passage-Dt);
     if (Puzzle.Solved()) GalleryFlow=FMath::Min(1.f,GalleryFlow+Dt/1.8f);
+    if (Hoist.Tick(Dt))
+    {
+        UE_LOG(LogTemp,Display,TEXT("JC_HUITAI_DOCK dock=%d"),Hoist.Upper ? 0 : 3);
+        const Action Here=Nearby();
+        if (Here==Action::Raise || Here==Action::Descend)
+            Flash(TEXT("回程台  ·  已靠站，按 E 乘坐"));
+    }
     if (Riding)
     {
         RideTime+=Dt;
-        const float Rise=FMath::SmoothStep(0.f,1.45f,RideTime);
+        const float Rise=FMath::SmoothStep(0.f,JinCi::ReturnLift::Duration,RideTime);
         SetActorLocation(Palace::Third+Palace::Lift+FVector(0,0,94+285*(Riding>0 ? Rise : 1-Rise)));
-        if (RideTime>=1.45f)
+        if (RideTime>=JinCi::ReturnLift::Duration)
         {
-            if (Riding>0) Pass(Palace::Landing,0,TEXT("回程台  ·  已抵达殿前桥面"));
+            // B3 and the bridge are separate spaces. Check the destination
+            // capsule just before the transfer, including late obstructions.
+            const FVector Lower=Palace::Third+Palace::Lift;
+            const FVector Target=Riding>0 ? Palace::Landing : Lower;
+            const auto* Body=GetCapsuleComponent();
+            if (GetWorld()->OverlapBlockingTestByChannel(Target+FVector(0,0,95),FQuat::Identity,
+                Body->GetCollisionObjectType(),Body->GetCollisionShape(),
+                FCollisionQueryParams(SCENE_QUERY_STAT(ReturnLift),false,this),
+                FCollisionResponseParams(Body->GetCollisionResponseToChannels())))
+            {
+                Riding=0;
+                RideTime=0;
+                Pass(Hoist.Upper ? Palace::Landing : Lower,Hoist.Upper ? 0 : 90,
+                    TEXT("回程台  ·  落点受阻，已退回原站，一秒后可重试"));
+                Passage=1.f;
+                UE_LOG(LogTemp,Display,TEXT("JC_HUITAI_BLOCKED dock=%d retry=1"),Depth());
+                return;
+            }
+            Hoist.Upper=Riding>0;
+            if (Riding>0) Pass(Palace::Landing,0,Progress.HasWedge ? TEXT("回程台  ·  已抵达殿前桥面") :
+                TEXT("铜楔尚在潭底  ·  站稳后按 E 返回"));
             else Pass(Palace::Third+Palace::Lift,90,TEXT("回程台  ·  听水潭"));
+            UE_LOG(LogTemp,Display,TEXT("JC_HUITAI_ARRIVE dock=%d wedge=%d"),Depth(),int(Progress.HasWedge));
             Riding=0;
+            RideTime=0;
         }
         return;
     }

@@ -23,6 +23,8 @@
 #include "Yuling.h"
 #include "Fengjin.h"
 #include "Guihuan.h"
+#include "Xiumu.h"
+#include "Huitai.h"
 #include "Court.generated.h"
 
 struct FJinCiJourneyCard
@@ -78,7 +80,7 @@ private:
     friend class ACourtHUD;
     enum class Action { None, Lift, Switch, Lower, Up, Wedge, Pillar, Enter, Unbind, Rotate, Cups,
         FirstDown, FirstUp, SecondDown, SecondUp, Pump, Raise, Descend, SideDoor, LeaveSide, Plunge,
-        Gallery, LeaveGallery, Unknot, QuietBird, Unseal, Latch, FlushTile, WaitFlow, ToCourt, ToWalk, Rubbing, Measure, ReturnFlight, BridgeLeap };
+        Gallery, LeaveGallery, Unknot, QuietBird, Unseal, Latch, FlushTile, WaitFlow, ToCourt, ToWalk, Rubbing, Measure, ReturnFlight, BridgeLeap, Wood };
     Action Nearby() const;
     FString Prompt(bool* CanUnbind=nullptr) const;
     FString Objective() const;
@@ -280,6 +282,7 @@ private:
     bool CanSee(int Id, float Range, float Height=120) const;
     int ChooseBell(float Range) const;
     int QuietBell() const;
+    int WoodCandidate() const;
     int NearHead() const;
     void Pour(int Key);
     void RitualPieces();
@@ -385,7 +388,7 @@ private:
     int PaintCursor=0;
     FVector LastBoard=FVector::ZeroVector;
     float WeightTime=-1, LoftTimer=0;
-    int LoftStage=0;
+    int LoftStage=0, WestTrial=0;
     UPROPERTY()
     FPilgrimVisual Visual;
     UPROPERTY()
@@ -397,9 +400,12 @@ private:
     FString Profile=TEXT("JinCi_WaterPalace_v1");
     FString Journal=TEXT("JinCi_WaterPalace_v1");
     int DiveStep=0;
+    bool LoftFirst=false;
+    int LiftVisits=0, LiftRetries=0, LiftCalls=0;
     JinCi::CupGuide CupMenu;
     float DiveTime=0, NextSave=0;
     int PendingDrop=-1;
+    JinCi::ReturnLift Hoist;
     int Riding=0;
     float RideTime=0, SplashTime=0;
     enum class Cue { Chime,Splash,Surge,Wheel,Clear };
@@ -412,11 +418,16 @@ private:
     JinCi::PondProgress Progress;
     JinCi::Resonance Spirit;
     JinCi::Bell Bells[2];
+    JinCi::WoodSeal Seals[2];
     int ExposedBells=0;
     JinCi::Shrine Puzzle;
     float Wet=0, Drain=0, Time=0, MessageFor=0, FlashFor=0, Turning=0, WaveGap=0;
     int Locked=-1, TurningIndex=-1;
     bool HoldCrossing=false, Won=false, InGust=false, Quiet=false, Reading=false, Measuring=false;
+    bool NorthTrial=false, NorthRetried=false;
+    int NorthStop=1;
+    bool WalkNorth(float Dt,bool Down);
+    bool WoodTest=false, BothWood=false;
     bool Testing=false, Capturing=false, SneakTest=false, FixedView=false;
     FString Notice;
     FVector DodgeDirection=FVector::ZeroVector;

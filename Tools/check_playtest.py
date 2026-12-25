@@ -1378,8 +1378,10 @@ CHENYUAN = "JC_MIRE mesh=SK_Chenyuan bones=25 limbs=4 collision=0 faces=324640"
 DEEP = "JC_MIRE mesh=SK_Deep bones=25 limbs=4 collision=0 faces=314108"
 WELL = "JC_WELL original=0 ready=1 bents=14 lamps=14 water=-860"
 XIANYIN = "JC_XIANYIN body=SM_XianyinBody mask=SM_XianyinMask link=SM_XianyinLink votive=SM_XianyinVotive"
-LINGGUANG = "JC_LINGGUANG original=0 ready=1 bays=22 bents=22 rails=2 friezes=22 solid=40 camera=42"
-LANGYING = "JC_LANGYING original=0 ready=1 long=2 short=2 edges=28 posts=22 solid=40 camera=42"
+LINGGUANG = "JC_LINGGUANG original=0 ready=1 bays=22 bents=22 rails=2 friezes=22 solid=65 camera=42"
+LANGYING = "JC_LANGYING original=0 ready=1 long=2 short=2 edges=28 posts=22 solid=65 camera=42"
+JIETAI = "JC_JIETAI shelves=2 depth=224 steps=6"
+XISUO = "JC_XISUO gap=320 drop=210 steps=6 strip=120"
 OLD_DECK = "JC_LANGYING original=1 solid=40 camera=42"
 REGALIA = "JC_REGALIA ready=1 meshes=8 radius=205 source=/Game/Chengyi/"
 
@@ -1391,7 +1393,7 @@ def inspect_loft(name, text, *, old_loft=False, old_well=False, old_deck=False, 
     well = "JC_WELL original=1" if old_well else WELL
     # Earlier benchmark runs can select a historical cast explicitly.
     expected = [loft, well, "JC_RAFTERS ready=1"]
-    marker = r"LINGGUANG |WELL original=|RAFTERS ready=|LANGYING original="
+    marker = r"JIETAI shelves=|XISUO gap=|LINGGUANG |WELL original=|RAFTERS ready=|LANGYING original="
     if not old_loft:
         expected.insert(0, OLD_DECK if old_deck else LANGYING)
     if puppet:
@@ -1399,6 +1401,10 @@ def inspect_loft(name, text, *, old_loft=False, old_well=False, old_deck=False, 
         # Court shadow pairs also log their visible body. Keep unfamiliar
         # puppet builds visible to the stale-model check.
         marker += r"|(?!XIANJING )[A-Z]+ body=SM_"
+    if old_deck or '-JinCiOldXisuo' in text:
+        expected = [line.replace('solid=65 ', 'solid=40 ') for line in expected]
+    elif not old_loft:
+        expected[:0] = [JIETAI, XISUO]
     events = re.findall(rf"\bJC_(?:{marker})[^\r\n]*", text)
     size = len(expected)
     require(events and len(events) % size == 0, f"{name} 梁廊装配记录不完整")

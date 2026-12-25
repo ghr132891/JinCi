@@ -9,9 +9,9 @@ class UStaticMeshComponent;
 class UInstancedStaticMeshComponent;
 class UMaterialInterface;
 class UPointLightComponent;
-namespace JinCi { struct GateWatch; }
+namespace JinCi { struct GateWatch; struct WoodSeal; }
 
-// Visuals only. The patrol, aiming and sluice timers belong to GateWatch.
+// Gate visuals and the deployable footway. Combat and timers belong to GateWatch.
 UCLASS()
 class AGateProcession : public AActor
 {
@@ -20,6 +20,9 @@ public:
     AGateProcession();
     void Build();
     bool Ready() const;
+    void TowerFloor(int Id,FVector Base,const JinCi::WoodSeal& Seal,float Warning,float Time,bool Visible);
+    bool NorthOpen() const { return NorthActive; }
+    bool BypassOpen() const { return PathOpen; }
     void Refresh(const JinCi::GateWatch& Watch,float Time,bool Shown,bool Sluice,bool Solved,FVector Focus);
 private:
     UPROPERTY()
@@ -30,10 +33,14 @@ private:
     using Piece=UStaticMeshComponent;
     Piece* Make(int Model,int Paint=-1,bool Instanced=false);
     void PrepareCommander();
+    void BuildNorth();
+    UInstancedStaticMeshComponent *NorthSteps=nullptr, *NorthRails=nullptr;
+    bool NorthActive=false;
     UPROPERTY()
     TArray<TObjectPtr<class UMaterialInstanceDynamic>> CommanderView;
     FVector LastFocus=FVector::ZeroVector;
     TArray<Piece*> Parts;
+    Piece *Well[2]={}, *TowerBoards[2][3]={}, *Pins[2][4]={};
     Piece *Body[9]={}, *Sense[9]={}, *Knot[2]={};
     Piece *Wheel=nullptr, *Flame=nullptr, *Inner=nullptr, *Masks[2]={};
     Piece *Housing=nullptr, *Rotor=nullptr, *Control=nullptr, *Beast=nullptr;
@@ -41,5 +48,8 @@ private:
     UPointLightComponent* Lantern=nullptr;
     TArray<UInstancedStaticMeshComponent*> Lines;
     TArray<TArray<FTransform>> Strokes;
+    TArray<Piece*> Bypass;
+    UInstancedStaticMeshComponent* BypassEdges=nullptr;
+    bool PathOpen=false;
     bool Built=false, Showing=false;
 };

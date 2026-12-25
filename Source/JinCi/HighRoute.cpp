@@ -1,4 +1,8 @@
 #include "Court.h"
+#include "Xisuo.h"
+#include "Beilang.h"
+#include "GateProcession.h"
+#include "InputKeyEventArgs.h"
 #include "RafterGallery.h"
 #include "Liangyin.h"
 #include "GardenEdition.h"
@@ -43,6 +47,7 @@ void ACourtRunner::OpenLoft()
     }
 #endif
     Gallery->Build();
+    WestTrial=0;
     Crown.Reset();
     WindSeconds=0;
     LastBoard=Loft::Entry;
@@ -99,7 +104,11 @@ void ACourtRunner::LoftStep(float Dt)
     if (I.Grounded && FMath::Abs(I.Z-4600)<12)
     {
         // Save points lie safely away from inner ledges and the outer balustrade.
-        if (I.X<1990 || I.X>3810) LastBoard={I.X<1990 ? 1800. : 4000.,FMath::Clamp(I.Y,3100.f,4800.f),4600};
+        if (I.X<1990 || I.X>3810)
+        {
+            const double Row=FMath::Clamp(I.Y,3100.f,4800.f);
+            LastBoard={I.X<1990 ? 1800. : 4000.,I.X>3810 && Gallery->HasWestGap() ? Xisuo::SafeRow(Row) : Row,4600};
+        }
         else if (I.Y<3290 || I.Y>4610) LastBoard={I.X,I.Y<3290 ? 3100. : 4800.,4600};
     }
     WindSeconds=0;
@@ -226,18 +235,100 @@ void ACourtRunner::LoftTest(float Dt)
         break;
     case 3: Hold(First,2900,Row+Sign*180); break;
     case 4:
-        // Walk off the inner ledge once, recover, and recheck the first seal.
-        if (!SneakTest) { Next(); break; }
-        if (LoftTimer>.35f && FMath::Abs(P.Y-Row)<70)
+        // A full-speed miss still clears the shelf and spends ten life.
+        // A slow miss should land on it and use the stairs, in both wings.
+        if (SneakTest && !WestTrial)
         {
-            if (Crown.Count()!=1) { Fail(); return; }
-            Next();
+            if (LoftTimer>.35f && FMath::Abs(P.Y-Row)<70)
+            {
+                if (Crown.Count()!=1) { Fail(); return; }
+                WestTrial=1;
+            }
+            else AddMovementInput({0,double(Sign),0});
+            break;
         }
-        else AddMovementInput({0,double(Sign),0});
+        if (!Gallery->HasWestGap()) { Next(); break; }
+        if (!WestTrial) WestTrial=1;
+        if (WestTrial==1)
+        {
+            const double Lip=SneakTest ? Xisuo::SouthLip : Xisuo::NorthLip;
+            if ((P.Y-Lip)*Sign<85.) AddMovementInput({0,double(Sign),0},.32f);
+            else if (GetCharacterMovement()->IsMovingOnGround())
+            {
+                if (FMath::Abs(P.Z-4482.)>5. || Crown.Mask!=(1<<First)) { Fail(); return; }
+                UE_LOG(LogTemp,Display,TEXT("JC_JIETAI_LAND side=%d pos=%s mask=%d goal=%s"),First,*P.ToString(),Crown.Mask,*Objective());
+                ++WestTrial;
+            }
+        }
+        else if (WestTrial==2)
+        {
+            if (Reach(3310,SneakTest ? 3512 : 4388))
+            {
+                if (FMath::Abs(P.Z-4692.)>5. || Crown.Mask!=(1<<First)) { Fail(); return; }
+                UE_LOG(LogTemp,Display,TEXT("JC_JIETAI_UP side=%d pos=%s mask=%d goal=%s"),First,*P.ToString(),Crown.Mask,*Objective());
+                ++WestTrial;
+            }
+        }
+        else if (Reach(3310,Row)) { WestTrial=0; Next(); }
         break;
-    case 5: Walk(3990,Row); break;
-    case 6: Hold(1,3830,3950); break;
-    case 7: Walk(3990,Back); break;
+    case 5: Walk(!SneakTest && Gallery->HasWestGap() ? 4070 : 3990,Row); break;
+    case 6:
+        if (Gallery->HasWestGap() && !SneakTest && WestTrial<2)
+        {
+            AddMovementInput({0.,-1.,0.});
+            if (!WestTrial && P.Y<4660 && GetCharacterMovement()->IsMovingOnGround())
+            {
+                JumpFromStone();
+                WestTrial=1;
+                UE_LOG(LogTemp,Display,TEXT("JC_XISUO_JUMP y=%.1f speed=%.1f"),P.Y,-GetVelocity().Y);
+            }
+            if (WestTrial==1 && P.Y<4500.)
+            {
+                StopJumping();
+                if (P.Z<4690.) { Fail(); return; }
+                if (P.Y<4180. && GetCharacterMovement()->IsMovingOnGround())
+                {
+                    UE_LOG(LogTemp,Display,TEXT("JC_XISUO_LAND y=%.1f z=%.1f mask=%d"),P.Y,P.Z,Crown.Mask);
+                    WestTrial=2;
+                }
+            }
+            break;
+        }
+        Hold(1,3830,3950);
+        break;
+    case 7:
+        if (Gallery->HasWestGap() && SneakTest && WestTrial<4)
+        {
+            // Intentionally miss the jump, settle on the lower board, walk
+            // up the treads and return north along the narrow inner strip.
+            if (WestTrial==0)
+            {
+                if (Reach(4100,3950)) ++WestTrial;
+            }
+            else if (WestTrial==1)
+            {
+                if (P.Y<4320.) AddMovementInput({0.,1.,0.});
+                else if (GetCharacterMovement()->IsMovingOnGround())
+                {
+                    if (FMath::Abs(P.Z-4482.)>5. || Crown.Mask!=6) { Fail(); return; }
+                    UE_LOG(LogTemp,Display,TEXT("JC_XISUO_CATCH pos=%s mask=%d goal=%s"),*P.ToString(),Crown.Mask,*Objective());
+                    ++WestTrial;
+                }
+            }
+            else if (WestTrial==2)
+            {
+                if (Reach(3760,4340))
+                {
+                    if (FMath::Abs(P.Z-4692.)>5. || Crown.Mask!=6) { Fail(); return; }
+                    UE_LOG(LogTemp,Display,TEXT("JC_XISUO_RETURN pos=%s mask=%d"),*P.ToString(),Crown.Mask);
+                    ++WestTrial;
+                }
+            }
+            else if (Reach(3760,4660)) ++WestTrial;
+            break;
+        }
+        Walk(3990,Back);
+        break;
     case 8: Hold(2-First,2900,Back-Sign*180); break;
     case 9: Walk(1800,Back); break;
     case 10: Walk(1800,3950); break;
@@ -270,5 +361,88 @@ void ACourtRunner::LoftTest(float Dt)
         ++Stage; StageTime=0;
         break;
     }
+#endif
+}
+
+// Walk the optional northern entrance in both directions. Use the player
+// controller for both flights, then steer round the corners at deck height.
+bool ACourtRunner::WalkNorth(float Dt,bool Down)
+{
+#if !UE_BUILD_SHIPPING
+    const auto P=GetActorLocation();
+    auto* PC=CastChecked<APlayerController>(Controller);
+    if (NorthStop==-1)
+    {
+        if (!PC->WasInputKeyJustPressed(EKeys::R)) return false;
+        Controls(*PC,Dt);
+        PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::R,IE_Released,0.f));
+        const auto Home=GetActorLocation();
+        if (FMath::Abs(Home.Y)>5. || FMath::Abs(Home.X-(LotusRest ? 0. : -4200.))>5. ||
+            !Routes(Progress).MainGate || !Progress.HasWedge || !Below.Won() || Progress.PillarReady)
+        {
+            UE_LOG(LogTemp,Error,TEXT("JC_FAIL beilang reset pos=%s"),*Home.ToString());
+            FPlatformMisc::RequestExit(false);
+        }
+        UE_LOG(LogTemp,Display,TEXT("JC_BEILANG_RETRY wedge=1 drained=1 pos=%s"),*Home.ToString());
+        NorthStop=-2;
+        return false;
+    }
+    if (NorthStop==-2)
+    {
+        if (P.Size2D()>28.) AddMovementInput((-P).GetSafeNormal2D());
+        else NorthStop=0;
+        return false;
+    }
+    const auto& Goal=Beilang::Route[NorthStop];
+    const FVector D(Goal.X-P.X,Goal.Y-P.Y,0.);
+    const auto Key=Down ? EKeys::S : EKeys::W;
+    const bool Flight=Down ? NorthStop==1 || NorthStop==2 : NorthStop==2 || NorthStop==3;
+    if (!Surface->NorthOpen() || InGust || Progress.PillarReady!=Down || Sluice!=Down ||
+        (Flight && FMath::Abs(D.Y)>80.) || StageTime>42.f)
+    {
+        UE_LOG(LogTemp,Error,TEXT("JC_FAIL beilang=%d down=%d pos=%s"),NorthStop,int(Down),*P.ToString());
+        FPlatformMisc::RequestExit(false);
+        return false;
+    }
+    // W and S constrain only the longitudinal axis. A lateral offset of
+    // 23 cm must not shrink the stopping interval below one frame of travel.
+    if (Flight ? (Down ? -D.X : D.X)>20. : D.Size()>24.)
+    {
+        if (Flight)
+        {
+            PC->SetControlRotation(FRotator(-12,0,0));
+            if (!PC->IsInputKeyDown(Key))
+                PC->InputKey(FInputKeyEventArgs::CreateSimulated(Key,IE_Pressed,1.f));
+            Controls(*PC,Dt);
+        }
+        else AddMovementInput(D.GetSafeNormal(),FMath::Min(1.,D.Size()/75.));
+        return false;
+    }
+    if (Flight && PC->IsInputKeyDown(Key))
+        PC->InputKey(FInputKeyEventArgs::CreateSimulated(Key,IE_Released,0.f));
+    GetCharacterMovement()->StopMovementImmediately();
+    if (!GetCharacterMovement()->IsMovingOnGround()) return false;
+    const FString Tip=Objective();
+    if (FMath::Abs(P.Z-92.-Goal.Z)>8. ||
+        (NorthStop>=1 && NorthStop<=6 && !Tip.Contains(Down ? TEXT("沿北廊回桥") :
+            NorthStop>=4 ? TEXT("穿偏殿") : TEXT("北廊石阶"))))
+    {
+        UE_LOG(LogTemp,Error,TEXT("JC_FAIL beilang=%d down=%d pos=%s tip=%s"),NorthStop,int(Down),*P.ToString(),*Tip);
+        FPlatformMisc::RequestExit(false);
+        return false;
+    }
+    UE_LOG(LogTemp,Display,TEXT("JC_BEILANG stop=%d down=%d key=%s pos=%s tip=%s"),NorthStop,int(Down),
+        Flight ? (Down ? TEXT("S") : TEXT("W")) : TEXT("walk"),*P.ToString(),*Tip);
+    if (SneakTest && NorthStop==2 && !NorthRetried)
+    {
+        NorthRetried=true;
+        NorthStop=-1;
+        PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::R,IE_Pressed,1.f));
+        return false;
+    }
+    NorthStop+=Down ? -1 : 1;
+    return NorthStop<0 || NorthStop>=int(Beilang::Route.size());
+#else
+    return false;
 #endif
 }

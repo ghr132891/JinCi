@@ -1,5 +1,6 @@
 #include "RafterGallery.h"
 #include "Canopy.h"
+#include "Xisuo.h"
 #include "Chuishou.h"
 #include "GardenEdition.h"
 #include "ProceduralMeshComponent.h"
@@ -200,6 +201,16 @@ int ARafterGallery::PendingPaint(bool Prepare,int* Cursor) const
 #endif
 }
 
+bool ARafterGallery::HasWestGap()
+{
+#if UE_BUILD_SHIPPING
+    return true;
+#else
+    static const bool Enabled=Rafter::Langying() && !FParse::Param(FCommandLine::Get(),TEXT("JinCiOldXisuo"));
+    return Enabled;
+#endif
+}
+
 void ARafterGallery::Build()
 {
     using namespace Rafter;
@@ -210,8 +221,7 @@ void ARafterGallery::Build()
     for (const auto& Shape : Shapes) if (!Shape) return;
     for (const auto& Material : Finishes) if (!Material) return;
     const FVector Origin(2900,3950,4600);
-    // Keep the detailed joinery instanced and separate from the few gameplay
-    // collision primitives. Movement sweeps see a continuous four-sided floor.
+    // Detailed joinery is instanced separately from the walkable boxes.
     TArray<FTransform> Batches[int(Forms)*int(Coats)];
     auto Put=[&](Form Shape,Coat Material,FVector Position,FVector Dimensions,FQuat Rotation=FQuat::Identity)
     {
@@ -286,6 +296,29 @@ void ARafterGallery::Build()
         }
     };
 
+    // Catch short falls at each end of the shaft. Leave the centre
+    // open for the counterweight and for falls past the shelves.
+    if (HasWestGap())
+    {
+        using namespace JinCi::Xisuo;
+        for (int S : {-1,1})
+        {
+            const double Y=(S>0 ? NorthLip : SouthLip)-S*JinCi::Xisuo::Depth*.5;
+            auto Step=[&](double A,double B,double Z,Coat Material)
+            {
+                const FVector Center((A+B)*.5,Y,Z-16.), Size(B-A,JinCi::Xisuo::Depth,32.);
+                Put(BeamBox,Material,Center,Size);
+                Block(Center,Size,FQuat::Identity);
+                Put(BeamBox,OldBrass,{A+2.,Y,Z+.35},{4.,Size.Y-6.,.7});
+            };
+            Step(ShelfStart,ShelfEnd,Bottom,OakBoard);
+            for (int I=0;I<Treads;++I)
+                Step(ShelfEnd+Going*I,ShelfEnd+Going*(I+1),Bottom+(I+1)*Rise,OakBoard);
+            Step(Landing,Landing+160.,Top,Malachite);
+        }
+        UE_LOG(LogTemp,Display,TEXT("JC_JIETAI shelves=2 depth=%.0f steps=%d"),JinCi::Xisuo::Depth,Treads);
+    }
+
     // The two long strips own all corners. The short strips close the sides.
     // Hole in world coordinates: x (2100,3700), y (3400,4500), no inner rail.
     for (int Side=0;Side<4;++Side)
@@ -314,12 +347,42 @@ void ARafterGallery::Build()
 
         // Flush sleepers under a continuous board surface. Board lines stay
         // in the visual layer, so jumping across the corners cannot snag.
-        Block(P(0,-300,-42),{Run,600,84},Basis);
+        // Local +X points south on the west arm. End its original mesh
+        // and sweep at the same board. Keep a narrow return by the shaft.
+        const bool Cut=Side==3 && HasWestGap();
+        const double Removed=Cut ? JinCi::Xisuo::North-JinCi::Xisuo::South : 0.;
+        Block(P(Removed*.5,-300,-42),{Run-Removed,600,84},Basis);
+        if (Cut)
+        {
+            using namespace JinCi::Xisuo;
+            auto Slab=[&](double A,double B,double Z,double Thick,Coat Mat)
+            {
+                const FVector Pos((A+B)*.5,(North+South)*.5,Z-Thick*.5);
+                const FVector Size(B-A,North-South,Thick);
+                Put(BeamBox,Mat,Pos,Size);
+                Block(Pos,Size,FQuat::Identity);
+            };
+            Slab(Inside,Walk,Top,84.,OakBoard);
+            Slab(Foot,Rail,Bottom,36.,OakBoard);
+            Slab(Rail,4300.,Top,Top-Bottom+36.,Vermilion);
+            for (int I=0;I<Treads;++I)
+            {
+                const double X=Foot-I*Going,Z=Bottom+(I+1)*Rise;
+                Slab(X-Going,X,Z,Z-Bottom+36.,OakBoard);
+                Put(BeamBox,OldBrass,{X-2.,(North+South)*.5,Z+.4},{4.,North-South-4.,.8});
+            }
+            for (double Y : {South-7.,North+7.})
+                Put(BeamBox,OldBrass,{(Walk+Rail)*.5,Y,Top+1.7},{Rail-Walk,9.,1.});
+            Put(BeamBox,Malachite,{Inside+12.,(North+South)*.5,Top+.8},{10.,North-South,1.6});
+            UE_LOG(LogTemp,Display,TEXT("JC_XISUO gap=%.0f drop=%.0f steps=%d strip=%.0f"),
+                North-South,Top-Bottom,Treads,Walk-Inside);
+        }
         if (Deck)
         {
             // Only the central 16 m of a long run face the well. The boards
             // continue round its two corners without narrowing the aperture.
-            Put(Long ? LongDeck : ShortDeck,NativeSurface,P(0,0,0),FVector(100.),Basis);
+            Put(Long ? LongDeck : ShortDeck,NativeSurface,P(Removed*.5,0,0),
+                {100.*(Run-Removed)/Run,100.,100.},Basis);
             const int32 Panels=Long ? 8 : 6;
             const double Aperture=Long ? 1600. : 1100.;
             const double Span=Aperture/Panels;
@@ -830,7 +893,7 @@ bool ARafterGallery::Ready() const
                 WellParts[I]->GetCollisionEnabled()!=ECollisionEnabled::NoCollision ||
                 WellParts[I]->GetInstanceCount()!=Counts[I]) return false;
     }
-    if (SolidBoxes!=40 || CameraBoxes!=42) return false;
+    if (SolidBoxes!=40+(HasWestGap() ? JinCi::Xisuo::ExtraBoxes : 0) || CameraBoxes!=42) return false;
     if (Rafter::Lingguang())
     {
         constexpr int32 Counts[]={22,22,2,22};

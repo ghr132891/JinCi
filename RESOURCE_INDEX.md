@@ -19,6 +19,16 @@
 | 莲摇 浮叶漂移 动态浮叶 叶片晃动 接触阴影 浮叶阴影 | 查南院浮叶运动、波相与接触阴影同步 | `Art/Surfaces.md#1.193 莲摇 · 浮叶与接触阴影` `Tools/lianyao_wave.py` `Tools/lianyao_import.py` | 内部 |
 | 睡莲 花苞 水线 莲隙 | 检查花茎、睡莲与水面的相交 | `Art/Surfaces.md#1.188 莲隙 · 南院睡莲水线` `Tools/lianxi_import.py` `Prep/UE59/test_lianxi.py` | 内部 |
 | 植被 植被层次 草叶 蒲草 花草 量泉池 | 分辨程序植被轮廓、密度和近景细节 | `Art/GardenLife.md#1.189 蒲纹 · 量泉池边的蒲草` `Source/JinCi/GardenLife.cpp` `Prep/UE59/test_garden.py` | 内部 |
+| 空台召回 乘台互锁 | 检查回程台两端召回、行程和连按保护 | `Source/JinCi/Huitai.h` `Prep/UE59/test_huitai.cpp` `Source/JinCi/WaterPalace.cpp` | 内部 |
+| 回程台 升降台停靠 听水潭补领 铜楔返程 | 核对地宫与殿前的交互、乘梯中断及原停靠点存档 | `Source/JinCi/DepthGameplay.cpp` `Source/JinCi/Expedition.cpp` `Source/JinCi/DepthRoute.cpp` | 内部 |
+| 高梁先行 支线顺序 回程台复测 | 验证先布柱开闸再下地宫、往返补领奖励、回读和引流 | `Tools/huitai_study.sh` `Tools/huitai_check.py` `Source/JinCi/Court.cpp` | 内部 |
+| 北廊石阶 高梁侧廊 偏殿入口 北岸登梁 | 低水后从北岸上二层，核对石阶、歇台、上层廊道与木台西侧开口 | `Source/JinCi/Beilang.h` `Source/JinCi/GateProcession.cpp` `Source/JinCi/Court.cpp` | 内部 |
+| 北廊往返 偏殿复测 歇台返回 | 验证 W 登阶、S 下行、R 恢复、支线进度与绕行 | `Tools/beilang_study.sh` `Source/JinCi/HighRoute.cpp` `Prep/UE59/test_beilang.cpp` | 内部 |
+| 西索断口 三索返梯 高梁接台 | 查实际跳距、接台范围、楼梯碰撞和安全点 | `Source/JinCi/Xisuo.h` `Source/JinCi/RafterGallery.cpp` `Prep/UE59/test_xisuo.cpp` | 内部 |
+| 侧闸窄道 白阶绕行 水钮引流 | 检查窄道十块台板、开启与离开庭院后碰撞 | `Source/JinCi/Zhadao.h` `Source/JinCi/GateProcession.cpp` `Prep/UE59/test_zhadao.cpp` | 内部 |
+| 钟楼朽板 朽木事件 解开木封 阵卫坠渊 | 预警落点、铜钉、木封与投影下坠，玩家踏板不触发 | `Source/JinCi/Xiumu.h` `Source/JinCi/GateProcession.cpp` `Source/JinCi/Court.cpp` | 内部 |
+| 木封复测 钟楼混合路线 | 检查双卫独立归静、手动绞盘与后续通关 | `Tools/xiumu_study.sh` `Prep/UE59/test_xiumu.cpp` `Design/05-制作与验收.md#钟楼木封检查（1.367）` | 内部 |
+| 双线通关 关卡跑通 三索接台复测 | 按顺序核对主线和潜行路线的跳跃、落台、回廊与引流 | `Design/05-制作与验收.md#关卡跑通检查（1.366）` `Source/JinCi/HighRoute.cpp` `Tools/level_routes.py` | 内部 |
 | 梁口 南廊木台东沿 木台铜包 梁端木垫 | 检查木台侧向三处梁端、铜包、木纹走向和底部收口 | `Art/Detail.md#1.364 梁口 · 南廊木台东沿与转身松键` `Source/JinCi/Fengsui.cpp` `Tools/jinci_art.py` | 内部 |
 | 梁口复测 转身松键 后退按键误报 | 同路线核对梁底近景、侧向后退转身、松键与开桥 | `Tools/liangkou_check.py` `Tools/guosun_study.sh` `Source/JinCi/Court.cpp` | 内部 |
 | 涟影 鱼沼中景倒影 屋檐暗带 | 从南廊观察殿顶反射，核对波纹过滤与退水权重 | `Art/Surfaces.md#1.363 涟影 · 鱼沼中景倒影与南廊停步` `Tools/lianying.py` `Tools/yingbo_import.py` | 内部 |

@@ -10,6 +10,9 @@
 #include "InputKeyEventArgs.h"
 #include "WaterPalace.h"
 #include "RafterGallery.h"
+#include "Xisuo.h"
+#include "Zhadao.h"
+#include "Beilang.h"
 #include "GateProcession.h"
 #include "RiverNotes.h"
 #include "CypressSites.h"
@@ -1626,6 +1629,10 @@ void ACourtRunner::BeginPlay()
 #if !UE_BUILD_SHIPPING
     Testing = FParse::Param(FCommandLine::Get(), TEXT("JinCiTest"));
     SneakTest = Testing && FParse::Param(FCommandLine::Get(), TEXT("JinCiSneak"));
+    NorthTrial=Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiBeilang"));
+    LoftFirst=SneakTest && !NorthTrial && FParse::Param(FCommandLine::Get(),TEXT("JinCiLoftFirst"));
+    WoodTest=SneakTest && FParse::Param(FCommandLine::Get(),TEXT("JinCiXiumuTest"));
+    BothWood=WoodTest && FParse::Param(FCommandLine::Get(),TEXT("JinCiBothWood"));
     Capturing = FParse::Param(FCommandLine::Get(), TEXT("JinCiProof"));
     if (!Testing && FParse::Param(FCommandLine::Get(),TEXT("JinCiPortraits")))
     {
@@ -2628,6 +2635,8 @@ void ACourtRunner::ReturnToStart(bool Reset)
         Sync();
     }
     Riding=0; RideTime=0;
+    Hoist.Calling=0;
+    if (Reset) Hoist.Upper=false;
     PillarStart=-1.f;
     Passage=0;
     PendingDrop=-1;
@@ -2637,7 +2646,12 @@ void ACourtRunner::ReturnToStart(bool Reset)
     Watch.Reset();
     Spirit={};
     Spirit.Invulnerable=1;
-    for (Bell& B : Bells) B.ResetEncounter();
+    for (int I=0;I<2;++I)
+    {
+        Bells[I].ResetEncounter();
+        if (Reset || !Bells[I].Cleared()) Seals[I]={};
+        else Seals[I].Falling=0;
+    }
     ExposedBells=0;
     WaveGap=FlashFor=MessageFor=0;
     Locked=-1;
@@ -2686,6 +2700,7 @@ ACourtRunner::Action ACourtRunner::Nearby() const
     }
     if (!GetCharacterMovement()->IsMovingOnGround()) return Action::None;
     if (QuietBell()>=0) return Action::Unbind;
+    if (WoodCandidate()>=0) return Action::Wood;
     const FVector Feet = GetActorLocation()-FVector(0,0,90);
     auto Near = [Feet](FVector At) { return FVector::Dist2D(Feet,At)<240 && FMath::Abs(Feet.Z-At.Z)<120; };
     if (NearPage()>=0) return Action::Rubbing;
@@ -2815,6 +2830,17 @@ void ACourtRunner::Use()
         Controller->SetControlRotation(FRotator(-29,-90,0));
         break;
     case Action::Up: Gust({2200,2350,1400},2.65f); break;
+    case Action::Wood:
+    {
+        const int I=WoodCandidate();
+        if (I<0) break;
+        Seals[I].Armed=true;
+        ExposedBells&=~(1<<I);
+        Sound(Cue::Chime,Court::Guardian[I],.42f);
+        Flash(TEXT("木封已解  ·  等阵卫重踏"),.85f);
+        UE_LOG(LogTemp,Display,TEXT("JC_XIUMU_ARM id=%d left=%.3f remaining=%d"),I,Bells[I].Warning,Remaining());
+        break;
+    }
     case Action::Unbind:
         Bells[QuietBell()].Clean(100);
         Flash(TEXT("铜铃归静  ·  已解缚"));
@@ -2840,7 +2866,7 @@ void ACourtRunner::Use()
     case Action::Latch:
         Sluice=true;
         Sound(Cue::Wheel,GetActorLocation());
-        Flash(TEXT("侧闸已开  ·  正门右侧水钮可引流"),2.5f);
+        Flash(TEXT("侧闸已开  ·  沿白阶旁窄道去正门水钮"),2.5f);
         UE_LOG(LogTemp,Display,TEXT("JC_SLUICE opened"));
         return;
     case Action::WaitFlow: return;
@@ -2930,8 +2956,12 @@ FString ACourtRunner::Prompt(bool* CanUnbind) const
     case Action::SecondDown: return TEXT("E    下至 B3 听水潭");
     case Action::SecondUp: return Below.Won() ? TEXT("E    回到引泉回廊") : TEXT("E    撤回 B2 · 重置本潭");
     case Action::Pump: return Below.Level==0 ? TEXT("长按 E    启动西轮") : TEXT("长按 E    启动东轮");
-    case Action::Raise: return TEXT("E    升至殿前桥面");
-    case Action::Descend: return TEXT("E    乘回程台到潭底");
+    case Action::Raise:
+        if (!Hoist.CanBoard(false)) return TEXT("E    召回回程台到潭底");
+        return Progress.HasWedge ? TEXT("E    升至殿前桥面") : TEXT("E    先上桥  ·  铜楔可回来取");
+    case Action::Descend:
+        if (!Hoist.CanBoard(true)) return TEXT("E    召回回程台到桥面");
+        return Progress.HasWedge ? TEXT("E    乘回程台到潭底") : TEXT("E    回听水潭取铜楔");
     case Action::SideDoor: return TEXT("E    侧洞进入镇水前殿");
     case Action::LeaveSide: return TEXT("E    返回桥下侧洞");
     case Action::Plunge: return TEXT("E    空中落印");
@@ -2940,6 +2970,8 @@ FString ACourtRunner::Prompt(bool* CanUnbind) const
         const int I=NearHead();
         return FString::Printf(TEXT("E    转动%s柱    /    朝%s"), Court::Side[I], Court::Facing[Puzzle.Faces[I]]);
     }
+    case Action::Wood:
+        return WoodCandidate()==0 ? TEXT("E    解开木封  ·  东卫") : TEXT("E    解开木封  ·  西卫");
     case Action::Unbind:
         if (CanUnbind) *CanUnbind=true;
         return TEXT("E    解开阵卫封结");
@@ -5735,6 +5767,28 @@ FString ACourtRunner::ReturnGoal() const
     const auto Yaw=Controller->GetControlRotation().Yaw;
     static const TCHAR* Keys[]={TEXT("W"),TEXT("W+D"),TEXT("D"),TEXT("S+D"),
         TEXT("S"),TEXT("S+A"),TEXT("A"),TEXT("W+A")};
+    if (Surface && Surface->NorthOpen() && Locked<0 && Spirit.Ready() && Passage<=0.)
+    {
+        if (FMath::Abs(P.X)<180. && P.Y>=2540. && P.Y<3000. && P.Z>60. && P.Z<280.)
+        {
+            const bool Back=GetVelocity().Y< -40. || Progress.PillarReady;
+            const int K=Guosun::Direction(0.,Back ? -1. : 1.,Yaw);
+            return FString::Printf(TEXT("北岸  ·  按 %s %s"),Keys[K],Back ? TEXT("回桥") : TEXT("去偏殿石阶"));
+        }
+        if (Progress.PillarReady && P.X>=1585. && P.X<=1900. && P.Y>2480. && P.Y<2690. &&
+            FMath::Abs(P.Z-1492.)<38.)
+            return FString::Printf(TEXT("沿北廊回桥  ·  按 %s"),Keys[Guosun::Direction(-1.,0.,Yaw)]);
+    }
+    if (Surface && Surface->NorthOpen() && Locked<0 && Spirit.Ready() && Passage<=0. &&
+        Beilang::OnRoute(P.X,P.Y,P.Z-90.))
+    {
+        const bool Down=Progress.PillarReady;
+        const int Id=Beilang::Next(P.X,P.Y,Down);
+        const auto& To=Beilang::Route[Id];
+        const int K=Guosun::Direction(To.X-P.X,To.Y-P.Y,Yaw);
+        const auto* Goal=Down ? TEXT("沿北廊回桥") : Id>=5 ? TEXT("穿偏殿去木台") : TEXT("北廊石阶登梁");
+        return FString::Printf(TEXT("%s  ·  按 %s"),Goal,Keys[K]);
+    }
     if (Upper && Locked<0 && Spirit.Ready() && Passage<=0.)
     {
         if (P.Y>620. && P.Y<2540. && FMath::Abs(P.X)<270. && P.Z>60. && P.Z<140.)
@@ -5875,6 +5929,29 @@ FString ACourtRunner::Objective() const
     if (WalkIn) return ApproachGoal();
     if (Gallery)
     {
+        if (Gallery->HasWestGap() && Controller && GetCharacterMovement()->IsMovingOnGround())
+        {
+            const auto P=GetActorLocation();
+            const double Yaw=Controller->GetControlRotation().Yaw;
+            static const TCHAR* MoveKeys[]={TEXT("W"),TEXT("W+D"),TEXT("D"),TEXT("S+D"),
+                TEXT("S"),TEXT("S+A"),TEXT("A"),TEXT("W+A")};
+            if (const int Side=Xisuo::Shelf(P.X,P.Y))
+            {
+                if (P.X<Xisuo::Landing)
+                    return FString::Printf(TEXT("接台  ·  按 %s 走返梯"),MoveKeys[Guosun::Direction(1.,0.,Yaw)]);
+                return FString::Printf(TEXT("按 %s 回%s廊"),MoveKeys[Guosun::Direction(0.,Side,Yaw)],Side>0 ? TEXT("北") : TEXT("南"));
+            }
+            if (Xisuo::InCut(P.X,P.Y) && P.Z<4680.)
+                return FString::Printf(TEXT("下层接台  ·  按 %s 沿返梯上行"),MoveKeys[Guosun::Direction(-1.,0.,Yaw)]);
+            if (P.X>=Xisuo::Inside && P.X<Xisuo::Walk && P.Y>Xisuo::South && P.Y<Xisuo::North)
+                return TEXT("沿内侧窄道回到梁廊");
+            if (P.X>=Xisuo::Walk && P.X<Xisuo::Rail && P.Y>=Xisuo::North && P.Y<4910. &&
+                GetVelocity().Y< -100.)
+                return TEXT("西索断口  ·  助跑按空格跳");
+            if (P.X>=Xisuo::Walk && P.X<Xisuo::Rail && P.Y>Xisuo::South-170. &&
+                P.Y<=Xisuo::South && GetVelocity().Y>100.)
+                return TEXT("断口  ·  按空格跳或走内侧窄道");
+        }
         if (Crown.Won()) return WeightTime<1.2f ? TEXT("外配重落下") : TEXT("回东侧青环，另行布柱");
         if (JinCiGarden::Variant().Chuishou && Controller && GetCharacterMovement()->IsMovingOnGround())
         {
@@ -6086,6 +6163,19 @@ FString ACourtRunner::Objective() const
         if (Crown.Won() && Progress.PillarReady && !Sluice && GetActorLocation().Z>1390)
             return TEXT("回程可在平台水轮开启侧闸");
         if (GetActorLocation().Z>1390) return Progress.PillarReady ? TEXT("从平台返回桥面") : Crown.Won() ? TEXT("在平台尽头布置盘龙柱") : TEXT("由平台尽头进入梁廊");
+        if (Surface && Surface->BypassOpen() && Controller && GetCharacterMovement()->IsMovingOnGround())
+        {
+            const auto P=GetActorLocation();
+            const auto Yaw=Controller->GetControlRotation().Yaw;
+            if (Zhadao::OnPath(P.X,P.Y,P.Z-90.))
+            {
+                const bool Back=GetVelocity().X< -50.;
+                const int Key=Guosun::Direction(Back ? -1. : 1.,0.,Yaw);
+                return FString::Printf(TEXT("沿窄道按 %s 去%s"),BankKeys[Key],Back ? TEXT("白阶") : TEXT("正门"));
+            }
+            if (P.X>=1270. && P.X<1685. && P.Y>=475. && P.Y<=665. && P.Z> -100. && P.Z<100.)
+                return FString::Printf(TEXT("侧闸窄道  ·  按 %s 去正门"),BankKeys[Guosun::Direction(1.,0.,Yaw)]);
+        }
         if (Sluice && Watch.Foes[2].Mist && GetActorLocation().X>1940 && GetActorLocation().X<3680)
             return TEXT("可在正门右侧水钮引流");
         if (Won) return TEXT("晋水归清    /    可入殿重演");
@@ -6186,7 +6276,11 @@ void ACourtRunner::UpdatePieces()
         const auto& B=Bells[I];
         const bool Visible=Progress.Phase==PondPhase::CrossingOpen && !B.Cleared();
         const auto Base=Court::Guardian[I];
-        Place(3*I,Visible,Base+FVector(0,0,118+7*FMath::Sin(3*Time+I)),-90);
+        const auto& Seal=Seals[I];
+        Surface->TowerFloor(I,Base,Seal,B.Warning,Time,Progress.Phase==PondPhase::CrossingOpen &&
+            (!B.Cleared() || Seal.Broken) && !Hall && !WalkIn);
+        const double Drop=Seal.Drop();
+        Place(3*I,Visible || Seal.Falling>0,FocusPoint(I)+FVector(0,0,8+7*FMath::Sin(3*Time+I)-365*Drop*Drop),-90);
         // Keep the actual radius visible. Only the next wave that can hit
         // the player needs the moving rings, regardless of the lock target.
         const bool Warn=Visible && B.Warning>0;
@@ -6310,7 +6404,7 @@ void ACourtRunner::UpdatePieces()
         if (auto* Post=CollisionPosts[I].Get(); Post && Post->GetActorEnableCollision()!=Active)
             Post->SetActorEnableCollision(Active);
     }
-    const float LiftHeight=Riding ? FMath::SmoothStep(0.f,1.45f,RideTime) : 0.f;
+    const float LiftHeight=Riding ? FMath::SmoothStep(0.f,JinCi::ReturnLift::Duration,RideTime) : Hoist.HeightFraction();
     const bool InCourt=!WalkIn && !Gallery && !Hall;
     const bool PalaceVisible=Low && InCourt;
     if (auto* Leaves=WaterLilies.Get())
@@ -6407,7 +6501,10 @@ FVector ACourtRunner::FocusPoint(int Id) const
         const double Z=Id==7 ? FMath::Max(98.f,Below.Height()+55) : 115;
         return Palace::Origin(Palace::Zone(Id-2))+FVector(F.X,F.Y,Z);
     }
-    return Court::Guardian[FMath::Clamp(Id,0,1)]+FVector(0,0,110);
+    const int Index=FMath::Clamp(Id,0,1);
+    const auto& Seal=Seals[Index];
+    const double Step=Seal.Step(Bells[Index].Warning);
+    return Court::Guardian[Index]+FVector(Seal.X*Step,Seal.Y*Step,110);
 }
 
 namespace
@@ -6480,6 +6577,17 @@ int ACourtRunner::ChooseBell(float Range) const
         if (Angle>0 && Score>Best) { Best=Score; Id=I; }
     }
     return Id;
+}
+
+int ACourtRunner::WoodCandidate() const
+{
+    if (Progress.Phase!=PondPhase::CrossingOpen) return -1;
+    for (int I=0;I<2;++I)
+    {
+        const FVector D=GetActorLocation()-Court::Guardian[I];
+        if (Seals[I].Available(Bells[I].Warning,D.X,D.Y) && CanSee(I,320,110)) return I;
+    }
+    return -1;
 }
 
 int ACourtRunner::QuietBell() const
@@ -6840,14 +6948,28 @@ void ACourtRunner::Advance(float Dt)
     for (int I=0;I<2;++I)
     {
         auto& B=Bells[I];
-        if (B.Cleared()) continue;
+        auto& Seal=Seals[I];
+        if (B.Cleared())
+        {
+            Seal.Armed=false;
+            Reduce(Seal.Falling);
+            continue;
+        }
         const bool Close=CanSee(I,320,110);
-        if (Close) ExposedBells|=1<<I;
+        if (Close && !Seal.Armed) ExposedBells|=1<<I;
         Reduce(B.Recover);
         if (B.Warning>0)
         {
             Reduce(B.Warning);
             if (B.Warning>0) continue;
+            if (Seal.Stomp())
+            {
+                B.Clean(100);
+                Sound(Cue::Clear,Court::Guardian[I]);
+                Flash(Remaining() ? TEXT("阵卫坠渊  ·  尚余一尊") : TEXT("双卫归静  ·  到绞盘前按 E"));
+                UE_LOG(LogTemp,Display,TEXT("JC_XIUMU_FALL id=%d life=%d remaining=%d"),I,Spirit.Life,Remaining());
+                continue;
+            }
             B.Recover=1.5f;
             const auto Result=Spirit.Wave(B,Close);
             UE_LOG(LogTemp,Display,TEXT("JC_WAVE bell=%d result=%d life=%d mist=%d"),I,int(Result),Spirit.Life,B.Mist);
@@ -6870,7 +6992,9 @@ void ACourtRunner::Advance(float Dt)
         else if (Close && !WaveGap && !B.Recover && (!Quiet || Pos.Y<=Court::Guardian[I].Y))
         {
             Sound(Cue::Chime,Court::Guardian[I],.68);
-            B.Warning=1.20f;
+            const FVector D=Pos-Court::Guardian[I];
+            Seal.Warn(D.X,D.Y);
+            B.Warning=WoodSeal::Ring;
             WaveGap=.81f;
         }
     }
@@ -7922,7 +8046,12 @@ void ACourtRunner::Drive(float Dt)
                Stage,TestInput,*Loc.ToString(),Spirit.Life,Remaining(),int(Nearby()));
         FPlatformMisc::RequestExit(false);
     };
-    if ((Stage>13 && Stage<26 && Loc.X<-4000) || StageTime>(Stage>=26 ? 500 : (Stage==16 || Stage==20) ? 90 : 18)) { Fail(); return; }
+    const bool LongWalk=NorthTrial && (Stage==17 || Stage==21);
+    // R may legitimately place this trial at the offering hall before
+    // the lotus checkpoint was activated. Only allow that return leg.
+    const bool ReturningFromRest=NorthTrial && Stage==17 && NorthRetried && NorthStop==-2;
+    if ((Stage>13 && Stage<26 && Loc.X<-4000 && !ReturningFromRest) ||
+        StageTime>(Stage>=26 ? 500 : (Stage==16 || Stage==20) ? 90 : LongWalk ? 45 : 18)) { Fail(); return; }
     switch (Stage)
     {
     case 0:
@@ -7947,9 +8076,14 @@ void ACourtRunner::Drive(float Dt)
     case 8:
         if (Loc.X>-2410 && Loc.X<-2220 && GetCharacterMovement()->IsMovingOnGround()) Jump();
         Walk(300,-3500); break;
-    case 9: Activate(Action::Switch); break;
+    case 9:
+        if (NorthTrial && Surface->NorthOpen()) { Fail(); return; }
+        if (BothWood && FParse::Param(FCommandLine::Get(),TEXT("JinCiWoodRetry"))) TestInput=-2;
+        Activate(Action::Switch);
+        break;
     case 10:
-        if (!SneakTest) Walk(300,3300);
+        if (BothWood) Walk(155,2970);
+        else if (!SneakTest) Walk(300,3300);
         else if (Approach(300,3770) && !Bells[0].Warning && !Bells[1].Warning)
         {
             Quiet=true;
@@ -7957,6 +8091,87 @@ void ACourtRunner::Drive(float Dt)
         }
         break;
     case 11:
+        if (WoodTest && (BothWood || Bells[0].Cleared()))
+        {
+            auto* PC=CastChecked<APlayerController>(Controller);
+            if (Spirit.Life!=100 || Progress.Phase!=PondPhase::CrossingOpen ||
+                (Remaining() && Nearby()==Action::Lower)) { Fail(); return; }
+            if (PC->WasInputKeyJustPressed(EKeys::E))
+            {
+                const auto ActionBefore=Nearby();
+                Controls(*PC,Dt);
+                PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::E,IE_Released,0.f));
+                if (ActionBefore==Action::Lower)
+                {
+                    if (Progress.Phase!=PondPhase::Draining) { Fail(); return; }
+                    UE_LOG(LogTemp,Display,TEXT("JC_XIUMU_WINCH both=%d manual=1 life=100"),int(BothWood));
+                    TestInput=0;
+                    Next();
+                }
+                else if (ActionBefore!=Action::Wood || !Seals[Bells[0].Cleared() ? 1 : 0].Armed) Fail();
+                else if (TestInput==-2)
+                {
+                    ReturnToStart(false);
+                    if (Remaining()!=2 || Seals[0].Armed || Bells[0].Warning>0) { Fail(); return; }
+                    UE_LOG(LogTemp,Display,TEXT("JC_XIUMU_ABORT remaining=2"));
+                    TestInput=-1;
+                    Stage=10;
+                    StageTime=0;
+                }
+                return;
+            }
+            if (TestInput==-1 && Seals[0].Broken && !Seals[0].Falling)
+            {
+                const FString Original=Journal;
+                Journal=FString(TEXT("JinCi_Xiumu_"))+FGuid::NewGuid().ToString();
+                const bool Saved=Remember(true) && Recover();
+                Journal=Original;
+                if (!Saved || !Bells[0].Cleared() || Bells[1].Cleared() || Seals[0].Broken ||
+                    Progress.Phase!=PondPhase::CrossingOpen) { Fail(); return; }
+                UE_LOG(LogTemp,Display,TEXT("JC_XIUMU_LOAD east=1 west=0"));
+                TestInput=2;
+                Stage=10;
+                StageTime=0;
+                return;
+            }
+            if (!Remaining())
+            {
+                if (!Seals[1].Broken) { Fail(); return; }
+                const double Aisle=BothWood ? -72 : 672;
+                if (TestInput==3)
+                {
+                    if (Approach(Aisle,3220)) ++TestInput;
+                    return;
+                }
+                if (TestInput==4)
+                {
+                    if (!Approach(Aisle,3580)) return;
+                    if (!GetCharacterMovement()->IsMovingOnGround() || FMath::Abs(Loc.Z-992)>6) { Fail(); return; }
+                    UE_LOG(LogTemp,Display,TEXT("JC_XIUMU_AISLE x=%.1f y=%.1f z=%.1f"),Loc.X,Loc.Y,Loc.Z);
+                    ++TestInput;
+                }
+                if (!Approach(300,3520) || Nearby()!=Action::Lower) return;
+            }
+            else
+            {
+                const int I=Bells[0].Cleared() ? 1 : 0;
+                if (I && TestInput<0) return;
+                if (I && TestInput<3)
+                {
+                    // Walk around the first plinth, then line up outside the second ring.
+                    if (TestInput==0 && (BothWood || Approach(-82,3520))) ++TestInput;
+                    else if (TestInput==1 && Approach(BothWood ? 150 : -82,2970)) ++TestInput;
+                    else if (TestInput==2 && Approach(485,2970)) ++TestInput;
+                    return;
+                }
+                Quiet=false;
+                if (!Approach(I ? 475 : 125,3250) || Nearby()!=Action::Wood || WoodCandidate()!=I) return;
+                if (!Prompt().Contains(TEXT("解开木封"))) { Fail(); return; }
+                UE_LOG(LogTemp,Display,TEXT("JC_XIUMU_KEY id=%d pos=%s"),I,*Loc.ToString());
+            }
+            PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::E,IE_Pressed,1.f));
+            return;
+        }
         if (SneakTest)
         {
             if (!Remaining())
@@ -8010,7 +8225,19 @@ void ACourtRunner::Drive(float Dt)
         }
         break;
     case 13: Walk(0,0); break;
-    case 14: Walk(136,-4900); break;
+    case 14:
+        if (LoftFirst && !Progress.PillarReady)
+        {
+            if (Approach(0,2180) && Nearby()==Action::Up)
+            {
+                if (Progress.HasWedge || Sluice || Remaining()) { Fail(); return; }
+                UE_LOG(LogTemp,Display,TEXT("JC_HUITAI_FIRST drained=1 bells=0 wedge=0"));
+                Stage=17;
+                StageTime=0;
+            }
+        }
+        else Walk(136,-4900);
+        break;
     case 15:
         {
             constexpr int Sequence[]={0,1,1,2,2,3,3,3};
@@ -8029,13 +8256,24 @@ void ACourtRunner::Drive(float Dt)
         }
         break;
     case 16: DeepTest(Dt); break;
-    case 17: Activate(Action::Up); break;
+    case 17:
+        if (NorthTrial)
+        {
+            if (WalkNorth(Dt,false)) { NorthStop=7; Next(); }
+        }
+        else Activate(Action::Up);
+        break;
     case 18: if (!InGust && Loc.Z>1450) Next(); break;
     case 19: Walk(3510,2330); break;
     case 20: LoftTest(Dt); break;
     case 21:
         if (!Sluice)
         {
+            if (GateStage==0 && LoftFirst)
+            {
+                if (!Crown.Won() || !Progress.PillarReady || Cloak || Progress.HasWedge) { Fail(); return; }
+                GateStage=1;
+            }
             if (GateStage==0)
             {
                 if (!Cloak || !Equipped || !Visual.WearingCloak()) { Fail(); return; }
@@ -8047,15 +8285,55 @@ void ACourtRunner::Drive(float Dt)
             }
             if (Approach(3090,2350) && Nearby()==Action::Latch) Use();
         }
+        else if (NorthTrial && !SneakTest)
+        {
+            if (WalkNorth(Dt,true)) Next();
+        }
         else if (NorthStair.IsValid()) { StairTurn=0; Walk(1000,2330); }
         else Walk(2070,2340);
         break;
     case 22:
-        if (!NorthStair.IsValid()) Walk(1450,1030);
+        if (NorthTrial && !SneakTest) Walk(0,0);
+        else if (!NorthStair.IsValid()) Walk(1450,1030);
         else if (!StairTurn) { if (Approach(1000,570)) ++StairTurn; }
         else Walk(1450,570);
         break;
-    case 23: Walk(1450,0); break;
+    case 23:
+        if (LoftFirst && !Below.Won())
+        {
+            if (!Sluice || !Progress.PillarReady || Remaining() || !Surface->BypassOpen()) { Fail(); return; }
+            if (GateStage==1)
+            {
+                if (Approach(1450,0)) GateStage=0;
+            }
+            else if (Approach(0,0))
+            {
+                UE_LOG(LogTemp,Display,TEXT("JC_HUITAI_FORK pillar=1 latch=1 wedge=0"));
+                Stage=14;
+                StageTime=0;
+                TestInput=0;
+            }
+            break;
+        }
+        if (SneakTest && Sluice)
+        {
+            if (!Surface->BypassOpen() || Loc.Z< -175.) { Fail(); return; }
+            if (GateStage==1 && Loc.X>=2200.)
+            {
+                if (!Zhadao::OnPath(Loc.X,Loc.Y,Loc.Z-90.) || !GetCharacterMovement()->IsMovingOnGround())
+                    { Fail(); return; }
+                UE_LOG(LogTemp,Display,TEXT("JC_ZHADAO_CROSS %s goal=%s"),*Loc.ToString(),*Objective());
+                ++GateStage;
+            }
+            if (Approach(3130,610))
+            {
+                if (GateStage!=2 || Loc.Z<235. || !Watch.Foes[2].Mist) { Fail(); return; }
+                GateStage=3;
+                Next();
+            }
+        }
+        else Walk(1450,0);
+        break;
     case 24:
         if (SneakTest && Watch.Foes[2].Mist)
         {
@@ -14395,7 +14673,7 @@ void ACourtHUD::DrawHUD()
     for (int I=0;I<2;++I)
     {
         if (!OnTower || !R->CanSee(I,950,150)) continue;
-        const auto Mark=Project(Court::Guardian[I]+FVector(0,0,222));
+        const auto Mark=Project(R->FocusPoint(I)+FVector(0,0,112));
         if (Mark.Z<=0 || Mark.X<96*S || Mark.X>Canvas->SizeX-96*S) continue;
         const float X=Mark.X/S,Y=FMath::Max(144.f,float(Mark.Y/S)-33);
         const auto& B=R->Bells[I];
@@ -14408,9 +14686,9 @@ void ACourtHUD::DrawHUD()
             const bool Order=R->EchoDashes.IsValid() && !R->Pad.UsingPad;
             const bool Inside=(R->ExposedBells&(1<<I))!=0;
             const int First=FirstThreat(R->Bells,R->ExposedBells);
-            const TCHAR* Label=!Order ? TEXT("钟波") : !Inside ? TEXT("圈外") :
+            const TCHAR* Label=R->Seals[I].Armed ? TEXT("坠渊") : !Order ? TEXT("钟波") : !Inside ? TEXT("圈外") :
                 I!=First ? TEXT("后响") : R->Bells[1-I].Warning>0 && (R->ExposedBells&3)==3 ? TEXT("先响") : TEXT("钟波");
-            const auto Hue=Order && I!=First ? (Inside ? Gold : Faint) : Red;
+            const auto Hue=R->Seals[I].Armed ? Jade : Order && I!=First ? (Inside ? Gold : Faint) : Red;
             Gauge(X-72,Y+32,144,1-B.Warning/1.2f,Hue);
             Box(X-66,Y+44,132,24,Ink);
             Text(FString::Printf(TEXT("%s   %.1f 秒"),Label,FMath::CeilToInt(B.Warning*10)*.1f),X,Y+46,Hue,1.04f,true);
@@ -14662,12 +14940,18 @@ void ACourtHUD::DrawHUD()
                 Lateral>.25 ? TEXT("右侧") : TEXT("前方");
             const float Delay=R->Bells[Urgent].Warning;
             const bool Open=Delay<Resonance::EchoWindow(R->ExtendedEcho);
-            const TCHAR* ActionHint=Guarded ? TEXT("回响中") :
+            const TCHAR* ActionHint=R->Nearby()==ACourtRunner::Action::Wood && R->WoodCandidate()==Urgent ? TEXT("按 E 解开木封，或移出朱环") :
+                Guarded ? TEXT("回响中") :
                 !CanGuard ? TEXT("移出朱环") : Open ? TEXT("现在按右键回响") :
                 TEXT("朱环合拢前按右键回响，或移出圆环");
             Advice=FString::Printf(TEXT("%s钟波   %.1f 秒     ·     %s"),Direction,
                 FMath::CeilToInt(Delay*10)*.1f,ActionHint);
             Accent=Guarded ? Jade : Open ? Red : Gold;
+        }
+        else if (R->Seals[0].Armed || R->Seals[1].Armed)
+        {
+            Advice=TEXT("木封已解  ·  重踏后阵卫坠渊");
+            Accent=Jade;
         }
         else if (R->Quiet)
         {
@@ -14715,7 +14999,7 @@ void ACourtHUD::DrawHUD()
     }
     if (R->Riding)
     {
-        const float Fade=R->Riding>0 ? R->RideTime : 1.45f-R->RideTime;
+        const float Fade=R->Riding>0 ? R->RideTime : JinCi::ReturnLift::Duration-R->RideTime;
         Box(0,0,W,H,FLinearColor(.008,.033,.042,FMath::SmoothStep(.85f,1.45f,Fade)));
     }
     if (!R->SaveFailed && !R->LastMark && !R->Reading && !R->Measuring && !Low)

@@ -20,7 +20,7 @@ touch "$dir/stamp"
     -NoLiveCoding -NoScreenMessages -stdout -FullStdOutLogOutput -ModelContextProtocolPort=8608 \
     '-ini:Engine:[DevOptions.Shaders]:bAllowAsynchronousShaderCompiling=False' \
     '-ini:Engine:[DevOptions.Shaders]:bAllowCompilingThroughWorkers=False' \
-    -RenderOffscreen -windowed -ResX=1600 -ResY=1000 -JinCiPortraits -JinCiLangyingStudy \
+    -RenderOffscreen -windowed -ResX=1600 -ResY=1000 -JinCiPortraits -JinCiOldXisuo -JinCiLangyingStudy \
     ${opts[@]+"${opts[@]}"} -benchmark -fps=30 -seconds=30 >"$dir/study.log" 2>&1
 log="$dir/study.log"
 if grep -E 'JC_FAIL|: Error:|Fatal error:|Failed to compile Material|missing usage flag' "$log"; then exit 1; fi
