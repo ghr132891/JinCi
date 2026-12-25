@@ -21,6 +21,15 @@ int main()
     assert(At(-3300,3500)==Cue::None && At(-2400,-2760)==Cue::None);
     assert(Direction(0,-1,0)==6 && Direction(0,-1,180)==2);
     assert(Direction(1,0,-90)==2 && Direction(1,0,180)==4);
+    for (int speed=485; speed<565; ++speed)
+        assert(Guide(-2260,Centre,992.,speed,0,true,false,true).State==Cue::Back);
+    assert(Guide(-2182,Centre,978.,240.,0,true,true,true).State==Cue::Back);
+    assert(Guide(-2174,Centre,978.,240.,0,false,true,true).State==Cue::Recover);
+    assert(Guide(-2520,Centre,992.,-600.,0,true,false,true).State==Cue::Back);
+    assert(Guide(-2520,Centre,992.,0.,0,true,false,true).State==Cue::Back);
+    assert(Guide(-2600,Centre,992.,0.,0,true,false,true).State==Cue::Run);
+    assert(Guide(-2520,Centre,992.,600.,0,true,false,true).State==Cue::Run);
+    assert(Guide(-2400,Centre,992.,565.,0,true,false,true).State==Cue::Jump);
     int N=0;
     for (int X=-2700;X<=-2210;X+=5)
         for (int V=0;V<=600;V+=5)

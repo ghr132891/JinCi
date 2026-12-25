@@ -9,10 +9,14 @@ namespace JinCi::Guosun
     enum class Cue { None, Align, Run, Slow, Jump, Back, Air, Crossed, Recover };
     struct Advice { Cue State; double X=0,Y=0; };
 
-    inline Advice Guide(double X,double Y,double Z,double VX,double VY,bool Ground,bool Slow)
+    inline Advice Guide(double X,double Y,double Z,double VX,double VY,bool Ground,bool Slow,bool RunUp=false)
     {
         const double DY=Centre-Y;
         if (X< -3775 || X>925 || Y< -4080 || Y> -2850 || Z>1200) return {Cue::None};
+        // A grounded capsule still has one tick on the rolled-off lip.
+        // Do not replace the retreat prompt with a new run at that point.
+        if (RunUp && Ground && X>=Lip-32. && X<=Lip+32. && Z>=970. && Z<984. &&
+            std::abs(DY)<=155.) return {Cue::Back,-1.,0.};
         if (Z<984.)
             return !Ground && X>Lip-80. && X<Far+80. && Z>875. && std::abs(DY)<365. ? Advice{Cue::Recover} : Advice{Cue::None};
         if (!Ground)
@@ -22,8 +26,11 @@ namespace JinCi::Guosun
         // Aim along the plank before building speed. Do not ask for a jump
         // from standstill at the very lip, even when Ctrl has been released.
         if (std::abs(DY)>155.) return {Cue::Align,0.,DY};
+        // Keep backing up past the marker to leave room for acceleration
+        // and a short reaction window before attempting a second jump.
+        if (RunUp && X>=Mark-135. && X<Mark && VX<=0.) return {Cue::Back,-1.,0.};
         if (X>=Mark && VX>=565. && std::abs(DY-VY*1.02)<296. && !Slow) return {Cue::Jump};
-        if (X>=Mark && (VX<485. || Slow || std::abs(DY-VY*1.02)>=296.)) return {Cue::Back,-1.,0.};
+        if (X>=Mark && (VX<(RunUp ? 565. : 485.) || Slow || std::abs(DY-VY*1.02)>=296.)) return {Cue::Back,-1.,0.};
         if (Slow) return {Cue::Slow,1.,0.};
         return {Cue::Run,1.,0.};
     }

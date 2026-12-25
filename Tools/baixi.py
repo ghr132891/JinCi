@@ -13,7 +13,8 @@ sys.path.insert(0,str(root/'Tools'))
 import grove_source as g
 
 flags=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
-langbai='--langbai' in flags
+xizhen=flags==['--xizhen']
+langbai=xizhen or '--langbai' in flags
 shushao=flags==['--shushao']
 zhongbai=shushao or flags==['--zhongbai']
 taibai=flags==['--taibai']
@@ -29,8 +30,8 @@ cezhi='--cezhi' in flags
 west=cezhi or '--west' in flags
 out=root/('Saved/Cengbai/mesh' if cengbai else 'Saved/Yinlin/mesh' if yinlin else 'Saved/Dongbai/mesh' if dongbai else 'Saved/Yunbai/mesh' if yunbai else 'Saved/Cezhi/mesh' if cezhi else 'Saved/Xibai/mesh' if west else 'Saved/Baixi')
 if langbai:
-    assert flags==['--langbai']
-    out=root/'Saved/Langbai/mesh'
+    assert xizhen or flags==['--langbai']
+    out=root/('Saved/Xizhen/mesh' if xizhen else 'Saved/Langbai/mesh')
 if zhongbai:
     out=root/('Saved/Shushao/mesh' if shushao else 'Saved/Zhongbai/mesh')
 if linglan:
@@ -142,6 +143,16 @@ def sprays(live,face,origin,chord,w,n,span,bend,roll,lift,side,rgb,branch,second
     f=chord.normalized()
     tint=V((rand(.94,1.14),rand(1.,1.16),rand(.98,1.20)))
     colour=V([a*b for a,b in zip(rgb,tint)])
+    if xizhen:
+        # Vary whole boughs together. The four secondary shoots below share
+        # the two joints and their wind weights with the tapered spine.
+        pocket=.5+.5*sin(.016*origin.x-.009*origin.y+.008*origin.z)
+        span*=.54+.18*pocket
+        width*=.56+.22*pocket
+        roll+=side*rand(.17,.64)
+        bend+=rand(-.18,.18)
+        lift+=rand(-.09,.07)
+        colour=V((colour.x*(.76+.33*pocket),colour.y*(.82+.25*pocket),colour.z*(1.12-.11*pocket)))
     narrow=span*rand(.52,.69)
     twist=roll+side*rand(.18,.54)
     for t,u,v,half in [(0.,.5,.014,.24),(.33,.488,.34,.50),(.64,.476,.62,.40),(1.,.462,.94,.18)]:
@@ -180,6 +191,12 @@ def sprays(live,face,origin,chord,w,n,span,bend,roll,lift,side,rgb,branch,second
     high=(f*.73+w*rand(-.47,.47)-n*rand(.43,.87)).normalized()
     fork(7,high,length*rand(.29,.45),span*rand(.18,.31),rand(-1.4,1.4))
 
+    if xizhen:
+        # Stagger left/right whorls and pitch out of the old fan plane.
+        for joint,reach in ((4,.53),(7,.34)):
+            for hand in (-1.,1.):
+                twig=(f*rand(.54,1.)+w*hand*rand(.45,1.02)+n*rand(-.89,.79)).normalized()
+                fork(joint,twig,length*reach*rand(.72,1.19),span*rand(.15,.34),hand*rand(.47,1.39))
     if taibai:
         for hand in (-1.,1.):
             spur=(f*.78+w*hand*.76+n*rand(-.45,.47)).normalized()
@@ -338,6 +355,7 @@ for key,pieces in sorted(g.groups.items()):
         continue
     if langbai or zhongbai:
         if zhongbai and key!='Court_1_1': continue
+        if xizhen and key!='Court_0_0': continue
         if langbai and key not in ('Court_0_0','Court_1_0'): continue
         # Coordinates here are still Blender Y, positive on the south bank.
         live=Mesh()
@@ -362,15 +380,18 @@ for key,pieces in sorted(g.groups.items()):
                 sprout(live,None,face,layered=front,compact=not front)
                 folds+=int(front)
                 short+=int(not front)
-        name=('SM_Shushao_' if shushao else 'SM_Zhongbai_' if zhongbai else 'SM_Langbai_')+key[6:]
+        name=('SM_Xizhen_' if xizhen else 'SM_Shushao_' if shushao else 'SM_Zhongbai_' if zhongbai else 'SM_Langbai_')+key[6:]
         triangles=live.export(name,False)
         assert trees==(7 if zhongbai else 4 if key=='Court_0_0' else 8) and folds+short==384*trees
-        assert triangles==trees*1970+24*folds+10*short and triangles<7346*trees
+        assert triangles==trees*1970+(40 if xizhen else 24)*folds+10*short
+        assert triangles<(7700 if xizhen else 7346)*trees
+        if xizhen:
+            assert folds==239 and triangles==30410
         v=np.asarray(live.verts)*(1,-1,1)
         assert np.isfinite(v).all() and np.isfinite(live.colors).all()
         manifest[name]=dict(trees=trees,folded=folds,compact=short,triangles=triangles,
                             slots=['Bark','Spray'],bounds=[v.min(0).tolist(),v.max(0).tolist()])
-        print('JC_SHUSHAO_BAKE' if shushao else 'JC_ZHONGBAI_BAKE' if zhongbai else 'JC_LANGBAI_BAKE',name,manifest[name],flush=True)
+        print('JC_XIZHEN_BAKE' if xizhen else 'JC_SHUSHAO_BAKE' if shushao else 'JC_ZHONGBAI_BAKE' if zhongbai else 'JC_LANGBAI_BAKE',name,manifest[name],flush=True)
         continue
     if yunbai or dongbai:
         if key in (('Ridge_E0','Ridge_E1') if dongbai else ('West_0','West_1')):
@@ -442,6 +463,6 @@ if linglan or taibai or lingcui:
     assert len(manifest)==(2 if linglan else 1)
     (out/'parts.json').write_text(json.dumps(manifest,indent=2)+'\n')
 else:
-    assert len(manifest)==(1 if zhongbai else 4 if yinlin else 2 if langbai or dongbai or yunbai or cezhi else 6)
-    assert sum(x['trees'] for x in manifest.values())==(7 if zhongbai else 12 if langbai else 63 if dongbai else 18 if yunbai else 8 if cezhi else 33 if west else 71)
+    assert len(manifest)==(1 if xizhen or zhongbai else 4 if yinlin else 2 if langbai or dongbai or yunbai or cezhi else 6)
+    assert sum(x['trees'] for x in manifest.values())==(4 if xizhen else 7 if zhongbai else 12 if langbai else 63 if dongbai else 18 if yunbai else 8 if cezhi else 33 if west else 71)
     (out/('parts.json' if zhongbai or langbai or dongbai or yunbai or west else 'tiles.json')).write_text(json.dumps(manifest,indent=2)+'\n')

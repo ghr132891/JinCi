@@ -324,6 +324,13 @@ void ACourtRunner::BeginPlay()
                 SouthGrove[0]=SouthGrove[1]=nullptr;
                 break;
             }
+            if (!I && JinCiGarden::Variant().Xizhen)
+            {
+                auto* Near=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Xizhen/SM_Xizhen_0_0"),nullptr,LOAD_NoWarn);
+                if (Near && Near->GetMaterialIndex(TEXT("Bark"))==0 && Near->GetMaterialIndex(TEXT("Spray"))==1 &&
+                    Near->GetMaterial(0)==Piece->GetMaterial(0) && Near->GetMaterial(1)==Piece->GetMaterial(1))
+                    Piece=Near;
+            }
             SouthGrove[I]=Piece;
         }
     }
@@ -1311,8 +1318,17 @@ void ACourtRunner::BeginPlay()
                                         {
                                             if (JinCiGarden::Variant().Anbo)
                                             {
-                                                Calm=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Anbo/M_YingboPool.M_YingboPool"),nullptr,LOAD_NoWarn);
-                                                Wake=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Anbo/M_YingboWake.M_YingboWake"),nullptr,LOAD_NoWarn);
+                                                if (JinCiGarden::Variant().Biwen)
+                                                {
+                                                    Calm=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Biwen/M_YingboPool.M_YingboPool"),nullptr,LOAD_NoWarn);
+                                                    Wake=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Biwen/M_YingboWake.M_YingboWake"),nullptr,LOAD_NoWarn);
+                                                    UE_LOG(LogTemp,Display,TEXT("JC_BIWEN pair=%d"),int(Calm && Wake));
+                                                }
+                                                if (!Calm || !Wake)
+                                                {
+                                                    Calm=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Anbo/M_YingboPool.M_YingboPool"),nullptr,LOAD_NoWarn);
+                                                    Wake=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Anbo/M_YingboWake.M_YingboWake"),nullptr,LOAD_NoWarn);
+                                                }
                                                 UE_LOG(LogTemp,Display,TEXT("JC_ANBO pair=%d"),int(Calm && Wake));
                                             }
                                             if (!Calm || !Wake)
@@ -2977,6 +2993,8 @@ FString ACourtRunner::Prompt(bool* CanUnbind) const
                         JinCiGarden::Variant().Donggen,JinCiGarden::Variant().Beipu);
                 if (Cue.Side<0 && JinCiGarden::Variant().Xidun)
                     Cue=Xiyin::WestLip(P.X,P.Y,P.Z,V.X,Yaw);
+                if (Cue.Side<0 && JinCiGarden::Variant().Biwen && Progress.Phase==PondPhase::Flooded)
+                    Cue=Xiyin::StairLip(P.X,P.Y,P.Z,V.X,Yaw);
                 if (Cue.Side>=0)
                     return Cue.Retreat ? RetreatKey(Cue.Side) :
                         FString::Printf(TEXT("%s深水  ·  入水后 3 秒内离开"),Bearing[Cue.Side]);
@@ -3338,15 +3356,16 @@ void ACourtRunner::GuosunRoute(float Dt)
     // Real E launch, landing, strafe, run, jump and E switch. The second run
     // deliberately walks off the lip and recovers with the normal R binding.
     const int Frame=TestInput++;
-    const int Shot=Frame<390 ? 0 : Frame<540 ? 1 : 2;
-    const int Step=Frame-(Shot==0 ? 0 : Shot==1 ? 390 : 540);
+    static const bool Repeat=FParse::Param(FCommandLine::Get(),TEXT("JinCiXizhenStudy"));
+    const int Shot=Frame<390 ? 0 : Frame<540 ? 1 : Frame<780 ? 2 : 3;
+    const int Step=Frame-(Shot==0 ? 0 : Shot==1 ? 390 : Shot==2 ? 540 : 780);
     static const bool Timing=FParse::Param(FCommandLine::Get(),TEXT("JinCiGuosunTiming"));
     static const bool Straight=FParse::Param(FCommandLine::Get(),TEXT("JinCiLangbaiStudy"));
     static const bool Drift=FParse::Param(FCommandLine::Get(),TEXT("JinCiLangbaiDrift"));
     auto* PC=CastChecked<APlayerController>(Controller);
-    if (Frame>=780)
+    if (Frame>=(Repeat ? 1110 : 780))
     {
-        UE_LOG(LogTemp,Display,TEXT("JC_GUOSUN_END steps=780"));
+        UE_LOG(LogTemp,Display,TEXT("JC_GUOSUN_END steps=%d"),Frame);
         FPlatformMisc::RequestExit(false);
         return;
     }
@@ -3391,13 +3410,33 @@ void ACourtRunner::GuosunRoute(float Dt)
         TapKey(EKeys::W,36,188);
         TapKey(EKeys::R,217,218);
     }
+    if (Shot==3)
+    {
+        // Approach too slowly, back up for a run and jump without a reset.
+        TapKey(EKeys::LeftControl,31,161);
+        TapKey(EKeys::W,36,153);
+        TapKey(EKeys::S,167,187);
+        TapKey(EKeys::W,210,294);
+        TapKey(EKeys::SpaceBar,233,239);
+    }
     if (Step<30) return;
     const auto P=GetActorLocation(),Eye=PC->PlayerCameraManager->GetCameraLocation();
     const auto V=GetVelocity();
     UE_LOG(LogTemp,Display,TEXT("JC_GUOSUN_RUN shot=%d step=%d p=%.2f,%.2f,%.2f eye=%.2f,%.2f,%.2f v=%.2f,%.2f,%.2f floor=%d gust=%d quiet=%d phase=%d trim=%d goal=%s hint=%s"),
         Shot,Step,P.X,P.Y,P.Z,Eye.X,Eye.Y,Eye.Z,V.X,V.Y,V.Z,int(GetCharacterMovement()->IsMovingOnGround()),
         int(InGust),int(Quiet),int(Progress.Phase),int(JumpTrim.IsValid() && JumpTrim->IsVisible()),*Objective(),*Prompt());
-    if (!Timing && Step%2==0)
+    if (Repeat)
+    {
+        const bool Save=Shot==0 ? Step==72 || Step==108 || Step==148 || Step==178 ||
+            Step==200 || Step==215 || Step==238 || Step==340 || Step==360 :
+            Shot==1 ? Step==32 || Step==76 || Step==120 || Step==148 :
+            Shot==2 ? Step==178 || Step==188 || Step==220 :
+            Step==155 || Step==181 || Step==201 || Step==231 || Step==248 || Step==281;
+        if (Save && !Timing)
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                FString::Printf(TEXT("Guosun/Xizhen_%d_%03d.png"),Shot,Step),false,false);
+    }
+    else if (!Timing && Step%2==0)
     {
         const int I=(Shot==0 ? 0 : Shot==1 ? 180 : 240)+(Step-30)/2;
         FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
@@ -3411,7 +3450,8 @@ FString ACourtRunner::RoofGoal() const
     using namespace JinCi::Guosun;
     if (MissedGap) return TEXT("失足  ·  按 R 回献殿再乘风");
     const auto P=GetActorLocation(),V=GetVelocity();
-    const auto G=Guide(P.X,P.Y,P.Z,V.X,V.Y,GetCharacterMovement()->IsMovingOnGround(),Quiet);
+    const auto G=Guide(P.X,P.Y,P.Z,V.X,V.Y,GetCharacterMovement()->IsMovingOnGround(),Quiet,
+        JinCiGarden::Variant().Xizhen);
     if (G.State==Guosun::Cue::None) return {};
     const double Yaw=Controller->GetControlRotation().Yaw;
     static const TCHAR* Keys[]={TEXT("W"),TEXT("W+D"),TEXT("D"),TEXT("S+D"),
@@ -4867,6 +4907,84 @@ void ACourtRunner::GuitingRoute(float Dt)
                 FString::Printf(TEXT("Guiting/Shouyan_%03d.png"),T),false,false);
         return;
     }
+    // Approach each stair return on foot. Turn the camera through a
+    // quarter turn at the edge, then use the indicated lateral key.
+    // Replay the north approach with a release three ticks after clearing
+    // the lip, then follow the bank to the dial without teleporting.
+    const bool NorthRun=AnboStudy && Raw>=14125 && Raw<14475 &&
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiShupuStudy"));
+    if (NorthRun || (AnboStudy && Raw>=13695 && Raw<13975 &&
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiBiwenStudy"))))
+    {
+        const int N=Raw-13695,T=NorthRun ? Raw-14125 : N%140;
+        const int Sign=N<140 ? -1 : 1;
+        auto* View=CastChecked<APlayerController>(Controller);
+        if (!T)
+        {
+            ReturnToStart(true);
+            Sync();
+            SetActorLocationAndRotation({-3500.,Sign*560.,245.},FRotator::ZeroRotator,
+                false,nullptr,ETeleportType::TeleportPhysics);
+            GetCharacterMovement()->StopMovementImmediately();
+            View->SetViewTarget(this);
+            if (auto* HUD=View->GetHUD()) HUD->bShowHUD=true;
+        }
+        const double Angle=Sign*FMath::Clamp(3.*(T-52),0.,90.);
+        if (!NorthRun || T<218) View->SetControlRotation(FRotator(-31.,Angle,0.));
+        if (T && !InGust) Controls(*View,Dt);
+        auto Key=[&](FKey K,int From,int Until)
+        {
+            if (T==From || T==Until)
+                View->InputKey(FInputKeyEventArgs::CreateSimulated(K,T==From ? IE_Pressed : IE_Released,T==From ? 1.f : 0.f));
+        };
+        Key(EKeys::W,15,38);
+        Key(Sign<0 ? EKeys::A : EKeys::D,92,NorthRun ? 108 : 116);
+        const auto P=GetActorLocation();
+        if (NorthRun)
+        {
+            Key(EKeys::S,128,202);
+            Key(EKeys::E,218,219);
+            UE_LOG(LogTemp,Display,TEXT("JC_SHUPU_RUN step=%d x=%.2f y=%.2f z=%.2f wet=%.2f floor=%d lift=%d gust=%d hint=[%s] goal=[%s]"),
+                T,P.X,P.Y,P.Z,Wet,int(GetCharacterMovement()->IsMovingOnGround()),
+                int(Nearby()==Action::Lift),int(InGust),*Prompt(),*Objective());
+            if (T==107 || T==118 || T==154 || T==183 || T==211 || T==258 || T==344)
+                FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                    FString::Printf(TEXT("Guiting/Shupu_%03d.png"),T),false,false);
+            return;
+        }
+        UE_LOG(LogTemp,Display,TEXT("JC_BIWEN_WALK step=%d x=%.2f y=%.2f z=%.2f yaw=%.1f warn=%d wet=%.2f floor=%d gust=%d wave=%d hint=[%s] goal=[%s]"),
+            N,P.X,P.Y,P.Z,Angle,int(WaterContact.Warning),Wet,
+            int(GetCharacterMovement()->IsMovingOnGround()),int(InGust),int(WaterContact.Active()),*Prompt(),*Objective());
+        if (T==30 || T==46 || T==67 || T==89 || T==99 || T==112)
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                FString::Printf(TEXT("Guiting/Biwen_%03d.png"),N),false,false);
+        return;
+    }
+    // The opposite wall has the mirrored joint offset. Use a stationary
+    // camera for the whole north drawdown, including the dry reference.
+    if (AnboStudy && Raw>=13975 && Raw<14125 &&
+        FParse::Param(FCommandLine::Get(),TEXT("JinCiBiwenStudy")))
+    {
+        const int T=Raw-13975;
+        if (!T)
+        {
+            ReturnToStart(true);
+            Apply(Progress,PondAction::SouthMechanism);
+            Sync();
+            ArtCamera({-2710.,213.,206.},{-3008.,465.,111.},56.);
+        }
+        if (T==30)
+        {
+            Apply(Progress,PondAction::NorthWinch);
+            Sync();
+        }
+        UE_LOG(LogTemp,Display,TEXT("JC_BIWEN_DRAIN step=%d tide=%.3f phase=%d"),
+            T,FPondWake::Surface(Drain/Court::Duration),int(Progress.Phase));
+        if (T==29 || T==44 || T==145)
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+                FString::Printf(TEXT("Guiting/Biwen_%03d.png"),T+280),false,false);
+        return;
+    }
     if (EastProfile && Raw>=7940 && Raw<7980) return;
     if (NorthProfile && Raw>=8940 && Raw<8980) return;
     if (F>=End)
@@ -5782,6 +5900,14 @@ FString ACourtRunner::Objective() const
                     !WaterContact.Wading && !Shoes.Returning && Wet<=0)
                 {
                     const auto V=GetVelocity();
+                    // While the lip prompt is active, avoid suggesting a
+                    // different movement key in the route objective.
+                    if (JinCiGarden::Variant().Biwen && Progress.Phase==PondPhase::Flooded &&
+                        Xiyin::StairLip(P.X,P.Y,P.Z,V.X,Yaw).Side>=0 && Nearby()==Action::None)
+                        return TEXT("先退回石道，再沿岸找风盘");
+                    if (JinCiGarden::Variant().Shupu && Progress.Phase==PondPhase::Flooded &&
+                        Xiyin::BrakeAtNorthStair(P.X,P.Y,P.Z,V.X,V.Y) && Nearby()==Action::None)
+                        return TEXT("已离开水边  ·  松开移动键");
                     if (JinCiGarden::Variant().Fengzuo && SilkGuide.IsValid())
                     {
                         const int Side=Xiyin::SideLift(P.X-Court::Wind.X,P.Y-Court::Wind.Y,P.Z,Yaw,

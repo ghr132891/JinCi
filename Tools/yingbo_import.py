@@ -13,7 +13,8 @@ import yihe_water
 import yingbo
 
 args = u.SystemLibrary.get_command_line().lower().split()
-edge = '-jincianboapply' in args or '-jincianbocheck' in args
+returns = '-jincibiwenapply' in args or '-jincibiwencheck' in args
+edge = returns or '-jincianboapply' in args or '-jincianbocheck' in args
 western = edge or '-jincixiyiapply' in args or '-jincixiyicheck' in args
 south = western or '-jincinanlanapply' in args or '-jincinanlancheck' in args
 gallery = south or '-jincilangyiapply' in args or '-jincilangyicheck' in args
@@ -47,6 +48,10 @@ if edge:
     import anbo
     folder = '/Game/Anbo'
     apply = '-jincianboapply' in args
+if returns:
+    import biwen
+    folder = '/Game/Biwen'
+    apply = '-jincibiwenapply' in args
 for label,base in [('YingboPool',prior.idle),('YingboWake',prior.wake)]:
     tide=yingbo.water(xilan.finish(base))
     if stone:
@@ -61,12 +66,14 @@ for label,base in [('YingboPool',prior.idle),('YingboWake',prior.wake)]:
         tide=xiyi.finish(tide)
     if edge:
         tide=anbo.finish(tide)
+    if returns:
+        tide=biwen.finish(tide)
     tide.wash_inputs=inputs
     water=yihe_water.make_water(apply,folder=folder,name=label,tide=tide,shore=shore)
     assert water.get_path_name()==f'{folder}/M_{label}.M_{label}'
     nodes=g.mel.get_material_expressions(water)
     code=[n.get_editor_property('code') for n in nodes if isinstance(n,u.MaterialExpressionCustom)]
-    for source in (tide.backwash,tide.shell,tide.slope,tide.rim,tide.diffuse,tide.arcade):
+    for source in (tide.extent,tide.backwash,tide.shell,tide.slope,tide.rim,tide.diffuse,tide.arcade):
         assert sum(source in text for text in code)==1,label
     events={str(n.get_editor_property('parameter_name')) for n in nodes
             if isinstance(n,u.MaterialExpressionVectorParameter)}
@@ -74,7 +81,9 @@ for label,base in [('YingboPool',prior.idle),('YingboWake',prior.wake)]:
     for pin in ('NORMAL','ROUGHNESS','EMISSIVE_COLOR','BASE_COLOR'):
         assert g.mel.get_material_property_input_node(water,getattr(u.MaterialProperty,'MP_'+pin)),pin
     u.log(f'JC_YINGBO_ASSET mat={label} events={len(events)} textures=5')
-if edge:
+if returns:
+    u.log(f'JC_BIWEN_OK shore={shore} apply={int(apply)} ready=2')
+elif edge:
     u.log(f'JC_ANBO_OK shore={shore} apply={int(apply)} ready=2')
 elif western:
     u.log(f'JC_XIYI_OK shore={shore} apply={int(apply)} ready=2')

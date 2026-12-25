@@ -22,12 +22,17 @@ def route(base,name,timing=False,*,langbai=False,record_drift=False):
     require(('-JinCiOldGuosun' in text)!=new and
             ('-JinCiGuosunTiming' in text)==(timing or (not record_drift and name in ('keys','legacy','drift'))),'variant')
     require(('-JinCiLangbaiStudy' in text)==langbai,'wrong study')
+    fine='-JinCiXizhenStudy' in text
+    if fine:
+        require(langbai and ('-JinCiOldXizhen' in text)==(not changed),'wrong near grove control')
+        first='Xizhen' if changed else 'Langbai'
+        require(text.count(f'JC_LANGBAI mesh=SM_{first}_0_0 ')==1,'near crown fallback')
     if langbai:
         require(('-JinCiLangbaiDrift' in text)==(name in ('legacy','drift')) and
                 ('-JinCiOldLangbai' in text.split())==legacy and
-                ('-JinCiOldLangbaiTrees' in text)==(not changed and not legacy),'wind or grove variant')
+                ('-JinCiOldLangbaiTrees' in text)==(not changed and not legacy and not fine),'wind or grove variant')
         inspect_west(name,text,cezhi=True)
-        require(('JC_LANGBAI mesh=' in text)==changed,'crown replacement')
+        require(('JC_LANGBAI mesh=' in text)==(changed or fine),'crown replacement')
     require(('JC_GUOSUN material=M_Fengsui leaves=81 tris=26016 collision=0' in text)==new,'mesh')
     require(text.count('JC_FENGSUI_USE upper=0 seconds=2.25 signs=2')==1,'flight')
     events=RUN.findall(text)
@@ -84,7 +89,7 @@ def route(base,name,timing=False,*,langbai=False,record_drift=False):
                         and all('按 R' in goal(i) for i in range(179,218))
                         and '按 R' not in goal(220),'missed jump recovery')
     if not timing:
-        require('JC_GUOSUN_END steps=780' in text,'incomplete')
+        require(f'JC_GUOSUN_END steps={1110 if fine else 780}' in text,'incomplete')
     return runs,text
 
 

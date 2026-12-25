@@ -64,6 +64,23 @@ class Tingzhao(unittest.TestCase):
                 for event in (b'Landing', b'StrideA', b'StrideB', b'StrideC'):
                     self.assertEqual(b'float4 strike='+event+b';' in mat, kind == 'Wake')
 
+    def test_west_stair_reflection(self):
+        import biwen
+        bind=(ROOT/'Source/JinCi/Court.cpp').read_text()
+        self.assertIn('+DirectoriesToAlwaysCook=(Path="/Game/Biwen")',
+                      (ROOT/'Config/DefaultGame.ini').read_text().splitlines())
+        for kind in ('Pool','Wake'):
+            name='M_Yingbo'+kind
+            self.assertLess(bind.index(f'/Game/Biwen/{name}.{name}'),
+                            bind.index(f'/Game/Anbo/{name}.{name}'))
+            mat=(ROOT/'Content/Biwen'/(name+'.uasset')).read_bytes()
+            for text in (biwen.extent,biwen.ashlar,biwen.slope,biwen.rim):
+                self.assertEqual(mat.count(text.encode()),1)
+            for token in (b'T_PuzhaoShore',b'T_XilanAshlar',b'T_Spring_N',b'T_YiheContact',b'T_Court'):
+                self.assertIn(token,mat)
+            for event in (b'Landing',b'StrideA',b'StrideB',b'StrideC'):
+                self.assertEqual(b'float4 strike='+event+b';' in mat,kind=='Wake')
+
     def test_nanlan_assets(self):
         import langyi, nanlan
         config = (ROOT/'Config/DefaultGame.ini').read_text().splitlines()

@@ -10,7 +10,9 @@ from mesh_io import sculpture_manifest,check_sculpture
 flags=set(u.SystemLibrary.get_command_line().lower().split())
 shoots=bool({'-jincishushaoapply','-jincishushaocheck'} & flags)
 north=shoots or bool({'-jincizhongbaiapply','-jincizhongbaicheck'} & flags)
-series='Shushao' if shoots else 'Zhongbai' if north else 'Langbai'
+xizhen=bool({'-jincixizhenapply','-jincixizhencheck'} & flags)
+assert not (xizhen and north)
+series='Xizhen' if xizhen else 'Shushao' if shoots else 'Zhongbai' if north else 'Langbai'
 apply=f'-jinci{series.lower()}apply' in flags
 src=root/'Saved'/series/'mesh'
 folder='/Game/'+series
@@ -18,6 +20,10 @@ names=[series+'_1_1'] if north else ['Langbai_0_0','Langbai_1_0']
 old_paths=['/Game/Zhongbai/SM_Zhongbai_1_1'] if shoots else ['/Game/Baixi/SM_Baixi_1_1'] if north else ['/Game/Xibai/SM_Xibai_0_0_2','/Game/Baixi/SM_Baixi_1_0']
 counts=[49686] if north else [26586,52010]
 old_counts=[49686] if shoots else [51422] if north else [29384,58768]
+if xizhen:
+    names=['Xizhen_0_0']
+    old_paths=['/Game/Langbai/SM_Langbai_0_0']
+    counts,old_counts=[30410],[26586]
 info=sculpture_manifest(src,folder,names,apply)
 mats={'Bark':u.load_asset('/Game/Detail/Materials/M_Bark'),
       'Spray':u.load_asset('/Game/Baixi/M_BaixiTips')}
@@ -37,4 +43,4 @@ for i,name in enumerate(names):
         assert not hull.get_editor_property(key)
     box=tree.get_bounding_box()
     assert box.min.z>110 and (box.min.y>3700 if north else box.max.y< -3700)
-u.log(f'JC_{series.upper()}_OK apply={int(apply)} sectors={len(names)} trees={7 if north else 12} triangles={sum(counts)} collision=0')
+u.log(f'JC_{series.upper()}_OK apply={int(apply)} sectors={len(names)} trees={4 if xizhen else 7 if north else 12} triangles={sum(counts)} collision=0')

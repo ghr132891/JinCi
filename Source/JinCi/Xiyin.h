@@ -57,6 +57,25 @@ namespace JinCi::Xiyin
         return {Guosun::Direction(1.,0.,Yaw),VX>=60. || (X>=-3120. && VX>=-.01)};
     }
 
+    // The high-water edge beside either west stair return. Exclude the
+    // tread opening and the approach to the lower wind dial.
+    inline CornerWarning StairLip(double X,double Y,double Z,double VX,double Yaw)
+    {
+        if (std::abs(Y)<480. || std::abs(Y)>660. || X<=-3250. || X> -2950. ||
+            Z<210. || Z>310.) return {};
+        // Once retreat starts, keep the bearing until the warning clears.
+        const bool Key=X>=-3210. && (VX>=60. || (X>=-3120. && VX>=-.01));
+        return {Guosun::Direction(1.,0.,Yaw),Key};
+    }
+
+    // A fast strafe crosses the 80 cm north approach in four input ticks.
+    // Ask for release before selecting the next leg, including an overshoot.
+    inline bool BrakeAtNorthStair(double X,double Y,double Z,double VX,double VY)
+    {
+        return X<=-3250. && X>=-3530. && Y>=480. && Y<=660. &&
+            Z>=210. && Z<=310. && VX< -60. && std::abs(VY)<60.;
+    }
+
     // The drained pond has a drop here. Turn away from the wall until
     // the capsule is clear of the coping. Exclude corners and the west steps.
     inline int DryWestEdge(double X,double Y,double Z,double Yaw)

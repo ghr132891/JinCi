@@ -18,6 +18,15 @@
 | 莲摇 浮叶漂移 动态浮叶 叶片晃动 接触阴影 浮叶阴影 | 查南院浮叶运动、波相与接触阴影同步 | `Art/Surfaces.md#1.193 莲摇 · 浮叶与接触阴影` `Tools/lianyao_wave.py` `Tools/lianyao_import.py` | 内部 |
 | 睡莲 花苞 水线 莲隙 | 检查花茎、睡莲与水面的相交 | `Art/Surfaces.md#1.188 莲隙 · 南院睡莲水线` `Tools/lianxi_import.py` `Prep/UE59/test_lianxi.py` | 内部 |
 | 植被 植被层次 草叶 蒲草 花草 量泉池 | 分辨程序植被轮廓、密度和近景细节 | `Art/GardenLife.md#1.189 蒲纹 · 量泉池边的蒲草` `Source/JinCi/GardenLife.cpp` `Prep/UE59/test_garden.py` | 内部 |
+| 细针 南廊西段柏枝 近廊侧梢 | 核对西段四株近枝分叉、叶束固定点与材质槽 | `Art/GardenLife.md#1.361 细针 · 南廊西段柏枝与断口再起跳` `Tools/baixi.py` `Tools/langbai_fbx.py` | 内部 |
+| 细针导入 细针资产 | 导入并核对 30,410 个三角面的柏枝模型和装配 | `Tools/langbai_import.py` `Content/Xizhen/SM_Xizhen_0_0.uasset` `Source/JinCi/Court.cpp` | 内部 |
+| 细针复测 断口再起跳 铜羽后退 | 乘风和跳跃实机对照，核对慢走退回后重新助跑 | `Tools/xizhen_check.py` `Tools/guosun_study.sh` `Source/JinCi/Guosun.h` | 内部 |
+| 疏蒲 西阶蒲叶 叶片弯垂 | 查看鱼沼西阶南北侧的折叶、弯垂、叶龄和风动 | `Art/Surfaces.md#1.360 疏蒲 · 西阶蒲叶与北侧乘风` `Source/JinCi/GardenLife.cpp` | 内部 |
+| 疏蒲天空光 乘风长帧 飞行帧耗 | 固定植被，对比两种庭院天空光、编译状态和飞行窗口渲染开销 | `Tools/guiting_study.sh` `Tools/shupu_check.py` `Source/JinCi/GateSky.cpp` | 内部 |
+| 疏蒲复测 北侧松键 从北岸乘风 | 检查松键、停步、沿岸倒行、风盘与南廊落点 | `Tools/shupu_check.py` `Source/JinCi/Xiyin.h` `Prep/UE59/test_xiyin.cpp` | 内部 |
+| 壁纹 西阶水线倒影 岸石反射 | 核对静水与脚步波纹的反射面、压顶石高度及石缝 | `Art/Surfaces.md#1.359 壁纹 · 西阶水线倒影和临水退离` `Tools/biwen.py` `Tools/yingbo_import.py` | 内部 |
+| 壁纹复测 西阶临水退离 | 键鼠靠岸、左右转身、斜向提示和退水对照 | `Tools/biwen_check.py` `Source/JinCi/Xiyin.h` `Prep/UE59/test_xiyin.cpp` | 内部 |
+| 壁纹资源 西阶水线材质 | 核对静水及四路脚步事件资源 | `Content/Biwen/M_YingboPool.uasset` `Content/Biwen/M_YingboWake.uasset` `Prep/UE59/test_tingzhao.py` | 内部 |
 | 收沿 西阶岸石 西阶支撑 | 核对西阶两侧的压顶石、内衬和靠近风盘的引导 | `Art/Surfaces.md#1.358 收沿 · 西阶岸石与再次乘风` `Tools/shouyan.py` `Content/Shouyan/SM_ShouyanStone.uasset` | 内部 |
 | 收沿复测 风盘再次乘风 | 按 S 离开后按 W 返回，再次乘风和绞盘退水对照 | `Tools/shouyan_check.py` `Source/JinCi/Xiyin.h` `Prep/UE59/test_xiyin.cpp` | 内部 |
 | 让风 风盘飘带遮挡 | 对照临水转身时角色头肩与飘带的位置、原材质和近景遮罩 | `Art/Detail.md#1.357 让风 · 风盘飘带与临水视线` `Tools/rangfeng_import.py` `Source/JinCi/Fengsui.cpp` | 内部 |

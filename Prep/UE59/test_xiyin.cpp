@@ -5,6 +5,20 @@
 int main()
 {
     using namespace JinCi::Xiyin;
+    for (double x : {-3250.,-3305.,-3345.,-3385.,-3520.})
+    {
+        assert(BrakeAtNorthStair(x,560.,242.,-600.,0.));
+        assert(!BrakeAtNorthStair(x,560.,242.,0.,0.));
+        assert(!BrakeAtNorthStair(x,560.,242.,-600.,90.));
+        assert(!BrakeAtNorthStair(x,560.,242.,600.,0.));
+        assert(!BrakeAtNorthStair(x,-560.,242.,-600.,0.));
+        assert(!BrakeAtNorthStair(x,421.,242.,-600.,0.));
+        assert(!BrakeAtNorthStair(x,560.,992.,-600.,0.));
+    }
+    assert(!BrakeAtNorthStair(-3249.,560.,242.,-600.,0.));
+    assert(!BrakeAtNorthStair(-3531.,560.,242.,-600.,0.));
+    assert(Guide(-3360.,560.,242.,90.,true,true).State==Leg::Follow);
+    assert(Guide(-3360.,560.,242.,90.,true,true).Key==4);
     for(int yaw=-180;yaw<180;++yaw)
         for(double x : {-2900.,-2756.5,-900.})
             for(double y : {2950.,2992.5,3080.})
@@ -174,6 +188,21 @@ int main()
         for (int yaw=-180;yaw<180;++yaw)
         {
             const auto side=JinCi::Guosun::Direction(1,0,yaw);
+            const auto stair=StairLip(-3070.,sign*560.,242.,0.,yaw);
+            assert(stair.Retreat && stair.Side==side);
+            assert(StairLip(-3210.,sign*480.,242.,60.,yaw).Side==side);
+            assert(StairLip(-3120.,sign*660.,210.,0.,yaw).Side==side);
+            for (double x : {-3070.,-3121.,-3211.,-3249.})
+            {
+                const auto moving=StairLip(x,sign*560.,242.,-25.,yaw);
+                assert(moving.Side==side && !moving.Retreat);
+            }
+            assert(!StairLip(-3121.,sign*560.,242.,0.,yaw).Retreat);
+            assert(StairLip(-3250.,sign*560.,242.,0.,yaw).Side==-1);
+            assert(StairLip(-2949.,sign*560.,242.,0.,yaw).Side==-1);
+            assert(StairLip(-3070.,sign*479.,242.,20.,yaw).Side==-1);
+            assert(StairLip(-3070.,sign*661.,242.,20.,yaw).Side==-1);
+            assert(StairLip(-3070.,sign*560.,190.,20.,yaw).Side==-1);
             const auto lip=WestLip(-2992.5,sign*2756,241,0,yaw);
             assert(lip.Side==side && lip.Retreat);
             assert(WestReturn(-2992.5,sign*2756,241,0,yaw)==(side+4)%8);

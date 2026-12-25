@@ -2330,7 +2330,7 @@ namespace JinCiGarden
 
         // Tapered, keeled leaves for the large basal fans. Preserve the tip
         // and planting seed. Distribute the turn across six rolled sections.
-        void Sedge(FVector P,FVector D,double W,double Arch,FLinearColor C,int32 Rows=6,bool Ribbed=false,double Neck=0.)
+        void Sedge(FVector P,FVector D,double W,double Arch,FLinearColor C,int32 Rows=6,bool Ribbed=false,double Neck=0.,double Roll=0.)
         {
             auto& Out=Layer[Ground];
             const FVector S=Side(D).GetSafeNormal();
@@ -2352,15 +2352,18 @@ namespace JinCiGarden
                 const FVector A=D+Bend*(2.8-.8*T-7.2*T*T);
                 const FVector Mid=P+D*T+Bend*(Sweep*(.7+.6*T));
                 const FVector N=FVector::CrossProduct(A,S).GetSafeNormal();
-                const FVector X=(S+N*(Twist*(1.23*T-.34))).GetSafeNormal();
+                // A folded sedge opens above the socket, then twists under its own weight.
+                const double Curl=Roll*T*T;
+                const FVector X=(S+N*(Twist*(1.23*T-.34)+Curl)).GetSafeNormal();
                 const FVector Face=FVector::CrossProduct(A,X).GetSafeNormal();
                 const double Half=Neck>0. && I==1 ? .18 : W*(.68+.08*Twist)*(1.-T)*(.71+2.63*T);
                 const float Light=float(.57+.59*T);
+                const double Fold=FMath::Abs(Roll)*Sweep*(1.-T);
                 for (int32 J=-1;J<=1;++J)
                 {
-                    const FVector Normal=(Face+X*(J*.29)+Up*.18).GetSafeNormal();
+                    const FVector Normal=(Face+X*(J*(.29+.56*Fold))+Up*.18).GetSafeNormal();
                     const FVector Tangent=FVector::VectorPlaneProject(X,Normal).GetSafeNormal();
-                    const FVector Q=Mid+Half*(X*J+Face*(J ? 0. : .25-.13*T));
+                    const FVector Q=Mid+Half*(X*J+Face*(J ? 0. : .25-.13*T+.43*Fold));
                     Out.Vertex(Q,Normal,Tangent,Paint*Light*(J ? .94f : 1.09f),Band+(J+1)*.5,Neck>0. ? .94*(1.-T) : 1.-T);
                 }
             }
@@ -6790,6 +6793,7 @@ namespace JinCiGarden
         // caps (661..663) and the paving return (-3062..-3060.5).
         // Keep the original sites as seeds for the independent rosettes.
         const bool Lanxi=Variant().Lanxi;
+        const bool Shupu=Variant().Shupu;
         // The south flags overlap the coping. Only the last 3.5 cm of
         // the lower shelf are exposed. Bed tall sedges there and leave
         // the shorter fans in the joints of the two different courses.
@@ -6859,18 +6863,44 @@ namespace JinCiGarden
                 const double H=B.H*Pick(.73,1.08);
                 SoilPatch(R,Foot,Pick(3.,6.),Pick(3.,6.),Pick(2.,4.6),Soil*1.18f);
                 const double Phase=Pick(1.1,7.);
+                // Keep each fan's anchor, soil, seed spike and random stream.
+                // The sheltered and exposed fans differ in habit and age.
+                const double Lean=FMath::Sin(Phase+Index*1.37);
+                const double Stature=Shupu ? .91+.19*Lean : 1.;
                 for (int J=0;J<10;++J)
                 {
                     const double T=J/9.;
                     const FVector Dir=FanDirection((Rad(Phase+Phyllotaxis*J)+Outward*(.14+.55*T)).GetSafeNormal());
                     const double Height=H*(1.-T*T*.89)*Pick(.71,1.08);
-                    const auto Aim=Dir*(H*Pick(.38,.88)*(.34+T))+Up*Height;
+                    auto Aim=Dir*(H*Pick(.38,.88)*(.34+T))+Up*Height;
+                    const double BladeTurn=Shupu ? FMath::Sin(Phase*2.+3.7*J+Index*.83) : 0.;
+                    if (Shupu)
+                    {
+                        const double Open=.88+.28*BladeTurn-.18*Lean;
+                        Aim=(Aim-Up*Height)*Open+Along*(H*(.06+.20*T)*Lean)
+                            +Up*(Height*Stature*(1.-.18*BladeTurn));
+                    }
                     const FVector Axis=Joint ? Along*FVector::DotProduct(Dir,Along)+Outward*(.08*FVector::DotProduct(Dir,Outward)) : Dir;
                     const FVector Root=Foot+Axis*Pick(.1,2.35);
-                    const auto Tone=Dye(J>7 ? 0x88823E : J%3 ? 0x648638 : 0x94A74C);
+                    if (Shupu && !Seat && Across)
+                    {
+                        // Tuck the longest blades back along the north cap.
+                        // Leave room for the curved spine and wind at the tip.
+                        const double Reach=FVector::DotProduct(Root+Aim-P,Along);
+                        Aim+=Along*(FMath::Clamp(Reach,-29.,29.)-Reach);
+                    }
+                    auto Tone=Dye(J>7 ? 0x88823E : J%3 ? 0x648638 : 0x94A74C);
+                    if (Shupu)
+                    {
+                        const bool Old=J>=7 && BladeTurn<.18;
+                        Tone=Dye(Old ? 0xAB874C : T<.26 ? 0xA7B961 : BladeTurn<0. ? 0x4C7139 : 0x73944B);
+                        Tone*=float(.85+.14*Lean+.09*BladeTurn);
+                    }
                     auto& V=Out.Section.ProcVertexBuffer;
                     const int First=V.Num();
-                    Bed.Sedge(Root,Aim,Pick(.95,1.75),H*(.059+.225*T),Tone,8,true,Joint ? P.Z-BaseZ : 0.);
+                    const double Width=Pick(.95,1.75)*(Shupu ? .86+.22*BladeTurn+.12*T : 1.);
+                    Bed.Sedge(Root,Aim,Width,H*(.059+.225*T)*(1.+.34*BladeTurn),Tone,8,true,
+                        Joint ? P.Z-BaseZ : 0.,1.14*BladeTurn);
                     // Shared phase per fan, independent flex per blade. Weight
                     // is zero at the socket, squared towards the pointed tip.
                     for (int I=First;I<V.Num();++I)
@@ -6907,10 +6937,18 @@ namespace JinCiGarden
                 for (int J=0;J<5;++J)
                 {
                     const auto Root=Foot+Along*((J-2.)*1.34);
-                    const FVector Aim=Seat ? FVector(40.+J*4.,9.*(J-2.),Shelf ? -1.5-.82*J : -4.5-3.2*J) :
+                    FVector Aim=Seat ? FVector(40.+J*4.,9.*(J-2.),Shelf ? -1.5-.82*J : -4.5-3.2*J) :
                         Outward*(Return ? 26.+J*3. : 42.+J*4.)+Along*(9.*(J-2.))-Up*(4.5+J*3.2);
-                    Bed.Sedge(Root,Aim,1.23+.53*Under.FRand(),14.+5.*Under.FRand(),
-                        Dye(J==3 ? 0x998447 : 0x57733A),10,true);
+                    // The outer five leaves used to repeat the same stepped tips at every joint.
+                    const double Roll=Shupu ? FMath::Sin(Phase+J*4.32) : 0.;
+                    if (Shupu)
+                    {
+                        Aim.X=45.+10.*Roll+5.*Lean;
+                        Aim.Y=12.*(J-2.)+15.*FMath::Sin(Phase+.91*J);
+                        Aim.Z=Shelf ? .4+5.3*Roll : -7.+8.2*Roll;
+                    }
+                    Bed.Sedge(Root,Aim,1.23+.53*Under.FRand(),(14.+5.*Under.FRand())*(1.+.36*Roll),
+                        Dye(J==3 ? 0x998447 : 0x57733A),10,true,0.,Roll);
                 }
             }
 #if !UE_BUILD_SHIPPING

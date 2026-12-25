@@ -71,19 +71,23 @@ def tide(log):
     print('tide at returns',level[[36,54,107,151]])
 
 
-def passage(base):
+def compare(base,*,check=edition,old_guide=True):
     paths=[]
     def capture(log,old):
-        edition(log,old)
+        check(log,old)
         away=silk.retreat(log,False)
-        paths.append((away,again(log,away,old)))
+        paths.append((away,again(log,away,old and old_guide)))
         tide(log)
     names=ground.compare(base,check=capture)
     for a,b in zip(*paths):
         require(np.allclose(a,b,rtol=0,atol=.06),'round trip drift')
     names+=[f'Rangfeng_{n:03}' for n in (17,33,45,55,65,80,105,126,144,183)]
     names+=[f'Shouyan_{n:03}' for n in (9,21,44,68,177,226,244,297,341)]
-    for name,mask in ground.post.water.named_pairs(base,names):
+    return names
+
+
+def passage(base):
+    for name,mask in ground.post.water.named_pairs(base,compare(base)):
         visible=int(mask[112:730,20:1260].sum())
         print(name,int(mask.sum()),visible)
         if name in ('Shouyan_226','Shouyan_244','Shouyan_297','Shouyan_341'):
